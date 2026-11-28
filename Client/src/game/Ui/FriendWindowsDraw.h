@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "GameApi.h"
 #include "Ui/FriendModel.h"
 #include "Ui/OldControls.h"
 #include "Ui/OldWindowDraw.h"
@@ -21,10 +22,10 @@ namespace Client::Messenger
 // high), the headers (0x4a2460), the palette 2 line from 0x9f, the tabs' titles centered in their place (in white the
 // one on view or under the mouse), the state button's text against the right edge and its checkbox (0x463090), checked
 // with the manager's +0xe0 at 1.
-[[nodiscard]] Core::Expected<void, std::string> DrawTheFriendsWindow(Ui::OldWindowManager& manager,
-                                                                     Ui::OldWindow& window,
-                                                                     const Ui::OldWindowDrawContext& context,
-                                                                     const Ui::OldWindowDrawView& view);
+[[nodiscard]] GAME_API Core::Expected<void, std::string> DrawTheFriendsWindow(Ui::OldWindowManager& manager,
+                                                                              Ui::OldWindow& window,
+                                                                              const Ui::OldWindowDrawContext& context,
+                                                                              const Ui::OldWindowDrawView& view);
 
 // 0x4a3750: dragged or resizing, it places its children; the two buttons (0x45b2e0) and, with the normal blend, the
 // EDIT (0x468320). It ends without blend (0x620980).

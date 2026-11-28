@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GameApi.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -56,27 +58,27 @@ struct FriendModel
 
 // 0x49c190 (with 0x49c220): up to the shorter one's length, at the first different char (signed) the larger goes
 // first; one that starts like the other does not go first. It leaves the names from Z to A.
-[[nodiscard]] bool NameComesFirst(const FriendEntry& a, const FriendEntry& b);
+[[nodiscard]] GAME_API bool NameComesFirst(const FriendEntry& a, const FriendEntry& b);
 
 // 0x49c240: the highest state (unsigned) first.
 [[nodiscard]] bool StateComesFirst(const FriendEntry& a, const FriendEntry& b);
 
 // 0x49bac0.
-void ClearTheFriends(FriendModel& model);
+GAME_API void ClearTheFriends(FriendModel& model);
 
 // 0x49b220: insert(end()) with the name, the flag and the state (in an empty one, push_front; otherwise, push_back).
-void AddAFriend(FriendModel& model, std::string_view name, std::uint8_t flag, std::uint8_t state);
+GAME_API void AddAFriend(FriendModel& model, std::string_view name, std::uint8_t flag, std::uint8_t state);
 
 // 0x49b690: the first with that name (strncmp of 10), if any.
-void RemoveAFriend(FriendModel& model, std::string_view name);
+GAME_API void RemoveAFriend(FriendModel& model, std::string_view name);
 
 // 0x49c010: the first with that name, if any.
-void SetAFriend(FriendModel& model, std::string_view name, std::uint8_t flag, std::uint8_t state);
+GAME_API void SetAFriend(FriendModel& model, std::string_view name, std::uint8_t flag, std::uint8_t state);
 
 // 0x49c0e0.
-void SetAllTheFriends(FriendModel& model, std::uint8_t flag, std::uint8_t state);
+GAME_API void SetAllTheFriends(FriendModel& model, std::uint8_t flag, std::uint8_t state);
 
 // 0x49c260: with a mode other than −1 it stores it, and sorts with the MSVC6 sort by name (0) or by state (1); with
 // another stored mode, nothing.
-void SortTheFriends(FriendModel& model, std::int32_t mode);
+GAME_API void SortTheFriends(FriendModel& model, std::int32_t mode);
 } // namespace Client::Messenger

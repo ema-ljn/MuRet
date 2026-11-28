@@ -2,6 +2,7 @@
 
 #include "FrontEnd/Credentials.h"
 #include "Chat/IChatRoomLinks.h"
+#include "GameApi.h"
 #include "Session/ServerAddress.h"
 #include "Session/SessionState.h"
 #include "Core/Expected.h"
@@ -199,7 +200,7 @@ struct ChatRoomSockets
     std::uint32_t paddingSeed = 0;
 };
 
-class ServerSession final : public Chat::IChatRoomLinks
+class GAME_API ServerSession final : public Chat::IChatRoomLinks
 {
 public:
     // La conexión, el reloj, el log y el sink son de quien la arma y viven más que ella. El reloj

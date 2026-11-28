@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
+#include "GameApi.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Ui/ChatInput.h"
@@ -378,7 +379,7 @@ struct OldTabReference
 };
 
 // *(0x5763514), and the old windows' globals that only it uses.
-struct OldWindowManager
+struct GAME_API OldWindowManager
 {
     // +0x4c
     std::map<std::int32_t, OldWindow, OldWindowIdLess> windows;
@@ -631,7 +632,7 @@ struct OldWindowRequest
 };
 
 // 0x490a00: the id's window in the first map or, failing that, in the second (a friends window tab), or none.
-[[nodiscard]] OldWindow* FindTheOldWindow(OldWindowManager& manager, std::int32_t id);
+[[nodiscard]] GAME_API OldWindow* FindTheOldWindow(OldWindowManager& manager, std::int32_t id);
 // 0x490aa0.
 [[nodiscard]] bool HasTheOldWindow(const OldWindowManager& manager, std::int32_t id);
 // 0x490880: skips the friends window; 0 with none or with only the friends window.
@@ -641,45 +642,46 @@ struct OldWindowRequest
 [[nodiscard]] std::int32_t LastOldWindow(const OldWindowManager& manager);
 
 // 0x459f70 on the manager and 0x490b40 (to the id's window, if present).
-void PostToTheManager(OldWindowManager& manager, std::int32_t type, std::int32_t a, std::int32_t b);
-void PostToTheWindow(OldWindowManager& manager, std::int32_t id, std::int32_t type, std::int32_t a, std::int32_t b);
+GAME_API void PostToTheManager(OldWindowManager& manager, std::int32_t type, std::int32_t a, std::int32_t b);
+GAME_API void PostToTheWindow(OldWindowManager& manager, std::int32_t id, std::int32_t type, std::int32_t a,
+                              std::int32_t b);
 
 // 0x48ee60: builds the window, places it (with the cascade unless KeepPlaceFlag), adds it to the map and to the top of
 // the list and runs its vtable + 0x30. Returns its id, or 0 if it did not build it (a modal with another modal, the
 // friends window with another, or the cascade out of room). The friends and add-a-friend ones use the step's globals
 // and view (the focus, the list request); without them, they bail out.
-[[nodiscard]] Core::Expected<std::int32_t, std::string>
+[[nodiscard]] GAME_API Core::Expected<std::int32_t, std::string>
 CreateTheOldWindow(OldWindowManager& manager, const OldWindowRequest& request, const OldWindowTexts& texts,
                    const OldWindowMeasure& measure, const OldWindowGlobals* globals = nullptr,
                    const OldWindowStepView* view = nullptr);
 
 // 0x636e3c: the window list's vtable + 0x18 (0x45aa80) with 0, before 0x490490.
-[[nodiscard]] Core::Expected<void, std::string>
+[[nodiscard]] GAME_API Core::Expected<void, std::string>
 StepTheWindowList(OldWindowManager& manager, const OldWindowGlobals& globals, const OldWindowStepView& view);
 
 // 0x490490: the modal that is gone, Esc, F5, F6, the hidden friends window, each window's step top down and the
 // manager's messages.
-[[nodiscard]] Core::Expected<void, std::string>
+[[nodiscard]] GAME_API Core::Expected<void, std::string>
 StepTheOldWindows(OldWindowManager& manager, const OldWindowGlobals& globals, const OldWindowStepView& view);
 
 // 0x490200: takes the window out of the map, the list and the boxes, and releases it; 0x45adf0 releases its buttons'
 // press, keeping another window's button that is still alive.
-[[nodiscard]] Core::Expected<void, std::string> DestroyTheOldWindow(OldWindowManager& manager, std::int32_t id,
-                                                                    std::int32_t& pressedButton);
+[[nodiscard]] GAME_API Core::Expected<void, std::string> DestroyTheOldWindow(OldWindowManager& manager, std::int32_t id,
+                                                                             std::int32_t& pressedButton);
 
 // 0x4906a0(hide, with the friends window): hides (state 3) or shows again the ones F6 hid; if one it hid is gone (the
 // friends window 0x4905a2 released), opens the friends window with view->openFriends.
-[[nodiscard]] Core::Expected<void, std::string> HideTheOldWindows(OldWindowManager& manager, std::int32_t hide,
-                                                                  std::int32_t withFriends,
-                                                                  const OldWindowGlobals& globals,
-                                                                  const OldWindowStepView* view = nullptr);
+[[nodiscard]] GAME_API Core::Expected<void, std::string> HideTheOldWindows(OldWindowManager& manager, std::int32_t hide,
+                                                                           std::int32_t withFriends,
+                                                                           const OldWindowGlobals& globals,
+                                                                           const OldWindowStepView* view = nullptr);
 
 // 0x490830
 void ForgetTheHiddenWindows(OldWindowManager& manager);
 
 // 0x48ea50, the game's first step (0x636290): releases all the windows and empties the lists, the modal to 0, and
 // +0xe4, +0xe8 (to 1), +0xec (990), +0xf0 and +0xe0. The C4 02 it sends with 0x6c7b8c at 0 never runs (Q-C886).
-void ResetTheOldWindows(OldWindowManager& manager, std::int32_t& pressedButton);
+GAME_API void ResetTheOldWindows(OldWindowManager& manager, std::int32_t& pressedButton);
 
 // 0x4914e0: if there is one.
 [[nodiscard]] Core::Expected<void, std::string> DropTheFriendsWindow(OldWindowManager& manager,
@@ -694,5 +696,5 @@ void HideTheWindowList(OldWindow& list);
 // 0x4a5be0(arm), F5 (0x490538 with the focus on the game and 0x467d3b in an EDIT): with friend chats, +0x150 = arm
 // and, hidden, shows it (height and y by the +0x100 row plus 4, the blink rises by 0.25) and, with 1, chooses the
 // first one that is not the top one; shown, with 1, chooses the next one, wrapping.
-void ShowTheWindowList(OldWindowManager& manager, std::int32_t arm);
+GAME_API void ShowTheWindowList(OldWindowManager& manager, std::int32_t arm);
 } // namespace Client::Ui

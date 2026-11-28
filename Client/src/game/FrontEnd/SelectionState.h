@@ -3,6 +3,7 @@
 #include "FrontEnd/CharacterEvent.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "GameApi.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Models/Cloth.h"
 #include "Kernel/ActorState.h"
@@ -41,7 +42,7 @@ struct TerrainState;
 // copy. main owns both; the view uses the revisions, never the equality of the entries.
 namespace Client::FrontEnd
 {
-class SelectionState
+class GAME_API SelectionState
 {
 public:
     // `world` has to outlive this state.

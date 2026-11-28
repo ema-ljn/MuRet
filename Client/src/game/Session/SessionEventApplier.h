@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FrontEnd/CharacterEvent.h"
+#include "GameApi.h"
 #include "Session/ISessionEventSink.h"
 #include "Session/WorldEvent.h"
 #include "Core/Expected.h"
@@ -23,7 +24,7 @@ namespace Client::Scenes
 // durable del clima (sin avanzar su cuenta actual ni crear lluvia). D3/D7 van a los aplicadores de
 // movimiento y daño, el 18 a ApplyActionReply con el C1 18 de sentarse atado a la sesión; 1C y F3 04 a las
 // transiciones síncronas antes del próximo evento del cable.
-class SessionEventApplier final : public App::ISessionEventSink
+class GAME_API SessionEventApplier final : public App::ISessionEventSink
 {
 public:
     explicit SessionEventApplier(const Kernel::WorldEntryResources& resources);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "GameApi.h"
 #include "Ui/FriendModel.h"
 #include "Ui/OldControls.h"
 #include "Ui/OldWindowBase.h"
@@ -48,8 +49,8 @@ void SizeAgainstTheParent(OldWindowManager& manager, OldWindowBase& base);
                                  const OldWindowStepView& view);
 
 // 0x468d50, the EDIT's vtable + 0x20, and 0x45aa80 on an EDIT (see OldWindows.cpp).
-void StepTheEditMouse(OldWindowManager& manager, OldEdit& edit, const OldWindowGlobals& globals,
-                      const OldWindowStepView& view);
+GAME_API void StepTheEditMouse(OldWindowManager& manager, OldEdit& edit, const OldWindowGlobals& globals,
+                               const OldWindowStepView& view);
 void StepTheEdit(OldWindowManager& manager, OldEdit& edit, std::int32_t arg, const OldWindowGlobals& globals,
                  const OldWindowStepView& view);
 
@@ -119,7 +120,7 @@ void AddTheWindowRow(OldWindowManager& manager, std::int32_t id, std::string_vie
 void ForgetTheWindowRow(OldWindowManager& manager, std::int32_t id);
 // 0x4914f0: with the friends window, its windows tab with those of the first map that are not it and not minimized
 // (5), in id order.
-void FillTheWindowsTab(OldWindowManager& manager);
+GAME_API void FillTheWindowsTab(OldWindowManager& manager);
 // 0x490200 with the friends window: keeps its place in +0xc4..+0xe4.
 void SaveTheFriendsPlace(OldWindowManager& manager, const OldWindow& window);
 

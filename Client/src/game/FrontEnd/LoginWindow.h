@@ -52,7 +52,7 @@ struct LoginRequest
 
     Kind kind = Kind::Cancel;
     // Only with Submit.
-    App::Credentials credentials;
+    FrontEnd::Credentials credentials;
 };
 
 // Where each thing goes, in pixels with y from the top.

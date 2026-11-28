@@ -18,7 +18,7 @@ namespace Client::Ui
 struct OldWindowDrawView;
 } // namespace Client::Ui
 
-namespace Client::Messenger
+namespace Client::Ui
 {
 // The x and y of the first time (0x6599a0 with panel 1, 0x659f3d, and 0x4906a0).
 inline constexpr std::int32_t FriendsWindowX = 0x186;
@@ -59,4 +59,4 @@ void RememberTheFriendRequest(Ui::OldWindowManager& manager, std::int32_t box, s
 // and the friends window passes them the state. The drawing itself is in Messenger/FriendWindowsDraw.
 [[nodiscard]] Core::Expected<void, std::string>
 SettleTheFriendsForTheDraw(Ui::OldWindowManager& manager, Ui::OldWindow& window, const Ui::OldWindowDrawView& view);
-} // namespace Client::Messenger
+} // namespace Client::Ui

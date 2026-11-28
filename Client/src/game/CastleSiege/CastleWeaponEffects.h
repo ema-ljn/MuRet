@@ -8,10 +8,10 @@ namespace Client::Effects
 struct ModelEffect;
 } // namespace Client::Effects
 
-namespace Client::CastleSiege
+namespace Client::Effects
 {
 struct SiegeStoneStepServices;
-} // namespace Client::CastleSiege
+} // namespace Client::Effects
 namespace Client::Kernel
 {
 struct WorldEntryResources;
@@ -27,6 +27,6 @@ ApplyTheSiegeWeaponFire(std::uint16_t key, std::uint8_t kind, std::uint8_t mode,
 ApplyTheSiegeWeaponImpact(std::uint8_t kind, std::uint8_t x, std::uint8_t y,
                           const Kernel::WorldEntryResources& resources);
 // The services for the whole pool step; the pointers belong to the WorldEntryResources.
-[[nodiscard]] GAME_API CastleSiege::SiegeStoneStepServices
+[[nodiscard]] GAME_API Effects::SiegeStoneStepServices
 SiegeStoneServicesOf(const Kernel::WorldEntryResources& resources);
 } // namespace Client::CastleSiege

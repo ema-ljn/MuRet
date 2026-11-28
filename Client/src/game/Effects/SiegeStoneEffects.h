@@ -45,7 +45,7 @@ namespace Client::Particles
 class Particles;
 } // namespace Client::Particles
 
-namespace Client::CastleSiege
+namespace Client::Effects
 {
 // 0x429ec0: original sector and first valid object in insertion order; the fifth native argument is not read.
 [[nodiscard]] GAME_API Core::Expected<bool, std::string> CollideTheSiegeObject(Effects::ModelEffect& projectile,
@@ -81,4 +81,4 @@ inline constexpr std::int16_t SiegeIceStoneEffect = 0x12c;
 [[nodiscard]] GAME_API Core::Expected<std::optional<std::size_t>, std::string>
 CreateSiegeStone(const Kernel::ModelEffectArguments& arguments, Effects::ModelEffects& effects,
                  const glm::vec3& heroPosition, Crt::CrtRandom& random);
-} // namespace Client::CastleSiege
+} // namespace Client::Effects

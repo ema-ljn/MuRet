@@ -24,7 +24,7 @@ class CrtRandom;
 // The Castle Siege objects (map 30) in the step, outside the draw (06 § Los objetos de Castle Siege). What depends
 // on the siege reads byte 0x7239ec through 0x4294b0, updated by the packets of 0x4294c0. The services keep the shared
 // CRT, the protected accesses and the emissions in order.
-namespace Client::CastleSiege
+namespace Client::MapScripts::CastleSiege
 {
 
 // 0x63741d..0x637466, at the start of the world draw in the 30: the hero in x from 16100 to 19000 and in y from
@@ -82,4 +82,4 @@ struct CastleGateCollapseServices
 [[nodiscard]] GAME_API Core::Expected<void, std::string>
 StepCastleSiegeSeenObject(Kernel::WorldObject& object, bool siegeActive, float worldClock,
                           const CastleGateCollapseServices& services = {});
-} // namespace Client::CastleSiege
+} // namespace Client::MapScripts::CastleSiege

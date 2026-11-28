@@ -20,7 +20,7 @@
 // Sin operator<<: no se imprimen nunca, ni al log. El PrintTo de los tests
 // (tests/support/AppPrinters.h) escribe el largo de cada campo y no el texto; sin él, GoogleTest
 // vuelca los bytes del struct, y con SSO la clave va ahí.
-namespace Client::App
+namespace Client::FrontEnd
 {
 struct Credentials
 {
@@ -47,4 +47,4 @@ using EnvironmentLookup = std::function<std::optional<std::string>(std::string_v
 // La cuenta y la clave de AccountVariable y PasswordVariable. El error nombra cada variable que
 // falta, que está vacía o que pasa de MaxCredentialBytes, y nunca trae su valor.
 [[nodiscard]] GAME_API Core::Expected<Credentials, std::string> ReadCredentials(const EnvironmentLookup& lookup);
-} // namespace Client::App
+} // namespace Client::FrontEnd

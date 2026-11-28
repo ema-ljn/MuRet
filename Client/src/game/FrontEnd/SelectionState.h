@@ -81,7 +81,7 @@ public:
                                                                         Camera::GameCameraInput& input,
                                                                         Crt::CrtRandom* random = nullptr,
                                                                         Assets::FaunaModels* faunaModels = nullptr);
-    [[nodiscard]] Core::Expected<void, std::string> Apply(std::span<const App::CharacterEvent> events,
+    [[nodiscard]] Core::Expected<void, std::string> Apply(std::span<const FrontEnd::CharacterEvent> events,
                                                           Camera::GameCamera& camera, Camera::GameCameraInput& input,
                                                           Models::ClothWorld* cloth = nullptr,
                                                           const Models::Skeleton* playerSkeleton = nullptr);

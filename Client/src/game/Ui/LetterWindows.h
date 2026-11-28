@@ -17,7 +17,7 @@
 // chat con un amigo"): what the packets (Messenger/GameLetters) and the friends window ask of the windows of cases 1,
 // 2, 6 and 7 of 0x48ee60, the window list at [0x5763524] and the letters tab. Those windows' vtable is in
 // Messenger/LetterWindows.cpp, behind Ui/OldWindowSteps.h.
-namespace Client::Messenger
+namespace Client::Ui
 {
 // Text.bmd.
 inline constexpr std::size_t ChatTitleText = 994;
@@ -99,4 +99,4 @@ GAME_API void PingTheChatRooms(Ui::OldWindowManager& manager);
                                                                     std::string_view where);
 // 0x4978d0 (the vtable + 0x44): +0x6b8 and +0x6bc at `zoom`.
 void SetThePortraitZoom(Ui::OldPortraitPart& portrait, float zoom);
-} // namespace Client::Messenger
+} // namespace Client::Ui

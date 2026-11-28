@@ -15,7 +15,7 @@
 // The game's letters and chat with a friend (CL9 milestone 10; 04 § Las cartas y el chat con un amigo, and 06 § HUD y
 // ventanas): packets C5..C8 (0x4dc840..0x4dcd90), the CA and the CB (0x4dce10 and 0x4dd020) and what arrives through a
 // room's connection (0x4e2a60), over the old windows' manager and the models at [0x576351c] and [0x5763520].
-namespace Client::Messenger
+namespace Client::Ui
 {
 struct ChatRooms;
 }
@@ -76,7 +76,7 @@ ApplyRoomPacket(std::int32_t window, const Network::Packet& packet, const Chat::
 [[nodiscard]] GAME_API Core::Expected<void, std::string> ApplyChatRoomClosed(const App::ChatRoomClosed& closed,
                                                                              const Chat::ChatReceiveContext& context);
 
-// What the windows left for the rooms (Messenger::ChatRooms::orders), in order: the C1 04, the C1 03 01 and the close,
+// What the windows left for the rooms (Ui::ChatRooms::orders), in order: the C1 04, the C1 03 01 and the close,
 // or the C1 03 05. Without the connections, it is discarded.
-GAME_API void FlushTheChatRoomOrders(Messenger::ChatRooms& rooms, Chat::IChatRoomLinks* links);
+GAME_API void FlushTheChatRoomOrders(Ui::ChatRooms& rooms, Chat::IChatRoomLinks* links);
 } // namespace Client::Messenger

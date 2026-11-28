@@ -14,7 +14,7 @@
 // replaces the original's instantiation over FriendEntry, the model's and the tab's (push_back, pop_front, their
 // iterators and the deque's map): 0x4733c0, 0x473830, 0x473860, 0x473a20, 0x476b20, 0x476c70, 0x476cf0, 0x476d10,
 // 0x476d80, 0x4784d0, 0x47a770, 0x4874e0, 0x487560, 0x4875f0, 0x4a76b0, 0x4a7bd0 and 0x4a7d20.
-namespace Client::Messenger
+namespace Client::Ui
 {
 // strncpy of 10 with the '\0' at +0xe (0x49b220).
 inline constexpr std::size_t FriendNameLength = 10;
@@ -81,4 +81,4 @@ GAME_API void SetAllTheFriends(FriendModel& model, std::uint8_t flag, std::uint8
 // 0x49c260: with a mode other than −1 it stores it, and sorts with the MSVC6 sort by name (0) or by state (1); with
 // another stored mode, nothing.
 GAME_API void SortTheFriends(FriendModel& model, std::int32_t mode);
-} // namespace Client::Messenger
+} // namespace Client::Ui

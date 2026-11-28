@@ -29,7 +29,7 @@ class GAME_API SessionEventApplier final : public App::ISessionEventSink
 public:
     explicit SessionEventApplier(const Kernel::WorldEntryResources& resources);
 
-    Core::Expected<void, std::string> ApplyCharacter(const App::CharacterEvent& event,
+    Core::Expected<void, std::string> ApplyCharacter(const FrontEnd::CharacterEvent& event,
                                                      const App::ServerSession& session) override;
     Core::Expected<void, std::string> ApplyWorld(const App::WorldEvent& event, App::ServerSession& session) override;
     // The dispatcher's copy to the queue (Actors::ActorsState::viewportPackets). Without the modules' states, an error.

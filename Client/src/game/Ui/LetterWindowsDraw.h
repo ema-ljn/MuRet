@@ -11,7 +11,7 @@
 // y el chat con un amigo"): their vtable + 0x50, which the frame (0x492500) calls with the normal font in the DC after
 // the shadow and before the title bar, and the chat rows in the F5 window list. Parts shared with the other old windows
 // are in Ui/OldWindowDrawParts; the friend lists and the letters tab, in Messenger/FriendWindowsDraw.
-namespace Client::Messenger
+namespace Client::Ui
 {
 // 0x493fc0: with the normal blend, dragged or resizing it places its children (SettleTheLetterKindsForTheDraw); the
 // rows (0x45f9c0, with the bar 0x45fac0 and the rows 0x460550); with more than two members or with the invite list
@@ -68,4 +68,4 @@ GAME_API void DrawTheFriendBarIcons(Ui::OldWindowManager& manager, Render::Sprit
 // the portrait, nothing.
 [[nodiscard]] GAME_API Core::Expected<void, std::string> DrawTheLetterPortrait(Ui::OldWindow& window,
                                                                                const Ui::OldWindowDrawView& view);
-} // namespace Client::Messenger
+} // namespace Client::Ui

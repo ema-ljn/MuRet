@@ -29,7 +29,7 @@ namespace Client::Particles
 class Particles;
 } // namespace Client::Particles
 
-namespace Client::CastleSiege
+namespace Client::Effects
 {
 
 [[nodiscard]] bool IsSiegeVertexEffect(std::int16_t type);
@@ -43,4 +43,4 @@ namespace Client::CastleSiege
 [[nodiscard]] Core::Expected<void, std::string>
 StepSiegeVertexEffect(Effects::ModelEffect& effect, Particles::Particles& particles, Crt::CrtRandom& random,
                       const Effects::ModelEffectStepServices& services, float worldClock);
-} // namespace Client::CastleSiege
+} // namespace Client::Effects

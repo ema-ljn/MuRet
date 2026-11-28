@@ -25,7 +25,7 @@
 // 0x4a8ba0 0x4aa0d0 0x4aa110 0x4aadf0 0x4aae20 0x4ab320); the tab's checked ones (0x4a11b0: 0x4a98c0 0x4a9bc0 0x4aace0
 // 0x4ab0d0 0x4ab3c0); and the two objects' destructors on exit (0x4aeda0 from WinMain, 0x4bec50 0x4bed30 0x4bfce0
 // 0x4bfdd0 0x4bfe00 0x4bfef0), which are C++'s.
-namespace Client::Messenger
+namespace Client::Ui
 {
 // 0x49f870: by type (0), sender (1), date and time (2) or subject (3); −1, the one it had.
 inline constexpr std::int32_t ByTypeLetters = 0;
@@ -145,4 +145,4 @@ struct ChatRooms
 void DropTheChatRoom(ChatRooms& rooms, std::uint32_t room);
 // 0x49de50 with the connect failing: the room is not noted and the slot that 0x49e280 took stays taken (Q-C1005).
 void ForgetTheChatRoom(ChatRooms& rooms, std::uint32_t room);
-} // namespace Client::Messenger
+} // namespace Client::Ui

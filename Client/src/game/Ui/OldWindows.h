@@ -180,10 +180,10 @@ struct OldTabPart
     // Four in the friends and letters tabs; one in the windows tab.
     std::vector<OldButton> buttons;
     // The friend list's deque: the model's copy (0x49bd60).
-    std::deque<Messenger::FriendEntry> friends;
+    std::deque<Ui::FriendEntry> friends;
     std::deque<WindowRow> windows;
     // The letter list's: the model's copy (+0x12c, 0x49f500 from 0x4a0960), and +0x414, all checked (0x4a09d0).
-    std::deque<Messenger::LetterEntry> letters;
+    std::deque<Ui::LetterEntry> letters;
     std::int32_t allChecked = 0;
 };
 
@@ -224,13 +224,13 @@ struct OldChatPart
     std::deque<ChatLine> wrappedRows;
     // +0x3d0: the room's members.
     OldList users;
-    std::deque<Messenger::FriendEntry> members;
+    std::deque<Ui::FriendEntry> members;
     // +0x518 and +0x6e8: the invite button (1: shows or hides the list) and the send-invitation one (2).
     OldButton inviteButton;
     OldButton sendButton;
     // +0x5a0: the friends that can be invited (0x4942d0).
     OldList invite;
-    std::deque<Messenger::FriendEntry> invitable;
+    std::deque<Ui::FriendEntry> invitable;
     // +0x770 (0x493530).
     std::uint32_t room = 0;
     // +0x774.
@@ -278,7 +278,7 @@ struct OldLetterPart
     // C7); +0x8b0, the list of the body lines (0x464620), split at '\n': `lineRows` as they arrive (0x464ae0, reversed
     // from the original, as in OldChatPart) and `wrappedRows` split at the list's width minus 0x1e (0x465270 with
     // 0x465450), the newest first; its size is +0xf8.
-    Messenger::LetterEntry entry;
+    Ui::LetterEntry entry;
     std::int32_t fromWebzen = 0;
     OldList lines;
     std::deque<std::string> lineRows;
@@ -428,12 +428,12 @@ struct GAME_API OldWindowManager
     // +0xf0: the friends tab's add-a-friend box (0x49d0b0); 0x490200 sets it back to 0.
     std::int32_t letter = 0;
     // [0x5763518]
-    Messenger::FriendModel friendModel;
+    Ui::FriendModel friendModel;
     // 0x5767970: the letter cap the C0 sends (0x4dc010); the C6 reads it (0x4dcb4c).
     std::uint8_t letterLimit = 0;
     // [0x576351c] and [0x5763520]: the letters and the friend chat rooms (CL9 milestone 10).
-    Messenger::LetterModel letterModel;
-    Messenger::ChatRooms chatRooms;
+    Ui::LetterModel letterModel;
+    Ui::ChatRooms chatRooms;
     // +0x94: each letter's reading window (0x491720; 0x491570 and 0x491780 look it up).
     std::map<std::uint16_t, std::int32_t> letterWindows;
     // 0x5762f0c and 0x5762f10: where the C7 opens the next reading window (−1, at (100, 100); 0x49a1f0 sets them when

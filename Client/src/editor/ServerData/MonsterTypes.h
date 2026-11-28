@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Data/DataError.h"
 
+#include <cstddef>
 #include <span>
 #include <string>
 #include <vector>

@@ -738,6 +738,28 @@ TEST(ServerSessionTest, TheRavenOrdersAreReadByTheirRows)
     EXPECT_FALSE(world->world.Hero().darkSpirit);
 }
 
+// 0x4e5990, 0x4e5a09 and 0x4e5a25: Crywolf's BD 02, BD 07 and BD 09 reach the world by their rows, and a BD 00 without
+// its stage is only a warning.
+TEST(ServerSessionTest, TheCrywolfPacketsAreReadByTheirRows)
+{
+    Harness tested(IdentityObfuscation::Shared());
+    ASSERT_NO_FATAL_FAILURE(tested.ReachLoggedIn());
+    const auto world = std::make_unique<BareWorld>();
+    tested.eventSink.routedWorld = &world->resources;
+    tested.socket.reads = {Join({Bytes({0xC1, 0x0D, 0xBD, 0x02, 0x07, 0x00, 0x00, 0x00, 0x11, 0x12, 0x13, 0x14, 0x15}),
+                                 Bytes({0xC1, 0x0C, 0xBD, 0x07, 0x03, 0x00, 0x00, 0x00, 0x40, 0x42, 0x0F, 0x00}),
+                                 Bytes({0xC1, 0x05, 0xBD, 0x09, 0x21}), Bytes({0xC1, 0x05, 0xBD, 0x00, 0x01})})};
+    ASSERT_TRUE(tested.session.Poll().HasValue());
+    EXPECT_EQ(tested.eventSink.routedAfter.size(), 3u);
+    EXPECT_EQ(tested.CountLogged(LogLevel::Warning, "se ignora el paquete de evento BD: no se puede leer"), 1u);
+    const auto& ui = world->world.Runtime().crywolf.ui;
+    EXPECT_EQ(ui.light, 7);
+    EXPECT_EQ(ui.altars, (std::array<std::uint8_t, 5>{0x11, 0x12, 0x13, 0x14, 0x15}));
+    EXPECT_EQ(ui.byte723bed, 3);
+    EXPECT_EQ(ui.dword723bf0, 1000000);
+    EXPECT_EQ(ui.byte7d2dc9d, 0x21);
+}
+
 // 0x4e4ca1: the pets' A9 arrives without looking at the encryption (CL9 milestone 4).
 TEST(ServerSessionTest, ThePetInfoIsReadByItsRow)
 {

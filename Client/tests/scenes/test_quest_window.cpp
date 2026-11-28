@@ -347,7 +347,7 @@ protected:
 
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y, RecordingRequests* requests)
     {
-        Client::Hud::GamePanels panels(*m_world, m_random, Client::Hud::GamePanelTables{.texts = &m_texts});
+        Client::Ui::GamePanels panels(*m_world, m_random, Client::Ui::GamePanelTables{.texts = &m_texts});
         panels.LendTheWindowClose(requests);
         return Client::Quests::StepTheQuestWindow(UiContext(x, y, requests), panels.Registry());
     }
@@ -373,7 +373,7 @@ protected:
     Client::Core::Expected<void, std::string> Draw(std::int32_t x, std::int32_t y)
     {
         GameHudContext context = HudContext(x, y, m_random);
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         return Client::Quests::DrawTheQuestWindow(context, panels.Registry());
     }
 
@@ -785,7 +785,7 @@ TEST_P(QuestWindowTest, ThePressedFinishButtonSpendsTheReleasedClick)
     {
         GameHudContext context = HudContext(Alone + 154, 378, m_random);
         context.projecting = true;
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         ASSERT_TRUE(Client::Quests::DrawTheQuestWindow(context, panels.Registry()).HasValue());
         EXPECT_TRUE(Mouse().pendingClick) << "proyectado";
     }

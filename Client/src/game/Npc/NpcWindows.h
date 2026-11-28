@@ -25,10 +25,10 @@ namespace Client::Kernel
 class WorldState;
 } // namespace Client::Kernel
 
-namespace Client::Hud
+namespace Client::Ui
 {
 class GamePanels;
-} // namespace Client::Hud
+} // namespace Client::Ui
 
 namespace Client::Kernel
 {
@@ -121,5 +121,5 @@ struct NpcWindowContext
                                                            std::uint8_t position, std::uint8_t requestPosition);
 // The wiring of 0x6599a0 and 0x657ab0 from `resources` into `panels`: the world, the cloth's rand(), the inventory
 // services and the send.
-void LendTheNpcWindows(Hud::GamePanels& panels, const Kernel::WorldEntryResources& resources);
+void LendTheNpcWindows(Ui::GamePanels& panels, const Kernel::WorldEntryResources& resources);
 } // namespace Client::Npc

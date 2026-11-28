@@ -418,7 +418,7 @@ private:
     // 0x657a90 sobre [0x576352c].
     Applied CloseAllPanels()
     {
-        Hud::GamePanels panels(m_world, m_context.random);
+        Ui::GamePanels panels(m_world, m_context.random);
         panels.LendTheSession(m_world, m_context.random, m_context.send, m_context.sendWindowClose);
         panels.LendTheCastleRequests(m_world, m_context.send,
                                      CastleSiege::CastleWindowServices{.measure = m_context.measure,
@@ -677,7 +677,7 @@ private:
     Applied On(const Events::DevilSquareEntryResult& packet)
     {
         // 0x4e487d: 0x65cae0(0x1000, 0).
-        Hud::GamePanels panels(m_world, m_context.random);
+        Ui::GamePanels panels(m_world, m_context.random);
         panels.LendTheWindowClose(m_context.sendWindowClose);
         if (auto closed = panels.Registry().Close(Ui::EventNpcPanel); !closed.HasValue())
             return Core::Unexpected(std::move(closed).Error());

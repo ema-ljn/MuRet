@@ -449,7 +449,7 @@ ApplyTradeRequest(const Protocol::Social::TradeRequest& request, const Kernel::W
 {
     Kernel::WorldState& world = resources.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    Hud::GamePanels panels(world, resources.cloth.random);
+    Ui::GamePanels panels(world, resources.cloth.random);
     if (panels.Registry().IsOpen(Ui::PersonalShopPanel) || panels.Registry().IsOpen(Ui::OtherShopPanel))
         return std::optional<Protocol::Outgoing>{Protocol::Social::WriteTradeResponse(0)};
     TradeState& trade = runtime.social.trade;
@@ -483,7 +483,7 @@ Core::Expected<void, std::string> ApplyTradeResponse(const Protocol::Social::Tra
     if (response.response != TradeAccepted)
         return {};
     Kernel::WorldState& world = resources.world;
-    Hud::GamePanels panels(world, resources.cloth.random);
+    Ui::GamePanels panels(world, resources.cloth.random);
     // 0x4d55b8 → 0x6599a0(0x20): opening the trade closes the rest, the quests with the 31 and another's shop with the
     // 3F 07.
     CastleSiege::LendTheCastlePanelServices(panels, resources);
@@ -654,7 +654,7 @@ Core::Expected<void, std::string> ApplyTradeResult(const Protocol::Social::Trade
         runtime.social.moneyField = 0;
         runtime.ui.chatOpen = false;
     }
-    Hud::GamePanels panels(world, resources.cloth.random);
+    Ui::GamePanels panels(world, resources.cloth.random);
     auto closed = panels.Registry().Close(Ui::TradePanel, true);
     if (!closed.HasValue())
         return Core::Unexpected(std::move(closed).Error());
@@ -913,7 +913,7 @@ Core::Expected<void, std::string> ApplyShopOwnerLeft(const Protocol::PersonalSho
     if (world.Runtime().social.personalShop.mode != ViewingAnotherShop)
         return {};
     // The close goes through 0x5eb020, which sends the 3F 07 with the owner's key.
-    Hud::GamePanels panels(world, resources.cloth.random);
+    Ui::GamePanels panels(world, resources.cloth.random);
     panels.LendThePersonalShops(world, resources.cloth.random, send);
     for (const Ui::PanelId id : {Ui::PersonalShopPanel, Ui::OtherShopPanel})
     {

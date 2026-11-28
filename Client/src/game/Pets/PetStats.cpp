@@ -86,7 +86,7 @@ bool WritesTheTable(const Protocol::Pets::PetInfoReply& reply, Kernel::WorldStat
         return false;
     if (reply.slot >= EquipmentSlots)
         return true;
-    Hud::GamePanels panels(world, random);
+    Ui::GamePanels panels(world, random);
     return !panels.Registry().IsOpen(Ui::TrainerPanel);
 }
 

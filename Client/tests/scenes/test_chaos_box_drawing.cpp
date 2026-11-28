@@ -150,7 +150,7 @@ protected:
                                .texts = m_drawnTexts,
                                .mouse = {.x = x, .y = y},
                                .leftDown = leftDown};
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         return Client::ChaosMix::DrawTheChaosBox(context, panels.Registry());
     }
 

@@ -67,7 +67,7 @@ Core::Expected<void, std::string> Close(const Ui::GameUiContext& context, Ui::Pa
         return {};
     ConsumeClick(runtime);
     runtime.RequestSound(ClickSound);
-    Hud::GamePanels panels(context.world, context.random);
+    Ui::GamePanels panels(context.world, context.random);
     panels.LendTheSession(context.world, context.random, context.requests);
     panels.LendTheCastleWindowSteps(context);
     // The button calls the window's logical destructor, not the wrapper that also closes its companions.
@@ -209,7 +209,7 @@ Core::Expected<void, std::string> EnterHunt(const Ui::GameUiContext& context)
     {
         if (auto sent = Send(context, Castle::WriteHuntZoneEntry(window.fee)); !sent.HasValue())
             return sent;
-        Hud::GamePanels panels(world, context.random);
+        Ui::GamePanels panels(world, context.random);
         panels.LendTheCastleRequests(world, CastleUi::SenderOf(context));
         auto closed = panels.Registry().CloseByMask(Ui::SecondCastleSiegePanel);
         if (!closed.HasValue())
@@ -313,7 +313,7 @@ Core::Expected<void, std::string> SeniorTabs(const Ui::GameUiContext& context)
                 return cancelled;
             window.dialogId = 0;
         }
-        Hud::GamePanels panels(context.world, context.random);
+        Ui::GamePanels panels(context.world, context.random);
         panels.LendTheSession(context.world, context.random, context.requests);
         panels.LendTheCastleWindowSteps(context);
         if (next != 3)

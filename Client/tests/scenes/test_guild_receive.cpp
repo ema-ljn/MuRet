@@ -418,7 +418,7 @@ TEST_F(GuildReceiveTest, AJoinRequestAsksAndTheAnswerCarriesTheKey)
         m_sent.clear();
 
         // Esc through the registry (0x657880 → 0x660410): 0x50, the no, and the dialog closed.
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         panels.LendTheGuild(*m_world, Context().send);
         const auto key = panels.Registry().PanelKey(0x1b);
         ASSERT_TRUE(key.HasValue()) << key.Error();
@@ -568,7 +568,7 @@ TEST_F(GuildReceiveTest, OpeningTheGuildAsksForTheList)
     {
         SCOPED_TRACE(map);
         Reset(map);
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         panels.LendTheGuild(*m_world, Context().send);
         const auto opened = panels.Registry().Open(Client::Ui::GuildPanel);
         ASSERT_TRUE(opened.HasValue()) << opened.Error();

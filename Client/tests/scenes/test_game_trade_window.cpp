@@ -342,21 +342,21 @@ protected:
 
     Client::Core::Expected<void, std::string> Window()
     {
-        Client::Hud::GamePanels panels(game->world, random);
+        Client::Ui::GamePanels panels(game->world, random);
         GameHudContext context = Context();
         return Client::Hud::DrawTheTradeWindow(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> GridItems()
     {
-        Client::Hud::GamePanels panels(game->world, random);
+        Client::Ui::GamePanels panels(game->world, random);
         GameHudContext context = Context();
         return Client::Hud::DrawTheGridItems(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> GridNumbers()
     {
-        Client::Hud::GamePanels panels(game->world, random);
+        Client::Ui::GamePanels panels(game->world, random);
         GameHudContext context = Context();
         return Client::Hud::DrawTheGridNumbers(context, panels.Registry());
     }

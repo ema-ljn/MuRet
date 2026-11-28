@@ -309,7 +309,7 @@ Core::Expected<void, std::string> DrawTheEventTimeAndOutcome(Ui::GameHudContext&
                                      : Crt::Sprintf(format.Value(), events.timeValue / 60, events.timeValue % 60);
         if (events.timeKind == 3 || events.timeValue < 60)
             hud.textColors.text = 0xff0affffu;
-        Hud::GamePanels panels(context.world, context.random);
+        Ui::GamePanels panels(context.world, context.random);
         const auto center = panels.Registry().WorldWidth() / 2;
         Ui::WindowDrawing::DrawCenteredText(context, center, 350, text);
         hud.textColors.text = 0xffffffffu;

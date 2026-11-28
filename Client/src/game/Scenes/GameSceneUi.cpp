@@ -521,7 +521,7 @@ Core::Expected<void, std::string> GameScene::DrawTheInterface(Render::Frame::Sce
                                                  .textColors = hud.hud.textColors,
                                                  .arrowHeld = hud.arrowHeld};
     // 0x659290(1) takes no rand(): it can be checked before the window that asks for it.
-    Hud::GamePanels panels(*m_context.world, FrameCloth().random);
+    Ui::GamePanels panels(*m_context.world, FrameCloth().random);
     // The friends window's texts, the list with the keyboard arrows (0x5762ec0), the EDIT with the Windows focus
     // (GetFocus() of 0x468320: the old windows' one, with ChatFocus::OldWindow) and where the chat record goes
     // (0x6c7a88).

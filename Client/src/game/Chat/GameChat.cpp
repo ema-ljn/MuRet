@@ -258,7 +258,7 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
     if (context.texts == nullptr)
         return Core::Unexpected(std::string("0x56c440: los comandos sin Text.bmd"));
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Hud::GamePanels panels(context.world, context.random);
+    Ui::GamePanels panels(context.world, context.random);
     const Chat::ChatCommandContext commands{
         .texts = *context.texts,
         .items = context.items,
@@ -295,7 +295,7 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
         .openThePersonalShop = [&context]() -> Core::Expected<void, std::string>
         {
             // 0x65ac3f: opening one's own closes the rest except the inventory, with the 3D and the 31.
-            Hud::GamePanels shops(context.world, context.random);
+            Ui::GamePanels shops(context.world, context.random);
             shops.LendTheSession(context.world, context.random, context.send, context.sendWindowClose);
             auto opened = shops.Registry().Open(Ui::PersonalShopPanel);
             if (!opened.HasValue())
@@ -644,7 +644,7 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     if (runtime.panels.field78abb00 == EnterBlockingField)
         return {};
     {
-        Hud::GamePanels panels(context.world, context.random);
+        Ui::GamePanels panels(context.world, context.random);
         panels.LendTheSession(context.world, context.random, context.send, context.sendWindowClose);
         auto taken = panels.Registry().PanelKey(EnterVirtualKey);
         if (!taken.HasValue())

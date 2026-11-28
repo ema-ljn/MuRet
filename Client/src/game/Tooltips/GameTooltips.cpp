@@ -511,7 +511,7 @@ Core::Expected<void, std::string> DrawTheTooltips(Ui::GameHudContext& context)
             !drawn.HasValue())
             return drawn;
     }
-    Hud::GamePanels panels(world, context.random);
+    Ui::GamePanels panels(world, context.random);
     if (!panels.Registry().IsOpen(Ui::InventoryPanel))
         return {};
     return DrawTheSetWindow(context, context.hud.inventoryX, context.hud.inventoryY);

@@ -15,6 +15,7 @@
 #include "Kernel/ActorState.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldEntryResources.h"
+#include "Terrain/WorldTerrain.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Assets/FaunaModels.h"

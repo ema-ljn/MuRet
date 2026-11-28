@@ -150,7 +150,7 @@ void LendTheCastleLifecycleTo(Ui::PanelContext& panels, Kernel::WorldState& worl
     panels.castleSeniorBlocked = [&world, services]() { return Warn(world.Runtime(), services, BusySeniorText); };
 }
 
-void LendTheCastlePanelServices(Hud::GamePanels& panels, Kernel::WorldState& world, Crt::CrtRandom& random,
+void LendTheCastlePanelServices(Ui::GamePanels& panels, Kernel::WorldState& world, Crt::CrtRandom& random,
                                 const CastleSender& send, const Kernel::WorldEntryResources* entryResources,
                                 CastleWindowServices services)
 {
@@ -170,14 +170,14 @@ void LendTheCastlePanelServices(Hud::GamePanels& panels, Kernel::WorldState& wor
     panels.LendTheNpcWindows(world, random, Items::InventoryServicesOf(*entryResources), std::move(sender));
 }
 
-void LendTheCastlePanelServices(Hud::GamePanels& panels, const CastleReceiveContext& context)
+void LendTheCastlePanelServices(Ui::GamePanels& panels, const CastleReceiveContext& context)
 {
     LendTheCastlePanelServices(
         panels, context.world, context.random, context.send, context.entryResources,
         {.measure = context.measure, .texts = context.texts, .screen = context.screen, .now = context.tick});
 }
 
-void LendTheCastlePanelServices(Hud::GamePanels& panels, const Kernel::WorldEntryResources& resources,
+void LendTheCastlePanelServices(Ui::GamePanels& panels, const Kernel::WorldEntryResources& resources,
                                 const CastleSender& send)
 {
     LendTheCastlePanelServices(panels, resources.world, resources.cloth.random, send ? send : resources.sendGamePacket,

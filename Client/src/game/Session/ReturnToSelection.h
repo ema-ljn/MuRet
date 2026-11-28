@@ -4,6 +4,11 @@
 
 #include <string>
 
+namespace Client::Kernel
+{
+struct WorldEntryResources;
+} // namespace Client::Kernel
+
 // La vuelta del juego a la selección: el F1 02 con 1 que llega cifrado, 0x4c2710 (0x4c3626..0x4c390f) y
 // 0x4c2480, en lo que MuRet tiene del mundo. Los paquetes que manda (el F3 00 y los dos C1 03 31) son
 // de la sesión, prestados al reset mediante WorldEntryResources. Contrato:
@@ -33,8 +38,3 @@ namespace Client::Scenes
 // 0x4c2480, compartido con el cambio de servidor.
 [[nodiscard]] Core::Expected<void, std::string> ResetForTheSelection(const Kernel::WorldEntryResources& resources);
 } // namespace Client::Scenes
-
-namespace Client::Kernel
-{
-struct WorldEntryResources;
-} // namespace Client::Kernel

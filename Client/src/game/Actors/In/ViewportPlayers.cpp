@@ -19,6 +19,7 @@
 #include "Models/Animation.h"
 #include "Protocol/Actors/Viewport.h"
 #include "Kernel/WorldEntryResources.h"
+#include "Models/IModelLibrary.h"
 #include "Tables/PlayerModels.h"
 #include "Terrain/TerrainCulling.h"
 #include "Models/Cloth.h"

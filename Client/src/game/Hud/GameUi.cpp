@@ -158,7 +158,7 @@ Guild::GuildSender GuildSenderOf(Ui::IGameUiRequests* requests)
 }
 
 // The dialogs step and the windows step have different registries; both need the full closes.
-void LendTheUiPanelCloses(GamePanels& panels, const Ui::GameUiContext& context)
+void LendTheUiPanelCloses(Ui::GamePanels& panels, const Ui::GameUiContext& context)
 {
     CastleSiege::CastleSender send;
     if (context.requests != nullptr)
@@ -2389,7 +2389,7 @@ Core::Expected<void, std::string> StepTheGameDialogs(const Ui::GameUiContext& co
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = runtime.ui;
     Ui::DialogState& dialogs = runtime.dialogs;
-    GamePanels panels(context.world, context.random, GamePanelTables{.texts = context.texts});
+    Ui::GamePanels panels(context.world, context.random, Ui::GamePanelTables{.texts = context.texts});
     // Esc (0x623f17 → 0x657880) closes the lowest open window: the trade sends the 3D, another's shop the 3F 07 and the
     // quests the 31, through the session.
     LendTheUiPanelCloses(panels, context);
@@ -2446,8 +2446,8 @@ Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context
     if (context.mouseY >= HudTop)
         ui.mouseOnUi = 1;
     const OldWindowSight sight(context);
-    GamePanels gamePanels(context.world, context.random,
-                          GamePanelTables{.items = context.inventory != nullptr ? context.inventory->items : nullptr,
+    Ui::GamePanels gamePanels(context.world, context.random,
+                          Ui::GamePanelTables{.items = context.inventory != nullptr ? context.inventory->items : nullptr,
                                           .itemSetTables = context.itemSetTables,
                                           .texts = context.texts});
     gamePanels.LendThePartyList(context.world, context.requests);
@@ -2568,7 +2568,7 @@ Core::Expected<void, std::string> StepTheFunctionKeys(const Ui::GameUiContext& c
         Ui::ChatLogFrame& frame = runtime.hud.chatFrame;
         if (ui.chatModes.placement == 1)
         {
-            GamePanels gamePanels(context.world, context.random);
+            Ui::GamePanels gamePanels(context.world, context.random);
             Ui::PanelRegistry& panels = gamePanels.Registry();
             const bool left = panels.IsOpen(Ui::InventoryPanel) &&
                               (panels.IsOpen(Ui::CharacterPanel) || panels.IsOpen(Ui::TradePanel) ||
@@ -2709,7 +2709,7 @@ Core::Expected<void, std::string> PickInTheFrame(const FramePickingContext& cont
     }
     const std::array<std::uint8_t, 2> order = CharacterSearchOrder(context);
     // 0x59f48d → 0x5e4140: with the party closed, the list on the right; if it chooses, 0x59e3b0 (0x59f494 → 0x59f52a).
-    GamePanels panels(context.world, context.random);
+    Ui::GamePanels panels(context.world, context.random);
     if (Party::PickFromThePartyList(context, panels.Registry()))
     {
         Party::FindThePartyInTheViewport(context.world);

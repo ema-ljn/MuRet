@@ -52,7 +52,7 @@ Core::Expected<void, std::string> ShowTheNewState(const Kernel::WorldEntryResour
 {
     Kernel::WorldState& world = resources.world;
     SetTheQuestState(world, index, state);
-    Hud::GamePanels panels(world, resources.cloth.random, Hud::GamePanelTables{.texts = resources.texts});
+    Ui::GamePanels panels(world, resources.cloth.random, Ui::GamePanelTables{.texts = resources.texts});
     CastleSiege::LendTheCastlePanelServices(panels, resources);
     if (auto closed = panels.Registry().CloseAll(); !closed.HasValue())
         return closed;

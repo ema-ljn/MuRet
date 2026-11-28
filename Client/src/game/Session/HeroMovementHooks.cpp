@@ -60,20 +60,20 @@ Ui::OldWindowGlobals HeroMovementHooks::OldWindowGlobalsOf(Kernel::WorldRuntime&
 
 std::int32_t HeroMovementHooks::WorldWidth(const Movement::HeroMovementContext& context) const
 {
-    Hud::GamePanels panels(context.world, context.random);
+    Ui::GamePanels panels(context.world, context.random);
     return panels.Registry().WorldWidth();
 }
 
 bool HeroMovementHooks::IsPanelOpen(const Movement::HeroMovementContext& context, Ui::PanelId panel) const
 {
-    Hud::GamePanels panels(context.world, context.random);
+    Ui::GamePanels panels(context.world, context.random);
     return panels.Registry().IsOpen(panel);
 }
 
 Core::Expected<void, std::string> HeroMovementHooks::ClosePanel(const Movement::HeroMovementContext& context,
                                                                 Ui::PanelId panel) const
 {
-    Hud::GamePanels panels(context.world, context.random);
+    Ui::GamePanels panels(context.world, context.random);
     panels.LendTheSession(context.world, context.random, context.sendGamePacket, context.sendWindowClose);
     // 0x56b3d2, 0x56b41e and 0x56b48a: the warehouse, the chaos box and the NPC shop close through 0x657ab0, which
     // empties their grids and sends their packet (Ui::PanelContext::npcWindowClosing).

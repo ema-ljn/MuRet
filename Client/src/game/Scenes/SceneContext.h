@@ -37,6 +37,11 @@ namespace Client::FrontEnd
 class SelectionState;
 } // namespace Client::FrontEnd
 
+namespace Client::Kernel
+{
+struct WorldEntryResources;
+} // namespace Client::Kernel
+
 // What the scenes share. main.cpp builds it and it outlives the SceneManager; the tests, with a FakeTextureStore
 // (support/). What was read before the first scene goes apart, in GameData.h.
 namespace Client::Scenes
@@ -95,8 +100,3 @@ struct SceneContext
                                                   : Models::OriginalFramePace::ByTheClock;
 }
 } // namespace Client::Scenes
-
-namespace Client::Kernel
-{
-struct WorldEntryResources;
-} // namespace Client::Kernel

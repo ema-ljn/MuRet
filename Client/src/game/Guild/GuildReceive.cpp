@@ -226,7 +226,7 @@ Core::Expected<GuildTableEntry*, std::string> EntryOf(GuildState& guild, std::in
 // The panels' registry with the guild hooks, to open and close like the original.
 Core::Expected<bool, std::string> OpenThePanel(const GuildReceiveContext& context, Ui::PanelId id)
 {
-    Hud::GamePanels panels(context.world, context.random);
+    Ui::GamePanels panels(context.world, context.random);
     if (context.worldEntry != nullptr)
         CastleSiege::LendTheCastlePanelServices(panels, *context.worldEntry, context.send);
     else
@@ -239,7 +239,7 @@ Core::Expected<bool, std::string> OpenThePanel(const GuildReceiveContext& contex
 
 Core::Expected<bool, std::string> CloseThePanel(const GuildReceiveContext& context, Ui::PanelId id)
 {
-    Hud::GamePanels panels(context.world, context.random);
+    Ui::GamePanels panels(context.world, context.random);
     panels.LendTheGuild(context.world, context.send);
     return panels.Registry().Close(id);
 }

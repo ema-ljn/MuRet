@@ -28,6 +28,7 @@
 #include "Kernel/SceneId.h"
 #include "FrontEnd/SelectionState.h"
 #include "Kernel/WorldEntryResources.h"
+#include "Session/ModuleStates.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/MessageArea.h"
@@ -211,7 +212,7 @@ Core::Expected<void, std::string> AddTheWelcomeLine(const Kernel::WorldEntryReso
 
 Core::Expected<void, std::string> CloseTransitionWindows(const Kernel::WorldEntryResources& resources)
 {
-    Hud::GamePanels panels(resources.world, resources.cloth.random);
+    Ui::GamePanels panels(resources.world, resources.cloth.random);
     CastleSiege::LendTheCastlePanelServices(panels, resources);
     return panels.Registry().CloseAll();
 }

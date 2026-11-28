@@ -171,7 +171,7 @@ Items::InventoryMoveContext MovesOf(const Kernel::WorldEntryResources& resources
 }
 } // namespace
 
-void LendTheNpcWindows(Hud::GamePanels& panels, const Kernel::WorldEntryResources& resources)
+void LendTheNpcWindows(Ui::GamePanels& panels, const Kernel::WorldEntryResources& resources)
 {
     panels.LendTheNpcWindows(resources.world, resources.cloth.random, Items::InventoryServicesOf(resources),
                              resources.sendNpcWindowPacket);
@@ -282,8 +282,8 @@ Core::Expected<void, std::string> ApplyTalkResult(const Npc::TalkResult& talk,
                                                   const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    Hud::GamePanels panels(resources.world, resources.cloth.random,
-                           Hud::GamePanelTables{.items = resources.items, .itemSetTables = resources.itemSetTables});
+    Ui::GamePanels panels(resources.world, resources.cloth.random,
+                           Ui::GamePanelTables{.items = resources.items, .itemSetTables = resources.itemSetTables});
     std::optional<std::string> sendError;
     CastleSiege::CastleSender sender;
     if (resources.sendNpcWindowPacket)

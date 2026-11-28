@@ -235,7 +235,7 @@ TEST_P(CastleSiegeReceiveTest, ClosingTheRegistrationSendsTheWindowCloseOnlyOnce
 {
     Runtime().panels.delegated.castleSiege = 1;
     Castle().registration.tab = 2;
-    Client::Hud::GamePanels panels(*m_world, m_random);
+    Client::Ui::GamePanels panels(*m_world, m_random);
     panels.LendTheCastleRequests(*m_world, Context().send);
     const auto closed = panels.Registry().CloseByMask(Client::Ui::CastleSiegePanel);
     ASSERT_TRUE(closed.HasValue()) << closed.Error();
@@ -253,7 +253,7 @@ TEST_P(CastleSiegeReceiveTest, ClosingTheRegistrationSendsTheWindowCloseOnlyOnce
 
 TEST_P(CastleSiegeReceiveTest, OpeningTheSeniorRequestsBothNpcListsAndTaxesInOrder)
 {
-    Client::Hud::GamePanels panels(*m_world, m_random);
+    Client::Ui::GamePanels panels(*m_world, m_random);
     panels.LendTheCastleRequests(*m_world, Context().send);
     const auto opened = panels.Registry().Open(Client::Ui::CastleSiegeListPanel);
     ASSERT_TRUE(opened.HasValue()) << opened.Error();
@@ -270,7 +270,7 @@ TEST_P(CastleSiegeReceiveTest, OpeningTheSeniorRequestsBothNpcListsAndTaxesInOrd
 
 TEST_P(CastleSiegeReceiveTest, TheHuntWindowOpensWithoutARequestAndClosesWith31)
 {
-    Client::Hud::GamePanels panels(*m_world, m_random);
+    Client::Ui::GamePanels panels(*m_world, m_random);
     panels.LendTheCastleRequests(*m_world, Context().send);
     const auto opened = panels.Registry().Open(Client::Ui::SecondCastleSiegePanel);
     ASSERT_TRUE(opened.HasValue()) << opened.Error();
@@ -734,7 +734,7 @@ TEST_P(CastleSiegeReceiveTest, BusySeniorCloseReturnsTrueButKeepsTheWindowAndUse
     Runtime().npcWindows.chaosBox[31].id = 0;
     Runtime().panels.delegated.castleSiegeList = 1;
     Runtime().panels.delegated.castleSiegeListMode = 3;
-    Client::Hud::GamePanels panels(*m_world, m_random);
+    Client::Ui::GamePanels panels(*m_world, m_random);
     Client::CastleSiege::LendTheCastlePanelServices(panels, Context());
     auto closed = panels.Registry().Close(Client::Ui::CastleSiegeListPanel);
     ASSERT_TRUE(closed.HasValue()) << closed.Error();
@@ -762,7 +762,7 @@ TEST_P(CastleSiegeReceiveTest, SeniorCloseChooses87Or31AndPreservesTheTabAndAnUn
         auto& dialog = Runtime().panels.delegated.panelDialog;
         dialog.opened = 18;
         Castle().senior.dialogId = 17;
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         Client::CastleSiege::LendTheCastlePanelServices(panels, Context());
         const auto closed = panels.Registry().CloseByMask(Client::Ui::CastleSiegeListPanel);
         ASSERT_TRUE(closed.HasValue()) << closed.Error();

@@ -179,7 +179,7 @@ protected:
     // Open or Close of a panel as the original calls it (0x6599a0 and 0x65cae0), with the wire.
     void OpenPanel(Client::Ui::PanelId id)
     {
-        Client::Hud::GamePanels panels(*m_world, m_cloth.random);
+        Client::Ui::GamePanels panels(*m_world, m_cloth.random);
         panels.LendThePersonalShops(*m_world, m_cloth.random, Sender());
         const auto opened = panels.Registry().Open(id);
         ASSERT_TRUE(opened.HasValue()) << opened.Error();
@@ -187,7 +187,7 @@ protected:
     }
     void ClosePanel(Client::Ui::PanelId id)
     {
-        Client::Hud::GamePanels panels(*m_world, m_cloth.random);
+        Client::Ui::GamePanels panels(*m_world, m_cloth.random);
         panels.LendThePersonalShops(*m_world, m_cloth.random, Sender());
         const auto closed = panels.Registry().Close(id);
         ASSERT_TRUE(closed.HasValue()) << closed.Error();

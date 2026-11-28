@@ -25,6 +25,7 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Effects/SkullEffects.h"
 #include "Kernel/WorldEntryResources.h"
+#include "Models/IModelLibrary.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"

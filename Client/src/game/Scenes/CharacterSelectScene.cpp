@@ -449,7 +449,7 @@ bool CharacterSelectScene::PrepareTheCharacters()
         send = m_context.worldEntry->sendGamePacket;
     if (!send && m_session != nullptr)
         send = [session = m_session](Protocol::Outgoing packet) { session->SendGamePacket(std::move(packet)); };
-    Hud::GamePanels panels(*m_context.world, m_context.cloth->random);
+    Ui::GamePanels panels(*m_context.world, m_context.cloth->random);
     panels.LendTheSiegeControls(*m_context.world, std::move(send));
     for (const auto id : {Ui::SiegeWeaponPanel, Ui::SecondSiegeWeaponPanel})
     {

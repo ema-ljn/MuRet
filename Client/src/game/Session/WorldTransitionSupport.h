@@ -11,6 +11,11 @@ namespace Client::Kernel
 struct ActorState;
 } // namespace Client::Kernel
 
+namespace Client::Kernel
+{
+struct WorldEntryResources;
+} // namespace Client::Kernel
+
 namespace Client::Scenes
 {
 [[nodiscard]] Kernel::ActorState& PublishedHero(const Kernel::WorldEntryResources& resources);
@@ -44,8 +49,3 @@ void CreateTransitionArrival(Kernel::ActorState& actor, const Kernel::WorldEntry
 // corta.
 [[nodiscard]] Core::Expected<void, std::string> AddTheWelcomeLine(const Kernel::WorldEntryResources& resources);
 } // namespace Client::Scenes
-
-namespace Client::Kernel
-{
-struct WorldEntryResources;
-} // namespace Client::Kernel

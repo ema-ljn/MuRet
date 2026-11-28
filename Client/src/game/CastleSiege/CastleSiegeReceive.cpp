@@ -153,7 +153,7 @@ Core::Expected<void, std::string> ApplyState(const Castle::CastleState& state, c
     case 2:
     {
         // 0x4e50f2: 0x6599a0(0x80000, 0) without checking what it returns, and 0x64b0f0.
-        Hud::GamePanels panels(context.world, context.random);
+        Ui::GamePanels panels(context.world, context.random);
         LendTheCastlePanelServices(panels, context);
         auto opened = panels.Registry().Open(Ui::CastleSiegePanel);
         if (!opened.HasValue())

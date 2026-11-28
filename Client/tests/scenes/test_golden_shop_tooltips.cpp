@@ -798,7 +798,7 @@ TEST_F(GoldenShopTooltipsTest, EveryShopItemDrawsItsModelInTheShopGrid)
             .batch = batch, .models = models, .poseCarry = poseCarry, .itemContext = itemContext, .pass = pass.Value()};
         GameHudContext context = Context();
         context.uiItems = &resources;
-        Client::Hud::GamePanels panels(m_world, m_random);
+        Client::Ui::GamePanels panels(m_world, m_random);
         const auto drawn = Client::Hud::DrawTheGridItems(context, panels.Registry());
         Client::Items::CloseUiItemPass(resources);
         if (!drawn.HasValue())

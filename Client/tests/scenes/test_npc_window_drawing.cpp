@@ -176,14 +176,14 @@ protected:
     Client::Core::Expected<void, std::string> DrawTheShop(std::int32_t x, std::int32_t y, bool projecting = false)
     {
         GameHudContext context = Context(x, y, projecting);
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         return Client::Npc::DrawTheNpcShop(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> DrawTheWarehouse(std::int32_t x, std::int32_t y, bool leftDown = false)
     {
         GameHudContext context = Context(x, y, false, leftDown);
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         return Client::Npc::DrawTheWarehouse(context, panels.Registry());
     }
 
@@ -241,7 +241,7 @@ TEST_P(NpcWindowDrawingTest, ThePanel2000DrawsTheAcceptanceAndBothButtons)
         m_sprites.Begin(Screen640);
         m_text.texts.clear();
         GameHudContext context = Context(0, 0, false);
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         const auto drawn = Client::Npc::DrawThePanel2000(context, panels.Registry());
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(Runtime().hud.inventoryX, 450);

@@ -1695,7 +1695,7 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
 {
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    GamePanels panels(world, context.random);
+    Ui::GamePanels panels(world, context.random);
     Frame frame{.context = context,
                 .runtime = runtime,
                 .own = world.OwnCharacter(),
@@ -1851,7 +1851,7 @@ Core::Expected<void, std::string> DrawTheOverlays(Ui::GameHudContext& context)
     if (mode == Ui::ItemHelpMode)
         return Tooltips::DrawTheItemHelp(context);
     // 0x5b10cf..0x5b10e0: IsOpen(2), the /move window.
-    GamePanels panels(world, context.random);
+    Ui::GamePanels panels(world, context.random);
     if (panels.Registry().IsOpen(Ui::MovePanel))
         return DrawTheMoveWindow(context);
     return {};
@@ -1890,7 +1890,7 @@ Core::Expected<void, std::string> DrawTheGameCursor(Ui::GameHudContext& context)
     if (targets[3] != -1)
         return Core::Unexpected(
             std::string("0x5ac3d8: el cursor de los objetos lee su tabla (0x7d34820), de la CL9.1"));
-    GamePanels panels(world, context.random);
+    Ui::GamePanels panels(world, context.random);
     const Kernel::ActorState& hero = world.Hero();
     if (hero.safeZone == 0 && targets[2] != -1)
     {

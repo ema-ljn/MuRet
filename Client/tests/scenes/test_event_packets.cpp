@@ -309,7 +309,7 @@ protected:
     {
         auto other = std::make_unique<WorldState>();
         CrtRandom expected = random;
-        Client::Hud::GamePanels panels(*other, expected);
+        Client::Ui::GamePanels panels(*other, expected);
         EXPECT_TRUE(panels.Registry().CloseAll().HasValue());
         return expected.State();
     }

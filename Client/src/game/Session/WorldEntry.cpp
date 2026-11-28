@@ -232,7 +232,7 @@ void StartTheWait(const Kernel::WorldEntryResources& resources)
 // consultas del comercio y de la tienda de NPC.
 Core::Expected<void, std::string> CloseTheWindows(const Kernel::WorldEntryResources& resources)
 {
-    Hud::GamePanels panels(resources.world, resources.cloth.random);
+    Ui::GamePanels panels(resources.world, resources.cloth.random);
     CastleSiege::LendTheCastlePanelServices(panels, resources);
     return panels.Registry().CloseAll();
 }

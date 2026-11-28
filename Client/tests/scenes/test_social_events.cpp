@@ -697,7 +697,7 @@ TEST_P(SocialEventsTest, ClosingTheOpenTradeByHandWithoutTheCableCutsBeforeTheCa
     auto stage = MakeStage();
     OpenTheTrade(*stage);
     const CrtRandom before = stage->cloth.random;
-    Client::Hud::GamePanels panels(*stage->world, stage->cloth.random);
+    Client::Ui::GamePanels panels(*stage->world, stage->cloth.random);
     const auto cut = panels.Registry().Close(Client::Ui::TradePanel);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x657fe1"), std::string::npos);

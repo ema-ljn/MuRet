@@ -184,7 +184,7 @@ protected:
                                .sprites = m_sprites,
                                .text = m_text,
                                .guildMarks = withMarks ? &m_marks : nullptr};
-        Client::Hud::GamePanels panels(*m_world, m_random);
+        Client::Ui::GamePanels panels(*m_world, m_random);
         return Client::Guild::DrawTheWarScore(context, panels.Registry());
     }
 

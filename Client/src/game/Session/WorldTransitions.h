@@ -10,6 +10,11 @@ namespace Client::Protocol::Movement
 struct Teleport;
 struct Regen;
 } // namespace Client::Protocol::Movement
+namespace Client::Kernel
+{
+struct WorldEntryResources;
+} // namespace Client::Kernel
+
 namespace Client::Scenes
 {
 class IWorldTransitionPublisher;
@@ -21,8 +26,3 @@ class IWorldTransitionPublisher;
 [[nodiscard]] Core::Expected<void, std::string>
 ApplyRegen(const Protocol::Movement::Regen& reply, std::uint16_t playerKey, const Kernel::WorldEntryResources& resources);
 } // namespace Client::Scenes
-
-namespace Client::Kernel
-{
-struct WorldEntryResources;
-} // namespace Client::Kernel

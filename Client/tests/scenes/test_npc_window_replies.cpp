@@ -208,7 +208,7 @@ protected:
     template <typename Body> void WithThePanels(Body body)
     {
         const WorldEntryResources resources = stage->Resources();
-        Client::Hud::GamePanels panels(stage->world, stage->cloth.random);
+        Client::Ui::GamePanels panels(stage->world, stage->cloth.random);
         Client::Npc::LendTheNpcWindows(panels, resources);
         body(panels.Registry());
     }

@@ -210,21 +210,21 @@ protected:
 
     Client::Core::Expected<void, std::string> Window()
     {
-        Client::Hud::GamePanels panels(world, random);
+        Client::Ui::GamePanels panels(world, random);
         GameHudContext context = Context();
         return Client::Hud::DrawTheInventory(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> GridItems()
     {
-        Client::Hud::GamePanels panels(world, random);
+        Client::Ui::GamePanels panels(world, random);
         GameHudContext context = Context();
         return Client::Hud::DrawTheGridItems(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> GridNumbers()
     {
-        Client::Hud::GamePanels panels(world, random);
+        Client::Ui::GamePanels panels(world, random);
         GameHudContext context = Context();
         return Client::Hud::DrawTheGridNumbers(context, panels.Registry());
     }
@@ -987,7 +987,7 @@ TEST_F(GameInventoryHudTest, TheGridItemsDrawInTheUiPassInTwoMapsAndTwoResolutio
             events.clear();
             Client::Items::UiItemResources resources = UiItems(screen);
             {
-                Client::Hud::GamePanels panels(world, random);
+                Client::Ui::GamePanels panels(world, random);
                 GameHudContext context = Context();
                 context.uiItems = &resources;
                 const auto drawn = Client::Hud::DrawTheGridItems(context, panels.Registry());

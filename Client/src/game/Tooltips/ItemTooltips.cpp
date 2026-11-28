@@ -140,7 +140,7 @@ Core::Expected<void, std::string> WriteTheShopPrice(Ui::GameHudContext& context,
     if (id == Scroll || (id >= FirstQuestScroll && id <= LastQuestScroll) ||
         (id == WarriorRing && level >= 1 && level <= 2))
         return {};
-    Hud::GamePanels panels(context.world, context.random);
+    Ui::GamePanels panels(context.world, context.random);
     Ui::PanelRegistry& registry = panels.Registry();
     if (registry.IsOpen(Ui::NpcShopPanel) && id != LuckyBox &&
         !(id == EventTicket && level >= 1 && level <= LastFreeTicketLevel))

@@ -112,7 +112,7 @@ std::optional<std::string> AnEntryPastTheGrid(std::span<const Shop::ShopListEntr
 Core::Expected<void, std::string> CloseBothShops(const Kernel::WorldEntryResources& resources,
                                                  const Social::GamePacketSender& send)
 {
-    Hud::GamePanels panels(resources.world, resources.cloth.random);
+    Ui::GamePanels panels(resources.world, resources.cloth.random);
     panels.LendThePersonalShops(resources.world, resources.cloth.random, send);
     for (const Ui::PanelId id : {Ui::PersonalShopPanel, Ui::OtherShopPanel})
     {
@@ -247,7 +247,7 @@ Core::Expected<void, std::string> ApplyShopItemList(const Shop::ShopItemList& li
     }
     Kernel::WorldState& world = resources.world;
     Social::PersonalShopState& shops = world.Runtime().social.personalShop;
-    Hud::GamePanels panels(world, resources.cloth.random);
+    Ui::GamePanels panels(world, resources.cloth.random);
     // Opening someone else's shop (0x65b319) closes the rest: the trade with the 3D and the quests with the 31.
     CastleSiege::LendTheCastlePanelServices(panels, resources, send);
     Ui::PanelRegistry& registry = panels.Registry();

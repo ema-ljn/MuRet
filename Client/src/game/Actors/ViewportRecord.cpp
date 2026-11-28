@@ -8,6 +8,7 @@
 #include "Actors/WalkPath.h"
 #include "Protocol/FrontEnd/CharacterName.h"
 #include "Kernel/WorldEntryResources.h"
+#include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainDefines.h"
 #include "FrontEnd/NameChecks.h"
 

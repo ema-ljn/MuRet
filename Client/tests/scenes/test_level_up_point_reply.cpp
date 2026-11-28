@@ -40,8 +40,8 @@ namespace
 {
 using Client::Crt::CrtRandom;
 using Client::Kernel::OwnCharacterRecord;
-using Client::Protocol::Player::LevelUpPointResult;
 using Client::Kernel::WorldEntryResources;
+using Client::Protocol::Player::LevelUpPointResult;
 
 constexpr std::uint32_t Seed = 0x2468;
 constexpr int Own = Client::Models::OwnRecordCloseRandoms;

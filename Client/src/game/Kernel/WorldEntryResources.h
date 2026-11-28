@@ -111,9 +111,9 @@ struct WorldEntryResources
     // The NPC windows' packets (CL9 milestone 6, Npc/NpcWindows.h), bound to App::ServerSession::SendNpcWindowPacket.
     // Empty: what they send stops with an error.
     std::function<Core::Expected<void, std::string>(Protocol::Outgoing)> sendNpcWindowPacket{};
-    // 0x419900: the plain C1 03 31 that closes the quests (0x657a90 from the A1, the A2 and the map changes), and the one
-    // 0x657a90 sends when closing an event NPC (0x1000 or 0x4000, 0x658a18 and 0x658c0e; CL9 milestone 11) in the entry,
-    // the teleport and the regen. Empty: closing them stops.
+    // 0x419900: the plain C1 03 31 that closes the quests (0x657a90 from the A1, the A2 and the map changes), and the
+    // one 0x657a90 sends when closing an event NPC (0x1000 or 0x4000, 0x658a18 and 0x658c0e; CL9 milestone 11) in the
+    // entry, the teleport and the regen. Empty: closing them stops.
     std::function<void()> sendWindowClose{};
     // What measures the incoming messages (00, 01, 02, 0C, 0D) entering the chat (0x555190, 0x554610, 0x45bb20): the
     // frame's measurer and the window's size. Without the measurer, a message stops with an error.

@@ -810,7 +810,7 @@ void SpendUiItemRandoms(Ui::GameHudContext& context, std::int32_t model, std::ui
 } // namespace
 
 Core::Expected<UiItemBox, std::string> ItemSizeOf(const Ui::GameHudContext& context, std::int32_t type,
-                                                         std::string_view where)
+                                                  std::string_view where)
 {
     if (context.items == nullptr)
         return Core::Unexpected(std::format("{}: sin Item.bmd", where));
@@ -826,9 +826,8 @@ Core::Expected<UiItemBox, std::string> ItemSizeOf(const Ui::GameHudContext& cont
     return box;
 }
 
-Core::Expected<void, std::string> DrawUiItem(Ui::GameHudContext& context, const UiItemBox& box,
-                                             std::int32_t type, std::uint32_t level, std::uint8_t excellent,
-                                             std::uint8_t set, bool always)
+Core::Expected<void, std::string> DrawUiItem(Ui::GameHudContext& context, const UiItemBox& box, std::int32_t type,
+                                             std::uint32_t level, std::uint8_t excellent, std::uint8_t set, bool always)
 {
     // 0x5e1486..0x5e1d69: under the mouse, the box's point and 0x620480 with it (no effects outside 0x7d36834).
     const bool hovered = UiItemHovered(box, context.mouse, context.world.Runtime().cursorItemCount, always);

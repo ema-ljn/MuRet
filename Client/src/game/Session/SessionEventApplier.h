@@ -4,7 +4,7 @@
 #include "Session/ISessionEventSink.h"
 #include "Session/WorldEvent.h"
 #include "Core/Expected.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 
 #include <cstddef>
 #include <span>

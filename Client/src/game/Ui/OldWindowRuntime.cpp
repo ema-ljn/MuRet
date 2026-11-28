@@ -5,6 +5,7 @@
 #include "Kernel/MouseState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Ui/GameUiState.h"
+#include "Ui/OldWindows.h"
 #include "Ui/PanelDialog.h"
 #include "Ui/PanelRegistry.h"
 

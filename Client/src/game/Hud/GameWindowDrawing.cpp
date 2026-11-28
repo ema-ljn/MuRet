@@ -52,8 +52,8 @@ constexpr std::uint32_t TitleBoxDesignWidth = 120;
 constexpr std::uint32_t DesignWidth = 640;
 
 using Math::F32;
-using Render::Color;
 using Math::Truncate;
+using Render::Color;
 
 // What 0x554180 and 0x5542f0 measure after drawing: GetTextExtentPoint32 with the DC's font, the width clipped to
 // `limit` if positive and smaller, and both scaled to 640 × 480 (fdiv by rx and ry and _ftol).

@@ -109,8 +109,8 @@ public:
 
     // 0x6605b0 in the UI step, with the mouse in 640 × 480 and the step's clock; what the positions window sends goes
     // through `send`.
-    void LendThePanelDialogStep(Kernel::WorldState& world, const std::function<void(Protocol::Outgoing)>& send, std::int32_t mouseX,
-                                std::int32_t mouseY, std::uint32_t now);
+    void LendThePanelDialogStep(Kernel::WorldState& world, const std::function<void(Protocol::Outgoing)>& send,
+                                std::int32_t mouseX, std::int32_t mouseY, std::uint32_t now);
 
     // 0x657959: the step of guild window 2 ([0x7d536f4]) with the mouse, the clock, Text.bmd and the filters.
     void LendTheSecondGuildStep(const Guild::SecondGuildStepContext& context);

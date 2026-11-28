@@ -1,20 +1,10 @@
 #pragma once
 
 #include "Core/Expected.h"
-#include "Core/PixelSize.h"
-#include "Tables/ItemTable.h"
-#include "Tables/SkillTable.h"
-#include "Protocol/Outgoing.h"
-#include "Kernel/SceneId.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Session/ModuleStates.h"
-#include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
 #include <cstdint>
-#include <filesystem>
-#include <functional>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -126,5 +116,6 @@ ApplyWorldEntry(const Protocol::FrontEnd::CharacterSelectResult& reply, std::uin
 // aparte para probarlo sin 0x512a30 (que sin las tablas de los conjuntos corta en 0x550d10, en
 // 0x40e1b0); recibe lo que ya se pidió.
 [[nodiscard]] Core::Expected<WorldEntryResult, std::string>
-SettleWorldEntry(WorldEntryResult result, const Kernel::WorldEntryResources& resources, IWorldEntryPublisher& publisher);
+SettleWorldEntry(WorldEntryResult result, const Kernel::WorldEntryResources& resources,
+                 IWorldEntryPublisher& publisher);
 } // namespace Client::Scenes

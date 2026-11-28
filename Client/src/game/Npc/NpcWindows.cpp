@@ -283,7 +283,7 @@ Core::Expected<void, std::string> ApplyTalkResult(const Npc::TalkResult& talk,
 {
     Kernel::WorldRuntime& runtime = resources.world.Runtime();
     Ui::GamePanels panels(resources.world, resources.cloth.random,
-                           Ui::GamePanelTables{.items = resources.items, .itemSetTables = resources.itemSetTables});
+                          Ui::GamePanelTables{.items = resources.items, .itemSetTables = resources.itemSetTables});
     std::optional<std::string> sendError;
     CastleSiege::CastleSender sender;
     if (resources.sendNpcWindowPacket)

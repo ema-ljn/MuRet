@@ -8,7 +8,6 @@
 #include "Core/PixelSize.h"
 #include "Math/FloatConstants.h"
 #include "Models/LogicalAccess.h"
-#include "Models/PassColors.h"
 #include "Render/OriginalQuad.h"
 #include "Render/SpriteBatch.h"
 #include "Render/SpriteVertex.h"
@@ -18,10 +17,8 @@
 #include "Render/Text/TextStyle.h"
 #include "Render/TextureSlot.h"
 #include "Kernel/ActorState.h"
-#include "Actors/Drawing/CharacterDrawing.h"
 #include "Ui/GameHudContext.h"
 #include "Chat/GameMessages.h"
-#include "Scenes/GameProjection.h"
 #include "Hud/GameWindowDrawing.h"
 #include "Guild/GuildMarks.h"
 #include "Guild/GuildState.h"
@@ -40,7 +37,6 @@
 #include "Ui/PanelRegistry.h"
 #include "Crt/SprintfFormat.h"
 #include "Kernel/ItemState.h"
-#include "Actors/Drawing/GameItemRenderState.h"
 #include "Ui/GameUiState.h"
 
 #include <algorithm>
@@ -59,12 +55,12 @@ namespace Client::Hud
 {
 namespace
 {
+using Items::DrawUiItem;
+using Items::ItemSizeOf;
 using Render::BlendMode;
 using Render::Color;
 using Ui::WindowDrawing::DrawTheGridBoxes;
 using Ui::WindowDrawing::SetWarningColor;
-using Items::DrawUiItem;
-using Items::ItemSizeOf;
 
 constexpr Color White{1.0f, 1.0f, 1.0f, 1.0f};
 // glColor3f(1, 0.9, 0.7) of 0x5e3760's numbers.
@@ -182,10 +178,7 @@ void DrawHelp(Ui::GameHudContext& context, int x, int y, std::string_view help)
     context.hud.textColors = Render::Text::TextColors{.text = 0xffffffffu, .background = 0};
 }
 
-
-
 } // namespace
-
 
 namespace
 {
@@ -255,7 +248,6 @@ void DrawTheEquipmentSlots(Ui::GameHudContext& context, std::int32_t x, std::int
     Quad(sprites, 0x10e, column115, row152, 20.0f, 20.0f, 0.625f, 0.625f);
 }
 } // namespace
-
 
 namespace
 {

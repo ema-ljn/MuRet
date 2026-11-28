@@ -1,14 +1,9 @@
 #pragma once
 
 #include "Core/Expected.h"
-#include "Render/SpriteBatch.h"
-#include "Kernel/ItemState.h"
 
-#include <cstddef>
 #include <cstdint>
-#include <span>
 #include <string>
-#include <string_view>
 
 // The inventory in the game's HUD (06 § El inventario, CL8 milestone 4): the window (0x5f2340 with 0x5ee220,
 // 0x5e2460, 0x5e3660 and the set label 0x40e720), the grids' 3D items (0x5f7610 → 0x5e2fc0 and 0x5e3760), the numbers

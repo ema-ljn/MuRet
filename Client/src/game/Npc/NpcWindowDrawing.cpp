@@ -255,8 +255,8 @@ Core::Expected<void, std::string> DrawTheNpcShop(Ui::GameHudContext& context, Ui
     const std::int32_t x = runtime.ui.npcWindowX;
     const std::int32_t y = runtime.ui.npcWindowY;
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
-    Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), runtime.npcWindows.grid, GridColumns,
-                          GridRows);
+    Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), runtime.npcWindows.grid,
+                                        GridColumns, GridRows);
     sprites.SetColor(White);
 
     // 0x5f47b0..0x5f4865: the title and the tax (sprintf of text 1623 with 0x78aba30), in boxes of 120 · W / 640.
@@ -343,7 +343,8 @@ Core::Expected<void, std::string> DrawTheWarehouse(Ui::GameHudContext& context, 
     const std::int32_t x = runtime.ui.npcWindowX;
     const std::int32_t y = runtime.ui.npcWindowY;
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
-    Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), npc.grid, GridColumns, GridRows);
+    Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), npc.grid, GridColumns,
+                                        GridRows);
     sprites.SetColor(White);
 
     // 0x5f4eba..0x5f4f6b: the title with the bold font, wsprintfA("%s (%s)") of text 234 and 240 or 241, in yellow when

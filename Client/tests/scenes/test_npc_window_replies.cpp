@@ -68,10 +68,10 @@
 namespace
 {
 using Client::Crt::CrtRandom;
+using Client::Kernel::WorldEntryResources;
 using Client::Network::Delivery;
 using Client::Network::Xor32Decode;
 using Client::Npc::NpcWindowState;
-using Client::Kernel::WorldEntryResources;
 using Client::Tests::Bytes;
 using Client::Tests::SameBytes;
 namespace Npc = Client::Protocol::Npc;

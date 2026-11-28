@@ -72,7 +72,6 @@
 #include "Ui/MessageArea.h"
 #include "FrontEnd/NameChecks.h"
 #include "Ui/OldWindows.h"
-#include "Ui/PanelDialog.h"
 #include "Ui/PanelRegistry.h"
 #include "Ui/SlideBanner.h"
 #include "Kernel/ItemState.h"
@@ -2182,7 +2181,8 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
     }
     // 0x5a4c6e..0x5a5504: the panel letters, B and R, without a text field, without a dialog and with the CS list
     // closed. The first one pressed does its thing and the following ones are not read on this step.
-    if (!Ui::GameTextInputBusy(runtime) && runtime.dialogs.current == 0 && runtime.panels.delegated.castleSiegeList == 0)
+    if (!Ui::GameTextInputBusy(runtime) && runtime.dialogs.current == 0 &&
+        runtime.panels.delegated.castleSiegeList == 0)
     {
         struct PanelLetter
         {
@@ -2373,10 +2373,11 @@ Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context
     if (context.mouseY >= HudTop)
         ui.mouseOnUi = 1;
     const OldWindowSight sight(context);
-    Ui::GamePanels gamePanels(context.world, context.random,
-                          Ui::GamePanelTables{.items = context.inventory != nullptr ? context.inventory->items : nullptr,
-                                          .itemSetTables = context.itemSetTables,
-                                          .texts = context.texts});
+    Ui::GamePanels gamePanels(
+        context.world, context.random,
+        Ui::GamePanelTables{.items = context.inventory != nullptr ? context.inventory->items : nullptr,
+                            .itemSetTables = context.itemSetTables,
+                            .texts = context.texts});
     gamePanels.LendThePartyList(context.world, context.requests);
     LendTheUiPanelCloses(gamePanels, context);
     if (context.chat != nullptr && context.chat->send)

@@ -43,8 +43,8 @@
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Protocol::Player::PkLevel;
 using Client::Kernel::WorldEntryResources;
+using Client::Protocol::Player::PkLevel;
 
 constexpr std::size_t ChosenSlot = 9;
 constexpr std::uint16_t ChosenKey = 0x0123;

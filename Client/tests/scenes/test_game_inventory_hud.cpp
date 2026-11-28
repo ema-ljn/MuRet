@@ -625,8 +625,8 @@ TEST_F(GameInventoryHudTest, TheWingsOfDarknessHangTheirJointsFromTheUiLocalObje
     {
         GameHudContext context = Context();
         context.uiItems = &resources;
-        const auto drawn = Client::Items::DrawUiItem(context, {.x = 465.0f, .y = 200.0f, .width = 40.0f, .height = 40.0f},
-                                                   0x1806, 0, 0, 0, false);
+        const auto drawn = Client::Items::DrawUiItem(
+            context, {.x = 465.0f, .y = 200.0f, .width = 40.0f, .height = 40.0f}, 0x1806, 0, 0, 0, false);
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     }
     Client::Items::CloseUiItemPass(resources);

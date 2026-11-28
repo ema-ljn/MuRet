@@ -9,7 +9,6 @@
 #include "Models/IModelLibrary.h"
 #include "Models/LogicalAccess.h"
 #include "Actors/ActorActions.h"
-#include "Actors/ActorsState.h"
 #include "Actors/ActorConstruction.h"
 #include "Actors/ActorEquipment.h"
 #include "Kernel/ActorState.h"
@@ -18,17 +17,18 @@
 #include "Session/IWorldEntryPublisher.h"
 #include "Hud/MapBanner.h"
 #include "Session/MapLoad.h"
+#include "Session/ModuleStates.h"
 #include "Player/OwnStatHelpers.h"
 #include "Kernel/SceneId.h"
 #include "FrontEnd/SelectionState.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldState.h"
 #include "Session/WorldTransitionSupport.h"
 #include "Camera/GameCamera.h"
 #include "Effects/ModelEffects.h"
 #include "Terrain/TerrainCulling.h"
-#include "Terrain/TerrainLighting.h"
 #include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainState.h"
 #include "Sound/SoundIds.h"
@@ -68,13 +68,14 @@ Kernel::ActorState& HeroOf(const Kernel::WorldEntryResources& resources)
 
 Actors::ActorStopContext StopContextOf(const Kernel::WorldEntryResources& resources, const Models::Skeleton& player)
 {
-    return Actors::ActorStopContext{
-        .runtime = resources.world.Runtime(),
-        .scene = Kernel::SceneId::Game,
-        .playerSkeleton = player,
-        .items = resources.items,
-        .random = resources.cloth.random,
-        .terrainWalls = Kernel::TerrainOf(resources).attributes ? &Kernel::TerrainOf(resources).attributes->cells : nullptr};
+    return Actors::ActorStopContext{.runtime = resources.world.Runtime(),
+                                    .scene = Kernel::SceneId::Game,
+                                    .playerSkeleton = player,
+                                    .items = resources.items,
+                                    .random = resources.cloth.random,
+                                    .terrainWalls = Kernel::TerrainOf(resources).attributes
+                                                        ? &Kernel::TerrainOf(resources).attributes->cells
+                                                        : nullptr};
 }
 
 // 0x4c40cb..0x4c41c4: abre el registro propio, copia los stats y lo cierra (el primer cierre en línea).
@@ -143,7 +144,8 @@ Core::Expected<void, std::string> BuildTheHero(const Protocol::FrontEnd::Charact
 
 // 0x4c4522..0x4c470b: la clase del registro propio y la piel en 0 (el segundo cierre en línea), y
 // después el PK, el CtlCode y +0x88.
-void CopyTheIdentity(const Protocol::FrontEnd::CharacterSelectResult& reply, const Kernel::WorldEntryResources& resources)
+void CopyTheIdentity(const Protocol::FrontEnd::CharacterSelectResult& reply,
+                     const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
     Kernel::ActorState& hero = HeroOf(resources);
@@ -163,8 +165,8 @@ void CopyTheIdentity(const Protocol::FrontEnd::CharacterSelectResult& reply, con
 // (0x40d010, Q-C197). Si el lugar del héroe es el del publicado, 0x505820 corre ahí; si no, 0x550990 lee
 // lo que dejó el último dibujo de los personajes: el de la selección o, después de un frame del juego, uno
 // que MuRet no tiene (corta en 0x550990, P-C40).
-Core::Expected<void, std::string> DressTheHero(const Kernel::WorldEntryResources& resources, const Models::Skeleton& player,
-                                               WorldEntryResult& result)
+Core::Expected<void, std::string> DressTheHero(const Kernel::WorldEntryResources& resources,
+                                               const Models::Skeleton& player, WorldEntryResult& result)
 {
     Kernel::WorldState& world = resources.world;
     const Actors::ActorEquipmentContext equipment{.own = world.OwnCharacter(),
@@ -255,8 +257,8 @@ void AskForTheSounds(std::int32_t map, Kernel::WorldRuntime& runtime, WorldEntry
 }
 
 // 0x4c4981..0x4c49c9: el alpha en 0, las ventanas, los elegidos, el Movement y la acción de parado.
-Core::Expected<void, std::string> StopTheHero(const Kernel::WorldEntryResources& resources, const Models::Skeleton& player,
-                                              WorldEntryResult& result)
+Core::Expected<void, std::string> StopTheHero(const Kernel::WorldEntryResources& resources,
+                                              const Models::Skeleton& player, WorldEntryResult& result)
 {
     Kernel::ActorState& hero = HeroOf(resources);
     hero.alpha = 0.0f;

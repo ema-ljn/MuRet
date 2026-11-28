@@ -12,7 +12,6 @@
 #include "Render/Frame/ITextDrawer.h"
 #include "Items/ItemPrice.h"
 #include "Tooltips/ItemTooltipParts.h"
-#include "Npc/NpcWindowState.h"
 #include "Tooltips/PetTooltip.h"
 #include "Tooltips/TooltipLines.h"
 #include "Tooltips/TooltipWriter.h"

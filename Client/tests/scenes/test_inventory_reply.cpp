@@ -83,9 +83,9 @@ using Client::Kernel::ActorState;
 using Client::Kernel::EmptyOwnItemId;
 using Client::Kernel::HelperState;
 using Client::Kernel::ItemState;
+using Client::Kernel::WorldEntryResources;
 using Client::Protocol::Items::InventoryEntry;
 using Client::Protocol::Items::InventoryList;
-using Client::Kernel::WorldEntryResources;
 using Client::Tests::AfterDraws;
 
 constexpr std::uint32_t Seed = 0x1234;

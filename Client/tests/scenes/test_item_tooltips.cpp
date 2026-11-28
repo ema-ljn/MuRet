@@ -15,7 +15,6 @@
 #include "Items/ItemPrice.h"
 #include "Player/ItemSetState.h"
 #include "Monsters/NpcNames.h"
-#include "Npc/NpcWindowState.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
 #include "Social/SocialState.h"

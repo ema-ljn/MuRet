@@ -158,7 +158,8 @@ Core::Expected<void, std::string> DrawTheTitle(Ui::GameHudContext& context, cons
     auto format = TextOf(context, TaxText, "0x5fed54");
     if (!format.HasValue())
         return Core::Unexpected(format.Error());
-    auto tax = Fits(Crt::Sprintf(format.Value(), context.world.Runtime().castleTaxes.chaosBox), RoomOfTheFrame, "0x5fed54");
+    auto tax =
+        Fits(Crt::Sprintf(format.Value(), context.world.Runtime().castleTaxes.chaosBox), RoomOfTheFrame, "0x5fed54");
     if (!tax.HasValue())
         return Core::Unexpected(tax.Error());
     DrawTitle(context, x + TitleLeft, y + TaxTop, tax.Value());
@@ -407,8 +408,8 @@ Core::Expected<void, std::string> DrawTheChaosBox(Ui::GameHudContext& context, U
     const std::int32_t y = runtime.ui.npcWindowY;
     // 0x5fec2c: 0x5ee220(0x104, 0, 0) and the grid (0x5e3660).
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
-    Ui::WindowDrawing::DrawTheGridBoxes(sprites, F32(static_cast<double>(x) + GridLeft), F32(static_cast<double>(y) + GridTop),
-                          npc.chaosBox, GridColumns, GridRows);
+    Ui::WindowDrawing::DrawTheGridBoxes(sprites, F32(static_cast<double>(x) + GridLeft),
+                                        F32(static_cast<double>(y) + GridTop), npc.chaosBox, GridColumns, GridRows);
     sprites.SetColor(White);
     Ui::WindowDrawing::SelectFont(context, FontKind::Bold);
     hud.textColors = TitleColors;

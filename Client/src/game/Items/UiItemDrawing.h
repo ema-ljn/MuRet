@@ -179,6 +179,6 @@ void HideUiItemJoints(Kernel::GameDrawTailState& tail);
 
 // Item.bmd +0x24 and +0x25 of the type: the cells wide and tall, each times 20 (0x6b86d0) on the x87 with the fstp,
 // into the box's width and height (x and y at 0). Without Item.bmd or the type, the error with `where`.
-[[nodiscard]] Core::Expected<UiItemBox, std::string> ItemSizeOf(const Ui::GameHudContext& context,
-                                                                       std::int32_t type, std::string_view where);
+[[nodiscard]] Core::Expected<UiItemBox, std::string> ItemSizeOf(const Ui::GameHudContext& context, std::int32_t type,
+                                                                std::string_view where);
 } // namespace Client::Items

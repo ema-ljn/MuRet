@@ -53,8 +53,8 @@ Kernel::ActorState& PublishedHero(const Kernel::WorldEntryResources& resources)
 {
     return resources.world.Hero();
 }
-Core::Expected<Actors::ActorStopContext, std::string> TransitionStopContext(const Kernel::ActorState& actor,
-                                                                            const Kernel::WorldEntryResources& resources)
+Core::Expected<Actors::ActorStopContext, std::string>
+TransitionStopContext(const Kernel::ActorState& actor, const Kernel::WorldEntryResources& resources)
 {
     const auto* player = resources.models.SkeletonOf(Tables::PlayerSkeletonModelId);
     const bool isPlayer = actor.type == Tables::PlayerSkeletonModel;
@@ -69,11 +69,13 @@ Core::Expected<Actors::ActorStopContext, std::string> TransitionStopContext(cons
         .playerSkeleton = *playerSkeleton,
         .items = resources.items,
         .random = resources.cloth.random,
-        .terrainWalls = Kernel::TerrainOf(resources).attributes ? &Kernel::TerrainOf(resources).attributes->cells : nullptr,
+        .terrainWalls =
+            Kernel::TerrainOf(resources).attributes ? &Kernel::TerrainOf(resources).attributes->cells : nullptr,
         .actorSkeleton = actorSkeleton,
         .modelSounds = Assets::FaunaModelsOrEmpty(Kernel::FaunaModelsOf(resources)).SoundActions(actor.type)};
 }
-Core::Expected<void, std::string> StopTransitionHero(Kernel::ActorState& actor, const Kernel::WorldEntryResources& resources)
+Core::Expected<void, std::string> StopTransitionHero(Kernel::ActorState& actor,
+                                                     const Kernel::WorldEntryResources& resources)
 {
     actor.movement = 0;
     const auto stop = TransitionStopContext(actor, resources);
@@ -84,7 +86,8 @@ Core::Expected<void, std::string> StopTransitionHero(Kernel::ActorState& actor, 
         return Core::Unexpected(stopped.Error());
     return {};
 }
-Core::Expected<void, std::string> DressTransitionHero(Kernel::ActorState& actor, const Kernel::WorldEntryResources& resources)
+Core::Expected<void, std::string> DressTransitionHero(Kernel::ActorState& actor,
+                                                      const Kernel::WorldEntryResources& resources)
 {
     auto& world = resources.world;
     const auto stop = TransitionStopContext(actor, resources);
@@ -148,7 +151,8 @@ Core::Expected<void, std::string> RecreateTransitionRaven(Kernel::ActorState& ac
 {
     return Pets::RecreateTheRaven(actor, RavenPlacementOf(resources));
 }
-Core::Expected<void, std::string> ReplaceTheRaven(Kernel::ActorState& actor, const Kernel::WorldEntryResources& resources)
+Core::Expected<void, std::string> ReplaceTheRaven(Kernel::ActorState& actor,
+                                                  const Kernel::WorldEntryResources& resources)
 {
     return Pets::ReplaceTheRaven(actor, resources.world.Runtime().map, RavenPlacementOf(resources));
 }

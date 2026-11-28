@@ -1,5 +1,6 @@
 #include "ServerData/GateFile.h"
 #include "ServerData/MonsterSetBaseFile.h"
+#include "ServerData/MonsterTypes.h"
 #include "ServerData/ServerAttributesFile.h"
 
 #include "Core/Ascii.h"
@@ -10,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <filesystem>
@@ -26,6 +28,9 @@ using Client::Core::EqualsIgnoringAsciiCase;
 using Client::ServerData::GateFile;
 using Client::ServerData::MonsterSetBaseFile;
 using Client::ServerData::MonsterSetBaseSection;
+using Client::ServerData::MonsterSpawn;
+using Client::ServerData::MonsterType;
+using Client::ServerData::ReadMonsterTypes;
 using Client::ServerData::ReadServerAttributesFile;
 using Client::ServerData::WriteServerAttributesFile;
 using Client::Tests::CheckGoldenDir;
@@ -171,5 +176,23 @@ TEST_F(GoldenServerFiles, TheGatesAreWrittenBackTheSame)
     ASSERT_TRUE(read.HasValue());
     EXPECT_EQ(read.Value().Gates().size(), 122U);
     EXPECT_TRUE(SameBytes(read.Value().Write(), bytes));
+}
+TEST_F(GoldenServerFiles, EverySpawnTypeIsAMonsterType)
+{
+    const auto types = ReadMonsterTypes(ServerFile("Monster.txt"));
+    const auto spawns = MonsterSetBaseFile::Read(ServerFile("MonsterSetBase.txt"));
+    ASSERT_TRUE(types.HasValue());
+    ASSERT_TRUE(spawns.HasValue());
+    EXPECT_EQ(types.Value().size(), 258U);
+
+    for (const MonsterSetBaseSection& section : spawns.Value().Sections())
+    {
+        for (const MonsterSpawn& spawn : section.spawns)
+        {
+            EXPECT_TRUE(std::ranges::any_of(types.Value(),
+                                            [&spawn](const MonsterType& type) { return type.index == spawn.type; }))
+                << spawn.type;
+        }
+    }
 }
 } // namespace

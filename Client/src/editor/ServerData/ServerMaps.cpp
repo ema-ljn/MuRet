@@ -1,5 +1,7 @@
 #include "ServerData/ServerMaps.h"
 
+#include "Maps/MapId.h"
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -15,21 +17,20 @@ struct LoadedMaps
     std::uint8_t number = 0;
 };
 
-constexpr int OneFilePerMapLast = 10;
 constexpr std::array<LoadedMaps, 7> SharedFiles{{
-    {11, 17, 12},
-    {18, 23, 19},
-    {24, 24, 25},
-    {30, 30, 31},
-    {31, 31, 32},
-    {33, 33, 34},
-    {34, 34, 35},
+    {Maps::FirstBloodCastleMap, Maps::LastBloodCastleMap, 12},
+    {Maps::FirstChaosCastleMap, Maps::LastChaosCastleMap, 19},
+    {Maps::FirstKalimaMap, Maps::FirstKalimaMap, 25},
+    {Maps::CastleSiegeMap, Maps::CastleSiegeMap, 31},
+    {Maps::LandOfTrialsMap, Maps::LandOfTrialsMap, 32},
+    {Maps::AidaMap, Maps::AidaMap, 34},
+    {Maps::CrywolfMap, Maps::CrywolfMap, 35},
 }};
 } // namespace
 
 std::optional<std::uint8_t> ServerAttributesNumber(int map) noexcept
 {
-    if (map >= 0 && map <= OneFilePerMapLast)
+    if (map >= Maps::LorenciaMap && map <= Maps::IcarusMap)
     {
         return static_cast<std::uint8_t>(map + 1);
     }

@@ -35,6 +35,7 @@
 #include "Scenes/GameSceneFrameProjection.h"
 #include "Social/GameSocialDrawing.h"
 #include "Tooltips/GameTooltips.h"
+#include "Hud/GameCommandsWindow.h"
 #include "Hud/GameUi.h"
 #include "Ui/GameKeys.h"
 #include "Guild/GuildDrawing.h"
@@ -358,7 +359,9 @@ Chat::GameChatContext GameScene::ChatContext()
                                               : std::function<void()>{},
         .clipboard = m_context.clipboard,
         .models = m_models,
-        .faunaModels = &LoadedFaunaModels()};
+        .faunaModels = &LoadedFaunaModels(),
+        .requestAGuildJoin = Hud::RequestAGuildJoin,
+        .requestAGuildRelation = Hud::RequestAGuildRelation};
 }
 
 Items::InventoryServices GameScene::InventoryContext()

@@ -17,7 +17,6 @@
 #include "Kernel/ActorState.h"
 #include "Actors/Emote.h"
 #include "Assets/FaunaModels.h"
-#include "Hud/GameCommandsWindow.h"
 #include "Chat/GameMessages.h"
 #include "Hud/GamePanels.h"
 #include "Player/ItemSetState.h"
@@ -50,6 +49,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -304,9 +304,16 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
         },
         .requestShopItems = [&context](std::optional<std::string_view> name)
         { return Social::RequestTheShopItems(SocialRequestsOf(context), name); },
-        .requestAGuildJoin = [&context]() { return Hud::RequestAGuildJoin(context); },
-        .requestAGuildRelation = [&context](Chat::GuildRelationCommand command)
-        { return Hud::RequestAGuildRelation(context, command); }};
+        .requestAGuildJoin = context.requestAGuildJoin
+                                 ? std::function<Core::Expected<Chat::ChatCommandOutcome, std::string>()>(
+                                       [&context]() { return context.requestAGuildJoin(context); })
+                                 : nullptr,
+        .requestAGuildRelation =
+            context.requestAGuildRelation
+                ? std::function<Core::Expected<Chat::ChatCommandOutcome, std::string>(Chat::GuildRelationCommand)>(
+                      [&context](Chat::GuildRelationCommand command)
+                      { return context.requestAGuildRelation(context, command); })
+                : nullptr};
     auto outcome = Chat::RunTheChatCommand(commands, text, fromMacro);
     if (!outcome.HasValue())
         return outcome;

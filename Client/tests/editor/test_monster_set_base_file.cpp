@@ -178,4 +178,92 @@ TEST(MonsterSetBaseFileTest, RefusesAnOpeningThatSharesItsLine)
     EXPECT_TRUE(Refuses("0 229 0 0 127 88 3\r\nend\r\n"));
     EXPECT_TRUE(Refuses("0 end\r\n"));
 }
+TEST(MonsterSetBaseFileTest, ReplacesARowItRemoved)
+{
+    MonsterSetBaseFile file = ReadFile(SpawnsFile());
+
+    file.EraseSpawn(0, 0);
+    file.InsertSpawn(0, 0, NewSpawn);
+
+    EXPECT_EQ(Text(file.Write()), Replaced(SpawnsFile(), Marlon, " 1 0 2 10 20 4\r\n"));
+}
+
+TEST(MonsterSetBaseFileTest, AddsTwoRowsInARow)
+{
+    MonsterSetBaseFile file = ReadFile(SpawnsFile());
+    MonsterSpawn second = NewSpawn;
+    second.type = 2;
+
+    file.InsertSpawn(0, 2, NewSpawn);
+    file.InsertSpawn(0, 3, second);
+
+    EXPECT_EQ(Text(file.Write()),
+              Replaced(SpawnsFile(), Spirit, std::string(Spirit) + " 1 0 2 10 20 4\r\n 2 0 2 10 20 4\r\n"));
+}
+
+TEST(MonsterSetBaseFileTest, EmptiesASectionAndAddsARow)
+{
+    MonsterSetBaseFile file = ReadFile(SpawnsFile());
+
+    file.EraseSpawn(0, 1);
+    file.EraseSpawn(0, 0);
+    file.InsertSpawn(0, 0, NewSpawn);
+
+    EXPECT_EQ(Text(file.Write()),
+              Replaced(SpawnsFile(), std::string(Marlon) + std::string(Spirit), "1 0 2 10 20 4\r\n"));
+}
+
+TEST(MonsterSetBaseFileTest, AddsARowNextToAnEditedSection)
+{
+    MonsterSetBaseFile file = ReadFile(SpawnsFile());
+    MonsterSpawn area = file.Sections()[1].spawns[0];
+    area.x = 101;
+
+    file.SetSpawn(1, 0, area);
+    file.InsertSpawn(0, 2, NewSpawn);
+
+    const std::string expected = Replaced(SpawnsFile(), Spirit, std::string(Spirit) + " 1 0 2 10 20 4\r\n");
+    EXPECT_EQ(Text(file.Write()), Replaced(expected, " 30 100 100 ", " 30 101 100 "));
+}
+
+TEST(MonsterSetBaseFileTest, UsesTheFilesLineFeeds)
+{
+    MonsterSetBaseFile file = ReadFile("0\n 229 0 0 127 88 3 //Marlon\nend\n");
+
+    file.InsertSpawn(0, 1, NewSpawn);
+
+    EXPECT_EQ(Text(file.Write()), "0\n 229 0 0 127 88 3 //Marlon\n 1 0 2 10 20 4\nend\n");
+}
+
+TEST(MonsterSetBaseFileTest, KeepsAnEndWithNoLineEnding)
+{
+    const std::string original = "0\r\n 229 0 0 127 88 3\r\nend";
+    MonsterSetBaseFile file = ReadFile(original);
+    ASSERT_EQ(Text(file.Write()), original);
+
+    file.InsertSpawn(0, 1, NewSpawn);
+
+    EXPECT_EQ(Text(file.Write()), "0\r\n 229 0 0 127 88 3\r\n 1 0 2 10 20 4\r\nend");
+}
+
+TEST(MonsterSetBaseFileTest, WidensADirectionOfMinusOneTo255)
+{
+    MonsterSetBaseFile file = ReadFile(SpawnsFile());
+    MonsterSpawn spawn = file.Sections()[0].spawns[1];
+    spawn.direction = 255;
+
+    file.SetSpawn(0, 1, spawn);
+
+    EXPECT_EQ(Text(file.Write()), Replaced(SpawnsFile(), Spirit, " 233 0 1 130 127 255 //Spirit\r\n"));
+}
+
+TEST(MonsterSetBaseFileTest, KeepsATypeAbove255)
+{
+    const std::string original = "0\r\n 300 0 0 1 1 0\r\nend\r\n";
+
+    const MonsterSetBaseFile file = ReadFile(original);
+
+    EXPECT_EQ(file.Sections()[0].spawns[0].type, 300);
+    EXPECT_EQ(Text(file.Write()), original);
+}
 } // namespace

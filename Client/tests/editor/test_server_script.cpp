@@ -143,4 +143,8 @@ TEST(ServerScriptTest, ReadsHighBytesInAQuotedName)
     ASSERT_EQ(tokens.Value().size(), 1U);
     EXPECT_EQ(tokens.Value()[0].text, "\xE9t\xE9");
 }
+TEST(ServerScriptTest, RefusesANumberGluedToAComment)
+{
+    EXPECT_TRUE(Refuses(" 229 0 0 127 88 3//Marlon"));
+}
 } // namespace

@@ -134,4 +134,12 @@ TEST(GateFileTest, RefusesTwoGatesOnALine)
 {
     EXPECT_TRUE(Refuses("1 1 0 1 1 2 2 0 0 0 2 1 0 1 1 2 2 0 0 0\r\n"));
 }
+TEST(GateFileTest, EndsLinesWithCrlfInAFileWithNoLineFeed)
+{
+    GateFile file = ReadFile("1 1 0 1 1 2 2 0 0 0");
+
+    file.InsertGate(1, {3, 0, 2, 10, 20, 11, 21, 4, 1, 5});
+
+    EXPECT_EQ(Text(file.Write()), "1 1 0 1 1 2 2 0 0 0\r\n3 0 2 10 20 11 21 4 1 5\r\n");
+}
 } // namespace

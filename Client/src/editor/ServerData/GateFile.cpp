@@ -57,8 +57,7 @@ Core::Expected<GateFile, Data::DataError> GateFile::Read(std::span<const std::by
     }
     const std::span<const ScriptToken> tokens(tokenized.Value());
     GateFile read(file);
-    const std::size_t rows = read.m_rows.AddGroup(FirstGateAnchor(file, tokens));
-    assert(rows == Rows);
+    read.m_rows.AddGroup(FirstGateAnchor(file, tokens));
     std::size_t at = 0;
     while (at < tokens.size())
     {

@@ -1,3 +1,4 @@
+#include "ServerData/GateFile.h"
 #include "ServerData/MonsterSetBaseFile.h"
 #include "ServerData/ServerAttributesFile.h"
 
@@ -22,6 +23,7 @@
 namespace
 {
 using Client::Core::EqualsIgnoringAsciiCase;
+using Client::ServerData::GateFile;
 using Client::ServerData::MonsterSetBaseFile;
 using Client::ServerData::MonsterSetBaseSection;
 using Client::ServerData::ReadServerAttributesFile;
@@ -158,6 +160,16 @@ TEST_F(GoldenServerFiles, TheSampleSpawnsAreWrittenBackTheSame)
     const std::vector<std::size_t> counts = SpawnCounts(read.Value());
     EXPECT_EQ(counts.size(), 35U);
     EXPECT_EQ(std::accumulate(counts.begin(), counts.end(), std::size_t{0}), 2'594U);
+    EXPECT_TRUE(SameBytes(read.Value().Write(), bytes));
+}
+TEST_F(GoldenServerFiles, TheGatesAreWrittenBackTheSame)
+{
+    const std::vector<std::byte> bytes = ServerFile("gate.txt");
+
+    const auto read = GateFile::Read(bytes);
+
+    ASSERT_TRUE(read.HasValue());
+    EXPECT_EQ(read.Value().Gates().size(), 122U);
     EXPECT_TRUE(SameBytes(read.Value().Write(), bytes));
 }
 } // namespace

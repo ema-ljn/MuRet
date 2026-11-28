@@ -15,6 +15,12 @@ namespace Client::ServerData
 [[nodiscard]] bool IsAloneOnItsLine(std::span<const std::byte> file, std::span<const ScriptToken> tokens,
                                     std::size_t first, std::size_t count);
 
+// Whether every token is a number.
+[[nodiscard]] bool AreNumbers(std::span<const ScriptToken> tokens);
+
+// The first byte of the line that holds `offset`.
+[[nodiscard]] std::size_t LineStart(std::span<const std::byte> file, std::size_t offset);
+
 // Just after the line ending of the line that holds `offset`, or the end of the file.
 [[nodiscard]] std::size_t LineEnd(std::span<const std::byte> file, std::size_t offset);
 

@@ -5,7 +5,6 @@
 #include "ServerData/ScriptRows.h"
 #include "ServerData/ServerScript.h"
 
-#include <algorithm>
 #include <cassert>
 #include <cstddef>
 #include <span>
@@ -52,11 +51,6 @@ MonsterSpawn Spawn(std::span<const int> values, int arrangement)
 bool IsSectionEnd(const ScriptToken& token)
 {
     return token.kind == ScriptTokenKind::Name && token.text == SectionEnd;
-}
-
-bool AreNumbers(std::span<const ScriptToken> tokens)
-{
-    return std::ranges::all_of(tokens, [](const ScriptToken& token) { return token.kind == ScriptTokenKind::Number; });
 }
 } // namespace
 

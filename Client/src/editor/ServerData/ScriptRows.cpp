@@ -37,15 +37,6 @@ std::size_t End(const ScriptToken& token)
     return token.offset + token.length;
 }
 
-std::size_t LineStart(std::span<const std::byte> file, std::size_t offset)
-{
-    while (offset > 0 && file[offset - 1] != LineFeed)
-    {
-        --offset;
-    }
-    return offset;
-}
-
 // The file's first line ending, or CRLF when it has none: the GameServer's files are Windows files.
 std::vector<std::byte> LineEnding(std::span<const std::byte> file)
 {
@@ -79,6 +70,20 @@ bool IsAloneOnItsLine(std::span<const std::byte> file, std::span<const ScriptTok
         return false;
     }
     return last + 1 == tokens.size() || HasLineFeed(file, End(tokens[last]), tokens[last + 1].offset);
+}
+
+bool AreNumbers(std::span<const ScriptToken> tokens)
+{
+    return std::ranges::all_of(tokens, [](const ScriptToken& token) { return token.kind == ScriptTokenKind::Number; });
+}
+
+std::size_t LineStart(std::span<const std::byte> file, std::size_t offset)
+{
+    while (offset > 0 && file[offset - 1] != LineFeed)
+    {
+        --offset;
+    }
+    return offset;
 }
 
 std::size_t LineEnd(std::span<const std::byte> file, std::size_t offset)

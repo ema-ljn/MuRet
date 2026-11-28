@@ -408,6 +408,22 @@ TEST_F(SiegeUiTest, TheSkillDrawConsumesSixtyRandomsAndResetsThePressedArrowOnly
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.skillPressed, 0);
 }
 
+TEST_F(SiegeUiTest, TheSkillIconUnderTheCursorDrawsTheSkillTooltipAfterTheSlotLookup)
+{
+    BattleRole();
+    Cost(10);
+    world->OwnCharacter().SetSkillAt(7, 0x46);
+    world->Hero().byte372 = 10;
+    auto context = DrawContext();
+    context.mouse = {30, 10};
+    const CrtRandom expected = After(random, 7936);
+    const auto drawn = Client::CastleSiege::DrawTheBattleSkill(context);
+    ASSERT_FALSE(drawn.HasValue());
+    EXPECT_EQ(drawn.Error(), "0x5b956a: sin el texto 170 de Text.bmd");
+    EXPECT_EQ(random.State(), expected.State());
+    EXPECT_EQ(sprites.Vertices().size(), 48U);
+}
+
 TEST_F(SiegeUiTest, TheClockUsesOneMinuteBorrowAndTheOriginalTickWrap)
 {
     auto& runtime = world->Runtime();

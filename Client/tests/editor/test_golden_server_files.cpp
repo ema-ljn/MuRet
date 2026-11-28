@@ -1,3 +1,4 @@
+#include "ServerData/MonsterSetBaseFile.h"
 #include "ServerData/ServerAttributesFile.h"
 
 #include "Core/Ascii.h"
@@ -11,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <filesystem>
+#include <numeric>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -20,6 +22,8 @@
 namespace
 {
 using Client::Core::EqualsIgnoringAsciiCase;
+using Client::ServerData::MonsterSetBaseFile;
+using Client::ServerData::MonsterSetBaseSection;
 using Client::ServerData::ReadServerAttributesFile;
 using Client::ServerData::WriteServerAttributesFile;
 using Client::Tests::CheckGoldenDir;
@@ -35,6 +39,16 @@ constexpr std::array<std::string_view, 18> AttributesFiles{
     "Terrain7.att",  "Terrain8.att",  "Terrain9.att",  "Terrain10.att", "Terrain11.att", "Terrain12.att",
     "Terrain19.att", "Terrain25.att", "Terrain31.att", "Terrain32.att", "Terrain34.att", "Terrain35.att",
 };
+
+std::vector<std::size_t> SpawnCounts(const MonsterSetBaseFile& file)
+{
+    std::vector<std::size_t> counts;
+    for (const MonsterSetBaseSection& section : file.Sections())
+    {
+        counts.push_back(section.spawns.size());
+    }
+    return counts;
+}
 
 class GoldenServerFiles : public ::testing::Test
 {
@@ -117,5 +131,33 @@ TEST_F(GoldenServerFiles, TheSampleAttributesAreWrittenBackTheSame)
 
     ASSERT_TRUE(read.HasValue());
     EXPECT_TRUE(SameBytes(WriteServerAttributesFile(*read.Value()), bytes));
+}
+TEST_F(GoldenServerFiles, TheSpawnsAreWrittenBackTheSame)
+{
+    const std::vector<std::byte> bytes = ServerFile("MonsterSetBase.txt");
+
+    const auto read = MonsterSetBaseFile::Read(bytes);
+
+    ASSERT_TRUE(read.HasValue());
+    EXPECT_EQ(SpawnCounts(read.Value()), (std::vector<std::size_t>{277, 85, 2'311, 31, 686}));
+    EXPECT_TRUE(SameBytes(read.Value().Write(), bytes));
+}
+
+TEST_F(GoldenServerFiles, TheSampleSpawnsAreWrittenBackTheSame)
+{
+    RequireSample();
+    if (IsSkipped() || HasFatalFailure())
+    {
+        return;
+    }
+    const std::vector<std::byte> bytes = SampleFile("MonsterSetBase.txt");
+
+    const auto read = MonsterSetBaseFile::Read(bytes);
+
+    ASSERT_TRUE(read.HasValue());
+    const std::vector<std::size_t> counts = SpawnCounts(read.Value());
+    EXPECT_EQ(counts.size(), 35U);
+    EXPECT_EQ(std::accumulate(counts.begin(), counts.end(), std::size_t{0}), 2'594U);
+    EXPECT_TRUE(SameBytes(read.Value().Write(), bytes));
 }
 } // namespace

@@ -1,6 +1,9 @@
 #include "TerrainBoot.h"
 #include "BootOutcome.h"
 #include "ExecutableDirectory.h"
+#ifdef MYDLL_SELECTION
+#include "WindowObservation.h"
+#endif
 
 #include <stdio.h>
 #include <string.h>
@@ -98,6 +101,9 @@ bool PrepareTerrain()
 
 void __cdecl LoadGameServerTerrain()
 {
+#ifdef MYDLL_SELECTION
+    ObserveWindowProcedure(WindowAtTerrain);
+#endif
     const TerrainResult preflight = LoadTerrainPlan(s_data, &TerrainPresent);
     if (!preflight.complete)
     {

@@ -1,5 +1,9 @@
 #include "HostBoot.h"
 
+#ifdef MYDLL_M1_F1_QUALIFICATION
+#include "M1Qualification.h"
+#endif
+
 #include <string.h>
 
 namespace MyDll
@@ -10,6 +14,17 @@ namespace
 {
 const DWORD WordSize = sizeof(DWORD);
 const DWORD InitCallSize = 6;
+
+#ifdef MYDLL_M1_F1_QUALIFICATION
+struct QualificationSlot
+{
+    DWORD address;
+    void(__stdcall* hook)(DWORD);
+};
+
+const QualificationSlot QualificationSlots[M1QualificationExtraSlots] = {{0x07312f14, &M1QualificationPostCharacter},
+                                                                         {0x07312f18, &M1QualificationCloseCharacter}};
+#endif
 
 #ifdef MYDLL_HOST_TEST
 ProtectMemory s_protect = &VirtualProtect;
@@ -111,6 +126,16 @@ bool CheckSlots(const HostLayout& layout, const BootSession& session, BootFailur
         if (!CheckWord(failure, "slot_occupied", address, 0, i))
             return false;
     }
+#ifdef MYDLL_M1_F1_QUALIFICATION
+    for (unsigned extra = 0; extra < M1QualificationExtraSlots; ++extra)
+    {
+        const DWORD address = QualificationSlots[extra].address;
+        if (!CanAccess(layout, address, WordSize, true))
+            return Fault(failure, "slot_access", address, SlotCount + extra);
+        if (!CheckWord(failure, "slot_occupied", address, 0, SlotCount + extra))
+            return false;
+    }
+#endif
     return true;
 }
 
@@ -201,6 +226,17 @@ bool Relocate(const HostLayout& layout, const BootSession& session, BootFailure&
     return true;
 }
 
+bool PublishSlot(DWORD address, DWORD hook, unsigned row, BootFailure& failure)
+{
+    PVOID const old =
+        InterlockedCompareExchange(reinterpret_cast<PVOID*>(address), reinterpret_cast<PVOID>(hook), NULL);
+    if (!old)
+        return true;
+    failure.observed = reinterpret_cast<DWORD>(old);
+    failure.hasValue = true;
+    return Fault(failure, "slot_changed", address, row);
+}
+
 bool Publish(const HostLayout& layout, const BootSession& session, BootFailure& failure)
 {
     if (!CheckSlots(layout, session, failure))
@@ -208,7 +244,11 @@ bool Publish(const HostLayout& layout, const BootSession& session, BootFailure& 
     const DWORD hooks[SlotCount] = {
         reinterpret_cast<DWORD>(&AreaStub),
         reinterpret_cast<DWORD>(session.characterList ? session.characterList : &DiscardCharacterList),
+#ifdef MYDLL_M1_F1_QUALIFICATION
+        reinterpret_cast<DWORD>(&M1QualificationSetCharacter),
+#else
         reinterpret_cast<DWORD>(&RejectSetCharacter),
+#endif
         reinterpret_cast<DWORD>(session.receive ? session.receive : &DiscardReceive),
         reinterpret_cast<DWORD>(&NoDuel),
         reinterpret_cast<DWORD>(session.send ? session.send : &DiscardSend),
@@ -216,23 +256,24 @@ bool Publish(const HostLayout& layout, const BootSession& session, BootFailure& 
         reinterpret_cast<DWORD>(session.terrain)};
     for (unsigned i = 0; i < SlotCount; ++i)
     {
-        if (!hooks[i])
-            continue;
-        const DWORD address = layout.slots[i];
-        PVOID const old =
-            InterlockedCompareExchange(reinterpret_cast<PVOID*>(address), reinterpret_cast<PVOID>(hooks[i]), NULL);
-        if (old)
-        {
-            failure.observed = reinterpret_cast<DWORD>(old);
-            failure.hasValue = true;
-            return Fault(failure, "slot_changed", address, i);
-        }
+        if (hooks[i] && !PublishSlot(layout.slots[i], hooks[i], i, failure))
+            return false;
     }
     for (unsigned check = 0; check < SlotCount; ++check)
     {
         if (!CheckWord(failure, "slot_readback", layout.slots[check], hooks[check], check))
             return false;
     }
+#ifdef MYDLL_M1_F1_QUALIFICATION
+    for (unsigned extra = 0; extra < M1QualificationExtraSlots; ++extra)
+    {
+        const QualificationSlot& slot = QualificationSlots[extra];
+        const DWORD hook = reinterpret_cast<DWORD>(slot.hook);
+        if (!PublishSlot(slot.address, hook, SlotCount + extra, failure) ||
+            !CheckWord(failure, "slot_readback", slot.address, hook, SlotCount + extra))
+            return false;
+    }
+#endif
     return true;
 }
 } // namespace

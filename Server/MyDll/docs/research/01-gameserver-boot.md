@@ -108,7 +108,7 @@ new static census, not a new runtime observation.
 
 ## MuRet implementation and verification
 
-The [boot-only decision](../../../../docs/adr/0029-mydll-boot-only.md) describes
+The [boot-only decision](../../../../docs/adr/0039-mydll-boot-only.md) describes
 the intentional differences. To regenerate the checked-in operands on the
 development host, pass `gs_oep.asm` and `mydll_cfgload_tbl.h` to
 `tools/generate_relocations.py`; it verifies both source digests and the canonical

@@ -4,4 +4,5 @@ Receive=1
 Send=0
 IncludeSubcode=1
 LogMalformed=1
+WindowProcedure=0
 MaxRows=4096

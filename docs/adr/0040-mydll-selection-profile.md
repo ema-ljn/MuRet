@@ -1,7 +1,7 @@
-# 0030. Keep MyDll character selection separate from the boot control
+# 0040. Keep MyDll character selection separate from the boot control
 
-**Status:** Accepted. The selection profile passed native startup without a
-client; login and character creation acceptance remain pending.
+**Status:** Accepted. Native startup passed; the bounded login and creation
+receipts are recorded separately by DLL hash. Ordinary world entry remains closed.
 
 The original MyDll adapts both character creation and other game traffic. MuRet
 keeps `build_vc6.bat dll` as the closed boot control and adds a separate
@@ -23,5 +23,5 @@ loader. The closed control retains its seven-slot setup. This change is
 terrain initialization only and does not admit world traffic.
 
 See [selection research](../../Server/MyDll/docs/research/04-character-selection.md)
-for scope and validation. [ADR 0029](0029-mydll-boot-only.md) still applies to
+for scope and validation. [ADR 0039](0039-mydll-boot-only.md) still applies to
 the closed artifact and the legacy toolchain.

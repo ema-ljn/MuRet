@@ -3,6 +3,13 @@
 #include "HostBoot.h"
 #include "Observer.h"
 #include "Protocol/Selection.h"
+#include "Protocol/Wire.h"
+#include "Protocol/WorldEntry.h"
+#include "WindowObservation.h"
+
+#ifdef MYDLL_M1_F1_QUALIFICATION
+#include "M1Qualification.h"
+#endif
 
 #include <excpt.h>
 #include <string.h>
@@ -24,6 +31,7 @@ const DWORD OnSelector = 2;
 const DWORD NoSocket = MAXDWORD;
 const DWORD ReceiveClosed = 0x80004005UL;
 const DWORD SendConsumed = 1;
+const unsigned ShortSubcodeOffset = 3;
 const char IniName[] = "mx_config.ini";
 const unsigned DefaultMgLevel = 220;
 const unsigned DefaultDlLevel = 300;
@@ -125,14 +133,50 @@ bool MayReceive(Route route, int index, const unsigned char* packet)
     }
 }
 
+void SampleWindowForRequest(unsigned head, const unsigned char* packet, DWORD length, Route route, bool delegate)
+{
+    if (!packet || length <= ShortSubcodeOffset || packet[0] != ShortFrame)
+        return;
+    if (delegate && route == RequestList)
+        ObserveWindowProcedure(WindowAtRoster);
+    else if (delegate && head == Account && packet[ShortSubcodeOffset] == Login)
+        ObserveWindowProcedure(WindowAtLogin);
+    else if (delegate && head == Account && packet[ShortSubcodeOffset] == Close)
+        ObserveWindowProcedure(WindowAtClose);
+    else if (!delegate && head == Character && length == SelectCharacterBytes && packet[1] == length &&
+             packet[2] == Character && packet[ShortSubcodeOffset] == MapJoin)
+        ObserveWindowProcedure(WindowAtSelect);
+}
+
 DWORD __cdecl ReceiveSelection(DWORD proto, DWORD packet, DWORD length, int index, DWORD encrypted, DWORD serial)
 {
     const unsigned char* bytes = reinterpret_cast<const unsigned char*>(packet);
-    const bool delegate = IsPlayer(index) && MayReceive(ReceiveRoute(proto, bytes, length, encrypted), index, bytes);
+    const bool isPlayer = IsPlayer(index);
+    const Route route = isPlayer ? ReceiveRoute(proto, bytes, length, encrypted) : Closed;
+    const unsigned char head = static_cast<unsigned char>(proto);
+    bool delegate = isPlayer && MayReceive(route, index, bytes);
+#ifdef MYDLL_M1_F1_QUALIFICATION
+    if (isPlayer && !delegate)
+        delegate = BeginM1QualificationSelection(head, bytes, length, index, encrypted);
+#ifdef MYDLL_M2_WALK_QUALIFICATION
+    if (isPlayer && !delegate)
+        delegate = AdmitM2FixtureWalk(head, bytes, length, index, encrypted);
+#endif
+#ifdef MYDLL_M3_SHOP_QUALIFICATION
+    if (isPlayer && !delegate)
+        delegate = AdmitM3FixtureShop(head, bytes, length, index, encrypted);
+#endif
+#endif
+    if (isPlayer)
+        SampleWindowForRequest(head, bytes, length, route, delegate);
     RecordObservation(true, packet, length, delegate ? Delegated : BlockedByProfile);
     if (!delegate)
         return ReceiveClosed;
-    s_stockHost.receive(static_cast<unsigned char>(proto), packet, length, index, encrypted, serial);
+#ifdef MYDLL_M1_F1_QUALIFICATION
+    if (head == Account && length > ShortSubcodeOffset && bytes[ShortSubcodeOffset] == Close)
+        RevokeM1Qualification(index);
+#endif
+    s_stockHost.receive(head, packet, length, index, encrypted, serial);
     return 0;
 }
 
@@ -164,6 +208,9 @@ DWORD __cdecl SendSelection(int index, char* packet, DWORD length)
     const Route route = IsPlayer(index) ? SendRoute(bytes, length) : Closed;
     if (route == ResetAndSend)
     {
+#ifdef MYDLL_M1_F1_QUALIFICATION
+        NoteM1QualificationGreeting(index);
+#endif
         CreateLock lock;
         CreateSlot& slot = s_creates[index - FirstPlayer];
         memset(&slot, 0, sizeof(slot));
@@ -183,6 +230,23 @@ DWORD __cdecl SendSelection(int index, char* packet, DWORD length)
         if (size)
             return Deliver(index, reinterpret_cast<char*>(out), size);
     }
+#ifdef MYDLL_M1_F1_QUALIFICATION
+    if (IsPlayer(index))
+    {
+#ifdef MYDLL_M1_GUILD_QUALIFICATION
+        GuildEntryFrames guild;
+        if (FormatM1QualificationGuildSend(index, bytes, length, guild))
+        {
+            Deliver(index, reinterpret_cast<char*>(guild.member), sizeof(guild.member));
+            return Deliver(index, reinterpret_cast<char*>(guild.identity), sizeof(guild.identity));
+        }
+#endif
+        unsigned char qualified[MaxClientInventoryBytes];
+        const unsigned size = FormatM1QualificationSend(index, bytes, length, qualified);
+        if (size)
+            return Deliver(index, reinterpret_cast<char*>(qualified), size);
+    }
+#endif
     RecordObservation(false, reinterpret_cast<DWORD>(packet), length, BlockedByProfile);
     return SendConsumed;
 }
@@ -237,6 +301,9 @@ void __stdcall ReceiveList(DWORD address)
         if (!TlsSetValue(s_listTls, prior))
             ExitProcess(2);
     }
+#ifdef MYDLL_M1_F1_QUALIFICATION
+    ArmM1Qualification(source, slot);
+#endif
 }
 
 } // namespace

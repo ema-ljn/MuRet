@@ -25,6 +25,9 @@ creation without changing the boot-only control. The sources are the
 | `f34` TX → native `0x00440240` | Stock client-check, keepalive, account greeting/result/close; adapted `0D`, `F3/00` and correlated `F3/01`. The notice adds nine zero bytes after the four-byte prefix. |
 | `f60` | XOR `0xAA` over the buffer supplied by native send; no extra XOR at `f34` or on receive. Native C3/C4 parsing and encryption are not replaced. No `CCrypt` binding. |
 
+The [integration build](06-selection-native-integration.md) also
+preserves the five-byte native `C3 F1/02` close response unchanged.
+
 `RecvDataParse` at `0x0043fa07` can leave the upper bytes of the opcode argument
 untouched. Compare and delegate the low byte. For normalized C3 the supplied
 length is `n`, the C1 header says `n+2`, and only `n+1` bytes are backed by the
@@ -52,7 +55,13 @@ native call is the richer equipment view available to `f34`, on the same
 thread and for the same slot. The `F3/00` reply expands from `5 + 26*n`
 to `7 + 34*n`. The advertised unlock count uses `[Common] Lv01` and
 `Lv02` from `mx_config.ini` beside the executable (defaults `220` and `300`);
-those numbers do not override the stock creation guards.
+those numbers do not override the stock creation guards. In the lab the
+installed, original-trial and qualifier copies of `mx_config.ini` are
+byte-identical (SHA-256 `75986d3a…`) and set `Lv01=1` and `Lv02=1`, so
+the roster advertises MG and DL from level 1. That only affects the
+charlist unlock count; MG creation is still refused by the server's
+`Magumsa` check in `CGPCharacterCreate` (`0x00417420`, `ClassSkin == 0x30`),
+and DL creation has no equivalent gate.
 
 ## Local verification
 

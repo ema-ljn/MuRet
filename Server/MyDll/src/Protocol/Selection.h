@@ -9,6 +9,8 @@ enum
 {
     ShortFrame = 0xc1,
     WideFrame = 0xc2,
+    ShortEncryptedFrame = 0xc3,
+    WideEncryptedFrame = 0xc4,
     ClientCheck = 0x03,
     Notice = 0x0d,
     Keepalive = 0x0e,
@@ -67,6 +69,5 @@ void CompactDbList(const unsigned char* source, unsigned char (&out)[MaxStockDbL
 unsigned ExpandList(const unsigned char* stock, const unsigned char* source, unsigned mgLevel, unsigned dlLevel,
                     unsigned char (&out)[ShortFrameLimit]);
 unsigned ExpandNotice(const unsigned char* stock, unsigned size, unsigned char (&out)[ShortFrameLimit]);
-void __stdcall XorWire(unsigned char* bytes, int length);
 } // namespace Protocol
 } // namespace MyDll

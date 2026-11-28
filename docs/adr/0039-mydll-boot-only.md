@@ -1,4 +1,4 @@
-# 0029: Keep the first MyDll build boot-only
+# 0039: Keep the first MyDll build boot-only
 
 **Status:** Accepted scope (Emanuel, 2026-11-26); native boot evidence pending.
 

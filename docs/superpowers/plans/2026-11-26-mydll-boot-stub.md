@@ -62,7 +62,7 @@
 
 ### Task 3: Public DLL, native boot evidence, and handoff
 
-**Files:** `src/Init.cpp`, `src/MyDll.def`, `tests/test_library_load.cpp`, `build_vc6.bat`, `Server/MyDll/README.md`, `Server/MyDll/docs/research/01-gameserver-boot.md`, `docs/adr/0029-mydll-boot-only.md`, `docs/adr/README.md`.
+**Files:** `src/Init.cpp`, `src/MyDll.def`, `tests/test_library_load.cpp`, `build_vc6.bat`, `Server/MyDll/README.md`, `Server/MyDll/docs/research/01-gameserver-boot.md`, `docs/adr/0039-mydll-boot-only.md`, `docs/adr/README.md`.
 
 **Interfaces:** `extern "C" BOOL __cdecl Init(void)`, name `Init`, ordinal 1. The VC6 entry shim captures the actual caller return address before a nested call or prologue can change its meaning. `DllMain` may record the module handle but does no preparation. A successful run emits fresh `MYDLL_BOOT_ACTIVE` with a PID and counts; an identified failure emits `MYDLL_BOOT_REJECT`, first failed check and known row details, then exits nonzero. Neither marker contains packet data, identifiers of player slots, or credentials.
 

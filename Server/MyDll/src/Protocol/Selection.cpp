@@ -35,8 +35,14 @@ enum
     ClientCreateEquipment = 19,
     CreateEquipmentBytes = 24,
     Success = 1,
-    NoticeExtraBytes = 9,
-    WireXor = 0xaa
+    NoticeExtraBytes = 9
+};
+
+// 04-character-selection § Original Select Server reply
+enum
+{
+    CloseReasonOffset = 4,
+    LastCloseReason = 2
 };
 
 bool HasShortHeader(const unsigned char* packet, unsigned length)
@@ -100,6 +106,12 @@ Route ReceiveRoute(unsigned proto, const unsigned char* packet, unsigned length,
 
 Route SendRoute(const unsigned char* packet, unsigned length)
 {
+    if (packet && length == AccountResultBytes && packet[FrameOffset] == ShortEncryptedFrame)
+    {
+        const bool close = packet[SizeOffset] == length && packet[HeadOffset] == Account &&
+                           packet[SubcodeOffset] == Close && packet[CloseReasonOffset] <= LastCloseReason;
+        return close ? Stock : Closed;
+    }
     if (!HasShortHeader(packet, length) || packet[SizeOffset] != length)
         return Closed;
     switch (packet[HeadOffset])
@@ -170,10 +182,5 @@ unsigned ExpandNotice(const unsigned char* stock, unsigned size, unsigned char (
     return result;
 }
 
-void __stdcall XorWire(unsigned char* bytes, int length)
-{
-    for (int i = 0; i < length; ++i)
-        bytes[i] ^= WireXor;
-}
 } // namespace Protocol
 } // namespace MyDll

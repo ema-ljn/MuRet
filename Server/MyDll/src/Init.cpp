@@ -3,6 +3,13 @@
 #ifdef MYDLL_SELECTION
 #include "SelectionGateway.h"
 #include "TerrainBoot.h"
+#include "WindowObservation.h"
+#endif
+#ifdef MYDLL_M1_F1_QUALIFICATION
+#include "M1Qualification.h"
+#endif
+#ifdef MYDLL_M1_WINDOW_LIFETIME
+#include "M1WindowLifetime.h"
 #endif
 
 #include <string.h>
@@ -67,7 +74,12 @@ bool __cdecl PrepareBoot()
 #ifdef MYDLL_SELECTION
     if (!PrepareTerrain() || !ConfigureSelection(s_boot))
         return false;
+#ifdef MYDLL_M1_F1_QUALIFICATION
+    if (!ConfigureM1Qualification())
+        return false;
+#endif
     ConfigureObserver(s_boot, false);
+    ConfigureWindowObservation();
 #else
     ConfigureObserver(s_boot);
 #endif
@@ -89,7 +101,16 @@ BOOL __cdecl RunBoot(DWORD returnAddress)
 #endif
     BootFailure failure;
     const BootResult result = InstallBoot(layout, invocation, s_boot, &PrepareBoot, failure);
-    return CompleteBoot(result, failure, layout.relocationCount, s_boot.terrain ? SlotCount : NativeMapSlot);
+#ifdef MYDLL_M1_WINDOW_LIFETIME
+    const DWORD normalWindowThunk = 0x0040218a;
+    if (result == Installed && !BeginM1WindowLifetime(normalWindowThunk))
+        OutputDebugStringA("MyDll could not record the native window lifetime.");
+#endif
+    unsigned activeSlots = s_boot.terrain ? SlotCount : NativeMapSlot;
+#ifdef MYDLL_M1_F1_QUALIFICATION
+    activeSlots += M1QualificationExtraSlots;
+#endif
+    return CompleteBoot(result, failure, layout.relocationCount, activeSlots);
 }
 } // namespace
 

@@ -8,24 +8,23 @@
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
-#include "Actors/Drawing/CharacterCloth.h"
 #include "Kernel/HelperTable.h"
-#include "Player/ItemSetState.h"
-#include "Actors/PlayerActionSpeeds.h"
-#include "Fauna/FaunaState.h"
-#include "Scenes/GameDrawTail.h"
-#include "Weather/Leaves.h"
+#include "Kernel/DrawTailState.h"
+#include "Kernel/JointCreation.h"
+#include "Kernel/JointRequest.h"
+#include "Core/Expected.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
-#include "Particles/Particles.h"
 #include "Kernel/PoseBuffer.h"
 
 #include <glm/ext/vector_float3.hpp>
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <span>
 
 namespace Client::Kernel
@@ -58,16 +57,6 @@ ActorState& WorldState::Hero()
 const ActorState& WorldState::Hero() const
 {
     return m_context.Hero();
-}
-
-std::span<Actors::Drawing::CharacterCloth, ActorPoolSize> WorldState::ActorCloths()
-{
-    return *m_actorCloths;
-}
-
-std::span<const Actors::Drawing::CharacterCloth, ActorPoolSize> WorldState::ActorCloths() const
-{
-    return *m_actorCloths;
 }
 
 OwnCharacterRecord& WorldState::OwnCharacter()
@@ -110,16 +99,6 @@ const WorldMap& WorldState::Map() const
     return m_context.Map();
 }
 
-Player::ItemSetState& WorldState::ItemSets()
-{
-    return m_itemSets;
-}
-
-const Player::ItemSetState& WorldState::ItemSets() const
-{
-    return m_itemSets;
-}
-
 HelperTable& WorldState::Helpers()
 {
     return m_helpers;
@@ -130,32 +109,6 @@ const HelperTable& WorldState::Helpers() const
     return m_helpers;
 }
 
-World::Particles& WorldState::Particles()
-{
-    return *m_particles;
-}
-
-const World::Particles& WorldState::Particles() const
-{
-    return *m_particles;
-}
-
-Actors::PlayerActionSpeeds& WorldState::ActionSpeeds()
-{
-    return m_actionSpeeds;
-}
-const Actors::PlayerActionSpeeds& WorldState::ActionSpeeds() const
-{
-    return m_actionSpeeds;
-}
-Scenes::FaunaState& WorldState::Fauna()
-{
-    return m_fauna;
-}
-const Scenes::FaunaState& WorldState::Fauna() const
-{
-    return m_fauna;
-}
 SharedModelPlacement& WorldState::PlayerModel()
 {
     return m_playerModel;
@@ -222,21 +175,34 @@ const PoseBuffer& WorldState::PoseCarry() const
 {
     return m_poseCarry;
 }
-Scenes::GameDrawTailState& WorldState::DrawTail()
+Kernel::GameDrawTailState& WorldState::DrawTail()
 {
     return *m_drawTail;
 }
-const Scenes::GameDrawTailState& WorldState::DrawTail() const
+const Kernel::GameDrawTailState& WorldState::DrawTail() const
 {
     return *m_drawTail;
 }
-World::Leaves& WorldState::Leaves()
+
+void WorldState::LendJointCreation(CreateJointFunction create)
 {
-    return *m_leaves;
+    m_createJoint = create;
 }
-const World::Leaves& WorldState::Leaves() const
+
+Core::Expected<std::optional<std::size_t>, std::string> WorldState::CreateJoint(std::span<JointState> joints,
+                                                                                const JointRequest& request,
+                                                                                Crt::CrtRandom& random,
+                                                                                JointOwnerKind ownerKind) const
 {
-    return *m_leaves;
+    if (m_createJoint == nullptr)
+        return Core::Unexpected(std::string("0x530860: the joint creation is not lent"));
+    return m_createJoint(joints, request, random, ownerKind);
+}
+
+Core::Expected<std::optional<std::size_t>, std::string>
+WorldState::CreateJoint(const JointRequest& request, Crt::CrtRandom& random, JointOwnerKind ownerKind) const
+{
+    return CreateJoint(m_drawTail->joints, request, random, ownerKind);
 }
 
 // The original copies from chars[chosen] what 0x4c20a0 set with the list (0x4c21dd..0x4c220c): 0x517270's class,

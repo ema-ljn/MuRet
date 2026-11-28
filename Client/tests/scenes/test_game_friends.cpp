@@ -10,18 +10,20 @@
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Chat/ChatReceive.h"
-#include "Hud/GameUi.h"
-#include "Scenes/SceneId.h"
+#include "Ui/OldWindowRuntime.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
-#include "Chat/ChatLog.h"
-#include "Messenger/FriendModel.h"
+#include "Ui/ChatLog.h"
+#include "Ui/FriendModel.h"
 #include "Ui/MessageArea.h"
 #include "Ui/OldWindows.h"
 #include "Ui/SlideBanner.h"
 #include "Audio/SoundId.h"
 
 #include "support/SceneDataFiles.h"
+#include "Chat/ChatRuntime.h"
+#include "Ui/GameUiState.h"
 
 #include <gtest/gtest.h>
 
@@ -35,13 +37,14 @@
 #include <string_view>
 #include <vector>
 
-// Los amigos del juego (CL9 hito 9; 04 § Los amigos): 0x491080 con el registro propio y los paquetes C0..C4
-// (0x4dc010..0x4dc720) sobre el administrador de las ventanas viejas y [0x5763518]. Los nombres y los textos son
-// inventados.
+// The game's friends (CL9 milestone 9; 04 § Los amigos): 0x491080 with its own record and the C0..C4 packets
+// (0x4dc010..0x4dc720) on the old windows' manager and [0x5763518]. The names and texts are made up.
 namespace
 {
+using Client::Chat::ChatReceiveContext;
 using Client::Crt::CrtRandom;
 using Client::Kernel::WorldState;
+using Client::Messenger::FriendsOpenContext;
 using Client::Protocol::Messenger::FriendAddResult;
 using Client::Protocol::Messenger::FriendDeleteResult;
 using Client::Protocol::Messenger::FriendList;
@@ -51,15 +54,13 @@ using Client::Protocol::Messenger::FriendState;
 using Client::Render::Text::FontKind;
 using Client::Render::Text::ITextMeasure;
 using Client::Render::Text::TextExtent;
-using Client::Scenes::ChatReceiveContext;
-using Client::Scenes::FriendsOpenContext;
-using Client::UI::FriendSend;
-using Client::UI::FriendSendKind;
-using Client::UI::OldWindowKind;
+using Client::Ui::FriendSend;
+using Client::Ui::FriendSendKind;
+using Client::Ui::OldWindowKind;
 
 constexpr std::uint32_t Seed = 4242;
 constexpr std::uint8_t EnterKey = 0x0d;
-// 0x48ee60: ocupación de las diagonales y filas de la cascada para la caja de 150 × 100 que parte de (0, 332).
+// 0x48ee60: occupancy of the cascade's diagonals and rows for the 150 × 100 box that starts at (0, 332).
 constexpr std::int32_t CascadeStep = 20;
 constexpr std::int32_t DefaultBoxY = 332;
 constexpr std::int32_t LastBlockedX = 460;
@@ -72,7 +73,7 @@ class LetterMeasure final : public ITextMeasure
 public:
     [[nodiscard]] TextExtent Measure(FontKind /*font*/, std::string_view text) const override
     {
-        // De a 2 por letra: ninguna caja corta su texto en dos renglones (0x7d).
+        // 2 per letter: no box splits its text into two rows (0x7d).
         return {static_cast<int>(text.size()) * 2, 13};
     }
 };
@@ -114,14 +115,14 @@ protected:
                                   .random = m_random,
                                   .measure = &m_letters,
                                   .screen = Client::Core::PixelSize{640, 480},
-                                  .scene = Client::Scenes::SceneId::Game,
+                                  .scene = Client::Kernel::SceneId::Game,
                                   .texts = &m_texts,
                                   .chosenSlot = std::nullopt};
     }
 
-    [[nodiscard]] Client::UI::OldWindowStepView View()
+    [[nodiscard]] Client::Ui::OldWindowStepView View()
     {
-        return Client::UI::OldWindowStepView{.mouseX = 639,
+        return Client::Ui::OldWindowStepView{.mouseX = 639,
                                              .mouseY = 479,
                                              .keyEdge = [this](std::uint8_t key) { return m_keys.erase(key) > 0; },
                                              .keyDown = {},
@@ -135,17 +136,17 @@ protected:
 
     Client::Core::Expected<void, std::string> Open()
     {
-        return Client::Scenes::OpenTheFriends(FriendsOpenContext{.world = *m_world,
-                                                                 .random = m_random,
-                                                                 .measure = &m_letters,
-                                                                 .screen = Client::Core::PixelSize{640, 480},
-                                                                 .texts = &m_texts},
-                                              Client::Scenes::OldWindowGlobalsOf(Runtime()), View());
+        return Client::Messenger::OpenTheFriends(FriendsOpenContext{.world = *m_world,
+                                                                    .random = m_random,
+                                                                    .measure = &m_letters,
+                                                                    .screen = Client::Core::PixelSize{640, 480},
+                                                                    .texts = &m_texts},
+                                                 Client::Ui::OldWindowGlobalsOf(Runtime()), View());
     }
 
     Client::Core::Expected<void, std::string> StepTheWindows()
     {
-        return Client::UI::StepTheOldWindows(Manager(), Client::Scenes::OldWindowGlobalsOf(Runtime()), View());
+        return Client::Ui::StepTheOldWindows(Manager(), Client::Ui::OldWindowGlobalsOf(Runtime()), View());
     }
 
     [[nodiscard]] Client::Kernel::WorldRuntime& Runtime()
@@ -153,7 +154,7 @@ protected:
         return m_world->Runtime();
     }
 
-    [[nodiscard]] Client::UI::OldWindowManager& Manager()
+    [[nodiscard]] Client::Ui::OldWindowManager& Manager()
     {
         return Runtime().oldWindows;
     }
@@ -173,7 +174,6 @@ protected:
         return names;
     }
 
-    // Las cajas de mensaje abiertas, con su primer renglón.
     [[nodiscard]] std::vector<std::string> BoxLines()
     {
         std::vector<std::string> lines;
@@ -187,16 +187,16 @@ protected:
 
     void BlockTheFactoryCascade()
     {
-        // 191 marcos con KeepPlace: ocupación fija, sin simular la lógica de búsqueda de la fábrica.
+        // 191 frames with KeepPlace: fixed occupancy, without simulating the factory's search logic.
         const auto block = [this](std::int32_t x, std::int32_t y)
         {
             const auto created =
-                Client::UI::CreateTheOldWindow(Manager(),
-                                               Client::UI::OldWindowRequest{.kind = Client::UI::FrameCase,
+                Client::Ui::CreateTheOldWindow(Manager(),
+                                               Client::Ui::OldWindowRequest{.kind = Client::Ui::FrameCase,
                                                                             .x = x,
                                                                             .y = y,
                                                                             .data = "obstáculo",
-                                                                            .flags = Client::UI::KeepPlaceFlag},
+                                                                            .flags = Client::Ui::KeepPlaceFlag},
                                                m_oldTexts, m_oldMeasure);
             ASSERT_TRUE(created.HasValue()) << created.Error();
             ASSERT_NE(created.Value(), 0);
@@ -217,15 +217,15 @@ protected:
     CrtRandom m_random;
     LetterMeasure m_letters;
     Client::Tables::TextTable m_texts;
-    Client::UI::OldWindowTexts m_oldTexts = Client::Scenes::OldWindowTextsOf(&m_texts);
-    Client::UI::OldWindowMeasure m_oldMeasure{
+    Client::Ui::OldWindowTexts m_oldTexts = Client::Messenger::OldWindowTextsOf(&m_texts);
+    Client::Ui::OldWindowMeasure m_oldMeasure{
         .measure = m_letters, .dcFont = FontKind::Normal, .screen = Client::Core::PixelSize{640, 480}};
     std::set<std::uint8_t> m_keys;
     std::vector<FriendSend> m_sent;
 };
 
-// 0x491080 con menos de nivel 6: el registro propio se cierra una vez (3.848 rand()) y el 1067 va al chat como mensaje
-// del sistema, salvo que esté entre los últimos (0x45db70 con 1).
+// 0x491080 below level 6: its own record closes once (3848 rand()) and the 1067 goes to the chat as a system message,
+// unless it is among the last ones (0x45db70 with 1).
 TEST_F(GameFriendsTest, BelowLevelSixOpeningSaysTheLevelText)
 {
     m_world->OwnCharacter().level = 5;
@@ -235,7 +235,7 @@ TEST_F(GameFriendsTest, BelowLevelSixOpeningSaysTheLevelText)
     EXPECT_EQ(Manager().friends, 0);
     ASSERT_EQ(Runtime().chat.log.entries.size(), 1u);
     EXPECT_EQ(Runtime().chat.log.entries[0].text, "falta nivel");
-    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::UI::SystemMessage);
+    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::Ui::SystemMessage);
 
     opened = Open();
     ASSERT_TRUE(opened.HasValue()) << opened.Error();
@@ -243,8 +243,8 @@ TEST_F(GameFriendsTest, BelowLevelSixOpeningSaysTheLevelText)
     EXPECT_EQ(Runtime().chat.log.entries.size(), 1u);
 }
 
-// Con nivel 6, la ventana, los mismos 3.848 rand() y, con las dos colas del cartel quietas, el 1244 en la normal (el
-// tipo 2).
+// At level 6, the window, the same 3848 rand() and, with the banner's two queues still, the 1244 in the normal (type
+// 2).
 TEST_F(GameFriendsTest, AtLevelSixOpeningBuildsTheWindowAndTheHelpBanner)
 {
     m_world->OwnCharacter().level = 6;
@@ -260,7 +260,6 @@ TEST_F(GameFriendsTest, AtLevelSixOpeningBuildsTheWindowAndTheHelpBanner)
     EXPECT_TRUE(Runtime().chat.log.entries.empty());
 }
 
-// Con el registro propio ya abierto, el cierre no saca nada; la ventana a la vista se suelta.
 TEST_F(GameFriendsTest, OpeningAgainWithTheRecordOpenDropsTheWindowWithoutRandoms)
 {
     m_world->OwnCharacter().level = 40;
@@ -272,23 +271,23 @@ TEST_F(GameFriendsTest, OpeningAgainWithTheRecordOpenDropsTheWindowWithoutRandom
     EXPECT_EQ(Manager().friends, 0);
 }
 
-// 0x4dc010: la lista entera por nombre y después por estado, la pestaña, +0xe8 en 1 con el título 990, el tope de las
-// cartas y el 1072 con cuántas y el tope.
+// 0x4dc010: the whole list by name and then by state, the tab, +0xe8 at 1 with title 990, the letters cap and the
+// 1072 with the count and the cap.
 TEST_F(GameFriendsTest, TheListFillsTheModelSortedAndSaysTheLetters)
 {
     m_world->OwnCharacter().level = 6;
     ASSERT_TRUE(Open().HasValue());
     Manager().listReceived = 0;
     Manager().titleText = 1066;
-    Client::UI::AddAFriend(Manager().friendModel, "Viejo", 0, 1);
+    Client::Ui::AddAFriend(Manager().friendModel, "Viejo", 0, 1);
     const FriendList list{.letters = 2,
                           .maxLetters = 50,
                           .friends = {FriendRow{"Benteveo", 0xff}, FriendRow{"Zorzal", 3}, FriendRow{"Hornero", 3},
                                       FriendRow{"Calandria", 0xff}}};
-    const auto applied = Client::Scenes::ApplyFriendList(list, Context());
+    const auto applied = Client::Messenger::ApplyFriendList(list, Context());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(ModelNames(), (std::vector<std::string>{"Calandria", "Benteveo", "Zorzal", "Hornero"}));
-    EXPECT_EQ(Manager().friendModel.sortMode, Client::UI::ByStateSort);
+    EXPECT_EQ(Manager().friendModel.sortMode, Client::Ui::ByStateSort);
     const auto& tab = Manager().windows.at(Manager().friends).tabs[0];
     ASSERT_EQ(tab.tab.friends.size(), 4u);
     EXPECT_EQ(tab.tab.friends[0].name, "Calandria");
@@ -300,29 +299,30 @@ TEST_F(GameFriendsTest, TheListFillsTheModelSortedAndSaysTheLetters)
     EXPECT_EQ(Runtime().chat.log.entries[0].text, "cartas 2 de 50");
 }
 
-// 0x4dc38a: con 0 cartas, nada; las cuentas van sin signo.
+// 0x4dc38a: with 0 letters, nothing; the counts are unsigned.
 TEST_F(GameFriendsTest, AListWithoutLettersSaysNothingAndTheLettersHaveNoSign)
 {
-    ASSERT_TRUE(Client::Scenes::ApplyFriendList(FriendList{.letters = 0, .maxLetters = 10, .friends = {}}, Context())
+    ASSERT_TRUE(Client::Messenger::ApplyFriendList(FriendList{.letters = 0, .maxLetters = 10, .friends = {}}, Context())
                     .HasValue());
     EXPECT_TRUE(Runtime().chat.log.entries.empty());
     EXPECT_TRUE(Manager().friendModel.entries.empty());
-    ASSERT_TRUE(Client::Scenes::ApplyFriendList(FriendList{.letters = 0xff, .maxLetters = 10, .friends = {}}, Context())
-                    .HasValue());
+    ASSERT_TRUE(
+        Client::Messenger::ApplyFriendList(FriendList{.letters = 0xff, .maxLetters = 10, .friends = {}}, Context())
+            .HasValue());
     ASSERT_EQ(Runtime().chat.log.entries.size(), 1u);
     EXPECT_EQ(Runtime().chat.log.entries[0].text, "cartas 255 de 10");
 }
 
-// 0x4dc3d0 con 1: el 1075 al chat y el amigo al final, ordenado con el orden de antes.
+// 0x4dc3d0 with 1: the 1075 to the chat and the friend at the end, sorted with the previous order.
 TEST_F(GameFriendsTest, AnAddedFriendJoinsTheListInTheSameOrder)
 {
     ASSERT_TRUE(
-        Client::Scenes::ApplyFriendList(
+        Client::Messenger::ApplyFriendList(
             FriendList{.letters = 0, .maxLetters = 0, .friends = {FriendRow{"Zorzal", 2}, FriendRow{"Tero", 1}}},
             Context())
             .HasValue());
     const auto applied =
-        Client::Scenes::ApplyFriendAddResult(FriendAddResult{.result = 1, .name = "Hornero", .state = 5}, Context());
+        Client::Messenger::ApplyFriendAddResult(FriendAddResult{.result = 1, .name = "Hornero", .state = 5}, Context());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(ModelNames(), (std::vector<std::string>{"Hornero", "Zorzal", "Tero"}));
     ASSERT_EQ(Runtime().chat.log.entries.size(), 1u);
@@ -330,8 +330,8 @@ TEST_F(GameFriendsTest, AnAddedFriendJoinsTheListInTheSameOrder)
     EXPECT_TRUE(BoxLines().empty());
 }
 
-// 0x4dc3d0 con 0, 3, 4, 5 y 6: una caja de un botón con el 1047 (con el nombre), 1048, 1049 (con el nombre), 1050 o
-// 1068; con otro, nada.
+// 0x4dc3d0 with 0, 3, 4, 5 and 6: a one-button box with the 1047 (with the name), 1048, 1049 (with the name), 1050 or
+// 1068; with another, nothing.
 TEST_F(GameFriendsTest, TheAddFailuresOpenANoticeBox)
 {
     struct Case
@@ -343,8 +343,8 @@ TEST_F(GameFriendsTest, TheAddFailuresOpenANoticeBox)
                                 Case{5, "no a uno mismo"}, Case{6, "el otro sin nivel"}, Case{2, ""}})
     {
         SCOPED_TRACE(failure.result);
-        Client::UI::ResetTheOldWindows(Manager(), m_world->Runtime().ui.pressedButton);
-        const auto applied = Client::Scenes::ApplyFriendAddResult(
+        Client::Ui::ResetTheOldWindows(Manager(), m_world->Runtime().ui.pressedButton);
+        const auto applied = Client::Messenger::ApplyFriendAddResult(
             FriendAddResult{.result = failure.result, .name = "Hornero", .state = 0}, Context());
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
         EXPECT_TRUE(Manager().friendModel.entries.empty());
@@ -358,11 +358,11 @@ TEST_F(GameFriendsTest, TheAddFailuresOpenANoticeBox)
     }
 }
 
-// 0x4dc3d0 → 0x48ee60: el destructor del cuadro recibido que no entró debe escribir el global real del juego.
+// 0x4dc3d0 → 0x48ee60: the destructor of the received box that did not fit must write the game's real global.
 TEST_F(GameFriendsTest, AReceivedNoticeReleasesTheReusedButtonWhenItsCascadeAborts)
 {
     ASSERT_TRUE(
-        Client::Scenes::ApplyFriendAddResult(FriendAddResult{.result = 0, .name = "Hornero", .state = 0}, Context())
+        Client::Messenger::ApplyFriendAddResult(FriendAddResult{.result = 0, .name = "Hornero", .state = 0}, Context())
             .HasValue());
     ASSERT_EQ(Manager().windows.size(), 1u);
     const std::int32_t firstId = Manager().order.back();
@@ -373,23 +373,23 @@ TEST_F(GameFriendsTest, AReceivedNoticeReleasesTheReusedButtonWhenItsCascadeAbor
     Manager().lastId = firstId - 1;
 
     const auto received =
-        Client::Scenes::ApplyFriendAddResult(FriendAddResult{.result = 3, .name = "Hornero", .state = 0}, Context());
+        Client::Messenger::ApplyFriendAddResult(FriendAddResult{.result = 3, .name = "Hornero", .state = 0}, Context());
 
     ASSERT_TRUE(received.HasValue()) << received.Error();
     EXPECT_EQ(Runtime().ui.pressedButton, 0);
     EXPECT_EQ(Manager().windows.size(), windowCount);
     EXPECT_EQ(Manager().order.size(), windowCount);
     EXPECT_EQ(BoxLines(), std::vector<std::string>{"Hornero no existe"});
-    // 0x4917ea → 0x4918a0 deduplica el ID antes del abandono; la fábrica sí consumió los dos IDs de botón.
+    // 0x4917ea → 0x4918a0 dedupes the ID before the abort; the factory did consume both button IDs.
     EXPECT_EQ(Manager().boxes.size(), 1u);
     EXPECT_EQ(Manager().lastId, firstId + 2);
 }
 
-// 0x4dc5b0: "<nombre><1051>" en una caja de dos botones con dueño −1 que guarda el nombre, y el sonido 0x2a; el sí
-// (Enter sobre la de arriba) manda C1 0E C2 01 con el nombre.
+// 0x4dc5b0: "<name><1051>" in a two-button box with owner −1 that keeps the name, and sound 0x2a; the yes (Enter on
+// the top one) sends C1 0E C2 01 with the name.
 TEST_F(GameFriendsTest, ARequestAsksAndTheYesGoesBackWithTheName)
 {
-    const auto applied = Client::Scenes::ApplyFriendRequest(FriendRequest{.name = "Calandria"}, Context());
+    const auto applied = Client::Messenger::ApplyFriendRequest(FriendRequest{.name = "Calandria"}, Context());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(BoxLines(), std::vector<std::string>{"Calandria quiere ser amigo"});
     EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x2a});
@@ -397,7 +397,7 @@ TEST_F(GameFriendsTest, ARequestAsksAndTheYesGoesBackWithTheName)
     EXPECT_EQ(Manager().windows.at(box).box.owner, -1);
     EXPECT_EQ(Manager().windows.at(box).box.friendName, "Calandria");
 
-    // El paso que lee Enter le encola el 10 con 1 (0x4a43c0); el que sigue lo atiende (0x4a3b80) y la cierra.
+    // The step that reads Enter queues the 10 with 1 (0x4a43c0); the next one handles it (0x4a3b80) and closes it.
     m_keys.insert(EnterKey);
     auto stepped = StepTheWindows();
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
@@ -411,42 +411,42 @@ TEST_F(GameFriendsTest, ARequestAsksAndTheYesGoesBackWithTheName)
     EXPECT_FALSE(Manager().windows.contains(box));
 }
 
-// 0x4dc690: con 0, la caja con el 1052; con 1, fuera de la lista; con otro, nada.
+// 0x4dc690: with 0, the box with the 1052; with 1, out of the list; with another, nothing.
 TEST_F(GameFriendsTest, TheDeleteResultRemovesOrSaysItCouldNot)
 {
     ASSERT_TRUE(
-        Client::Scenes::ApplyFriendList(
+        Client::Messenger::ApplyFriendList(
             FriendList{.letters = 0, .maxLetters = 0, .friends = {FriendRow{"Zorzal", 2}, FriendRow{"Tero", 1}}},
             Context())
             .HasValue());
-    ASSERT_TRUE(
-        Client::Scenes::ApplyFriendDeleteResult(FriendDeleteResult{.result = 0, .name = "Tero"}, Context()).HasValue());
+    ASSERT_TRUE(Client::Messenger::ApplyFriendDeleteResult(FriendDeleteResult{.result = 0, .name = "Tero"}, Context())
+                    .HasValue());
     EXPECT_EQ(BoxLines(), std::vector<std::string>{"no se borra"});
     EXPECT_EQ(ModelNames(), (std::vector<std::string>{"Zorzal", "Tero"}));
-    ASSERT_TRUE(
-        Client::Scenes::ApplyFriendDeleteResult(FriendDeleteResult{.result = 2, .name = "Tero"}, Context()).HasValue());
+    ASSERT_TRUE(Client::Messenger::ApplyFriendDeleteResult(FriendDeleteResult{.result = 2, .name = "Tero"}, Context())
+                    .HasValue());
     EXPECT_EQ(ModelNames(), (std::vector<std::string>{"Zorzal", "Tero"}));
-    ASSERT_TRUE(
-        Client::Scenes::ApplyFriendDeleteResult(FriendDeleteResult{.result = 1, .name = "Tero"}, Context()).HasValue());
+    ASSERT_TRUE(Client::Messenger::ApplyFriendDeleteResult(FriendDeleteResult{.result = 1, .name = "Tero"}, Context())
+                    .HasValue());
     EXPECT_EQ(ModelNames(), (std::vector<std::string>{"Zorzal"}));
 }
 
-// 0x4dc720: el estado del amigo y la lista vuelta a ordenar; con 0xfc, todos fuera de línea y el título 1066.
+// 0x4dc720: the friend's state and the list sorted again; with 0xfc, all offline and title 1066.
 TEST_F(GameFriendsTest, TheStateChangesOneFriendOrAllOfThem)
 {
     m_world->OwnCharacter().level = 6;
     ASSERT_TRUE(Open().HasValue());
     ASSERT_TRUE(
-        Client::Scenes::ApplyFriendList(
+        Client::Messenger::ApplyFriendList(
             FriendList{.letters = 0, .maxLetters = 0, .friends = {FriendRow{"Zorzal", 2}, FriendRow{"Tero", 1}}},
             Context())
             .HasValue());
     EXPECT_EQ(ModelNames(), (std::vector<std::string>{"Zorzal", "Tero"}));
-    ASSERT_TRUE(Client::Scenes::ApplyFriendState(FriendState{.name = "Tero", .state = 7}, Context()).HasValue());
+    ASSERT_TRUE(Client::Messenger::ApplyFriendState(FriendState{.name = "Tero", .state = 7}, Context()).HasValue());
     EXPECT_EQ(ModelNames(), (std::vector<std::string>{"Tero", "Zorzal"}));
     EXPECT_EQ(Manager().windows.at(Manager().friends).tabs[0].tab.friends[0].state, 7);
 
-    ASSERT_TRUE(Client::Scenes::ApplyFriendState(FriendState{.name = "", .state = 0xfc}, Context()).HasValue());
+    ASSERT_TRUE(Client::Messenger::ApplyFriendState(FriendState{.name = "", .state = 0xfc}, Context()).HasValue());
     for (const auto& entry : Manager().friendModel.entries)
         EXPECT_EQ(entry.state, 0xfc);
     EXPECT_EQ(Manager().listReceived, 0);
@@ -454,12 +454,11 @@ TEST_F(GameFriendsTest, TheStateChangesOneFriendOrAllOfThem)
     EXPECT_EQ(Manager().windows.at(Manager().friends).frame.title, std::optional<std::string>("Amigos sin servidor"));
 }
 
-// El paquete de cada pedido de la ventana (Scenes::FriendPacketOf).
 TEST_F(GameFriendsTest, EachSendBecomesItsPacket)
 {
     const auto bytesOf = [](const Client::Protocol::Outgoing& sent)
     { return std::vector<std::byte>(sent.packet.Bytes().begin(), sent.packet.Bytes().end()); };
-    using Client::Scenes::FriendPacketOf;
+    using Client::Messenger::FriendPacketOf;
     EXPECT_EQ(bytesOf(FriendPacketOf(FriendSend{.kind = FriendSendKind::ListRequest, .value = 0, .name = {}})),
               bytesOf(Client::Protocol::Messenger::WriteFriendListRequest()));
     EXPECT_EQ(bytesOf(FriendPacketOf(FriendSend{.kind = FriendSendKind::Add, .value = 0, .name = "Tero"})),

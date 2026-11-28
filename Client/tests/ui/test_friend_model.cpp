@@ -1,4 +1,4 @@
-#include "Messenger/FriendModel.h"
+#include "Ui/FriendModel.h"
 
 #include <gtest/gtest.h>
 
@@ -8,20 +8,20 @@
 #include <string>
 #include <vector>
 
-// La lista de amigos de [0x5763518] (CL9 hito 9; 06 § HUD y ventanas, "Los amigos"). Los nombres son inventados.
+// The friend list at [0x5763518] (CL9 milestone 9; 06 § HUD y ventanas, "Los amigos"). The names are made up.
 namespace
 {
-using Client::UI::AddAFriend;
-using Client::UI::ByNameSort;
-using Client::UI::ByStateSort;
-using Client::UI::ClearTheFriends;
-using Client::UI::FriendModel;
-using Client::UI::NameComesFirst;
-using Client::UI::RemoveAFriend;
-using Client::UI::SameSort;
-using Client::UI::SetAFriend;
-using Client::UI::SetAllTheFriends;
-using Client::UI::SortTheFriends;
+using Client::Ui::AddAFriend;
+using Client::Ui::ByNameSort;
+using Client::Ui::ByStateSort;
+using Client::Ui::ClearTheFriends;
+using Client::Ui::FriendModel;
+using Client::Ui::NameComesFirst;
+using Client::Ui::RemoveAFriend;
+using Client::Ui::SameSort;
+using Client::Ui::SetAFriend;
+using Client::Ui::SetAllTheFriends;
+using Client::Ui::SortTheFriends;
 
 std::vector<std::string> NamesOf(const FriendModel& model)
 {
@@ -39,7 +39,7 @@ std::vector<std::uint8_t> StatesOf(const FriendModel& model)
     return states;
 }
 
-// 0x49b220: al final, con el nombre cortado en 10.
+// 0x49b220
 TEST(FriendModelTest, AddingGoesAtTheEndWithTheNameCutAtTen)
 {
     FriendModel model;
@@ -52,7 +52,7 @@ TEST(FriendModelTest, AddingGoesAtTheEndWithTheNameCutAtTen)
     EXPECT_TRUE(model.entries.empty());
 }
 
-// 0x49b690 y 0x49c010: el primero con el nombre (strncmp de 10); sin él, nada.
+// 0x49b690 and 0x49c010: strncmp of 10; without the name, nothing.
 TEST(FriendModelTest, RemovingAndSettingTouchTheFirstWithTheName)
 {
     FriendModel model;
@@ -71,8 +71,8 @@ TEST(FriendModelTest, RemovingAndSettingTouchTheFirstWithTheName)
     EXPECT_EQ(StatesOf(model), (std::vector<std::uint8_t>{0xfc, 0xfc}));
 }
 
-// 0x49c190: de la Z a la A, con los char con signo (lo de Latin-1 al final) y sin decidir entre uno que empieza como
-// el otro (Q-C881).
+// 0x49c190: from Z to A, with signed chars (Latin-1 at the end) and without deciding between one that starts like the
+// other (Q-C881).
 TEST(FriendModelTest, TheNameOrderGoesBackwardsWithSignedChars)
 {
     FriendModel model;
@@ -86,13 +86,13 @@ TEST(FriendModelTest, TheNameOrderGoesBackwardsWithSignedChars)
     EXPECT_EQ(NamesOf(model), (std::vector<std::string>{"Zorzal", "Tordo", "Tordos", "Hornero", "Calandria", "Benteveo",
                                                         "\xd1"
                                                         "andu"}));
-    const Client::UI::FriendEntry tordo{.selected = 0, .name = "Tordo", .flag = 0, .state = 0};
-    const Client::UI::FriendEntry tordos{.selected = 0, .name = "Tordos", .flag = 0, .state = 0};
+    const Client::Ui::FriendEntry tordo{.selected = 0, .name = "Tordo", .flag = 0, .state = 0};
+    const Client::Ui::FriendEntry tordos{.selected = 0, .name = "Tordos", .flag = 0, .state = 0};
     EXPECT_FALSE(NameComesFirst(tordo, tordos));
     EXPECT_FALSE(NameComesFirst(tordos, tordo));
 }
 
-// 0x49c240: el estado más alto primero; −1 ordena con el que quedó.
+// 0x49c240: the highest state first; −1 sorts with the one that was left.
 TEST(FriendModelTest, TheStateOrderPutsTheHighestFirstAndMinusOneKeepsTheMode)
 {
     FriendModel model;
@@ -108,8 +108,8 @@ TEST(FriendModelTest, TheStateOrderPutsTheHighestFirstAndMinusOneKeepsTheMode)
     EXPECT_EQ(NamesOf(model), (std::vector<std::string>{"Tordo", "Zorzal", "Hornero", "Benteveo"}));
 }
 
-// Con más de 16, el _Sort de VC6 deja los iguales en su propio orden, no en el de llegada (Q-C881). El orden esperado
-// sale del <algorithm> de VC6 escrito aparte, en Python.
+// With more than 16, VC6's _Sort leaves the equals in its own order, not in the arrival order (Q-C881). The expected
+// order comes from VC6's <algorithm> written separately, in Python.
 TEST(FriendModelTest, MoreThanSixteenLeaveTheEqualsWhereTheVc6SortLeavesThem)
 {
     constexpr std::array<const char*, 20> Names{"Aguila",  "Benteveo",  "Calandria",  "Carancho", "Chimango",

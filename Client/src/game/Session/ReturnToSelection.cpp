@@ -7,7 +7,7 @@
 #include "Models/LogicalAccess.h"
 #include "Events/Crywolf/CameraTour.h"
 #include "Events/EventPackets.h"
-#include "Scenes/GameDrawTail.h"
+#include "Kernel/DrawTailState.h"
 #include "Guild/GuildState.h"
 #include "Guild/GuildWindow.h"
 #include "Items/InventoryMoves.h"
@@ -20,15 +20,19 @@
 #include "Protocol/Outgoing.h"
 #include "Ui/PanelDialog.h"
 #include "Quests/Quests.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "CastleSiege/SiegeBattleUi.h"
 #include "FrontEnd/SelectionState.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Chat/WhisperSenders.h"
 #include "Camera/GameCamera.h"
 #include "Audio/SoundId.h"
+#include "Chat/ChatRuntime.h"
+#include "Events/EventGlobals.h"
+#include "Movement/GameMovementState.h"
+#include "Ui/GameUiState.h"
 
 #include <cstdint>
 #include <string>
@@ -43,14 +47,14 @@ constexpr std::int32_t NoKey = -1;
 constexpr std::int32_t NoMap = -1;
 
 // 0x61eef0: objetos, pools, ítems del piso y personajes; conserva terreno y héroe publicado.
-Core::Expected<void, std::string> ReleaseTheGame(const WorldEntryResources& resources)
+Core::Expected<void, std::string> ReleaseTheGame(const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
     ReleaseTheMapObjects(world.Map());
     if (world.Runtime().audio != nullptr)
     {
         world.Runtime().audio->ReleaseWorldSounds();
-        Assets::FaunaModels* models = FaunaModelsOf(resources);
+        Assets::FaunaModels* models = Kernel::FaunaModelsOf(resources);
         if (models == nullptr)
             return Core::Unexpected(std::string("0x61eef0: no fauna models (0x5769ad8)"));
         models->ResetSoundRegistrationStamps();
@@ -67,16 +71,16 @@ void ResetTheInterface(Kernel::WorldRuntime& runtime)
 {
     // Los globales de la interfaz de Crywolf a su valor inicial, el estado (0x42fe32), la etapa (0x723c05) y
     // 0x723c08 en 0 y el NPC elegido de la llegada (0x6c8e54, 0x42fdf8) en −1 (CL9 hito 11).
-    ResetTheCrywolfInterface(runtime);
+    Events::ResetTheCrywolfInterface(runtime);
 }
 
 // 0x4c2480: los callbacks de red observan el estado en sus dos sitios nativos.
-Core::Expected<void, std::string> ResetAfterLogout(const WorldEntryResources& resources)
+Core::Expected<void, std::string> ResetAfterLogout(const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    ResetSiegeClock(runtime);             // 0x4c2480..0x4c249c: conserva hora, minuto y tick.
-    runtime.events.soccer.active = false; // 0x4c24e1.
+    CastleSiege::ResetSiegeClock(runtime); // 0x4c2480..0x4c249c: conserva hora, minuto y tick.
+    runtime.events.soccer.active = false;  // 0x4c24e1.
     runtime.ui.field5767954 = 0;
     runtime.floor.pendingPickUp = -1;
     resources.camera.level = 0;
@@ -100,37 +104,38 @@ Core::Expected<void, std::string> ResetAfterLogout(const WorldEntryResources& re
         own.word42 = 0;
     }
     runtime.chat.noticeSound = false;
-    UI::ClearTheWhisperSenders(runtime.chat.whisperSenders);
-    ResetTheQuests(runtime.quest, runtime.panels.delegated.quest);
+    Chat::ClearTheWhisperSenders(runtime.chat.whisperSenders);
+    Quests::ResetTheQuests(runtime.quest, runtime.panels.delegated.quest);
     // 0x657670: reset silencioso de660090, sin callback ni cleanup del EDIT.
-    UI::ResetThePanelDialog(runtime.panels.delegated.panelDialog);
-    ClearTheGuildNotice(runtime.guild.window);
-    const InventoryServices services = InventoryServicesOf(resources);
+    Ui::ResetThePanelDialog(runtime.panels.delegated.panelDialog);
+    Guild::ClearTheGuildNotice(runtime.guild.window);
+    const Items::InventoryServices services = Items::InventoryServicesOf(resources);
     // 0x4499b0 sólo manda el segundo31 si la caja está vacía. Con socket cerrado se intenta sin salida.
-    const NpcWindowSender send = [&resources](Protocol::Outgoing) -> Core::Expected<void, std::string>
+    const Npc::NpcWindowSender send = [&resources](Protocol::Outgoing) -> Core::Expected<void, std::string>
     {
         if (resources.sendWindowClose)
             resources.sendWindowClose();
         return {};
     };
-    const auto trainer = CloseTheTrainer(world, &services, send);
+    const auto trainer = PetTrainer::CloseTheTrainer(world, &services, send);
     if (!trainer.HasValue())
         return Core::Unexpected(trainer.Error());
     // Un false por caja ocupada conserva al entrenador, pero NO impide la cola.
-    ResetThePets(runtime);
-    ResetThePersonalShops(runtime.social.personalShop);
+    Pets::ResetThePets(runtime);
+    PersonalShop::ResetThePersonalShops(runtime.social.personalShop);
     // 0x4c26ec..0x4c26fd: el recorrido de la cámara, 0x403300 y después 0x403d60 (que con +0x14c recién en 10000 no
     // borra a nadie).
-    ResetTheCameraTour(runtime.events.cameraTour);
+    Events::Crywolf::ResetTheCameraTour(runtime.events.cameraTour);
     // MuRet: la cámara copia la posición del héroe publicado, que la selección lee desde acá (Q-C213).
     resources.cameraInput.hero = world.Hero().position;
     return {};
 }
 
-Core::Expected<void, std::string> RestoreTheCursor(const WorldEntryResources& resources)
+Core::Expected<void, std::string> RestoreTheCursor(const Kernel::WorldEntryResources& resources)
 {
-    const InventoryServices services = InventoryServicesOf(resources);
-    return ReturnTheCursorItem({.world = resources.world, .random = resources.cloth.random, .services = services});
+    const Items::InventoryServices services = Items::InventoryServicesOf(resources);
+    return Items::ReturnTheCursorItem(
+        {.world = resources.world, .random = resources.cloth.random, .services = services});
 }
 
 void StopAudioForSceneReturn(Kernel::WorldRuntime& runtime)
@@ -143,7 +148,7 @@ void StopAudioForSceneReturn(Kernel::WorldRuntime& runtime)
 }
 } // namespace
 
-Core::Expected<void, std::string> PrepareReturnToSelection(const WorldEntryResources& resources)
+Core::Expected<void, std::string> PrepareReturnToSelection(const Kernel::WorldEntryResources& resources)
 {
     // 0x4c3626..0x4c363a: sonidos, cursor vacío, 0x61eef0 y 0x42fdc0.
     StopAudioForSceneReturn(resources.world.Runtime());
@@ -152,11 +157,11 @@ Core::Expected<void, std::string> PrepareReturnToSelection(const WorldEntryResou
     if (auto released = ReleaseTheGame(resources); !released.HasValue())
         return released;
     ResetTheInterface(resources.world.Runtime());
-    resources.world.Runtime().orderedScene = SceneId::CharacterSelect; // 0x4c363f
+    resources.world.Runtime().orderedScene = Kernel::SceneId::CharacterSelect; // 0x4c363f
     return {};
 }
 
-Core::Expected<void, std::string> CompleteReturnToSelection(const WorldEntryResources& resources)
+Core::Expected<void, std::string> CompleteReturnToSelection(const Kernel::WorldEntryResources& resources)
 {
     // 0x4c38eb y0x4c38f9: después delF3 00, antes de4c2480.
     resources.selection.BeginSelection();
@@ -164,7 +169,7 @@ Core::Expected<void, std::string> CompleteReturnToSelection(const WorldEntryReso
     return ResetAfterLogout(resources);
 }
 
-Core::Expected<void, std::string> ApplyReturnToSelection(const WorldEntryResources& resources)
+Core::Expected<void, std::string> ApplyReturnToSelection(const Kernel::WorldEntryResources& resources)
 {
     auto prepared = PrepareReturnToSelection(resources);
     if (!prepared.HasValue())
@@ -172,10 +177,10 @@ Core::Expected<void, std::string> ApplyReturnToSelection(const WorldEntryResourc
     return CompleteReturnToSelection(resources);
 }
 
-Core::Expected<void, std::string> PrepareReturnToServerList(const WorldEntryResources& resources)
+Core::Expected<void, std::string> PrepareReturnToServerList(const Kernel::WorldEntryResources& resources)
 {
     // 0x4c275c..0x4c2779: sólo en escena 5, pero ANTES de comprobar el cifrado.
-    if (!resources.scene || resources.scene() != SceneId::Game)
+    if (!resources.scene || resources.scene() != Kernel::SceneId::Game)
         return {};
     ResetTheInterface(resources.world.Runtime());
     StopAudioForSceneReturn(resources.world.Runtime());
@@ -184,7 +189,7 @@ Core::Expected<void, std::string> PrepareReturnToServerList(const WorldEntryReso
     return ReleaseTheGame(resources);
 }
 
-Core::Expected<void, std::string> ApplyReturnToServerList(const WorldEntryResources& resources)
+Core::Expected<void, std::string> ApplyReturnToServerList(const Kernel::WorldEntryResources& resources)
 {
     // 0x4c2f0f -> 0x61cc50: también desde selección. No llama 0x607b40 (ítems del piso).
     ReleaseTheMapObjects(resources.world.Map());
@@ -192,12 +197,12 @@ Core::Expected<void, std::string> ApplyReturnToServerList(const WorldEntryResour
     KillOtherActors(resources.world, NoKey);
     // 0x4c2ef3..0x4c2f51: el socket ya está cerrado. Leave/Enter liberan los recursos de escena
     // (0x61cc50) y reconstruyen el login, cuyas banderas de primera vez se reinician aquí.
-    resources.world.Runtime().orderedScene = SceneId::Login;
+    resources.world.Runtime().orderedScene = Kernel::SceneId::Login;
     resources.selection.BeginSelection();
     resources.world.Runtime().drawingEnabled = false;
     return ResetAfterLogout(resources);
 }
-Core::Expected<void, std::string> ResetForTheSelection(const WorldEntryResources& resources)
+Core::Expected<void, std::string> ResetForTheSelection(const Kernel::WorldEntryResources& resources)
 {
     return ResetAfterLogout(resources);
 }

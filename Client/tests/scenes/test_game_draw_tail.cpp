@@ -1,6 +1,7 @@
 #include "Crt/CrtRandom.h"
 #include "Models/IModelLibrary.h"
-#include "WorldObjects/WorldObjectsDrawing.h"
+#include "Effects/ModelEffectDrawing.h"
+#include "Particles/SpriteDrawing.h"
 #include "Core/Expected.h"
 #include "Data/Models/Model.h"
 #include "Data/Terrain/TerrainHeights.h"
@@ -10,8 +11,10 @@
 #include "Render/Pass3D.h"
 #include "Kernel/JointRequest.h"
 #include "Actors/Drawing/CharacterDrawing.h"
+#include "Kernel/DrawTailState.h"
 #include "Scenes/GameDrawTail.h"
-#include "Scenes/GameProjection.h"
+#include "Joints/JointDrawing.h"
+#include "Kernel/GameProjection.h"
 #include "Effects/GameParticles.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Fauna/FaunaObject.h"
@@ -30,7 +33,7 @@
 #include "Effects/WizardModelEffects.h"
 #include "Effects/GroundEffectDrawing.h"
 #include "Terrain/SphereFrustum.h"
-#include "WorldObjects/WorldObjects.h"
+#include "Kernel/WorldObject.h"
 
 #include <gtest/gtest.h>
 
@@ -104,7 +107,6 @@ public:
     std::array<Client::Render::TextureSlot, 1> textures{Client::Render::TextureSlot{0x400}};
     std::optional<std::uint16_t> missingModel;
 };
-// Dos triángulos, cada uno con su textura (0 y 1), con un hueso.
 class TwoMeshModels final : public Client::Models::IModelLibrary
 {
 public:
@@ -174,18 +176,18 @@ private:
 };
 } // namespace
 
-// 52da84: los efectos de suelo publican seen pero no consultan modelos en el pase de cuerpos.
+// 0x52da84
 TEST(GameDrawTailTest, GroundOnlyEffectsPublishVisibilityWithoutLookingForModels)
 {
     Client::Render::ModelBatch batch;
     LookupCounter models;
-    std::array<Client::World::ModelEffect, 3> effects{};
+    std::array<Client::Effects::ModelEffect, 3> effects{};
     for (std::size_t i = 0; i < effects.size(); ++i)
     {
         effects[i].alive = true;
         effects[i].type = static_cast<std::int16_t>(0x61d + i);
     }
-    Client::Scenes::DrawModelEffects(batch, models, effects, Client::Terrain::SphereFrustum{}, nullptr, {}, 0.0f);
+    Client::Effects::DrawModelEffects(batch, models, effects, Client::Terrain::SphereFrustum{}, nullptr, {}, 0.0f);
     EXPECT_EQ(models.lookups, 0);
     for (const auto& effect : effects)
         EXPECT_TRUE(effect.seen);
@@ -195,7 +197,7 @@ TEST(GameDrawTailTest, GroundOnlyEffectsPublishVisibilityWithoutLookingForModels
 TEST(GameDrawTailTest, LorenciaLeavesIgnoreScaleAndPublishTheEmptyPassBlend)
 {
     Client::Render::ModelBatch batch;
-    Client::World::Leaves leaves;
+    Client::Weather::Leaves leaves;
     const auto view = Client::Render::ViewRows(glm::mat4(1.0f));
     ASSERT_TRUE(Client::Scenes::DrawGameLeaves(batch, leaves, 0, view).HasValue());
     EXPECT_EQ(batch.State().blend, Client::Render::ModelBlend::Alpha);
@@ -214,7 +216,7 @@ TEST(GameDrawTailTest, LorenciaLeavesIgnoreScaleAndPublishTheEmptyPassBlend)
 TEST(GameDrawTailTest, DeviasLeavesUseTheWorldViewAndTheirOwnLight)
 {
     Client::Render::ModelBatch batch;
-    Client::World::Leaves leaves;
+    Client::Weather::Leaves leaves;
     auto& leaf = leaves.All()[0];
     leaf.alive = true;
     leaf.scale = 8;
@@ -225,14 +227,14 @@ TEST(GameDrawTailTest, DeviasLeavesUseTheWorldViewAndTheirOwnLight)
     ASSERT_EQ(batch.Vertices().size(), 6u);
     EXPECT_FLOAT_EQ(batch.Vertices()[0].position.x, 16);
     EXPECT_FLOAT_EQ(batch.Vertices()[0].color.red, 0.2f);
-    // El621400 de5306a0 no apila identidad: conserva la modelview del caller.
+    // The 0x621400 of 0x5306a0 does not push an identity: it keeps the caller's modelview.
     EXPECT_EQ(batch.State().space, Client::Render::ModelCoordinateSpace::World);
 }
 
 TEST(GameDrawTailTest, RibbonsChangeBlendBeforeCheckingTheirPointCount)
 {
     Client::Render::ModelBatch batch;
-    Client::Scenes::RibbonState ribbon;
+    Client::Kernel::RibbonState ribbon;
     ribbon.alive = true;
     std::uint16_t equipment = 0;
     ribbon.ownerEquipment = &equipment;
@@ -258,7 +260,7 @@ TEST(GameDrawTailTest, RibbonsChangeBlendBeforeCheckingTheirPointCount)
 TEST(GameDrawTailTest, MissingRibbonOwnerFailsBeforeChangingBlend)
 {
     Client::Render::ModelBatch batch;
-    Client::Scenes::RibbonState ribbon;
+    Client::Kernel::RibbonState ribbon;
     ribbon.alive = true;
     EXPECT_FALSE(Client::Scenes::DrawRibbons(batch, std::span(&ribbon, 1)).HasValue());
     EXPECT_TRUE(batch.Commands().empty());
@@ -267,7 +269,7 @@ TEST(GameDrawTailTest, MissingRibbonOwnerFailsBeforeChangingBlend)
 TEST(GameDrawTailTest, DamageKeepsItsUnconditionalStateAndReportsItsLiveFrontier)
 {
     Client::Render::ModelBatch batch;
-    Client::Scenes::DamageNumberState damage;
+    Client::Kernel::DamageNumberState damage;
     ASSERT_TRUE(Client::Scenes::DrawDamage(batch, std::span(&damage, 1), 0).HasValue());
     EXPECT_FALSE(batch.State().depthTest);
     EXPECT_EQ(batch.State().blend, Client::Render::ModelBlend::Alpha);
@@ -281,7 +283,7 @@ TEST(GameDrawTailTest, DamageKeepsItsUnconditionalStateAndReportsItsLiveFrontier
 TEST(GameDrawTailTest, DamageDigitsUseTheAtlasAndKeepTheirSlotsAlive)
 {
     Client::Render::ModelBatch batch;
-    Client::Scenes::DamageNumberState damage;
+    Client::Kernel::DamageNumberState damage;
     damage.alive = true;
     damage.number = 12;
     damage.scale = 16;
@@ -300,7 +302,7 @@ TEST(GameDrawTailTest, DamageDigitsUseTheAtlasAndKeepTheirSlotsAlive)
 
 TEST(GameDrawTailTest, DamageStepDelaysMotionUntilTheTimerIsNegative)
 {
-    Client::Scenes::DamageNumberState damage;
+    Client::Kernel::DamageNumberState damage;
     damage.alive = true;
     damage.timer = 1;
     damage.rise = true;
@@ -323,7 +325,7 @@ TEST(GameDrawTailTest, DamageStepDelaysMotionUntilTheTimerIsNegative)
 TEST(GameDrawTailTest, CommonHorseJointsDrawTheirSelectedFacesWithSegmentUvs)
 {
     Client::Render::ModelBatch batch;
-    Client::Scenes::JointState joint;
+    Client::Kernel::JointState joint;
     joint.alive = true;
     joint.count = 1;
     joint.maximumCount = 3;
@@ -336,7 +338,7 @@ TEST(GameDrawTailTest, CommonHorseJointsDrawTheirSelectedFacesWithSegmentUvs)
     joint.points[0][3] = {4, 5, 6};
     joint.points[1][3] = {7, 8, 9};
     joint.points[1][2] = {10, 11, 12};
-    ASSERT_TRUE(Client::Scenes::DrawJoints(batch, std::span(&joint, 1), 0).HasValue());
+    ASSERT_TRUE(Client::Joints::DrawJoints(batch, std::span(&joint, 1), 0).HasValue());
     ASSERT_EQ(batch.Vertices().size(), 12u);
     EXPECT_FLOAT_EQ(batch.Vertices()[0].position.x, 1);
     EXPECT_FLOAT_EQ(batch.Vertices()[0].uv.x, 0.5f);
@@ -349,16 +351,16 @@ TEST(GameDrawTailTest, FirstSpritePassRetainsSpritesAndSecondPassKillsItsLowerBa
 {
     Client::Render::ModelBatch batch;
     LookupCounter models;
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     ASSERT_TRUE(sprites.Create(0x5ac, {0, 0, 325}, 1, {1, 1, 1}, 0, 0));
     ASSERT_TRUE(sprites.Create(0x5ac, {0, 0, 300}, 1, {1, 1, 1}, 0, 0));
     ASSERT_TRUE(sprites.Create(0x5ac, {0, 0, std::numeric_limits<float>::quiet_NaN()}, 1, {1, 1, 1}, 0, 0));
     const auto view = Client::Render::ViewRows(glm::mat4(1.0f));
-    Client::Scenes::DrawFrameSprites(batch, sprites, models, view, 1);
+    Client::Particles::DrawFrameSprites(batch, sprites, models, view, 1);
     EXPECT_TRUE(sprites.Sprites()[0].alive);
     EXPECT_TRUE(sprites.Sprites()[1].alive);
     EXPECT_TRUE(sprites.Sprites()[2].alive);
-    Client::Scenes::DrawFrameSprites(batch, sprites, models, view, 2);
+    Client::Particles::DrawFrameSprites(batch, sprites, models, view, 2);
     EXPECT_FALSE(sprites.Any());
 }
 
@@ -366,9 +368,9 @@ TEST(GameDrawTailTest, SpriteBlendThreeUsesTheInverseColorAdditiveProfile)
 {
     Client::Render::ModelBatch batch;
     LookupCounter models;
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     ASSERT_TRUE(sprites.Create(0x5ac, {0, 0, 0}, 1, {1, 1, 1}, 0, 3));
-    Client::Scenes::DrawFrameSprites(batch, sprites, models, Client::Render::ViewRows(glm::mat4(1.0f)));
+    Client::Particles::DrawFrameSprites(batch, sprites, models, Client::Render::ViewRows(glm::mat4(1.0f)));
     EXPECT_EQ(batch.State().blend, Client::Render::ModelBlend::InverseColorAdditive);
 }
 
@@ -377,7 +379,7 @@ TEST(GameDrawTailTest, PlainFloorSwordsRenderBeforePublishingTheirProjectedShort
     Client::Render::ModelBatch batch;
     TriangleModels models;
     Client::Terrain::SphereFrustum frustum;
-    Client::Scenes::FloorItemState item;
+    Client::Kernel::FloorItemState item;
     item.alive = true;
     item.type = 0x212;
     item.scale = 1;
@@ -401,7 +403,7 @@ TEST(GameDrawTailTest, PlainFloorSwordsRenderBeforePublishingTheirProjectedShort
 
 TEST(GameDrawTailTest, ProjectionTruncatesBeforeAddingTheCenterAndScalingToVirtualPixels)
 {
-    Client::Scenes::GameProjection projection;
+    Client::Kernel::GameProjection projection;
     projection.view = Client::Render::ViewRows(glm::mat4(1.0f));
     projection.horizontalScale = 0.5f;
     projection.verticalScale = 0.25f;
@@ -409,7 +411,7 @@ TEST(GameDrawTailTest, ProjectionTruncatesBeforeAddingTheCenterAndScalingToVirtu
     projection.centerY = 384;
     projection.screenWidth = 1024;
     projection.screenHeight = 768;
-    const auto p = Client::Scenes::ProjectGamePoint(projection, {1.9f, 2.9f, -2});
+    const auto p = Client::Kernel::ProjectGamePoint(projection, {1.9f, 2.9f, -2});
     ASSERT_TRUE(p.HasValue());
     EXPECT_EQ(p.Value().x, 320); // (512 - trunc(-1.9)) *640/1024
     EXPECT_EQ(p.Value().y, 236); // (384 + trunc(-5.8)) *480/768
@@ -419,17 +421,17 @@ TEST(GameDrawTailTest, ParticleModesFilterBeforeLookingUpUnsupportedResources)
 {
     Client::Render::ModelBatch batch;
     LookupCounter models;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     particles.All()[0].alive = true;
     particles.All()[0].type = -1;
     particles.All()[0].position.z = 351;
     const auto view = Client::Render::ViewRows(glm::mat4(1.0f));
-    EXPECT_TRUE(Client::Scenes::DrawGameParticles(batch, particles, models, view, 0, 1).HasValue());
-    EXPECT_FALSE(Client::Scenes::DrawGameParticles(batch, particles, models, view, 0, 2).HasValue());
+    EXPECT_TRUE(Client::Effects::DrawGameParticles(batch, particles, models, view, 0, 1).HasValue());
+    EXPECT_FALSE(Client::Effects::DrawGameParticles(batch, particles, models, view, 0, 2).HasValue());
     EXPECT_TRUE(particles.All()[0].alive);
 }
 
-// Fixtures calculados aparte con Decimal120, tan→R64 y stores PC53/F32, sin ejecutar el original.
+// Fixtures computed separately with Decimal120, tan→R64 and PC53/F32 stores, without running the original.
 TEST(GameDrawTailTest, ProjectionPreparationMatchesTheThreeReferenceScreensAtThirtyFiveDegrees)
 {
     struct Case
@@ -448,7 +450,7 @@ TEST(GameDrawTailTest, ProjectionPreparationMatchesTheThreeReferenceScreensAtThi
         Client::Render::Pass3D pass;
         pass.screen = {sample.width, sample.height};
         pass.viewport = {0, sample.height - sample.viewportHeight, sample.width, sample.viewportHeight};
-        const auto result = Client::Scenes::MakeGameProjection(pass, 35);
+        const auto result = Client::Kernel::MakeGameProjection(pass, 35);
         ASSERT_TRUE(result.HasValue());
         EXPECT_EQ(std::bit_cast<std::uint32_t>(result.Value().horizontalScale), sample.sx);
         EXPECT_EQ(std::bit_cast<std::uint32_t>(result.Value().verticalScale), sample.sy);
@@ -457,8 +459,8 @@ TEST(GameDrawTailTest, ProjectionPreparationMatchesTheThreeReferenceScreensAtThi
 
 TEST(GameDrawTailTest, FaunaJointCreationRetainsOldPointsAndCountsItsTwoRandoms)
 {
-    std::array<Client::Scenes::JointState, 1> joints{};
-    Client::Scenes::FaunaObject owner;
+    std::array<Client::Kernel::JointState, 1> joints{};
+    Client::Fauna::FaunaObject owner;
     owner.active = 1;
     owner.position = {10, 20, 30};
     owner.light = {0.1f, 0.2f, 0.3f};
@@ -476,7 +478,7 @@ TEST(GameDrawTailTest, FaunaJointCreationRetainsOldPointsAndCountsItsTwoRandoms)
                                          .target = -1};
     Client::Crt::CrtRandom random(7), expected(7);
     joints[0].points[0][0] = {99, 98, 97};
-    ASSERT_TRUE(Client::Scenes::CreateFaunaJoint(joints, request, random).HasValue());
+    ASSERT_TRUE(Client::Joints::CreateFaunaJoint(joints, request, random).HasValue());
     EXPECT_EQ(joints[0].life, 120);
     EXPECT_EQ(joints[0].count, -1);
     EXPECT_FLOAT_EQ(joints[0].points[0][0].x, 99);
@@ -486,27 +488,28 @@ TEST(GameDrawTailTest, FaunaJointCreationRetainsOldPointsAndCountsItsTwoRandoms)
     request.subtype = 3;
     const float sway = static_cast<float>(expected.Next() % 500);
     const float speed = static_cast<float>(expected.Next() % 5 + 5);
-    ASSERT_TRUE(Client::Scenes::CreateFaunaJoint(joints, request, random).HasValue());
+    ASSERT_TRUE(Client::Joints::CreateFaunaJoint(joints, request, random).HasValue());
     EXPECT_EQ(random.State(), expected.State());
     EXPECT_EQ(joints[0].texture, 0x613);
     EXPECT_EQ(joints[0].life, 999999);
     EXPECT_FLOAT_EQ(joints[0].velocity.y, sway);
     EXPECT_FLOAT_EQ(joints[0].speed, speed);
     EXPECT_FLOAT_EQ(joints[0].light.y, owner.light.y);
-    EXPECT_FALSE(Client::Scenes::StepJoints(joints).HasValue());
+    EXPECT_FALSE(Client::Joints::StepJoints(joints).HasValue());
     request.ownerContext = nullptr;
-    const auto full = Client::Scenes::CreateFaunaJoint(joints, request, random);
+    const auto full = Client::Joints::CreateFaunaJoint(joints, request, random);
     ASSERT_TRUE(full.HasValue());
     EXPECT_FALSE(full.Value().has_value());
     EXPECT_EQ(random.State(), expected.State());
 }
 
-// 0x530a2a y 0x5381cb: el alta y el paso del 0x697 no leen el subtipo; el único llamador (0x4473f9) pide el /0, pero
-// otro subtipo nace y sigue a su dueño igual, y con el dueño inactivo muere sin la cola ni la vida.
+// 0x530a2a and 0x5381cb: the 0x697's creation and step do not read the subtype; the only caller (0x4473f9) asks for
+// /0, but another subtype is born and follows its owner the same way, and with the owner inactive it dies without the
+// tail or the life.
 TEST(GameDrawTailTest, ScrollTailOfAnotherSubtypeIsTheSame)
 {
-    std::array<Client::Scenes::JointState, 1> joints{};
-    Client::Scenes::FaunaObject owner;
+    std::array<Client::Kernel::JointState, 1> joints{};
+    Client::Fauna::FaunaObject owner;
     owner.active = 1;
     owner.previousPosition = {10, 20, 30};
     glm::vec3 first{1, 2, 3}, second{4, 5, 6}, angles{};
@@ -522,7 +525,7 @@ TEST(GameDrawTailTest, ScrollTailOfAnotherSubtypeIsTheSame)
                                                .skillSerial = 0,
                                                .target = -1};
     Client::Crt::CrtRandom random(7);
-    ASSERT_TRUE(Client::Scenes::CreateFaunaJoint(joints, request, random).HasValue());
+    ASSERT_TRUE(Client::Joints::CreateFaunaJoint(joints, request, random).HasValue());
     auto& joint = joints[0];
     EXPECT_EQ(joint.subtype, 5);
     EXPECT_EQ(joint.life, 120);
@@ -530,13 +533,13 @@ TEST(GameDrawTailTest, ScrollTailOfAnotherSubtypeIsTheSame)
     EXPECT_EQ(joint.maximumCount, 28);
     EXPECT_EQ(joint.speed, 3.0f);
     EXPECT_EQ(joint.width, 30.0f);
-    ASSERT_TRUE(Client::Scenes::StepJoints(joints).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(joints).HasValue());
     EXPECT_EQ(joint.position, owner.previousPosition);
     EXPECT_EQ(joint.count, 0);
     EXPECT_EQ(joint.life, 119);
     owner.active = 0;
     owner.previousPosition = {40, 50, 60};
-    ASSERT_TRUE(Client::Scenes::StepJoints(joints).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(joints).HasValue());
     EXPECT_FALSE(joint.alive);
     EXPECT_EQ(joint.position, owner.previousPosition);
     EXPECT_EQ(joint.count, 0);
@@ -545,8 +548,8 @@ TEST(GameDrawTailTest, ScrollTailOfAnotherSubtypeIsTheSame)
 
 TEST(GameDrawTailTest, CrywolfJointCopiesItsOwnerTrailBeforeGrowingAndExpiring)
 {
-    std::array<Client::Scenes::JointState, 1> joints{};
-    Client::Scenes::FaunaObject owner;
+    std::array<Client::Kernel::JointState, 1> joints{};
+    Client::Fauna::FaunaObject owner;
     owner.active = 1;
     owner.previousPosition = {10, 20, 30};
     auto& joint = joints[0];
@@ -558,25 +561,25 @@ TEST(GameDrawTailTest, CrywolfJointCopiesItsOwnerTrailBeforeGrowingAndExpiring)
     joint.maximumCount = 28;
     joint.life = 2;
     joint.width = 4;
-    ASSERT_TRUE(Client::Scenes::StepJoints(joints).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(joints).HasValue());
     EXPECT_EQ(joint.count, 0);
     EXPECT_EQ(joint.life, 1);
     EXPECT_FLOAT_EQ(joint.position.y, 20);
     EXPECT_FLOAT_EQ(joint.points[0][0].x, 8);
     owner.previousPosition = {40, 50, 60};
-    ASSERT_TRUE(Client::Scenes::StepJoints(joints).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(joints).HasValue());
     EXPECT_EQ(joint.count, 1);
     EXPECT_FLOAT_EQ(joint.points[1][0].x, 8);
     EXPECT_FLOAT_EQ(joint.points[0][0].x, 38);
-    EXPECT_TRUE(joint.alive); // life0 sigue vivo; muere al quedar negativo.
-    ASSERT_TRUE(Client::Scenes::StepJoints(joints).HasValue());
+    EXPECT_TRUE(joint.alive); // life 0 stays alive; it dies when it goes negative.
+    ASSERT_TRUE(Client::Joints::StepJoints(joints).HasValue());
     EXPECT_FALSE(joint.alive);
 }
 
 TEST(GameDrawTailTest, TarkanJointChecksItsOwnerBeforeCopyingTheTrail)
 {
-    std::array<Client::Scenes::JointState, 1> joints{};
-    Client::Scenes::FaunaObject owner;
+    std::array<Client::Kernel::JointState, 1> joints{};
+    Client::Fauna::FaunaObject owner;
     owner.active = 1;
     owner.previousPosition = {12, 22, 32};
     auto& joint = joints[0];
@@ -589,13 +592,13 @@ TEST(GameDrawTailTest, TarkanJointChecksItsOwnerBeforeCopyingTheTrail)
     joint.maximumCount = 20;
     joint.life = 10;
     joint.width = 2;
-    ASSERT_TRUE(Client::Scenes::StepJoints(joints).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(joints).HasValue());
     EXPECT_FLOAT_EQ(joint.position.x, 12);
     EXPECT_EQ(joint.count, 1);
     EXPECT_EQ(joint.life, 9);
     owner.active = 0;
     owner.previousPosition = {90, 90, 90};
-    ASSERT_TRUE(Client::Scenes::StepJoints(joints).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(joints).HasValue());
     EXPECT_FALSE(joint.alive);
     EXPECT_FLOAT_EQ(joint.position.x, 12);
     EXPECT_EQ(joint.life, 9);
@@ -607,7 +610,7 @@ TEST(GameDrawTailTest, FirstDeviasSnowPassKeepsTheActiveWorldModelview)
     Client::Render::Pass3D world;
     world.view[3][0] = 20;
     batch.Begin(world);
-    Client::World::Leaves leaves;
+    Client::Weather::Leaves leaves;
     auto& leaf = leaves.All()[0];
     leaf.alive = true;
     leaf.scale = 8;
@@ -616,7 +619,7 @@ TEST(GameDrawTailTest, FirstDeviasSnowPassKeepsTheActiveWorldModelview)
     EXPECT_EQ(batch.State().space, Client::Render::ModelCoordinateSpace::World);
     EXPECT_FLOAT_EQ(batch.Vertices()[0].position.x, 16);
     const auto transformed = world.view * glm::vec4(batch.Vertices()[0].position, 1);
-    EXPECT_FLOAT_EQ(transformed.x, 36); // 621400 no hace LoadIdentity; el primer pase vuelve a aplicar view.
+    EXPECT_FLOAT_EQ(transformed.x, 36); // 0x621400 does no LoadIdentity; the first pass applies view again.
     batch.Begin(Client::Render::Pass3D{});
     ASSERT_TRUE(Client::Scenes::DrawGameLeaves(batch, leaves, 2, view).HasValue());
     EXPECT_FLOAT_EQ(batch.Vertices()[0].position.x, 16);
@@ -624,7 +627,7 @@ TEST(GameDrawTailTest, FirstDeviasSnowPassKeepsTheActiveWorldModelview)
 
 TEST(GameDrawTailTest, DamageUnorderedScaleFallsBackToFifteenLikeTheX87Comparison)
 {
-    Client::Scenes::DamageNumberState damage;
+    Client::Kernel::DamageNumberState damage;
     damage.alive = true;
     damage.scale = std::numeric_limits<float>::quiet_NaN();
     damage.speed = 10;
@@ -634,7 +637,7 @@ TEST(GameDrawTailTest, DamageUnorderedScaleFallsBackToFifteenLikeTheX87Compariso
 
 TEST(GameDrawTailTest, IcarusJointOwnerColorFailureKeepsTheEarlierConstructorPrefix)
 {
-    std::array<Client::Scenes::JointState, 1> joints{};
+    std::array<Client::Kernel::JointState, 1> joints{};
     glm::vec3 first{}, second{}, angles{};
     Client::Kernel::JointRequest request{.type = 0x610,
                                          .firstPosition = first,
@@ -648,7 +651,7 @@ TEST(GameDrawTailTest, IcarusJointOwnerColorFailureKeepsTheEarlierConstructorPre
                                          .skillSerial = 0,
                                          .target = -1};
     Client::Crt::CrtRandom random(1);
-    const auto created = Client::Scenes::CreateFaunaJoint(joints, request, random);
+    const auto created = Client::Joints::CreateFaunaJoint(joints, request, random);
     ASSERT_FALSE(created.HasValue());
     EXPECT_NE(created.Error().find("0x531c7b"), std::string::npos);
     EXPECT_TRUE(joints[0].alive);
@@ -663,7 +666,7 @@ TEST(GameDrawTailTest, IcarusJointOwnerColorFailureKeepsTheEarlierConstructorPre
 TEST(GameDrawTailTest, BloodCastleJointRendersItsFadingAndUnfadedSubtypes)
 {
     Client::Render::ModelBatch batch;
-    Client::Scenes::JointState joint;
+    Client::Kernel::JointState joint;
     joint.alive = true;
     joint.count = 1;
     joint.maximumCount = 30;
@@ -674,12 +677,12 @@ TEST(GameDrawTailTest, BloodCastleJointRendersItsFadingAndUnfadedSubtypes)
     joint.texture = 0x613;
     joint.light = {0.2f, 0.4f, 0.8f};
     joint.life = 10;
-    ASSERT_TRUE(Client::Scenes::DrawJoints(batch, std::span(&joint, 1), 0).HasValue());
+    ASSERT_TRUE(Client::Joints::DrawJoints(batch, std::span(&joint, 1), 0).HasValue());
     ASSERT_EQ(batch.Vertices().size(), 6u);
     EXPECT_FLOAT_EQ(batch.Vertices()[0].color.red, 0.1f);
     batch.Begin(Client::Render::Pass3D{});
     joint.subtype = 3;
-    ASSERT_TRUE(Client::Scenes::DrawJoints(batch, std::span(&joint, 1), 0).HasValue());
+    ASSERT_TRUE(Client::Joints::DrawJoints(batch, std::span(&joint, 1), 0).HasValue());
     ASSERT_EQ(batch.Vertices().size(), 6u);
     EXPECT_FLOAT_EQ(batch.Vertices()[0].color.red, 0.2f);
 }
@@ -687,7 +690,7 @@ TEST(GameDrawTailTest, BloodCastleJointRendersItsFadingAndUnfadedSubtypes)
 TEST(GameDrawTailTest, IcarusJointEmitsTwoRotatedSpritesBeforeDrawingItsFirstFace)
 {
     Client::Render::ModelBatch batch;
-    Client::Scenes::JointState joint;
+    Client::Kernel::JointState joint;
     joint.alive = true;
     joint.type = 0x610;
     joint.subtype = 8;
@@ -698,12 +701,12 @@ TEST(GameDrawTailTest, IcarusJointEmitsTwoRotatedSpritesBeforeDrawingItsFirstFac
     joint.texture = 0x610;
     joint.light = {0.2f, 0.4f, 0.8f};
     joint.points[0] = {{{0, 0, 0}, {4, 0, 0}, {0, 4, 0}, {0, 0, 4}}};
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     Client::Crt::CrtRandom random(7), expected(7);
     const auto first = expected.Next() % 360;
     const auto second = expected.Next() % 360;
-    const Client::Scenes::JointDrawResources resources{random, sprites};
-    ASSERT_TRUE(Client::Scenes::DrawJoints(batch, std::span(&joint, 1), 0, resources).HasValue());
+    const Client::Joints::JointDrawResources resources{random, sprites};
+    ASSERT_TRUE(Client::Joints::DrawJoints(batch, std::span(&joint, 1), 0, resources).HasValue());
     ASSERT_EQ(batch.Vertices().size(), 6u);
     EXPECT_EQ(batch.State().blend, Client::Render::ModelBlend::InverseColorAdditive);
     EXPECT_EQ(random.State(), expected.State());
@@ -716,8 +719,8 @@ TEST(GameDrawTailTest, IcarusJointEmitsTwoRotatedSpritesBeforeDrawingItsFirstFac
     EXPECT_FLOAT_EQ(sprites.Sprites()[1].scale, 1);
     sprites.Clear();
     batch.Begin(Client::Render::Pass3D{});
-    const Client::Scenes::JointDrawResources intermediate{random, sprites, false};
-    ASSERT_TRUE(Client::Scenes::DrawJoints(batch, std::span(&joint, 1), 0, intermediate).HasValue());
+    const Client::Joints::JointDrawResources intermediate{random, sprites, false};
+    ASSERT_TRUE(Client::Joints::DrawJoints(batch, std::span(&joint, 1), 0, intermediate).HasValue());
     EXPECT_EQ(random.State(), expected.State());
     EXPECT_FLOAT_EQ(sprites.Sprites()[0].rotation, static_cast<float>(first));
     EXPECT_FLOAT_EQ(sprites.Sprites()[1].rotation, static_cast<float>(second));
@@ -725,16 +728,16 @@ TEST(GameDrawTailTest, IcarusJointEmitsTwoRotatedSpritesBeforeDrawingItsFirstFac
 
 TEST(GameDrawTailTest, BloodCastleJointMissingRandomFailsAfterMovementAndOwnerCheck)
 {
-    Client::Scenes::FaunaObject owner;
+    Client::Fauna::FaunaObject owner;
     owner.active = 1;
-    Client::Scenes::JointState joint;
+    Client::Kernel::JointState joint;
     joint.alive = true;
     joint.type = 0x10f;
     joint.subtype = 3;
     joint.ownerContext = &owner;
     joint.speed = 2;
     joint.life = 10;
-    const auto result = Client::Scenes::StepJoints(std::span(&joint, 1));
+    const auto result = Client::Joints::StepJoints(std::span(&joint, 1));
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("0x535f18"), std::string::npos);
     EXPECT_FLOAT_EQ(joint.position.y, -2);
@@ -743,11 +746,11 @@ TEST(GameDrawTailTest, BloodCastleJointMissingRandomFailsAfterMovementAndOwnerCh
 
 TEST(GameDrawTailTest, BloodCastleJointStepsItsRandomLifeBeforeTheSineAndOwnerColor)
 {
-    Client::Scenes::FaunaObject owner;
+    Client::Fauna::FaunaObject owner;
     owner.active = 1;
     owner.timer = 50;
     owner.light = {0.25f, 0.5f, 0.75f};
-    Client::Scenes::JointState joint;
+    Client::Kernel::JointState joint;
     joint.alive = true;
     joint.type = 0x10f;
     joint.subtype = 3;
@@ -760,10 +763,10 @@ TEST(GameDrawTailTest, BloodCastleJointStepsItsRandomLifeBeforeTheSineAndOwnerCo
     joint.width = 2;
     joint.points[0][0] = {100, 200, 300};
     Client::Crt::CrtRandom random(7);
-    ASSERT_TRUE(Client::Scenes::StepJoints(std::span(&joint, 1), random).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(std::span(&joint, 1), random).HasValue());
     EXPECT_EQ(random.State(), 3289278137u); // rand61%5 !=0; rand17422%2 ==0.
-    EXPECT_EQ(joint.life, 10);              // 10+1 antes de sin; -1 al final.
-    // Decimal100: sin((11-2)*F32(.05))*3 =1.304896620447595617..., storeF32.
+    EXPECT_EQ(joint.life, 10);              // 10+1 before the sine; -1 at the end.
+    // Decimal100: sin((11-2)*F32(.05))*3 = 1.304896620447595617..., then an F32 store.
     EXPECT_EQ(std::bit_cast<std::uint32_t>(joint.velocity.x), 0x3fa706dau);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(joint.position.x), 0x3fa706dau);
     EXPECT_EQ(joint.light, owner.light);
@@ -773,8 +776,8 @@ TEST(GameDrawTailTest, BloodCastleJointStepsItsRandomLifeBeforeTheSineAndOwnerCo
 
 TEST(GameDrawTailTest, BloodCastleDeadOwnerStillAddsItsLastTailWithoutRandom)
 {
-    Client::Scenes::FaunaObject owner;
-    Client::Scenes::JointState joint;
+    Client::Fauna::FaunaObject owner;
+    Client::Kernel::JointState joint;
     joint.alive = true;
     joint.type = 0x10f;
     joint.subtype = 3;
@@ -785,7 +788,7 @@ TEST(GameDrawTailTest, BloodCastleDeadOwnerStillAddsItsLastTailWithoutRandom)
     joint.count = -1;
     joint.maximumCount = 30;
     joint.width = 2;
-    ASSERT_TRUE(Client::Scenes::StepJoints(std::span(&joint, 1)).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(std::span(&joint, 1)).HasValue());
     EXPECT_FALSE(joint.alive);
     EXPECT_EQ(joint.life, -1);
     EXPECT_EQ(joint.count, 0);
@@ -795,9 +798,9 @@ TEST(GameDrawTailTest, BloodCastleDeadOwnerStillAddsItsLastTailWithoutRandom)
 
 TEST(GameDrawTailTest, IcarusJointCopiesEvenItsDeadOwnerAndPinsTheTailToHeightThreeHundred)
 {
-    Client::Scenes::FaunaObject owner;
+    Client::Fauna::FaunaObject owner;
     owner.position = {12, 34, 56};
-    Client::Scenes::JointState joint;
+    Client::Kernel::JointState joint;
     joint.alive = true;
     joint.type = 0x610;
     joint.subtype = 8;
@@ -807,7 +810,7 @@ TEST(GameDrawTailTest, IcarusJointCopiesEvenItsDeadOwnerAndPinsTheTailToHeightTh
     joint.count = -1;
     joint.maximumCount = 20;
     joint.width = 2;
-    ASSERT_TRUE(Client::Scenes::StepJoints(std::span(&joint, 1)).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(std::span(&joint, 1)).HasValue());
     EXPECT_FALSE(joint.alive);
     EXPECT_EQ(joint.life, 9);
     EXPECT_EQ(joint.count, 0);
@@ -817,11 +820,11 @@ TEST(GameDrawTailTest, IcarusJointCopiesEvenItsDeadOwnerAndPinsTheTailToHeightTh
     joint.ownerContext = nullptr;
     joint.position.x = -0.0f;
     joint.position.y = -0.0f;
-    ASSERT_TRUE(Client::Scenes::StepJoints(std::span(&joint, 1)).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(std::span(&joint, 1)).HasValue());
     EXPECT_FALSE(joint.alive);
     EXPECT_EQ(joint.life, 8);
     EXPECT_EQ(joint.count, 1);
-    EXPECT_TRUE(std::signbit(joint.position.x)); // 535932 omite las sumas cuando speed==0.
+    EXPECT_TRUE(std::signbit(joint.position.x)); // 0x535932 skips the sums when speed==0.
     EXPECT_TRUE(std::signbit(joint.position.y));
 }
 
@@ -833,7 +836,7 @@ TEST(GameDrawTailTest, GroundModelEffectsRenderBeforeRestoringOpaqueStateWithout
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     heights->cells.fill(7);
     const Client::Scenes::ModelEffectDrawResources resources{*heights, 30};
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0xcf;
     effect.subtype = 3;
@@ -844,7 +847,7 @@ TEST(GameDrawTailTest, GroundModelEffectsRenderBeforeRestoringOpaqueStateWithout
     ASSERT_EQ(batch.Vertices().size(), 294u);
     EXPECT_EQ(batch.State().texture->value, 0x6ad);
     EXPECT_EQ(batch.State().blend, Client::Render::ModelBlend::Additive);
-    EXPECT_FLOAT_EQ(batch.Vertices()[0].position.z, 12); // altura7 +lift5; no z del efecto.
+    EXPECT_FLOAT_EQ(batch.Vertices()[0].position.z, 12); // height 7 + lift 5; not the effect's z.
     EXPECT_FLOAT_EQ(batch.Vertices()[0].color.red, 0.3f);
     batch.Begin(Client::Render::Pass3D{});
     effect.type = 0x14e;
@@ -863,8 +866,8 @@ TEST(GameDrawTailTest, GroundModelEffectsRenderBeforeRestoringOpaqueStateWithout
     EXPECT_EQ(models.lookups, 0);
 }
 
-// 0x52d620: el 0x19f y el 0x61c del asedio no tienen caso (ni en 0x52dc20) y no se dibujan; el aura 0x134 va por el
-// camino común (0x52da92 → 0x602e90) y busca su BMD (Skill\Aurora).
+// 0x52d620: the siege's 0x19f and 0x61c have no case (not even in 0x52dc20) and are not drawn; aura 0x134 goes through
+// the common path (0x52da92 → 0x602e90) and looks up its BMD (Skill\Aurora).
 TEST(GameDrawTailTest, TheSiegeEffectsDrawOnlyTheAuraThroughItsModel)
 {
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
@@ -875,7 +878,7 @@ TEST(GameDrawTailTest, TheSiegeEffectsDrawOnlyTheAuraThroughItsModel)
         SCOPED_TRACE(type);
         Client::Render::ModelBatch batch;
         LookupCounter models;
-        Client::World::ModelEffect effect;
+        Client::Effects::ModelEffect effect;
         effect.alive = true;
         effect.type = type;
         effect.transform.position = {1000, 2000, 300};
@@ -888,20 +891,20 @@ TEST(GameDrawTailTest, TheSiegeEffectsDrawOnlyTheAuraThroughItsModel)
     }
 }
 
-// 0x518d63 limpia +0x16d y no +0x16c: el lugar que vuelve a usar el prefijo conserva lo que vio el último dibujo, y el
-// pase del suelo (0x52dc46) saca su rand() aunque el tipo no tenga caso.
+// 0x518d63 clears +0x16d and not +0x16c: the slot that reuses the prefix keeps what the last draw saw, and the ground
+// pass (0x52dc46) takes its rand() even though the type has no case.
 TEST(GameDrawTailTest, AReusedSlotKeepsItsVisibilityUntilTheModelPass)
 {
-    auto effects = std::make_unique<Client::World::ModelEffects>();
+    auto effects = std::make_unique<Client::Effects::ModelEffects>();
     effects->Effects().front().seen = true;
     const auto slot = effects->Begin({.type = 0x19f});
     ASSERT_EQ(slot, 0u);
 
     Client::Crt::CrtRandom random(11);
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    const Client::Terrain::GroundEffectResources resources{.heights = *heights, .random = random, .map = 30};
+    const Client::Effects::GroundEffectResources resources{.heights = *heights, .random = random, .map = 30};
     Client::Render::ModelBatch batch;
-    const auto drawn = Client::Scenes::DrawGroundEffects(batch, effects->Effects(), resources);
+    const auto drawn = Client::Effects::DrawGroundEffects(batch, effects->Effects(), resources);
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
 
     Client::Crt::CrtRandom expected(11);
@@ -910,8 +913,8 @@ TEST(GameDrawTailTest, AReusedSlotKeepsItsVisibilityUntilTheModelPass)
     EXPECT_EQ(batch.State().blend, Client::Render::ModelBlend::Additive);
 }
 
-// 0x52d620: la flecha 0xf8 y el pulso 0x105/3 no se dibujan (0x52d6c3 y 0x52d78f); el fragmento 0xc1a y las piedritas
-// 0xc8/0xc9 con el subtipo 1 van por el camino común (0x602e90) con su BMD, en los dos pases.
+// 0x52d620: arrow 0xf8 and pulse 0x105/3 are not drawn (0x52d6c3 and 0x52d78f); fragment 0xc1a and pebbles 0xc8/0xc9
+// with subtype 1 go through the common path (0x602e90) with their BMD, in both passes.
 TEST(GameDrawTailTest, TheCrywolfEffectsDrawThroughTheirModelsOrNotAtAll)
 {
     struct Probe
@@ -928,7 +931,7 @@ TEST(GameDrawTailTest, TheCrywolfEffectsDrawThroughTheirModelsOrNotAtAll)
         for (const std::uint8_t mode : {std::uint8_t{0}, std::uint8_t{1}})
         {
             LookupCounter models;
-            Client::World::ModelEffect effect;
+            Client::Effects::ModelEffect effect;
             effect.alive = true;
             effect.type = type;
             effect.subtype = subtype;
@@ -939,7 +942,7 @@ TEST(GameDrawTailTest, TheCrywolfEffectsDrawThroughTheirModelsOrNotAtAll)
             ASSERT_TRUE(result.HasValue()) << result.Error();
             EXPECT_TRUE(effect.seen);
             EXPECT_TRUE(batch.Vertices().empty());
-            // En el segundo pase el filtro (0x52d68c) busca el BMD de todos antes del caso.
+            // In the second pass the filter (0x52d68c) looks up everyone's BMD before the case.
             if (mode == 0)
             {
                 EXPECT_EQ(models.lookups > 0, drawn);
@@ -948,9 +951,9 @@ TEST(GameDrawTailTest, TheCrywolfEffectsDrawThroughTheirModelsOrNotAtAll)
     }
 }
 
-// 0x52d620 con los tipos altos de la CL11: el 0x116, el 0x117, el 0x138, el 0x13c y la piedra 0x12e/3 van por el
-// camino común (0x602e90) con su BMD de las skills; el 0x625, los emisores 0x812 y 0x813 y el brillo 0x621/1 (de
-// 0x151 en adelante, sin caso) no se dibujan.
+// 0x52d620 with the high types of CL11: 0x116, 0x117, 0x138, 0x13c and stone 0x12e/3 go through the common path
+// (0x602e90) with their skills BMD; 0x625, emitters 0x812 and 0x813 and glow 0x621/1 (from 0x151 on, without a case)
+// are not drawn.
 TEST(GameDrawTailTest, TheHighEffectsDrawThroughTheirModelsOrNotAtAll)
 {
     struct Probe
@@ -966,7 +969,7 @@ TEST(GameDrawTailTest, TheHighEffectsDrawThroughTheirModelsOrNotAtAll)
     {
         SCOPED_TRACE(type);
         LookupCounter models;
-        Client::World::ModelEffect effect;
+        Client::Effects::ModelEffect effect;
         effect.alive = true;
         effect.type = type;
         effect.subtype = subtype;
@@ -983,7 +986,7 @@ TEST(GameDrawTailTest, TheHighEffectsDrawThroughTheirModelsOrNotAtAll)
 
 TEST(GameDrawTailTest, NoriaJointConsumesTwoConstructorRandomsAndMovesBeforeGrowingItsTail)
 {
-    std::array<Client::Scenes::JointState, 1> joints{};
+    std::array<Client::Kernel::JointState, 1> joints{};
     joints[0].width = 10;
     joints[0].icarusRotations = std::array<float, 2>{45, 60};
     glm::vec3 position{10, 20, 30}, angles{};
@@ -999,7 +1002,7 @@ TEST(GameDrawTailTest, NoriaJointConsumesTwoConstructorRandomsAndMovesBeforeGrow
                                                .skillSerial = 0,
                                                .target = -1};
     Client::Crt::CrtRandom random(7);
-    ASSERT_TRUE(Client::Scenes::CreateFaunaJoint(joints, request, random).HasValue());
+    ASSERT_TRUE(Client::Joints::CreateFaunaJoint(joints, request, random).HasValue());
     auto& joint = joints[0];
     EXPECT_FALSE(joint.icarusRotations.has_value());
     EXPECT_EQ(random.State(), 3289278137u);
@@ -1008,14 +1011,14 @@ TEST(GameDrawTailTest, NoriaJointConsumesTwoConstructorRandomsAndMovesBeforeGrow
     EXPECT_EQ(joint.life, 14);
     EXPECT_EQ(joint.maximumCount, 2);
     EXPECT_FLOAT_EQ(joint.points[0][0].x, 5);
-    ASSERT_TRUE(Client::Scenes::StepJoints(joints).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(joints).HasValue());
     EXPECT_EQ(joint.life, 13);
     EXPECT_EQ(joint.position, glm::vec3(10, 13, 30));
     EXPECT_EQ(joint.count, 1);
     EXPECT_EQ(joint.points[0][0], glm::vec3(9, 13, 30));
     EXPECT_FLOAT_EQ(joint.points[1][0].x, 5);
     Client::Render::ModelBatch batch;
-    ASSERT_TRUE(Client::Scenes::DrawJoints(batch, joints, 0).HasValue());
+    ASSERT_TRUE(Client::Joints::DrawJoints(batch, joints, 0).HasValue());
     EXPECT_EQ(batch.Vertices().size(), 12u);
     EXPECT_EQ(batch.State().texture->value, 0x617);
     EXPECT_EQ(random.State(), 3289278137u);
@@ -1025,40 +1028,40 @@ TEST(GameDrawTailTest, FloorStepFallsBeforeClampingAndSettlesItsWeaponWithoutRes
 {
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     auto attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(7);
-    Client::Scenes::FloorItemState item;
+    Client::Kernel::FloorItemState item;
     item.alive = true;
     item.type = 0x212;
     item.position = {100, 200, 200};
     item.dropSpeed = 5;
     item.effectCounter = 1;
-    const Client::Scenes::FloorItemStepContext context{*heights, *attributes, random, particles, 0};
-    ASSERT_TRUE(Client::Scenes::StepFloorItems(std::span(&item, 1), context).HasValue());
+    const Client::Items::FloorItemStepContext context{*heights, *attributes, random, particles, 0};
+    ASSERT_TRUE(Client::Items::StepFloorItems(std::span(&item, 1), context).HasValue());
     EXPECT_FLOAT_EQ(item.position.z, 205);
     EXPECT_FLOAT_EQ(item.dropSpeed, -1);
     EXPECT_FLOAT_EQ(item.angles.y, 10);
     EXPECT_EQ(item.effectCounter, 2);
     item.position.z = 100;
-    ASSERT_TRUE(Client::Scenes::StepFloorItems(std::span(&item, 1), context).HasValue());
-    EXPECT_FLOAT_EQ(item.position.z, 99); // Sigue en el aire: suelo0 +30 +40.
+    ASSERT_TRUE(Client::Items::StepFloorItems(std::span(&item, 1), context).HasValue());
+    EXPECT_FLOAT_EQ(item.position.z, 99); // Still in the air: ground 0 +30 +40.
     EXPECT_FLOAT_EQ(item.dropSpeed, -7);
     EXPECT_FLOAT_EQ(item.angles.y, 70);
     item.position.z = 60;
-    ASSERT_TRUE(Client::Scenes::StepFloorItems(std::span(&item, 1), context).HasValue());
+    ASSERT_TRUE(Client::Items::StepFloorItems(std::span(&item, 1), context).HasValue());
     EXPECT_FLOAT_EQ(item.position.z, 70);
-    EXPECT_FLOAT_EQ(item.dropSpeed, -13); // el contacto no resetea la gravedad.
+    EXPECT_FLOAT_EQ(item.dropSpeed, -13); // the contact does not reset gravity.
     EXPECT_EQ(item.angles, glm::vec3(60, 0, -45));
     EXPECT_EQ(random.State(), 7u);
     item.type = 0xe12;
     item.position.z = 200;
-    ASSERT_TRUE(Client::Scenes::StepFloorItems(std::span(&item, 1), context).HasValue());
+    ASSERT_TRUE(Client::Items::StepFloorItems(std::span(&item, 1), context).HasValue());
     EXPECT_FLOAT_EQ(item.angles.z, 190);
     EXPECT_FLOAT_EQ(item.position.z, 187);
     item.type = 0x1e21;
     item.position.z = 20;
     item.dropSpeed = 0;
-    ASSERT_TRUE(Client::Scenes::StepFloorItems(std::span(&item, 1), context).HasValue());
+    ASSERT_TRUE(Client::Items::StepFloorItems(std::span(&item, 1), context).HasValue());
     EXPECT_FLOAT_EQ(item.position.z, 30);
 }
 
@@ -1066,16 +1069,16 @@ TEST(GameDrawTailTest, FloorStepTakesItsTwoCallerRandomsEvenWhenTheParticlePoolI
 {
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     auto attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     for (auto& particle : particles.All())
         particle.alive = true;
     Client::Crt::CrtRandom random(7);
-    Client::Scenes::FloorItemState item;
+    Client::Kernel::FloorItemState item;
     item.alive = true;
     item.type = 0x212;
     item.effectCounter = 48;
-    const Client::Scenes::FloorItemStepContext context{*heights, *attributes, random, particles, 0};
-    ASSERT_TRUE(Client::Scenes::StepFloorItems(std::span(&item, 1), context).HasValue());
+    const Client::Items::FloorItemStepContext context{*heights, *attributes, random, particles, 0};
+    ASSERT_TRUE(Client::Items::StepFloorItems(std::span(&item, 1), context).HasValue());
     EXPECT_EQ(item.effectCounter, 49);
     EXPECT_EQ(random.State(), 3289278137u);
     EXPECT_TRUE(item.alive);
@@ -1085,17 +1088,17 @@ TEST(GameDrawTailTest, FloorStepEmitsBothSparkSubtypesAtTheSameRotatedPoint)
 {
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     auto attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(7);
-    Client::Scenes::FloorItemState item;
+    Client::Kernel::FloorItemState item;
     item.alive = true;
     item.type = 0x212;
     item.position = {100, 200, 10000};
     item.dropSpeed = 6;
-    const Client::Scenes::FloorItemStepContext context{*heights, *attributes, random, particles, 0};
-    ASSERT_TRUE(Client::Scenes::StepFloorItems(std::span(&item, 1), context).HasValue());
+    const Client::Items::FloorItemStepContext context{*heights, *attributes, random, particles, 0};
+    ASSERT_TRUE(Client::Items::StepFloorItems(std::span(&item, 1), context).HasValue());
     EXPECT_EQ(item.effectCounter, 1);
-    EXPECT_EQ(random.State(), 3289278137u); // R1=61→45,R2=17422→30;542ab9 no sortea para/0,/1.
+    EXPECT_EQ(random.State(), 3289278137u); // R1=61→45, R2=17422→30; 0x542ab9 does not roll for /0, /1.
     for (std::size_t i = 0; i < 2; ++i)
     {
         const auto& spark = particles.All()[i];
@@ -1113,7 +1116,7 @@ TEST(GameDrawTailTest, FloorPublishesItsPoseEvenWhenAlphaSuppressesTheBody)
     Client::Render::ModelBatch batch;
     TriangleModels models;
     Client::Terrain::SphereFrustum frustum;
-    Client::Scenes::FloorItemState item;
+    Client::Kernel::FloorItemState item;
     item.alive = true;
     item.type = 0x212;
     item.scale = 1;
@@ -1140,7 +1143,7 @@ TEST(GameDrawTailTest, ModelEffectPublishesItsPoseBeforeGeometryAndNeverForGroun
     Client::Terrain::SphereFrustum frustum;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     Client::Scenes::ModelEffectDrawResources resources{*heights, 0};
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0xc2;
     effect.transform.scale = 1;
@@ -1176,15 +1179,15 @@ TEST(GameDrawTailTest, ModelEffectPublishesItsPoseBeforeGeometryAndNeverForGroun
     EXPECT_EQ(poses, 1);
 }
 
-// 0x52d6c3: el pulso 0x103 del terremoto no tiene caso propio y va por 0x52da84 → 0x602e90 con su malla,
-// flashing.bmd (0x615700). Nace con blendMesh 0: en el segundo pase lo filtra 0x52d66a..0x52d693 sólo con −1.
+// 0x52d6c3: the earthquake's pulse 0x103 has no case of its own and goes via 0x52da84 → 0x602e90 with its mesh,
+// flashing.bmd (0x615700). It is born with blendMesh 0: in the second pass 0x52d66a..0x52d693 filters it only with −1.
 TEST(GameDrawTailTest, TheEarthquakeBurstDrawsFlashingBmdThroughTheGenericPath)
 {
     TriangleModels models;
     Client::Terrain::SphereFrustum frustum;
-    Client::World::ModelEffect burst;
+    Client::Effects::ModelEffect burst;
     burst.alive = true;
-    burst.type = Client::World::EarthquakeBurstEffect;
+    burst.type = Client::Effects::EarthquakeBurstEffect;
     burst.objectState.blendMesh = 0;
     burst.alpha = 1;
     burst.transform.scale = 0.5f;
@@ -1204,9 +1207,9 @@ TEST(GameDrawTailTest, TheEarthquakeBurstDrawsFlashingBmdThroughTheGenericPath)
         Client::Scenes::DrawGameModelEffects(excluded, models, std::span(&burst, 1), frustum, nullptr, {}, 0, 1);
     ASSERT_TRUE(skipped.HasValue()) << skipped.Error();
     EXPECT_TRUE(excluded.Vertices().empty());
-    // Sin flashing.bmd la cuenta de mallas es 0 (0x60dbe0): el primer pase no dibuja nada y no corta.
+    // Without flashing.bmd the mesh count is 0 (0x60dbe0): the first pass draws nothing and does not cut.
     burst.objectState.blendMesh = 0;
-    models.missingModel = static_cast<std::uint16_t>(Client::World::EarthquakeBurstEffect);
+    models.missingModel = static_cast<std::uint16_t>(Client::Effects::EarthquakeBurstEffect);
     Client::Render::ModelBatch missing;
     const auto withoutModel =
         Client::Scenes::DrawGameModelEffects(missing, models, std::span(&burst, 1), frustum, nullptr, {}, 0, 0);
@@ -1214,9 +1217,9 @@ TEST(GameDrawTailTest, TheEarthquakeBurstDrawsFlashingBmdThroughTheGenericPath)
     EXPECT_TRUE(missing.Vertices().empty());
 }
 
-// 0x52d620 → 0x52d400: el terremoto 0xfa del caballo (estado 2) no se dibuja ni busca modelos, en ninguna vida. Las
-// grietas 0xfb..0x102 van por 0x52da84 → 0x602e90 con su malla; con +0x74 en 0x80 (0xfc, 0xff y 0x102 de subtipo 1),
-// 0x6002e0 las dibuja por 0x4ef0c0 con 0x82 (0x6004aa), con la mezcla que oscurece.
+// 0x52d620 → 0x52d400: the horse's earthquake 0xfa (state 2) is not drawn and looks up no models, in any life. Cracks
+// 0xfb..0x102 go via 0x52da84 → 0x602e90 with their mesh; with +0x74 at 0x80 (0xfc, 0xff and 0x102 of subtype 1),
+// 0x6002e0 draws them through 0x4ef0c0 with 0x82 (0x6004aa), with the darkening blend.
 TEST(GameDrawTailTest, TheHorseEarthquakeIsInvisibleAndItsCracksDrawTheirMesh)
 {
     Client::Terrain::SphereFrustum frustum;
@@ -1225,9 +1228,9 @@ TEST(GameDrawTailTest, TheHorseEarthquakeIsInvisibleAndItsCracksDrawTheirMesh)
         SCOPED_TRACE(life);
         LookupCounter models;
         Client::Render::ModelBatch batch;
-        Client::World::ModelEffect quake;
+        Client::Effects::ModelEffect quake;
         quake.alive = true;
-        quake.type = Client::World::EarthquakeEffect;
+        quake.type = Client::Effects::EarthquakeEffect;
         quake.state = 2;
         quake.life = life;
         quake.transform.scale = 0.9f;
@@ -1238,11 +1241,12 @@ TEST(GameDrawTailTest, TheHorseEarthquakeIsInvisibleAndItsCracksDrawTheirMesh)
         EXPECT_TRUE(batch.Vertices().empty());
     }
     TriangleModels models;
-    for (std::int16_t type = Client::World::FirstEarthquakeCrack; type <= Client::World::LastEarthquakeCrack; ++type)
+    for (std::int16_t type = Client::Effects::FirstEarthquakeCrack; type <= Client::Effects::LastEarthquakeCrack;
+         ++type)
     {
         SCOPED_TRACE(type);
         Client::Render::ModelBatch batch;
-        Client::World::ModelEffect crack;
+        Client::Effects::ModelEffect crack;
         crack.alive = true;
         crack.type = type;
         crack.subtype = 1;
@@ -1253,7 +1257,7 @@ TEST(GameDrawTailTest, TheHorseEarthquakeIsInvisibleAndItsCracksDrawTheirMesh)
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(batch.Vertices().size(), 3u);
 
-        crack.renderFlags = Client::World::CrackRenderFlags;
+        crack.renderFlags = Client::Effects::CrackRenderFlags;
         Client::Render::ModelBatch flagged;
         const auto dark =
             Client::Scenes::DrawGameModelEffects(flagged, models, std::span(&crack, 1), frustum, nullptr, {}, 0, 0);
@@ -1264,11 +1268,11 @@ TEST(GameDrawTailTest, TheHorseEarthquakeIsInvisibleAndItsCracksDrawTheirMesh)
     }
 }
 
-// 0x6004aa, 0x601da8 y 0x601df6 con los efectos de los magos: el 0xd0 (con +0x74 en 0x80 desde el alta) oscurece; el
-// 0xcc/3 y /4 van con el color del modelo en (0,1f; 0,1f; 10) y el pase común; el 0xcb/2 y /3 con (0,5; 0,5; 1) y
-// Effect\Magic_b.jpg (0x6e9) en cada malla. El 0xcc/0 y el 0xcb/0, con el color de su luz. Con la luz por vértice
-// (+0xe8) y la normal (0, 0, 1), cada esquina va con el color del modelo por 2 (NormalLight: 2 · 0,8 + 0,4, la tabla
-// 0x715a98c por el +0x48 de 0x5ffce0).
+// 0x6004aa, 0x601da8 and 0x601df6 with the wizards' effects: the 0xd0 (with +0x74 at 0x80 from creation) darkens; the
+// 0xcc/3 and /4 go with the model color at (0.1f; 0.1f; 10) and the common pass; the 0xcb/2 and /3 with (0.5; 0.5; 1)
+// and Effect\Magic_b.jpg (0x6e9) on each mesh. The 0xcc/0 and the 0xcb/0, with their light's color. With per-vertex
+// light (+0xe8) and normal (0, 0, 1), each corner goes with the model color times 2 (NormalLight: 2 · 0.8 + 0.4, the
+// table 0x715a98c by the +0x48 of 0x5ffce0).
 TEST(GameDrawTailTest, TheWizardEffectsTakeTheirBodyPass)
 {
     struct Case
@@ -1287,15 +1291,15 @@ TEST(GameDrawTailTest, TheWizardEffectsTakeTheirBodyPass)
     constexpr float NormalLight = 2.0f;
     using Client::Render::ModelBlend;
     const std::array cases{
-        Case{Client::World::LaserEffect, 0, Client::World::CrackRenderFlags, ModelBlend::Subtractive, Light, Plain},
-        Case{Client::World::OuterCircleEffect, 1, Client::World::CrackRenderFlags, ModelBlend::Subtractive, Light,
+        Case{Client::Effects::LaserEffect, 0, Client::Effects::CrackRenderFlags, ModelBlend::Subtractive, Light, Plain},
+        Case{Client::Effects::OuterCircleEffect, 1, Client::Effects::CrackRenderFlags, ModelBlend::Subtractive, Light,
              Plain},
-        Case{Client::World::OuterCircleEffect, 3, 0, ModelBlend::Opaque, deep, Plain},
-        Case{Client::World::OuterCircleEffect, 4, 0, ModelBlend::Opaque, deep, Plain},
-        Case{Client::World::OuterCircleEffect, 0, 0, ModelBlend::Opaque, Light, Plain},
-        Case{Client::World::InnerCircleEffect, 2, 0, ModelBlend::Opaque, {0.5f, 0.5f, 1.0f}, Magic},
-        Case{Client::World::InnerCircleEffect, 3, 0, ModelBlend::Opaque, {0.5f, 0.5f, 1.0f}, Magic},
-        Case{Client::World::InnerCircleEffect, 0, 0, ModelBlend::Opaque, Light, Plain},
+        Case{Client::Effects::OuterCircleEffect, 3, 0, ModelBlend::Opaque, deep, Plain},
+        Case{Client::Effects::OuterCircleEffect, 4, 0, ModelBlend::Opaque, deep, Plain},
+        Case{Client::Effects::OuterCircleEffect, 0, 0, ModelBlend::Opaque, Light, Plain},
+        Case{Client::Effects::InnerCircleEffect, 2, 0, ModelBlend::Opaque, {0.5f, 0.5f, 1.0f}, Magic},
+        Case{Client::Effects::InnerCircleEffect, 3, 0, ModelBlend::Opaque, {0.5f, 0.5f, 1.0f}, Magic},
+        Case{Client::Effects::InnerCircleEffect, 0, 0, ModelBlend::Opaque, Light, Plain},
     };
     Client::Terrain::SphereFrustum frustum;
     TriangleModels models;
@@ -1304,7 +1308,7 @@ TEST(GameDrawTailTest, TheWizardEffectsTakeTheirBodyPass)
         SCOPED_TRACE(tested.type);
         SCOPED_TRACE(tested.subtype);
         Client::Render::ModelBatch batch;
-        Client::World::ModelEffect effect;
+        Client::Effects::ModelEffect effect;
         effect.alive = true;
         effect.type = tested.type;
         effect.subtype = tested.subtype;
@@ -1334,9 +1338,10 @@ TEST(GameDrawTailTest, TheWizardEffectsTakeTheirBodyPass)
     }
 }
 
-// 0x60213e..0x60216b: el 0x109 (Protect2) con +0x4 en 1 (el edx de 0x601095) agrega antes del pase común (0x602170)
-// RenderBody(0x1040, …, 1, −1): el cromo 0x1000 con la textura del pase (0x620) y aditivo, sin la malla 1. El 0x109/0,
-// el escudo de 0x4cb3b0 y el único 0x109 que crea el original, va sólo por el común: cada malla con su textura.
+// 0x60213e..0x60216b: the 0x109 (Protect2) with +0x4 at 1 (the edx of 0x601095) adds before the common pass
+// (0x602170) RenderBody(0x1040, …, 1, −1): chrome 0x1000 with the pass texture (0x620), additive, without mesh 1. The
+// 0x109/0, the shield of 0x4cb3b0 and the only 0x109 the original creates, goes only through the common pass: each
+// mesh with its texture.
 TEST(GameDrawTailTest, OnlyTheShieldOfSubtypeOneTakesTheChromePassBeforeTheCommon)
 {
     using Client::Render::ModelBlend;
@@ -1354,7 +1359,7 @@ TEST(GameDrawTailTest, OnlyTheShieldOfSubtypeOneTakesTheChromePassBeforeTheCommo
     {
         SCOPED_TRACE(subtype);
         Client::Render::ModelBatch batch;
-        Client::World::ModelEffect shield;
+        Client::Effects::ModelEffect shield;
         shield.alive = true;
         shield.type = 0x109;
         shield.subtype = subtype;
@@ -1373,7 +1378,7 @@ TEST(GameDrawTailTest, OnlyTheShieldOfSubtypeOneTakesTheChromePassBeforeTheCommo
     const std::vector<Draw>& chromed = draws[1];
     ASSERT_FALSE(common.empty());
     ASSERT_EQ(chromed.size(), common.size() + 1);
-    // Sólo la malla 0: la 1 va oculta en este pase.
+    // Only mesh 0: mesh 1 is hidden in this pass.
     EXPECT_EQ(chromed[0].blend, ModelBlend::Additive);
     EXPECT_EQ(chromed[0].texture, std::optional(TextureSlot{0x620}));
     EXPECT_EQ(chromed[0].vertices, 3u);
@@ -1388,9 +1393,10 @@ TEST(GameDrawTailTest, OnlyTheShieldOfSubtypeOneTakesTheChromePassBeforeTheCommo
         EXPECT_NE(draw.texture, std::optional(TextureSlot{0x620}));
 }
 
-// 0x6002e0 → 0x442e10 con el 0x13d y el 0x13e, sin RenderBody: la malla 0 con 2, la luz 1 y el color en (1, 1, 1). El
-// 0x13d, con el blendMesh −1 (opaca, su textura) y después con el 0 (aditiva) y la textura 0x63c. El 0x13e, una vez con
-// el blendMesh 0 y la U en FSIN(T · 0,00008f) · 2,5f, y deja +0x6c en 1; sin el reloj del mundo, corta.
+// 0x6002e0 → 0x442e10 with the 0x13d and the 0x13e, without RenderBody: mesh 0 with 2, light 1 and the color at
+// (1, 1, 1). The 0x13d, with blendMesh −1 (opaque, its texture) and then with 0 (additive) and texture 0x63c. The
+// 0x13e, once with blendMesh 0 and U at FSIN(T · 0.00008f) · 2.5f, and leaves +0x6c at 1; without the world clock, it
+// cuts.
 TEST(GameDrawTailTest, TheMeteorRockAndItsShellTakeTheirOwnPasses)
 {
     Client::Terrain::SphereFrustum frustum;
@@ -1411,7 +1417,7 @@ TEST(GameDrawTailTest, TheMeteorRockAndItsShellTakeTheirOwnPasses)
                 drawn.push_back({command.state.blend, command.state.texture.value_or(Client::Render::TextureSlot{})});
         return drawn;
     };
-    Client::World::ModelEffect rock;
+    Client::Effects::ModelEffect rock;
     rock.alive = true;
     rock.type = 0x13d;
     rock.life = 10;
@@ -1429,7 +1435,7 @@ TEST(GameDrawTailTest, TheMeteorRockAndItsShellTakeTheirOwnPasses)
     EXPECT_EQ(rockPasses[1].texture, Client::Render::TextureSlot{0x63c});
     EXPECT_EQ(rock.objectState.uv, (glm::vec2{0.5f, 0.25f}));
 
-    Client::World::ModelEffect shell = rock;
+    Client::Effects::ModelEffect shell = rock;
     shell.type = 0x13e;
     Client::Render::ModelBatch shellBatch;
     const auto swayed = Client::Scenes::DrawGameModelEffects(shellBatch, models, std::span(&shell, 1), frustum, nullptr,
@@ -1448,9 +1454,10 @@ TEST(GameDrawTailTest, TheMeteorRockAndItsShellTakeTheirOwnPasses)
     EXPECT_TRUE(cut.Error().starts_with("0x443605")) << cut.Error();
 }
 
-// 0x4ecf22..0x4ed035 con RenderBody(0x82) (0x6004aa): la malla del blendMesh va por 0x4ed014, que sólo mira la 0x80
-// (0x620b10, ZERO / ONE_MINUS_SRC_COLOR); la otra, por 0x4ecf68, también. Con el blendMesh en −2 van las dos por
-// 0x4ed014. Sin la 0x80 (el pase común, RenderBody(2)) la del blendMesh es aditiva (0x620a90) y la otra opaca.
+// 0x4ecf22..0x4ed035 with RenderBody(0x82) (0x6004aa): the blendMesh mesh goes through 0x4ed014, which only looks at
+// 0x80 (0x620b10, ZERO / ONE_MINUS_SRC_COLOR); the other, through 0x4ecf68, too. With blendMesh at −2 both go through
+// 0x4ed014. Without 0x80 (the common pass, RenderBody(2)) the blendMesh one is additive (0x620a90) and the other
+// opaque.
 TEST(GameDrawTailTest, TheDarkBodyDarkensItsBlendMeshToo)
 {
     TwoMeshModels models;
@@ -1463,16 +1470,16 @@ TEST(GameDrawTailTest, TheDarkBodyDarkensItsBlendMeshToo)
         std::array<ModelBlend, 2> blends;
     };
     for (const Case& tested :
-         {Case{Client::World::CrackRenderFlags, 0, {ModelBlend::Subtractive, ModelBlend::Subtractive}},
-          Case{Client::World::CrackRenderFlags, -2, {ModelBlend::Subtractive, ModelBlend::Subtractive}},
+         {Case{Client::Effects::CrackRenderFlags, 0, {ModelBlend::Subtractive, ModelBlend::Subtractive}},
+          Case{Client::Effects::CrackRenderFlags, -2, {ModelBlend::Subtractive, ModelBlend::Subtractive}},
           Case{0, 0, {ModelBlend::Additive, ModelBlend::Opaque}}})
     {
         SCOPED_TRACE(tested.renderFlags);
         SCOPED_TRACE(tested.blendMesh);
         Client::Render::ModelBatch batch;
-        Client::World::ModelEffect laser;
+        Client::Effects::ModelEffect laser;
         laser.alive = true;
-        laser.type = Client::World::LaserEffect;
+        laser.type = Client::Effects::LaserEffect;
         laser.life = 10;
         laser.renderFlags = tested.renderFlags;
         laser.objectState.blendMesh = tested.blendMesh;
@@ -1491,8 +1498,8 @@ TEST(GameDrawTailTest, TheDarkBodyDarkensItsBlendMeshToo)
     }
 }
 
-// 0x600328: con +0x58 en −2 (la mariposa 0xae de la selección, 0x51913a) 0x6002e0 sale después de posar: la
-// pose se publica y la malla no se dibuja.
+// 0x600328: with +0x58 at −2 (the selection's butterfly 0xae, 0x51913a) 0x6002e0 exits after posing: the pose is
+// published and the mesh is not drawn.
 TEST(GameDrawTailTest, AHiddenModelEffectPublishesItsPoseWithoutGeometry)
 {
     TriangleModels models;
@@ -1510,12 +1517,12 @@ TEST(GameDrawTailTest, AHiddenModelEffectPublishesItsPoseWithoutGeometry)
     for (const bool hidden : {true, false})
     {
         Client::Render::ModelBatch batch;
-        Client::World::ModelEffect effect;
+        Client::Effects::ModelEffect effect;
         effect.alive = true;
-        effect.type = Client::World::ButterflyEffect;
+        effect.type = Client::Effects::ButterflyEffect;
         effect.transform.scale = 1;
         if (hidden)
-            effect.objectState.hiddenMesh = Client::World::HiddenObject;
+            effect.objectState.hiddenMesh = Client::Kernel::HiddenObject;
         const auto drawn = Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), frustum, nullptr,
                                                                 {}, 0, resources);
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
@@ -1534,7 +1541,7 @@ TEST(GameDrawTailTest, ModelEffectNonzeroModeFiltersBlendMeshBeforeDispatchingIt
     Client::Render::ModelBatch batch;
     LookupCounter missing;
     Client::Terrain::SphereFrustum frustum;
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0x14e;
     ASSERT_TRUE(Client::Scenes::DrawGameModelEffects(batch, missing, std::span(&effect, 1), frustum, nullptr, {}, 0, 1)
@@ -1567,7 +1574,7 @@ TEST(GameDrawTailTest, AnUnloadedModelDoesNotAbortTheRestOfTheSecondPass)
     TriangleModels models;
     models.missingModel = std::uint16_t{0x14e};
     Client::Terrain::SphereFrustum frustum;
-    std::array<Client::World::ModelEffect, 2> effects{};
+    std::array<Client::Effects::ModelEffect, 2> effects{};
     effects[0].alive = true;
     effects[0].type = 0x14e;
     effects[0].objectState.blendMesh = 1;
@@ -1587,7 +1594,7 @@ TEST(GameDrawTailTest, MirroredModelEffectDrawsTwiceAndRetainsItsSecondHeight)
     Client::Render::ModelBatch batch;
     TriangleModels models;
     Client::Terrain::SphereFrustum frustum;
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0x135;
     effect.transform.scale = 1;
@@ -1610,7 +1617,7 @@ TEST(GameDrawTailTest, FloorBodyUsesThePrecedingTransparentPoseAndRetainsItsDumm
     Client::Kernel::PoseBuffer carry;
     carry.meshes.resize(1);
     carry.meshes[0].positions.assign(3, glm::vec3(42));
-    std::array<Client::Scenes::FloorItemState, 2> items{};
+    std::array<Client::Kernel::FloorItemState, 2> items{};
     for (std::size_t i = 0; i < items.size(); ++i)
     {
         items[i].alive = true;
@@ -1643,7 +1650,7 @@ TEST(GameDrawTailTest, ModelEffectBodyUsesTheDummyBonePublishedByThePrecedingMod
     Client::Terrain::SphereFrustum frustum;
     Client::Kernel::PoseBuffer carry;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    std::array<Client::World::ModelEffect, 2> effects{};
+    std::array<Client::Effects::ModelEffect, 2> effects{};
     for (std::size_t i = 0; i < effects.size(); ++i)
     {
         effects[i].alive = true;
@@ -1658,8 +1665,8 @@ TEST(GameDrawTailTest, ModelEffectBodyUsesTheDummyBonePublishedByThePrecedingMod
     ASSERT_TRUE(
         Client::Scenes::DrawGameModelEffects(batch, models, effects, frustum, nullptr, {}, 0, resources).HasValue());
     ASSERT_EQ(batch.Vertices().size(), 6u);
-    // 0x4eb860 con la bandera en 1 no reescribe el dummy (0x4eb973): queda la matriz del anterior ya en el mundo (su
-    // origen es 0), y 0x4ebc80 con Translate en 0 no le suma el origen del segundo.
+    // 0x4eb860 with the flag at 1 does not rewrite the dummy (0x4eb973): the previous one's matrix, already in the
+    // world, stays (its origin is 0), and 0x4ebc80 with Translate at 0 does not add the second's origin.
     EXPECT_EQ(batch.Vertices()[3].position, glm::vec3(7, 8, 9));
 }
 
@@ -1669,7 +1676,7 @@ TEST(GameDrawTailTest, LegacyModelEffectsConsumeTheSamePublishedDummyBone)
     RetainedDummyModels models;
     Client::Terrain::SphereFrustum frustum;
     Client::Kernel::PoseBuffer carry;
-    std::array<Client::World::ModelEffect, 2> effects{};
+    std::array<Client::Effects::ModelEffect, 2> effects{};
     for (std::size_t i = 0; i < effects.size(); ++i)
     {
         effects[i].alive = true;
@@ -1681,10 +1688,11 @@ TEST(GameDrawTailTest, LegacyModelEffectsConsumeTheSamePublishedDummyBone)
     { return Client::Actors::Drawing::PublishPose(carry, models, object, true); };
     const Client::Actors::Drawing::TailMeshProvider posedMeshes = [&]() -> std::span<const Client::Models::SkinnedMesh>
     { return carry.meshes; };
-    ASSERT_TRUE(Client::Scenes::DrawModelEffects(batch, models, effects, frustum, nullptr, {}, 0, onPose, posedMeshes)
+    ASSERT_TRUE(Client::Effects::DrawModelEffects(batch, models, effects, frustum, nullptr, {}, 0, onPose, posedMeshes)
                     .HasValue());
     ASSERT_EQ(batch.Vertices().size(), 6u);
-    EXPECT_EQ(batch.Vertices()[3].position, glm::vec3(7, 8, 9)); // La matriz del anterior, sin el origen (0x4ebc80).
+    EXPECT_EQ(batch.Vertices()[3].position,
+              glm::vec3(7, 8, 9)); // The previous one's matrix, without the origin (0x4ebc80).
 }
 
 TEST(GameDrawTailTest, PublishedFloorBodyReportsMissingAndIncompleteScratchBeforeProjection)
@@ -1692,7 +1700,7 @@ TEST(GameDrawTailTest, PublishedFloorBodyReportsMissingAndIncompleteScratchBefor
     Client::Render::ModelBatch batch;
     TriangleModels models;
     Client::Terrain::SphereFrustum frustum;
-    Client::Scenes::FloorItemState item;
+    Client::Kernel::FloorItemState item;
     item.alive = true;
     item.type = 0x212;
     item.alpha = 1;

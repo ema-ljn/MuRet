@@ -1,7 +1,9 @@
 #include "Crt/CrtRandom.h"
 #include "Kernel/JointRequest.h"
 #include "Joints/FaunaJointCreation.h"
+#include "Kernel/DrawTailState.h"
 #include "Scenes/GameDrawTail.h"
+#include "Joints/JointDrawing.h"
 #include "Core/Expected.h"
 #include "Render/ModelBatch.h"
 #include "Render/Pass3D.h"
@@ -19,26 +21,26 @@
 #include <vector>
 namespace
 {
-struct Trigonometry final : Client::World::IParticleTrigonometry
+struct Trigonometry final : Client::Particles::IParticleTrigonometry
 {
-    Client::Core::Expected<double, Client::World::ParticleError> SineProductPC53(double, float) const override
+    Client::Core::Expected<double, Client::Particles::ParticleError> SineProductPC53(double, float) const override
     {
         return 2.0;
     }
-    Client::Core::Expected<double, Client::World::ParticleError> CosineProductPC53(double, float) const override
+    Client::Core::Expected<double, Client::Particles::ParticleError> CosineProductPC53(double, float) const override
     {
         return 3.0;
     }
 };
 TEST(CrywolfArrowDependenciesTest, TheJointCopiesItsRequestAndKeepsTheNativeKeyLifeAndColor)
 {
-    std::vector<Client::Scenes::JointState> joints(1);
-    Client::World::ModelEffect owner;
+    std::vector<Client::Kernel::JointState> joints(1);
+    Client::Effects::ModelEffect owner;
     owner.alive = true;
     Client::Crt::CrtRandom random(7);
     glm::vec3 position{100, 200, 300}, target{400, 500, 600}, angles{};
     const auto result =
-        Client::Scenes::CreateFaunaJoint(joints, {0x610, position, target, angles, 13, &owner, 20, 40, 0, 0, -1},
+        Client::Joints::CreateFaunaJoint(joints, {0x610, position, target, angles, 13, &owner, 20, 40, 0, 0, -1},
                                          random, Client::Kernel::JointOwnerKind::ModelEffect);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     ASSERT_TRUE(result.Value());
@@ -53,16 +55,16 @@ TEST(CrywolfArrowDependenciesTest, TheJointCopiesItsRequestAndKeepsTheNativeKeyL
     EXPECT_EQ(joint.targetPosition, (glm::vec3{400, 500, 600}));
     EXPECT_EQ(random.State(), 7u);
 }
-// 0x537d2e..0x537d43: la /0xc (la estela de la flecha 0x11c) va al mismo paso que la /13 (0x537ee6).
+// 0x537d2e..0x537d43: the /0xc (the 0x11c arrow's trail) goes to the same step as the /13 (0x537ee6).
 TEST(CrywolfArrowDependenciesTest, TheJointMovesBeforeCheckingItsOwnerAndStillRunsItsLightAndTail)
 {
     for (const std::int32_t subtype : {12, 13})
         for (const bool alive : {true, false})
         {
             SCOPED_TRACE(subtype);
-            std::vector<Client::Scenes::JointState> joints(1);
+            std::vector<Client::Kernel::JointState> joints(1);
             auto& joint = joints[0];
-            Client::World::ModelEffect owner;
+            Client::Effects::ModelEffect owner;
             owner.alive = alive;
             joint.alive = true;
             joint.type = 0x610;
@@ -81,7 +83,7 @@ TEST(CrywolfArrowDependenciesTest, TheJointMovesBeforeCheckingItsOwnerAndStillRu
             Client::Crt::CrtRandom random(7), expected(7);
             expected.Discard(1);
             const auto result =
-                Client::Scenes::StepJoints(joints, random, nullptr, nullptr, 0, nullptr, lighting.get());
+                Client::Joints::StepJoints(joints, random, nullptr, nullptr, 0, nullptr, lighting.get());
             ASSERT_TRUE(result.HasValue()) << result.Error();
             EXPECT_EQ(joint.alive, alive);
             EXPECT_EQ(joint.life, 9);
@@ -94,14 +96,14 @@ TEST(CrywolfArrowDependenciesTest, TheJointMovesBeforeCheckingItsOwnerAndStillRu
             {
                 Client::Render::ModelBatch batch;
                 batch.Begin(Client::Render::Pass3D{});
-                ASSERT_TRUE(Client::Scenes::DrawJoints(batch, joints, 0).HasValue());
+                ASSERT_TRUE(Client::Joints::DrawJoints(batch, joints, 0).HasValue());
                 EXPECT_EQ(batch.Vertices().size(), 12u);
             }
         }
 }
 TEST(CrywolfArrowDependenciesTest, TheFallingOrbitUsesFourDrawsAndDrawsAtLifeForty)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
     Client::Crt::CrtRandom random(7), expected(7);
     const int rise = expected.Next() % 100, phase = expected.Next() % 300 - 150, scale = expected.Next() % 6,
               rotation = expected.Next() % 360;
@@ -127,7 +129,7 @@ TEST(CrywolfArrowDependenciesTest, TheFallingOrbitUsesFourDrawsAndDrawsAtLifeFor
 }
 TEST(CrywolfArrowDependenciesTest, TheFallingOrbitDescendsAndMovesOnlyItsAnchorX)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
     auto& p = particles->All()[0];
     p.alive = true;
     p.type = 0x60f;
@@ -143,7 +145,7 @@ TEST(CrywolfArrowDependenciesTest, TheFallingOrbitDescendsAndMovesOnlyItsAnchorX
     Trigonometry trig;
     const float clock = 0;
     const std::int32_t map = 34;
-    ASSERT_TRUE(Client::World::StepParticlesChecked(*particles, random, std::cref(clock), &map, trig).HasValue());
+    ASSERT_TRUE(Client::Particles::StepParticlesChecked(*particles, random, std::cref(clock), &map, trig).HasValue());
     EXPECT_EQ(p.life, 20);
     EXPECT_EQ(p.position, (glm::vec3{102, 197, 297}));
     EXPECT_EQ(p.start, (glm::vec3{102.5f, 200, 300}));
@@ -152,16 +154,16 @@ TEST(CrywolfArrowDependenciesTest, TheFallingOrbitDescendsAndMovesOnlyItsAnchorX
 }
 TEST(CrywolfArrowDependenciesTest, TheFullPoolsDoNotReadTheOwnerOrAdvanceTheConstructorRandom)
 {
-    std::vector<Client::Scenes::JointState> joints(1);
+    std::vector<Client::Kernel::JointState> joints(1);
     joints[0].alive = true;
     Client::Crt::CrtRandom random(7);
     glm::vec3 empty{};
     const auto joint =
-        Client::Scenes::CreateFaunaJoint(joints, {0x610, empty, empty, empty, 13, nullptr, 20, 40, 0, 0, -1}, random,
+        Client::Joints::CreateFaunaJoint(joints, {0x610, empty, empty, empty, 13, nullptr, 20, 40, 0, 0, -1}, random,
                                          Client::Kernel::JointOwnerKind::ModelEffect);
     ASSERT_TRUE(joint.HasValue());
     EXPECT_FALSE(joint.Value());
-    auto particles = std::make_unique<Client::World::Particles>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
     for (auto& p : particles->All())
         p.alive = true;
     Trigonometry trig;

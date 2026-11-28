@@ -86,3 +86,24 @@ a142b0c0300ae61793bdb1d1a4fda8b67246bcd4
 
 # refactor(AR4.1): move LoadedWorld to Client/src/game/Assets (#547)
 c5d07e8c4154241f842c0132a6f93bfaaf960dd7
+
+# refactor(AR4): move the rest of the game and the app to Client/src/game and Client/src/app (#583)
+c964abe2f644f8b3150cb533a69dc6511cab8e80
+
+# refactor(AR4): name the moved files' namespaces after their folders (#584)
+42a86694248f43a06a14cff0167320a2401ee0be
+
+# refactor(AR4.2): move AttackStep, SkillHits and SceneId to their modules (#585)
+5179a91545129d54b58d7cfe1144cfc6fd2d3ed6
+
+# docs(AR4.2): trim and translate the comments of AR4.2 and AR4.3 (#587)
+0a2ce7422a579155d3ed62566e83a2ec5d54ba9a
+
+# docs(AR4.4): trim and translate the comments of AR4.4 (#589)
+91026735ceb1d2580bc6f2b1508594671ec3b4c9
+
+# docs(AR4.5): trim and translate the comments of AR4.5 (#593)
+e6bc33c772df28481afbb3ce231b8df708e17b5b
+
+# refactor(AR4): move the files AR4.3 to AR4.5 retargeted to their modules' folders (#597)
+856017e38bd6fec9852b5c77e4af79b15aeb7a4c

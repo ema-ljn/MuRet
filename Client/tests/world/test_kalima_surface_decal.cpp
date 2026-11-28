@@ -6,6 +6,7 @@
 #include "Render/SpriteVertex.h"
 #include "Render/TextureSlot.h"
 #include "MapScripts/Kalima/KalimaWaves.h"
+#include "Kernel/KalimaWater.h"
 #include "MapScripts/Kalima/KalimaWorld.h"
 #include "Terrain/TerrainDecal.h"
 
@@ -16,10 +17,10 @@
 
 namespace
 {
+using Client::MapScripts::Kalima::DrawKalimaSurfaceDecal;
+using Client::MapScripts::Kalima::KalimaWorld;
 using Client::Render::ModelBatch;
 using Client::Terrain::TerrainDecal;
-using Client::World::DrawKalimaSurfaceDecal;
-using Client::World::KalimaWorld;
 
 TerrainDecal Decal()
 {
@@ -139,7 +140,7 @@ TEST(KalimaSurfaceDecalTest, RejectsTheNonProgressingNativeFloatLoopAfterPublish
     KalimaWorld world(24);
     ModelBatch batch;
     auto decal = Decal();
-    decal.width = 16777215.0f; // ftol(side)+1:2^24; sumarfloat1 ya no progresa en el extremo.
+    decal.width = 16777215.0f; // ftol(side)+1: 2^24; adding float 1 no longer progresses at the end.
     batch.Begin(Client::Render::Pass3D{});
     EXPECT_FALSE(DrawKalimaSurfaceDecal(batch, world, decal).HasValue());
     ASSERT_EQ(batch.Commands().size(), 1u);

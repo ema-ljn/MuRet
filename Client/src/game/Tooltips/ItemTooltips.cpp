@@ -5,19 +5,19 @@
 #include "Render/ScreenScale.h"
 #include "Render/SpriteBatch.h"
 #include "Render/Text/IGlyphRasterizer.h"
-#include "Hud/GameHud.h"
-#include "Hud/GamePanels.h"
+#include "Ui/GameHudContext.h"
+#include "Ui/GamePanels.h"
 #include "Tooltips/GameTooltips.h"
 #include "Items/HudItems.h"
 #include "Render/Frame/ITextDrawer.h"
 #include "Items/ItemPrice.h"
 #include "Tooltips/ItemTooltipParts.h"
-#include "Npc/NpcWindowState.h"
 #include "Tooltips/PetTooltip.h"
 #include "Tooltips/TooltipLines.h"
 #include "Tooltips/TooltipWriter.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleTaxes.h"
 #include "Ui/ZenText.h"
 #include "Ui/PanelRegistry.h"
 #include "Math/Ftol.h"
@@ -33,19 +33,19 @@
 #include <string_view>
 #include <utility>
 
-namespace Client::Scenes
+namespace Client::Tooltips
 {
 namespace
 {
-// 0x5b2aae: el ítem vacío.
+// 0x5b2aae
 constexpr std::uint16_t NoItem = 0xffff;
-// 0x5b2b3b..0x5b2b54: el nivel, (D+4 >> 3) & 0xf.
+// 0x5b2b3b..0x5b2b54: the level, (D+4 >> 3) & 0xf.
 constexpr std::uint32_t LevelShift = 3;
 constexpr std::uint32_t LevelMask = 0xf;
 
-// 0x5b2b57..0x5b2cad: el color del nombre.
+// 0x5b2b57..0x5b2cad: the name's color.
 constexpr std::array<std::uint16_t, 4> GoldJewels{0x1c0d, 0x1c0e, 0x180f, 0x1c1f};
-// 0x402b30: 2 o más con los paquetes de joyas.
+// 0x402b30: 2 or more with the jewel bundles.
 constexpr std::array<std::uint16_t, 2> JewelBundles{0x181e, 0x181f};
 constexpr std::array<std::uint16_t, 2> GoldOthers{0x1c10, 0x1c16};
 constexpr std::array<std::uint16_t, 4> PurpleItems{0xa0a, 0x13, 0x812, 0x40d};
@@ -57,7 +57,7 @@ constexpr std::uint16_t FirstLateWing = 0x1803;
 constexpr std::uint16_t LastLateWing = 0x1806;
 constexpr std::uint16_t CapeOfLord = 0x1a1e;
 
-// 0x5b2cad..0x5b2f86: lo que no mira las tiendas.
+// 0x5b2cad..0x5b2f86: what does not look at the shops.
 constexpr std::uint16_t Scroll = 0x1c0c;
 constexpr std::uint16_t FirstQuestScroll = 0x1c17;
 constexpr std::uint16_t LastQuestScroll = 0x1c1a;
@@ -66,16 +66,16 @@ constexpr std::uint16_t LuckyBox = 0x1c0b;
 constexpr std::uint16_t EventTicket = 0x1c14;
 constexpr std::int32_t LastFreeTicketLevel = 5;
 
-// 0x5b8080..0x5b8088: sin lugar arriba, la caja va debajo del ítem, a su alto (Item.bmd+0x25) por 20.
+// 0x5b8080..0x5b8088: with no room above, the box goes below the item, at its height (Item.bmd+0x25) times 20.
 constexpr std::size_t HeightByte = 0x25;
 constexpr std::int32_t CellPixels = 20;
-// 0x5b808b: el modo centrado de 0x467060 y el marco.
+// 0x5b808b: the centered mode of 0x467060 and the frame.
 constexpr std::int32_t CenteredMode = 2;
 
-// 0x5b8150: el 238 con el precio ("0" sin nada que reparar, 0x6c9be8), el 620 de las excelentes, el 71 de la
-// durabilidad y los 480 de alto de diseño de su caja.
+// 0x5b8150: 238 with the price ("0" with nothing to repair, 0x6c9be8), 620 of the excellent ones, 71 of the
+// durability and its box's design height of 480.
 constexpr std::size_t RepairPriceText = 238;
-// 0x5b2e26 y 0x5b2f19: el precio de compra con y sin el impuesto (0x7733c4c) y el de venta (0x76c1bb0).
+// 0x5b2e26 and 0x5b2f19: the buy price with and without the tax (0x7733c4c) and the sell price (0x76c1bb0).
 constexpr std::size_t BuyPriceText = 1620;
 constexpr std::size_t SellPriceText = 63;
 constexpr char FullDurabilityPrice[] = "0";
@@ -93,7 +93,7 @@ bool IsOneOf(std::uint16_t id, std::span<const std::uint16_t> ids)
     return false;
 }
 
-// [EBP−0x1c]: el color del nombre.
+// [EBP−0x1c]
 std::int32_t NameColorOf(const Kernel::ItemState& item, std::int32_t level)
 {
     const std::uint16_t id = item.id;
@@ -112,27 +112,27 @@ std::int32_t NameColorOf(const Kernel::ItemState& item, std::int32_t level)
         color = TooltipGreen;
     else if (level >= GoldLevel)
         color = TooltipGold;
-    // 0x5b2c7f..0x5b2caa: las alas de 0x1803 a 0x1806 y la capa, con o sin todo lo de arriba.
+    // 0x5b2c7f..0x5b2caa: the wings from 0x1803 to 0x1806 and the cape, with or without everything above.
     if ((id >= FirstLateWing && id <= LastLateWing) || id == CapeOfLord)
         color = level >= GoldLevel ? TooltipGold : plain;
     return color;
 }
 
-// 0x5b1200(precio, buffer): el precio con el impuesto de la tienda (0x78aba30, en por ciento): el impuesto con signo
-// por el precio sin signo en 64 bits (_allmul), dividido por 100 con signo (_alldiv), y su dword bajo sumado al
-// precio; escrito como 0x5b1130 con sus copias de los formatos (0x6c9874..0x6c98a0).
+// 0x5b1200(price, buffer): the price with the shop's tax (0x78aba30, in percent): the signed tax times the unsigned
+// price in 64 bits (_allmul), divided by 100 signed (_alldiv), and its low dword added to the price; written like
+// 0x5b1130 with its copies of the formats (0x6c9874..0x6c98a0).
 std::string PriceWithTax(std::uint32_t price, std::int32_t tax)
 {
     const std::int64_t added = static_cast<std::int64_t>(tax) * static_cast<std::int64_t>(price) / 100;
-    return FormatZen(price + static_cast<std::uint32_t>(static_cast<std::uint64_t>(added) & 0xffffffffu));
+    return Ui::FormatZen(price + static_cast<std::uint32_t>(static_cast<std::uint64_t>(added) & 0xffffffffu));
 }
 
-// 0x5b2cad..0x5b3716: el precio. Con la tienda de NPC abierta (0x10000, 1 rand()), salvo la caja de la suerte y el
-// ticket de 1 a 5: desde la grilla de la tienda (0x78aba27 distinto de 0, 0x5b2d2e) el 1620 con el precio de
-// 0x54d0f0 en el modo 0 con el impuesto (0x5b1200) y sin él; si no (0x5b2e46), el 63 con el del modo 1. Los dos con
-// el color del nombre, sin negrita, y un "\n" (0x6c99c8) detrás. Con la tienda personal propia (0x800) o la ajena
-// (0x20000), sin rand(), el de la grilla de la tienda personal (WriteThePersonalShopPrice, CL9 hito 7).
-Core::Expected<void, std::string> WriteTheShopPrice(GameHudContext& context, TooltipWriter& lines,
+// 0x5b2cad..0x5b3716: the price. With the NPC shop open (0x10000, 1 rand()), except the lucky box and the ticket from
+// 1 to 5: from the shop grid (0x78aba27 non-zero, 0x5b2d2e) 1620 with the price of 0x54d0f0 in mode 0 with the tax
+// (0x5b1200) and without it; otherwise (0x5b2e46), 63 with mode 1's. Both with the name's color, without bold, and a
+// "\n" (0x6c99c8) after. With the own personal shop (0x800) or another's (0x20000), without rand(), the personal shop
+// grid's (WriteThePersonalShopPrice, CL9 milestone 7).
+Core::Expected<void, std::string> WriteTheShopPrice(Ui::GameHudContext& context, TooltipWriter& lines,
                                                     const Kernel::ItemState& item, std::int32_t level,
                                                     std::int32_t nameColor, std::uint8_t grid)
 {
@@ -140,39 +140,39 @@ Core::Expected<void, std::string> WriteTheShopPrice(GameHudContext& context, Too
     if (id == Scroll || (id >= FirstQuestScroll && id <= LastQuestScroll) ||
         (id == WarriorRing && level >= 1 && level <= 2))
         return {};
-    GamePanels panels(context.world, context.random);
-    UI::PanelRegistry& registry = panels.Registry();
-    if (registry.IsOpen(UI::NpcShopPanel) && id != LuckyBox &&
+    Ui::GamePanels panels(context.world, context.random);
+    Ui::PanelRegistry& registry = panels.Registry();
+    if (registry.IsOpen(Ui::NpcShopPanel) && id != LuckyBox &&
         !(id == EventTicket && level >= 1 && level <= LastFreeTicketLevel))
     {
         lines.At("0x5b2d23");
         if (grid != 0)
         {
-            auto price = ItemPrice(item, *context.items, ShopGridPrice, std::nullopt);
+            auto price = Items::ItemPrice(item, *context.items, Items::ShopGridPrice, std::nullopt);
             if (!price.HasValue())
                 return Core::Unexpected(std::move(price).Error());
-            const std::string plain = FormatZen(price.Value());
-            const std::string taxed = PriceWithTax(price.Value(), context.world.Runtime().npcWindows.taxRate);
+            const std::string plain = Ui::FormatZen(price.Value());
+            const std::string taxed = PriceWithTax(price.Value(), context.world.Runtime().castleTaxes.shop);
             lines.PrintText(BuyPriceText, std::string_view(taxed), std::string_view(plain));
         }
         else
         {
-            auto price = ItemPrice(item, *context.items, InventoryPrice, std::nullopt);
+            auto price = Items::ItemPrice(item, *context.items, Items::InventoryPrice, std::nullopt);
             if (!price.HasValue())
                 return Core::Unexpected(std::move(price).Error());
-            lines.PrintText(SellPriceText, std::string_view(FormatZen(price.Value())));
+            lines.PrintText(SellPriceText, std::string_view(Ui::FormatZen(price.Value())));
         }
         lines.Color(nameColor);
         lines.Next();
         lines.NewLine();
         return {};
     }
-    if (!registry.IsOpen(UI::PersonalShopPanel) && !registry.IsOpen(UI::OtherShopPanel))
+    if (!registry.IsOpen(Ui::PersonalShopPanel) && !registry.IsOpen(Ui::OtherShopPanel))
         return {};
     return WriteThePersonalShopPrice(context, lines, item);
 }
 
-// 0x5b8160..0x5b821b: los tipos sin tooltip de reparar: salen sin tocar los renglones.
+// 0x5b8160..0x5b821b: the types without a repair tooltip: they exit without touching the lines.
 bool IsRepairable(std::int32_t type)
 {
     const auto in = [type](std::int32_t first, std::int32_t last) { return type >= first && type <= last; };
@@ -183,8 +183,8 @@ bool IsRepairable(std::int32_t type)
     return true;
 }
 
-// 0x5b8265..0x5b8315: el color del nombre de 0x5b8150, sin el de los conjuntos y con la vuelta de 0x1803..0x1806 y
-// de todo desde 0x1a1e.
+// 0x5b8265..0x5b8315: the name's color of 0x5b8150, without the sets' and with the return of 0x1803..0x1806 and of
+// everything from 0x1a1e.
 std::int32_t RepairNameColorOf(const Kernel::ItemState& item, std::int32_t level)
 {
     const std::uint16_t id = item.id;
@@ -207,28 +207,28 @@ std::int32_t RepairNameColorOf(const Kernel::ItemState& item, std::int32_t level
     return color;
 }
 
-// 0x5b8373..0x5b839b: un ítem gastado pone el modo de reparar en 2 y lleva el precio de 0x54d0f0 en el modo 2 con el
-// formato de 0x5b13e0, que lee [0x78abb10]. El 0x1a04 y el 0x1a05, los únicos que leen las mascotas (0x422930, con los
-// niveles del A9), salen al principio de 0x5b8150.
-Core::Expected<RepairPrice, std::string> RepairTheWornItem(GameHudContext& hud, const Kernel::ItemState& item,
-                                                           std::uint16_t maximum)
+// 0x5b8373..0x5b839b: a worn item sets the repair mode to 2 and carries the price of 0x54d0f0 in mode 2 with the format
+// of 0x5b13e0, which reads [0x78abb10]. 0x1a04 and 0x1a05, the only ones that read the pets (0x422930, with the A9
+// levels), exit at the start of 0x5b8150.
+Core::Expected<Items::RepairPrice, std::string> RepairTheWornItem(Ui::GameHudContext& hud,
+                                                                  const Kernel::ItemState& item, std::uint16_t maximum)
 {
     Kernel::WorldRuntime& runtime = hud.world.Runtime();
     if (!hud.projecting)
         runtime.panels.repairMode = 2;
-    const PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
-                              .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
-    auto price = ItemPrice(item, *hud.items, RepairPriceMode, pets);
+    const Items::PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
+                                     .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
+    auto price = Items::ItemPrice(item, *hud.items, Items::RepairPriceMode, pets);
     if (!price.HasValue())
         return Core::Unexpected(std::move(price).Error());
-    return RepairPriceOf(price.Value(), item.durability, maximum, runtime.field78abb10);
+    return Items::RepairPriceOf(price.Value(), item.durability, maximum, runtime.field78abb10);
 }
 
-// 0x5b8ae1..0x5b8b6d: la caja de reparar, con la altura en enteros sin signo: ((N − M) · cy + M · cy / 2) · 480 / H.
+// 0x5b8ae1..0x5b8b6d: the repair box, with the height in unsigned integers: ((N − M) · cy + M · cy / 2) · 480 / H.
 Core::Expected<void, std::string> DrawTheRepairBox(const ItemTooltipContext& context,
                                                    std::span<const std::byte, Tables::ItemRecordSize> record)
 {
-    GameHudContext& hud = context.hud;
+    Ui::GameHudContext& hud = context.hud;
     const TooltipLines& lines = hud.hud.tooltip;
     const std::string_view first = std::string_view(lines.text[0]).substr(0, 1);
     const std::int32_t cy = hud.text.Measure(hud.hud.dcFont, first).height;
@@ -243,12 +243,12 @@ Core::Expected<void, std::string> DrawTheRepairBox(const ItemTooltipContext& con
     return DrawTheTooltipBox(hud, context.x, top, lines.next, 0, CenteredMode, 1);
 }
 
-// 0x5b8020..0x5b8096: la caja, arriba del ítem con el alto que cuentan N y M: (N − M) · cy + M · cy / 2 sobre ry,
-// con cy el de la primera letra del renglón 0 en la fuente que tenga el DC.
+// 0x5b8020..0x5b8096: the box, above the item with the height that N and M count: (N − M) · cy + M · cy / 2 over ry,
+// with cy that of the first letter of line 0 in whatever font the DC has.
 Core::Expected<void, std::string> DrawTheItemBox(const ItemTooltipContext& context,
                                                  std::span<const std::byte, Tables::ItemRecordSize> record)
 {
-    GameHudContext& hud = context.hud;
+    Ui::GameHudContext& hud = context.hud;
     const TooltipLines& lines = hud.hud.tooltip;
     const std::string_view first = std::string_view(lines.text[0]).substr(0, 1);
     const std::int32_t cy = hud.text.Measure(hud.hud.dcFont, first).height;
@@ -267,7 +267,7 @@ Core::Expected<void, std::string> DrawTheItemBox(const ItemTooltipContext& conte
 
 Core::Expected<void, std::string> DrawTheItemTooltip(const ItemTooltipContext& context)
 {
-    GameHudContext& hud = context.hud;
+    Ui::GameHudContext& hud = context.hud;
     const Kernel::ItemState& item = context.item;
     if (item.id == NoItem)
         return {};
@@ -276,7 +276,7 @@ Core::Expected<void, std::string> DrawTheItemTooltip(const ItemTooltipContext& c
     tooltip.halves = 0;
     tooltip.ClearColors();
     tooltip.ClearTexts();
-    // 0x5b2b0d..0x5b2b17: 0x422990, que con el 0x1a04 y el 0x1a05 es todo el tooltip.
+    // 0x5b2b0d..0x5b2b17: 0x422990, which with 0x1a04 and 0x1a05 is the whole tooltip.
     auto pet = DrawThePetTooltip(context);
     if (!pet.HasValue())
         return Core::Unexpected(std::move(pet).Error());
@@ -310,7 +310,7 @@ Core::Expected<void, std::string> DrawTheItemTooltip(const ItemTooltipContext& c
 
 Core::Expected<void, std::string> DrawTheRepairTooltip(const ItemTooltipContext& context)
 {
-    GameHudContext& hud = context.hud;
+    Ui::GameHudContext& hud = context.hud;
     const Kernel::ItemState& item = context.item;
     const std::int32_t type = static_cast<std::int16_t>(item.id);
     if (!IsRepairable(type))
@@ -320,7 +320,7 @@ Core::Expected<void, std::string> DrawTheRepairTooltip(const ItemTooltipContext&
     const auto record = type < 0 ? std::nullopt : hud.items->Record(static_cast<std::size_t>(type));
     if (!record)
         return Core::Unexpected(std::format("0x5b822d: el tipo {:#x} lee fuera de Item.bmd", item.id));
-    // 0x5b823c..0x5b8258: N, M y los textos; los colores no.
+    // 0x5b823c..0x5b8258: N, M and the texts; not the colors.
     TooltipLines& tooltip = hud.hud.tooltip;
     tooltip.next = 0;
     tooltip.halves = 0;
@@ -330,8 +330,8 @@ Core::Expected<void, std::string> DrawTheRepairTooltip(const ItemTooltipContext&
     TooltipWriter lines(tooltip, hud.texts);
     lines.At("0x5b8327");
     lines.NewLine();
-    // 0x5b835d..0x5b840b: el precio de reparar, con la durabilidad que falta.
-    const std::uint16_t maximum = MaxDurability(item, *record, level);
+    // 0x5b835d..0x5b840b: the repair price, with the missing durability.
+    const std::uint16_t maximum = Items::MaxDurability(item, *record, level);
     if (item.durability < maximum)
     {
         auto price = RepairTheWornItem(hud, item, maximum);
@@ -349,9 +349,9 @@ Core::Expected<void, std::string> DrawTheRepairTooltip(const ItemTooltipContext&
     lines.Bold(1);
     lines.Next();
     lines.NewLine();
-    // 0x5b895a..0x5b8a2b: el nombre. 0x180b (0x5b8453) y 0x1a0a (0x5b8915) no llegan: salen al principio.
+    // 0x5b895a..0x5b8a2b: the name. 0x180b (0x5b8453) and 0x1a0a (0x5b8915) do not get here: they exit at the start.
     lines.At("0x5b895a");
-    const std::string name = ItemRecordName(*record);
+    const std::string name = Items::ItemRecordName(*record);
     const bool plain = (type >= FirstLateWing && type <= LastLateWing) || type >= CapeOfLord;
     if (!plain && (item.flags1b & ExcellentBits) != 0)
     {
@@ -368,7 +368,7 @@ Core::Expected<void, std::string> DrawTheRepairTooltip(const ItemTooltipContext&
     lines.Color(color);
     lines.Next();
     lines.NewLine();
-    // 0x5b8a6d..0x5b8adc: la durabilidad, en blanco.
+    // 0x5b8a6d..0x5b8adc: the durability, in white.
     lines.At("0x5b8a6d");
     lines.Line(TooltipWhite, RepairDurabilityText, static_cast<std::int32_t>(item.durability),
                static_cast<std::int32_t>(maximum));
@@ -377,4 +377,4 @@ Core::Expected<void, std::string> DrawTheRepairTooltip(const ItemTooltipContext&
         return Core::Unexpected(lines.Error());
     return DrawTheRepairBox(context, *record);
 }
-} // namespace Client::Scenes
+} // namespace Client::Tooltips

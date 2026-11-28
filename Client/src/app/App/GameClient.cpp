@@ -18,9 +18,10 @@
 #include "Scenes/LoadingScene.h"
 #include "Scenes/LoginScene.h"
 #include "Monsters/NpcNames.h"
+#include "Joints/FaunaJointCreation.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Scenes/SceneContext.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Scenes/SceneTransitions.h"
 #include "Scenes/Screenshots.h"
 #include "Scenes/WinMainLoop.h"
@@ -28,6 +29,9 @@
 #include "Kernel/WorldRuntime.h"
 #include "Tables/GameData.h"
 #include "Ui/SlideBanner.h"
+#include "Ui/ChatInput.h"
+#include "Quests/QuestState.h"
+#include "Ui/GameUiState.h"
 
 #include <chrono>
 #include <cstdint>
@@ -136,12 +140,13 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
                 .worldEntry = &m_worldEntry,
                 .clipboard = devices.clipboard,
                 .states = &m_states},
-      m_manager([this](Scenes::SceneId id) { return MakeScene(id); }, devices.frame, devices.clock,
+      m_manager([this](Kernel::SceneId id) { return MakeScene(id); }, devices.frame, devices.clock,
                 [this] { return PollNetwork(); }, devices.log, [this] { return TakeSceneOrder(); },
                 [this](Core::Duration now) { BeforeSceneFrame(now); }, [this](Core::Duration now)
                 { AfterSceneFrame(now); }, [this] { return AfterSceneStep(); }, [this] { return BeforeSceneDraw(); },
                 [this](Render::Frame::SceneCanvas& canvas) { return AfterSceneDraw(canvas); })
 {
+    m_world.LendJointCreation(&Joints::CreateJoint);
     Kernel::WorldRuntime& runtime = m_world.Runtime();
     runtime.music.SetEnabled(m_options.music);
     if (m_devices.playback != nullptr)
@@ -151,7 +156,7 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
         runtime.SetSoundVolume(static_cast<std::uint8_t>(runtime.ui.volume));
     }
     // 0x61ee30 → 0x61c1c0: Data\Macro.txt in 0x77f1db0.
-    runtime.chat.input.macros = data.macros;
+    runtime.chatInput.macros = data.macros;
     // 0x61ec8f: 0x448440 keeps movereq.bmd in the list of 0x723c68.
     runtime.moves = data.moves;
     // 0x61eb69 and 0x61eb7c: Dialog.bmd in 0x7688ac0, quest.bmd in the records of [0x710148].
@@ -160,13 +165,13 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
     // 0x61ecdf: 0x54a440 keeps MonsterSkill.bmd in [0x7437670].
     runtime.monsterSkills = data.monsterSkills;
     // 0x61ed05: 0x54e7f0 keeps NpcName(%s).txt in the records of 0x7681eb8.
-    runtime.npcNames = Scenes::NpcNameTableOf(data.npcNames);
+    runtime.npcNames = Monsters::NpcNameTableOf(data.npcNames);
     runtime.addedEmotes = data.addedEmotes;
     m_models.UseAddedEmotes(data.addedEmotes);
     // 0x61ed18: 0x46b3b0 keeps Slide.bmd in the banner of [0x5763528].
     if (data.slides)
     {
-        UI::LoadTheSlides(runtime.hud.slides, *data.slides);
+        Ui::LoadTheSlides(runtime.hud.slides, *data.slides);
     }
     // 0x4bada2..0x4bade0: the angle table, once, with WinMain's CRT.
     Actors::Drawing::InitializeGameItemRenderState(runtime.itemRender, m_cloth.random);
@@ -180,12 +185,12 @@ Core::Expected<void, std::string> GameClient::Start()
     return m_manager.Start(Scenes::FirstScene);
 }
 
-ILoopClient& GameClient::Loop()
+Scenes::ILoopClient& GameClient::Loop()
 {
     return m_manager;
 }
 
-std::optional<Scenes::SceneId> GameClient::CurrentScene() const
+std::optional<Kernel::SceneId> GameClient::CurrentScene() const
 {
     return m_manager.Current();
 }
@@ -199,7 +204,8 @@ std::optional<GameExit> GameClient::Exit() const
 {
     const ServerSession* session = Session();
     return GameExitOf(m_world.Runtime().fatalDataMessage, m_manager.Failure(), m_selection.Failure(),
-                      session != nullptr && session->State() == SessionState::QuitOrdered, m_manager.WantsToQuit());
+                      session != nullptr && session->State() == Session::SessionState::QuitOrdered,
+                      m_manager.WantsToQuit());
 }
 
 Kernel::WorldState& GameClient::World()
@@ -227,22 +233,22 @@ ServerSession* GameClient::MutableSession()
     return m_online ? &m_online->session : nullptr;
 }
 
-std::unique_ptr<Scenes::IScene> GameClient::MakeScene(Scenes::SceneId id)
+std::unique_ptr<Scenes::IScene> GameClient::MakeScene(Kernel::SceneId id)
 {
     ServerSession* session = MutableSession();
     switch (id)
     {
-    case Scenes::SceneId::Loading:
+    case Kernel::SceneId::Loading:
         return std::make_unique<Scenes::LoadingScene>(m_context, &m_models);
-    case Scenes::SceneId::Login:
+    case Kernel::SceneId::Login:
         return std::make_unique<Scenes::LoginScene>(m_context, m_data, m_models, session, m_options.version,
                                                     m_options.loginSeed ? m_options.loginSeed() : 0,
                                                     &m_models.TextureSlots());
-    case Scenes::SceneId::CharacterSelect:
+    case Kernel::SceneId::CharacterSelect:
         return std::make_unique<Scenes::CharacterSelectScene>(m_context, m_data, m_models, session);
-    case Scenes::SceneId::WorldLoading:
+    case Kernel::SceneId::WorldLoading:
         return std::make_unique<Scenes::WorldLoadingScene>(m_context);
-    case Scenes::SceneId::Game:
+    case Kernel::SceneId::Game:
         return std::make_unique<Scenes::GameScene>(
             m_context, session, &m_models, m_data.items ? &m_data.items->table : nullptr, &m_models.TextureSlots(),
             m_data.gates ? &*m_data.gates : nullptr, m_data.skills ? &*m_data.skills : nullptr,
@@ -278,7 +284,7 @@ Core::Expected<void, std::string> GameClient::PollNetwork()
 }
 
 // 0x4c363f: the scene F1 02 with 1 ordered, once.
-std::optional<Scenes::SceneId> GameClient::TakeSceneOrder()
+std::optional<Kernel::SceneId> GameClient::TakeSceneOrder()
 {
     return std::exchange(m_world.Runtime().orderedScene, std::nullopt);
 }
@@ -287,8 +293,8 @@ std::optional<Scenes::SceneId> GameClient::TakeSceneOrder()
 bool GameClient::Connecting() const
 {
     const ServerSession* session = Session();
-    return session != nullptr && (session->State() == SessionState::ConnectingConnectServer ||
-                                  session->State() == SessionState::ConnectingGameServer);
+    return session != nullptr && (session->State() == Session::SessionState::ConnectingConnectServer ||
+                                  session->State() == Session::SessionState::ConnectingGameServer);
 }
 
 void GameClient::BeforeSceneFrame(Core::Duration now)
@@ -305,7 +311,7 @@ void GameClient::AfterSceneFrame(Core::Duration now)
 {
     Scenes::FinishTheWinMainLoop(m_winMainLoop, m_world, m_cloth.random, now,
                                  Scenes::OriginalFramePaceOf(m_options.pacing),
-                                 m_manager.Current() == Scenes::SceneId::Game);
+                                 m_manager.Current() == Kernel::SceneId::Game);
     // P-C110: a held frame with the screenshot requested stops at the next step or draw.
     m_screenshots.FinishTheLoop(Connecting());
 }
@@ -317,7 +323,7 @@ Core::Expected<void, std::string> GameClient::AfterSceneStep()
     {
         return {};
     }
-    if (auto clocks = Scenes::StepTheMessageClocks(m_world.Runtime(), m_devices.textMeasure, m_devices.screen());
+    if (auto clocks = Chat::StepTheMessageClocks(m_world.Runtime(), m_devices.textMeasure, m_devices.screen());
         !clocks.HasValue())
     {
         return clocks;

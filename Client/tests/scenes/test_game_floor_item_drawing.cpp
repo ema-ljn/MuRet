@@ -19,11 +19,12 @@
 #include "Actors/Drawing/GameItemSpecialDrawing.h"
 #include "Render/TextureSlot.h"
 #include "Actors/Drawing/CharacterDrawing.h"
+#include "Kernel/DrawTailState.h"
 #include "Scenes/GameDrawTail.h"
 #include "Items/GameFloorItemDrawing.h"
 #include "Terrain/SphereFrustum.h"
 #include "Particles/Sprites.h"
-#include "WorldObjects/ObjectModelStepState.h"
+#include "Kernel/WorldObject.h"
 #include "Kernel/JointRequest.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -78,9 +79,9 @@ public:
     std::array<Client::Render::TextureSlot, 3> textures{
         Client::Render::TextureSlot{0x400}, Client::Render::TextureSlot{0x401}, Client::Render::TextureSlot{0x402}};
 };
-Client::Scenes::FloorItemState Item(std::int16_t type)
+Client::Kernel::FloorItemState Item(std::int16_t type)
 {
-    Client::Scenes::FloorItemState item;
+    Client::Kernel::FloorItemState item;
     item.alive = true;
     item.type = type;
     item.scale = 1;
@@ -408,7 +409,7 @@ TEST(GameFloorItemDrawingTest, GlowItemsPublishTheirSpritesFromTheRetainedBones)
     {
         Client::Render::ModelBatch batch;
         Client::Terrain::SphereFrustum frustum;
-        Client::World::FrameSprites sprites;
+        Client::Particles::FrameSprites sprites;
         Client::Kernel::PoseBuffer carry;
         auto item = Item(types[index]);
         Client::Actors::Drawing::ItemSpecialDrawContext special;
@@ -437,7 +438,7 @@ TEST(GameFloorItemDrawingTest, ItemClockTruncationUsesTheLowWordOfTheNativeInt64
     FloorModels models;
     Client::Render::ModelBatch batch;
     Client::Terrain::SphereFrustum frustum;
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     auto item = Item(0x2247);
     Client::Actors::Drawing::ItemSpecialDrawContext special;
     special.sprites = &sprites;
@@ -460,7 +461,7 @@ TEST(GameFloorItemDrawingTest, HelperBeamsUseTheRetainedBonesAndKeepTheDurableOw
         models.skeleton.bones[bone].actions[0][0].position.x = static_cast<float>(bone);
     Client::Render::ModelBatch batch;
     Client::Terrain::SphereFrustum frustum;
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     auto item = Item(0x1a18);
     item.scale = 2;
     item.position = {100, 200, 300};
@@ -502,7 +503,7 @@ TEST(GameFloorItemDrawingTest, FailedWaterSkinKeepsItsTemporaryPositionAndTheNex
     FloorModels models;
     Client::Render::ModelBatch batch;
     Client::Terrain::SphereFrustum frustum;
-    std::array<Client::Scenes::FloorItemState, 2> items{Item(0x212), Item(0x612)};
+    std::array<Client::Kernel::FloorItemState, 2> items{Item(0x212), Item(0x612)};
     items[0].position.z = 300;
     items[1].screenX = 17;
     Client::Scenes::FloorItemDrawContext context{.batch = batch, .models = models, .frustum = frustum};
@@ -596,7 +597,7 @@ TEST(GameFloorItemDrawingTest, TheBasePassReadsTheSharedUnlitSelectionBeforeDraw
     models.model.meshes[0].normals[0].normal = {0, 0, -1};
     Client::Render::ModelBatch batch;
     Client::Terrain::SphereFrustum frustum;
-    Client::World::ObjectModelStepState state;
+    Client::Kernel::ObjectModelStepState state;
     state.unlitMeshes[0x212] = 0;
     auto item = Item(0x212);
     item.vertexLight = true;
@@ -618,8 +619,8 @@ TEST(GameFloorItemDrawingTest, RedGlowSelectsUnlitMeshBeforeRenderingItsScroll)
     FloorModels models;
     Client::Render::ModelBatch batch;
     Client::Terrain::SphereFrustum frustum;
-    Client::World::FrameSprites sprites;
-    Client::World::ObjectModelStepState modelState;
+    Client::Particles::FrameSprites sprites;
+    Client::Kernel::ObjectModelStepState modelState;
     modelState.unlitMeshes[0x2247] = -1;
     auto item = Item(0x2247);
     item.vertexLight = true;
@@ -651,7 +652,7 @@ TEST(GameFloorItemDrawingTest, RedGlowPublishesUnlitSelectionBeforeMissingBonesO
         FloorModels models;
         Client::Render::ModelBatch batch;
         Client::Terrain::SphereFrustum frustum;
-        Client::World::ObjectModelStepState modelState;
+        Client::Kernel::ObjectModelStepState modelState;
         modelState.unlitMeshes[0x2247] = -1;
         auto item = Item(0x2247);
         Client::Kernel::PoseBuffer carry;
@@ -727,5 +728,5 @@ TEST(GameFloorItemDrawingTest, TheBodyPartRootHeightIsTheInventorysForEveryModel
         return 0.0f;
     };
     for (std::int32_t model = 0; model <= 0xffff; ++model)
-        ASSERT_EQ(Client::Scenes::BodyPartRootHeight(static_cast<std::int16_t>(model)), inventory(model)) << model;
+        ASSERT_EQ(Client::Items::BodyPartRootHeight(static_cast<std::int16_t>(model)), inventory(model)) << model;
 }

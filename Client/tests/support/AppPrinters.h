@@ -1,25 +1,28 @@
 #pragma once
-// Lo que trae se usa sin nombrarlo: GoogleTest busca PrintTo por ADL, e include-cleaner no lo
-// ve. Por eso cada include de este header se queda.
+// What it brings in is used without naming it: GoogleTest finds PrintTo by ADL, and include-cleaner does not see it.
+// So every include of this header stays.
 // IWYU pragma: always_keep
 
-#include "Session/Credentials.h"
+#include "FrontEnd/Credentials.h"
 #include "Platform/Resolution.h"
 #include "Session/SessionState.h"
 
 #include <ostream>
 
-// Cómo imprime GoogleTest los tipos de Client::App en un mensaje, como NetworkPrinters.h. Las
-// Credentials salen con el largo de cada campo y nunca con el texto (pregunta 7 del plan de la
-// CL4): sin este PrintTo, GoogleTest vuelca los bytes del struct, y con SSO la clave va ahí.
-namespace Client::App
+// How GoogleTest prints the Client::FrontEnd and Client::Session types in a message, like NetworkPrinters.h. The
+// Credentials come out with each field's length and never with the text (question 7 of the CL4 plan): without this
+// PrintTo, GoogleTest dumps the struct's bytes, and with SSO the password is there.
+namespace Client::FrontEnd
 {
 inline void PrintTo(const Credentials& credentials, std::ostream* out)
 {
     *out << "Credentials{cuenta de " << credentials.account.size() << " bytes, clave de " << credentials.password.size()
          << " bytes}";
 }
+} // namespace Client::FrontEnd
 
+namespace Client::Session
+{
 inline void PrintTo(SessionState state, std::ostream* out)
 {
     switch (state)
@@ -116,7 +119,7 @@ inline void PrintTo(SessionFailure failure, std::ostream* out)
     }
     *out << "SessionFailure fuera del enum";
 }
-} // namespace Client::App
+} // namespace Client::Session
 
 namespace Client::Platform
 {

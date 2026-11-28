@@ -6,7 +6,7 @@
 #include "Protocol/Player/PkLevel.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/IOnScreenMessages.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/MessageArea.h"
@@ -37,16 +37,16 @@ constexpr std::string_view MurdererFormat = "%s %d%s";
 // [EBP − 0x20]: the stack buffer of the sprintf of 5 and 6.
 constexpr std::size_t MurdererBuffer = 0x20;
 
-Core::Expected<std::string_view, std::string> TextOf(const Scenes::WorldEntryResources& resources, std::size_t index)
+Core::Expected<std::string_view, std::string> TextOf(const Kernel::WorldEntryResources& resources, std::size_t index)
 {
-    const std::optional<std::string_view> text = UI::TextAt(resources.texts, index);
+    const std::optional<std::string_view> text = Ui::TextAt(resources.texts, index);
     if (!text)
         return Core::Unexpected(std::format("0x4d3b50: falta el texto {} de Text.bmd", index));
     return *text;
 }
 
 // 0x4d3c04..0x4d3c19 and 0x4d3c55..0x4d3c6a: sprintf(buffer, "%s %d%s", 490, 1 or 2, 491).
-Core::Expected<std::string, std::string> MurdererLine(const Scenes::WorldEntryResources& resources, std::int32_t count,
+Core::Expected<std::string, std::string> MurdererLine(const Kernel::WorldEntryResources& resources, std::int32_t count,
                                                       std::string_view where)
 {
     const auto head = TextOf(resources, MurdererText);
@@ -65,7 +65,7 @@ Core::Expected<std::string, std::string> MurdererLine(const Scenes::WorldEntryRe
 } // namespace
 
 Core::Expected<void, std::string> ApplyPkLevel(const Protocol::Player::PkLevel& packet,
-                                               const Scenes::WorldEntryResources& resources)
+                                               const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
     // 0x4d3b6c..0x4d3ba7: 0x5110d0(key) without looking at the result.
@@ -74,7 +74,7 @@ Core::Expected<void, std::string> ApplyPkLevel(const Protocol::Player::PkLevel& 
     actor.level = packet.level < MurdererLevel ? 0 : 1;
     // 0x4d3ba7..0x4d3bb6: the table 0x4d3ca8 from 1 to 6; 0 and from 7 on, nothing else.
     std::string text;
-    std::int32_t type = UI::SystemMessage;
+    std::int32_t type = Ui::SystemMessage;
     switch (packet.level)
     {
     case 1:
@@ -93,7 +93,7 @@ Core::Expected<void, std::string> ApplyPkLevel(const Protocol::Player::PkLevel& 
         if (!read.HasValue())
             return Core::Unexpected(read.Error());
         text = read.Value();
-        type = UI::ErrorMessage;
+        type = Ui::ErrorMessage;
         break;
     }
     case 5:
@@ -103,7 +103,7 @@ Core::Expected<void, std::string> ApplyPkLevel(const Protocol::Player::PkLevel& 
         if (!line.HasValue())
             return Core::Unexpected(std::move(line).Error());
         text = std::move(line).Value();
-        type = UI::ErrorMessage;
+        type = Ui::ErrorMessage;
         break;
     }
     default:

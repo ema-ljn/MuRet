@@ -11,9 +11,10 @@
 #include "Render/Billboard.h"
 #include "Render/TextureSlot.h"
 #include "Actors/Drawing/CharacterDrawing.h"
+#include "Kernel/DrawTailState.h"
 #include "Scenes/GameDrawTail.h"
 #include "Render/Frame/SceneCanvas.h"
-#include "WorldObjects/WorldObjectsDrawing.h"
+#include "Particles/SpriteDrawing.h"
 #include "Particles/Sprites.h"
 #include "support/RecordingFrameTarget.h"
 
@@ -256,8 +257,8 @@ TEST(GameSceneKalimaTailTest, EyeKeepsMaterialAndWorldRestoresItsNativeAxesWithT
 
 TEST(GameSceneKalimaTailTest, RealSpritesOverlapBothBandsWhileDamageOnlyUsesTheSecondBand)
 {
-    Client::World::FrameSprites sprites;
-    std::array<Client::Scenes::DamageNumberState, 3> damage{};
+    Client::Particles::FrameSprites sprites;
+    std::array<Client::Kernel::DamageNumberState, 3> damage{};
     constexpr std::array heights{300.0f, 325.0f, 351.0f};
     for (std::size_t i = 0; i < heights.size(); ++i)
     {
@@ -285,7 +286,7 @@ TEST(GameSceneKalimaTailTest, RealSpritesOverlapBothBandsWhileDamageOnlyUsesTheS
             if (stage == GameTailStage::Sprites)
             {
                 batch.Begin(pass);
-                Client::Scenes::DrawFrameSprites(batch, sprites, textures, view, mode);
+                Client::Particles::DrawFrameSprites(batch, sprites, textures, view, mode);
                 spriteModes.at(spritePass) = mode;
                 spriteVertices.at(spritePass++) = batch.Vertices().size();
             }

@@ -10,7 +10,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
@@ -47,7 +47,7 @@ protected:
         return Client::Scenes::LoadMap(map, {.dataRoot = root,
                                              .world = *m_world,
                                              .terrain = m_terrain,
-                                             .scene = Client::Scenes::SceneId::Game,
+                                             .scene = Client::Kernel::SceneId::Game,
                                              .playerKey = 5,
                                              .random = m_random});
     }
@@ -102,7 +102,7 @@ TEST_F(MapDataFailureTest, WorldSixCreatesItsObjectsBeforeTheMissingHeights)
     EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World6\\TerrainHeight.OZB file not found.");
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 65536).State());
 }
-// El OBJ real de World6 no tiene registros. World1 acredita un prefijo no vacío antes del fallo.
+// World6's real OBJ has no records. World1 proves a non-empty prefix before the failure.
 TEST_F(MapDataFailureTest, MissingHeightsPreserveTheCreatedObjectsAndTheRandomPrefix)
 {
     const Client::Tests::TemporaryFolder folder("fatal-map-data");
@@ -268,8 +268,8 @@ TEST_F(MapDataFailureTest, MissingObjectsRequestQuitBeforeTheHeightsAreRead)
     EXPECT_FALSE(m_terrain.current.heights);
 }
 
-// La recepción real falla antes de Step; el pedido sobrevive a ApplicationFailed y a manager.Poll.
-// FakeSocket/FakeTextureStore no acreditan el modal nativo de Window ni su observación en Windows.
+// The real receive fails before Step; the request survives ApplicationFailed and manager.Poll. FakeSocket and
+// FakeTextureStore do not prove Window's native modal or its observation on Windows.
 class MapDataSessionFailureTest : public Client::Tests::T16::SceneTest, public ::testing::WithParamInterface<int>
 {
 };
@@ -287,7 +287,7 @@ TEST_P(MapDataSessionFailureTest, TheFatalDataRequestSurvivesSessionAndManagerPo
     const std::string path = map == 5 ? "Data\\World6\\TerrainHeight.OZB" : "Data\\World36\\EncTerrain36.att";
     EXPECT_NE(manager.Failure()->find(path), std::string::npos);
     ASSERT_TRUE(m_online->session.Failure());
-    EXPECT_EQ(*m_online->session.Failure(), Client::App::SessionFailure::ApplicationFailed);
+    EXPECT_EQ(*m_online->session.Failure(), Client::Session::SessionFailure::ApplicationFailed);
     EXPECT_EQ(m_world->Runtime().fatalDataMessage, path + " file not found.");
     const auto first = m_world->Runtime().fatalDataMessage;
     manager.Poll();

@@ -8,9 +8,10 @@
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Protocol/Actors/Viewport.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Particles/ParticleOwner.h"
 #include "Particles/Particles.h"
+#include "Models/Cloth.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -20,7 +21,7 @@
 namespace Client::Actors::In
 {
 Core::Expected<void, std::string> ApplyTransformed(const Protocol::Actors::Transformed& transformed,
-                                                   const Scenes::WorldEntryResources& resources,
+                                                   const Kernel::WorldEntryResources& resources,
                                                    const IViewportHooks& hooks)
 {
     for (const Protocol::Actors::TransformedRecord& record : transformed.records)
@@ -43,7 +44,7 @@ Core::Expected<void, std::string> ApplyTransformed(const Protocol::Actors::Trans
 
 Core::Expected<void, std::string>
 FinishTheTransformed(std::size_t index, const Protocol::Actors::TransformedRecord& record, std::uint8_t heroClass,
-                     const Scenes::WorldEntryResources& resources, const IViewportHooks& hooks)
+                     const Kernel::WorldEntryResources& resources, const IViewportHooks& hooks)
 {
     Kernel::WorldState& world = resources.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
@@ -73,9 +74,9 @@ FinishTheTransformed(std::size_t index, const Protocol::Actors::TransformedRecor
         // follows it on its way; neither draws a rand(). With the table full, nothing.
         if (auto circle = hooks.CreateTheMagicCircle(actor); !circle.HasValue())
             return Core::Unexpected(std::format("0x4c965c: {}", circle.Error()));
-        const World::ParticleOwner owner{World::ParticleOwnerKind::Actor, index};
-        if (auto bolt = world.Particles().CreateOwnedChecked(World::LightningParticle, actor.position, actor.angles,
-                                                             actor.light, World::LightningFollowSubtype, 1.0f, 0.0f,
+        const Particles::ParticleOwner owner{Particles::ParticleOwnerKind::Actor, index};
+        if (auto bolt = world.Particles().CreateOwnedChecked(Particles::LightningParticle, actor.position, actor.angles,
+                                                             actor.light, Particles::LightningFollowSubtype, 1.0f, 0.0f,
                                                              random, 0, owner);
             !bolt.HasValue())
             return Core::Unexpected(

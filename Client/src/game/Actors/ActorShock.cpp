@@ -10,11 +10,12 @@
 #include "Kernel/ActorState.h"
 #include "Actors/ActionReply.h"
 #include "Sound/MonsterSounds.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Particles/Particles.h"
 #include "Audio/SoundId.h"
+#include "Models/Cloth.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -49,7 +50,7 @@ std::uint8_t FenrirAction(const Kernel::ActorState& actor)
         return 0x69;
     return 0x66;
 }
-void PlayerHitSound(const Kernel::ActorState& actor, const Scenes::WorldEntryResources& resources)
+void PlayerHitSound(const Kernel::ActorState& actor, const Kernel::WorldEntryResources& resources)
 {
     auto& random = resources.cloth.random;
     const auto requestSound = [&actor, &resources](Audio::SoundId id)
@@ -67,7 +68,7 @@ void PlayerHitSound(const Kernel::ActorState& actor, const Scenes::WorldEntryRes
     }
     requestSound(Audio::SoundId{0x69 + random.Next() % 3});
 }
-void HitSound(const Kernel::ActorState& actor, const Scenes::WorldEntryResources& resources)
+void HitSound(const Kernel::ActorState& actor, const Kernel::WorldEntryResources& resources)
 {
     // 0x4f5496 looks at C3: unordered also goes into the sound.
     if (actor.animation.frame < 0.0f || actor.animation.frame > 0.0f)
@@ -98,7 +99,7 @@ void HitSound(const Kernel::ActorState& actor, const Scenes::WorldEntryResources
 }
 // 0x4f55bb..0x4f5649: five attempts, even with the pool full, and the sound after all of them.
 Core::Expected<void, std::string> CreateShockDust(const Kernel::ActorState& actor,
-                                                  const Scenes::WorldEntryResources& resources)
+                                                  const Kernel::WorldEntryResources& resources)
 {
     constexpr int Attempts = 5;
     constexpr int GateSpan = 2;
@@ -117,7 +118,7 @@ Core::Expected<void, std::string> CreateShockDust(const Kernel::ActorState& acto
         const float z = static_cast<float>(
             (static_cast<double>(actor.position.z) + static_cast<double>(random.Next() % VerticalSpan)) + Rise);
         const auto created = resources.world.Particles().CreateChecked(
-            World::DustParticle, {x, actor.position.y, z}, actor.angles, actor.light, 0, 1.0f, 0.0f, random);
+            Particles::DustParticle, {x, actor.position.y, z}, actor.angles, actor.light, 0, 1.0f, 0.0f, random);
         if (!created.HasValue())
             return Core::Unexpected(
                 std::format("0x4f5635: falla el alta de 0x5f3/0 con error {}", static_cast<unsigned>(created.Error())));
@@ -132,7 +133,7 @@ std::uint8_t FenrirHitActionOf(const Kernel::ActorState& actor)
 }
 
 Core::Expected<void, std::string> SetActorShock(Kernel::ActorState& actor, std::uint16_t damage,
-                                                const Scenes::WorldEntryResources& resources)
+                                                const Kernel::WorldEntryResources& resources)
 {
     if (IgnoresShock(actor, damage))
         return {};

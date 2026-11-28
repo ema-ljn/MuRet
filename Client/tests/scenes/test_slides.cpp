@@ -6,6 +6,7 @@
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/SlideBanner.h"
+#include "Chat/ChatRuntime.h"
 
 #include <gtest/gtest.h>
 
@@ -13,8 +14,8 @@
 #include <memory>
 #include <optional>
 
-// El cartel de Slide.bmd del lado del juego (CL8 hito 3): 0x46b010 en el primer paso, 0x46b0e0 con el registro propio y
-// el WM_TIMER 0x3eb entre dos vueltas de WinMain, con sus rand(). Los textos son inventados.
+// The Slide.bmd banner on the game side (CL8 milestone 3): 0x46b010 in the first step, 0x46b0e0 with the own record and
+// the WM_TIMER 0x3eb between two WinMain loops, with their rand(). The texts are made up.
 namespace
 {
 using Client::Crt::CrtRandom;
@@ -32,7 +33,7 @@ protected:
         table.periodSeconds = 60;
         table.speed = 2.5f;
         table.groups[0] = {.maxLevel = 15, .count = 1, .texts = {"un consejo inventado"}};
-        Client::UI::LoadTheSlides(m_world->Runtime().hud.slides, table);
+        Client::Ui::LoadTheSlides(m_world->Runtime().hud.slides, table);
         m_world->OwnCharacter().level = 3;
     }
 
@@ -43,7 +44,7 @@ protected:
         return expected.State();
     }
 
-    [[nodiscard]] Client::UI::SlideBanner& Banner()
+    [[nodiscard]] Client::Ui::SlideBanner& Banner()
     {
         return m_world->Runtime().hud.slides;
     }
@@ -52,10 +53,10 @@ protected:
     CrtRandom m_random;
 };
 
-// 0x46b010: las colas, el timer de 60 s y 0x46b0e0: el cierre del registro propio y el rand() del sorteo.
+// 0x46b010: the queues, the 60 s timer and 0x46b0e0: the own record's close and the pick's rand().
 TEST_F(SlidesTest, TheFirstGameStepArmsTheTimerAndQueuesOne)
 {
-    Client::Scenes::StartTheSlides(*m_world, m_random, 5000);
+    Client::Hud::StartTheSlides(*m_world, m_random, 5000);
 
     EXPECT_EQ(Banner().timerDue, std::optional<std::uint32_t>(65000));
     EXPECT_EQ(m_random.State(), After(OwnRecordCloseRandoms + 1));
@@ -67,60 +68,59 @@ TEST_F(SlidesTest, TheFirstGameStepArmsTheTimerAndQueuesOne)
     EXPECT_EQ(entry.speed, 2.5f);
 }
 
-// Sin el nivel en ningún tramo, el registro se abre y se cierra igual, sin el rand() del sorteo.
+// With the level in no range, the record opens and closes anyway, without the pick's rand().
 TEST_F(SlidesTest, ALevelOutOfTheGroupsDrawsNoPick)
 {
     m_world->OwnCharacter().level = 99;
 
-    Client::Scenes::StartTheSlides(*m_world, m_random, 0);
+    Client::Hud::StartTheSlides(*m_world, m_random, 0);
 
     EXPECT_EQ(m_random.State(), After(OwnRecordCloseRandoms));
     EXPECT_TRUE(Banner().normal.entries.empty());
 }
 
-// El WM_TIMER 0x3eb: antes de vencer, nada; después, el foco, 0x46b0e0 y el foco otra vez, una vez, y el período vuelve
-// a contar desde ahí.
+// The WM_TIMER 0x3eb: before it is due, nothing; after, the focus, 0x46b0e0 and the focus again, once, and the period
+// counts again from there.
 TEST_F(SlidesTest, TheTimerRunsOnceWhenDue)
 {
-    Client::Scenes::StartTheSlides(*m_world, m_random, 0);
+    Client::Hud::StartTheSlides(*m_world, m_random, 0);
     Banner().normal.entries.clear();
     const std::uint32_t afterStart = m_random.State();
 
-    Client::Scenes::RunTheSlideTimer(*m_world, m_random, 59999, true);
+    Client::Hud::RunTheSlideTimer(*m_world, m_random, 59999, true);
     EXPECT_EQ(m_random.State(), afterStart);
 
-    Client::Scenes::RunTheSlideTimer(*m_world, m_random, 61000, true);
+    Client::Hud::RunTheSlideTimer(*m_world, m_random, 61000, true);
     EXPECT_EQ(m_random.State(), After(2 * (OwnRecordCloseRandoms + 1) + 2));
     EXPECT_EQ(Banner().timerDue, std::optional<std::uint32_t>(121000));
     EXPECT_EQ(Banner().normal.entries.size(), 1U);
 
-    Client::Scenes::RunTheSlideTimer(*m_world, m_random, 61001, true);
+    Client::Hud::RunTheSlideTimer(*m_world, m_random, 61001, true);
     EXPECT_EQ(m_random.State(), After(2 * (OwnRecordCloseRandoms + 1) + 2));
 }
 
-// Fuera del juego, o con la cola normal todavía prendida, el timer saca solo los dos del foco.
+// Outside the game, or with the normal queue still on, the timer draws only the focus's two.
 TEST_F(SlidesTest, OutsideTheGameOnlyTheFocusIsRead)
 {
-    Client::Scenes::StartTheSlides(*m_world, m_random, 0);
+    Client::Hud::StartTheSlides(*m_world, m_random, 0);
     const std::uint32_t start = OwnRecordCloseRandoms + 1;
 
-    Client::Scenes::RunTheSlideTimer(*m_world, m_random, 60000, false);
+    Client::Hud::RunTheSlideTimer(*m_world, m_random, 60000, false);
     EXPECT_EQ(m_random.State(), After(start + 2));
 
     Banner().normal.alpha = 30;
-    Client::Scenes::RunTheSlideTimer(*m_world, m_random, 120000, true);
+    Client::Hud::RunTheSlideTimer(*m_world, m_random, 120000, true);
     EXPECT_EQ(m_random.State(), After(start + 4));
 
     Banner().normal.alpha = 0;
     m_world->Runtime().chat.slidesOn = false;
-    Client::Scenes::RunTheSlideTimer(*m_world, m_random, 180000, true);
+    Client::Hud::RunTheSlideTimer(*m_world, m_random, 180000, true);
     EXPECT_EQ(m_random.State(), After(start + 6));
 }
 
-// Sin el primer paso del juego no hay timer.
 TEST_F(SlidesTest, WithoutTheFirstGameStepThereIsNoTimer)
 {
-    Client::Scenes::RunTheSlideTimer(*m_world, m_random, 600000, true);
+    Client::Hud::RunTheSlideTimer(*m_world, m_random, 600000, true);
 
     EXPECT_EQ(m_random.State(), After(0));
 }

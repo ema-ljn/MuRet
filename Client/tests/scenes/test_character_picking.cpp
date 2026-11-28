@@ -7,7 +7,7 @@
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
 #include "Actors/ActorPickingBox.h"
-#include "Scenes/GameDrawTail.h"
+#include "Kernel/DrawTailState.h"
 #include "Hud/GameUi.h"
 #include "Party/PartyActors.h"
 #include "Social/SocialState.h"
@@ -16,6 +16,7 @@
 #include "Ui/Widget.h"
 #include "Terrain/TerrainPickingSegment.h"
 #include "Terrain/WorldTerrain.h"
+#include "Ui/GameUiState.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -48,7 +49,7 @@ constexpr std::uint8_t Monsters = 0x22;
 constexpr std::uint8_t Npcs = 4;
 constexpr std::int32_t NoPick = -1;
 
-// A horizontal segment along X, at Y 1,000 and at height 60: it touches the box of whoever is at Y 1,000 (from −60 to
+// A horizontal segment along X, at Y 1000 and at height 60: it touches the box of whoever is at Y 1000 (from −60 to
 // 40 around the position, Q-C100).
 const TerrainPickingSegment Ray{.origin = {0.0f, 1000.0f, 60.0f}, .end = {20000.0f, 1000.0f, 60.0f}};
 
@@ -152,7 +153,6 @@ TEST(CharacterPickingTest, TheNearestBoxOnTheSegmentIsPicked)
     Place(world, 5, 1100.0f, Players);
     world.Actors()[5].byte42c = 0;
     Place(world, 6, 1200.0f, Monsters & 2);
-    // Off the segment: at Y 2,000.
     Place(world, 7, 600.0f, Players);
     world.Actors()[7].position.y = 2000.0f;
     Client::Actors::PublishPickingBox(
@@ -288,17 +288,17 @@ struct Frame
     }
     Client::Core::Expected<void, std::string> Pick(bool alt = false)
     {
-        return Client::Scenes::PickInTheFrame({.world = *world,
-                                               .random = random,
-                                               .ownRecordDepth = world->Runtime().ownRecordDepth,
-                                               .targets = world->Runtime().selectedTargets,
-                                               .altDown = alt,
-                                               .ray = Ray,
-                                               .mouse = mouse});
+        return Client::Hud::PickInTheFrame({.world = *world,
+                                            .random = random,
+                                            .ownRecordDepth = world->Runtime().ownRecordDepth,
+                                            .targets = world->Runtime().selectedTargets,
+                                            .altDown = alt,
+                                            .ray = Ray,
+                                            .mouse = mouse});
     }
     std::unique_ptr<WorldState> world = std::make_unique<WorldState>();
     CrtRandom random;
-    Client::UI::Point mouse{};
+    Client::Ui::Point mouse{};
 };
 
 CrtRandom Advanced(CrtRandom random, int count)
@@ -319,7 +319,7 @@ void Name(std::span<std::byte> name, std::string_view text)
 // The party at 0x77f3cd0 with these names, each with +0x1c at `index`.
 void Party(WorldState& world, std::initializer_list<std::string_view> names, std::int32_t index)
 {
-    Client::Scenes::PartyState& party = world.Runtime().social.party;
+    Client::Social::PartyState& party = world.Runtime().social.party;
     std::size_t at = 0;
     for (const std::string_view name : names)
     {
@@ -387,21 +387,21 @@ TEST(CharacterPickingTest, IsInThePartyComparesTheNameAsAPrefix)
         world.Runtime().map = map;
         Client::Kernel::ActorState& actor = world.Actors()[3];
         Name(actor.name, "Brezal");
-        EXPECT_FALSE(Client::Scenes::IsInTheParty(world, actor));
+        EXPECT_FALSE(Client::Party::IsInTheParty(world, actor));
         Party(world, {"Tejon", "Brez"}, -2);
-        EXPECT_FALSE(Client::Scenes::IsInTheParty(world, actor));
+        EXPECT_FALSE(Client::Party::IsInTheParty(world, actor));
         Party(world, {"Tejon", "Brezales"}, -2);
-        EXPECT_TRUE(Client::Scenes::IsInTheParty(world, actor));
+        EXPECT_TRUE(Client::Party::IsInTheParty(world, actor));
         EXPECT_EQ(Indices(world), (std::array<std::int32_t, 4>{-2, -2, 0, 0}));
         Party(world, {"Tejon", "Brezal"}, -2);
-        EXPECT_TRUE(Client::Scenes::IsInTheParty(world, actor));
+        EXPECT_TRUE(Client::Party::IsInTheParty(world, actor));
         // The third, empty slot does not count with the count at 2.
         Name(actor.name, "");
-        EXPECT_FALSE(Client::Scenes::IsInTheParty(world, actor));
+        EXPECT_FALSE(Client::Party::IsInTheParty(world, actor));
         world.Runtime().hud.partyCount = 3;
-        EXPECT_TRUE(Client::Scenes::IsInTheParty(world, actor));
+        EXPECT_TRUE(Client::Party::IsInTheParty(world, actor));
         world.Runtime().hud.partyCount = -1;
-        EXPECT_FALSE(Client::Scenes::IsInTheParty(world, actor));
+        EXPECT_FALSE(Client::Party::IsInTheParty(world, actor));
     }
 }
 
@@ -440,22 +440,22 @@ TEST(CharacterPickingTest, AltOverAFloorItemAlsoLooksForTheParty)
         Name(world.Actors()[3].name, "Brezal");
         world.Actors()[3].type = 0x20a;
         Party(world, {"Brezal", "Tejon"}, -2);
-        auto items = std::make_unique<std::array<Client::Scenes::FloorItemState, 1000>>();
+        auto items = std::make_unique<std::array<Client::Kernel::FloorItemState, 1000>>();
         if (withItem)
         {
-            Client::Scenes::FloorItemState& item = (*items)[6];
+            Client::Kernel::FloorItemState& item = (*items)[6];
             item.alive = true;
             item.seen = true;
             item.pickBox = Client::Models::Box{.min = {1500.0f, 970.0f, 30.0f}, .max = {1560.0f, 1030.0f, 90.0f}};
         }
-        ASSERT_TRUE(Client::Scenes::PickInTheFrame({.world = world,
-                                                    .random = tested.random,
-                                                    .ownRecordDepth = world.Runtime().ownRecordDepth,
-                                                    .targets = world.Runtime().selectedTargets,
-                                                    .altDown = true,
-                                                    .ray = Ray,
-                                                    .mouse = tested.mouse,
-                                                    .floorItems = *items})
+        ASSERT_TRUE(Client::Hud::PickInTheFrame({.world = world,
+                                                 .random = tested.random,
+                                                 .ownRecordDepth = world.Runtime().ownRecordDepth,
+                                                 .targets = world.Runtime().selectedTargets,
+                                                 .altDown = true,
+                                                 .ray = Ray,
+                                                 .mouse = tested.mouse,
+                                                 .floorItems = *items})
                         .HasValue());
         if (withItem)
         {
@@ -522,7 +522,7 @@ TEST(CharacterPickingTest, TheListOnTheRightPicksAMember)
     }
 }
 
-// 0x59efb9..0x59f509: the Dark Wizard opens the own record for its skill (the 3,848 rand() of the close) and picks the
+// 0x59efb9..0x59f509: the Dark Wizard opens the own record for its skill (the 3848 rand() of the close) and picks the
 // player of mask 1 at 0x6c8e30. With nobody picked before, 0x59ef07 already left 0x6c8e38 at −1.
 TEST(CharacterPickingTest, TheWizardPicksAPlayerAndDrawsTheOwnRecord)
 {
@@ -586,7 +586,7 @@ TEST(CharacterPickingTest, TheChosenMonsterStaysWithoutButtons)
     ASSERT_TRUE(tested.Pick().HasValue());
     EXPECT_EQ(targets[2], 5);
     EXPECT_EQ(targets[4], 5);
-    world.Runtime().movement.leftHeld = true;
+    world.Runtime().mouse.leftHeld = true;
     ASSERT_TRUE(tested.Pick().HasValue());
     EXPECT_EQ(targets[2], 3);
     EXPECT_EQ(targets[4], 5);

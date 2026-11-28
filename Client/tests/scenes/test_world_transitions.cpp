@@ -19,25 +19,25 @@
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Kernel/ActorState.h"
-#include "Scenes/GameDrawTail.h"
+#include "Kernel/DrawTailState.h"
 #include "Session/IWorldTransitionPublisher.h"
 #include "FrontEnd/LoginModels.h"
 #include "Hud/MapBanner.h"
 #include "Actors/PlayerActionSpeeds.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "FrontEnd/SelectionInventory.h"
 #include "FrontEnd/SelectionState.h"
 #include "Session/SessionEventApplier.h"
 #include "Session/ModuleStates.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Session/WorldTransitionSupport.h"
 #include "support/LetterMeasure.h"
 #include "support/SceneDataFiles.h"
-#include "Chat/ChatLog.h"
+#include "Ui/ChatLog.h"
 #include "Ui/MessageArea.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
-#include "Chat/ChatInput.h"
+#include "Ui/ChatInput.h"
 #include "Ui/OldWindowBase.h"
 #include "Ui/OldWindows.h"
 #include "Camera/GameCamera.h"
@@ -56,6 +56,10 @@
 #include "support/RecordingSink.h"
 #include "support/SessionHarness.h"
 #include "support/TestGameServer.h"
+#include "Chat/ChatRuntime.h"
+#include "Npc/NpcWindowState.h"
+#include "Ui/PanelRegistry.h"
+#include "Movement/GameMovementState.h"
 
 #include <glm/ext/vector_float3.hpp>
 #include <gtest/gtest.h>
@@ -95,7 +99,7 @@ struct Transition
     {
         return world.Hero();
     }
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = world,
                 .selection = selection,
@@ -112,17 +116,17 @@ struct Transition
                 .states = &states};
     }
     static constexpr std::uint16_t PlayerKey = 33;
-    // El renglón de bienvenida del F3 03 (0x4c4b60) de los tests que entran por la sesión.
+    // The welcome line of the F3 03 (0x4c4b60) for the tests that enter through the session.
     Client::Tests::LetterMeasure letters;
     Client::Tables::TextTable texts = Client::Tests::MakeTextTable({});
     std::filesystem::path dataRoot;
     Client::Kernel::WorldState world;
     Client::Session::ModuleStates states;
-    Client::Scenes::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth;
-    Client::Scenes::SingleModelLibrary models;
+    Client::FrontEnd::SingleModelLibrary models;
     Client::Tables::ItemTable items = Client::Tests::ItemsMarking({});
     Client::Tables::ItemSetTables itemSets =
         Client::Tests::ItemSetTablesFrom(std::vector<std::byte>(Client::Tables::ItemSetTypeTableSize),
@@ -202,12 +206,12 @@ TEST(WorldTransitionsTest, SameMapGateClearsOthersAndItemsButPreservesTheHeroAnd
     EXPECT_EQ(tested.Hero().alpha, 0.0f);
     EXPECT_EQ(tested.world.Runtime().warpCounter, 30);
     EXPECT_EQ(tested.camera.level, 9);
-    EXPECT_EQ(tested.world.Runtime().movement.mouseUpdateTimeMax, 6);
+    EXPECT_EQ(tested.world.Runtime().mouse.updateTimeMax, 6);
     EXPECT_EQ(tested.world.Runtime().storm, 0);
     EXPECT_EQ(tested.world.Runtime().selectedTargets[0], -1);
 }
-// 0x4c830c..0x4c831c: el 1C con gate (pkt[3]) dispara 0x65dc30 después de 0x4f2250, con el mapa de 0x6c9dd0; sin gate
-// (el teleport de la magia), no.
+// 0x4c830c..0x4c831c: the 1C with a gate (pkt[3]) triggers 0x65dc30 after 0x4f2250, with the map of 0x6c9dd0;
+// without a gate (the magic teleport), it does not.
 TEST(WorldTransitionsTest, AGateTeleportShowsTheMapBannerAndAMagicOneDoesNot)
 {
     auto gate = std::make_unique<Transition>();
@@ -215,8 +219,8 @@ TEST(WorldTransitionsTest, AGateTeleportShowsTheMapBannerAndAMagicOneDoesNot)
     const auto gated = Client::Scenes::ApplyTeleport(Client::Protocol::Movement::Teleport{23, 0, 30, 31, 0},
                                                      Transition::PlayerKey, gate->Resources(), publisher);
     ASSERT_TRUE(gated.HasValue()) << gated.Error();
-    const Client::Scenes::MapBanner& shown = gate->world.Runtime().hud.mapBanner;
-    EXPECT_EQ(shown.state, Client::Scenes::MapBannerState::FadingIn);
+    const Client::Hud::MapBanner& shown = gate->world.Runtime().hud.mapBanner;
+    EXPECT_EQ(shown.state, Client::Hud::MapBannerState::FadingIn);
     EXPECT_EQ(shown.shownMap, 0);
     ASSERT_TRUE(shown.pendingImage.has_value());
     EXPECT_EQ(*shown.pendingImage, "Interface\\lorencia.tga");
@@ -225,12 +229,12 @@ TEST(WorldTransitionsTest, AGateTeleportShowsTheMapBannerAndAMagicOneDoesNot)
     const auto moved = Client::Scenes::ApplyTeleport(Client::Protocol::Movement::Teleport{0, 0, 30, 31, 0},
                                                      Transition::PlayerKey, magic->Resources(), publisher);
     ASSERT_TRUE(moved.HasValue()) << moved.Error();
-    const Client::Scenes::MapBanner& quiet = magic->world.Runtime().hud.mapBanner;
-    EXPECT_EQ(quiet.state, Client::Scenes::MapBannerState::Off);
+    const Client::Hud::MapBanner& quiet = magic->world.Runtime().hud.mapBanner;
+    EXPECT_EQ(quiet.state, Client::Hud::MapBannerState::Off);
     EXPECT_FALSE(quiet.pendingImage.has_value());
 }
 
-// 0x4c5048..0x4c504e: el F3 04 dispara 0x65dc30 antes de cerrar las ventanas (0x657a90).
+// 0x4c5048..0x4c504e: the F3 04 triggers 0x65dc30 before closing the windows (0x657a90).
 TEST(WorldTransitionsTest, RegenShowsTheMapBanner)
 {
     auto tested = std::make_unique<Transition>();
@@ -238,8 +242,8 @@ TEST(WorldTransitionsTest, RegenShowsTheMapBanner)
         Client::Scenes::ApplyRegen(Client::Protocol::Movement::Regen{30, 31, 0, 0, 70, 80, 90, 100, 110},
                                    Transition::PlayerKey, tested->Resources());
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    const Client::Scenes::MapBanner& banner = tested->world.Runtime().hud.mapBanner;
-    EXPECT_EQ(banner.state, Client::Scenes::MapBannerState::FadingIn);
+    const Client::Hud::MapBanner& banner = tested->world.Runtime().hud.mapBanner;
+    EXPECT_EQ(banner.state, Client::Hud::MapBannerState::FadingIn);
     EXPECT_EQ(banner.shownMap, 0);
     ASSERT_TRUE(banner.pendingImage.has_value());
     EXPECT_EQ(*banner.pendingImage, "Interface\\lorencia.tga");
@@ -273,7 +277,7 @@ TEST(WorldTransitionsTest, TeleportReturnsTheCursorToItsInventoryFootprintBefore
     EXPECT_EQ(tested->Hero().cellX, 30);
     EXPECT_EQ(tested->Hero().cellY, 31);
     EXPECT_EQ(tested->Hero().byte80, 3);
-    EXPECT_EQ(publisher.confirmations, 0); // El gate0 es Teleport, no el cambio de mapa con F3 12.
+    EXPECT_EQ(publisher.confirmations, 0); // Gate 0 is a Teleport, not the map change with F3 12.
 }
 
 TEST(WorldTransitionsTest, CursorDressFailureRetainsTheReturnedItemAndStopsBeforeHeroCellWrites)
@@ -281,7 +285,7 @@ TEST(WorldTransitionsTest, CursorDressFailureRetainsTheReturnedItemAndStopsBefor
     auto tested = std::make_unique<Transition>();
     Publisher publisher;
     tested->items = Client::Tests::ItemTableOf({{0x1c00, 1, 1, 0}});
-    tested->models = Client::Scenes::SingleModelLibrary{}; // Falta Player.bmd justo en el 512a30 del retorno.
+    tested->models = Client::FrontEnd::SingleModelLibrary{}; // Player.bmd is missing right at the return's 0x512a30.
     auto& runtime = tested->world.Runtime();
     runtime.cursorItemCount = 1;
     runtime.cursorGrid = Client::Kernel::CursorGrid::Inventory;
@@ -368,7 +372,7 @@ TEST(WorldTransitionsTest, TransitionArrivalRetainsTheDurableOwnerAndNativeKey)
     Client::Scenes::CreateTransitionArrival(actor, tested.Resources());
     const auto& effect = tested.world.Map().effects.Effects()[0];
     ASSERT_TRUE(effect.alive);
-    EXPECT_EQ(effect.type, Client::World::ArrivalEffect);
+    EXPECT_EQ(effect.type, Client::Effects::ArrivalEffect);
     EXPECT_TRUE(effect.hasOwner);
     EXPECT_EQ(effect.ownerContext, &actor);
     EXPECT_EQ(effect.disturbanceState, 0xffffu);
@@ -408,9 +412,9 @@ TEST(WorldTransitionsTest, MagicTeleportRetainsTheCounterAndOtherActorsWithoutAc
 class WorldTransitionsMapsTest : public Client::Tests::GoldenDataTest
 {
 };
-// 0x4c7c17..0x4c7c4e: el 1C que cambia de mapa, después de la z con las alturas nuevas, escribe el renglón del sistema
-// "%s%s" (0x6c8410) con el nombre del mapa nuevo (0x5f0b40) y el texto 484, con el nombre vacío (0x5767988, de la
-// .bss). Sin cambio de mapa, no.
+// 0x4c7c17..0x4c7c4e: the 1C that changes map, after the z with the new heights, writes the system line "%s%s"
+// (0x6c8410) with the new map's name (0x5f0b40) and text 484, with the empty name (0x5767988, from the .bss).
+// Without a map change, it does not.
 TEST_F(WorldTransitionsMapsTest, ATeleportToAnotherMapWelcomesToIt)
 {
     Transition tested;
@@ -430,7 +434,7 @@ TEST_F(WorldTransitionsMapsTest, ATeleportToAnotherMapWelcomesToIt)
     ASSERT_EQ(log.size(), 1u);
     EXPECT_EQ(log.back().name, "");
     EXPECT_EQ(log.back().text, "<mapa 3> <bienvenida>");
-    EXPECT_EQ(log.back().type, Client::UI::SystemMessage);
+    EXPECT_EQ(log.back().type, Client::Ui::SystemMessage);
 }
 
 TEST_F(WorldTransitionsMapsTest, ReentersLorenciaAndNoriaWithTheSameDurableState)
@@ -478,13 +482,13 @@ TEST_F(WorldTransitionsMapsTest, AGameServerBatchAppliesTheLoadedMapBeforeTheFol
     Client::Network::PacketSerials serials;
     online.socket.reads = {EntryPacket(serials)};
     static_cast<void>(online.session.Poll());
-    ASSERT_EQ(online.session.State(), Client::App::SessionState::InWorld);
+    ASSERT_EQ(online.session.State(), Client::Session::SessionState::InWorld);
     online.socket.sent.clear();
     online.socket.reads = {
         Client::Tests::FromTheGameServer(Client::Tests::Bytes({0xc1, 8, 0x1c, 23, 3, 30, 31, 2}), serials),
         Client::Tests::Bytes({0xc1, 8, 0xd3, 0, 5, 40, 41, 0xf0})};
     static_cast<void>(online.session.Poll());
-    ASSERT_EQ(online.session.State(), Client::App::SessionState::InWorld);
+    ASSERT_EQ(online.session.State(), Client::Session::SessionState::InWorld);
     EXPECT_EQ(tested.world.Runtime().map, 3);
     const auto& hero = tested.Hero();
     EXPECT_EQ(hero.position.x, 3050.0f);
@@ -499,7 +503,7 @@ TEST_F(WorldTransitionsMapsTest, AGameServerBatchAppliesTheLoadedMapBeforeTheFol
     online.socket.reads = {
         Client::Tests::FromTheGameServer(Client::Tests::Bytes({0xc1, 8, 0x1c, 25, 0, 133, 127, 4}), serials)};
     static_cast<void>(online.session.Poll());
-    ASSERT_EQ(online.session.State(), Client::App::SessionState::InWorld);
+    ASSERT_EQ(online.session.State(), Client::Session::SessionState::InWorld);
     EXPECT_EQ(tested.world.Runtime().map, 0);
     EXPECT_EQ(tested.Hero().cellX, 133);
     EXPECT_EQ(tested.Hero().position.x, 13350.0f);
@@ -517,19 +521,19 @@ TEST_F(WorldTransitionsMapsTest, AGameServerCanReturnToSelectionAndEnterAgain)
     Client::Network::PacketSerials serials;
     online.socket.reads = {EntryPacket(serials)};
     static_cast<void>(online.session.Poll());
-    ASSERT_EQ(online.session.State(), Client::App::SessionState::InWorld);
+    ASSERT_EQ(online.session.State(), Client::Session::SessionState::InWorld);
     const auto firstSlot = tested.world.Runtime().hero;
     tested.world.DrawTail().damage[0].alive = true;
     online.socket.reads = {Client::Tests::FromTheGameServer(Client::Tests::Bytes({0xc1, 5, 0xf1, 2, 1}), serials)};
     static_cast<void>(online.session.Poll());
-    ASSERT_EQ(online.session.State(), Client::App::SessionState::WaitingCharacterList);
+    ASSERT_EQ(online.session.State(), Client::Session::SessionState::WaitingCharacterList);
     EXPECT_EQ(tested.world.Runtime().hero, firstSlot);
     EXPECT_EQ(tested.world.Runtime().map, -1);
-    EXPECT_EQ(tested.world.Runtime().orderedScene, Client::Scenes::SceneId::CharacterSelect);
+    EXPECT_EQ(tested.world.Runtime().orderedScene, Client::Kernel::SceneId::CharacterSelect);
     EXPECT_FALSE(tested.world.DrawTail().damage[0].alive);
     online.socket.reads = {EntryPacket(serials)};
     static_cast<void>(online.session.Poll());
-    ASSERT_EQ(online.session.State(), Client::App::SessionState::InWorld);
+    ASSERT_EQ(online.session.State(), Client::Session::SessionState::InWorld);
     EXPECT_EQ(tested.world.Runtime().map, 0);
     EXPECT_TRUE(tested.Hero().alive);
 }
@@ -563,7 +567,7 @@ TEST_F(WorldTransitionsMapsTest, RegenChangesMapsWithoutAcknowledgingOrResetting
     Client::Network::PacketSerials serials;
     online.socket.reads = {EntryPacket(serials)};
     static_cast<void>(online.session.Poll());
-    ASSERT_EQ(online.session.State(), Client::App::SessionState::InWorld);
+    ASSERT_EQ(online.session.State(), Client::Session::SessionState::InWorld);
     tested.world.Runtime().warpCounter = 42;
     online.socket.sent.clear();
     const auto slot = tested.world.Runtime().hero;
@@ -589,7 +593,7 @@ TEST_F(WorldTransitionsMapsTest, RegenChangesMapsWithoutAcknowledgingOrResetting
         regen[12] = std::byte{90};
         online.socket.reads = {Client::Tests::FromTheGameServer(regen, serials)};
         static_cast<void>(online.session.Poll());
-        ASSERT_EQ(online.session.State(), Client::App::SessionState::InWorld);
+        ASSERT_EQ(online.session.State(), Client::Session::SessionState::InWorld);
         EXPECT_EQ(tested.world.Runtime().hero, slot);
         EXPECT_EQ(tested.world.Runtime().warpCounter, 42);
         EXPECT_EQ(tested.world.Runtime().map, map);
@@ -603,7 +607,7 @@ TEST(WorldTransitionsTest, UnportedOpenWindowsKeepTheConfirmedWaitPrefixAndStopB
 {
     Transition tested;
     Publisher publisher;
-    // El NPC del evento (0x1000), que cierra la CL9.5.
+    // The event NPC (0x1000), which CL9.5 closes.
     tested.world.Runtime().panels.eventNpc = 1;
     tested.world.Runtime().warpCounter = 9999999;
     tested.Hero().alpha = 1.0f;
@@ -615,7 +619,7 @@ TEST(WorldTransitionsTest, UnportedOpenWindowsKeepTheConfirmedWaitPrefixAndStopB
     EXPECT_EQ(tested.world.Runtime().warpCounter, 30);
     EXPECT_EQ(tested.Hero().alpha, 1.0f);
     EXPECT_FALSE(tested.world.Map().effects.Effects()[0].alive);
-    // Los 20 del prefijo y la consulta del comercio (0x20, 0x657fc1), que 0x657ab0 hace antes que la del 0x1000.
+    // The prefix's 20 and the trade query (0x20, 0x657fc1), which 0x657ab0 makes before the one for 0x1000.
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 20 + 1).State());
 }
 TEST_F(WorldTransitionsMapsTest, LeavingChaosCastleResetsTheCommandsAndContinuesToArrival)
@@ -678,7 +682,7 @@ TEST(WorldTransitionsTest, TransitionClosersKeepSeniorBusyAsALocalWarningWithout
     resources.textMeasure = &letters;
     resources.texts = &texts;
     Client::Crt::CrtRandom setupRandom(1);
-    Client::Scenes::ClearSelectionInventory(tested->world, setupRandom);
+    Client::FrontEnd::ClearSelectionInventory(tested->world, setupRandom);
     auto& runtime = tested->world.Runtime();
     runtime.panels.delegated.castleSiegeList = 1;
     runtime.npcWindows.chaosBox[0].id = 1;
@@ -690,7 +694,7 @@ TEST(WorldTransitionsTest, TransitionClosersKeepSeniorBusyAsALocalWarningWithout
     EXPECT_EQ(runtime.panels.delegated.castleSiegeList, 1);
     ASSERT_FALSE(runtime.chat.log.entries.empty());
     EXPECT_EQ(runtime.chat.log.entries.back().text, "la caja sigue ocupada");
-    EXPECT_EQ(runtime.chat.log.entries.back().type, Client::UI::ErrorMessage); // 0x65cb89: push 2.
+    EXPECT_EQ(runtime.chat.log.entries.back().type, Client::Ui::ErrorMessage); // 0x65cb89: push 2.
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(1, 2).State());
 }
 
@@ -721,9 +725,9 @@ TEST(WorldTransitionsTest, TransitionClosersPreserveTheNpcTransportsFailureBefor
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(1, 1).State());
 }
 
-// 0x4c7af1..0x4c7b2f: al entrar a Chaos Castle o al salir, el sonido, las ventanas viejas escondidas sin anotarlas
-// (0x4906a0 con 1 y 0, Q-C572), sin foco y con el teclado en el juego, y la de amigos suelta (0x4914e0); después corta
-// en el objeto de los comandos. La caja se abre a mano: en la CL8 no la abre nadie.
+// 0x4c7af1..0x4c7b2f: entering or leaving Chaos Castle, the sound, the old windows hidden without noting them
+// (0x4906a0 with 1 and 0, Q-C572), no focus and the keyboard in the game, and the friends window released
+// (0x4914e0); then it stops at the commands object. The box is opened by hand: in CL8 nobody opens it.
 TEST_F(WorldTransitionsMapsTest, TheChaosCastlePrefixHidesTheOldWindowsWithoutNotingThem)
 {
     struct Pass
@@ -745,16 +749,16 @@ TEST_F(WorldTransitionsMapsTest, TheChaosCastlePrefixHidesTheOldWindowsWithoutNo
         runtime.map = pass.from;
         runtime.warpCounter = 9999999;
         const Letters letters;
-        const auto box = Client::UI::CreateTheOldWindow(
+        const auto box = Client::Ui::CreateTheOldWindow(
             runtime.oldWindows,
-            Client::UI::OldWindowRequest{
-                .kind = Client::UI::QuestionCase, .x = -1, .y = -1, .data = "Seguro?", .aux = 0, .flags = 0},
-            Client::UI::OldWindowTexts{.notice = "Aviso", .question = "Pregunta", .yes = "Si", .no = "No"},
-            Client::UI::OldWindowMeasure{
+            Client::Ui::OldWindowRequest{
+                .kind = Client::Ui::QuestionCase, .x = -1, .y = -1, .data = "Seguro?", .aux = 0, .flags = 0},
+            Client::Ui::OldWindowTexts{.notice = "Aviso", .question = "Pregunta", .yes = "Si", .no = "No"},
+            Client::Ui::OldWindowMeasure{
                 .measure = letters, .dcFont = Client::Render::Text::FontKind::Normal, .screen = {640, 480}});
         ASSERT_TRUE(box.HasValue()) << box.Error();
         runtime.oldWindows.focus = box.Value();
-        runtime.chat.input.focus = Client::UI::ChatFocus::Message;
+        runtime.chatInput.focus = Client::Ui::ChatFocus::Message;
         const auto result =
             Client::Scenes::ApplyTeleport(Client::Protocol::Movement::Teleport{23, pass.to, 133, 127, 0},
                                           Transition::PlayerKey, tested.Resources(), publisher);
@@ -764,11 +768,10 @@ TEST_F(WorldTransitionsMapsTest, TheChaosCastlePrefixHidesTheOldWindowsWithoutNo
         const bool fromChaos = pass.from >= 18 && pass.from <= 23;
         const bool toChaos = pass.to >= 18 && pass.to <= 23;
         const bool crossesChaos = fromChaos || toChaos;
-        EXPECT_EQ(runtime.oldWindows.windows.at(box.Value()).base.state, crossesChaos ? Client::UI::HiddenWindow : 0);
+        EXPECT_EQ(runtime.oldWindows.windows.at(box.Value()).base.state, crossesChaos ? Client::Ui::HiddenWindow : 0);
         EXPECT_TRUE(runtime.oldWindows.hidden.empty());
         EXPECT_EQ(runtime.oldWindows.focus, crossesChaos ? 0 : box.Value());
-        EXPECT_EQ(runtime.chat.input.focus,
-                  crossesChaos ? Client::UI::ChatFocus::Game : Client::UI::ChatFocus::Message);
+        EXPECT_EQ(runtime.chatInput.focus, crossesChaos ? Client::Ui::ChatFocus::Game : Client::Ui::ChatFocus::Message);
         std::vector<std::string> expected;
         if (crossesChaos)
             expected.push_back("play-loop:158");

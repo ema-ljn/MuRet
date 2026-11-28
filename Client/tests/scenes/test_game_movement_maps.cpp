@@ -1,5 +1,6 @@
 #include "Network/Xor32Packet.h"
 #include "Movement/GameMovement.h"
+#include "Session/HeroMovementHooks.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -14,6 +15,7 @@
 #include "Protocol/Movement/Movement.h"
 #include "Models/LogicalAccess.h"
 #include "Models/Skeleton.h"
+#include "Kernel/MouseState.h"
 #include "Kernel/ActorState.h"
 #include "Actors/ActorsState.h"
 #include "Actors/CharacterStep.h"
@@ -23,7 +25,7 @@
 #include "Session/MapLoad.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Actors/PlayerActionSpeeds.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Particles/Particles.h"
@@ -53,19 +55,20 @@
 #include <utility>
 #include <vector>
 
-// H2 T16: matriz del consumidor MoveHero con terreno contractual explícito y Skill.bmd real.
-// Los nombres KernelOnly evitan confundir una llamada aislada con entrada/1C/regen/render nativos.
-// La grilla plana vale 75, está abierta salvo donde el test crea un corredor/borde; Player sólo
-// presta 205 acciones sin geometría. El picker presta una celda explícita: no valida rayos ni GL.
+// H2 T16: the MoveHero consumer matrix with explicit contract terrain and the real Skill.bmd. The KernelOnly names keep
+// an isolated call from being mistaken for native input/1C/regen/render. The flat grid is 75 and open except where the
+// test makes a corridor/border; Player only lends 205 actions without geometry. The picker lends an explicit cell: it
+// validates no rays or GL.
 namespace
 {
+const Client::Session::HeroMovementHooks MovementHooks{};
 const Client::Session::CharacterStepHooks StepHooks{};
 using Client::Core::Expected;
 using Client::Kernel::ActorState;
+using Client::Movement::HeroMovementContext;
+using Client::Movement::StepHeroMovement;
 using Client::Pathfinding::PathCell;
 using Client::Protocol::Movement::Cell;
-using Client::Scenes::HeroMovementContext;
-using Client::Scenes::StepHeroMovement;
 
 struct MapCase
 {
@@ -116,13 +119,13 @@ constexpr std::array<MapCase, 37> MovementMaps{{
 constexpr float FlatHeight = 75.0f;
 constexpr std::uint32_t Seed = 0x1616;
 constexpr int MaximumMovementSteps = 256;
-// Dos cierres de espera, tres lecturas de celda en el clic y el sufijo propio/Skill real.
+// Two wait closes, three cell reads in the click and the own/real Skill suffix.
 constexpr int CommonPrefixRandoms = 2 * Client::Models::SmallLogicalCloseRandoms +
                                     Client::Models::OwnRecordCloseRandoms +
                                     static_cast<int>(Client::Tables::SkillRecordSize);
 constexpr int ClickPrefixRandoms =
     CommonPrefixRandoms + Client::Models::OwnRecordCloseRandoms + 3 * Client::Models::SmallLogicalCloseRandoms + 2;
-// Walk ordinario saca1; el inicio de MovePath escribe X/Y con dos cierres más.
+// An ordinary Walk draws 1; the start of MovePath writes X/Y with two more closes.
 constexpr int FirstMovingPrefixRandoms = CommonPrefixRandoms + 1 + 2 * Client::Models::SmallLogicalCloseRandoms;
 constexpr float CellSize = 100.0f;
 constexpr float CellCentre = 50.0f;
@@ -171,7 +174,7 @@ protected:
     {
         Hero() = Client::Tests::UnarmedPlayer();
         Hero().alive = true;
-        // Estado construido, opaco y quieto: evita las guardas nativas de alfa/acción del clic.
+        // Built state, opaque and idle: avoids the click's native alpha/action guards.
         Hero().alpha = Hero().alphaTarget = 1.0f;
         Hero().animation.action = Hero().animation.previousAction = 1;
         Hero().byte88 = 1;
@@ -188,6 +191,7 @@ protected:
     {
         HeroMovementContext context{
             .world = m_world, .random = m_random, .playerSkeleton = &m_skeleton, .skills = &*m_skills};
+        context.hooks = &MovementHooks;
         context.terrain = &m_terrain.current;
         context.faunaModels = &m_faunaModels;
         context.input.leftPressed = click;
@@ -214,8 +218,8 @@ protected:
     Expected<void, std::string> Click(PathCell target)
     {
         m_target = target;
-        auto& movement = m_world.Runtime().movement;
-        movement.mouseUpdateTime = movement.mouseUpdateTimeMax;
+        Client::Kernel::MouseState& mouse = m_world.Runtime().mouse;
+        mouse.updateTime = mouse.updateTimeMax;
         return Step(true);
     }
 
@@ -377,7 +381,7 @@ TEST_P(GameMovementMapMatrix, AZeroStartAxisRetainsTheOldPathAndSendsNothing)
     EXPECT_EQ(Hero().path.cells[0].x, 9);
     EXPECT_FLOAT_EQ(Hero().position.x, CellCentre);
     EXPECT_EQ(m_world.Runtime().movement.targetX, 1U);
-    EXPECT_FALSE(m_world.Runtime().movement.pendingClick);
+    EXPECT_FALSE(m_world.Runtime().mouse.pendingClick);
 }
 
 TEST_P(GameMovementMapMatrix, SafeZoneResetsRunBeforeTheChaosCastleSpeedOverride)
@@ -405,9 +409,9 @@ TEST_P(GameMovementMapMatrix, TheLogicalSafeCellIsPublishedUnlessTheBodyStopsEar
     ASSERT_TRUE(moved.HasValue()) << moved.Error();
     ASSERT_EQ(Hero().cellX, 11);
     ASSERT_LT(Hero().position.x, 1100.0f);
-    // Con el pool: la burbuja de Atlans (0x506d0a, con el reloj en 0), la lluvia de Devil Square (0x506d7f) y los
-    // pasos de Kalima (0x5087fc) lo piden.
-    auto particles = std::make_unique<Client::World::Particles>();
+    // With the pool: the Atlans bubble (0x506d0a, with the clock at 0), the Devil Square rain (0x506d7f) and the Kalima
+    // steps (0x5087fc) ask for it.
+    auto particles = std::make_unique<Client::Particles::Particles>();
     const auto stepped = Client::Actors::StepCharacters({.world = m_world,
                                                          .random = m_random,
                                                          .playerSkeleton = &m_skeleton,
@@ -417,7 +421,7 @@ TEST_P(GameMovementMapMatrix, TheLogicalSafeCellIsPublishedUnlessTheBodyStopsEar
                                                          .faunaModels = &m_faunaModels,
                                                          .reportedCell = &m_reportedCell,
                                                          .hooks = &StepHooks});
-    // En el 30, 0x412140 arma el panel del asedio con el puesto del arranque (0xff) y el paso sigue.
+    // On 30, 0x412140 builds the siege panel with the startup status (0xff) and the step goes on.
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Hero().safeZone, 1);
 }
@@ -448,13 +452,13 @@ TEST_F(GameMovementMapEvidenceTest, EntryFrontiersStaySeparateFromTheSyntheticWa
         world.Runtime().map = boundary.map;
         Client::Crt::CrtRandom random(Seed);
         const auto loaded = Client::Scenes::LoadMap(
-            boundary.map, {m_dataRoot, world, terrain, Client::Scenes::SceneId::Game, 5, random});
+            boundary.map, {m_dataRoot, world, terrain, Client::Kernel::SceneId::Game, 5, random});
         ASSERT_FALSE(loaded.HasValue());
         EXPECT_NE(loaded.Error().find(boundary.message), std::string::npos) << loaded.Error();
     }
 }
 
-// 0x61a560 lleva el 32 al 9 y 0x447d70, con el mundo en curso, arma el objeto de Devil Square.
+// 0x61a560 takes 32 to 9 and 0x447d70, with the current world, arms the Devil Square object.
 TEST_F(GameMovementMapEvidenceTest, TheAliasOfDevilSquareArmsItsEventObject)
 {
     Client::Kernel::WorldState world;
@@ -462,12 +466,12 @@ TEST_F(GameMovementMapEvidenceTest, TheAliasOfDevilSquareArmsItsEventObject)
     world.Runtime().map = 32;
     Client::Crt::CrtRandom random(Seed);
     const auto loaded =
-        Client::Scenes::LoadMap(32, {m_dataRoot, world, terrain, Client::Scenes::SceneId::Game, 5, random});
+        Client::Scenes::LoadMap(32, {m_dataRoot, world, terrain, Client::Kernel::SceneId::Game, 5, random});
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     EXPECT_EQ(world.Runtime().map, 9);
     Client::Scenes::ArmEventMapObject(world.Runtime().map, world.Runtime());
     ASSERT_TRUE(world.Runtime().eventObject.has_value());
-    EXPECT_EQ(world.Runtime().eventObject->kind, Client::Scenes::EventMapKind::DevilSquare);
+    EXPECT_EQ(world.Runtime().eventObject->kind, Client::Events::EventMapKind::DevilSquare);
 }
 
 TEST_F(GameMovementMapEvidenceTest, TheTwoSceneMapsExposeTerrainHeightsWithoutClaimingHeroMovement)
@@ -484,7 +488,7 @@ TEST_F(GameMovementMapEvidenceTest, TheTwoSceneMapsExposeTerrainHeightsWithoutCl
             Client::Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, 10050.0f, 10050.0f);
         EXPECT_TRUE(std::isfinite(height));
         EXPECT_GE(height, 0.0);
-        // 54/55 corren otras escenas: no se llama StepHeroMovement aquí.
+        // 54/55 run other scenes: StepHeroMovement is not called here.
     }
 }
 

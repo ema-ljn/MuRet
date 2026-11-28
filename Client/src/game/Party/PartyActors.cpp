@@ -4,7 +4,6 @@
 #include "Math/X87.h"
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
-#include "Hud/GameUi.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
@@ -20,52 +19,53 @@
 #include <span>
 #include <string_view>
 
-namespace Client::Scenes
+namespace Client::Party
 {
 namespace
 {
-// +0x1c de un lugar: −1 no está en el viewport, −2 sin buscar y −3 el héroe publicado.
+// A slot's +0x1c: −1 not in the viewport, −2 not searched and −3 the published hero.
 constexpr std::int32_t NotInView = -1;
 constexpr std::int32_t NotSearched = -2;
 constexpr std::int32_t TheHero = -3;
-// 0x59e3cb: el tipo de los jugadores; 0x59e3d7: +0x88 en 1.
+// 0x59e3cb: the players' type; 0x59e3d7: +0x88 at 1.
 constexpr std::uint16_t PlayerType = Tables::PlayerSkeletonModel;
 constexpr std::uint8_t PlayerKind = 1;
 // 0x59e4fa..0x59e500: 400 registros de 0x438.
 constexpr std::size_t SearchedActors = 400;
 
-// 0x5e417f..0x5e4197: la x de la lista (el ancho menos 50, 0x6b86b0) y su primer renglón (5); 0x6b8870, el renglón.
+// 0x5e417f..0x5e4197: the list's x (the width minus 50, 0x6b86b0) and its first row (5); 0x6b8870, the row.
 constexpr double ListFromTheRight = 50.0;
 constexpr float ListTop = 5.0f;
 constexpr double RowHeight = 19.0;
-// 0x5e446d (0x6b86b8) y 0x5e4481 (0x6b86b0): el mouse desde x − 3 hasta x + 50.
+// 0x5e446d (0x6b86b8) and 0x5e4481 (0x6b86b0): the mouse from x − 3 to x + 50.
 constexpr double HoverLeft = 3.0;
 constexpr double HoverRight = 50.0;
-// 0x5e444b..0x5e4462: las skills que eligen desde la lista.
+// 0x5e444b..0x5e4462: the skills that choose from the list.
 constexpr std::array<std::uint8_t, 5> ListSkills{0x1a, 0x1b, 0x1c, 0x0f, 0x10};
 // 0x6c8e30.
 constexpr std::size_t ChosenTarget = 2;
 
 using Math::F32;
 
-// Un nombre hasta su primer 0: diez bytes en +0x1d9 (con +0x1e3 en 0, que ponen el 0x12 y el F3 03; *inferido*) o los
-// once del lugar, con el 0 de +0xa.
+// A name up to its first 0: ten bytes at +0x1d9 (with +0x1e3 at 0, set by the 0x12 and the F3 03; *inferred*) or the
+// slot's eleven, with the 0 at +0xa.
 std::string_view NameView(std::span<const std::byte> name)
 {
     const auto end = std::ranges::find(name, std::byte{0});
     return {reinterpret_cast<const char*>(name.data()), static_cast<std::size_t>(end - name.begin())};
 }
 
-// 0x78aba48. Más de cinco no llega: el 42 que los trae se descarta (0x4d67e0, Q-C960); negativa, los lazos no corren.
+// 0x78aba48. More than five never arrives: the 42 that brings them is discarded (0x4d67e0, Q-C960); negative, the
+// loops do not run.
 std::size_t Members(const Kernel::WorldRuntime& runtime)
 {
-    return static_cast<std::size_t>(std::clamp<std::int32_t>(runtime.hud.partyCount, 0, PartySlots));
+    return static_cast<std::size_t>(std::clamp<std::int32_t>(runtime.hud.partyCount, 0, Social::PartySlots));
 }
 } // namespace
 
-std::span<const PartySlot> PartyMembers(const Kernel::WorldRuntime& runtime)
+std::span<const Social::PartySlot> PartyMembers(const Kernel::WorldRuntime& runtime)
 {
-    return std::span<const PartySlot>(runtime.social.party.slots).first(Members(runtime));
+    return std::span<const Social::PartySlot>(runtime.social.party.slots).first(Members(runtime));
 }
 
 bool IsInTheParty(const Kernel::WorldState& world, const Kernel::ActorState& actor)
@@ -73,11 +73,11 @@ bool IsInTheParty(const Kernel::WorldState& world, const Kernel::ActorState& act
     return IsInTheParty(PartyMembers(world.Runtime()), actor);
 }
 
-bool IsInTheParty(std::span<const PartySlot> members, const Kernel::ActorState& actor)
+bool IsInTheParty(std::span<const Social::PartySlot> members, const Kernel::ActorState& actor)
 {
     const std::string_view name = NameView(actor.name);
     return std::ranges::any_of(members,
-                               [name](const PartySlot& slot)
+                               [name](const Social::PartySlot& slot)
                                {
                                    const std::string_view member = NameView(slot.name);
                                    return name.empty() ? member.empty() : member.starts_with(name);
@@ -91,7 +91,7 @@ void MatchThePartyMembers(Kernel::WorldState& world, std::size_t index)
     const std::string_view name = NameView(actor.name);
     for (std::size_t at = 0; at < Members(runtime); ++at)
     {
-        PartySlot& slot = runtime.social.party.slots[at];
+        Social::PartySlot& slot = runtime.social.party.slots[at];
         if (slot.actorIndex != NotSearched)
             continue;
         slot.actorFlags = 0;
@@ -109,7 +109,7 @@ void MarkTheMissingMembers(Kernel::WorldState& world)
     const std::string_view hero = NameView(world.Hero().name);
     for (std::size_t at = 0; at < Members(runtime); ++at)
     {
-        PartySlot& slot = runtime.social.party.slots[at];
+        Social::PartySlot& slot = runtime.social.party.slots[at];
         if (slot.actorIndex >= 0)
             continue;
         slot.actorFlags = 0;
@@ -126,15 +126,15 @@ void FindThePartyInTheViewport(Kernel::WorldState& world)
         if (actor.type != PlayerType || actor.byte88 != PlayerKind || !actor.alive || !actor.seen ||
             !(actor.alpha > 0.0f) || actor.dying != 0)
             continue;
-        // 0x59e420: con la party vacía, el lazo de los lugares no corre.
+        // 0x59e420: with the party empty, the slots' loop does not run.
         MatchThePartyMembers(world, index);
     }
     MarkTheMissingMembers(world);
 }
 
-bool PickFromThePartyList(const FramePickingContext& context, UI::PanelRegistry& panels)
+bool PickFromThePartyList(const PartyListPick& context, Ui::PanelRegistry& panels)
 {
-    if (panels.IsOpen(UI::PartyPanel))
+    if (panels.IsOpen(Ui::PartyPanel))
         return false;
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
@@ -148,7 +148,7 @@ bool PickFromThePartyList(const FramePickingContext& context, UI::PanelRegistry&
     bool picked = false;
     for (std::size_t at = 0; at < Members(runtime); ++at)
     {
-        PartySlot& slot = runtime.social.party.slots[at];
+        Social::PartySlot& slot = runtime.social.party.slots[at];
         if (slot.actorIndex < 0)
         {
             if (slot.actorIndex == NotInView)
@@ -161,7 +161,7 @@ bool PickFromThePartyList(const FramePickingContext& context, UI::PanelRegistry&
         {
             std::uint8_t skill = 0;
             {
-                // 0x5e41d7..0x5e4448: el registro propio abierto para leer el byte de la skill del lugar de +0x425.
+                // 0x5e41d7..0x5e4448: the own record opened to read the skill byte of +0x425's slot.
                 const Models::LogicalAccess own(context.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
                 skill = Kernel::OwnSkillByte(world.OwnCharacter(), hero.skillIndex);
             }
@@ -179,4 +179,4 @@ bool PickFromThePartyList(const FramePickingContext& context, UI::PanelRegistry&
     }
     return picked;
 }
-} // namespace Client::Scenes
+} // namespace Client::Party

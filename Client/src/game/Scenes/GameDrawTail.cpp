@@ -1,3 +1,5 @@
+#include "Kernel/DrawTailState.h"
+#include "Kernel/ObjectPass.h"
 #include "Scenes/GameDrawTail.h"
 #include "Maps/MapId.h"
 #include "Math/X87.h"
@@ -5,9 +7,8 @@
 #include "Actors/Drawing/VertexEffects.h"
 #include "Effects/CrywolfMissileDrawing.h"
 #include "MapScripts/Kalima/KalimaObjectServices.h"
-#include "WorldObjects/WorldObjectsDrawing.h"
-#include "MapScripts/Kalima/KalimaWorld.h"
-#include "WorldObjects/WorldObjects.h"
+#include "Kernel/KalimaWater.h"
+#include "Kernel/WorldObject.h"
 #include "Events/ChaosCastle/ChaosCastle.h"
 
 #include "Core/IClock.h"
@@ -27,7 +28,7 @@
 #include "Actors/Drawing/CharacterDrawing.h"
 #include "Items/GameFloorItemDrawing.h"
 #include "Actors/Drawing/GameItemSpecialDrawing.h"
-#include "Scenes/GameTailDrawingPrimitives.h"
+#include "Kernel/GameTailDrawingPrimitives.h"
 #include "Effects/HighEffectDrawing.h"
 #include "Actors/Drawing/ModelPoseCallbacks.h"
 #include "Effects/MeteorEffects.h"
@@ -59,14 +60,14 @@ namespace Client::Scenes
 {
 namespace
 {
+using Kernel::TailDrawing::Blend;
+using Kernel::TailDrawing::Quad;
 using Math::F32;
-using TailDrawing::Blend;
-using TailDrawing::Quad;
 bool AdditiveLeaves(std::int32_t map)
 {
     return map == 2 || map == 7 || map == 10 || map == 30 || map == 55;
 }
-void LeafInWorld(Render::ModelBatch& batch, const World::Leaf& leaf, float a, float b)
+void LeafInWorld(Render::ModelBatch& batch, const Weather::Leaf& leaf, float a, float b)
 {
     const auto turn = Math::OriginalAngleMatrix(leaf.angles);
     const std::array<glm::vec3, 4> local{{{-a, -a, -b}, {a, a, -b}, {a, a, b}, {-a, -a, b}}};
@@ -83,19 +84,19 @@ bool GenericEffect(std::int16_t type)
     return type == 9 || (type >= 0x3d && type <= 0x40) || type == 0xae || type == 0xb3 || type == 0xb4 ||
            type == 0xbb || type == 0x192 || type == 0xc1a;
 }
-bool SpecialEffect(const World::ModelEffect& effect)
+bool SpecialEffect(const Effects::ModelEffect& effect)
 {
     const auto type = effect.type;
     return (type == 0xcf && effect.subtype >= 3 && effect.subtype <= 7) || type == 0xf4 || type == 0xfa ||
            type == 0x10f || type == 0x135 || type == 0x14e || (type >= 0x5e8 && type <= 0x5ea);
 }
-bool OmittedEffect(const World::ModelEffect& effect)
+bool OmittedEffect(const Effects::ModelEffect& effect)
 {
     return effect.type == 0xf3 || effect.type == 0xf8 || (effect.type == 0x105 && effect.subtype == 3) ||
            (effect.type == 0x115 && effect.subtype == 1);
 }
 } // namespace
-void StepDamage(std::span<DamageNumberState> damage)
+void StepDamage(std::span<Kernel::DamageNumberState> damage)
 {
     for (auto& number : damage)
     {
@@ -117,7 +118,8 @@ void StepDamage(std::span<DamageNumberState> damage)
     }
 }
 
-Core::Expected<void, std::string> DrawFloorItems(std::span<FloorItemState> items, const Terrain::SphereFrustum& frustum)
+Core::Expected<void, std::string> DrawFloorItems(std::span<Kernel::FloorItemState> items,
+                                                 const Terrain::SphereFrustum& frustum)
 {
     constexpr float Radius = 400;
     for (std::size_t i = 0; i < items.size(); ++i)
@@ -134,11 +136,12 @@ Core::Expected<void, std::string> DrawFloorItems(std::span<FloorItemState> items
     return {};
 }
 
-Core::Expected<void, std::string> DrawFloorItems(std::span<FloorItemState> items, const FloorItemDrawContext& context)
+Core::Expected<void, std::string> DrawFloorItems(std::span<Kernel::FloorItemState> items,
+                                                 const FloorItemDrawContext& context)
 {
-    return DrawFloorItemDrawing(items, context);
+    return Items::DrawFloorItemDrawing(items, context);
 }
-Core::Expected<void, std::string> DrawRibbons(Render::ModelBatch& batch, std::span<const RibbonState> ribbons)
+Core::Expected<void, std::string> DrawRibbons(Render::ModelBatch& batch, std::span<const Kernel::RibbonState> ribbons)
 {
     for (std::size_t index = 0; index < ribbons.size(); ++index)
     {
@@ -160,7 +163,7 @@ Core::Expected<void, std::string> DrawRibbons(Render::ModelBatch& batch, std::sp
         state.texture = Render::TextureSlot{static_cast<std::uint16_t>(selector)};
         state.rawTextureName.reset();
         batch.ApplyOperation(state, Render::ModelStateOperation::Binding);
-        if (ribbon.count > static_cast<std::int32_t>(RibbonPointCount))
+        if (ribbon.count > static_cast<std::int32_t>(Kernel::RibbonPointCount))
             return Core::Unexpected(std::format("0x52e603: la cinta {} excede sus 30 puntos", index));
         for (std::int32_t j = 0; j < ribbon.count - 1; ++j)
         {
@@ -181,8 +184,8 @@ Core::Expected<void, std::string> DrawRibbons(Render::ModelBatch& batch, std::sp
     }
     return {};
 }
-Core::Expected<void, std::string> DrawDamage(Render::ModelBatch& batch, std::span<const DamageNumberState> damage,
-                                             std::uint8_t mode)
+Core::Expected<void, std::string> DrawDamage(Render::ModelBatch& batch,
+                                             std::span<const Kernel::DamageNumberState> damage, std::uint8_t mode)
 {
     Blend(batch, Render::ModelBlend::Alpha);
     auto state = batch.State();
@@ -207,7 +210,7 @@ void DamageGlyph(Render::ModelBatch& batch, const Math::OriginalMatrix& view, co
                  float height, const glm::vec3& light, float alpha, glm::vec2 uv, glm::vec2 extent)
 {
     auto state = batch.State();
-    state.texture = Render::TextureSlot{1}; // 0x621710: el atlas común de cifras/miss.
+    state.texture = Render::TextureSlot{1}; // 0x621710: the common digits/miss atlas.
     state.rawTextureName.reset();
     state.space = Render::ModelCoordinateSpace::Eye;
     batch.ApplyOperation(state, Render::ModelStateOperation::Binding);
@@ -218,7 +221,7 @@ void DamageGlyph(Render::ModelBatch& batch, const Math::OriginalMatrix& view, co
     Quad(batch, vertices);
 }
 
-void DamageDigits(Render::ModelBatch& batch, const DamageNumberState& number, const Math::OriginalMatrix& view)
+void DamageDigits(Render::ModelBatch& batch, const Kernel::DamageNumberState& number, const Math::OriginalMatrix& view)
 {
     const float alpha = F32(static_cast<double>(number.speed) * static_cast<double>(0.4f));
     if (number.number == -1)
@@ -245,8 +248,9 @@ void DamageDigits(Render::ModelBatch& batch, const DamageNumberState& number, co
 }
 } // namespace
 
-Core::Expected<void, std::string> DrawDamage(Render::ModelBatch& batch, std::span<const DamageNumberState> damage,
-                                             std::uint8_t mode, const Math::OriginalMatrix& view)
+Core::Expected<void, std::string> DrawDamage(Render::ModelBatch& batch,
+                                             std::span<const Kernel::DamageNumberState> damage, std::uint8_t mode,
+                                             const Math::OriginalMatrix& view)
 {
     Blend(batch, Render::ModelBlend::Alpha);
     auto state = batch.State();
@@ -265,7 +269,7 @@ Core::Expected<void, std::string> DrawDamage(Render::ModelBatch& batch, std::spa
     return {};
 }
 
-Core::Expected<void, std::string> DrawGameLeaves(Render::ModelBatch& batch, const World::Leaves& leaves,
+Core::Expected<void, std::string> DrawGameLeaves(Render::ModelBatch& batch, const Weather::Leaves& leaves,
                                                  std::int32_t map, const Math::OriginalMatrix& view,
                                                  std::int32_t weatherState)
 {
@@ -277,8 +281,8 @@ Core::Expected<void, std::string> DrawGameLeaves(Render::ModelBatch& batch, cons
         auto state = batch.State();
         state.texture = Render::TextureSlot{static_cast<std::uint16_t>(leaf.type)};
         state.rawTextureName.reset();
-        // 5306a0 llama621400 sin identidad propia. En el primer pase2 queda la vista activa y
-        // vuelve a transformar las coordenadas ya calculadas; el segundo pase llega bajo identidad.
+        // 0x5306a0 calls 0x621400 without its own identity. In the first pass, map 2 keeps the active view and
+        // transforms the already computed coordinates again; the second pass arrives under identity.
         state.space = Render::ModelCoordinateSpace::World;
         batch.ApplyOperation(state, Render::ModelStateOperation::Binding);
         if (map == 2)
@@ -297,7 +301,7 @@ Core::Expected<void, std::string> DrawGameLeaves(Render::ModelBatch& batch, cons
             if (map != 34 || weatherState == 1)
                 LeafInWorld(batch, leaf, 1, 20);
         }
-        else if (leaf.type == World::EmberTexture)
+        else if (leaf.type == Weather::EmberTexture)
             LeafInWorld(batch, leaf, F32(static_cast<double>(leaf.scale) * 2),
                         F32(static_cast<double>(leaf.scale) * 4));
         else
@@ -322,7 +326,7 @@ void Opaque(Render::ModelBatch& batch)
         batch.ApplyOperation(state, operation);
 }
 
-Core::Expected<void, std::string> DrawModelDecal(Render::ModelBatch& batch, const World::ModelEffect& effect,
+Core::Expected<void, std::string> DrawModelDecal(Render::ModelBatch& batch, const Effects::ModelEffect& effect,
                                                  const ModelEffectDrawResources* resources)
 {
     Blend(batch, Render::ModelBlend::Additive);
@@ -342,12 +346,12 @@ Core::Expected<void, std::string> DrawModelDecal(Render::ModelBatch& batch, cons
     if (auto drawn = Terrain::DrawTerrainDecal(batch, resources->heights, decal); !drawn.HasValue())
         return drawn;
     if (!rotating)
-        Opaque(batch); // 52d915 llama620980 sólo después del calco completo.
+        Opaque(batch); // 0x52d915 calls 0x620980 only after the whole decal.
     return {};
 }
 
-// 52d941: el guard de asedio devuelve toda la pasada, después del sprite y antes de sumar luz.
-Core::Expected<bool, std::string> DrawMovingLightEffect(Render::ModelBatch& batch, World::ModelEffect& effect,
+// 0x52d941: the siege guard returns the whole pass, after the sprite and before adding light.
+Core::Expected<bool, std::string> DrawMovingLightEffect(Render::ModelBatch& batch, Effects::ModelEffect& effect,
                                                         const ModelEffectDrawResources* resources)
 {
     glm::vec3 point = effect.transform.position;
@@ -405,13 +409,13 @@ Core::Expected<bool, std::string> DrawMovingLightEffect(Render::ModelBatch& batc
     return false;
 }
 
-// 0x52d35b, 0x52d52b y 0x52d7f8: 0x4eb860 en el buffer global (0x68b181c) con Translate y padre en 0 (Q-C411):
-// la raíz gira con los ángulos del efecto, sin su escala ni su origen. Después, 0x60cf70 pasa la escala (+0xc) y
-// la posición (+0x10) al modelo (+0x68 y +0x6c) y llama a 0x4ebc80 con Translate en 1 (el undécimo argumento,
-// `push 1` en 0x52d3a1, 0x52d53a y 0x52d82f): cada vértice por el hueso, guardado en float, por la escala, en
-// float, y más el origen, en float (0x4ebdf8..0x4ebf02), como SkinMesh. Los sprites de 0x60b3d0 leen esos huesos
-// con 0x4ec110: con Translate en 0, más la posición del objeto (0x60be6e, 0x60c0e9); con 1, por la escala y más
-// el origen (0x60c44b).
+// 0x52d35b, 0x52d52b and 0x52d7f8: 0x4eb860 on the global buffer (0x68b181c) with Translate and parent at 0 (Q-C411):
+// the root turns with the effect's angles, without its scale or its origin. Then 0x60cf70 passes the scale (+0xc) and
+// the position (+0x10) to the model (+0x68 and +0x6c) and calls 0x4ebc80 with Translate at 1 (the eleventh argument,
+// `push 1` at 0x52d3a1, 0x52d53a and 0x52d82f): each vertex by the bone, stored in float, times the scale, in float,
+// and plus the origin, in float (0x4ebdf8..0x4ebf02), like SkinMesh. 0x60b3d0's sprites read those bones with
+// 0x4ec110: with Translate at 0, plus the object's position (0x60be6e, 0x60c0e9); with 1, times the scale and plus
+// the origin (0x60c44b).
 Core::Expected<void, std::string> PublishEffectItem(const Models::IModelLibrary& models,
                                                     const Actors::Drawing::DrawnObject& object,
                                                     const ModelEffectDrawResources* resources)
@@ -422,7 +426,7 @@ Core::Expected<void, std::string> PublishEffectItem(const Models::IModelLibrary&
     if (resources == nullptr || !resources->onUntranslatedPose)
         return Core::Unexpected(std::string("0x4eb860: falta la pose compartida sin trasladar del efecto con ítem"));
     auto posed = object;
-    posed.alpha = 1; // 52d35b/52d52b/52d7f8 posan antes de cualquier guarda de alpha.
+    posed.alpha = 1; // 0x52d35b/0x52d52b/0x52d7f8 pose before any alpha guard.
     return resources->onUntranslatedPose(posed);
 }
 Core::Expected<std::span<const Models::SkinnedMesh>, std::string>
@@ -439,7 +443,7 @@ EffectItemMeshes(const Models::IModelLibrary& models, const Actors::Drawing::Dra
 }
 Core::Expected<void, std::string> DrawBloodCastleModelEffect(Render::ModelBatch& batch,
                                                              const Models::IModelLibrary& models,
-                                                             World::ModelEffect& effect, Core::Duration frameClock,
+                                                             Effects::ModelEffect& effect, Core::Duration frameClock,
                                                              const ModelEffectDrawResources* resources)
 {
     Actors::Drawing::DrawnObject object;
@@ -461,7 +465,7 @@ Core::Expected<void, std::string> DrawBloodCastleModelEffect(Render::ModelBatch&
 }
 float EffectItemScale(std::int16_t type)
 {
-    // 607beb..607bfd y las excepciones de607f14..607f52.
+    // 0x607beb..0x607bfd and the exceptions of 0x607f14..0x607f52.
     if (type == 0x1a15 || type == 0x1e27)
         return 0.5f;
     if (type == 0x1e13)
@@ -470,9 +474,9 @@ float EffectItemScale(std::int16_t type)
         return 0.7f;
     return 0.8f;
 }
-void InitializeEffectItemPrefix(World::ModelEffect& effect)
+void InitializeEffectItemPrefix(Effects::ModelEffect& effect)
 {
-    // 607b74..607bfd: stores durables anteriores a cualquier CRT específico del tipo.
+    // 0x607b74..0x607bfd: durable stores before any type-specific CRT.
     effect.light = glm::vec3(0.3f);
     effect.objectState.blendMesh = Models::NoBlendMesh;
     effect.objectState.hiddenMesh = Models::NoHiddenMesh;
@@ -486,7 +490,7 @@ void InitializeEffectItemPrefix(World::ModelEffect& effect)
     effect.objectState.uv = {};
     effect.transform.scale = EffectItemScale(effect.type);
 }
-Core::Expected<void, std::string> InitializeEffectItem(World::ModelEffect& effect, Core::Duration clock,
+Core::Expected<void, std::string> InitializeEffectItem(Effects::ModelEffect& effect, Core::Duration clock,
                                                        const ModelEffectDrawResources* resources)
 {
     InitializeEffectItemPrefix(effect);
@@ -504,7 +508,7 @@ Core::Expected<void, std::string> InitializeEffectItem(World::ModelEffect& effec
     return {};
 }
 Core::Expected<void, std::string> DrawItemModelEffect(Render::ModelBatch& batch, const Models::IModelLibrary& models,
-                                                      World::ModelEffect& effect,
+                                                      Effects::ModelEffect& effect,
                                                       const Terrain::TerrainLighting* lighting, Core::Duration clock,
                                                       const ModelEffectDrawResources* resources)
 {
@@ -532,7 +536,7 @@ Core::Expected<void, std::string> DrawItemModelEffect(Render::ModelBatch& batch,
     if (auto initialized = InitializeEffectItem(effect, clock, resources); !initialized.HasValue())
         return initialized;
     if (!spinning)
-        effect.turnDirection = originalTurnDirection; // 52d4b9 después de volver de607b60.
+        effect.turnDirection = originalTurnDirection; // 0x52d4b9 after returning from 0x607b60.
     Actors::Drawing::DrawnObject object;
     object.model = model;
     object.animation = effect.animation;
@@ -548,11 +552,11 @@ Core::Expected<void, std::string> DrawItemModelEffect(Render::ModelBatch& batch,
             object.color[axis] = F32(static_cast<double>(terrain[axis]) + effect.light[axis]);
     };
     if (!spinning)
-        setColor(); // fa:52d4c5 precede a la pose52d52b.
+        setColor(); // 0xfa: 0x52d4c5 comes before the 0x52d52b pose.
     if (auto posed = PublishEffectItem(models, object, resources); !posed.HasValue())
         return posed;
     if (spinning)
-        setColor(); // f4:52d36c sigue a la pose52d35b.
+        setColor(); // 0xf4: 0x52d36c follows the 0x52d35b pose.
     if (effect.itemLevel == nullptr)
         return Core::Unexpected(std::string(spinning ? "0x52d3a6: falta el nivel del ítem del dueño de f4"
                                                      : "0x52d549: falta el nivel del ítem del dueño de fa"));
@@ -568,7 +572,7 @@ Core::Expected<void, std::string> DrawItemModelEffect(Render::ModelBatch& batch,
         special.objectLight = &effect.light;
         special.publishedObject = &object;
         itemContext.special = &special;
-        itemContext.ownerContext = &effect; // Dueño opaco real; no reinterpretar como FaunaObject.
+        itemContext.ownerContext = &effect; // The real opaque owner; not to be reinterpreted as FaunaObject.
         itemContext.storedAlpha = &effect.alpha;
         const auto drawn = Actors::Drawing::DrawItemFromMeshes(batch, models, object, clock, meshes.Value(),
                                                                *effect.itemLevel, 0, 0, itemContext);
@@ -586,17 +590,18 @@ Core::Expected<void, std::string> DrawItemModelEffect(Render::ModelBatch& batch,
 }
 
 Core::Expected<void, std::string>
-DrawPlainModelEffect(Render::ModelBatch& batch, World::ModelEffect& effect, const Models::IModelLibrary& models,
+DrawPlainModelEffect(Render::ModelBatch& batch, Effects::ModelEffect& effect, const Models::IModelLibrary& models,
                      const Terrain::TerrainLighting* lighting, Core::Duration frameClock, float alpha,
                      const ModelEffectDrawResources* resources, std::uint64_t physicalSlot)
 {
-    // 0x602e90 llama primero a 0x5ffdf0 (0x602ea6). 0x5ffdff..0x5ffe24: en los mapas 18 a 23, con +0x1a1 del héroe, el
-    // alpha del efecto (+0x174) baja 0,15f y queda guardado, una vez por llamada en un frame del original (como los
-    // objetos en WorldObjectsDrawing). 0x5ffe2a..0x5ffe3d: por debajo de 0,01f (0x6b88d4; fcomp y test ah,1, también
-    // sin orden, con NaN) devuelve al = 0 sin posar, y 0x602eb0 salta 0x6002e0: ni la pose, ni el cuerpo, ni el caso
-    // propio (0x438fe0 del 0x125, sus sprites, ni los rand() del 0x11b).
+    // 0x602e90 calls 0x5ffdf0 first (0x602ea6). 0x5ffdff..0x5ffe24: on maps 18 to 23, with the hero's +0x1a1, the
+    // effect's alpha (+0x174) drops 0.15f and stays stored, once per call on an original frame (like the objects in
+    // WorldObjectsDrawing). 0x5ffe2a..0x5ffe3d: below 0.01f (0x6b88d4; fcomp and test ah,1, also unordered, with NaN)
+    // it returns al = 0 without posing, and 0x602eb0 skips 0x6002e0: neither the pose, nor the body, nor the own case
+    // (0x438fe0 of 0x125, its sprites, nor 0x11b's rand() calls).
     if (resources != nullptr && resources->originalFrame && resources->kalimaPass != nullptr)
-        effect.alpha = World::ChaosCastlePoseAlpha(resources->kalimaPass->map, resources->heroByte1a1, effect.alpha);
+        effect.alpha =
+            Events::ChaosCastle::ChaosCastlePoseAlpha(resources->kalimaPass->map, resources->heroByte1a1, effect.alpha);
     constexpr float VisibleAlpha = 0.01f; // 0x6b88d4
     if (!(effect.alpha >= VisibleAlpha))
         return {};
@@ -613,7 +618,7 @@ DrawPlainModelEffect(Render::ModelBatch& batch, World::ModelEffect& effect, cons
     object.color = terrain + effect.light;
     object.alpha = effect.alpha;
     object.vertexLight = effect.vertexLight;
-    if ((effect.type == 0xe1 && effect.subtype == 1) || effect.type == World::SpiritTrailEffect ||
+    if ((effect.type == 0xe1 && effect.subtype == 1) || effect.type == Effects::SpiritTrailEffect ||
         effect.type == 0x145 || effect.type == 0x147 || effect.type == 0x10a || effect.type == 0x10b ||
         (effect.type >= 0x12b && effect.type <= 0x133) ||
         (effect.type == 0x114 && (effect.subtype == 2 || effect.subtype == 6)) ||
@@ -626,7 +631,7 @@ DrawPlainModelEffect(Render::ModelBatch& batch, World::ModelEffect& effect, cons
             if (resources->posedMeshes)
                 object.retainedMeshes = resources->posedMeshes();
         }
-        const auto body = DrawCastleWeaponBody(
+        const auto body = Effects::DrawCastleWeaponBody(
             batch, models, effect, object, frameClock,
             [&](std::int32_t type, const Actors::Drawing::DrawnObject& owner,
                 std::span<const Models::SkinnedMesh> meshes) -> Core::Expected<void, std::string>
@@ -638,19 +643,19 @@ DrawPlainModelEffect(Render::ModelBatch& batch, World::ModelEffect& effect, cons
             });
         if (!body.HasValue())
             return body;
-        if ((effect.type == 0xed || effect.type == 0xee) && effect.objectState.hiddenMesh != World::HiddenObject)
+        if ((effect.type == 0xed || effect.type == 0xee) && effect.objectState.hiddenMesh != Kernel::HiddenObject)
         {
             if (resources == nullptr || resources->particles == nullptr || resources->sprites == nullptr ||
                 resources->random == nullptr || !resources->posedBones)
                 return Core::Unexpected(std::string("0x602596: faltan los servicios de la cola del misil de Crywolf"));
-            return DrawCrywolfMissileTail(effect, physicalSlot, *resources->particles, *resources->sprites,
-                                          *resources->random, resources->posedBones(), resources->worldClock);
+            return Effects::DrawCrywolfMissileTail(effect, physicalSlot, *resources->particles, *resources->sprites,
+                                                   *resources->random, resources->posedBones(), resources->worldClock);
         }
         return {};
     }
     const bool castleGate = effect.type >= 0x3d && effect.type <= 0x40 && resources != nullptr &&
                             resources->kalimaPass != nullptr && resources->kalimaPass->map == 30;
-    if (castleGate && effect.objectState.hiddenMesh != World::HiddenObject)
+    if (castleGate && effect.objectState.hiddenMesh != Kernel::HiddenObject)
     {
         if (resources->onPose)
         {
@@ -680,36 +685,37 @@ DrawPlainModelEffect(Render::ModelBatch& batch, World::ModelEffect& effect, cons
             return Core::Unexpected(drawn.Error());
         return {};
     }
-    // 0x6004aa (+0x74 en 0x80) y los colores del 0xcc/3, /4 y el 0xcb/2, /3 (Scenes/WizardEffectDrawing, CL11); el
-    // 0x137 (Scenes/SkinShells, 0x600557); el 0x13d y el 0x13e por 0x442e10 (Scenes/MeteorEffects); el 0x11b, el
-    // 0x114/3..5, el 0x140 y, por 0x438fe0, el 0x125 (Scenes/HighEffectDrawing), después del +0x74 en 0x80, que
-    // 0x6002e0 mira antes que el tipo.
+    // 0x6004aa (+0x74 at 0x80) and the colors of 0xcc/3, /4 and 0xcb/2, /3 (Effects/WizardEffectDrawing, CL11); 0x137
+    // (Effects/SkinShells, 0x600557); 0x13d and 0x13e through 0x442e10 (Effects/MeteorEffects); 0x11b, 0x114/3..5,
+    // 0x140 and, through 0x438fe0, 0x125 (Effects/HighEffectDrawing), after the +0x74 at 0x80, which 0x6002e0 looks at
+    // before the type.
     const auto drawTheSpecialBody = [&]() -> Core::Expected<bool, std::string>
     {
-        if (effect.type == World::SkinShellEffect && effect.renderFlags != World::CrackRenderFlags)
-            return DrawTheSkinShellBody(batch, models, effect, object, frameClock);
-        if (effect.type == MeteorEffect || effect.type == MeteorShellEffect)
-            return DrawTheMeteorBody(batch, models, effect, object, frameClock,
-                                     resources != nullptr ? std::optional<float>(resources->worldClock) : std::nullopt);
-        if (effect.renderFlags != World::CrackRenderFlags && HasHighEffectBody(effect))
+        if (effect.type == Effects::SkinShellEffect && effect.renderFlags != Effects::CrackRenderFlags)
+            return Effects::DrawTheSkinShellBody(batch, models, effect, object, frameClock);
+        if (effect.type == Effects::MeteorEffect || effect.type == Effects::MeteorShellEffect)
+            return Effects::DrawTheMeteorBody(batch, models, effect, object, frameClock,
+                                              resources != nullptr ? std::optional<float>(resources->worldClock)
+                                                                   : std::nullopt);
+        if (effect.renderFlags != Effects::CrackRenderFlags && Effects::HasHighEffectBody(effect))
         {
-            HighEffectDrawServices services;
+            Effects::HighEffectDrawServices services;
             if (resources != nullptr)
                 services = {.sprites = resources->sprites,
                             .random = resources->random,
                             .posedBones = resources->posedBones,
                             .worldClock = resources->worldClock};
-            return DrawTheHighEffectBody(batch, models, effect, object, frameClock, services);
+            return Effects::DrawTheHighEffectBody(batch, models, effect, object, frameClock, services);
         }
-        return DrawTheWizardEffectBody(batch, models, effect, object, frameClock);
+        return Effects::DrawTheWizardEffectBody(batch, models, effect, object, frameClock);
     };
     if (resources != nullptr && resources->onPose && models.Find(Models::ModelId{model}) != nullptr &&
         models.SkeletonOf(Models::ModelId{model}) != nullptr)
     {
         if (auto published = resources->onPose(object); !published.HasValue())
             return published;
-        // 0x600328: con +0x58 en −2 (la mariposa 0xae de la selección), 0x6002e0 sale después de posar.
-        if (effect.objectState.hiddenMesh != World::HiddenObject)
+        // 0x600328: with +0x58 at −2 (the selection's butterfly 0xae), 0x6002e0 leaves after posing.
+        if (effect.objectState.hiddenMesh != Kernel::HiddenObject)
         {
             if (resources->posedMeshes)
                 object.retainedMeshes = resources->posedMeshes();
@@ -725,7 +731,7 @@ DrawPlainModelEffect(Render::ModelBatch& batch, World::ModelEffect& effect, cons
             }
         }
     }
-    else if (effect.objectState.hiddenMesh != World::HiddenObject)
+    else if (effect.objectState.hiddenMesh != Kernel::HiddenObject)
     {
         const auto special = drawTheSpecialBody();
         if (!special.HasValue())
@@ -737,16 +743,17 @@ DrawPlainModelEffect(Render::ModelBatch& batch, World::ModelEffect& effect, cons
     if (effect.type == KalimaType && resources != nullptr && resources->kalimaPass != nullptr &&
         Maps::IsKalimaMap(resources->kalimaPass->map))
     {
-        World::WorldObject view;
+        Kernel::WorldObject view;
         view.type = effect.type;
-        return DrawKalimaObjectTail(batch, models, view, object, frameClock, *resources->kalimaPass);
+        return MapScripts::Kalima::DrawKalimaObjectTail(batch, models, view, object, frameClock,
+                                                        *resources->kalimaPass);
     }
     return {};
 }
 
 Core::Expected<void, std::string>
 DrawGameModelEffectsChecked(Render::ModelBatch& batch, const Models::IModelLibrary& models,
-                            std::span<World::ModelEffect> effects, const Terrain::SphereFrustum& frustum,
+                            std::span<Effects::ModelEffect> effects, const Terrain::SphereFrustum& frustum,
                             const Terrain::TerrainLighting* lighting, Core::Duration frameClock, float alpha,
                             const ModelEffectDrawResources* resources, std::uint8_t mode)
 {
@@ -758,9 +765,9 @@ DrawGameModelEffectsChecked(Render::ModelBatch& batch, const Models::IModelLibra
         effect.seen = Terrain::SphereVisible(frustum, effect.transform.position, 400);
         if (!effect.seen)
             continue;
-        // 0x103 (flashing.bmd) y 0x105/0 (Piercing.bmd) no tienen caso propio: 0x52d6c3 y 0x52d78f los mandan a
-        // 0x52da92 → 0x602e90 con su malla, como el resto de 0xbe..0x150 (GenericEffect, más abajo). Los tipos altos de
-        // la CL11 (0x134, 0x13b, 0x141 y 0xc1a) también; el 0x19f y el 0x61c no tienen caso y no se dibujan.
+        // 0x103 (flashing.bmd) and 0x105/0 (Piercing.bmd) have no own case: 0x52d6c3 and 0x52d78f send them to 0x52da92
+        // → 0x602e90 with their mesh, like the rest of 0xbe..0x150 (GenericEffect, below). The high CL11 types (0x134,
+        // 0x13b, 0x141 and 0xc1a) too; 0x19f and 0x61c have no case and are not drawn.
         if (mode != 0)
         {
             const auto blendMesh = effect.objectState.blendMesh;
@@ -770,7 +777,7 @@ DrawGameModelEffectsChecked(Render::ModelBatch& batch, const Models::IModelLibra
             if (modelId >= Tables::ModelTableSize)
                 return Core::Unexpected(std::format("0x52d68c: modelo {:#x} fuera de la tabla", modelId));
             const auto* model = models.Find(Models::ModelId{modelId});
-            // 0x60dbe0 inicializa la tabla a cero. Un BMD ausente deja en cero su cuenta de mallas.
+            // 0x60dbe0 initializes the table to zero. A missing BMD leaves its mesh count at zero.
             const auto meshCount = model != nullptr ? static_cast<std::int64_t>(model->meshes.size()) : 0;
             if (meshCount < blendMesh)
                 continue;
@@ -785,7 +792,7 @@ DrawGameModelEffectsChecked(Render::ModelBatch& batch, const Models::IModelLibra
         }
         if (effect.type == 0x135)
         {
-            // 52d86a..52d89f: dos cuerpos; el reflejo en +184+200 queda escrito, sin restauración.
+            // 0x52d86a..0x52d89f: two bodies; the reflection at +184+200 stays written, without being restored.
             if (auto drawn = DrawPlainModelEffect(batch, effect, models, lighting, frameClock, alpha, resources, i);
                 !drawn.HasValue())
                 return drawn;
@@ -835,7 +842,7 @@ DrawGameModelEffectsChecked(Render::ModelBatch& batch, const Models::IModelLibra
 } // namespace
 
 Core::Expected<void, std::string> DrawGameModelEffects(Render::ModelBatch& batch, const Models::IModelLibrary& models,
-                                                       std::span<World::ModelEffect> effects,
+                                                       std::span<Effects::ModelEffect> effects,
                                                        const Terrain::SphereFrustum& frustum,
                                                        const Terrain::TerrainLighting* lighting,
                                                        Core::Duration frameClock, float alpha, std::uint8_t mode)
@@ -844,7 +851,7 @@ Core::Expected<void, std::string> DrawGameModelEffects(Render::ModelBatch& batch
 }
 
 Core::Expected<void, std::string> DrawGameModelEffects(Render::ModelBatch& batch, const Models::IModelLibrary& models,
-                                                       std::span<World::ModelEffect> effects,
+                                                       std::span<Effects::ModelEffect> effects,
                                                        const Terrain::SphereFrustum& frustum,
                                                        const Terrain::TerrainLighting* lighting,
                                                        Core::Duration frameClock, float alpha,

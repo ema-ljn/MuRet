@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GameApi.h"
 #include "Render/Pass3D.h"
 #include "Terrain/TerrainCulling.h"
 
@@ -9,14 +10,14 @@
 #include <optional>
 
 // 06 § La cámara del juego: 0x635ae0 per drawn frame, with the hero of the last step. While the CCameraMove tour of
-// 0x6e57a8 runs (BD 00, Scenes::CameraTour), the camera looks at its position (0x635ead) and takes its +0x150 as level.
+// 0x6e57a8 runs (BD 00, Events::CameraTour), the camera looks at its position (0x635ead) and takes its +0x150 as level.
 namespace Client::Camera
 {
 // 0x635ec0: while the tour runs, the hero's z ([0x743a170] + 0x18) at 300 before the camera height. The scene, which
 // owns the hero, writes it.
 inline constexpr float CameraTourHeroHeight = 300.0f;
 
-// 0x4034b0: what the camera tour (Scenes::CameraTour) gives the game camera while it runs (0x4033d0).
+// 0x4034b0: what the camera tour (Events::CameraTour) gives the game camera while it runs (0x4033d0).
 struct GameCameraTour
 {
     glm::vec3 position{};   // +4..+0xc: overrides 0x44dc60's point.
@@ -55,19 +56,19 @@ struct GameCameraInput
 };
 
 // 0x44dc60: 0x724588's offset if a component is ordered and nonzero; otherwise the hero.
-[[nodiscard]] glm::vec3 CameraTargetOf(const GameCameraInput& input);
+[[nodiscard]] GAME_API glm::vec3 CameraTargetOf(const GameCameraInput& input);
 
 // The point the camera follows (0x635e9f..0x635ed8), which the game's draw passes to 0x5fbb00 as the trapezoid's center
 // (0x637316..0x637337): CameraTargetOf or, while the tour runs, the tour's position (0x4034b0).
-[[nodiscard]] glm::vec3 FollowedPointOf(const GameCameraInput& input);
+[[nodiscard]] GAME_API glm::vec3 FollowedPointOf(const GameCameraInput& input);
 
 // 0x635ae0: one drawn original frame, with the hero of the last logic step. With the tour (outside map 6 with "webzen",
 // which leaves earlier), the position comes from FollowedPointOf, the base height is CameraTourHeroHeight (except map
 // 30, which uses its own) and the level is the +0x150 word (0x635ed2); without it, 0 (0x635eda). That level picks D's
 // target (outside maps 5, 6 with "webzen" and 30) and the next frame's far plane.
-[[nodiscard]] Render::Camera3D StepGameCamera(GameCamera& state, const GameCameraInput& input);
+[[nodiscard]] GAME_API Render::Camera3D StepGameCamera(GameCamera& state, const GameCameraInput& input);
 
 // The hero of the last logic step with the D, zoom and far plane of the last original frame, without advancing the
 // state. Before the first frame, the initial D and far plane.
-[[nodiscard]] Render::Camera3D GameCameraOf(const GameCamera& state, const GameCameraInput& input);
+[[nodiscard]] GAME_API Render::Camera3D GameCameraOf(const GameCamera& state, const GameCameraInput& input);
 } // namespace Client::Camera

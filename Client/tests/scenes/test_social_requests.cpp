@@ -28,18 +28,18 @@
 #include "Chat/GameChat.h"
 #include "Hud/GameCommandsWindow.h"
 #include "Movement/GameMovementState.h"
-#include "Hud/GameUi.h"
-#include "PersonalShop/PersonalShopTitles.h"
+#include "Ui/GameUiContext.h"
+#include "Social/PersonalShopTitles.h"
 #include "FrontEnd/LoginModels.h"
 #include "FrontEnd/SelectionState.h"
 #include "Social/SocialState.h"
 #include "Session/ModuleStates.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Chat/ChatCommands.h"
-#include "Chat/ChatInput.h"
-#include "Chat/ChatLog.h"
+#include "Ui/ChatInput.h"
+#include "Ui/ChatLog.h"
 #include "Ui/MessageArea.h"
 #include "Ui/PanelRegistry.h"
 #include "Camera/GameCamera.h"
@@ -56,6 +56,9 @@
 #include "support/SceneDataFiles.h"
 #include "support/ViewportHandlers.h"
 #include "support/ViewportPackets.h"
+#include "Guild/GuildState.h"
+#include "Ui/GameUiState.h"
+#include "Chat/ChatRuntime.h"
 
 #include <gtest/gtest.h>
 
@@ -72,8 +75,8 @@
 #include <utility>
 #include <vector>
 
-// Los pedidos a otro de los comandos del chat (0x56c440: /trade, /duelstart y /party; CL9 hito 7, fase 2) con los
-// jugadores que trae el 0x12 (hito 1), en Lorencia (0) y Devias (2). Los nombres son inventados.
+// The chat commands' requests to another player (0x56c440: /trade, /duelstart and /party; CL9 milestone 7, phase 2)
+// with the players that the 0x12 brings (milestone 1), in Lorencia (0) and Devias (2). The names are made up.
 namespace
 {
 using Client::Crt::CrtRandom;
@@ -86,10 +89,10 @@ constexpr std::uint16_t HeroKey = 33;
 constexpr std::uint16_t NearKey = 0x0456;
 constexpr std::uint16_t FarKey = 0x0457;
 constexpr std::size_t Chosen = 2;
-// Cada celda que se compara cierra su entrada con 4 rand(); el C3, 2.
+// Each compared cell closes its entry with 4 rand(); the C3, 2.
 constexpr int CellRandoms = 4;
 constexpr int C3Randoms = 2;
-// Dos direcciones opuestas: (0 + 22,5) / 45 + 1 = 1,5 y (180 + 22,5) / 45 + 1 = 5,5.
+// Two opposite directions: (0 + 22.5) / 45 + 1 = 1.5 and (180 + 22.5) / 45 + 1 = 5.5.
 constexpr float Front = 0.0f;
 constexpr float Back = 180.0f;
 
@@ -104,7 +107,6 @@ void Name(std::span<std::byte> name, std::string_view text)
         name[at] = at < text.size() ? static_cast<std::byte>(text[at]) : std::byte{0};
 }
 
-// El mundo del juego, en el heap.
 struct Game
 {
     Game()
@@ -119,7 +121,7 @@ struct Game
         world.Runtime().hero = 0;
         world.Runtime().drawingEnabled = true;
     }
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = world,
                 .selection = selection,
@@ -135,11 +137,11 @@ struct Game
     }
     Client::Kernel::WorldState world;
     Client::Session::ModuleStates states;
-    Client::Scenes::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
-    Client::Scenes::SingleModelLibrary models;
+    Client::FrontEnd::SingleModelLibrary models;
     Client::Tables::ItemTable items = Client::Tests::ItemsMarking({});
     Client::Tables::ItemSetTables sets =
         Client::Tests::ItemSetTablesFrom(std::vector<std::byte>(Client::Tables::ItemSetTypeTableSize),
@@ -163,7 +165,7 @@ protected:
         TwoPlayersArrive();
     }
 
-    // La primera fila libre de cuatro celdas desde (100, 100).
+    // The first free row of four cells from (100, 100).
     [[nodiscard]] std::array<std::uint8_t, 2> FreeRow() const
     {
         const auto& cells = game->states.terrain.current.attributes->cells;
@@ -180,7 +182,7 @@ protected:
         return {};
     }
 
-    // El héroe en la primera celda; el 0x12 trae a Brezal al lado y a Zorzal tres más allá.
+    // The hero in the first cell; the 0x12 brings Brezal next to it and Zorzal three further.
     void TwoPlayersArrive()
     {
         const auto [x, y] = FreeRow();
@@ -222,7 +224,7 @@ protected:
         return game->world.Actors()[2];
     }
 
-    Client::Scenes::SocialRequestContext Context()
+    Client::Social::SocialRequestContext Context()
     {
         return {.world = game->world,
                 .random = m_random,
@@ -235,7 +237,7 @@ protected:
         game->world.Runtime().selectedTargets[Chosen] = index;
     }
 
-    // El paquete en claro, sin el XOR32, y que va en C3.
+    // The packet in clear, without the XOR32, and that it goes in C3.
     void ExpectSent(std::size_t at, std::initializer_list<int> bytes)
     {
         ASSERT_LT(at, m_sent.size());
@@ -250,17 +252,17 @@ protected:
     std::vector<Client::Protocol::Outgoing> m_sent;
 };
 
-// 0x56c68b..0x56cdfc: el elegido al lado recibe el C1 05 36 con su clave (en C3) y el aviso 475 lleva su nombre. Las
-// cuatro celdas cierran sus entradas (16 rand()) y el C3 saca 2.
+// 0x56c68b..0x56cdfc: the chosen one next to the hero receives the C1 05 36 with its key (in C3) and warning 475
+// carries its name. The four cells close their entries (16 rand()) and the C3 draws 2.
 TEST_P(SocialRequestsTest, TradeAsksTheChosenNextToTheHero)
 {
     Choose(1);
-    const auto outcome = Client::Scenes::RequestATrade(Context());
+    const auto outcome = Client::Social::RequestATrade(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     ASSERT_EQ(outcome.Value().notices.size(), 1U);
     EXPECT_EQ(outcome.Value().notices[0].text, Client::Tests::ChatTradeRequestedText);
-    EXPECT_EQ(outcome.Value().notices[0].type, Client::UI::SystemMessage);
+    EXPECT_EQ(outcome.Value().notices[0].type, Client::Ui::SystemMessage);
     EXPECT_EQ(outcome.Value().notices[0].formatted, "pediste comerciar con Brezal");
     ASSERT_EQ(m_sent.size(), 1U);
     ExpectSent(0, {0xc1, 5, 0x36, 0x04, 0x56});
@@ -269,12 +271,12 @@ TEST_P(SocialRequestsTest, TradeAsksTheChosenNextToTheHero)
     EXPECT_EQ(game->world.Actors()[0].cellYAccesses, 0);
 }
 
-// 0x56ce17..0x56cfc6: sin elegido, el primero de los 400 al lado y enfrente (direcciones a 4). Mirando para el mismo
-// lado no hay a quién: Brezal lee sus cuatro celdas y Zorzal, lejos en la x, solo dos.
+// 0x56ce17..0x56cfc6: without a chosen one, the first of the 400 next to the hero and facing it (directions 4 apart).
+// Facing the same way there is nobody: Brezal reads its four cells and Zorzal, far in x, only two.
 TEST_P(SocialRequestsTest, WithoutAChosenTheTradeGoesToTheOneInFront)
 {
     Choose(-1);
-    auto outcome = Client::Scenes::RequestATrade(Context());
+    auto outcome = Client::Social::RequestATrade(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     ASSERT_EQ(m_sent.size(), 1U);
@@ -283,7 +285,7 @@ TEST_P(SocialRequestsTest, WithoutAChosenTheTradeGoesToTheOneInFront)
 
     Near().angles.z = Front;
     m_random = CrtRandom(Seed);
-    outcome = Client::Scenes::RequestATrade(Context());
+    outcome = Client::Social::RequestATrade(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     EXPECT_TRUE(outcome.Value().notices.empty());
@@ -291,12 +293,12 @@ TEST_P(SocialRequestsTest, WithoutAChosenTheTradeGoesToTheOneInFront)
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 6 * CellRandoms).State());
 }
 
-// 0x56c730, 0x56c7cf y 0x56c7dc: el elegido lejos (solo las x), con la tienda personal abierta o sin el mundo cargado,
-// /trade devuelve 1 sin mandar nada.
+// 0x56c730, 0x56c7cf and 0x56c7dc: with the chosen one far away (only the x), the personal shop open or the world not
+// loaded, /trade returns 1 without sending anything.
 TEST_P(SocialRequestsTest, AFarChosenOrAnOpenShopSendsNoTrade)
 {
     Choose(2);
-    auto outcome = Client::Scenes::RequestATrade(Context());
+    auto outcome = Client::Social::RequestATrade(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 2 * CellRandoms).State());
@@ -304,24 +306,24 @@ TEST_P(SocialRequestsTest, AFarChosenOrAnOpenShopSendsNoTrade)
     Choose(1);
     game->world.Runtime().panels.personalShop = 1;
     m_random = CrtRandom(Seed);
-    outcome = Client::Scenes::RequestATrade(Context());
+    outcome = Client::Social::RequestATrade(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 4 * CellRandoms).State());
 
     game->world.Runtime().panels.personalShop = 0;
     game->world.Runtime().drawingEnabled = false;
-    outcome = Client::Scenes::RequestATrade(Context());
+    outcome = Client::Social::RequestATrade(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().notices.empty());
     EXPECT_TRUE(m_sent.empty());
 }
 
-// 0x56f1b1..0x56fd88: el C1 05 40 al elegido, 0x78aba4c con su clave y el aviso 476 con su nombre.
+// 0x56f1b1..0x56fd88: the C1 05 40 to the chosen one, 0x78aba4c with its key and warning 476 with its name.
 TEST_P(SocialRequestsTest, PartyInvitesTheChosenAndKeepsItsKey)
 {
     Choose(1);
-    const auto outcome = Client::Scenes::RequestAParty(Context());
+    const auto outcome = Client::Social::RequestAParty(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     ASSERT_EQ(outcome.Value().notices.size(), 1U);
@@ -331,7 +333,7 @@ TEST_P(SocialRequestsTest, PartyInvitesTheChosenAndKeepsItsKey)
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 4 * CellRandoms + C3Randoms).State());
 }
 
-// 0x56f13f..0x56f1b0: en una party de otro líder, el aviso 257 y nada más (ni las celdas).
+// 0x56f13f..0x56f1b0: in a party with another leader, warning 257 and nothing else (not even the cells).
 TEST_P(SocialRequestsTest, OnlyTheLeaderInvites)
 {
     Choose(1);
@@ -339,47 +341,48 @@ TEST_P(SocialRequestsTest, OnlyTheLeaderInvites)
     runtime.hud.partyCount = 2;
     Name(runtime.social.party.slots[0].name, "Zorzal");
     Name(runtime.social.party.slots[1].name, "Tejon");
-    auto outcome = Client::Scenes::RequestAParty(Context());
+    auto outcome = Client::Social::RequestAParty(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_EQ(outcome.Value().notices,
-              (std::vector<Client::UI::ChatCommandNotice>{
-                  {.text = Client::Tests::ChatNotTheLeaderText, .type = Client::UI::SystemMessage}}));
+              (std::vector<Client::Chat::ChatCommandNotice>{
+                  {.text = Client::Tests::ChatNotTheLeaderText, .type = Client::Ui::SystemMessage}}));
     EXPECT_TRUE(m_sent.empty());
     EXPECT_EQ(m_random.State(), CrtRandom(Seed).State());
 
     Name(runtime.social.party.slots[0].name, "Tejon");
-    outcome = Client::Scenes::RequestAParty(Context());
+    outcome = Client::Social::RequestAParty(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_EQ(m_sent.size(), 1U);
 }
 
-// 0x56d823..0x56e9ec: el AA lleva la clave y los diez bytes del nombre, al elegido o al de enfrente, sin aviso.
+// 0x56d823..0x56e9ec: the AA carries the key and the name's ten bytes, to the chosen one or the one in front, without a
+// warning.
 TEST_P(SocialRequestsTest, TheDuelChallengesWithTheName)
 {
     Choose(1);
-    ASSERT_TRUE(Client::Scenes::RequestADuel(Context()).HasValue());
+    ASSERT_TRUE(Client::Social::RequestADuel(Context()).HasValue());
     ExpectSent(0, {0xc1, 0x0f, 0xaa, 0x04, 0x56, 'B', 'r', 'e', 'z', 'a', 'l', 0, 0, 0, 0});
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 4 * CellRandoms + C3Randoms).State());
 
     Choose(-1);
-    ASSERT_TRUE(Client::Scenes::RequestADuel(Context()).HasValue());
+    ASSERT_TRUE(Client::Social::RequestADuel(Context()).HasValue());
     EXPECT_EQ(m_sent.size(), 2U);
     Near().angles.z = Front;
-    ASSERT_TRUE(Client::Scenes::RequestADuel(Context()).HasValue());
+    ASSERT_TRUE(Client::Social::RequestADuel(Context()).HasValue());
     EXPECT_EQ(m_sent.size(), 2U);
 }
 
-// /purchase (0x574c0c..0x57694d): las consultas de 0x10000 y de 0x20 sacan un rand() cada una (las de 0x40, 0x100 y
-// 0x8000, ninguno) y el pedido no lee celdas.
+// /purchase (0x574c0c..0x57694d): the queries of 0x10000 and 0x20 draw one rand() each (those of 0x40, 0x100 and
+// 0x8000, none) and the request reads no cells.
 constexpr int PurchasePanelRandoms = 2;
 
-// 0x574c97..0x57538b: el elegido recibe el C1 10 3F 05 con su clave y su nombre aunque esté lejos o muerto; el héroe
-// elegido no. Con o sin pedido, 1 y sin aviso.
+// 0x574c97..0x57538b: the chosen one receives the C1 10 3F 05 with its key and its name even if far away or dead; a
+// chosen hero does not. With or without a request, 1 and no warning.
 TEST_P(SocialRequestsTest, PurchaseAsksTheChosenWithoutTheCells)
 {
     Choose(2);
     Far().alive = false;
-    auto outcome = Client::Scenes::RequestTheShopItems(Context(), std::nullopt);
+    auto outcome = Client::Social::RequestTheShopItems(Context(), std::nullopt);
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     EXPECT_TRUE(outcome.Value().notices.empty());
@@ -390,15 +393,15 @@ TEST_P(SocialRequestsTest, PurchaseAsksTheChosenWithoutTheCells)
 
     Choose(0);
     m_random = CrtRandom(Seed);
-    outcome = Client::Scenes::RequestTheShopItems(Context(), "Tejon");
+    outcome = Client::Social::RequestTheShopItems(Context(), "Tejon");
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     EXPECT_EQ(m_sent.size(), 1U);
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, PurchasePanelRandoms).State());
 }
 
-// 0x574c0c..0x574c78 y 0x5766a7: la tienda de NPC, el almacén, el comercio, la caja del caos o el entrenador abiertos
-// dan el aviso 1121 y sale como chat. Las consultas paran en la primera abierta.
+// 0x574c0c..0x574c78 and 0x5766a7: an open NPC shop, storage, trade, chaos box or trainer gives warning 1121 and it
+// goes out as chat. The queries stop at the first open one.
 TEST_P(SocialRequestsTest, PurchaseStopsWithAnOpenPanel)
 {
     Choose(1);
@@ -407,12 +410,12 @@ TEST_P(SocialRequestsTest, PurchaseStopsWithAnOpenPanel)
     {
         open = 1;
         m_random = CrtRandom(Seed);
-        const auto outcome = Client::Scenes::RequestTheShopItems(Context(), "Brezal");
+        const auto outcome = Client::Social::RequestTheShopItems(Context(), "Brezal");
         open = 0;
         ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
         EXPECT_FALSE(outcome.Value().handled);
-        EXPECT_EQ(outcome.Value().notices, (std::vector<Client::UI::ChatCommandNotice>{
-                                               {Client::UI::ShopTrainerText, Client::UI::SystemMessage}}));
+        EXPECT_EQ(outcome.Value().notices, (std::vector<Client::Chat::ChatCommandNotice>{
+                                               {Client::Chat::ShopTrainerText, Client::Ui::SystemMessage}}));
         EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, randoms).State());
     };
     blocked(panels.npcShop, 1);
@@ -421,20 +424,20 @@ TEST_P(SocialRequestsTest, PurchaseStopsWithAnOpenPanel)
     blocked(panels.chaosBox, 2);
     panels.delegated.trainer = 1;
     m_random = CrtRandom(Seed);
-    const auto trainer = Client::Scenes::RequestTheShopItems(Context(), "Brezal");
+    const auto trainer = Client::Social::RequestTheShopItems(Context(), "Brezal");
     ASSERT_TRUE(trainer.HasValue()) << trainer.Error();
     EXPECT_FALSE(trainer.Value().handled);
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, PurchasePanelRandoms).State());
     EXPECT_TRUE(m_sent.empty());
 }
 
-// 0x575501..0x575e7f: sin elegido, el 3F 05 va a cada uno vivo con el nombre escrito (el héroe también) y el muerto
-// no lo recibe (07 Q-C967).
+// 0x575501..0x575e7f: without a chosen one, the 3F 05 goes to every living one with the typed name (the hero too) and
+// the dead one does not get it (07 Q-C967).
 TEST_P(SocialRequestsTest, PurchaseAsksEveryoneWithTheName)
 {
     Choose(-1);
     Name(Near().name, "Zorzal");
-    auto outcome = Client::Scenes::RequestTheShopItems(Context(), "Zorzal");
+    auto outcome = Client::Social::RequestTheShopItems(Context(), "Zorzal");
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     ASSERT_EQ(m_sent.size(), 2U);
@@ -444,33 +447,33 @@ TEST_P(SocialRequestsTest, PurchaseAsksEveryoneWithTheName)
 
     Near().alive = false;
     m_sent.clear();
-    outcome = Client::Scenes::RequestTheShopItems(Context(), "Zorzal");
+    outcome = Client::Social::RequestTheShopItems(Context(), "Zorzal");
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     ASSERT_EQ(m_sent.size(), 1U);
     ExpectSent(0, {0xc1, 0x10, 0x3f, 0x05, 0x04, 0x57, 'Z', 'o', 'r', 'z', 'a', 'l', 0, 0, 0, 0});
 
     m_sent.clear();
-    outcome = Client::Scenes::RequestTheShopItems(Context(), "Tejon");
+    outcome = Client::Social::RequestTheShopItems(Context(), "Tejon");
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     ASSERT_EQ(m_sent.size(), 1U);
     ExpectSent(0, {0xc1, 0x10, 0x3f, 0x05, 0x00, 0x21, 'T', 'e', 'j', 'o', 'n', 0, 0, 0, 0, 0});
 
     m_sent.clear();
     m_random = CrtRandom(Seed);
-    outcome = Client::Scenes::RequestTheShopItems(Context(), "Nadie");
+    outcome = Client::Social::RequestTheShopItems(Context(), "Nadie");
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     EXPECT_TRUE(m_sent.empty());
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, PurchasePanelRandoms).State());
 }
 
-// 0x575daf..0x575e66: con el buffer vacío, el primero vivo que mira al héroe, aunque esté lejos. Sin valor (sscanf no
-// lo llenó), el error.
+// 0x575daf..0x575e66: with the buffer empty, the first living one facing the hero, even if far away. Without a value
+// (sscanf did not fill it), the error.
 TEST_P(SocialRequestsTest, PurchaseWithAnEmptyNameAsksTheOneInFront)
 {
     Choose(-1);
     Near().angles.z = Front;
-    auto outcome = Client::Scenes::RequestTheShopItems(Context(), "");
+    auto outcome = Client::Social::RequestTheShopItems(Context(), "");
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     ASSERT_EQ(m_sent.size(), 1U);
@@ -479,12 +482,12 @@ TEST_P(SocialRequestsTest, PurchaseWithAnEmptyNameAsksTheOneInFront)
 
     Far().angles.z = Front;
     m_random = CrtRandom(Seed);
-    outcome = Client::Scenes::RequestTheShopItems(Context(), "");
+    outcome = Client::Social::RequestTheShopItems(Context(), "");
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_EQ(m_sent.size(), 1U);
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, PurchasePanelRandoms).State());
 
-    const auto unknown = Client::Scenes::RequestTheShopItems(Context(), std::nullopt);
+    const auto unknown = Client::Social::RequestTheShopItems(Context(), std::nullopt);
     ASSERT_FALSE(unknown.HasValue());
     EXPECT_NE(unknown.Error().find("Q-C967"), std::string::npos) << unknown.Error();
 }
@@ -499,8 +502,8 @@ public:
     }
 };
 
-// La ventana de comandos (0x406050 desde 0x40a499, CL9 hito 7, fase 3): el comando elegido sobre el personaje elegido
-// con el clic derecho, en el paso de la ventana abierta.
+// The commands window (0x406050 from 0x40a499, CL9 milestone 7, phase 3): the chosen command on the character chosen
+// with the right click, in the open window's step.
 class CommandsWindowTest : public SocialRequestsTest
 {
 protected:
@@ -510,14 +513,14 @@ protected:
         if (HasFatalFailure())
             return;
         std::map<std::size_t, std::string> texts = Client::Tests::ChatTexts();
-        texts[Client::UI::TradeLevelText] = "nivel bajo";
-        texts[Client::UI::DuelBusyText] = "otro duelo";
+        texts[Client::Chat::TradeLevelText] = "nivel bajo";
+        texts[Client::Chat::DuelBusyText] = "otro duelo";
         m_texts = Client::Tests::MakeTextTable(texts);
         game->world.OwnCharacter().level = 50;
         game->world.Runtime().panels.delegated.commands = 1;
     }
 
-    Client::Scenes::GameChatContext ChatContext()
+    Client::Chat::GameChatContext ChatContext()
     {
         return {.world = game->world,
                 .random = m_random,
@@ -526,7 +529,7 @@ protected:
                 .send = [this](Client::Protocol::Outgoing packet) { m_sent.push_back(std::move(packet)); }};
     }
 
-    // El paso de la ventana con el mouse lejos de ella, el comando y el elegido, y el clic derecho.
+    // The window's step with the mouse away from it, the command and the chosen one, and the right click.
     Client::Core::Expected<void, std::string> RightClick(std::int32_t command, std::int32_t chosen)
     {
         Client::Kernel::WorldRuntime& runtime = game->world.Runtime();
@@ -534,12 +537,12 @@ protected:
         Choose(chosen);
         runtime.ui.rightClick = true;
         runtime.ui.rightDown = true;
-        const Client::Scenes::GameChatContext chat = ChatContext();
-        return Client::Scenes::StepTheCommandsWindow(Client::Scenes::GameUiContext{
+        const Client::Chat::GameChatContext chat = ChatContext();
+        return Client::Hud::StepTheCommandsWindow(Client::Ui::GameUiContext{
             .world = game->world, .random = m_random, .input = m_input, .mouseX = 10, .mouseY = 10, .chat = &chat});
     }
 
-    Client::UI::CommandsWindowState& Window()
+    Client::Ui::CommandsWindowState& Window()
     {
         return game->world.Runtime().panels.delegated.commandsWindow;
     }
@@ -554,9 +557,9 @@ protected:
     Client::Input::InputState m_input;
 };
 
-// 0x406097..0x4061aa: el destino (+8) es el elegido a dos celdas o menos (Brezal al lado; Zorzal a tres, no), después
-// de leer las cuatro celdas. 0x40638d..0x406afd (el 1): el nivel del registro propio con su acceso, el 36 en C3 con el
-// aviso 475, y la ventana cerrada con los estados en 1.
+// 0x406097..0x4061aa: the target (+8) is the chosen one two cells away or less (Brezal next to it; Zorzal at three,
+// no), after reading the four cells. 0x40638d..0x406afd (the 1): the own record's level with its access, the 36 in C3
+// with warning 475, and the window closed with the states at 1.
 TEST_P(CommandsWindowTest, TheTradeCommandAsksTheChosenAndClosesTheWindow)
 {
     ASSERT_TRUE(RightClick(1, 2).HasValue());
@@ -580,8 +583,8 @@ TEST_P(CommandsWindowTest, TheTradeCommandAsksTheChosenAndClosesTheWindow)
         Client::Tests::AfterDraws(Seed, 4 * CellRandoms + Client::Models::OwnRecordCloseRandoms + C3Randoms).State());
 }
 
-// 0x40646a y 0x4064aa: sin el nivel de 0x6c8dc8, el aviso 478; con la tienda personal del otro, el 493 con el 2. Los
-// dos dejan el comando en −1 y la ventana abierta, sin paquete.
+// 0x40646a and 0x4064aa: without 0x6c8dc8's level, warning 478; with the other's personal shop, 493 with the 2. Both
+// leave the command at −1 and the window open, without a packet.
 TEST_P(CommandsWindowTest, TheTradeCommandRefusesALowLevelOrAShop)
 {
     game->world.OwnCharacter().level = 5;
@@ -591,14 +594,14 @@ TEST_P(CommandsWindowTest, TheTradeCommandRefusesALowLevelOrAShop)
     EXPECT_EQ(game->world.Runtime().panels.delegated.commands, 1);
 
     game->world.OwnCharacter().level = 6;
-    Client::Scenes::AddShopTitle(game->world, NearKey, 1, "Arcos");
+    Client::Social::AddShopTitle(game->world, NearKey, 1, "Arcos");
     ASSERT_TRUE(RightClick(1, 1).HasValue());
-    EXPECT_EQ(game->world.Runtime().chat.log.entries.front().type, Client::UI::ErrorMessage);
+    EXPECT_EQ(game->world.Runtime().chat.log.entries.front().type, Client::Ui::ErrorMessage);
     EXPECT_EQ(Window().chosen, -1);
     EXPECT_TRUE(m_sent.empty());
 }
 
-// 0x406b02 (el 2): el C1 10 3F 05 con la clave y el nombre, en C3, y la ventana cerrada.
+// 0x406b02 (the 2): the C1 10 3F 05 with the key and the name, in C3, and the window closed.
 TEST_P(CommandsWindowTest, TheShopCommandAsksForTheItems)
 {
     ASSERT_TRUE(RightClick(2, 1).HasValue());
@@ -606,8 +609,8 @@ TEST_P(CommandsWindowTest, TheShopCommandAsksForTheItems)
     EXPECT_EQ(game->world.Runtime().panels.delegated.commands, 0);
 }
 
-// 0x4061d3..0x406275 y 0x4072df (el 3 y el 10): fuera de la party, el 3 invita (el 40 y el aviso 476, la ventana
-// queda) y el 10 no se puede; en la party, al revés, y el 10 lo sigue (0x6c8e50).
+// 0x4061d3..0x406275 and 0x4072df (the 3 and the 10): outside the party, the 3 invites (the 40 and warning 476, the
+// window stays) and the 10 is not allowed; in the party, the reverse, and the 10 follows them (0x6c8e50).
 TEST_P(CommandsWindowTest, ThePartyCommandsInviteOrFollow)
 {
     ASSERT_TRUE(RightClick(10, 1).HasValue());
@@ -630,17 +633,17 @@ TEST_P(CommandsWindowTest, ThePartyCommandsInviteOrFollow)
     EXPECT_EQ(runtime.movement.followTarget, 1);
 }
 
-// 0x40a04e (el 4): el nombre al EDIT del susurro y el Enter del WndProc, que abre el chat. 0x4079a6 (el 11): sin duelo
-// el AA; con el rival, el AB; con otro, el aviso 915.
+// 0x40a04e (the 4): the name to the whisper EDIT and the WndProc's Enter, which opens the chat. 0x4079a6 (the 11):
+// without a duel the AA; with the rival, the AB; with another, warning 915.
 TEST_P(CommandsWindowTest, TheWhisperAndTheDuelCommands)
 {
     ASSERT_TRUE(RightClick(4, 1).HasValue());
-    EXPECT_EQ(game->world.Runtime().chat.input.whisper.text.Value(), "Brezal");
+    EXPECT_EQ(game->world.Runtime().chatInput.whisper.text.Value(), "Brezal");
     EXPECT_TRUE(game->world.Runtime().ui.chatOpen);
 
     ASSERT_TRUE(RightClick(11, 1).HasValue());
     ExpectSent(0, {0xc1, 0x0f, 0xaa, 0x04, 0x56, 'B', 'r', 'e', 'z', 'a', 'l', 0, 0, 0, 0});
-    Client::Scenes::DuelState& duel = game->world.Runtime().social.duel;
+    Client::Social::DuelState& duel = game->world.Runtime().social.duel;
     duel.active = 1;
     Name(duel.rivalName, "Brezal");
     ASSERT_TRUE(RightClick(11, 1).HasValue());
@@ -652,7 +655,7 @@ TEST_P(CommandsWindowTest, TheWhisperAndTheDuelCommands)
     EXPECT_EQ(m_sent.size(), 2U);
 }
 
-// Player.bmd para todos los tipos: la animación del comando 8 (0x4ea030).
+// Player.bmd for every type: command 8's animation (0x4ea030).
 class CommandModels final : public Client::Models::IModelLibrary
 {
 public:
@@ -671,7 +674,7 @@ public:
     Client::Models::Skeleton player = Client::Tests::PlayerActionsSkeleton();
 };
 
-// Los comandos del gremio (del 5 al 8, CL9 hito 8): sus avisos inventados y el cable en claro (el XOR32 en línea).
+// The guild commands (5 to 8, CL9 milestone 8): their made-up warnings and the cable in clear (the XOR32 inline).
 class GuildCommandsTest : public CommandsWindowTest
 {
 protected:
@@ -706,9 +709,9 @@ protected:
         Choose(chosen);
         runtime.ui.rightClick = true;
         runtime.ui.rightDown = true;
-        Client::Scenes::GameChatContext chat = ChatContext();
+        Client::Chat::GameChatContext chat = ChatContext();
         chat.models = &m_models;
-        return Client::Scenes::StepTheCommandsWindow(Client::Scenes::GameUiContext{
+        return Client::Hud::StepTheCommandsWindow(Client::Ui::GameUiContext{
             .world = game->world, .random = m_random, .input = m_input, .mouseX = 10, .mouseY = 10, .chat = &chat});
     }
 
@@ -723,9 +726,9 @@ protected:
     CommandModels m_models;
 };
 
-// 0x40627a..0x4062b1 y 0x4085d1..0x408a23 (el 5): el héroe sin gremio pide entrar al del maestro elegido: 0x78aba40 con
-// su clave, C1 05 50 04 56 en claro y el aviso 477 con su nombre; sin rand() más que los de las cuatro celdas. Con el
-// héroe en un gremio (+0x368 distinto de 0xff, +0x1f2 todavía negativo), el aviso 255 y el comando en −1.
+// 0x40627a..0x4062b1 and 0x4085d1..0x408a23 (the 5): the hero without a guild asks to join the chosen master's:
+// 0x78aba40 with its key, C1 05 50 04 56 in clear and warning 477 with its name; no rand() but the four cells'. With
+// the hero in a guild (+0x368 other than 0xff, +0x1f2 still negative), warning 255 and the command at −1.
 TEST_P(GuildCommandsTest, TheGuildCommandAsksToJoin)
 {
     ASSERT_TRUE(RightClick(7, 1).HasValue());
@@ -753,8 +756,9 @@ TEST_P(GuildCommandsTest, TheGuildCommandAsksToJoin)
     EXPECT_EQ(m_sent.size(), 1U);
 }
 
-// 0x4062b6..0x4062f9 y 0x408a24..0x409065 (el 6): con los dos maestros, el estado sale del +4 de la entrada del gremio
-// del héroe en la tabla: sin alianza, C1 07 E5 01 01 04 56 y el aviso 1358; ya con alianza, el estado en 0 y nada.
+// 0x4062b6..0x4062f9 and 0x408a24..0x409065 (the 6): with both masters, the state comes from +4 of the hero guild's
+// entry in the table: without an alliance, C1 07 E5 01 01 04 56 and warning 1358; already allied, the state at 0 and
+// nothing.
 TEST_P(GuildCommandsTest, TheAllianceCommandReadsTheGuildTable)
 {
     Hero().guildStatus = 0x80;
@@ -776,8 +780,9 @@ TEST_P(GuildCommandsTest, TheAllianceCommandReadsTheGuildTable)
     EXPECT_EQ(m_sent.size(), 1U);
 }
 
-// 0x409066 (el 7): C1 07 E5 02 01 y el aviso 1359. 0x409663 (el 8): la animación 0xb7 del héroe, el C1 05 18 con su
-// dirección y la acción 0x92, C1 07 E5 02 02 y el aviso 1360. Sin los modelos, el 8 corta antes de mandar nada.
+// 0x409066 (the 7): C1 07 E5 02 01 and warning 1359. 0x409663 (the 8): the hero's animation 0xb7, the C1 05 18 with
+// its direction and action 0x92, C1 07 E5 02 02 and warning 1360. Without the models, the 8 cuts before sending
+// anything.
 TEST_P(GuildCommandsTest, TheHostilityCommandsSendTheirRequests)
 {
     Hero().guildStatus = 0x80;
@@ -808,17 +813,18 @@ TEST_P(GuildCommandsTest, TheHostilityCommandsSendTheirRequests)
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 4 * CellRandoms).State());
 }
 
-// 0x573f85..0x574bd5 (/guild): sin gremio, el elegido al lado: 0x78aba40 con su clave, C1 05 50 04 56 en claro, el
-// aviso 477 con su nombre y solo los rand() de las cuatro celdas. Sin elegido, el de enfrente (Brezal mira al héroe).
-// Sin el mundo cargado, nada. Con gremio, el aviso 255 sin mirar a nadie.
+// 0x573f85..0x574bd5 (/guild): without a guild, the chosen one next to the hero: 0x78aba40 with its key,
+// C1 05 50 04 56 in clear, warning 477 with its name and only the four cells' rand(). Without a chosen one, the one in
+// front (Brezal faces the hero). Without the world loaded, nothing. With a guild, warning 255 without looking at
+// anyone.
 TEST_P(GuildCommandsTest, TheGuildChatCommandAsksTheChosenOrTheOneInFront)
 {
     Choose(1);
-    auto asked = Client::Scenes::RequestAGuildJoin(ChatContext());
+    auto asked = Client::Hud::RequestAGuildJoin(ChatContext());
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     EXPECT_TRUE(asked.Value().handled);
     ASSERT_EQ(asked.Value().notices.size(), 1U);
-    EXPECT_EQ(asked.Value().notices[0].type, Client::UI::SystemMessage);
+    EXPECT_EQ(asked.Value().notices[0].type, Client::Ui::SystemMessage);
     EXPECT_EQ(asked.Value().notices[0].formatted, "pediste el gremio a Brezal");
     ASSERT_EQ(m_sent.size(), 1U);
     ExpectSentInTheClear(0, {0xc1, 0x05, 0x50, 0x04, 0x56});
@@ -828,14 +834,14 @@ TEST_P(GuildCommandsTest, TheGuildChatCommandAsksTheChosenOrTheOneInFront)
     Choose(-1);
     game->world.Runtime().guild.requester = 0;
     m_random = CrtRandom(Seed);
-    asked = Client::Scenes::RequestAGuildJoin(ChatContext());
+    asked = Client::Hud::RequestAGuildJoin(ChatContext());
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     ASSERT_EQ(m_sent.size(), 2U);
     ExpectSentInTheClear(1, {0xc1, 0x05, 0x50, 0x04, 0x56});
     EXPECT_EQ(game->world.Runtime().guild.requester, 0x0456);
 
     game->world.Runtime().drawingEnabled = false;
-    asked = Client::Scenes::RequestAGuildJoin(ChatContext());
+    asked = Client::Hud::RequestAGuildJoin(ChatContext());
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     EXPECT_TRUE(asked.Value().handled);
     EXPECT_TRUE(asked.Value().notices.empty());
@@ -843,28 +849,28 @@ TEST_P(GuildCommandsTest, TheGuildChatCommandAsksTheChosenOrTheOneInFront)
 
     Hero().guildStatus = 0x00;
     m_random = CrtRandom(Seed);
-    asked = Client::Scenes::RequestAGuildJoin(ChatContext());
+    asked = Client::Hud::RequestAGuildJoin(ChatContext());
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
-    EXPECT_EQ(asked.Value().notices, (std::vector<Client::UI::ChatCommandNotice>{{255, Client::UI::SystemMessage}}));
+    EXPECT_EQ(asked.Value().notices, (std::vector<Client::Chat::ChatCommandNotice>{{255, Client::Ui::SystemMessage}}));
     EXPECT_EQ(m_sent.size(), 2U);
     EXPECT_EQ(m_random.State(), CrtRandom(Seed).State());
 }
 
-// 0x570d7e..0x573f48 (/union, /rival y /rivaloff): sin gremio, el aviso 1355. Con él, al elegido o al de enfrente sin
-// mirar su gremio: C1 07 E5 01 01 y el 1358, E5 02 01 y el 1359, y la animación 0xb7, el C1 05 18 con la acción 0x92,
-// E5 02 02 y el 1360. Sin los modelos, /rivaloff corta antes de mandar nada.
+// 0x570d7e..0x573f48 (/union, /rival and /rivaloff): without a guild, warning 1355. With one, to the chosen one or the
+// one in front without checking its guild: C1 07 E5 01 01 and 1358, E5 02 01 and 1359, and animation 0xb7, the
+// C1 05 18 with action 0x92, E5 02 02 and 1360. Without the models, /rivaloff cuts before sending anything.
 TEST_P(GuildCommandsTest, TheRelationChatCommandsSendTheirRequests)
 {
-    using Client::UI::GuildRelationCommand;
+    using Client::Chat::GuildRelationCommand;
     Choose(1);
-    auto asked = Client::Scenes::RequestAGuildRelation(ChatContext(), GuildRelationCommand::Union);
+    auto asked = Client::Hud::RequestAGuildRelation(ChatContext(), GuildRelationCommand::Union);
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
-    EXPECT_EQ(asked.Value().notices, (std::vector<Client::UI::ChatCommandNotice>{{1355, Client::UI::SystemMessage}}));
+    EXPECT_EQ(asked.Value().notices, (std::vector<Client::Chat::ChatCommandNotice>{{1355, Client::Ui::SystemMessage}}));
     EXPECT_TRUE(m_sent.empty());
 
     Hero().guildStatus = 0x00;
     Hero().word1f2 = 3;
-    asked = Client::Scenes::RequestAGuildRelation(ChatContext(), GuildRelationCommand::Union);
+    asked = Client::Hud::RequestAGuildRelation(ChatContext(), GuildRelationCommand::Union);
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     ASSERT_EQ(asked.Value().notices.size(), 1U);
     EXPECT_EQ(asked.Value().notices[0].formatted, "alianza con Brezal");
@@ -872,22 +878,22 @@ TEST_P(GuildCommandsTest, TheRelationChatCommandsSendTheirRequests)
     ExpectSentInTheClear(0, {0xc1, 0x07, 0xe5, 0x01, 0x01, 0x04, 0x56});
 
     Choose(-1);
-    asked = Client::Scenes::RequestAGuildRelation(ChatContext(), GuildRelationCommand::Rival);
+    asked = Client::Hud::RequestAGuildRelation(ChatContext(), GuildRelationCommand::Rival);
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     EXPECT_EQ(asked.Value().notices[0].formatted, "rivales con Brezal");
     ASSERT_EQ(m_sent.size(), 2U);
     ExpectSentInTheClear(1, {0xc1, 0x07, 0xe5, 0x02, 0x01, 0x04, 0x56});
 
-    const auto cut = Client::Scenes::RequestAGuildRelation(ChatContext(), GuildRelationCommand::RivalOff);
+    const auto cut = Client::Hud::RequestAGuildRelation(ChatContext(), GuildRelationCommand::RivalOff);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x571079"), std::string::npos) << cut.Error();
     EXPECT_EQ(m_sent.size(), 2U);
 
     Choose(1);
     m_random = CrtRandom(Seed);
-    Client::Scenes::GameChatContext chat = ChatContext();
+    Client::Chat::GameChatContext chat = ChatContext();
     chat.models = &m_models;
-    asked = Client::Scenes::RequestAGuildRelation(chat, GuildRelationCommand::RivalOff);
+    asked = Client::Hud::RequestAGuildRelation(chat, GuildRelationCommand::RivalOff);
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     EXPECT_EQ(asked.Value().notices[0].formatted, "fin con Brezal");
     EXPECT_EQ(Hero().animation.action, 0xb7);

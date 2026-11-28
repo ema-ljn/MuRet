@@ -1,7 +1,7 @@
 #include "Crt/CrtRandom.h"
 #include "Session/MapLoad.h"
 #include "Assets/ModelTextureTable.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Assets/TerrainTiles.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
@@ -14,12 +14,14 @@
 #include "Render/Pass3D.h"
 #include "Render/TextureSlot.h"
 #include "MapScripts/Kalima/KalimaResources.h"
+#include "Kernel/KalimaWater.h"
 #include "MapScripts/Kalima/KalimaWorld.h"
 #include "MapScripts/Kalima/KalimaWaves.h"
 #include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainState.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
+#include "support/KalimaWaves.h"
 #include "support/SceneDataFiles.h"
 #include "support/TemporaryFolder.h"
 
@@ -70,7 +72,7 @@ protected:
         return Client::Scenes::LoadMap(map, {.dataRoot = root,
                                              .world = *m_world,
                                              .terrain = m_terrain,
-                                             .scene = Client::Scenes::SceneId::Game,
+                                             .scene = Client::Kernel::SceneId::Game,
                                              .playerKey = 5,
                                              .random = m_random});
     }
@@ -107,7 +109,7 @@ TEST_F(KalimaSceneLoadingTest, AllSevenMapsLoadRealCpuDataAndWaterResourcesBefor
         ASSERT_TRUE(m_world->Map().kalima->Draw(frame, 64, 64).HasValue());
         EXPECT_EQ(frame.Vertices().size(), 20172u);
         EXPECT_EQ(m_random.State(), state);
-        EXPECT_FALSE(m_world->Map().kalima->Waves().selected);
+        EXPECT_FALSE(Client::Tests::WavesOf(*m_world->Map().kalima).selected);
     }
     tiles.Release();
     EXPECT_EQ(table.References(TextureSlot{0x23}), 0);
@@ -116,14 +118,14 @@ TEST_F(KalimaSceneLoadingTest, AllSevenMapsLoadRealCpuDataAndWaterResourcesBefor
 }
 TEST_F(KalimaSceneLoadingTest, ReentryAndAnOrdinaryMapReplaceTheOwnerOnlyAfterTheNativeLoadStage)
 {
-    m_world->Map().kalima = std::make_unique<Client::World::KalimaWorld>(24);
+    m_world->Map().kalima = std::make_unique<Client::MapScripts::Kalima::KalimaWorld>(24);
     ASSERT_TRUE(m_world->Map().kalima->Disturb(64, 64, 3, 1000000, m_random).HasValue());
     const auto* previous = m_world->Map().kalima.get();
     Client::Tests::TemporaryFolder missing("kalima-failed-stage");
     const auto failed = Load(0, missing.Path());
     ASSERT_FALSE(failed.HasValue());
     EXPECT_EQ(m_world->Map().kalima.get(), previous);
-    EXPECT_EQ(m_world->Map().kalima->Waves().planes[0][128 * 256 + 128], 3u);
+    EXPECT_EQ(Client::Tests::WavesOf(*m_world->Map().kalima).planes[0][128 * 256 + 128], 3u);
     ASSERT_TRUE(Load(0, m_root).HasValue());
     EXPECT_EQ(m_world->Map().kalima, nullptr);
     ASSERT_TRUE(Load(24, m_root).HasValue());
@@ -131,13 +133,13 @@ TEST_F(KalimaSceneLoadingTest, ReentryAndAnOrdinaryMapReplaceTheOwnerOnlyAfterTh
     ASSERT_TRUE(m_world->Map().kalima->Disturb(64, 64, 3, 1000000, m_random).HasValue());
     ASSERT_TRUE(Load(24, m_root).HasValue());
     ASSERT_NE(m_world->Map().kalima, nullptr);
-    EXPECT_EQ(m_world->Map().kalima->Waves().planes[0][128 * 256 + 128], 0u);
-    EXPECT_FALSE(m_world->Map().kalima->Waves().selected);
+    EXPECT_EQ(Client::Tests::WavesOf(*m_world->Map().kalima).planes[0][128 * 256 + 128], 0u);
+    EXPECT_FALSE(Client::Tests::WavesOf(*m_world->Map().kalima).selected);
 }
 TEST_F(KalimaSceneLoadingTest, LoadRevisionInvalidatesEveryAttemptIncludingFailuresAndSameMapReentry)
 {
     EXPECT_EQ(m_world->Map().loadRevision, 0u);
-    m_world->Map().kalima = std::make_unique<Client::World::KalimaWorld>(24);
+    m_world->Map().kalima = std::make_unique<Client::MapScripts::Kalima::KalimaWorld>(24);
     const auto* previous = m_world->Map().kalima.get();
     Client::Tests::TemporaryFolder missing("kalima-revision-failure");
     const auto state = m_random.State();
@@ -153,7 +155,7 @@ TEST_F(KalimaSceneLoadingTest, LoadRevisionInvalidatesEveryAttemptIncludingFailu
     ASSERT_TRUE(m_world->Map().kalima->Disturb(64, 64, 3, 1000000, m_random).HasValue());
     ASSERT_TRUE(Load(24, m_root).HasValue());
     EXPECT_EQ(m_world->Map().loadRevision, 4u);
-    EXPECT_EQ(m_world->Map().kalima->Waves().planes[0][128 * 256 + 128], 0u);
+    EXPECT_EQ(Client::Tests::WavesOf(*m_world->Map().kalima).planes[0][128 * 256 + 128], 0u);
     ASSERT_TRUE(Load(0, m_root).HasValue());
     EXPECT_EQ(m_world->Map().loadRevision, 5u);
     EXPECT_EQ(m_world->Map().kalima, nullptr);
@@ -188,7 +190,7 @@ TEST(KalimaSceneTextureTest, APartialUploadRollsBackOnlyItsSuccessfulPhysicalRef
     SlotFailureStore store;
     ModelTextureTable table;
     table.Bind(store);
-    const auto decoded = Client::World::LoadKalimaTextures(Client::Tests::RepoDataDir());
+    const auto decoded = Client::MapScripts::Kalima::LoadKalimaTextures(Client::Tests::RepoDataDir());
     ASSERT_TRUE(decoded.HasValue());
     ASSERT_TRUE(table.Upload(decoded.Value()[0]).HasValue());
     table.Acquire(TextureSlot{0x23});
@@ -213,7 +215,8 @@ TEST(KalimaSceneTextureTest, MissingRequiredWaterFailsBeforeAnyPhysicalUpload)
 {
     Client::Tests::TemporaryFolder missing("kalima-missing-water");
     Client::Tests::WriteTextureSet(missing.Path(), Client::Terrain::KalimaWaterTextureSet(), std::uint16_t{0x24});
-    // 616ec0 pide drop01 con sexto 1 antes de llegar a water2: el fixture debe alcanzar esa segunda frontera.
+    // 0x616ec0 asks for drop01 with its sixth argument at 1 before reaching water2: the fixture must reach that second
+    // boundary.
     const auto drop = Client::Terrain::DropTexture();
     const std::array<Client::Data::Textures::TextureSetEntry, 1> prefix{{{drop.path, drop.slot, drop.sampling}}};
     Client::Tests::WriteTextureSet(missing.Path(), prefix);
@@ -237,7 +240,7 @@ TEST(KalimaSceneTextureTest, TheNativeOptionalAlphaWaterMayBeSkippedWhileTheRequ
     const std::array<Client::Data::Textures::TextureSetEntry, 2> entries{
         {{box.path, box.slot, box.sampling}, {drop.path, drop.slot, drop.sampling}}};
     Client::Tests::WriteTextureSet(folder.Path(), entries);
-    // Preparación del epílogo618dd1..618e40: este test sólo deja ausente water1, no 33 archivos ajenos.
+    // Setup of the 0x618dd1..0x618e40 epilogue: this test only leaves water1 missing, not 33 unrelated files.
     std::vector<Client::Data::Textures::TextureSetEntry> epilogue;
     const auto waters = Client::Terrain::CausticTextures(24);
     for (const auto& water : waters)

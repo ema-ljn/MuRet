@@ -2,16 +2,19 @@
 
 #include "Core/Expected.h"
 #include "Core/IClock.h"
+#include "GameApi.h"
 
 #include <string>
+
+namespace Client::Kernel
+{
+struct GameObjectPass;
+struct WorldObject;
+} // namespace Client::Kernel
 
 namespace Client::Render
 {
 class ModelBatch;
-}
-namespace Client::World
-{
-struct WorldObject;
 }
 namespace Client::Models
 {
@@ -23,14 +26,14 @@ namespace Client::Actors::Drawing
 struct DrawnObject;
 } // namespace Client::Actors::Drawing
 
-namespace Client::Scenes
+namespace Client::MapScripts::Kalima
 {
-struct GameObjectPass;
-// 438fe0/43948d: cola pública del cuerpo de Kalima, ya emitido por el caller.
+// 0x438fe0/0x43948d: the public tail of the Kalima body, which the caller already emitted.
 [[nodiscard]] Core::Expected<void, std::string>
-DrawKalimaObjectTail(Render::ModelBatch& batch, const Models::IModelLibrary& models, const World::WorldObject& object,
-                     const Actors::Drawing::DrawnObject& drawn, Core::Duration frameClock, const GameObjectPass& pass);
-// 6044ed→438c10 después del rand común. Los prefijos fallidos quedan visibles al caller.
-[[nodiscard]] Core::Expected<void, std::string> StepKalimaObjectFrame(World::WorldObject& object,
-                                                                      const GameObjectPass& pass);
-} // namespace Client::Scenes
+DrawKalimaObjectTail(Render::ModelBatch& batch, const Models::IModelLibrary& models, const Kernel::WorldObject& object,
+                     const Actors::Drawing::DrawnObject& drawn, Core::Duration frameClock,
+                     const Kernel::GameObjectPass& pass);
+// 0x6044ed→0x438c10 after the common rand(). Failed prefixes stay visible to the caller.
+[[nodiscard]] GAME_API Core::Expected<void, std::string> StepKalimaObjectFrame(Kernel::WorldObject& object,
+                                                                               const Kernel::GameObjectPass& pass);
+} // namespace Client::MapScripts::Kalima

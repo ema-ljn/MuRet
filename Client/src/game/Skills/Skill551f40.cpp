@@ -2,8 +2,8 @@
 
 #include "Core/Expected.h"
 #include "Tables/SkillTable.h"
+#include "Tables/SkillRecord.h"
 #include "Models/LogicalAccess.h"
-#include "Movement/GameMovementState.h"
 #include "Skills/SkillDelays.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
@@ -13,14 +13,14 @@
 #include <format>
 #include <string>
 
-namespace Client::Scenes
+namespace Client::Skills
 {
 namespace
 {
-constexpr std::size_t LevelOffset = 0x20;  // byte
-constexpr std::size_t EnergyOffset = 0x2c; // byte: con 0, la skill no pide energía
+constexpr std::size_t LevelOffset = Tables::SkillRecordLayout::Level;
+constexpr std::size_t EnergyOffset = Tables::SkillRecordLayout::Energy; // with 0, the skill asks for no energy
 constexpr std::int32_t EnergyFactor = 4;
-constexpr std::int32_t EnergyDivisor = 100; // 0x5520f4: IMUL por 0x51eb851f y SAR 5
+constexpr std::int32_t EnergyDivisor = 100; // 0x5520f4: IMUL by 0x51eb851f and SAR 5
 constexpr std::int32_t EnergyBase = 20;
 } // namespace
 
@@ -31,7 +31,7 @@ Core::Expected<std::int32_t, std::string> SkillEnergyRequirement(std::uint8_t sk
     const auto record = context.skills->Record(skill);
     if (!record)
         return Core::Unexpected(std::format("0x551f40: Skill.bmd no tiene la skill {}", skill));
-    const Models::LogicalAccess entry(context.world.Runtime().movement.skillDepths[skill], context.random,
+    const Models::LogicalAccess entry(context.world.Runtime().skillDepths[skill], context.random,
                                       static_cast<std::uint16_t>(Tables::SkillRecordSize));
     const auto energy = std::to_integer<std::int32_t>((*record)[EnergyOffset]);
     if (energy == 0)
@@ -39,4 +39,4 @@ Core::Expected<std::int32_t, std::string> SkillEnergyRequirement(std::uint8_t sk
     const auto level = std::to_integer<std::int32_t>((*record)[LevelOffset]);
     return level * energy * EnergyFactor / EnergyDivisor + EnergyBase;
 }
-} // namespace Client::Scenes
+} // namespace Client::Skills

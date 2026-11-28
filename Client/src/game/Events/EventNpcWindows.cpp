@@ -12,9 +12,9 @@
 #include "Kernel/ActorState.h"
 #include "Events/EventGlobals.h"
 #include "Chat/GameChat.h"
-#include "Hud/GameHud.h"
-#include "Hud/GameUi.h"
-#include "Hud/GameWindowDrawing.h"
+#include "Ui/GameHudContext.h"
+#include "Ui/GameUiContext.h"
+#include "Ui/GameWindowDrawing.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
 #include "Kernel/WorldRuntime.h"
@@ -25,6 +25,7 @@
 #include "Kernel/CharacterClass.h"
 #include "Ui/PanelRegistry.h"
 #include "Kernel/ItemState.h"
+#include "Ui/GameUiState.h"
 
 #include <array>
 #include <cstddef>
@@ -37,42 +38,42 @@
 #include <utility>
 #include <vector>
 
-namespace Client::Scenes
+namespace Client::Events
 {
 namespace
 {
 using Result = Core::Expected<void, std::string>;
 using Render::Text::FontKind;
 
-// La esquina de las ventanas de NPC de la derecha (0x78aba28 y 0x78aba2c).
+// The corner of the right-hand NPC windows (0x78aba28 and 0x78aba2c).
 constexpr std::int32_t WindowLeft = 0x104;
 constexpr std::int32_t WindowTop = 0;
-// Los botones: Interface\... 0xf0 de 140 de ancho (0x6b8ca8) desde x + 25 (0x6b8808), con du = 0,83203125.
+// The buttons: Interface\... 0xf0, 140 wide (0x6b8ca8) from x + 25 (0x6b8808), with du = 0.83203125.
 constexpr std::uint16_t ButtonSlot = 0xf0;
 constexpr double ButtonLeft = 25.0;
 constexpr float ButtonWidth = 140.0f;
 constexpr float ButtonDu = 0.83203125f;
-// Devil Square: desde y + 187 (0x6ba638), de a 40 (0x6b8bf4), de 35 de alto (0x6b8974); seis.
+// Devil Square: from y + 187 (0x6ba638), in steps of 40 (0x6b8bf4), 35 high (0x6b8974); six.
 constexpr double SquareTop = 187.0;
 constexpr double SquareStep = 40.0;
 constexpr float SquareHeight = 35.0f;
 constexpr std::size_t SquareCount = 6;
-// Blood Castle: desde y + 170 (0x6b899c), de a 35, de 30 de alto (0x41f00000 y 0x6b8858); siete.
+// Blood Castle: from y + 170 (0x6b899c), in steps of 35, 30 high (0x41f00000 and 0x6b8858); seven.
 constexpr double BridgeTop = 170.0;
 constexpr double BridgeStep = 35.0;
 constexpr float BridgeHeight = 30.0f;
 constexpr std::size_t BridgeCount = 7;
-// 0x5e598c y 0x5e6082: el paso mira la x entre 285 (0x6ba458) y 425 (0x6ba634), sin la esquina.
+// 0x5e598c and 0x5e6082: the step checks x between 285 (0x6ba458) and 425 (0x6ba634), without the corner.
 constexpr double StepLeft = 285.0;
 constexpr double StepRight = 425.0;
 
-// 0x6ba4c8 y 0x6ba4f8: {mínimo, máximo} de los seis cuadrados, y los del Magic Gladiator y del Dark Lord.
+// 0x6ba4c8 and 0x6ba4f8: {minimum, maximum} of the six squares, and those of the Magic Gladiator and the Dark Lord.
 using LevelRange = std::array<std::int32_t, 2>;
 constexpr std::array<LevelRange, SquareCount> SquareLevels{
     {{15, 130}, {131, 180}, {181, 230}, {231, 400}, {281, 330}, {331, 400}}};
 constexpr std::array<LevelRange, SquareCount> SquareLevelsOfTheSecondClasses{
     {{15, 110}, {111, 160}, {161, 210}, {211, 400}, {261, 310}, {311, 400}}};
-// 0x6ba528: los siete puentes y, siete después, los del Magic Gladiator y del Dark Lord.
+// 0x6ba528: the seven bridges and, seven later, those of the Magic Gladiator and the Dark Lord.
 constexpr std::array<LevelRange, BridgeCount * 2> BridgeLevels{{{15, 80},
                                                                 {81, 130},
                                                                 {131, 180},
@@ -87,8 +88,8 @@ constexpr std::array<LevelRange, BridgeCount * 2> BridgeLevels{{{15, 80},
                                                                 {211, 260},
                                                                 {261, 310},
                                                                 {311, 400}}};
-// La clase & 7 del Magic Gladiator y del Dark Lord.
-// 0x5f5c50 y 0x5f63a9: con un máximo de más de 10000, el texto sin máximo.
+// The class & 7 of the Magic Gladiator and the Dark Lord.
+// 0x5f5c50 and 0x5f63a9: with a maximum over 10000, the text without a maximum.
 constexpr std::int32_t OpenMaximum = 0x2710;
 
 constexpr std::size_t SquareText = 645;
@@ -99,14 +100,14 @@ constexpr std::size_t BridgeText = 847;
 constexpr std::size_t OpenBridgeText = 848;
 constexpr std::size_t BloodCastleTitle = 846;
 constexpr std::size_t BloodCastleStory = 832;
-// 0x5e5ab2, 0x5e5ae5 y 0x5e5b1d: muy alto, muy bajo y sin invitación; 0x5e6138: sin la capa.
+// 0x5e5ab2, 0x5e5ae5 and 0x5e5b1d: too high, too low and no invitation; 0x5e6138: no cloak.
 constexpr std::size_t TooHighText = 686;
 constexpr std::size_t TooLowText = 687;
 constexpr std::size_t NoInvitationText = 677;
 constexpr std::size_t NoCloakText = 854;
-// [ebp-0x68] y [ebp-0xa8]: 64 bytes para el renglón del botón.
+// [ebp-0x68] and [ebp-0xa8]: 64 bytes for the button's line.
 constexpr std::size_t RowBuffer = 0x40;
-// 0x5f64d2: 832 en a lo sumo 7 renglones de menos de 26 bytes.
+// 0x5f64d2: 832 in at most 7 lines of under 26 bytes.
 constexpr std::size_t StoryLines = 7;
 constexpr std::size_t StoryLineBytes = 0x1a;
 
@@ -120,19 +121,19 @@ constexpr Render::Color SquareColor{0.9f, 0.8f, 0.7f, 1.0f};
 constexpr Render::Color BridgeColor{0.7f, 0.7f, 0.9f, 1.0f};
 constexpr Render::Color ClosedBridgeColor{0.4f, 0.4f, 0.5f, 1.0f};
 
-// Las cajas de 0x554180 en 640 × 480: los renglones de Devil Square (0x74), los títulos y los de Blood Castle (0x78) y
-// los textos de abajo (0x82).
+// The 0x554180 boxes in 640 × 480: the Devil Square lines (0x74), the titles and the Blood Castle lines (0x78) and the
+// bottom texts (0x82).
 constexpr std::uint32_t SquareBox = 0x74;
 constexpr std::uint32_t TitleBox = 0x78;
 constexpr std::uint32_t StoryBox = 0x82;
 
-// La invitación de Devil Square (14/19) y la capa de Blood Castle (13/18).
+// Devil Square's invitation (14/19) and Blood Castle's cloak (13/18).
 constexpr std::uint16_t DevilsInvitation = 0x1c13;
 constexpr std::uint16_t CloakOfInvisibility = 0x1a12;
-// Lo que suman al lugar de la casilla 0x5e5c8f y 0x5e62d9.
+// What 0x5e5c8f and 0x5e62d9 add to the slot's place.
 constexpr std::int32_t SquarePlaceBias = 0x18;
 constexpr std::int32_t BridgePlaceBias = 0xc;
-// 0x5e611a: el puente 7 vale también con la capa de nivel 6.
+// 0x5e611a: bridge 7 also accepts the level 6 cloak.
 constexpr std::int32_t LastBridge = 7;
 constexpr std::int32_t LastBridgeSecondCloak = 6;
 
@@ -145,8 +146,8 @@ bool SecondClass(std::uint8_t characterClass)
     return kind == Kernel::CharacterClass::MagicGladiator || kind == Kernel::CharacterClass::DarkLord;
 }
 
-// left ≤ mouse < left + ancho y top ≤ mouse < top + alto en la x87, sin un ítem en el cursor (0x7879fbc).
-bool Hovered(const GameHudContext& context, float left, float top, float height)
+// left ≤ mouse < left + width and top ≤ mouse < top + height in the x87, without an item on the cursor (0x7879fbc).
+bool Hovered(const Ui::GameHudContext& context, float left, float top, float height)
 {
     const auto x = static_cast<double>(context.mouse.x);
     const auto y = static_cast<double>(context.mouse.y);
@@ -158,14 +159,14 @@ bool Hovered(const GameHudContext& context, float left, float top, float height)
 Core::Expected<std::string_view, std::string> TextOf(const Tables::TextTable* texts, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = UI::TextAt(texts, index);
+    const std::optional<std::string_view> text = Ui::TextAt(texts, index);
     if (!text)
         return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
     return *text;
 }
 
-// sprintf (0x69fd9b) de un texto de Text.bmd a los 64 bytes de la pila.
-Core::Expected<std::string, std::string> RowText(const GameHudContext& context, std::size_t index,
+// sprintf (0x69fd9b) of a Text.bmd text into the 64 stack bytes.
+Core::Expected<std::string, std::string> RowText(const Ui::GameHudContext& context, std::size_t index,
                                                  std::span<const Crt::FormatArgument> arguments, std::string_view where)
 {
     auto format = TextOf(context.texts, index, where);
@@ -180,8 +181,8 @@ Core::Expected<std::string, std::string> RowText(const GameHudContext& context, 
     return text;
 }
 
-// El renglón de un botón: 646 (o 848) sin el máximo si pasa de 10000, o 645 (847) con los dos.
-Core::Expected<std::string, std::string> ButtonText(const GameHudContext& context, std::size_t text,
+// A button's line: 646 (or 848) without the maximum if it is over 10000, or 645 (847) with both.
+Core::Expected<std::string, std::string> ButtonText(const Ui::GameHudContext& context, std::size_t text,
                                                     std::size_t openText, std::int32_t number, const LevelRange& levels,
                                                     std::string_view where)
 {
@@ -194,24 +195,24 @@ Core::Expected<std::string, std::string> ButtonText(const GameHudContext& contex
     return RowText(context, text, arguments, where);
 }
 
-// 0x5f5cf9..0x5f5d52 y 0x5f6444..0x5f649d: glColor3f(1, 1, 1), el título en (x + 0x23, y + 0xc) con 0xffdcdcdc sobre
-// 0xff141414, la fuente normal, el texto blanco sobre 0 y la mezcla normal.
-Result DrawTheTitle(GameHudContext& context, std::size_t index, std::string_view where)
+// 0x5f5cf9..0x5f5d52 and 0x5f6444..0x5f649d: glColor3f(1, 1, 1), the title at (x + 0x23, y + 0xc) in 0xffdcdcdc over
+// 0xff141414, the normal font, white text over 0 and the normal blend.
+Result DrawTheTitle(Ui::GameHudContext& context, std::size_t index, std::string_view where)
 {
     context.sprites.SetColor(White);
     context.hud.textColors = TitleColors;
     auto title = TextOf(context.texts, index, where);
     if (!title.HasValue())
         return Core::Unexpected(std::move(title).Error());
-    WindowDrawing::DrawInBox(context, WindowLeft + 0x23, WindowTop + 0xc, title.Value(), TitleBox);
-    WindowDrawing::SelectFont(context, FontKind::Normal);
+    Ui::WindowDrawing::DrawInBox(context, WindowLeft + 0x23, WindowTop + 0xc, title.Value(), TitleBox);
+    Ui::WindowDrawing::SelectFont(context, FontKind::Normal);
     context.hud.textColors = WhiteText;
     context.sprites.SetBlend(Render::BlendMode::Alpha);
     return {};
 }
 
 // 0x5f5916..0x5f5de6.
-Result DrawTheDevilSquareWindow(GameHudContext& context)
+Result DrawTheDevilSquareWindow(Ui::GameHudContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const bool write = !context.projecting;
@@ -221,16 +222,16 @@ Result DrawTheDevilSquareWindow(GameHudContext& context)
         runtime.ui.npcWindowY = WindowTop;
     }
     Render::SpriteBatch& sprites = context.sprites;
-    WindowDrawing::DrawTheWindowBack(sprites, WindowLeft, WindowTop);
+    Ui::WindowDrawing::DrawTheWindowBack(sprites, WindowLeft, WindowTop);
     context.hud.textColors = DevilSquareColors;
     const float left = F32(static_cast<double>(WindowLeft) + ButtonLeft);
-    WindowDrawing::SelectFont(context, FontKind::Bold);
+    Ui::WindowDrawing::SelectFont(context, FontKind::Bold);
     float top = F32(static_cast<double>(WindowTop) + SquareTop);
     for (std::size_t square = 0; square < SquareCount; ++square)
     {
         sprites.SetColor(Hovered(context, left, top, SquareHeight) ? White : SquareColor);
-        WindowDrawing::Quad(sprites, ButtonSlot, left, top, ButtonWidth, SquareHeight, ButtonDu, 1.0f);
-        // 0x5f5a3f..0x5f5b2a: los niveles de la tabla y, con el registro propio abierto, los de la clase 3 o 4.
+        Ui::WindowDrawing::Quad(sprites, ButtonSlot, left, top, ButtonWidth, SquareHeight, ButtonDu, 1.0f);
+        // 0x5f5a3f..0x5f5b2a: the table's levels and, with the own record open, those of class 3 or 4.
         LevelRange levels = SquareLevels[square];
         {
             const Models::LogicalAccess own(context.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
@@ -243,26 +244,27 @@ Result DrawTheDevilSquareWindow(GameHudContext& context)
             ButtonText(context, SquareText, OpenSquareText, static_cast<std::int32_t>(square) + 1, levels, "0x5f5c8a");
         if (!text.HasValue())
             return Core::Unexpected(std::move(text).Error());
-        WindowDrawing::DrawInBox(context, Truncate(left) + 0xc, Truncate(top) + 0xc, text.Value(), SquareBox);
+        Ui::WindowDrawing::DrawInBox(context, Truncate(left) + 0xc, Truncate(top) + 0xc, text.Value(), SquareBox);
         top = F32(static_cast<double>(top) + SquareStep);
     }
     if (auto title = DrawTheTitle(context, DevilSquareTitle, "0x5f5d52"); !title.HasValue())
         return title;
-    // 0x5f5d8a..0x5f5dd9: 670 a 675 en (x + 0x1e, y + 0x41), de a 20.
+    // 0x5f5d8a..0x5f5dd9: 670 to 675 at (x + 0x1e, y + 0x41), in steps of 20.
     for (std::size_t line = 0; line < SquareCount; ++line)
     {
         auto story = TextOf(context.texts, FirstSquareStory + line, "0x5f5dc2");
         if (!story.HasValue())
             return Core::Unexpected(std::move(story).Error());
-        WindowDrawing::DrawInBox(context, WindowLeft + 0x1e, WindowTop + 0x41 + static_cast<std::int32_t>(line) * 0x14,
-                                 story.Value(), StoryBox);
+        Ui::WindowDrawing::DrawInBox(context, WindowLeft + 0x1e,
+                                     WindowTop + 0x41 + static_cast<std::int32_t>(line) * 0x14, story.Value(),
+                                     StoryBox);
     }
     sprites.SetBlend(Render::BlendMode::Opaque);
     return {};
 }
 
 // 0x5f5e01..0x5f653f.
-Result DrawTheBloodCastleWindow(GameHudContext& context)
+Result DrawTheBloodCastleWindow(Ui::GameHudContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (!context.projecting)
@@ -271,14 +273,14 @@ Result DrawTheBloodCastleWindow(GameHudContext& context)
         runtime.ui.npcWindowY = WindowTop;
     }
     Render::SpriteBatch& sprites = context.sprites;
-    WindowDrawing::DrawTheWindowBack(sprites, WindowLeft, WindowTop);
+    Ui::WindowDrawing::DrawTheWindowBack(sprites, WindowLeft, WindowTop);
     context.hud.textColors = BloodCastleColors;
     const float left = F32(static_cast<double>(WindowLeft) + ButtonLeft);
     float top = F32(static_cast<double>(WindowTop) + BridgeTop);
-    WindowDrawing::SelectFont(context, FontKind::Bold);
+    Ui::WindowDrawing::SelectFont(context, FontKind::Bold);
     for (std::size_t bridge = 0; bridge < BridgeCount; ++bridge)
     {
-        // 0x5f5e68..0x5f5e98: la tabla por la clase del héroe (+0x1d4), y el nivel del registro propio (+0xe).
+        // 0x5f5e68..0x5f5e98: the table by the hero's class (+0x1d4), and the own record's level (+0xe).
         const Kernel::ActorState& hero = context.world.Hero();
         const std::size_t row = bridge + (SecondClass(hero.characterClass) ? BridgeCount : 0);
         const LevelRange& levels = BridgeLevels[row];
@@ -293,12 +295,12 @@ Result DrawTheBloodCastleWindow(GameHudContext& context)
                                     : Hovered(context, left, top, BridgeHeight) ? White
                                                                                 : BridgeColor;
         sprites.SetColor(color);
-        WindowDrawing::Quad(sprites, ButtonSlot, left, top, ButtonWidth, BridgeHeight, ButtonDu, 1.0f);
+        Ui::WindowDrawing::Quad(sprites, ButtonSlot, left, top, ButtonWidth, BridgeHeight, ButtonDu, 1.0f);
         auto text =
             ButtonText(context, BridgeText, OpenBridgeText, static_cast<std::int32_t>(bridge) + 1, levels, "0x5f63e5");
         if (!text.HasValue())
             return Core::Unexpected(std::move(text).Error());
-        WindowDrawing::DrawInBox(context, Truncate(left) + 0xa, Truncate(top) + 0xc, text.Value(), TitleBox);
+        Ui::WindowDrawing::DrawInBox(context, Truncate(left) + 0xa, Truncate(top) + 0xc, text.Value(), TitleBox);
         top = F32(static_cast<double>(top) + BridgeStep);
     }
     if (auto title = DrawTheTitle(context, BloodCastleTitle, "0x5f649d"); !title.HasValue())
@@ -306,27 +308,26 @@ Result DrawTheBloodCastleWindow(GameHudContext& context)
     auto story = TextOf(context.texts, BloodCastleStory, "0x5f64e2");
     if (!story.HasValue())
         return Core::Unexpected(std::move(story).Error());
-    const std::vector<std::string> lines = UI::SplitIntoLines(story.Value(), StoryLines, StoryLineBytes);
+    const std::vector<std::string> lines = Ui::SplitIntoLines(story.Value(), StoryLines, StoryLineBytes);
     for (std::size_t line = 0; line < lines.size(); ++line)
-        WindowDrawing::DrawInBox(context, WindowLeft + 0x1e, WindowTop + 0x40 + static_cast<std::int32_t>(line) * 0x14,
-                                 lines[line], StoryBox);
+        Ui::WindowDrawing::DrawInBox(context, WindowLeft + 0x1e,
+                                     WindowTop + 0x40 + static_cast<std::int32_t>(line) * 0x14, lines[line], StoryBox);
     sprites.SetBlend(Render::BlendMode::Opaque);
     return {};
 }
 
-// 0x632e30 con un texto de Text.bmd.
-Result MessageBoxOf(const GameUiContext& context, std::size_t index, std::string_view where)
+// 0x632e30 with a Text.bmd text.
+Result MessageBoxOf(const Ui::GameUiContext& context, std::size_t index, std::string_view where)
 {
     auto text = TextOf(context.texts, index, where);
     if (!text.HasValue())
         return Core::Unexpected(std::move(text).Error());
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    UI::OpenMessageBox(runtime.dialogBox, runtime.dialogs, text.Value());
+    Ui::OpenMessageBox(runtime.dialogBox, runtime.dialogs, text.Value());
     return {};
 }
 
-// El send() del paso, por la sesión.
-Result Send(const GameUiContext& context, Protocol::Outgoing packet, std::string_view where)
+Result Send(const Ui::GameUiContext& context, Protocol::Outgoing packet, std::string_view where)
 {
     if (context.chat == nullptr)
         return Core::Unexpected(std::format("{}: el send() sin el contexto de la sesión", where));
@@ -335,7 +336,7 @@ Result Send(const GameUiContext& context, Protocol::Outgoing packet, std::string
     return {};
 }
 
-bool InRow(const GameUiContext& context, double top, float height)
+bool InRow(const Ui::GameUiContext& context, double top, float height)
 {
     const auto x = static_cast<double>(static_cast<float>(context.mouseX));
     const auto y = static_cast<double>(context.mouseY);
@@ -343,10 +344,10 @@ bool InRow(const GameUiContext& context, double top, float height)
 }
 
 // 0x5e5978..0x5e5f2c.
-Result StepTheDevilSquareWindow(const GameUiContext& context, UI::PanelRegistry& panels)
+Result StepTheDevilSquareWindow(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (!runtime.movement.pendingClick)
+    if (!runtime.mouse.pendingClick)
         return {};
     std::optional<std::size_t> chosen;
     double top = static_cast<double>(F32(SquareTop));
@@ -358,18 +359,18 @@ Result StepTheDevilSquareWindow(const GameUiContext& context, UI::PanelRegistry&
     }
     if (!chosen)
         return {};
-    runtime.movement.pendingClick = false;
+    runtime.mouse.pendingClick = false;
     if (runtime.cursorItemCount != 0)
         return {};
     const std::size_t square = *chosen;
     const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
     const std::int32_t level = context.world.OwnCharacter().level;
     const LevelRange& levels = runtime.events.devilSquareLevels[square];
-    // 0x5e5a98..0x5e5af2: 0x65cae0(0x4000000, 0), 0x5be150 (sin ítem en el cursor, que ya se miró, no hace nada) y el
-    // aviso.
+    // 0x5e5a98..0x5e5af2: 0x65cae0(0x4000000, 0), 0x5be150 (without an item on the cursor, already checked, it does
+    // nothing) and the notice.
     if (level > levels[1] || level < levels[0])
     {
-        if (auto closed = panels.Close(UI::InventoryPanel); !closed.HasValue())
+        if (auto closed = panels.Close(Ui::InventoryPanel); !closed.HasValue())
             return Core::Unexpected(std::move(closed).Error());
         return MessageBoxOf(context, level > levels[1] ? TooHighText : TooLowText,
                             level > levels[1] ? "0x5e5ab7" : "0x5e5aea");
@@ -386,16 +387,16 @@ Result StepTheDevilSquareWindow(const GameUiContext& context, UI::PanelRegistry&
 }
 
 // 0x5e5f2e..0x5e650d.
-Result StepTheBloodCastleWindow(const GameUiContext& context)
+Result StepTheBloodCastleWindow(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (!runtime.movement.pendingClick)
+    if (!runtime.mouse.pendingClick)
         return {};
     std::optional<std::int32_t> chosen;
     float top = F32(BridgeTop);
     for (std::size_t bridge = 0; bridge < BridgeCount; ++bridge)
     {
-        // 0x5e5f61..0x5e6080: cada puente abre y cierra el registro propio para su nivel antes de mirar el mouse.
+        // 0x5e5f61..0x5e6080: each bridge opens and closes the own record for its level before checking the mouse.
         const Kernel::ActorState& hero = context.world.Hero();
         const LevelRange& levels = BridgeLevels[bridge + (SecondClass(hero.characterClass) ? BridgeCount : 0)];
         bool open = true;
@@ -414,7 +415,7 @@ Result StepTheBloodCastleWindow(const GameUiContext& context)
     }
     if (!chosen)
         return {};
-    runtime.movement.pendingClick = false;
+    runtime.mouse.pendingClick = false;
     if (runtime.cursorItemCount != 0)
         return {};
     std::int32_t place = FindInventoryItem(context.world.Inventory(), CloakOfInvisibility, *chosen);
@@ -463,28 +464,28 @@ std::int32_t FindInventoryItem(const Kernel::OwnInventory& inventory, std::uint1
     return -1;
 }
 
-Result DrawTheEventNpcWindow(GameHudContext& context, UI::PanelRegistry& panels)
+Result DrawTheEventNpcWindow(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
 {
-    if (panels.IsOpen(UI::EventNpcPanel))
+    if (panels.IsOpen(Ui::EventNpcPanel))
         return DrawTheDevilSquareWindow(context);
-    if (panels.IsOpen(UI::SecondEventNpcPanel))
+    if (panels.IsOpen(Ui::SecondEventNpcPanel))
         return DrawTheBloodCastleWindow(context);
     return {};
 }
 
-Result StepTheEventNpcWindow(const GameUiContext& context, UI::PanelRegistry& panels)
+Result StepTheEventNpcWindow(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (panels.IsOpen(UI::EventNpcPanel))
+    if (panels.IsOpen(Ui::EventNpcPanel))
     {
         runtime.ui.npcWindowX = WindowLeft;
         runtime.ui.npcWindowY = WindowTop;
         return StepTheDevilSquareWindow(context, panels);
     }
-    if (!panels.IsOpen(UI::SecondEventNpcPanel))
+    if (!panels.IsOpen(Ui::SecondEventNpcPanel))
         return {};
     runtime.ui.npcWindowX = WindowLeft;
     runtime.ui.npcWindowY = WindowTop;
     return StepTheBloodCastleWindow(context);
 }
-} // namespace Client::Scenes
+} // namespace Client::Events

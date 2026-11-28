@@ -2,7 +2,8 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
-#include "Scenes/GameDrawTail.h"
+#include "GameApi.h"
+#include "Kernel/DrawTailState.h"
 
 #include <span>
 #include <string>
@@ -12,26 +13,26 @@ namespace Client::Data::Terrain
 struct TerrainAttributes;
 struct TerrainHeights;
 } // namespace Client::Data::Terrain
-namespace Client::World
+namespace Client::Particles
 {
 class Particles;
 }
-namespace Client::Scenes
+namespace Client::Items
 {
 struct FloorItemStepContext
 {
     const Data::Terrain::TerrainHeights& heights;
     const Data::Terrain::TerrainAttributes& attributes;
     Crt::CrtRandom& random;
-    World::Particles& particles;
+    Particles::Particles& particles;
     float worldClock = 0;
     float fixedHeight = 1200;
 };
-// 0x607fb0: los ángulos y la escala del ítem quieto en el piso, por su modelo. No saca rand().
-void SettleFloorItem(FloorItemState& item);
+// 0x607fb0: the angles and scale of the item at rest on the floor, by its model. It draws no rand().
+void SettleFloorItem(Kernel::FloorItemState& item);
 
-// 637078→608880 (no608f70): todos los vivos, caída/contacto607fb0 y chispas608780.
-// El caller omite el paso si DAT_07d36899!=0. Un fallo conserva el prefijo del slot y los anteriores.
-[[nodiscard]] Core::Expected<void, std::string> StepFloorItems(std::span<FloorItemState> items,
-                                                               const FloorItemStepContext& context);
-} // namespace Client::Scenes
+// 0x637078 → 0x608880 (not 0x608f70): every live one, fall/contact 0x607fb0 and sparks 0x608780.
+// The caller skips the step if DAT_07d36899 != 0. A failure keeps the slot's prefix and the earlier ones.
+[[nodiscard]] GAME_API Core::Expected<void, std::string> StepFloorItems(std::span<Kernel::FloorItemState> items,
+                                                                        const FloorItemStepContext& context);
+} // namespace Client::Items

@@ -15,7 +15,9 @@
 #include "Render/TextureSlot.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Fauna/FaunaObject.h"
+#include "Kernel/DrawTailState.h"
 #include "Scenes/GameDrawTail.h"
+#include "Joints/JointDrawing.h"
 #include "Models/TextureMetadata.h"
 #include "Kernel/JointRequest.h"
 #include "Particles/Sprites.h"
@@ -134,7 +136,7 @@ protected:
 TEST_F(GameTailTextureTest, DamageGlyphBindingsResolveToTheUploadedNativeFontTestAtlas)
 {
     ASSERT_NO_FATAL_FAILURE(ExpectResource(DamageAtlas));
-    std::array<Client::Scenes::DamageNumberState, 2> damage{};
+    std::array<Client::Kernel::DamageNumberState, 2> damage{};
     for (auto& number : damage)
     {
         number.alive = true;
@@ -178,8 +180,8 @@ TEST_F(GameTailTextureTest, SupportedFaunaJointBindingsResolveToTheirUploadedNat
     {
         SCOPED_TRACE(probe.type);
         SCOPED_TRACE(probe.subtype);
-        std::array<Client::Scenes::JointState, 1> joints{};
-        Client::Scenes::FaunaObject owner;
+        std::array<Client::Kernel::JointState, 1> joints{};
+        Client::Fauna::FaunaObject owner;
         owner.active = 1;
         owner.position = {100, 200, 100};
         owner.previousPosition = {90, 190, 100};
@@ -199,7 +201,7 @@ TEST_F(GameTailTextureTest, SupportedFaunaJointBindingsResolveToTheirUploadedNat
                                                    .skill = 0,
                                                    .skillSerial = 0,
                                                    .target = -1};
-        const auto created = Client::Scenes::CreateFaunaJoint(joints, request, random);
+        const auto created = Client::Joints::CreateFaunaJoint(joints, request, random);
         ASSERT_TRUE(created.HasValue()) << created.Error();
         ASSERT_TRUE(created.Value().has_value());
         auto& joint = joints[*created.Value()];
@@ -212,11 +214,11 @@ TEST_F(GameTailTextureTest, SupportedFaunaJointBindingsResolveToTheirUploadedNat
             joint.points[0][point] = {static_cast<float>(point & 1u), static_cast<float>(point >> 1u), 0};
             joint.points[1][point] = joint.points[0][point] + glm::vec3{0, 0, 1};
         }
-        Client::World::FrameSprites sprites;
-        const Client::Scenes::JointDrawResources resources{random, sprites};
+        Client::Particles::FrameSprites sprites;
+        const Client::Joints::JointDrawResources resources{random, sprites};
         Client::Render::ModelBatch batch;
 
-        const auto drawn = Client::Scenes::DrawJoints(batch, joints, 0, resources);
+        const auto drawn = Client::Joints::DrawJoints(batch, joints, 0, resources);
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_FALSE(batch.Vertices().empty());

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "GameApi.h"
 
 #include <cstdint>
 #include <string>
@@ -14,12 +15,12 @@ namespace Client::Kernel
 class WorldState;
 } // namespace Client::Kernel
 
-namespace Client::Scenes
+namespace Client::MapScripts::Kalima
 {
-// 4379a0: tabla pública clase/nivel. Conserva el retorno7 cuando ningún rango acepta.
-[[nodiscard]] std::uint8_t KalimaLevelOf(std::uint8_t characterClass, std::uint16_t level);
-// 606560→6061c0→4385a0: antes de cualquier objeto, aun con el pool vacío. Devuelve el selector
-// local del pase; WorldRuntime conserva el count anterior hasta completar este prefijo.
-[[nodiscard]] Core::Expected<std::int32_t, std::string> StepKalimaObjectPrelude(Kernel::WorldState& world,
-                                                                                Models::ClothWorld& cloth);
-} // namespace Client::Scenes
+// 0x4379a0: public class/level table. Keeps the return of 7 when no range accepts.
+[[nodiscard]] GAME_API std::uint8_t KalimaLevelOf(std::uint8_t characterClass, std::uint16_t level);
+// 0x606560→0x6061c0→0x4385a0: before any object, even with an empty pool. Returns the pass's local selector;
+// WorldRuntime keeps the previous count until this prefix completes.
+[[nodiscard]] GAME_API Core::Expected<std::int32_t, std::string> StepKalimaObjectPrelude(Kernel::WorldState& world,
+                                                                                         Models::ClothWorld& cloth);
+} // namespace Client::MapScripts::Kalima

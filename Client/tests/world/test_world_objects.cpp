@@ -5,7 +5,7 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainObjects.h"
 #include "Models/ObjectState.h"
-#include "WorldObjects/WorldObjectRegistrations.h"
+#include "Kernel/WorldObject.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -22,12 +22,12 @@
 #include <utility>
 #include <vector>
 
-// Client::World::CreateWorldObjects, StepWorldObject y DrawOf en los casos que los 276 vectores del
-// mapa 55 no tocan (06 § El mundo del login, la revisión de la CL7.2), y StepWorldObjectChecked con los
-// casos de los mapas 0 y 2 (06 § Los objetos del juego).
+// Client::WorldObjects::CreateWorldObjects, StepWorldObject and DrawOf in the cases the 276 vectors of map 55 do not
+// touch (06 § El mundo del login, the CL7.2 review), and StepWorldObjectChecked with the cases of maps 0 and 2 (06 §
+// Los objetos del juego).
 namespace
 {
-using Client::World::WorldObject;
+using Client::Kernel::WorldObject;
 
 constexpr std::uint8_t Login = 55;
 constexpr std::uint8_t Lorencia = 0;
@@ -39,48 +39,49 @@ std::vector<WorldObject> Created(std::int16_t type, float x, float y, std::uint8
     record.type = type;
     record.position = {x, y, 0.0f};
     record.scale = 1.0f;
-    return Client::Tests::CheckedWorldObjectProjection(std::span(&record, 1), map, Client::World::ObjectScene::Login);
+    return Client::Tests::CheckedWorldObjectProjection(std::span(&record, 1), map,
+                                                       Client::WorldObjects::ObjectScene::Login);
 }
 
-// 0x60666c: la posición por 0,000625f en la x87, sin redondear el producto, y ftol. En los múltiplos de
-// 1.600 el float sube al entero siguiente; la x87 no.
+// 0x60666c: the position times 0.000625f in the x87, without rounding the product, and ftol. At multiples of 1600 the
+// float goes up to the next integer; the x87 does not.
 TEST(WorldObjectsTest, TheSectorIsTheProductWithoutRounding)
 {
-    EXPECT_EQ(Client::World::SectorX(Created(1, 1600.0f, 0.0f).front()), 0);
-    EXPECT_EQ(Client::World::SectorX(Created(1, 14400.0f, 0.0f).front()), 8);
-    EXPECT_EQ(Client::World::SectorX(Created(1, 8000.0f, 0.0f).front()), 4);
+    EXPECT_EQ(Client::WorldObjects::SectorX(Created(1, 1600.0f, 0.0f).front()), 0);
+    EXPECT_EQ(Client::WorldObjects::SectorX(Created(1, 14400.0f, 0.0f).front()), 8);
+    EXPECT_EQ(Client::WorldObjects::SectorX(Created(1, 8000.0f, 0.0f).front()), 4);
     const auto edge = Created(1, 25600.0f, 25600.0f);
     ASSERT_EQ(edge.size(), 1u) << "25.600 es el sector 15: se crea";
-    EXPECT_EQ(Client::World::SectorX(edge.front()), 15);
-    EXPECT_EQ(Client::World::SectorY(edge.front()), 15);
-    EXPECT_EQ(Client::World::SectorX(Created(1, -1000.0f, 0.0f).front()), 0) << "ftol trunca hacia el 0";
-    EXPECT_EQ(Client::World::SectorX(Created(1, -1600.0f, 0.0f).front()), 0) << "−0,99999…: todavía el 0";
+    EXPECT_EQ(Client::WorldObjects::SectorX(edge.front()), 15);
+    EXPECT_EQ(Client::WorldObjects::SectorY(edge.front()), 15);
+    EXPECT_EQ(Client::WorldObjects::SectorX(Created(1, -1000.0f, 0.0f).front()), 0) << "ftol trunca hacia el 0";
+    EXPECT_EQ(Client::WorldObjects::SectorX(Created(1, -1600.0f, 0.0f).front()), 0) << "−0,99999…: todavía el 0";
     EXPECT_TRUE(Created(1, -1601.0f, 0.0f).empty());
     EXPECT_TRUE(Created(1, 25700.0f, 0.0f).empty());
 }
 
-// Q-C186: los registros 492 y 493 de World3\EncTerrain3.obj (tipo 86, la y en 0xFFFFFFFF) están en la
-// lista 32 del original. Con la operación inválida enmascarada, ftol da 0x8000000000000000 con un NaN,
-// y 0x606660 compara con signo el dword bajo (0x60668d..0x6066ab): el sector 0, y el objeto se crea.
+// Q-C186: records 492 and 493 of World3\EncTerrain3.obj (type 86, y at 0xFFFFFFFF) are in the original's list 32.
+// With the invalid operation masked, ftol gives 0x8000000000000000 with a NaN, and 0x606660 compares the low dword
+// signed (0x60668d..0x6066ab): sector 0, and the object is created.
 TEST(WorldObjectsTest, ANotANumberPositionGoesToSectorZeroAndIsCreated)
 {
     const auto objects = Created(86, 4000.0f, std::bit_cast<float>(0xFFFFFFFFu), Devias);
     ASSERT_EQ(objects.size(), 1u);
-    EXPECT_EQ(Client::World::SectorX(objects.front()), 2);
-    EXPECT_EQ(Client::World::SectorY(objects.front()), 0);
+    EXPECT_EQ(Client::WorldObjects::SectorX(objects.front()), 2);
+    EXPECT_EQ(Client::WorldObjects::SectorY(objects.front()), 0);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(objects.front().transform.position.y), 0xFFFFFFFFu);
 }
 
-// 0x60668d..0x6066ab mira EAX, el dword bajo de ftol, y no el producto: 2^65 por 0,000625f da
-// 0x51eb85 · 2^32, exacto y de dword bajo 0, el sector 0. El infinito y lo que no entra en int64 siguen
-// sin observar (Q-C186): son la frontera del port, que no los crea, no un resultado del original.
+// 0x60668d..0x6066ab looks at EAX, ftol's low dword, not the product: 2^65 times 0.000625f gives 0x51eb85 · 2^32,
+// exact and with low dword 0, sector 0. Infinity and what does not fit in int64 stay unobserved (Q-C186): they are the
+// port's boundary, which does not create them, not a result of the original.
 TEST(WorldObjectsTest, TheSectorIsTheSignedLowDwordOfFtol)
 {
     for (const float x : {0x1p65f, -0x1p65f})
     {
         const auto objects = Created(1, x, 0.0f);
         ASSERT_EQ(objects.size(), 1u) << x;
-        EXPECT_EQ(Client::World::SectorX(objects.front()), 0) << x;
+        EXPECT_EQ(Client::WorldObjects::SectorX(objects.front()), 0) << x;
     }
     for (const float x :
          {std::numeric_limits<float>::infinity(), -std::numeric_limits<float>::infinity(), 0x1p74f, -0x1p74f})
@@ -89,20 +90,20 @@ TEST(WorldObjectsTest, TheSectorIsTheSignedLowDwordOfFtol)
     }
 }
 
-// 0x606660 saca el sector de la posición del archivo, antes de su switch: los remolinos del 55, que el
-// caso lleva a (8.600; 25.000; 5.000), quedan en el sector de donde estaban.
+// 0x606660 takes the sector from the file's position, before its switch: the 55's whirlpools, which the case moves to
+// (8600; 25000; 5000), stay in the sector they were in.
 TEST(WorldObjectsTest, TheWhirlpoolsKeepTheSectorOfTheFile)
 {
     const auto whirlpool = Created(0x56, 100.0f, 100.0f);
     ASSERT_EQ(whirlpool.size(), 1u);
     EXPECT_EQ(whirlpool.front().transform.position.x, 8600.0f);
-    EXPECT_EQ(Client::World::SectorX(whirlpool.front()), 0);
-    EXPECT_EQ(Client::World::SectorY(whirlpool.front()), 0);
+    EXPECT_EQ(Client::WorldObjects::SectorX(whirlpool.front()), 0);
+    EXPECT_EQ(Client::WorldObjects::SectorY(whirlpool.front()), 0);
 }
 
-// Fija una inferencia: 06 da +0xdc = -50 de Bridge01 como *inferido*; falta su lectura estática (P-C35 del 08).
-// 0x6067ae inicializa +0xdc a c1f00000; solo 0x6069bd (mapa 0, Bridge01) pone c2480000.
-// La rama del mapa corre después de los casos de escena, también fuera del juego.
+// Pins an inference: 06 gives +0xdc = -50 for Bridge01 as *inferred*; its static reading is missing (P-C35 of 08).
+// 0x6067ae initializes +0xdc to 0xc1f00000; only 0x6069bd (map 0, Bridge01) sets 0xc2480000. The map branch runs
+// after the scene cases, also outside the game.
 TEST(WorldObjectsTest, TheBridgeCullingMarginDependsOnItsMapNotItsScene)
 {
     const std::array<Client::Data::Terrain::TerrainObject, 2> records{
@@ -118,8 +119,8 @@ TEST(WorldObjectsTest, TheBridgeCullingMarginDependsOnItsMapNotItsScene)
     constexpr std::array cases{Case{0, 0xC2480000u}, Case{55, 0xC1F00000u}, Case{0, 0xC2480000u}, Case{54, 0xC1F00000u},
                                Case{10, 0xC1F00000u}};
     std::vector<WorldObject> objects;
-    for (const auto scene : {Client::World::ObjectScene::Other, Client::World::ObjectScene::Login,
-                             Client::World::ObjectScene::CharacterSelect})
+    for (const auto scene : {Client::WorldObjects::ObjectScene::Other, Client::WorldObjects::ObjectScene::Login,
+                             Client::WorldObjects::ObjectScene::CharacterSelect})
     {
         SCOPED_TRACE(static_cast<int>(scene));
         for (const Case& test : cases)
@@ -152,7 +153,7 @@ TEST(WorldObjectsTest, OtherLorenciaTypesKeepTheDefaultCullingMargin)
     }
 }
 
-// Detecta casos omitidos del switch 0, un blend heredado por error o el falso fallthrough a mapa 1.
+// Catches omitted cases of switch 0, a blend inherited by mistake or the false fallthrough to map 1.
 TEST(WorldObjectsTest, LorenciaCreationCoversEveryDirectType)
 {
     struct Changed
@@ -174,9 +175,9 @@ TEST(WorldObjectsTest, LorenciaCreationCoversEveryDirectType)
                                                     .position = {100.0f, 100.0f, 25.0f},
                                                     .angle = {10.0f, 20.0f, 30.0f},
                                                     .scale = 2.0f};
-        Client::World::WorldObjectRegistrations registry;
-        const auto objects = Client::Tests::CheckedWorldObjectProjection(std::span(&record, 1), Lorencia,
-                                                                         Client::World::ObjectScene::Other, &registry);
+        Client::Kernel::WorldObjectRegistrations registry;
+        const auto objects = Client::Tests::CheckedWorldObjectProjection(
+            std::span(&record, 1), Lorencia, Client::WorldObjects::ObjectScene::Other, &registry);
         ASSERT_EQ(objects.size(), 1u);
         const WorldObject& object = objects.front();
         std::int16_t blend = -1;
@@ -208,7 +209,7 @@ TEST(WorldObjectsTest, LorenciaCreationCoversEveryDirectType)
     }
 }
 
-// Detecta si el caso de escena se saltea en mapas comunes o corre fuera de las escenas 2 y 4.
+// Catches the scene case being skipped on common maps or running outside scenes 2 and 4.
 TEST(WorldObjectsTest, CreationAppliesEverySupportedSceneOverrideBeforeMapCases)
 {
     struct Case
@@ -223,8 +224,9 @@ TEST(WorldObjectsTest, CreationAppliesEverySupportedSceneOverrideBeforeMapCases)
                                Case{161, 0x3F4CCCCDu, 1.0f, 0, true}, Case{162, 0x400CCCCDu, 0.0f, 1, false},
                                Case{163, 0x40400000u, 0.5f, 0, true}, Case{164, 0x40000000u, 1.0f, 10, true},
                                Case{180, 0x40000000u, 1.0f, -1, true}};
-    for (const auto scene : {Client::World::ObjectScene::Login, Client::World::ObjectScene::CharacterSelect,
-                             Client::World::ObjectScene::Other})
+    for (const auto scene :
+         {Client::WorldObjects::ObjectScene::Login, Client::WorldObjects::ObjectScene::CharacterSelect,
+          Client::WorldObjects::ObjectScene::Other})
     {
         SCOPED_TRACE(static_cast<int>(scene));
         for (const std::uint8_t map : std::array<std::uint8_t, 3>{0, 55, 10})
@@ -235,12 +237,12 @@ TEST(WorldObjectsTest, CreationAppliesEverySupportedSceneOverrideBeforeMapCases)
                 SCOPED_TRACE(test.type);
                 Client::Data::Terrain::TerrainObject record{
                     .type = test.type, .position = {1600.0f, 14400.0f, 25.0f}, .scale = 2.0f};
-                Client::World::WorldObjectRegistrations registry;
+                Client::Kernel::WorldObjectRegistrations registry;
                 const auto objects =
                     Client::Tests::CheckedWorldObjectProjection(std::span(&record, 1), map, scene, &registry);
                 ASSERT_EQ(objects.size(), 1u);
                 const WorldObject& object = objects.front();
-                const bool special = scene != Client::World::ObjectScene::Other;
+                const bool special = scene != Client::WorldObjects::ObjectScene::Other;
                 EXPECT_EQ(std::bit_cast<std::uint32_t>(object.transform.scale), special ? test.scale : 0x40000000u);
                 EXPECT_EQ(object.light, glm::vec3(special ? test.light : 0.0f));
                 EXPECT_EQ(object.state.blendMesh, special ? test.blend : -1);
@@ -254,10 +256,10 @@ TEST(WorldObjectsTest, CreationAppliesEverySupportedSceneOverrideBeforeMapCases)
     }
 }
 
-// Detecta tabla descartada al crear otro batch, IDs ligados a direcciones y registro del tipo equivocado.
+// Catches a table discarded when creating another batch, IDs tied to addresses and registering the wrong type.
 TEST(WorldObjectsTest, LorenciaRegistersOnlyItsFourTypesInTheCallersExistingTable)
 {
-    Client::World::WorldObjectRegistrations registry;
+    Client::Kernel::WorldObjectRegistrations registry;
     registry.nextIdentity = 1000;
     registry.entries[0] = {.active = 2, .metadata = {7, 6, 5, 4, 3, 2, 1}, .object = 987};
     const std::array<Client::Data::Terrain::TerrainObject, 7> records{
@@ -268,13 +270,13 @@ TEST(WorldObjectsTest, LorenciaRegistersOnlyItsFourTypesInTheCallersExistingTabl
         Client::Data::Terrain::TerrainObject{.type = 52, .position = {100.0f, 100.0f, 50.0f}, .scale = 1.0f},
         Client::Data::Terrain::TerrainObject{.type = 6, .position = {25700.0f, 100.0f, 60.0f}, .scale = 1.0f},
         Client::Data::Terrain::TerrainObject{.type = 6, .position = {100.0f, 100.0f, 70.0f}, .scale = 1.0f}};
-    auto first =
-        Client::Tests::CheckedWorldObjectProjection(records, Lorencia, Client::World::ObjectScene::Other, &registry);
+    auto first = Client::Tests::CheckedWorldObjectProjection(records, Lorencia,
+                                                             Client::WorldObjects::ObjectScene::Other, &registry);
     ASSERT_EQ(first.size(), 6u);
     EXPECT_EQ(registry.entries[0].active, 2);
     EXPECT_EQ(registry.entries[0].object, 987u);
     EXPECT_EQ(registry.entries[0].metadata, (std::array<std::uint8_t, 7>{7, 6, 5, 4, 3, 2, 1}));
-    constexpr std::array<Client::World::WorldObjectIdentity, 5> registered{1000, 1001, 1002, 1003, 1005};
+    constexpr std::array<Client::Kernel::WorldObjectIdentity, 5> registered{1000, 1001, 1002, 1003, 1005};
     for (std::size_t index = 0; index < registered.size(); ++index)
     {
         EXPECT_EQ(registry.entries[index + 1].active, 1);
@@ -291,8 +293,8 @@ TEST(WorldObjectsTest, LorenciaRegistersOnlyItsFourTypesInTheCallersExistingTabl
     {
         EXPECT_EQ(moved[index].identity, 1000u + index);
     }
-    const auto second = Client::Tests::CheckedWorldObjectProjection(std::span(records).first(1), Lorencia,
-                                                                    Client::World::ObjectScene::Other, &registry);
+    const auto second = Client::Tests::CheckedWorldObjectProjection(
+        std::span(records).first(1), Lorencia, Client::WorldObjects::ObjectScene::Other, &registry);
     ASSERT_EQ(second.size(), 1u);
     EXPECT_EQ(second[0].identity, 1006u);
     EXPECT_EQ(registry.entries[6].object, 1006u);
@@ -300,10 +302,10 @@ TEST(WorldObjectsTest, LorenciaRegistersOnlyItsFourTypesInTheCallersExistingTabl
     EXPECT_EQ(moved[0].identity, registry.entries[1].object);
 }
 
-// Detecta que el límite auxiliar se confunda con un pool de objetos o reinicialice metadata/objetos.
+// Catches the auxiliary limit being mistaken for an object pool or reinitializing metadata/objects.
 TEST(WorldObjectsTest, FullAuxiliaryTableStillCreatesEveryNewObject)
 {
-    Client::World::WorldObjectRegistrations registry;
+    Client::Kernel::WorldObjectRegistrations registry;
     for (auto& entry : registry.entries)
     {
         entry = {.active = 2, .metadata = {1, 2, 3, 4, 5, 6, 7}, .object = 99};
@@ -315,8 +317,8 @@ TEST(WorldObjectsTest, FullAuxiliaryTableStillCreatesEveryNewObject)
     {
         record = {.type = 133, .position = {100.0f, 100.0f, 0.0f}, .scale = 1.0f};
     }
-    const auto objects =
-        Client::Tests::CheckedWorldObjectProjection(records, Lorencia, Client::World::ObjectScene::Other, &registry);
+    const auto objects = Client::Tests::CheckedWorldObjectProjection(
+        records, Lorencia, Client::WorldObjects::ObjectScene::Other, &registry);
     ASSERT_EQ(objects.size(), 401u);
     EXPECT_EQ(registry.entries, previous);
     EXPECT_EQ(registry.nextIdentity, 501u);
@@ -339,14 +341,15 @@ TEST(WorldObjectsTest, RegistrationIsAMapCaseInEverySceneAndNotAnotherMap)
         Client::Data::Terrain::TerrainObject{.type = 133, .scale = 1.0f},
         Client::Data::Terrain::TerrainObject{.type = 145, .scale = 1.0f},
         Client::Data::Terrain::TerrainObject{.type = 146, .scale = 1.0f}};
-    for (const auto scene : {Client::World::ObjectScene::Login, Client::World::ObjectScene::CharacterSelect,
-                             Client::World::ObjectScene::Other})
+    for (const auto scene :
+         {Client::WorldObjects::ObjectScene::Login, Client::WorldObjects::ObjectScene::CharacterSelect,
+          Client::WorldObjects::ObjectScene::Other})
     {
         for (const std::uint8_t map : std::array<std::uint8_t, 3>{0, 1, 55})
         {
             SCOPED_TRACE(map);
             SCOPED_TRACE(static_cast<int>(scene));
-            Client::World::WorldObjectRegistrations registry;
+            Client::Kernel::WorldObjectRegistrations registry;
             const auto objects = Client::Tests::CheckedWorldObjectProjection(records, map, scene, &registry);
             ASSERT_EQ(objects.size(), 4u);
             EXPECT_EQ(registry.entries[0].active, map == 0 ? 1 : 0);
@@ -357,7 +360,7 @@ TEST(WorldObjectsTest, RegistrationIsAMapCaseInEverySceneAndNotAnotherMap)
     }
 }
 
-// Detecta el redondeo binary32 prematuro del recíproco (7 da ...a2 si se derrama).
+// Catches premature binary32 rounding of the reciprocal (7 gives ...a2 if it spills).
 TEST(WorldObjectsTest, TreeSpeedRetainsTheWideReciprocalUntilItsOnlyStore)
 {
     struct Case
@@ -377,7 +380,7 @@ TEST(WorldObjectsTest, TreeSpeedRetainsTheWideReciprocalUntilItsOnlyStore)
             SCOPED_TRACE(type);
             Client::Data::Terrain::TerrainObject record{.type = type, .scale = std::bit_cast<float>(test.scale)};
             const auto objects = Client::Tests::CheckedWorldObjectProjection(std::span(&record, 1), Lorencia,
-                                                                             Client::World::ObjectScene::Other);
+                                                                             Client::WorldObjects::ObjectScene::Other);
             ASSERT_EQ(objects.size(), 1u);
             EXPECT_EQ(std::bit_cast<std::uint32_t>(objects[0].speed), test.speed);
             EXPECT_EQ(objects[0].boundsMinimum, glm::vec3(-150.0f, -150.0f, 0.0f));
@@ -386,21 +389,21 @@ TEST(WorldObjectsTest, TreeSpeedRetainsTheWideReciprocalUntilItsOnlyStore)
     }
 }
 
-// Detecta defaults prestados de actores y datos heredados del batch anterior.
+// Catches defaults borrowed from actors and data inherited from the previous batch.
 TEST(WorldObjectsTest, NewObjectsHaveFreshConstructorStateAndTheSecondPositionCopy)
 {
-    Client::World::WorldObjectRegistrations registry;
+    Client::Kernel::WorldObjectRegistrations registry;
     Client::Data::Terrain::TerrainObject record{
         .type = 6, .position = {1600.0f, 14400.0f, 25.0f}, .angle = {10.0f, 20.0f, 30.0f}, .scale = 2.0f};
     auto previous = Client::Tests::CheckedWorldObjectProjection(std::span(&record, 1), Lorencia,
-                                                                Client::World::ObjectScene::Other, &registry);
+                                                                Client::WorldObjects::ObjectScene::Other, &registry);
     ASSERT_EQ(previous.size(), 1u);
     previous[0].alive = false;
     previous[0].alpha = 0.0f;
     previous[0].seen = true;
     previous[0].boundsMaximum = glm::vec3(900.0f);
-    const auto created = Client::Tests::CheckedWorldObjectProjection(std::span(&record, 1), Lorencia,
-                                                                     Client::World::ObjectScene::Other, &registry);
+    const auto created = Client::Tests::CheckedWorldObjectProjection(
+        std::span(&record, 1), Lorencia, Client::WorldObjects::ObjectScene::Other, &registry);
     ASSERT_EQ(created.size(), 1u);
     const WorldObject& object = created[0];
     EXPECT_NE(object.identity, previous[0].identity);
@@ -425,15 +428,15 @@ TEST(WorldObjectsTest, NewObjectsHaveFreshConstructorStateAndTheSecondPositionCo
     EXPECT_EQ(previous[0].boundsMaximum, glm::vec3(900.0f));
 }
 
-// Detecta truncar el tipo antes de validar el selector o caer a una rama de otro mapa.
+// Catches truncating the type before validating the selector or falling into another map's branch.
 TEST(WorldObjectsTest, SignedFileTypesOutsideTheMapZeroSelectorKeepDefaults)
 {
     for (const std::int16_t type : std::array<std::int16_t, 6>{-32768, -515, -1, 151, 153, 32767})
     {
         Client::Data::Terrain::TerrainObject record{.type = type, .scale = 7.0f};
-        Client::World::WorldObjectRegistrations registry;
-        const auto objects = Client::Tests::CheckedWorldObjectProjection(std::span(&record, 1), Lorencia,
-                                                                         Client::World::ObjectScene::Other, &registry);
+        Client::Kernel::WorldObjectRegistrations registry;
+        const auto objects = Client::Tests::CheckedWorldObjectProjection(
+            std::span(&record, 1), Lorencia, Client::WorldObjects::ObjectScene::Other, &registry);
         ASSERT_EQ(objects.size(), 1u);
         EXPECT_EQ(objects[0].type, type);
         EXPECT_EQ(objects[0].state.blendMesh, -1);
@@ -444,7 +447,7 @@ TEST(WorldObjectsTest, SignedFileTypesOutsideTheMapZeroSelectorKeepDefaults)
     }
 }
 
-// Detecta orden por tipo/ID en vez de sectores y cola de creación.
+// Catches ordering by type/ID instead of by sectors and creation queue.
 TEST(WorldObjectsTest, RegistrationDoesNotChangeSectorAndInsertionDrawOrder)
 {
     const std::array<Client::Data::Terrain::TerrainObject, 5> records{
@@ -453,31 +456,31 @@ TEST(WorldObjectsTest, RegistrationDoesNotChangeSectorAndInsertionDrawOrder)
         Client::Data::Terrain::TerrainObject{.type = 145, .position = {100.0f, 100.0f, 0.0f}, .scale = 1.0f},
         Client::Data::Terrain::TerrainObject{.type = 146, .position = {100.0f, 2000.0f, 0.0f}, .scale = 1.0f},
         Client::Data::Terrain::TerrainObject{.type = 52, .position = {2000.0f, 100.0f, 0.0f}, .scale = 1.0f}};
-    Client::World::WorldObjectRegistrations registry;
-    const auto objects =
-        Client::Tests::CheckedWorldObjectProjection(records, Lorencia, Client::World::ObjectScene::Other, &registry);
+    Client::Kernel::WorldObjectRegistrations registry;
+    const auto objects = Client::Tests::CheckedWorldObjectProjection(
+        records, Lorencia, Client::WorldObjects::ObjectScene::Other, &registry);
     ASSERT_EQ(objects.size(), 5u);
-    EXPECT_EQ(Client::World::DrawOrder(objects), (std::vector<std::size_t>{2, 1, 3, 4, 0}));
+    EXPECT_EQ(Client::WorldObjects::DrawOrder(objects), (std::vector<std::size_t>{2, 1, 3, 4, 0}));
     for (const WorldObject& object : objects)
     {
         EXPECT_FALSE(object.seen);
     }
 }
 
-// 0x604ab0 sale después del alpha si quedó por debajo de 0,01: no avanza ni corre los casos del mapa.
+// 0x604ab0 exits after the alpha if it fell below 0.01: it neither advances nor runs the map cases.
 TEST(WorldObjectsTest, AnObjectFadedOutDoesNotStep)
 {
     WorldObject whirlpool = Created(0x56, 100.0f, 100.0f).front();
     whirlpool.alpha = 0.005f;
     whirlpool.targetAlpha = 0.0f;
     const float yaw = whirlpool.transform.angles.z;
-    Client::World::StepWorldObject(whirlpool, Login, nullptr);
+    Client::WorldObjects::StepWorldObject(whirlpool, Login, nullptr);
     EXPECT_LT(whirlpool.alpha, 0.01f);
     EXPECT_EQ(whirlpool.transform.angles.z, yaw) << "el giro del caso 0x56 no corre";
     EXPECT_EQ(whirlpool.state.blendMesh, Client::Models::NoBlendMesh);
 }
 
-// El rand() de la CRT con la semilla 7 después de `draws` llamadas.
+// The CRT rand() with seed 7 after `draws` calls.
 Client::Crt::CrtRandom SevenAfter(int draws)
 {
     Client::Crt::CrtRandom random(7);
@@ -488,9 +491,9 @@ Client::Crt::CrtRandom SevenAfter(int draws)
     return random;
 }
 
-// 0x604bc4 y 0x604c06: antes del alpha, los techos de la taberna del 0 (0x7d y 0x7e) van a la meta 0 con la
-// capa del héroe en 4, y los del 2 (0x51, 0x52, 0x60, 0x62 y 0x63) con la capa en 3 o desde 10; a 1 si no.
-// Los mismos tipos en el otro mapa no se tocan, y nadie saca rand().
+// 0x604bc4 and 0x604c06: before the alpha, the tavern roofs of the 0 (0x7d and 0x7e) go to target 0 with the hero's
+// layer at 4, and those of the 2 (0x51, 0x52, 0x60, 0x62 and 0x63) with the layer at 3 or from 10 up; to 1 otherwise.
+// The same types on the other map are not touched, and nobody takes a rand().
 TEST(WorldObjectsTest, TheRoofsFollowTheLayerOfTheHero)
 {
     struct Case
@@ -509,16 +512,16 @@ TEST(WorldObjectsTest, TheRoofsFollowTheLayerOfTheHero)
         WorldObject roof = Created(probe.type, 100.0f, 100.0f, probe.map).front();
         roof.targetAlpha = 0.5f;
         Client::Crt::CrtRandom random(7);
-        const auto stepped = Client::World::StepWorldObjectChecked(
-            roof, probe.map, nullptr, random, Client::World::ObjectStepGlobals{.heroCellLayer = probe.layer});
+        const auto stepped = Client::WorldObjects::StepWorldObjectChecked(
+            roof, probe.map, nullptr, random, Client::Kernel::ObjectStepGlobals{.heroCellLayer = probe.layer});
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(roof.targetAlpha, probe.target);
         EXPECT_EQ(random.State(), 7u);
     }
 }
 
-// 0x604db9 y 0x60508f: las ventanas del 0 (0x75 y 0x7a) y el 0x4e del 2 sacan la luz del blendMesh con un
-// rand(), (rand() & 3 + 4) · 0,1f guardado en float. El 0x75 del 2 no tiene caso.
+// 0x604db9 and 0x60508f: the windows of the 0 (0x75 and 0x7a) and the 2's 0x4e take the blendMesh light with a
+// rand(), (rand() & 3 + 4) · 0.1f stored in float. The 2's 0x75 has no case.
 TEST(WorldObjectsTest, TheWindowsFlickerWithARand)
 {
     struct Case
@@ -534,8 +537,8 @@ TEST(WorldObjectsTest, TheWindowsFlickerWithARand)
         WorldObject window = Created(probe.type, 100.0f, 100.0f, probe.map).front();
         const float before = window.state.light;
         Client::Crt::CrtRandom random(7);
-        const auto stepped = Client::World::StepWorldObjectChecked(window, probe.map, nullptr, random,
-                                                                   Client::World::ObjectStepGlobals{});
+        const auto stepped = Client::WorldObjects::StepWorldObjectChecked(window, probe.map, nullptr, random,
+                                                                          Client::Kernel::ObjectStepGlobals{});
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(random.State(), SevenAfter(probe.draws).State());
         Client::Crt::CrtRandom expected(7);
@@ -547,8 +550,8 @@ TEST(WorldObjectsTest, TheWindowsFlickerWithARand)
     }
 }
 
-// 0x604d8e: el 0x76 y el 0x77 del 0 corren la V del blendMesh con el reloj del mundo: (−ftol(T) % 1000) ·
-// 0,001f, con el resto con signo de idiv.
+// 0x604d8e: the 0's 0x76 and 0x77 scroll the blendMesh V with the world clock: (−ftol(T) % 1000) · 0.001f, with
+// idiv's signed remainder.
 TEST(WorldObjectsTest, TheBlendMeshOfTheHousesScrollsWithTheClock)
 {
     struct Case
@@ -562,8 +565,8 @@ TEST(WorldObjectsTest, TheBlendMeshOfTheHousesScrollsWithTheClock)
         SCOPED_TRACE(probe.clock);
         WorldObject house = Created(probe.type, 100.0f, 100.0f, Lorencia).front();
         Client::Crt::CrtRandom random(7);
-        const auto stepped = Client::World::StepWorldObjectChecked(
-            house, Lorencia, nullptr, random, Client::World::ObjectStepGlobals{.worldClock = probe.clock});
+        const auto stepped = Client::WorldObjects::StepWorldObjectChecked(
+            house, Lorencia, nullptr, random, Client::Kernel::ObjectStepGlobals{.worldClock = probe.clock});
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(house.state.uv.y,
                   static_cast<float>(static_cast<double>(probe.scroll) * static_cast<double>(0.001f)));
@@ -572,8 +575,8 @@ TEST(WorldObjectsTest, TheBlendMeshOfTheHousesScrollsWithTheClock)
     }
 }
 
-// Sin destinos prestados, el caso corta en el servicio que los necesita, con la dirección del
-// caller y su prefijo RNG. El alpha y la animación ya corrieron.
+// Without borrowed destinations, the case cuts at the service that needs them, with the caller's address and its RNG
+// prefix. The alpha and the animation already ran.
 TEST(WorldObjectsTest, MissingStepDestinationsKeepTheirAddressAndRandomPrefix)
 {
     struct Case
@@ -595,8 +598,8 @@ TEST(WorldObjectsTest, MissingStepDestinationsKeepTheirAddressAndRandomPrefix)
         WorldObject object = Created(probe.type, 100.0f, 100.0f, probe.map).front();
         object.alpha = 0.5f;
         Client::Crt::CrtRandom random(7);
-        const auto stepped = Client::World::StepWorldObjectChecked(object, probe.map, nullptr, random,
-                                                                   Client::World::ObjectStepGlobals{});
+        const auto stepped = Client::WorldObjects::StepWorldObjectChecked(object, probe.map, nullptr, random,
+                                                                          Client::Kernel::ObjectStepGlobals{});
         ASSERT_FALSE(stepped.HasValue());
         EXPECT_NE(stepped.Error().find(probe.address), std::string::npos) << stepped.Error();
         EXPECT_GT(object.alpha, 0.5f) << "el alpha ya fue hacia su meta";
@@ -604,94 +607,94 @@ TEST(WorldObjectsTest, MissingStepDestinationsKeepTheirAddressAndRandomPrefix)
     }
 }
 
-// Con el alpha por debajo de 0,01, 0x604ab0 sale antes del caso: la ventana no saca su rand(). El techo, que va
-// antes del alpha, sí cambia su meta.
+// With the alpha below 0.01, 0x604ab0 exits before the case: the window takes no rand(). The roof, which goes before
+// the alpha, does change its target.
 TEST(WorldObjectsTest, AFadedOutObjectSkipsItsCaseButNotItsRoof)
 {
     WorldObject window = Created(0x7a, 100.0f, 100.0f, Lorencia).front();
     window.alpha = 0.005f;
     window.targetAlpha = 0.0f;
     Client::Crt::CrtRandom random(7);
-    ASSERT_TRUE(
-        Client::World::StepWorldObjectChecked(window, Lorencia, nullptr, random, Client::World::ObjectStepGlobals{})
-            .HasValue());
+    ASSERT_TRUE(Client::WorldObjects::StepWorldObjectChecked(window, Lorencia, nullptr, random,
+                                                             Client::Kernel::ObjectStepGlobals{})
+                    .HasValue());
     EXPECT_EQ(random.State(), 7u);
 
     WorldObject roof = Created(0x7d, 100.0f, 100.0f, Lorencia).front();
     roof.alpha = 0.005f;
     roof.targetAlpha = 0.0f;
-    ASSERT_TRUE(
-        Client::World::StepWorldObjectChecked(roof, Lorencia, nullptr, random, Client::World::ObjectStepGlobals{})
-            .HasValue());
+    ASSERT_TRUE(Client::WorldObjects::StepWorldObjectChecked(roof, Lorencia, nullptr, random,
+                                                             Client::Kernel::ObjectStepGlobals{})
+                    .HasValue());
     EXPECT_EQ(roof.targetAlpha, 1.0f);
 }
 
-// El paso del juego conoce los mapas portados y el 55 (con lo mismo que StepWorldObject); en otro, como el
-// 35 (World36, sin .att en la Data), corta antes de tocar el objeto.
+// The game step knows the ported maps and the 55 (with the same as StepWorldObject); on another one, like the 35
+// (World36, with no .att in the Data), it cuts before touching the object.
 TEST(WorldObjectsTest, TheCheckedStepKnowsTheReferenceMapsAndTheLogin)
 {
     WorldObject other = Created(1, 100.0f, 100.0f, 3).front();
     other.alpha = 0.5f;
     Client::Crt::CrtRandom random(7);
     const auto stepped =
-        Client::World::StepWorldObjectChecked(other, 35, nullptr, random, Client::World::ObjectStepGlobals{});
+        Client::WorldObjects::StepWorldObjectChecked(other, 35, nullptr, random, Client::Kernel::ObjectStepGlobals{});
     ASSERT_FALSE(stepped.HasValue());
     EXPECT_NE(stepped.Error().find("0x604ab0"), std::string::npos) << stepped.Error();
     EXPECT_EQ(other.alpha, 0.5f);
 
     WorldObject whirlpool = Created(0x56, 100.0f, 100.0f).front();
     WorldObject login = whirlpool;
-    ASSERT_TRUE(
-        Client::World::StepWorldObjectChecked(whirlpool, Login, nullptr, random, Client::World::ObjectStepGlobals{})
-            .HasValue());
-    Client::World::StepWorldObject(login, Login, nullptr);
+    ASSERT_TRUE(Client::WorldObjects::StepWorldObjectChecked(whirlpool, Login, nullptr, random,
+                                                             Client::Kernel::ObjectStepGlobals{})
+                    .HasValue());
+    Client::WorldObjects::StepWorldObject(login, Login, nullptr);
     EXPECT_EQ(whirlpool.transform.angles.z, login.transform.angles.z);
     EXPECT_EQ(whirlpool.alpha, login.alpha);
     EXPECT_EQ(whirlpool.state.blendMesh, login.state.blendMesh);
     EXPECT_EQ(random.State(), 7u);
 }
 
-// 0x5ffce0 sin luz por vértice: la luz del terreno por 0,1 de G y B se guarda en float antes de sumarle
-// la del objeto; la de R se suma desde la x87. Con este R las dos cuentas difieren en el último bit.
+// 0x5ffce0 without per-vertex light: the terrain light times 0.1 of G and B is stored in float before adding the
+// object's; R's is added from the x87. With this R the two computations differ in the last bit.
 TEST(WorldObjectsTest, TheRedOfAnUnlitObjectIsNotRoundedFirst)
 {
     WorldObject logo = Created(1, 100.0f, 100.0f, Lorencia).front();
     logo.vertexLight = false;
     logo.light = glm::vec3(std::bit_cast<float>(0x3F142C32u));
     const glm::vec3 terrain(std::bit_cast<float>(0x3F01DAADu));
-    const auto draw = Client::World::DrawOf(logo, terrain, Lorencia);
+    const auto draw = Client::WorldObjects::DrawOf(logo, terrain, Lorencia);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(draw.color.x), 0x3F212877u);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(draw.color.y), 0x3F212876u);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(draw.color.z), 0x3F212876u);
 }
 
-// 0x600a4a: el 0x69 del 0 (Waterspout01) va con sus cuatro 0x4ecc30, con el blendMesh 3 de su alta y el
-// color de 0x5ffce0. Oculto (+0x58 en −2) o con el alpha por debajo de 0,01, nada; en el 2 no es un caso, y
-// va por el RenderBody común.
+// 0x600a4a: the 0's 0x69 (Waterspout01) goes with its four 0x4ecc30, with the blendMesh 3 from its creation and the
+// color of 0x5ffce0. Hidden (+0x58 at −2) or with the alpha below 0.01, nothing; on the 2 it is not a case, and goes
+// through the common RenderBody.
 TEST(WorldObjectsTest, TheLorenciaWaterspoutDrawsItsOwnMeshes)
 {
-    WorldObject fountain = Created(Client::World::Waterspout, 100.0f, 100.0f, Lorencia).front();
+    WorldObject fountain = Created(Client::WorldObjects::Waterspout, 100.0f, 100.0f, Lorencia).front();
     fountain.light = glm::vec3(0.25f);
     const glm::vec3 terrain(0.5f);
-    const auto draw = Client::World::DrawOf(fountain, terrain, Lorencia);
-    EXPECT_EQ(draw.kind, Client::World::ObjectDrawKind::Waterspout);
+    const auto draw = Client::WorldObjects::DrawOf(fountain, terrain, Lorencia);
+    EXPECT_EQ(draw.kind, Client::Kernel::ObjectDrawKind::Waterspout);
     EXPECT_TRUE(draw.posed);
     EXPECT_EQ(draw.state.blendMesh, 3);
     EXPECT_EQ(draw.color, glm::vec3(0.75f));
     EXPECT_TRUE(draw.vertexLight);
 
     WorldObject hidden = fountain;
-    hidden.state.hiddenMesh = Client::World::HiddenObject;
-    EXPECT_EQ(Client::World::DrawOf(hidden, terrain, Lorencia).kind, Client::World::ObjectDrawKind::Hidden);
+    hidden.state.hiddenMesh = Client::Kernel::HiddenObject;
+    EXPECT_EQ(Client::WorldObjects::DrawOf(hidden, terrain, Lorencia).kind, Client::Kernel::ObjectDrawKind::Hidden);
     WorldObject faded = fountain;
     faded.alpha = 0.005f;
-    EXPECT_EQ(Client::World::DrawOf(faded, terrain, Lorencia).kind, Client::World::ObjectDrawKind::Hidden);
+    EXPECT_EQ(Client::WorldObjects::DrawOf(faded, terrain, Lorencia).kind, Client::Kernel::ObjectDrawKind::Hidden);
 
-    const WorldObject devias = Created(Client::World::Waterspout, 100.0f, 100.0f, Devias).front();
-    EXPECT_EQ(Client::World::DrawOf(devias, terrain, Devias).kind, Client::World::ObjectDrawKind::Body);
+    const WorldObject devias = Created(Client::WorldObjects::Waterspout, 100.0f, 100.0f, Devias).front();
+    EXPECT_EQ(Client::WorldObjects::DrawOf(devias, terrain, Devias).kind, Client::Kernel::ObjectDrawKind::Body);
 }
 
-// La primera semilla desde 1 cuyo primer rand() es impar (`odd`) o par.
+// The first seed from 1 whose first rand() is odd (`odd`) or even.
 std::uint32_t SeedWithFirstRand(bool odd)
 {
     for (std::uint32_t seed = 1;; ++seed)
@@ -704,20 +707,20 @@ std::uint32_t SeedWithFirstRand(bool odd)
     }
 }
 
-// 0x603011, el caso del 0x69 en 0x602ed0: la luz del blendMesh en 1, la V con el reloj como la del 0x76
-// (−ftol(T) % 1000) · 0,001f, y rand() % 2. Impar, nada más; par, los dos rand() de la primera gota (x y z)
-// y el corte en 0x53fe70 (0x6030c7), que lleva a las partículas del juego.
+// 0x603011, the 0x69 case in 0x602ed0: the blendMesh light at 1, the V with the clock like the 0x76's
+// (−ftol(T) % 1000) · 0.001f, and rand() % 2. Odd, nothing more; even, the two rand() of the first drop (x and z) and
+// the cut at 0x53fe70 (0x6030c7), which leads to the game's particles.
 TEST(WorldObjectsTest, TheWaterspoutFrameScrollsItsVAndDropsHalfTheTime)
 {
     for (const bool odd : {true, false})
     {
         SCOPED_TRACE(odd);
-        WorldObject fountain = Created(Client::World::Waterspout, 100.0f, 100.0f, Lorencia).front();
+        WorldObject fountain = Created(Client::WorldObjects::Waterspout, 100.0f, 100.0f, Lorencia).front();
         fountain.state.light = 0.25f;
         fountain.state.uv.x = 0.5f;
         const std::uint32_t seed = SeedWithFirstRand(odd);
         Client::Crt::CrtRandom random(seed);
-        const auto stepped = Client::World::StepTheWaterspoutFrame(fountain, random, 1234.0f);
+        const auto stepped = Client::WorldObjects::StepTheWaterspoutFrame(fountain, random, 1234.0f);
         EXPECT_EQ(fountain.state.light, 1.0f);
         EXPECT_EQ(fountain.state.uv.y, static_cast<float>(-234.0 * static_cast<double>(0.001f)));
         EXPECT_EQ(fountain.state.uv.x, 0.5f);
@@ -740,16 +743,16 @@ TEST(WorldObjectsTest, TheWaterspoutFrameScrollsItsVAndDropsHalfTheTime)
     }
 }
 
-// Sin un ftol acreditado del reloj, 0x603011 corta en 0x60301e con la luz ya en 1, la V como estaba y sin
+// Without a credited ftol of the clock, 0x603011 cuts at 0x60301e with the light already at 1, the V as it was and no
 // rand().
 TEST(WorldObjectsTest, TheWaterspoutFrameNeedsACreditedClock)
 {
-    WorldObject fountain = Created(Client::World::Waterspout, 100.0f, 100.0f, Lorencia).front();
+    WorldObject fountain = Created(Client::WorldObjects::Waterspout, 100.0f, 100.0f, Lorencia).front();
     fountain.state.light = 0.25f;
     fountain.state.uv.y = 0.5f;
     Client::Crt::CrtRandom random(7);
     const auto stepped =
-        Client::World::StepTheWaterspoutFrame(fountain, random, std::numeric_limits<float>::infinity());
+        Client::WorldObjects::StepTheWaterspoutFrame(fountain, random, std::numeric_limits<float>::infinity());
     ASSERT_FALSE(stepped.HasValue());
     EXPECT_NE(stepped.Error().find("0x60301e"), std::string::npos) << stepped.Error();
     EXPECT_EQ(fountain.state.light, 1.0f);
@@ -757,8 +760,8 @@ TEST(WorldObjectsTest, TheWaterspoutFrameNeedsACreditedClock)
     EXPECT_EQ(random.State(), 7u);
 }
 
-// 0x602ed0: la luz de los dos sprites del farol, L = (rand() % 30 + 70) · 0,01f guardado en float, y
-// (L; L · 0,5; L · 0,2f), cada producto guardado en float.
+// 0x602ed0: the light of the lantern's two sprites, L = (rand() % 30 + 70) · 0.01f stored in float, and
+// (L; L · 0.5; L · 0.2f), each product stored in float.
 TEST(WorldObjectsTest, TheLanternGlowIsOrange)
 {
     const auto bits = [](const glm::vec3& light)
@@ -767,11 +770,11 @@ TEST(WorldObjectsTest, TheLanternGlowIsOrange)
                                             std::bit_cast<std::uint32_t>(light.y),
                                             std::bit_cast<std::uint32_t>(light.z)};
     };
-    EXPECT_EQ(bits(Client::World::StreetLightGlowLight(0)),
+    EXPECT_EQ(bits(Client::WorldObjects::StreetLightGlowLight(0)),
               (std::array<std::uint32_t, 3>{0x3F333333u, 0x3EB33333u, 0x3E0F5C29u}));
-    EXPECT_EQ(bits(Client::World::StreetLightGlowLight(59)),
+    EXPECT_EQ(bits(Client::WorldObjects::StreetLightGlowLight(59)),
               (std::array<std::uint32_t, 3>{0x3F7D70A3u, 0x3EFD70A3u, 0x3E4AC083u}));
-    EXPECT_EQ(bits(Client::World::StreetLightGlowLight(13)),
+    EXPECT_EQ(bits(Client::WorldObjects::StreetLightGlowLight(13)),
               (std::array<std::uint32_t, 3>{0x3F547AE1u, 0x3ED47AE1u, 0x3E29FBE7u}));
 }
 } // namespace

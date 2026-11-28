@@ -2,10 +2,11 @@
 #include "Kernel/WorldRuntime.h"
 #include "Audio/Playback.h"
 #include "Scenes/WinMainLoop.h"
-#include "Chat/ChatInput.h"
+#include "Ui/ChatInput.h"
 #include "Ui/OldWindows.h"
 #include "Audio/SoundId.h"
 #include "Sound/SoundRequests.h"
+#include "Weather/LeafWeather.h"
 
 #include <glm/ext/vector_float3.hpp>
 #include <gtest/gtest.h>
@@ -161,12 +162,12 @@ TEST(WorldRuntimeAudioTest, RoutesNestedWindowSoundsInOrderAndKeepsProjectionLoc
     std::int32_t hovered = 0;
     std::int32_t capture = 0;
     std::int32_t pressedButton = 0;
-    UI::ChatFocus keyboardFocus = UI::ChatFocus::Game;
+    Ui::ChatFocus keyboardFocus = Ui::ChatFocus::Game;
     std::int32_t focusedList = 0;
     std::int32_t wheel = 0;
     bool rightClick = false;
     bool doubleClick = false;
-    UI::OldWindowGlobals globals{.leftHeld = leftHeld,
+    Ui::OldWindowGlobals globals{.leftHeld = leftHeld,
                                  .leftClick = leftClick,
                                  .releasedClick = releasedClick,
                                  .mouseOnUi = mouseOnUi,
@@ -189,7 +190,7 @@ TEST(WorldRuntimeAudioTest, RoutesNestedWindowSoundsInOrderAndKeepsProjectionLoc
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
 
     std::optional<Client::Audio::SoundId> projectedSound{};
-    UI::OldWindowGlobals projected{.leftHeld = leftHeld,
+    Ui::OldWindowGlobals projected{.leftHeld = leftHeld,
                                    .leftClick = leftClick,
                                    .releasedClick = releasedClick,
                                    .mouseOnUi = mouseOnUi,

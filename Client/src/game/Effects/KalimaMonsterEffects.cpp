@@ -9,7 +9,7 @@
 #include "Effects/HighModelEffects.h"
 #include "Effects/GameModelEffects.h"
 #include "Effects/ModelEffects.h"
-#include "WorldObjects/WorldObjectStepServices.h"
+#include "Terrain/DynamicWorldLight.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -17,9 +17,9 @@
 #include <cstdint>
 #include <string>
 
-// Cotejado con el PE c32bbd5f: 0x51c884 (el alta del 0x11a), 0x5266ea (su paso), 0x51ed79 (el alta del 0x615) y
-// 0x52b4a7 (su paso).
-namespace Client::Scenes
+// Checked against the PE c32bbd5f: 0x51c884 (the 0x11a's creation), 0x5266ea (its step), 0x51ed79 (the 0x615's
+// creation) and 0x52b4a7 (its step).
+namespace Client::Effects
 {
 namespace
 {
@@ -27,11 +27,11 @@ using Math::D;
 using Math::F32;
 } // namespace
 
-void BeginTheSeaman(World::ModelEffect& effect)
+void BeginTheSeaman(Effects::ModelEffect& effect)
 {
     constexpr std::int16_t HiddenBlend = -2;                       // 0x51c884
-    constexpr float MeshLight = std::bit_cast<float>(0x3e4ccccdu); // 0x51c88b, 0,2f
-    constexpr float Scale = std::bit_cast<float>(0x3ecccccdu);     // 0x51c892, 0,4f
+    constexpr float MeshLight = std::bit_cast<float>(0x3e4ccccdu); // 0x51c88b, 0.2f
+    constexpr float Scale = std::bit_cast<float>(0x3ecccccdu);     // 0x51c892, 0.4f
     constexpr std::int32_t Life = 20;                              // 0x51c899
     constexpr float Lift = 120.0f;                                 // 0x51c8a0, +0xe4
     constexpr float Push = -40.0f;                                 // 0x51c8aa, +0xd8
@@ -46,23 +46,23 @@ void BeginTheSeaman(World::ModelEffect& effect)
     effect.start = effect.transform.position;
 }
 
-Core::Expected<void, std::string> StepTheSeaman(World::ModelEffect& effect, float luminosity,
+Core::Expected<void, std::string> StepTheSeaman(Effects::ModelEffect& effect, float luminosity,
                                                 const HighEffectStepContext& context)
 {
-    constexpr double Growth = static_cast<double>(std::bit_cast<float>(0x3ca3d70au)); // 0x6b8b90, 0,02f
+    constexpr double Growth = static_cast<double>(std::bit_cast<float>(0x3ca3d70au)); // 0x6b8b90, 0.02f
     constexpr double Brake = 10.0;                                                    // 0x6b87a8
     constexpr double Drop = 20.0;                                                     // 0x6b86d0
     constexpr double Floor = 60.0;                                                    // 0x6b86cc
-    constexpr double Blue = static_cast<double>(std::bit_cast<float>(0x3dcccccdu));   // 0x6b87b8, 0,1f
-    constexpr double Green = static_cast<double>(std::bit_cast<float>(0x3e99999au));  // 0x6b89dc, 0,3f
-    constexpr double Red = static_cast<double>(std::bit_cast<float>(0x3f19999au));    // 0x6b8a20, 0,6f
+    constexpr double Blue = static_cast<double>(std::bit_cast<float>(0x3dcccccdu));   // 0x6b87b8, 0.1f
+    constexpr double Green = static_cast<double>(std::bit_cast<float>(0x3e99999au));  // 0x6b89dc, 0.3f
+    constexpr double Red = static_cast<double>(std::bit_cast<float>(0x3f19999au));    // 0x6b8a20, 0.6f
     constexpr std::int32_t Spray = 0x6f4, SpraySubtype = 1;
     constexpr int Sprays = 4;
     constexpr std::int32_t LightRadius = 3;
     effect.transform.scale = F32(D(effect.transform.scale) + Growth);
     effect.transform.position.z = F32(D(effect.start.z) + D(effect.turnDirection));
     effect.speed = F32(D(effect.speed) - Brake);
-    // 0x526717..0x526736: FST de la resta y FCOMP del valor de la pila con 60.
+    // 0x526717..0x526736: FST of the subtraction and FCOMP of the x87 stack's value with 60.
     const double lift = D(effect.turnDirection) - Drop;
     effect.turnDirection = lift < Floor ? static_cast<float>(Floor) : F32(lift);
     const double lum = D(luminosity);
@@ -76,10 +76,11 @@ Core::Expected<void, std::string> StepTheSeaman(World::ModelEffect& effect, floa
             !made.HasValue())
             return Core::Unexpected(made.Error());
     }
-    return World::AddDynamicLight(context.services.lighting, effect.transform.position, color, LightRadius, "0x5267ba");
+    return Terrain::AddDynamicLight(context.services.lighting, effect.transform.position, color, LightRadius,
+                                    "0x5267ba");
 }
 
-void BeginTheThunder(World::ModelEffect& effect)
+void BeginTheThunder(Effects::ModelEffect& effect)
 {
     constexpr std::int32_t Life = 10;                 // 0x51ed79
     constexpr glm::vec3 Offset{-25.0f, -80.0f, 0.0f}; // 0x51eda2..0x51edb0
@@ -92,7 +93,7 @@ void BeginTheThunder(World::ModelEffect& effect)
     position = {F32(D(step.x) + D(position.x)), F32(D(step.y) + D(position.y)), F32(D(step.z) + D(position.z))};
 }
 
-Core::Expected<void, std::string> StepTheThunder(World::ModelEffect& effect, const HighEffectStepContext& context)
+Core::Expected<void, std::string> StepTheThunder(Effects::ModelEffect& effect, const HighEffectStepContext& context)
 {
     constexpr std::int32_t BoltLife = 5; // edi, 0x5208df
     constexpr int Spread = 64;
@@ -109,4 +110,4 @@ Core::Expected<void, std::string> StepTheThunder(World::ModelEffect& effect, con
     return CreateHighJoint(context.world, context.random, Bolt, point, point, effect.transform.angles, BoltSubtype,
                            nullptr, scale, 0x52b560);
 }
-} // namespace Client::Scenes
+} // namespace Client::Effects

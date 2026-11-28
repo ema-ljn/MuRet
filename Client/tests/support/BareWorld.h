@@ -10,7 +10,7 @@
 #include "FrontEnd/SelectionState.h"
 #include "Kernel/WorldState.h"
 #include "Session/ModuleStates.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Tables/ItemSetTables.h"
 #include "Tables/ItemTable.h"
 #include "Tables/PlayerModels.h"
@@ -53,18 +53,18 @@ struct BareWorld
 
     Kernel::WorldState world;
     Session::ModuleStates states;
-    Scenes::SelectionState selection{world};
+    FrontEnd::SelectionState selection{world};
     Camera::GameCamera camera;
     Camera::GameCameraInput input;
     Models::ClothWorld cloth;
-    Scenes::SingleModelLibrary models;
+    FrontEnd::SingleModelLibrary models;
     LetterMeasure measure;
     std::unique_ptr<Tables::ItemTable> items;
     std::unique_ptr<Tables::ItemSetTables> itemSets;
     RecordingSink sink;
     Core::Log log{sink, Core::LogLevel::Debug};
-    Scenes::ActorEffectHooks effectHooks;
-    Scenes::WorldEntryResources resources{.world = world,
+    Effects::ActorEffectHooks effectHooks;
+    Kernel::WorldEntryResources resources{.world = world,
                                           .selection = selection,
                                           .dataRoot = {},
                                           .cloth = cloth,

@@ -7,9 +7,9 @@
 #include "Crt/CrtRandom.h"
 #include "Kernel/JointRequest.h"
 #include "Kernel/PoseBuffer.h"
-#include "Scenes/GameDrawTail.h"
+#include "Kernel/DrawTailState.h"
 #include "Effects/ModelEffects.h"
-#include "WorldObjects/ObjectModelStepState.h"
+#include "Kernel/WorldObject.h"
 #include "Particles/Sprites.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -55,7 +55,7 @@ protected:
     [[nodiscard]] std::size_t LiveJoints() const
     {
         return static_cast<std::size_t>(
-            std::ranges::count_if(m_joints, [](const Client::Scenes::JointState& joint) { return joint.alive; }));
+            std::ranges::count_if(m_joints, [](const Client::Kernel::JointState& joint) { return joint.alive; }));
     }
 
     [[nodiscard]] std::vector<std::int16_t> LiveEffects() const
@@ -73,11 +73,11 @@ protected:
     glm::vec3 m_angles{};
     Client::Crt::CrtRandom m_random{1};
     Client::Actors::Drawing::GameItemRenderState m_render;
-    Client::World::FrameSprites m_sprites;
+    Client::Particles::FrameSprites m_sprites;
     Client::Kernel::PoseBuffer m_carry;
-    Client::World::ObjectModelStepState m_modelState;
-    std::vector<Client::Scenes::JointState> m_joints = std::vector<Client::Scenes::JointState>(4);
-    std::unique_ptr<Client::World::ModelEffects> m_effects = std::make_unique<Client::World::ModelEffects>();
+    Client::Kernel::ObjectModelStepState m_modelState;
+    std::vector<Client::Kernel::JointState> m_joints = std::vector<Client::Kernel::JointState>(4);
+    std::unique_ptr<Client::Effects::ModelEffects> m_effects = std::make_unique<Client::Effects::ModelEffects>();
     Client::Actors::Drawing::ItemDrawResources m_resources{.random = m_random,
                                                            .itemRender = m_render,
                                                            .sprites = m_sprites,
@@ -109,13 +109,14 @@ TEST_F(ItemCreatorsTest, OnlyTheLightningAndThePortableEffectsAreCreated)
     Client::Actors::Drawing::DrawnObject object;
     object.transform.position = m_position;
     ASSERT_TRUE(m_item.createEffect(0xc2, 3, object).HasValue());
-    ASSERT_TRUE(m_item.createEffect(Client::World::DragonEffect, 0, object).HasValue());
-    ASSERT_TRUE(m_item.createEffect(Client::World::ArrivalEffect, 0, object).HasValue());
-    ASSERT_TRUE(m_item.createEffect(Client::World::TeleportEffect, 0, object).HasValue());
-    EXPECT_EQ(LiveEffects(), (std::vector<std::int16_t>{0xc2, Client::World::DragonEffect, Client::World::ArrivalEffect,
-                                                        Client::World::TeleportEffect}));
+    ASSERT_TRUE(m_item.createEffect(Client::Effects::DragonEffect, 0, object).HasValue());
+    ASSERT_TRUE(m_item.createEffect(Client::Effects::ArrivalEffect, 0, object).HasValue());
+    ASSERT_TRUE(m_item.createEffect(Client::Effects::TeleportEffect, 0, object).HasValue());
+    EXPECT_EQ(LiveEffects(),
+              (std::vector<std::int16_t>{0xc2, Client::Effects::DragonEffect, Client::Effects::ArrivalEffect,
+                                         Client::Effects::TeleportEffect}));
 
-    const auto subtyped = m_item.createEffect(Client::World::DragonEffect, 1, object);
+    const auto subtyped = m_item.createEffect(Client::Effects::DragonEffect, 1, object);
     ASSERT_FALSE(subtyped.HasValue());
     EXPECT_NE(subtyped.Error().find("0x518cf0"), std::string::npos) << subtyped.Error();
     EXPECT_FALSE(m_item.createEffect(0xc2, 0, object).HasValue());

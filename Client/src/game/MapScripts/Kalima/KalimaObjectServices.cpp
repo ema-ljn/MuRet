@@ -1,5 +1,6 @@
 #include "MapScripts/Kalima/KalimaObjectServices.h"
 
+#include "Assets/EffectTextures.h"
 #include "Core/Expected.h"
 #include "Core/IClock.h"
 #include "Crt/CrtRandom.h"
@@ -13,15 +14,15 @@
 #include "Actors/Drawing/CharacterDrawing.h"
 #include "Actors/Drawing/PosePublishing.h"
 #include "Kernel/PoseBuffer.h"
-#include "WorldObjects/WorldObjectsDrawing.h"
+#include "Kernel/WorldObject.h"
+#include "Kernel/ObjectPass.h"
 #include "Particles/Sprites.h"
-#include "WorldObjects/WorldObjects.h"
 #include "MapScripts/Kalima/KalimaWorld.h"
 #include "MapScripts/Kalima/KalimaObjectMovement.h"
 #include "Particles/Particles.h"
 #include "Particles/ParticleOwner.h"
 #include "Kernel/ActorState.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Audio/SoundId.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -35,7 +36,7 @@
 #include <string>
 #include <string_view>
 
-namespace Client::Scenes
+namespace Client::MapScripts::Kalima
 {
 namespace
 {
@@ -52,7 +53,7 @@ constexpr std::uint32_t AnimatedWaterFrames = 32;
 
 bool HasWaterOverlay(std::int16_t type)
 {
-    // 4394cd..43956e, comparaciones signed16 después del primer RenderBody.
+    // 0x4394cd..0x43956e: signed16 comparisons after the first RenderBody.
     constexpr std::int16_t LastOverlayType = 66;
     constexpr std::array<std::int16_t, 18> Excluded{2,  4,  12, 14, 15, 18, 20, 21, 27,
                                                     29, 30, 31, 32, 41, 43, 52, 54, 55};
@@ -80,9 +81,9 @@ Core::Expected<void, std::string> KalimaMeshPass(Render::ModelBatch& batch, cons
 
 Core::Expected<void, std::string> WaterOverlay(Render::ModelBatch& batch, const Models::IModelLibrary& models,
                                                Actors::Drawing::DrawnObject& drawn, Core::Duration frameClock,
-                                               const GameObjectPass& pass)
+                                               const Kernel::GameObjectPass& pass)
 {
-    // 439570: argumento sin spill binary32; el color sí tiene tres FSTP idénticos.
+    // 0x439570: the argument has no binary32 spill; the color does have three identical FSTPs.
     const auto pulse = Math::Detail::SineProductPC53(
         static_cast<double>(pass.worldClock) * static_cast<double>(WaterPulseRate), Tenth);
     if (!pulse)
@@ -100,9 +101,9 @@ Core::Expected<void, std::string> WaterOverlay(Render::ModelBatch& batch, const 
     return KalimaMeshPass(batch, models, drawn, frameClock, -1, 2, texture);
 }
 
-Core::Expected<void, std::string> Flare(const GameObjectPass& pass)
+Core::Expected<void, std::string> Flare(const Kernel::GameObjectPass& pass)
 {
-    // 438c53..438cd0: hueso20 del scratch global; un hueso aún no escrito conserva .bss cero.
+    // 0x438c53..0x438cd0: bone 20 of the global scratch; a bone not yet written keeps the .bss zero.
     constexpr std::size_t Bone = 20;
     if (pass.retainedPose == nullptr)
         return Core::Unexpected(std::string("0x438c9e: falta el scratch global del hueso20 de Kalima"));
@@ -116,48 +117,48 @@ Core::Expected<void, std::string> Flare(const GameObjectPass& pass)
     if (pass.sprites == nullptr)
         return Core::Unexpected(std::string("0x438cd0: falta el pool de sprites de Kalima"));
     const float scale = static_cast<float>((*pulse + FlareBase) + FlareExtra);
-    static_cast<void>(pass.sprites->Create(World::StreetLightGlowTexture, point, scale,
+    static_cast<void>(pass.sprites->Create(Assets::Flare01Texture.value, point, scale,
                                            glm::vec3(FlareChannel, FlareChannel, 1.0f), 0.0f, 0));
     return {};
 }
-Core::Expected<void, std::string> MoveObject(World::WorldObject& object, const GameObjectPass& pass)
+Core::Expected<void, std::string> MoveObject(Kernel::WorldObject& object, const Kernel::GameObjectPass& pass)
 {
     if (pass.hero == nullptr)
         return Core::Unexpected(std::string("0x438ad0: falta el préstamo del héroe de Kalima"));
-    World::MoveKalimaObject(object, pass.hero->position, pass.hero->animation.action);
+    MapScripts::Kalima::MoveKalimaObject(object, pass.hero->position, pass.hero->animation.action);
     if (object.type == 32)
     {
         if (auto flare = Flare(pass); !flare.HasValue())
             return flare;
     }
-    // 4378ee/437905: C0 clampa también unordered antes de41dc80.
+    // 0x4378ee/0x437905: C0 also clamps unordered before 0x41dc80.
     const float x = object.transform.position.x >= 0.0f ? object.transform.position.x : 0.0f;
     const float y = object.transform.position.y >= 0.0f ? object.transform.position.y : 0.0f;
     const auto height =
-        pass.kalima != nullptr ? pass.kalima->Height(x, y) : std::optional<float>{0.0f}; // 4378e0 sin owner.
+        pass.kalima != nullptr ? pass.kalima->Height(x, y) : std::optional<float>{0.0f}; // 0x4378e0 without an owner.
     if (!height)
         return Core::Unexpected(std::string("0x4378e0: coordenada fuera del plano de Kalima"));
     constexpr double AboveWater = 180;
     object.transform.position.z = static_cast<float>(static_cast<double>(*height) + AboveWater);
     return {};
 }
-Core::Expected<void, std::string> EmitParticle(World::WorldObject& object, const GameObjectPass& pass,
+Core::Expected<void, std::string> EmitParticle(Kernel::WorldObject& object, const Kernel::GameObjectPass& pass,
                                                std::int32_t type, std::int32_t subtype, const glm::vec3& light)
 {
     if (pass.particles == nullptr || pass.random == nullptr)
         return Core::Unexpected(std::string("0x53fe70: falta el pool/CRT de partículas de Kalima"));
-    const World::ParticleOwner owner =
-        object.type == 35 ? World::ParticleOwner{World::ParticleOwnerKind::WorldObject, object.identity}
-                          : World::ParticleOwner{};
+    const Particles::ParticleOwner owner =
+        object.type == 35 ? Particles::ParticleOwner{Particles::ParticleOwnerKind::WorldObject, object.identity}
+                          : Particles::ParticleOwner{};
     const auto made = pass.particles->CreateKalimaChecked(type, object.transform.position, object.transform.angles,
                                                           light, subtype, 1.0f, pass.worldClock, *pass.random,
-                                                          static_cast<std::int32_t>(SceneId::Game), owner);
+                                                          static_cast<std::int32_t>(Kernel::SceneId::Game), owner);
     if (!made.HasValue())
         return Core::Unexpected(std::format("0x53fe70: alta Kalima {:#x}/{} falla con {}", type, subtype,
                                             static_cast<unsigned>(made.Error())));
     return {};
 }
-Core::Expected<void, std::string> WaterfallSound(const GameObjectPass& pass, std::string_view callSite)
+Core::Expected<void, std::string> WaterfallSound(const Kernel::GameObjectPass& pass, std::string_view callSite)
 {
     if (!pass.requestSound)
         return Core::Unexpected(std::format("{}: falta el servicio de sonido0x1d6 de Kalima", callSite));
@@ -168,9 +169,9 @@ Core::Expected<void, std::string> WaterfallSound(const GameObjectPass& pass, std
 } // namespace
 
 Core::Expected<void, std::string> DrawKalimaObjectTail(Render::ModelBatch& batch, const Models::IModelLibrary& models,
-                                                       const World::WorldObject& object,
+                                                       const Kernel::WorldObject& object,
                                                        const Actors::Drawing::DrawnObject& drawn,
-                                                       Core::Duration frameClock, const GameObjectPass& pass)
+                                                       Core::Duration frameClock, const Kernel::GameObjectPass& pass)
 {
     Actors::Drawing::DrawnObject current = drawn;
     if (HasWaterOverlay(object.type))
@@ -179,7 +180,7 @@ Core::Expected<void, std::string> DrawKalimaObjectTail(Render::ModelBatch& batch
             return overlay;
     }
     current.alpha = drawn.alpha;
-    // 4395bf: el tipo34 tiene una malla extra, sólo si el contador signed16 supera1.
+    // 0x4395bf: type 34 has an extra mesh, only if the signed16 count is above 1.
     if (object.type == 34 && models.Find(Models::ModelId{drawn.model}) != nullptr &&
         models.Find(Models::ModelId{drawn.model})->meshes.size() > 1)
     {
@@ -196,9 +197,9 @@ Core::Expected<void, std::string> DrawKalimaObjectTail(Render::ModelBatch& batch
     return {};
 }
 
-Core::Expected<void, std::string> StepKalimaObjectFrame(World::WorldObject& object, const GameObjectPass& pass)
+Core::Expected<void, std::string> StepKalimaObjectFrame(Kernel::WorldObject& object, const Kernel::GameObjectPass& pass)
 {
-    // 6044ed→4059d0 retorna AL0;438c10 retorna AL1 aun en el default de438f90.
+    // 0x6044ed→0x4059d0 returns AL=0; 0x438c10 returns AL=1 even in the default of 0x438f90.
     switch (object.type)
     {
     case 12:
@@ -246,4 +247,4 @@ Core::Expected<void, std::string> StepKalimaObjectFrame(World::WorldObject& obje
         return {};
     }
 }
-} // namespace Client::Scenes
+} // namespace Client::MapScripts::Kalima

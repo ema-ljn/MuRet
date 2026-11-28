@@ -32,10 +32,10 @@
 #include "Pets/DarkHorse.h"
 #include "Actors/Drawing/GameCharacters.h"
 #include "Messenger/GameFriends.h"
-#include "Hud/GameHud.h"
+#include "Ui/GameHudContext.h"
 #include "Messenger/GameLetters.h"
-#include "Hud/GameUi.h"
-#include "Scenes/SceneId.h"
+#include "Ui/OldWindowRuntime.h"
+#include "Kernel/SceneId.h"
 #include "Pets/HelperTable.h"
 #include "FrontEnd/LoginModels.h"
 #include "Kernel/OwnCharacterRecord.h"
@@ -43,12 +43,12 @@
 #include "Tooltips/TooltipLines.h"
 #include "Session/CharacterStepHooks.h"
 #include "Session/ModuleStates.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
-#include "Messenger/LetterModel.h"
+#include "Ui/LetterModel.h"
 #include "Ui/OldWindowBase.h"
 #include "Ui/OldWindows.h"
 #include "Particles/Sprites.h"
@@ -62,6 +62,7 @@
 #include "support/RecordingSink.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
+#include "Ui/GameUiState.h"
 
 #include <gtest/gtest.h>
 
@@ -83,8 +84,8 @@
 #include <utility>
 #include <vector>
 
-// El personaje del retrato de las cartas (CL9 hito 10, P-C212): 0x4961d0, 0x4977d0 con 0x513100, 0x497810 con 0x5139f0,
-// 0x496530 con sus dos copias y 0x495a20, con los rand() en el orden del ASM, en Lorencia (0) y Devias (2).
+// The letters' portrait character (CL9 milestone 10, P-C212): 0x4961d0, 0x4977d0 with 0x513100, 0x497810 with
+// 0x5139f0, 0x496530 with its two copies and 0x495a20, with rand() in the ASM's order, in Lorencia (0) and Devias (2).
 namespace
 {
 using Client::Crt::CrtRandom;
@@ -92,14 +93,14 @@ using Client::Kernel::ActorState;
 using Client::Kernel::BodyPart;
 using Client::Kernel::ClassPartModel;
 using Client::Kernel::NoItemModel;
-using Client::Scenes::LetterPortrait;
+using Client::Messenger::LetterPortrait;
 using Client::Tables::PlayerSkeletonModel;
 using Client::Tests::AfterDraws;
 
 constexpr std::uint32_t Seed = 0x1e77e5;
-// 0x4961d0 desde cero: las dos entradas del personaje (4 + 4), la celda del héroe (4 + 4) y 0x511290 (28).
+// 0x4961d0 from scratch: the character's two entries (4 + 4), the hero's cell (4 + 4) and 0x511290 (28).
 constexpr int BuildDraws = 44;
-// El cierre del registro propio (0x40b4d0 y sus copias en línea): un rand() por byte.
+// The own record's close (0x40b4d0 and its inline copies): one rand() per byte.
 constexpr int OwnRecordDraws = 0xf08;
 constexpr std::uint8_t HeroX = 0x88;
 constexpr std::uint8_t HeroY = 0x82;
@@ -107,7 +108,7 @@ constexpr std::uint8_t DarkKnight = 1 << 5;
 
 using Equipment = std::array<std::byte, Client::Protocol::FrontEnd::EquipmentSize>;
 
-// Sin nada: las manos 0xfff, las alas de b[4] en 3 con b[8] & 7 en 0 y la mascota de b[4] en 3 con b[9] & 1 en 0.
+// Nothing worn: hands 0xfff, the wings of b[4] at 3 with b[8] & 7 at 0 and the pet of b[4] at 3 with b[9] & 1 at 0.
 Equipment NothingWorn()
 {
     Equipment equipment{};
@@ -120,7 +121,7 @@ Equipment NothingWorn()
     return equipment;
 }
 
-// Cuántos rand() hay de `from` a `to` (hasta 20.000).
+// How many rand() there are from `from` to `to` (up to 20000).
 int DrawsBetween(CrtRandom from, const CrtRandom& to)
 {
     for (int draws = 0; draws < 20000; ++draws)
@@ -132,8 +133,8 @@ int DrawsBetween(CrtRandom from, const CrtRandom& to)
     return -1;
 }
 
-// Lo que dibuja el retrato: Player.bmd con un hueso y una key en cada acción, el caballo oscuro (0xbf) con sus siete
-// acciones de 10 keys en un hueso, y un triángulo para el caballo, la sombra (0x20b) y la armadura del Dark Knight.
+// What the portrait draws: Player.bmd with one bone and one key per action, the dark horse (0xbf) with its seven
+// actions of 10 keys on one bone, and a triangle for the horse, the shadow (0x20b) and the Dark Knight's armor.
 class PortraitModels final : public Client::Models::IModelLibrary
 {
 public:
@@ -163,7 +164,7 @@ public:
 
     [[nodiscard]] const Client::Data::Models::Model* Find(Client::Models::ModelId model) const override
     {
-        const bool drawn = model.Value() == Client::Scenes::DarkHorseModel ||
+        const bool drawn = model.Value() == Client::Pets::DarkHorseModel ||
                            model.Value() == Client::Tables::PlayerShadowModel ||
                            model.Value() == ClassPartModel(BodyPart::Armor, DarkKnight);
         return drawn ? &m_triangle : nullptr;
@@ -172,7 +173,7 @@ public:
     {
         if (model.Value() == PlayerSkeletonModel)
             return &m_player;
-        return model.Value() == Client::Scenes::DarkHorseModel ? &m_horse : nullptr;
+        return model.Value() == Client::Pets::DarkHorseModel ? &m_horse : nullptr;
     }
     [[nodiscard]] std::span<const Client::Render::TextureSlot>
     MeshTextures(Client::Models::ModelId /*model*/) const override
@@ -187,7 +188,7 @@ private:
     std::array<Client::Render::TextureSlot, 1> m_textures{Client::Render::TextureSlot{0x300}};
 };
 
-// El mundo del juego, en el heap: WorldState pesa unos 350 KB.
+// The game's world, on the heap: WorldState weighs about 350 KB.
 struct Game
 {
     Game()
@@ -206,7 +207,7 @@ struct Game
         for (auto& item : world.OwnCharacter().equipment)
             item.id = NoItemModel;
     }
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = world,
                 .selection = selection,
@@ -229,12 +230,12 @@ struct Game
     Client::Kernel::WorldState world;
     Client::Session::ModuleStates states;
     Client::Session::CharacterStepHooks stepHooks;
-    Client::Scenes::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
-    Client::Scenes::SingleModelLibrary models;
-    // Con `drawable`, los modelos de lo que dibuja el retrato en vez de los de arriba.
+    Client::FrontEnd::SingleModelLibrary models;
+    // With `drawable`, the models of what the portrait draws instead of the ones above.
     bool drawable = false;
     PortraitModels drawn;
     Client::Tables::ItemTable items = Client::Tests::ItemsMarking({});
@@ -260,36 +261,36 @@ protected:
         return game;
     }
 
-    // 0x4961d0 y, como 0x4977d0 desde la carta, la clase del héroe.
+    // 0x4961d0 and, like 0x4977d0 from the letter, the hero's class.
     std::unique_ptr<Game> Built(std::uint8_t map)
     {
         auto game = Load(map);
         const auto resources = game->Resources();
-        const auto built = Client::Scenes::BuildThePortrait(game->portrait, resources);
+        const auto built = Client::Messenger::BuildThePortrait(game->portrait, resources);
         EXPECT_TRUE(built.HasValue()) << built.Error();
         return game;
     }
 
-    // El retrato armado con los modelos que dibuja (PortraitModels) y el caballo del héroe (0x1c16): 0x496530 le arma
-    // el caballo oscuro vivo (0x497810).
+    // The portrait built with the models it draws (PortraitModels) and the hero's horse (0x1c16): 0x496530 builds the
+    // live dark horse for it (0x497810).
     std::unique_ptr<Game> Riding(std::uint8_t map)
     {
         auto game = Load(map);
         game->drawable = true;
         const auto resources = game->Resources();
-        const auto built = Client::Scenes::BuildThePortrait(game->portrait, resources);
+        const auto built = Client::Messenger::BuildThePortrait(game->portrait, resources);
         EXPECT_TRUE(built.HasValue()) << built.Error();
         game->Hero().pet.model = 0x1c16;
         std::int32_t action = 0;
-        const auto copied = Client::Scenes::CopyTheHeroToThePortrait(game->portrait, action, resources);
+        const auto copied = Client::Messenger::CopyTheHeroToThePortrait(game->portrait, action, resources);
         EXPECT_TRUE(copied.HasValue()) << copied.Error();
         EXPECT_TRUE(game->portrait.helper.alive);
         return game;
     }
 };
 
-// 0x4961d0: borra el ayudante y el personaje, arma un 0x20a en la celda del héroe con 0x511290 y lo esconde en
-// (−300, −300, −300). Desde cero, 44 rand().
+// 0x4961d0: deletes the helper and the character, builds a 0x20a in the hero's cell with 0x511290 and hides it at
+// (−300, −300, −300).
 TEST_F(LetterPortraitTest, BuildingDrawsFortyFourAndHidesTheCharacter)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -299,7 +300,7 @@ TEST_F(LetterPortraitTest, BuildingDrawsFortyFourAndHidesTheCharacter)
         game->portrait.helper.alive = true;
         game->portrait.actor.characterClass = 3;
         const auto resources = game->Resources();
-        const auto built = Client::Scenes::BuildThePortrait(game->portrait, resources);
+        const auto built = Client::Messenger::BuildThePortrait(game->portrait, resources);
         ASSERT_TRUE(built.HasValue()) << built.Error();
         const ActorState& actor = game->portrait.actor;
         EXPECT_FALSE(game->portrait.helper.alive);
@@ -317,8 +318,8 @@ TEST_F(LetterPortraitTest, BuildingDrawsFortyFourAndHidesTheCharacter)
     }
 }
 
-// 0x513100: la parte 0 mira la suya, pero las partes 1 a 4 miran el word de la siguiente (Q-C1024). Con la armadura
-// base en los pantalones, la armadura pasa a la de la clase entera aunque ella no sea la base.
+// 0x513100: part 0 looks at its own, but parts 1 to 4 look at the next one's word (Q-C1024). With the base armor in the
+// pants, the armor becomes the whole class's even though it is not the base.
 TEST_F(LetterPortraitTest, TheClassPartsReadTheWordOfTheNextPart)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -326,7 +327,7 @@ TEST_F(LetterPortraitTest, TheClassPartsReadTheWordOfTheNextPart)
         SCOPED_TRACE(map);
         auto game = Built(map);
         ActorState& actor = game->portrait.actor;
-        // La acción 0x30 está entre 0x22 y 0x97: sin 0x4f2250.
+        // Action 0x30 is between 0x22 and 0x97: without 0x4f2250.
         actor.animation.action = 0x30;
         constexpr std::uint8_t Base = DarkKnight & 7;
         actor.body[0].model = ClassPartModel(BodyPart::Helm, Base);
@@ -338,7 +339,7 @@ TEST_F(LetterPortraitTest, TheClassPartsReadTheWordOfTheNextPart)
         actor.body[3].model = 0x0400;
         const CrtRandom before = game->cloth.random;
         const auto resources = game->Resources();
-        const auto set = Client::Scenes::SetThePortraitClass(game->portrait, DarkKnight, resources);
+        const auto set = Client::Messenger::SetThePortraitClass(game->portrait, DarkKnight, resources);
         ASSERT_TRUE(set.HasValue()) << set.Error();
         EXPECT_EQ(actor.characterClass, DarkKnight);
         EXPECT_EQ(actor.body[0].model, ClassPartModel(BodyPart::Helm, DarkKnight));
@@ -346,15 +347,15 @@ TEST_F(LetterPortraitTest, TheClassPartsReadTheWordOfTheNextPart)
         EXPECT_EQ(actor.body[1].model, ClassPartModel(BodyPart::Armor, DarkKnight));
         EXPECT_EQ(actor.body[1].level, 0);
         EXPECT_EQ(actor.body[1].flags1b, 0);
-        // Los pantalones con la armadura base quedan: su comparación leyó los guantes.
+        // The pants with the base armor stay: their comparison read the gloves.
         EXPECT_EQ(actor.body[2].model, ClassPartModel(BodyPart::Armor, Base));
         EXPECT_EQ(game->cloth.random.State(), before.State());
     }
 }
 
-// 0x497810 con 0x5139f0(0, equipo, personaje, ayudante): el Unilia arma el ayudante propio y el caballo oscuro, que
-// va después, ya lo encuentra vivo y no lo toca (Q-C1026); la mascota queda la del caballo. +0x688 es 0,9 · 0,7 entre
-// la escala del héroe.
+// 0x497810 with 0x5139f0(0, equipment, character, helper): the Unilia builds its own helper and the dark horse, which
+// comes after, finds it already alive and does not touch it (Q-C1026); the pet stays the horse's. +0x688 is 0.9 · 0.7
+// divided by the hero's scale.
 TEST_F(LetterPortraitTest, DressingKeepsTheFirstHelperOnly)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -362,11 +363,11 @@ TEST_F(LetterPortraitTest, DressingKeepsTheFirstHelperOnly)
         SCOPED_TRACE(map);
         auto game = Built(map);
         Equipment equipment = NothingWorn();
-        // b[4] & 3 en 2 (Unilia, alas en 3 con b[8] & 7 en 0) y b[11] & 1 (el caballo oscuro).
+        // b[4] & 3 at 2 (Unilia, wings at 3 with b[8] & 7 at 0) and b[11] & 1 (the dark horse).
         equipment[4] = std::byte{0xfe};
         equipment[11] = std::byte{0xf1};
         const auto resources = game->Resources();
-        const auto dressed = Client::Scenes::DressThePortrait(game->portrait, equipment, 0x7a, resources);
+        const auto dressed = Client::Messenger::DressThePortrait(game->portrait, equipment, 0x7a, resources);
         ASSERT_TRUE(dressed.HasValue()) << dressed.Error();
         const LetterPortrait& portrait = game->portrait;
         EXPECT_TRUE(portrait.helper.alive);
@@ -381,23 +382,23 @@ TEST_F(LetterPortraitTest, DressingKeepsTheFirstHelperOnly)
     }
 }
 
-// 0x49784a..0x497869: con alas y la acción pasada de 0x82, la zona segura.
+// 0x49784a..0x497869: with wings and the action past 0x82, the safe zone.
 TEST_F(LetterPortraitTest, DressingWithWingsAndAFlyingActionMarksTheSafeZone)
 {
     auto game = Built(0);
     Equipment equipment = NothingWorn();
-    // Las alas 0x1a12 (b[4] con los bits 2 y 3 en 0) y sin mascota (b[4] & 3 en 3).
+    // The wings 0x1a12 (b[4] with bits 2 and 3 at 0) and no pet (b[4] & 3 at 3).
     equipment[4] = std::byte{0xf3};
     const auto resources = game->Resources();
-    ASSERT_TRUE(Client::Scenes::DressThePortrait(game->portrait, equipment, 0x83, resources).HasValue());
+    ASSERT_TRUE(Client::Messenger::DressThePortrait(game->portrait, equipment, 0x83, resources).HasValue());
     EXPECT_EQ(game->portrait.actor.wings.model, 0x1a12);
     EXPECT_EQ(game->portrait.actor.safeZone, 1);
-    ASSERT_TRUE(Client::Scenes::DressThePortrait(game->portrait, equipment, 0x82, resources).HasValue());
+    ASSERT_TRUE(Client::Messenger::DressThePortrait(game->portrait, equipment, 0x82, resources).HasValue());
     EXPECT_EQ(game->portrait.actor.safeZone, 0);
 }
 
-// 0x496530 con +0x3e3 del héroe en 0: la clase (0x513100), la cabeza y el cuerpo del héroe tal cual, y 0x495a20 con la
-// última acción (la 0 no está en la lista: la 0x7a). Sin nada distinto, ningún rand().
+// 0x496530 with the hero's +0x3e3 at 0: the class (0x513100), the hero's head and body as they are, and 0x495a20 with
+// the last action (0 is not in the list: the 0x7a). With nothing different, no rand().
 TEST_F(LetterPortraitTest, CopyingTheHeroTakesTheBodyAsItIs)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -412,7 +413,7 @@ TEST_F(LetterPortraitTest, CopyingTheHeroTakesTheBodyAsItIs)
         twin->Hero() = hero;
         std::int32_t action = 0x83;
         const auto resources = game->Resources();
-        const auto copied = Client::Scenes::CopyTheHeroToThePortrait(game->portrait, action, resources);
+        const auto copied = Client::Messenger::CopyTheHeroToThePortrait(game->portrait, action, resources);
         ASSERT_TRUE(copied.HasValue()) << copied.Error();
         EXPECT_TRUE(copied.Value());
         const ActorState& actor = game->portrait.actor;
@@ -422,24 +423,24 @@ TEST_F(LetterPortraitTest, CopyingTheHeroTakesTheBodyAsItIs)
         EXPECT_EQ(actor.body[1].level, 9);
         EXPECT_EQ(game->portrait.shownAction, 0x7a);
         EXPECT_EQ(action, 0x83);
-        // El gemelo hace lo mismo a mano: la clase con 0x4977d0, la copia y 0x495a20(0x7a, 0).
+        // The twin does the same by hand: the class with 0x4977d0, the copy and 0x495a20(0x7a, 0).
         const auto twinResources = twin->Resources();
-        ASSERT_TRUE(Client::Scenes::SetThePortraitClass(twin->portrait, DarkKnight, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::SetThePortraitClass(twin->portrait, DarkKnight, twinResources).HasValue());
         twin->portrait.actor.head = hero.head;
         twin->portrait.actor.body = hero.body;
-        ASSERT_TRUE(Client::Scenes::ShowThePortraitAction(twin->portrait, 0, 0, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::ShowThePortraitAction(twin->portrait, 0, 0, twinResources).HasValue());
         EXPECT_EQ(game->cloth.random.State(), twin->cloth.random.State());
 
         const CrtRandom before = game->cloth.random;
-        const auto again = Client::Scenes::CopyTheHeroToThePortrait(game->portrait, action, resources);
+        const auto again = Client::Messenger::CopyTheHeroToThePortrait(game->portrait, action, resources);
         ASSERT_TRUE(again.HasValue()) << again.Error();
         EXPECT_FALSE(again.Value());
         EXPECT_EQ(game->cloth.random.State(), before.State());
     }
 }
 
-// 0x496530 con +0x3e3 del héroe distinto de 0: compara con el registro propio (un acceso) y copia las alas de él
-// (otro), con los 3.848 rand() de cada cierre antes de 0x495a20.
+// 0x496530 with the hero's +0x3e3 other than 0: compares with the own record (one access) and copies the wings from
+// it (another), with the 3848 rand() of each close before 0x495a20.
 TEST_F(LetterPortraitTest, CopyingATransformedHeroReadsTheOwnRecord)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -450,9 +451,9 @@ TEST_F(LetterPortraitTest, CopyingATransformedHeroReadsTheOwnRecord)
         for (Game* world : {game.get(), twin.get()})
         {
             world->Hero().byte3e3 = 1;
-            // El cuerpo como el de la clase: la cabeza y las cinco partes ya coinciden.
+            // The body like the class's: the head and the five parts already match.
             ASSERT_TRUE(
-                Client::Scenes::SetThePortraitClass(world->portrait, DarkKnight, world->Resources()).HasValue());
+                Client::Messenger::SetThePortraitClass(world->portrait, DarkKnight, world->Resources()).HasValue());
             for (std::size_t part = 0; part < world->portrait.actor.body.size(); ++part)
                 world->portrait.actor.body[part] = {.model = ClassPartModel(static_cast<BodyPart>(part), DarkKnight)};
             auto& wings = world->world.OwnCharacter().equipment[7];
@@ -462,7 +463,7 @@ TEST_F(LetterPortraitTest, CopyingATransformedHeroReadsTheOwnRecord)
         const CrtRandom start = game->cloth.random;
         std::int32_t action = 0x7a;
         const auto resources = game->Resources();
-        const auto copied = Client::Scenes::CopyTheHeroToThePortrait(game->portrait, action, resources);
+        const auto copied = Client::Messenger::CopyTheHeroToThePortrait(game->portrait, action, resources);
         ASSERT_TRUE(copied.HasValue()) << copied.Error();
         EXPECT_TRUE(copied.Value());
         EXPECT_EQ(game->portrait.actor.wings.model, 0x1802 + 0x212);
@@ -471,14 +472,14 @@ TEST_F(LetterPortraitTest, CopyingATransformedHeroReadsTheOwnRecord)
         twin->cloth.random.Discard(2 * OwnRecordDraws);
         twin->portrait.actor.wings = game->portrait.actor.wings;
         const auto twinResources = twin->Resources();
-        ASSERT_TRUE(Client::Scenes::ShowThePortraitAction(twin->portrait, 0, 0, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::ShowThePortraitAction(twin->portrait, 0, 0, twinResources).HasValue());
         EXPECT_EQ(game->cloth.random.State(), twin->cloth.random.State());
         EXPECT_GE(DrawsBetween(start, game->cloth.random), 2 * OwnRecordDraws);
     }
 }
 
-// La cola de 0x496530 con la mascota distinta: 0x495a20(0x7a, 0), +0x6a4 en 0x7a y el ayudante de nuevo por la
-// mascota (0x1c16: el 0xbf), con su alpha en 0 y +0x688 con la escala del propio personaje.
+// 0x496530's tail with a different pet: 0x495a20(0x7a, 0), +0x6a4 at 0x7a and the helper again by the pet (0x1c16:
+// the 0xbf), with its alpha at 0 and +0x688 with the character's own scale.
 TEST_F(LetterPortraitTest, ANewPetRebuildsTheHelper)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -488,7 +489,7 @@ TEST_F(LetterPortraitTest, ANewPetRebuildsTheHelper)
         game->Hero().pet.model = 0x1c16;
         std::int32_t action = 0x83;
         const auto resources = game->Resources();
-        const auto copied = Client::Scenes::CopyTheHeroToThePortrait(game->portrait, action, resources);
+        const auto copied = Client::Messenger::CopyTheHeroToThePortrait(game->portrait, action, resources);
         ASSERT_TRUE(copied.HasValue()) << copied.Error();
         const LetterPortrait& portrait = game->portrait;
         EXPECT_EQ(action, 0x7a);
@@ -502,8 +503,8 @@ TEST_F(LetterPortraitTest, ANewPetRebuildsTheHelper)
     }
 }
 
-// 0x495a20: los gestos (0x6c7b14) a pie, adelante desde 0x7a la 0x83 con la animación 0x99; atrás, la 0x78
-// (0x495b00..0x495b33): 0x4f4a10 con el mundo en 0 y, después, +0x381 en 1, el frame en 0 y el blanco en 0xffff.
+// 0x495a20: the gestures (0x6c7b14) on foot, forward from 0x7a the 0x83 with animation 0x99; backward, the 0x78
+// (0x495b00..0x495b33): 0x4f4a10 with the world at 0 and, after, +0x381 at 1, the frame at 0 and the target at 0xffff.
 TEST_F(LetterPortraitTest, TurningWalksTheGestureList)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -511,18 +512,18 @@ TEST_F(LetterPortraitTest, TurningWalksTheGestureList)
         SCOPED_TRACE(map);
         auto game = Built(map);
         const auto resources = game->Resources();
-        const auto next = Client::Scenes::ShowThePortraitAction(game->portrait, 0x7a, 1, resources);
+        const auto next = Client::Messenger::ShowThePortraitAction(game->portrait, 0x7a, 1, resources);
         ASSERT_TRUE(next.HasValue()) << next.Error();
         EXPECT_EQ(next.Value(), 0x83);
         EXPECT_EQ(game->portrait.shownAction, 0x83);
         EXPECT_EQ(game->portrait.actor.animation.action, 0x99);
         EXPECT_EQ(game->world.Runtime().map, map);
         game->portrait.actor.animation.frame = 3.0f;
-        const auto previous = Client::Scenes::ShowThePortraitAction(game->portrait, 0x7a, -1, resources);
+        const auto previous = Client::Messenger::ShowThePortraitAction(game->portrait, 0x7a, -1, resources);
         ASSERT_TRUE(previous.HasValue()) << previous.Error();
         EXPECT_EQ(previous.Value(), 0x78);
         EXPECT_EQ(game->portrait.shownAction, 0x78);
-        // El 1 de 0x495b19, y el paso de 0x495daf (0x4fd5f0, 0x4fdb9a..0x4fdbd4) lo sube a 2.
+        // The 1 of 0x495b19, and 0x495daf's step (0x4fd5f0, 0x4fdb9a..0x4fdbd4) raises it to 2.
         EXPECT_EQ(game->portrait.actor.byte381, 2);
         EXPECT_EQ(game->portrait.actor.animation.frame, 0.0f);
         EXPECT_EQ(game->portrait.actor.attackTarget, 0xffff);
@@ -530,63 +531,63 @@ TEST_F(LetterPortraitTest, TurningWalksTheGestureList)
     }
 }
 
-// 0x495a20 con un ayudante montado vivo: la lista corta (0x6c7b08), de 0x7a a 0x7c (0x4f37c0).
+// 0x495a20 with a live ridden helper: the short list (0x6c7b08), from 0x7a to 0x7c (0x4f37c0).
 TEST_F(LetterPortraitTest, ARiddenHelperUsesTheShortList)
 {
     auto game = Built(2);
     game->portrait.helper.alive = true;
     game->portrait.helper.type = 0xc6;
     const auto resources = game->Resources();
-    const auto next = Client::Scenes::ShowThePortraitAction(game->portrait, 0x7a, 1, resources);
+    const auto next = Client::Messenger::ShowThePortraitAction(game->portrait, 0x7a, 1, resources);
     ASSERT_TRUE(next.HasValue()) << next.Error();
     EXPECT_EQ(next.Value(), 0x7c);
     game->portrait.helper.alive = false;
-    const auto walking = Client::Scenes::ShowThePortraitAction(game->portrait, 0x7c, 1, resources);
+    const auto walking = Client::Messenger::ShowThePortraitAction(game->portrait, 0x7c, 1, resources);
     ASSERT_TRUE(walking.HasValue()) << walking.Error();
     EXPECT_EQ(walking.Value(), 0x94);
 }
 
-// 0x497890: los ángulos del personaje en (−20, 5, 60).
+// 0x497890: the character's angles at (−20, 5, 60).
 TEST_F(LetterPortraitTest, TurningThePortraitSetsItsAngles)
 {
     auto game = Built(0);
-    Client::Scenes::TurnThePortrait(game->portrait);
+    Client::Messenger::TurnThePortrait(game->portrait);
     EXPECT_EQ(game->portrait.actor.angles.x, -20.0f);
     EXPECT_EQ(game->portrait.actor.angles.y, 5.0f);
     EXPECT_EQ(game->portrait.actor.angles.z, 60.0f);
 }
 
-// 0x495760: el viewport de 0x620d10 (la y de GL desde abajo, 141 de alto) escalado y truncado, y la vista que lleva el
-// personaje a 10.000 adelante de la cámara: el centro del retrato queda en el medio del viewport.
+// 0x495760: 0x620d10's viewport (GL's y from the bottom, 141 high) scaled and truncated, and the view that puts the
+// character 10000 ahead of the camera: the portrait's center lands in the middle of the viewport.
 TEST_F(LetterPortraitTest, ThePortraitPassLooksAtTheCharacterFromAfar)
 {
     auto game = Built(0);
-    Client::UI::OldWindowBase base;
+    Client::Ui::OldWindowBase base;
     base.x = 100;
     base.y = 50;
     base.width = 0x77;
     ActorState& actor = game->portrait.actor;
     actor.position = {1234.0f, 5678.0f, 90.0f};
-    const auto small = Client::Scenes::PortraitPass({640, 480}, base, actor);
+    const auto small = Client::Messenger::PortraitPass({640, 480}, base, actor);
     EXPECT_EQ(small.viewport, glm::ivec4(100, 480 - 50 - 141, 0x77, 141));
-    const auto large = Client::Scenes::PortraitPass({1280, 960}, base, actor);
+    const auto large = Client::Messenger::PortraitPass({1280, 960}, base, actor);
     EXPECT_EQ(large.viewport, glm::ivec4(200, 960 - 100 - 282, 0x77 * 2, 282));
-    // El personaje, 75 por encima de sus pies, cae en el centro de la imagen.
+    // The character, 75 above its feet, lands at the image's center.
     const glm::vec4 eye = small.view * glm::vec4(actor.position.x, actor.position.y, actor.position.z + 75.0f, 1.0f);
     const glm::vec4 clip = small.projection * eye;
     EXPECT_NEAR(clip.x / clip.w, 0.0f, 1e-4f);
     EXPECT_NEAR(clip.y / clip.w, 0.0f, 1e-4f);
     EXPECT_LT(eye.z, -9999.0f);
-    // Con el caballo oscuro, 50 más abajo.
+    // With the dark horse, 50 lower.
     actor.pet.model = 0x1c16;
-    const auto riding = Client::Scenes::PortraitPass({640, 480}, base, actor);
+    const auto riding = Client::Messenger::PortraitPass({640, 480}, base, actor);
     const glm::vec4 lifted =
         riding.view * glm::vec4(actor.position.x, actor.position.y, actor.position.z + 125.0f, 1.0f);
     EXPECT_NEAR(lifted.y, eye.y, 1e-3f);
 }
 
-// 0x497c10 y 0x495760 antes del dibujo: con el frame por debajo de +0x6a8 y quieto, una acción fuera de 0x7a..0x82
-// vuelve a la 0x7a sin sacar el rand() % 4; el pase pone los ángulos, la escala por el zoom, las luces y +0x3e4.
+// 0x497c10 and 0x495760 before the draw: with the frame below +0x6a8 and still, an action outside 0x7a..0x82 goes back
+// to 0x7a without drawing the rand() % 4; the pass sets the angles, the scale by the zoom, the lights and +0x3e4.
 TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheCharacter)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -594,7 +595,7 @@ TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheCharacter)
         SCOPED_TRACE(map);
         auto game = Built(map);
         LetterPortrait& portrait = game->portrait;
-        Client::UI::OldPortraitPart part;
+        Client::Ui::OldPortraitPart part;
         part.action = 0x83;
         part.angle = 45.0f;
         part.zoom = 0.9f;
@@ -602,7 +603,7 @@ TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheCharacter)
         portrait.frameMark = 5;
         portrait.actor.animation.frame = 2.0f;
         const auto resources = game->Resources();
-        const auto pass = Client::Scenes::PrepareThePortraitDraw(portrait, part, {640, 480}, resources);
+        const auto pass = Client::Messenger::PrepareThePortraitDraw(portrait, part, {640, 480}, resources);
         ASSERT_TRUE(pass.HasValue()) << pass.Error();
         EXPECT_EQ(portrait.idle, 0);
         EXPECT_EQ(portrait.shownAction, 0x7a);
@@ -615,16 +616,16 @@ TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheCharacter)
         EXPECT_EQ(portrait.actor.safeZone, 0);
         EXPECT_EQ(portrait.actor.byte3e4, 1);
 
-        // Sin pasar la marca, +0x6a8 sigue al frame.
+        // Without passing the mark, +0x6a8 follows the frame.
         portrait.actor.animation.frame = 7.5f;
-        ASSERT_TRUE(Client::Scenes::PrepareThePortraitDraw(portrait, part, {640, 480}, resources).HasValue());
+        ASSERT_TRUE(Client::Messenger::PrepareThePortraitDraw(portrait, part, {640, 480}, resources).HasValue());
         EXPECT_EQ(portrait.frameMark, 7);
     }
 }
 
-// 0x495796: 0x444010(ayudante, 1) después de 0x4fd5f0 y 0x505de0, con el mundo en 0: el caballo sigue al personaje
-// aunque su celda (la de (−300, −300) por 0,01, con el byte bajo) sea segura, con sus rand() después de los del
-// personaje. Es lo mismo que el paso sin el caballo y 0x444010(ayudante, 1) a mano después.
+// 0x495796: 0x444010(helper, 1) after 0x4fd5f0 and 0x505de0, with the world at 0: the horse follows the character even
+// though its cell (that of (−300, −300) by 0.01, with the low byte) is safe, with its rand() after the character's.
+// It is the same as the step without the horse and 0x444010(helper, 1) by hand after.
 TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheLiveHelperAfterTheCharacter)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -641,30 +642,31 @@ TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheLiveHelperAfterTheCharacter)
                 static_cast<std::uint8_t>(static_cast<std::int32_t>(position.y * 0.01f)));
             each->states.terrain.current.attributes->cells[cell] |= 1;
         }
-        Client::UI::OldPortraitPart part;
+        Client::Ui::OldPortraitPart part;
         part.action = 0x7a;
         part.zoom = 1.0f;
         game->portrait.actor.animation.frame = 1.0f;
         twin->portrait.actor.animation.frame = 1.0f;
 
         const auto resources = game->Resources();
-        ASSERT_TRUE(Client::Scenes::PrepareThePortraitDraw(game->portrait, part, {640, 480}, resources).HasValue());
+        ASSERT_TRUE(Client::Messenger::PrepareThePortraitDraw(game->portrait, part, {640, 480}, resources).HasValue());
 
         const auto twinResources = twin->Resources();
         twin->portrait.helper.alive = false;
-        ASSERT_TRUE(Client::Scenes::PrepareThePortraitDraw(twin->portrait, part, {640, 480}, twinResources).HasValue());
+        ASSERT_TRUE(
+            Client::Messenger::PrepareThePortraitDraw(twin->portrait, part, {640, 480}, twinResources).HasValue());
         twin->portrait.helper.alive = true;
         twin->world.Runtime().map = 0;
-        const auto stepped = Client::Scenes::StepTheHelperOutsideTheTable(
+        const auto stepped = Client::Pets::StepTheHelperOutsideTheTable(
             twin->portrait.helper, twin->portrait.actor,
-            Client::Scenes::HelperStepContext{.world = twin->world,
-                                              .models = &twin->drawn,
-                                              .random = twin->cloth.random,
-                                              .worldClock = 0.0f,
-                                              .scene = Client::Scenes::SceneId::Game,
-                                              .terrain = &twin->states.terrain.current,
-                                              .logicSteps = twin->cloth.logicSteps,
-                                              .cameraShake = &twin->input.shake});
+            Client::Pets::HelperStepContext{.world = twin->world,
+                                            .models = &twin->drawn,
+                                            .random = twin->cloth.random,
+                                            .worldClock = 0.0f,
+                                            .scene = Client::Kernel::SceneId::Game,
+                                            .terrain = &twin->states.terrain.current,
+                                            .logicSteps = twin->cloth.logicSteps,
+                                            .cameraShake = &twin->input.shake});
         twin->world.Runtime().map = map;
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
 
@@ -680,9 +682,9 @@ TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheLiveHelperAfterTheCharacter)
     }
 }
 
-// Lo que el dibujo del juego le presta al retrato (LetterPortraitDraw): el lote 2D en 640 × 480 con el texto falso (6
-// columnas por letra, 13 de alto) y los textos 997 a 999 inventados, el lote de los modelos, la luz del terreno en
-// (0,25; 0,5; 0,75) y los sprites del frame. Anota los cierres de los dos lotes, con los vértices del de los modelos.
+// What the game's draw lends the portrait (LetterPortraitDraw): the 2D batch at 640 × 480 with the fake text (6
+// columns per letter, 13 high) and made-up texts 997 to 999, the models' batch, the terrain light at (0.25, 0.5, 0.75)
+// and the frame's sprites. Records the closes of both batches, with the vertices of the models' one.
 class PortraitDrawing
 {
 public:
@@ -698,23 +700,23 @@ public:
     PortraitDrawing& operator=(PortraitDrawing&&) = delete;
     ~PortraitDrawing() = default;
 
-    // Con `cloth` de rand() del frame: el del juego o, entre frames, su copia.
-    Client::Scenes::LetterPortraitDraw Draw(Client::Models::ClothWorld& cloth, bool originalFrame)
+    // With `cloth` of the frame's rand(): the game's or, between frames, its copy.
+    Client::Messenger::LetterPortraitDraw Draw(Client::Models::ClothWorld& cloth, bool originalFrame)
     {
         Client::Kernel::WorldRuntime& runtime = m_game.world.Runtime();
         ActorState& hero = m_game.Hero();
-        m_hud.emplace(Client::Scenes::GameHudContext{.world = m_game.world,
-                                                     .random = cloth.random,
-                                                     .ownRecordDepth = runtime.ownRecordDepth,
-                                                     .cellXDepth = hero.cellXAccesses,
-                                                     .cellYDepth = hero.cellYAccesses,
-                                                     .hud = runtime.hud,
-                                                     .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                                                     .sound = sound,
-                                                     .sprites = sprites,
-                                                     .text = text,
-                                                     .texts = &texts});
-        Client::Scenes::LetterPortraitDraw draw{.hud = *m_hud, .batch = models};
+        m_hud.emplace(Client::Ui::GameHudContext{.world = m_game.world,
+                                                 .random = cloth.random,
+                                                 .ownRecordDepth = runtime.ownRecordDepth,
+                                                 .cellXDepth = hero.cellXAccesses,
+                                                 .cellYDepth = hero.cellYAccesses,
+                                                 .hud = runtime.hud,
+                                                 .crywolfSandOverlay = runtime.crywolf.sandOverlay,
+                                                 .sound = sound,
+                                                 .sprites = sprites,
+                                                 .text = text,
+                                                 .texts = &texts});
+        Client::Messenger::LetterPortraitDraw draw{.hud = *m_hud, .batch = models};
         draw.flushSprites = [this]() { flushes.emplace_back("2d", models.Vertices().size()); };
         draw.flushModels = [this]() { flushes.emplace_back("3d", models.Vertices().size()); };
         draw.characters.dynamicLighting = lighting.get();
@@ -735,13 +737,13 @@ public:
     std::optional<Client::Audio::SoundId> sound;
     Client::Render::ModelBatch models;
     std::unique_ptr<Client::Terrain::TerrainLighting> lighting = std::make_unique<Client::Terrain::TerrainLighting>();
-    Client::World::FrameSprites frameSprites;
-    Client::Scenes::ActorEffectHooks effectHooks;
+    Client::Particles::FrameSprites frameSprites;
+    Client::Effects::ActorEffectHooks effectHooks;
     std::vector<std::pair<std::string, std::size_t>> flushes;
 
 private:
     Game& m_game;
-    std::optional<Client::Scenes::GameHudContext> m_hud;
+    std::optional<Client::Ui::GameHudContext> m_hud;
 };
 
 struct SpriteQuad
@@ -755,8 +757,8 @@ struct SpriteQuad
     float v = 0.0f;
 };
 
-// Los quads del lote 2D con `slot` (o sin textura), en 640 × 480 con la y hacia abajo y con la u y la v de su esquina
-// de abajo a la derecha.
+// The 2D batch's quads with `slot` (or without texture), at 640 × 480 with y down and with the u and v of their
+// bottom-right corner.
 std::vector<SpriteQuad> QuadsOf(const Client::Render::SpriteBatch& sprites,
                                 std::optional<Client::Render::TextureSlot> slot)
 {
@@ -781,9 +783,9 @@ std::vector<SpriteQuad> QuadsOf(const Client::Render::SpriteBatch& sprites,
     return quads;
 }
 
-// 0x4958e2..0x495a0c: cierra el 2D, empieza el pase del retrato con la profundidad borrada, dibuja el caballo
-// (0x445260(ayudante, 1): visto, con la escala 0x3f3ae148 y su rand() % 30 + 70) y después el personaje (0x50ba30, sin
-// la sombra), y cierra el pase. Los rand(), los de 0x445260 y después los de 0x50ba30.
+// 0x4958e2..0x495a0c: closes the 2D, starts the portrait pass with the depth cleared, draws the horse
+// (0x445260(helper, 1): seen, with scale 0x3f3ae148 and its rand() % 30 + 70) and then the character (0x50ba30,
+// without the shadow), and closes the pass. The rand(): 0x445260's and then 0x50ba30's.
 TEST_F(LetterPortraitTest, ThePortraitModelDrawsTheHelperAndThenTheCharacterOverACleanDepth)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -792,7 +794,7 @@ TEST_F(LetterPortraitTest, ThePortraitModelDrawsTheHelperAndThenTheCharacterOver
         auto game = Riding(map);
         auto twin = Riding(map);
         ASSERT_FALSE(HasFatalFailure());
-        Client::UI::OldPortraitPart part;
+        Client::Ui::OldPortraitPart part;
         part.base.x = 100;
         part.base.y = 50;
         part.base.width = 0x77;
@@ -800,16 +802,17 @@ TEST_F(LetterPortraitTest, ThePortraitModelDrawsTheHelperAndThenTheCharacterOver
         part.angle = 30.0f;
         part.zoom = 1.0f;
         const auto resources = game->Resources();
-        const auto pass = Client::Scenes::PrepareThePortraitDraw(game->portrait, part, {640, 480}, resources);
+        const auto pass = Client::Messenger::PrepareThePortraitDraw(game->portrait, part, {640, 480}, resources);
         ASSERT_TRUE(pass.HasValue()) << pass.Error();
         const auto twinResources = twin->Resources();
-        const auto twinPass = Client::Scenes::PrepareThePortraitDraw(twin->portrait, part, {640, 480}, twinResources);
+        const auto twinPass =
+            Client::Messenger::PrepareThePortraitDraw(twin->portrait, part, {640, 480}, twinResources);
         ASSERT_TRUE(twinPass.HasValue()) << twinPass.Error();
         ASSERT_EQ(game->cloth.random.State(), twin->cloth.random.State());
 
         PortraitDrawing drawing(*game);
-        const auto drawn = Client::Scenes::DrawThePortraitModel(game->portrait, pass.Value(),
-                                                                drawing.Draw(game->cloth, true), resources);
+        const auto drawn = Client::Messenger::DrawThePortraitModel(game->portrait, pass.Value(),
+                                                                   drawing.Draw(game->cloth, true), resources);
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         ASSERT_EQ(drawing.flushes.size(), 2u);
         EXPECT_EQ(drawing.flushes[0], std::make_pair(std::string("2d"), std::size_t{0}));
@@ -820,19 +823,19 @@ TEST_F(LetterPortraitTest, ThePortraitModelDrawsTheHelperAndThenTheCharacterOver
         EXPECT_TRUE(game->portrait.helper.seen);
         EXPECT_EQ(std::bit_cast<std::uint32_t>(game->portrait.helper.scale), 0x3f3ae148u);
 
-        // A mano: 0x445260(ayudante, 1) saca uno; 0x50ba30, los suyos.
+        // By hand: 0x445260(helper, 1) draws one; 0x50ba30, its own.
         PortraitDrawing manual(*twin);
-        const Client::Scenes::LetterPortraitDraw draw = manual.Draw(twin->cloth, true);
+        const Client::Messenger::LetterPortraitDraw draw = manual.Draw(twin->cloth, true);
         manual.models.Begin(pass.Value());
         const CrtRandom beforeHelper = twin->cloth.random;
-        ASSERT_TRUE(Client::Scenes::DrawTheHelperOutsideTheTable(
+        ASSERT_TRUE(Client::Pets::DrawTheHelperOutsideTheTable(
                         twin->portrait.helper, twin->portrait.actor,
-                        Client::Scenes::HelperDrawContext{.batch = manual.models,
-                                                          .models = twin->drawn,
-                                                          .world = twin->world,
-                                                          .random = twin->cloth.random,
-                                                          .lighting = manual.lighting.get(),
-                                                          .sprites = &manual.frameSprites})
+                        Client::Pets::HelperDrawContext{.batch = manual.models,
+                                                        .models = twin->drawn,
+                                                        .world = twin->world,
+                                                        .random = twin->cloth.random,
+                                                        .lighting = manual.lighting.get(),
+                                                        .sprites = &manual.frameSprites})
                         .HasValue());
         EXPECT_EQ(DrawsBetween(beforeHelper, twin->cloth.random), 1);
         ASSERT_TRUE(Client::Actors::Drawing::DrawCharacterOutsideThePool(manual.models, twin->drawn, twin->world,
@@ -844,19 +847,20 @@ TEST_F(LetterPortraitTest, ThePortraitModelDrawsTheHelperAndThenTheCharacterOver
     }
 }
 
-// 0x497c1b..0x497ca2: el retrato en blanco (+0x6c0 en 1, la carta de "webzen"), el cuadro negro de 119 × 141 y el logo
-// (0x653) de 80 × 62 en (x + 0x14; y + 0x26) con la v en 0,76171875. Sin el personaje, sin pase y sin rand().
+// 0x497c1b..0x497ca2: the blank portrait (+0x6c0 at 1, the "webzen" letter), the black box of 119 × 141 and the logo
+// (0x653) of 80 × 62 at (x + 0x14, y + 0x26) with v at 0.76171875. Without the character, without pass and without
+// rand().
 TEST_F(LetterPortraitTest, ABlankPortraitIsABlackBoxWithTheLogo)
 {
     auto game = Load(0);
-    Client::UI::OldPortraitPart part;
+    Client::Ui::OldPortraitPart part;
     part.base.x = 100;
     part.base.y = 50;
     part.blank = 1;
     PortraitDrawing drawing(*game);
     const CrtRandom before = game->cloth.random;
     const auto resources = game->Resources();
-    ASSERT_TRUE(Client::Scenes::DrawTheLetterPortrait(part, drawing.Draw(game->cloth, true), resources).HasValue());
+    ASSERT_TRUE(Client::Messenger::DrawTheLetterPortrait(part, drawing.Draw(game->cloth, true), resources).HasValue());
     const std::vector<SpriteQuad> black = QuadsOf(drawing.sprites, std::nullopt);
     ASSERT_EQ(black.size(), 1u);
     EXPECT_EQ(black[0].color, (Client::Render::Color{.red = 0.0f, .green = 0.0f, .blue = 0.0f, .alpha = 1.0f}));
@@ -877,10 +881,10 @@ TEST_F(LetterPortraitTest, ABlankPortraitIsABlackBoxWithTheLogo)
     EXPECT_EQ(game->cloth.random.State(), before.State());
 }
 
-// 0x497c10 entera en Lorencia y Devias: el paso (PrepareThePortraitDraw), el modelo y, con +0x4c & 1, el ícono de la
-// ayuda (0x651) de 16 × 16 en (x + 1; y + alto − 0x11); con la ayuda a la vista, gris (0,6) de 15 × 15 en
-// (x + 2; y + alto − 0x10) con la u y la v en 0,9375 y los textos 997 a 999 en la caja de 0x5af090 con el modo 1:
-// centrada en x + ancho / 2, desde y + alto − (13 + 2) · 3 y cada uno contra el borde izquierdo.
+// The whole 0x497c10 in Lorencia and Devias: the step (PrepareThePortraitDraw), the model and, with +0x4c & 1, the
+// help icon (0x651) of 16 × 16 at (x + 1, y + height − 0x11); with the help in view, gray (0.6) of 15 × 15 at (x + 2,
+// y + height − 0x10) with u and v at 0.9375 and texts 997 to 999 in 0x5af090's box with mode 1: centered at x + width
+// / 2, from y + height − (13 + 2) · 3 and each against the left edge.
 TEST_F(LetterPortraitTest, TheWholePortraitDrawsTheModelAndThenItsHelp)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -890,7 +894,7 @@ TEST_F(LetterPortraitTest, TheWholePortraitDrawsTheModelAndThenItsHelp)
             SCOPED_TRACE(testing::Message() << static_cast<int>(map) << " " << help);
             auto game = Riding(map);
             ASSERT_FALSE(HasFatalFailure());
-            auto part = std::make_unique<Client::UI::OldPortraitPart>();
+            auto part = std::make_unique<Client::Ui::OldPortraitPart>();
             part->base.x = 100;
             part->base.y = 50;
             part->base.width = 0x77;
@@ -902,7 +906,8 @@ TEST_F(LetterPortraitTest, TheWholePortraitDrawsTheModelAndThenItsHelp)
             part->actor = std::shared_ptr<void>(&game->portrait, [](void*) {});
             PortraitDrawing drawing(*game);
             const auto resources = game->Resources();
-            const auto drawn = Client::Scenes::DrawTheLetterPortrait(*part, drawing.Draw(game->cloth, true), resources);
+            const auto drawn =
+                Client::Messenger::DrawTheLetterPortrait(*part, drawing.Draw(game->cloth, true), resources);
             ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
             ASSERT_EQ(drawing.flushes.size(), 2u);
             EXPECT_GT(drawing.models.Vertices().size(), 0u);
@@ -930,7 +935,7 @@ TEST_F(LetterPortraitTest, TheWholePortraitDrawsTheModelAndThenItsHelp)
             EXPECT_EQ(texts[0].text, "Arrastrar gira");
             EXPECT_EQ(texts[1].text, "Rueda acerca");
             EXPECT_EQ(texts[2].text, "Clic vuelve");
-            // La caja: 14 letras · 6 + 4 = 88 de ancho, centrada en 100 + 59: desde 115, y el texto desde 116.
+            // The box: 14 letters · 6 + 4 = 88 wide, centered at 100 + 59: from 115, and the text from 116.
             EXPECT_EQ(texts[0].x, 116);
             EXPECT_EQ(texts[0].y, 50 + 0x8d - (13 + 2) * 3);
             for (const auto& text : texts)
@@ -943,8 +948,8 @@ TEST_F(LetterPortraitTest, TheWholePortraitDrawsTheModelAndThenItsHelp)
     }
 }
 
-// Un dibujo intermedio de MuRet dibuja una copia del retrato con la copia del rand() del frame: el personaje, el
-// caballo y su marca quedan como los dejó el último frame del original, y el rand() del juego no se mueve.
+// An intermediate MuRet draw draws a copy of the portrait with the copy of the frame's rand(): the character, the horse
+// and its mark stay as the original's last frame left them, and the game's rand() does not move.
 TEST_F(LetterPortraitTest, AnIntermediateDrawLeavesThePortraitAsTheLastFrameLeftIt)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -952,7 +957,7 @@ TEST_F(LetterPortraitTest, AnIntermediateDrawLeavesThePortraitAsTheLastFrameLeft
         SCOPED_TRACE(map);
         auto game = Riding(map);
         ASSERT_FALSE(HasFatalFailure());
-        Client::UI::OldPortraitPart part;
+        Client::Ui::OldPortraitPart part;
         part.action = 0x7a;
         part.zoom = 1.0f;
         part.actor = std::shared_ptr<void>(&game->portrait, [](void*) {});
@@ -962,7 +967,8 @@ TEST_F(LetterPortraitTest, AnIntermediateDrawLeavesThePortraitAsTheLastFrameLeft
         Client::Models::ClothWorld projected = game->cloth;
         PortraitDrawing drawing(*game);
         const auto resources = game->Resources();
-        ASSERT_TRUE(Client::Scenes::DrawTheLetterPortrait(part, drawing.Draw(projected, false), resources).HasValue());
+        ASSERT_TRUE(
+            Client::Messenger::DrawTheLetterPortrait(part, drawing.Draw(projected, false), resources).HasValue());
         EXPECT_GT(drawing.models.Vertices().size(), 0u);
         EXPECT_EQ(game->cloth.random.State(), random.State());
         EXPECT_EQ(game->portrait.frameMark, before.frameMark);
@@ -974,8 +980,8 @@ TEST_F(LetterPortraitTest, AnIntermediateDrawLeavesThePortraitAsTheLastFrameLeft
     }
 }
 
-// Las ventanas de las cartas con el gancho del juego (LetterPortraitHook): los textos, la medida de 2 por carácter y el
-// paso de las ventanas viejas.
+// The letter windows with the game's hook (LetterPortraitHook): the texts, the measure of 2 per character and the old
+// windows' step.
 class LetterMeasure final : public Client::Render::Text::ITextMeasure
 {
 public:
@@ -996,24 +1002,24 @@ std::map<std::size_t, std::string> LetterTexts()
 class LetterPortraitWindowsTest : public LetterPortraitTest
 {
 protected:
-    [[nodiscard]] Client::UI::OldWindowStepView View(Game& game, const Client::Scenes::WorldEntryResources& resources)
+    [[nodiscard]] Client::Ui::OldWindowStepView View(Game& game, const Client::Kernel::WorldEntryResources& resources)
     {
-        Client::UI::OldWindowStepView view{.texts = &m_oldTexts, .measure = &m_oldMeasure};
-        view.portrait = Client::Scenes::LetterPortraitHook(resources);
+        Client::Ui::OldWindowStepView view{.texts = &m_oldTexts, .measure = &m_oldMeasure};
+        view.portrait = Client::Messenger::LetterPortraitHook(resources);
         view.field78abaac = game.world.Runtime().ui.field78abaac;
         view.heroName = "Benteveo";
         return view;
     }
 
-    // 0x48ee60(7) en (100, 100): la de escribir con su retrato (0x497f50).
-    Client::UI::OldWindow* OpenTheWriteWindow(Game& game, const Client::Scenes::WorldEntryResources& resources)
+    // 0x48ee60(7) at (100, 100): the write window with its portrait (0x497f50).
+    Client::Ui::OldWindow* OpenTheWriteWindow(Game& game, const Client::Kernel::WorldEntryResources& resources)
     {
         auto view = View(game, resources);
-        auto globals = Client::Scenes::OldWindowGlobalsOf(game.world.Runtime());
-        auto created = Client::UI::CreateTheOldWindow(
+        auto globals = Client::Ui::OldWindowGlobalsOf(game.world.Runtime());
+        auto created = Client::Ui::CreateTheOldWindow(
             game.world.Runtime().oldWindows,
-            Client::UI::OldWindowRequest{
-                .kind = Client::UI::LetterWriteCase, .x = 100, .y = 100, .data = "Carta", .aux = 0, .flags = 0},
+            Client::Ui::OldWindowRequest{
+                .kind = Client::Ui::LetterWriteCase, .x = 100, .y = 100, .data = "Carta", .aux = 0, .flags = 0},
             m_oldTexts, m_oldMeasure, &globals, &view);
         EXPECT_TRUE(created.HasValue()) << created.Error();
         if (!created.HasValue())
@@ -1021,22 +1027,21 @@ protected:
         return &game.world.Runtime().oldWindows.windows.at(created.Value());
     }
 
-    static LetterPortrait& PortraitOf(Client::UI::OldWindow& window)
+    static LetterPortrait& PortraitOf(Client::Ui::OldWindow& window)
     {
         return *std::static_pointer_cast<LetterPortrait>(window.letter.portrait.actor);
     }
 
     LetterMeasure m_letters;
     Client::Tables::TextTable m_texts = Client::Tests::MakeTextTable(LetterTexts());
-    Client::UI::OldWindowTexts m_oldTexts = Client::Scenes::OldWindowTextsOf(&m_texts);
-    Client::UI::OldWindowMeasure m_oldMeasure{.measure = m_letters,
+    Client::Ui::OldWindowTexts m_oldTexts = Client::Messenger::OldWindowTextsOf(&m_texts);
+    Client::Ui::OldWindowMeasure m_oldMeasure{.measure = m_letters,
                                               .dcFont = Client::Render::Text::FontKind::Normal,
                                               .screen = Client::Core::PixelSize{640, 480}};
 };
 
-// 0x497f50 de punta a punta: el retrato armado (0x4961d0), el héroe copiado (0x496530, con la clase por 0x513100),
-// la acción 0x7a (0x4978f0) y el ángulo 90 (0x497890), con los rand() de cada uno en ese orden. Abrir la ventana no
-// saca otros.
+// 0x497f50 end to end: the portrait built (0x4961d0), the hero copied (0x496530, with the class by 0x513100), action
+// 0x7a (0x4978f0) and angle 90 (0x497890), with each one's rand() in that order. Opening the window draws no others.
 TEST_F(LetterPortraitWindowsTest, OpeningTheWriteWindowCopiesTheHero)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -1045,9 +1050,9 @@ TEST_F(LetterPortraitWindowsTest, OpeningTheWriteWindowCopiesTheHero)
         auto game = Load(map);
         auto twin = Load(map);
         const auto resources = game->Resources();
-        Client::UI::OldWindow* write = OpenTheWriteWindow(*game, resources);
+        Client::Ui::OldWindow* write = OpenTheWriteWindow(*game, resources);
         ASSERT_NE(write, nullptr);
-        const Client::UI::OldPortraitPart& part = write->letter.portrait;
+        const Client::Ui::OldPortraitPart& part = write->letter.portrait;
         EXPECT_EQ(part.built, 1);
         EXPECT_EQ(part.follow, 1);
         EXPECT_EQ(part.action, 0x7a);
@@ -1062,17 +1067,17 @@ TEST_F(LetterPortraitWindowsTest, OpeningTheWriteWindowCopiesTheHero)
         const auto twinResources = twin->Resources();
         LetterPortrait& expected = twin->portrait;
         std::int32_t action = 0;
-        ASSERT_TRUE(Client::Scenes::BuildThePortrait(expected, twinResources).HasValue());
-        ASSERT_TRUE(Client::Scenes::CopyTheHeroToThePortrait(expected, action, twinResources).HasValue());
-        ASSERT_TRUE(Client::Scenes::ShowThePortraitAction(expected, 0x7a, 0, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::BuildThePortrait(expected, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::CopyTheHeroToThePortrait(expected, action, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::ShowThePortraitAction(expected, 0x7a, 0, twinResources).HasValue());
         EXPECT_EQ(game->cloth.random.State(), twin->cloth.random.State());
         EXPECT_GT(DrawsBetween(CrtRandom(Seed), game->cloth.random), BuildDraws);
     }
 }
 
-// El C7 de punta a punta (0x4dcb70): la de leer arma su retrato (0x4999d0) y lo viste con la clase de pkt[8] (0x20: la
-// 1), el equipo (el Unilia, 0xc6) y la acción 2 + 0x78; la dirección 0x4f da el ángulo 15 · 6 y el zoom
-// ((1 · 5 + 0x28) · 2) · 0,01. Los rand(): 0x4961d0, 0x513100, 0x5139f0 y 0x495a20, en ese orden.
+// The C7 end to end (0x4dcb70): the read window builds its portrait (0x4999d0) and dresses it with pkt[8]'s class
+// (0x20: the 1), the equipment (the Unilia, 0xc6) and action 2 + 0x78; direction 0x4f gives angle 15 · 6 and zoom
+// ((1 · 5 + 0x28) · 2) · 0.01. The rand(): 0x4961d0, 0x513100, 0x5139f0 and 0x495a20, in that order.
 TEST_F(LetterPortraitWindowsTest, ReceivingALetterDressesThePortrait)
 {
     for (const std::uint8_t map : {std::uint8_t{0}, std::uint8_t{2}})
@@ -1081,8 +1086,8 @@ TEST_F(LetterPortraitWindowsTest, ReceivingALetterDressesThePortrait)
         auto game = Load(map);
         auto twin = Load(map);
         const auto resources = game->Resources();
-        Client::UI::OldWindowManager& manager = game->world.Runtime().oldWindows;
-        Client::UI::AddALetter(manager.letterModel, 7, "Tordo", "Saludos", "2026/11/13", "10:20", 0);
+        Client::Ui::OldWindowManager& manager = game->world.Runtime().oldWindows;
+        Client::Ui::AddALetter(manager.letterModel, 7, "Tordo", "Saludos", "2026/11/13", "10:20", 0);
         Equipment equipment = NothingWorn();
         equipment[4] = std::byte{0xfe};
         const Client::Protocol::Messenger::LetterRead read{.index = 7,
@@ -1093,21 +1098,21 @@ TEST_F(LetterPortraitWindowsTest, ReceivingALetterDressesThePortrait)
                                                            .action = 2,
                                                            .body = "Hola che",
                                                            .copy = {}};
-        const Client::Scenes::ChatReceiveContext context{.world = game->world,
-                                                         .random = game->cloth.random,
-                                                         .measure = &m_letters,
-                                                         .screen = Client::Core::PixelSize{640, 480},
-                                                         .scene = Client::Scenes::SceneId::Game,
-                                                         .texts = &m_texts,
-                                                         .worldEntry = &resources};
-        const auto shown = Client::Scenes::ApplyLetterRead(read, context);
+        const Client::Chat::ChatReceiveContext context{.world = game->world,
+                                                       .random = game->cloth.random,
+                                                       .measure = &m_letters,
+                                                       .screen = Client::Core::PixelSize{640, 480},
+                                                       .scene = Client::Kernel::SceneId::Game,
+                                                       .texts = &m_texts,
+                                                       .worldEntry = &resources};
+        const auto shown = Client::Messenger::ApplyLetterRead(read, context);
         ASSERT_TRUE(shown.HasValue()) << shown.Error();
-        Client::UI::OldWindow* window = nullptr;
+        Client::Ui::OldWindow* window = nullptr;
         for (auto& [id, candidate] : manager.windows)
-            if (candidate.kind == Client::UI::OldWindowKind::LetterReadWindow)
+            if (candidate.kind == Client::Ui::OldWindowKind::LetterReadWindow)
                 window = &candidate;
         ASSERT_NE(window, nullptr);
-        const Client::UI::OldPortraitPart& part = window->letter.portrait;
+        const Client::Ui::OldPortraitPart& part = window->letter.portrait;
         EXPECT_EQ(part.built, 1);
         EXPECT_EQ(part.portraitClass, 1);
         EXPECT_EQ(part.action, 0x7a);
@@ -1122,55 +1127,55 @@ TEST_F(LetterPortraitWindowsTest, ReceivingALetterDressesThePortrait)
 
         const auto twinResources = twin->Resources();
         LetterPortrait& expected = twin->portrait;
-        ASSERT_TRUE(Client::Scenes::BuildThePortrait(expected, twinResources).HasValue());
-        ASSERT_TRUE(Client::Scenes::SetThePortraitClass(expected, 1, twinResources).HasValue());
-        ASSERT_TRUE(Client::Scenes::DressThePortrait(expected, equipment, 0x7a, twinResources).HasValue());
-        ASSERT_TRUE(Client::Scenes::ShowThePortraitAction(expected, 0x7a, 0, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::BuildThePortrait(expected, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::SetThePortraitClass(expected, 1, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::DressThePortrait(expected, equipment, 0x7a, twinResources).HasValue());
+        ASSERT_TRUE(Client::Messenger::ShowThePortraitAction(expected, 0x7a, 0, twinResources).HasValue());
         EXPECT_EQ(game->cloth.random.State(), twin->cloth.random.State());
     }
 }
 
-// 0x497970 en el paso de las ventanas viejas: con 0x78abaac en 1 le vuelve a copiar el héroe (sin nada distinto, sin
-// rand()) y +0x360; la rueda lo acerca hasta 1,1; el clic lo agarra y el clic siguiente lo gira con lo que corrió el
-// mouse; sin clic, lo suelta.
+// 0x497970 in the old windows' step: with 0x78abaac at 1 it copies the hero again (with nothing different, no rand())
+// and +0x360; the wheel brings it closer up to 1.1; the click grabs it and the next click turns it by how far the mouse
+// moved; without a click, it lets go.
 TEST_F(LetterPortraitWindowsTest, TheStepFollowsZoomsAndTurns)
 {
     auto game = Load(2);
     const auto resources = game->Resources();
-    Client::UI::OldWindow* write = OpenTheWriteWindow(*game, resources);
+    Client::Ui::OldWindow* write = OpenTheWriteWindow(*game, resources);
     ASSERT_NE(write, nullptr);
-    Client::UI::OldPortraitPart& part = write->letter.portrait;
-    Client::UI::OldWindowManager& manager = game->world.Runtime().oldWindows;
+    Client::Ui::OldPortraitPart& part = write->letter.portrait;
+    Client::Ui::OldWindowManager& manager = game->world.Runtime().oldWindows;
     game->Hero().byte360 = 4;
     game->world.Runtime().ui.field78abaac = 1;
-    const auto globals = Client::Scenes::OldWindowGlobalsOf(game->world.Runtime());
+    const auto globals = Client::Ui::OldWindowGlobalsOf(game->world.Runtime());
     auto view = View(*game, resources);
     view.mouseX = part.base.x + part.base.width / 2;
     view.mouseY = part.base.y + part.base.height / 3;
     const CrtRandom before = game->cloth.random;
     globals.wheel = 20;
-    ASSERT_TRUE(Client::UI::StepTheOldWindows(manager, globals, view).HasValue());
+    ASSERT_TRUE(Client::Ui::StepTheOldWindows(manager, globals, view).HasValue());
     EXPECT_EQ(PortraitOf(*write).actor.byte360, 4);
     EXPECT_EQ(part.zoom, 1.1f);
     EXPECT_EQ(globals.wheel, 0);
     EXPECT_EQ(game->cloth.random.State(), before.State());
 
     globals.leftClick = true;
-    ASSERT_TRUE(Client::UI::StepTheOldWindows(manager, globals, view).HasValue());
+    ASSERT_TRUE(Client::Ui::StepTheOldWindows(manager, globals, view).HasValue());
     EXPECT_EQ(part.base.state, 2);
     EXPECT_EQ(globals.capture, part.base.id);
     view.mouseX += 7;
     globals.leftClick = true;
-    ASSERT_TRUE(Client::UI::StepTheOldWindows(manager, globals, view).HasValue());
+    ASSERT_TRUE(Client::Ui::StepTheOldWindows(manager, globals, view).HasValue());
     EXPECT_EQ(part.angle, 97.0f);
     globals.leftClick = false;
-    ASSERT_TRUE(Client::UI::StepTheOldWindows(manager, globals, view).HasValue());
-    EXPECT_EQ(part.base.state, Client::UI::ShownWindow);
+    ASSERT_TRUE(Client::Ui::StepTheOldWindows(manager, globals, view).HasValue());
+    EXPECT_EQ(part.base.state, Client::Ui::ShownWindow);
     EXPECT_EQ(globals.capture, 0);
 
-    // El clic derecho vuelve al ángulo y al zoom de partida.
+    // The right click goes back to the starting angle and zoom.
     globals.rightClick = true;
-    ASSERT_TRUE(Client::UI::StepTheOldWindows(manager, globals, view).HasValue());
+    ASSERT_TRUE(Client::Ui::StepTheOldWindows(manager, globals, view).HasValue());
     EXPECT_EQ(part.angle, 90.0f);
     EXPECT_EQ(part.zoom, 1.0f);
 }

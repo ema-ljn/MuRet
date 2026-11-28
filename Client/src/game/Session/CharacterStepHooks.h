@@ -2,6 +2,7 @@
 
 #include "Actors/CharacterStepHooks.h"
 #include "Core/Expected.h"
+#include "GameApi.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -30,16 +31,22 @@ namespace Client::Models
 struct Skeleton;
 } // namespace Client::Models
 
-// The characters' step slots (Actors/CharacterStepHooks.h), each one in the module that owns the call. They keep no
-// state: whoever builds a step context can own one.
+namespace Client::Monsters
+{
+struct MonstersState;
+} // namespace Client::Monsters
+
+// The characters' step slots (Actors/CharacterStepHooks.h), each one in the module that owns the call. They keep only
+// where the monsters' state is (ModuleStates::monsters): whoever builds a step context can own one.
 namespace Client::Session
 {
-class CharacterStepHooks final : public Actors::ICharacterStepHooks
+class GAME_API CharacterStepHooks final : public Actors::ICharacterStepHooks
 {
 public:
-    [[nodiscard]] Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldRuntime& runtime) const override;
+    // nullptr: the name message's clock (0x4fcd65) and the phoenix's attack cases (0x4f840e, 0x4f8b92) stop.
+    explicit CharacterStepHooks(Monsters::MonstersState* monsters = nullptr) : m_monsters(monsters) {}
 
-    [[nodiscard]] bool CrywolfAltarGoal(const Kernel::WorldState& world) const override;
+    [[nodiscard]] Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldRuntime& runtime) const override;
 
     [[nodiscard]] Core::Expected<void, std::string>
     QueueTheGateName(const Kernel::ActorState& actor, const Actors::CharacterStepContext& context) const override;
@@ -102,5 +109,8 @@ public:
     [[nodiscard]] Core::Expected<void, std::string>
     StepTheCastleObject(Kernel::ActorState& actor, const Actors::CharacterStepContext& context,
                         std::function<double(float, float)> height, const Models::Skeleton* skeleton) const override;
+
+private:
+    Monsters::MonstersState* m_monsters = nullptr;
 };
 } // namespace Client::Session

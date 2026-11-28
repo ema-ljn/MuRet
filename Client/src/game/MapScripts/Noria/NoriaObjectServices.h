@@ -1,17 +1,19 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "GameApi.h"
 
 #include <string>
 
-namespace Client::World
-{
-struct WorldObject;
-}
-namespace Client::Scenes
+namespace Client::Kernel
 {
 struct GameObjectPass;
-// 6032fc: caller ya consumió el rand común de602ef4. La pose global contiene matrices en mundo.
-[[nodiscard]] Core::Expected<void, std::string> StepNoriaObjectFrame(World::WorldObject& object, int commonRandom,
-                                                                     const GameObjectPass& pass);
-} // namespace Client::Scenes
+struct WorldObject;
+} // namespace Client::Kernel
+
+namespace Client::MapScripts::Noria
+{
+// 0x6032fc: the caller already consumed the common rand() of 0x602ef4. The global pose holds world matrices.
+[[nodiscard]] GAME_API Core::Expected<void, std::string>
+StepNoriaObjectFrame(Kernel::WorldObject& object, int commonRandom, const Kernel::GameObjectPass& pass);
+} // namespace Client::MapScripts::Noria

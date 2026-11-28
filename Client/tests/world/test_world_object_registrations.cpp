@@ -1,4 +1,5 @@
 #include "WorldObjects/WorldObjectRegistrations.h"
+#include "Kernel/WorldObject.h"
 
 #include <gtest/gtest.h>
 
@@ -7,9 +8,9 @@
 
 namespace
 {
-using Client::World::WorldObjectRegistrations;
+using Client::Kernel::WorldObjectRegistrations;
 
-// Detecta búsqueda por puntero/null o por active == 1, y borrado de metadata al reservar un slot.
+// Catches lookup by pointer/null or by active == 1, and metadata erased when reserving a slot.
 TEST(WorldObjectRegistrationsTest, UsesTheFirstZeroFlagAndPreservesAllOtherState)
 {
     WorldObjectRegistrations registry;
@@ -23,7 +24,7 @@ TEST(WorldObjectRegistrationsTest, UsesTheFirstZeroFlagAndPreservesAllOtherState
     registry.entries[3].active = 0;
     registry.entries[17].active = 0;
     const WorldObjectRegistrations before = registry;
-    Client::World::RegisterWorldObject(registry, 42);
+    Client::WorldObjects::RegisterWorldObject(registry, 42);
     for (std::size_t index = 0; index < registry.entries.size(); ++index)
     {
         SCOPED_TRACE(index);
@@ -41,13 +42,13 @@ TEST(WorldObjectRegistrationsTest, UsesTheFirstZeroFlagAndPreservesAllOtherState
     EXPECT_EQ(registry.nextIdentity, 123u);
 }
 
-// Detecta deduplicación y rechazo de null, ninguno existe en 0x606630.
+// Catches deduplication and rejection of null; neither exists in 0x606630.
 TEST(WorldObjectRegistrationsTest, AcceptsNullAndRepeatedIdentities)
 {
     WorldObjectRegistrations registry;
-    Client::World::RegisterWorldObject(registry, 0);
-    Client::World::RegisterWorldObject(registry, 42);
-    Client::World::RegisterWorldObject(registry, 42);
+    Client::WorldObjects::RegisterWorldObject(registry, 0);
+    Client::WorldObjects::RegisterWorldObject(registry, 42);
+    Client::WorldObjects::RegisterWorldObject(registry, 42);
     EXPECT_EQ(registry.entries[0].active, 1);
     EXPECT_EQ(registry.entries[0].object, 0u);
     EXPECT_EQ(registry.entries[1].active, 1);
@@ -57,18 +58,18 @@ TEST(WorldObjectRegistrationsTest, AcceptsNullAndRepeatedIdentities)
     EXPECT_EQ(registry.entries[3].active, 0);
 }
 
-// Detecta capacidad 199/201, sobrescritura al llenarse y side effects en el contador moderno.
+// Catches capacity 199/201, overwriting when full and side effects on the modern counter.
 TEST(WorldObjectRegistrationsTest, FullTableMakesNoStores)
 {
     WorldObjectRegistrations registry;
     for (std::size_t index = 0; index < 200; ++index)
     {
-        Client::World::RegisterWorldObject(registry, index + 1);
+        Client::WorldObjects::RegisterWorldObject(registry, index + 1);
     }
     ASSERT_EQ(registry.entries[199].active, 1);
     ASSERT_EQ(registry.entries[199].object, 200u);
     const WorldObjectRegistrations before = registry;
-    Client::World::RegisterWorldObject(registry, 999);
+    Client::WorldObjects::RegisterWorldObject(registry, 999);
     EXPECT_EQ(registry.entries, before.entries);
     EXPECT_EQ(registry.nextIdentity, before.nextIdentity);
 }

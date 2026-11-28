@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Core/IClock.h"
+#include "GameApi.h"
 
 #include <glm/ext/vector_float2.hpp>
 #include <glm/ext/vector_float3.hpp>
@@ -22,7 +23,7 @@ namespace Client::Render
 {
 class ModelBatch;
 } // namespace Client::Render
-namespace Client::World
+namespace Client::Particles
 {
 class FrameSprites;
 }
@@ -47,14 +48,14 @@ struct ItemSpecialDrawContext
     std::function<Core::Expected<glm::vec3, std::string>(std::size_t)> bonePoint{};
     // object+0x120 lent to 0x4ec110 with position 0 and Translate 1; it is not the global pose.
     std::function<Core::Expected<glm::vec3, std::string>()> privateBoneOrigin{};
-    World::FrameSprites* sprites = nullptr;
+    Particles::FrameSprites* sprites = nullptr;
     glm::vec3* objectLight = nullptr;
     // Receives each store before drawing: it also keeps the prefix if a resource is missing later.
     DrawnObject* publishedObject = nullptr;
 };
 
 // 0x609640 in full, including the default's RenderBody, on the caller's retained pose.
-[[nodiscard]] Core::Expected<void, std::string>
+[[nodiscard]] GAME_API Core::Expected<void, std::string>
 DrawSpecialItemMeshes(Render::ModelBatch& batch, const Models::IModelLibrary& models, const DrawnObject& object,
                       Core::Duration frameClock, std::span<const Models::SkinnedMesh> meshes,
                       const ItemSpecialDrawContext& context = {});

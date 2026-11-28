@@ -8,10 +8,12 @@
 #include "Hud/Dialogs/GameDialogSteps.h"
 #include "Session/MapLoad.h"
 #include "Session/ReturnToSelection.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
-#include "Chat/MacroFile.h"
+#include "Tables/MacroFile.h"
+#include "Ui/ChatInput.h"
+#include "Models/Cloth.h"
 
 #include <cstdint>
 #include <optional>
@@ -26,28 +28,28 @@ namespace
 constexpr std::int32_t NoKey = -1;
 } // namespace
 
-Core::Expected<void, std::string> ApplyMapServerLeave(const WorldEntryResources& resources,
+Core::Expected<void, std::string> ApplyMapServerLeave(const Kernel::WorldEntryResources& resources,
                                                       std::optional<std::uint8_t> chosenSlot)
 {
     // 0x412b63: 0x61c210. El C1 1C F3 30 va al socket que 0x4c1680 ya cerró: send falla y no sale nada.
-    auto body = OptionBodyOf(resources.world, resources.cloth.random, chosenSlot);
+    auto body = Hud::Dialogs::OptionBodyOf(resources.world, resources.cloth.random, chosenSlot);
     if (!body.HasValue())
         return Core::Unexpected(std::move(body).Error());
     // 0x412b6d guarda las macros y, al retornar, 0x412b77 espera antes de conectar.
     const auto saved =
-        Tables::WriteMacroFile(resources.dataRoot, UI::WrittenMacros(resources.world.Runtime().chat.input.macros));
+        Tables::WriteMacroFile(resources.dataRoot, Tables::WrittenMacros(resources.world.Runtime().chatInput.macros));
     if (!saved.HasValue())
         resources.log.Warning("no se pudo guardar Macro.txt durante el cambio de servidor: {}", saved.Error());
     return {};
 }
 
-Core::Expected<void, std::string> ApplyMapServerJoin(const WorldEntryResources& resources)
+Core::Expected<void, std::string> ApplyMapServerJoin(const Kernel::WorldEntryResources& resources)
 {
     KillOtherActors(resources.world, NoKey);
     return ResetForTheSelection(resources);
 }
 
-void PrepareMapServerAuthentication(const WorldEntryResources& resources)
+void PrepareMapServerAuthentication(const Kernel::WorldEntryResources& resources)
 {
     static_cast<void>(resources.cloth.random.Next());
     std::uint8_t serialDepth = 0;

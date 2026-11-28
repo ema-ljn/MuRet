@@ -4,9 +4,8 @@
 #include "Crt/CrtRandom.h"
 #include "Math/FloatConstants.h"
 #include "Math/Ftol.h"
-#include "WorldObjects/ObjectModelStepState.h"
+#include "Kernel/WorldObject.h"
 #include "Particles/Particles.h"
-#include "WorldObjects/WorldObjects.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -14,17 +13,17 @@
 #include <format>
 #include <string>
 
-namespace Client::World
+namespace Client::MapScripts::Noria
 {
-Core::Expected<void, std::string> StepNoriaObject(WorldObject& object, Crt::CrtRandom& random,
-                                                  const ObjectStepGlobals& globals)
+Core::Expected<void, std::string> StepNoriaObject(Kernel::WorldObject& object, Crt::CrtRandom& random,
+                                                  const Kernel::ObjectStepGlobals& globals)
 {
     constexpr float HalfThousandth = std::bit_cast<float>(0x3a03126fu);
     using Math::Thousandth;
     constexpr float TwoThousandths = std::bit_cast<float>(0x3b03126fu);
     if (object.type == 0x27)
     {
-        object.state.blendMesh = 1; // 605461: salto compartido, no el switch del mapa4.
+        object.state.blendMesh = 1; // 0x605461: shared jump, not map 4's switch.
         return {};
     }
     if (object.type != 0x12 && object.type != 0x29 && object.type != 0x2a && object.type != 0x2b &&
@@ -45,9 +44,9 @@ Core::Expected<void, std::string> StepNoriaObject(WorldObject& object, Crt::CrtR
                                  static_cast<float>(static_cast<double>(object.transform.position.z) + 350.0));
         if (globals.particles == nullptr)
             return Core::Unexpected(std::string("0x60536e: falta el pool para5c6/9 de Noria"));
-        const auto emitted =
-            globals.particles->CreateChecked(SparkParticle, position, object.transform.angles, glm::vec3(0.5f),
-                                             MapSparkSubtype, 1.4f, globals.worldClock, random);
+        const auto emitted = globals.particles->CreateChecked(
+            Particles::SparkParticle, position, object.transform.angles, glm::vec3(0.5f), Particles::MapSparkSubtype,
+            1.4f, globals.worldClock, random);
         if (!emitted.HasValue())
             return Core::Unexpected(std::format("0x60536e:5c6/9 rechazado({})", static_cast<int>(emitted.Error())));
     }
@@ -63,4 +62,4 @@ Core::Expected<void, std::string> StepNoriaObject(WorldObject& object, Crt::CrtR
         object.state.uv.y = static_cast<float>(static_cast<double>(*clock % 1000) * Thousandth);
     return {};
 }
-} // namespace Client::World
+} // namespace Client::MapScripts::Noria

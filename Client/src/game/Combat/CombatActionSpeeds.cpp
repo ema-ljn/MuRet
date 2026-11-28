@@ -3,17 +3,18 @@
 #include "Crt/CrtRandom.h"
 #include "Models/LogicalAccess.h"
 #include "Actors/PlayerActionSpeeds.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldState.h"
+#include "Models/Cloth.h"
 
 #include <cstddef>
 #include <initializer_list>
 
-namespace Client::Scenes
+namespace Client::Combat
 {
 namespace
 {
-// Los offsets nativos de velocidad son 4 + 16·acción (0x4f444a..0x4f48c1).
+// The native speed offsets are 4 + 16·action (0x4f444a..0x4f48c1).
 void SetOffsets(Actors::PlayerActionSpeeds& speeds, std::initializer_list<std::size_t> offsets, double value)
 {
     for (const auto offset : offsets)
@@ -60,7 +61,7 @@ void SetMagicSpeeds(Actors::PlayerActionSpeeds& speeds, float magic, float halfM
     SetOffsets(speeds, {0x5d4}, half + static_cast<double>(0.37f));
 }
 } // namespace
-void RefreshCombatActionSpeeds(const WorldEntryResources& resources)
+void RefreshCombatActionSpeeds(const Kernel::WorldEntryResources& resources)
 {
     RefreshCombatActionSpeeds(resources.world, resources.cloth.random);
 }
@@ -81,4 +82,4 @@ void RefreshCombatActionSpeeds(Kernel::WorldState& world, Crt::CrtRandom& random
     SetAttackSpeeds(world.ActionSpeeds(), attack);
     SetMagicSpeeds(world.ActionSpeeds(), magic, halfMagic);
 }
-} // namespace Client::Scenes
+} // namespace Client::Combat

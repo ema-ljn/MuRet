@@ -92,7 +92,7 @@ TEST(GameCharactersTest, WithoutASeenCharacterThePassOpensTheGates)
 }
 
 // 0x510e40..0x510e73: the hero with +0x1d8 & 4 is not drawn even if it is alive and seen; in scene 5 it is left with
-// +0x13c at 1,000 and +0x148, +0x158 and +0x168 at 1. Another with that bit is not the hero and stops.
+// +0x13c at 1000 and +0x148, +0x158 and +0x168 at 1. Another with that bit is not the hero and stops.
 TEST(GameCharactersTest, TheHeroWithControlBitFourIsNotDrawn)
 {
     auto actors = std::make_unique<std::array<ActorState, 400>>();
@@ -260,7 +260,7 @@ protected:
     std::unique_ptr<Client::Kernel::WorldState> m_world;
     Client::Terrain::WorldTerrain m_terrain;
     Client::Session::CharacterDrawHooks m_drawHooks;
-    Client::Scenes::ActorEffectHooks m_effectHooks;
+    Client::Effects::ActorEffectHooks m_effectHooks;
     std::unique_ptr<Client::Terrain::TerrainLighting> m_light;
     UnarmedModels m_models;
     Client::Models::ClothWorld m_cloth;
@@ -295,12 +295,12 @@ TEST_F(UnarmedGameCharacterTest, AnotherPlayerWithAGuildWearsItsMarkOnBoneTwenty
 {
     m_models.GrowTo(27);
     Client::Tests::FakeTextureStore store;
-    Client::Scenes::GuildMarkTextures marks(store);
-    Client::Scenes::GuildState& guild = m_world->Runtime().guild;
+    Client::Guild::GuildMarkTextures marks(store);
+    Client::Guild::GuildState& guild = m_world->Runtime().guild;
     guild.tableCount = 4;
     guild.table[3].key = 77;
     guild.table[3].mark.fill(4);
-    const Client::Render::TextureSlot slot = Client::Scenes::GuildMarkTextures::SlotOf(3, true);
+    const Client::Render::TextureSlot slot = Client::Guild::GuildMarkTextures::SlotOf(3, true);
     const auto draw = [&](std::int32_t map, Client::Render::TextureSlot drawn)
     {
         m_world->Runtime().map = map;
@@ -369,12 +369,12 @@ TEST_F(UnarmedGameCharacterTest, AnotherPlayerWithAGuildWearsItsMarkOnBoneTwenty
     // Entry 10 is past the count (4): 0x447b00 does not find its key.
     Actor().word1f2 = 10;
     guild.table[10].key = 99;
-    const Client::Render::TextureSlot tenth = Client::Scenes::GuildMarkTextures::SlotOf(10, true);
+    const Client::Render::TextureSlot tenth = Client::Guild::GuildMarkTextures::SlotOf(10, true);
     EXPECT_TRUE(draw(2, tenth).empty());
     EXPECT_FALSE(store.Find(tenth).has_value());
     Actor().word1f2 = 1999;
     guild.table[1999].mark.fill(2);
-    EXPECT_EQ(draw(2, Client::Scenes::GuildMarkTextures::SlotOf(1999, true)).size(), 6u);
+    EXPECT_EQ(draw(2, Client::Guild::GuildMarkTextures::SlotOf(1999, true)).size(), 6u);
 }
 
 // 0x50e298 opens +0x38e; 0x50e503 reads; 0x50e68a closes with a rand; 0x50e746 tests NoItem afterwards. The loop
@@ -405,7 +405,7 @@ TEST_F(UnarmedGameCharacterTest, TheCastleSiegeBlessingFollowsTheCompletedCharac
     EXPECT_EQ(m_cloth.random.State(), 0x18be873au);
     EXPECT_FALSE(m_world->Particles().All().front().alive);
 
-    m_world->Runtime().castleSiege.siegeActive = true;
+    m_world->Runtime().castleFlags.siegeActive = true;
     m_cloth.random = Client::Crt::CrtRandom(1);
     m_batch.Begin({});
     const auto siege = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, pass);
@@ -413,7 +413,7 @@ TEST_F(UnarmedGameCharacterTest, TheCastleSiegeBlessingFollowsTheCompletedCharac
     EXPECT_EQ(m_batch.Vertices().size(), 6u);
     const auto& blessing = m_world->Particles().All().front();
     ASSERT_TRUE(blessing.alive);
-    EXPECT_EQ(blessing.type, Client::World::SiegeBlessingParticle);
+    EXPECT_EQ(blessing.type, Client::Particles::SiegeBlessingParticle);
     EXPECT_EQ(blessing.life, 20);
     EXPECT_EQ(blessing.position, (glm::vec3{8195.0f, 13014.0f, 250.0f}));
     EXPECT_EQ(blessing.light, Actor().light);
@@ -426,7 +426,7 @@ TEST_F(UnarmedGameCharacterTest, TheCastleSiegeBlessingFollowsTheCompletedCharac
 TEST_F(UnarmedGameCharacterTest, TheCastleSiegeRequiresTheParticlePoolAfterTheBodyPrefix)
 {
     m_world->Runtime().map = 30;
-    m_world->Runtime().castleSiege.siegeActive = true;
+    m_world->Runtime().castleFlags.siegeActive = true;
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
@@ -463,7 +463,7 @@ TEST_F(UnarmedGameCharacterTest, TheHeroClosesItsOwnRecordBeforeTheBodyAndTheTwo
         std::uint8_t handDepth;
         std::uint32_t random;
     };
-    // 0x50ccb5..0x50d219: 3,848 rand calls of the own record; then 0x50db57 and the two closes of +0x38e.
+    // 0x50ccb5..0x50d219: 3848 rand calls of the own record; then 0x50db57 and the two closes of +0x38e.
     constexpr std::array cases{Case{0, 0, 0x059c5342}, Case{1, 0, 0x18be873a}, Case{0, 1, 0x46d18088},
                                Case{1, 1, 0x0029e2c0}, Case{255, 255, 0x0029e2c0}};
     m_world->Runtime().hero = 7;
@@ -769,13 +769,13 @@ TEST_F(UnarmedGameCharacterTest, TheTailOfTheDyingOfBloodCastleHangsFromWhereThe
     actor.byte1a1 = 1;
     actor.dying = 1;
     actor.position = {150.0f, 150.0f, 10.0f};
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     auto pass = Pass();
     pass.sprites = &sprites;
     const auto sparksAt = [&sprites]()
     {
         std::vector<glm::vec3> found;
-        for (const Client::World::Sprite& sprite : sprites.Sprites())
+        for (const Client::Particles::Sprite& sprite : sprites.Sprites())
         {
             if (sprite.alive)
                 found.push_back(sprite.position);

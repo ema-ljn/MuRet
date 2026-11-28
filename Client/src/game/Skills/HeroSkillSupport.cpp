@@ -18,7 +18,7 @@
 #include <string_view>
 #include <utility>
 
-namespace Client::Scenes
+namespace Client::Skills
 {
 namespace
 {
@@ -27,7 +27,7 @@ constexpr std::string_view SilentName = "webzen";
 
 bool HasTheSilentName(const Kernel::WorldState& world)
 {
-    // El nombre como lo ve el strlen de 0x58a15d: los diez bytes de +0x1d9, +0x1e3 y, como MuRet no tiene +0x1e4, un 0.
+    // The name as 0x58a15d's strlen sees it: the ten bytes of +0x1d9, +0x1e3 and, since MuRet has no +0x1e4, a 0.
     const Kernel::ActorState& published = world.Hero();
     std::string name;
     bool ended = false;
@@ -56,16 +56,16 @@ Core::Expected<void, std::string> SendTheTurn(std::uint8_t x, std::uint8_t y, fl
     return {};
 }
 
-ActorCombatContext CombatContextOf(const HeroSkillContext& context)
+Combat::ActorCombatContext CombatContextOf(const HeroSkillContext& context)
 {
-    return ActorCombatContext{.world = context.world,
-                              .random = context.random,
-                              .playerSkeleton = context.playerSkeleton,
-                              .models = context.models,
-                              .items = context.items,
-                              .terrain = context.terrain,
-                              .dynamicLighting = context.dynamicLighting,
-                              .faunaModels = context.faunaModels};
+    return Combat::ActorCombatContext{.world = context.world,
+                                      .random = context.random,
+                                      .playerSkeleton = context.playerSkeleton,
+                                      .models = context.models,
+                                      .items = context.items,
+                                      .terrain = context.terrain,
+                                      .dynamicLighting = context.dynamicLighting,
+                                      .faunaModels = context.faunaModels};
 }
 
 std::size_t SlotOf(const Kernel::WorldState& world, const Kernel::ActorState& actor)
@@ -84,4 +84,4 @@ std::uint8_t ReadTheSkillCell(std::uint8_t& depth, std::uint8_t cell, Crt::CrtRa
     const Models::LogicalAccess access(depth, random, Models::SmallLogicalCloseRandoms);
     return cell;
 }
-} // namespace Client::Scenes
+} // namespace Client::Skills

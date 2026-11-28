@@ -13,12 +13,13 @@
 #include "Hud/Dialogs/GameDialogSteps.h"
 #include "Tables/GameData.h"
 #include "Protocol/FrontEnd/CharacterList.h"
-#include "Chat/MacroFile.h"
+#include "Tables/MacroFile.h"
 #include "Core/Log.h"
 #include "Items/InventoryMoves.h"
 #include "Weather/GameLeaves.h"
 #include "FrontEnd/SelectionState.h"
 #include "Session/ModuleStates.h"
+#include "Session/HeroMovementHooks.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
@@ -29,6 +30,7 @@
 #include "Terrain/TerrainPickingTarget.h"
 #include "Terrain/TerrainCells.h"
 #include "Terrain/WorldTerrain.h"
+#include "Ui/ChatInput.h"
 #include <glm/ext/vector_float3.hpp>
 #include <chrono>
 #include <cstdint>
@@ -42,12 +44,12 @@ namespace Client::Scenes
 Core::Expected<void, std::string> GameScene::StepTheHero(const Input::InputState& input)
 {
     Kernel::WorldState& world = *m_context.world;
-    const UI::Point mouse = UI::MouseIn640x480(input, m_screen);
+    const Ui::Point mouse = Ui::MouseIn640x480(input, m_screen);
     const auto ticks =
         m_context.clock ? std::chrono::duration_cast<std::chrono::milliseconds>(m_context.clock->Now()).count() : 0;
-    // El flanco del clic ya quedó en 0x7d366d4 al empezar el paso (StepTheDialogs), y la UI pudo usarlo: MoveHero
-    // no lo vuelve a prender.
-    HeroMovementContext context{
+    // The click's edge is already at 0x7d366d4 when the step starts (StepTheDialogs), and the UI could use it: MoveHero
+    // does not set it again.
+    Movement::HeroMovementContext context{
         .world = world,
         .random = m_context.cloth->random,
         .playerSkeleton = m_models ? m_models->SkeletonOf(Tables::PlayerSkeletonModelId) : nullptr,
@@ -61,21 +63,23 @@ Core::Expected<void, std::string> GameScene::StepTheHero(const Input::InputState
     context.terrain = &MapTerrain();
     context.dynamicLighting = &DynamicLight().Lighting();
     context.faunaModels = &LoadedFaunaModels();
+    const Session::HeroMovementHooks hooks{};
+    context.hooks = &hooks;
     context.saveOptionsAndMacros = [this, &world]() -> Core::Expected<void, std::string>
     {
         std::optional<std::uint8_t> chosenSlot;
         if (m_session != nullptr)
             if (const auto* chosen = m_session->ChosenCharacter(); chosen != nullptr)
                 chosenSlot = chosen->slot;
-        auto body = OptionBodyOf(world, m_context.cloth->random, chosenSlot);
+        auto body = Hud::Dialogs::OptionBodyOf(world, m_context.cloth->random, chosenSlot);
         if (!body.HasValue())
             return Core::Unexpected(std::move(body).Error());
-        // 0x61c210 no usa el retorno de send: aun si falla, 0x59ad45 sigue con Macro.txt.
+        // 0x61c210 ignores send's return: even if it fails, 0x59ad45 goes on with Macro.txt.
         if (m_session == nullptr)
             m_context.log.Warning("no se manda el F3 30: no hay servidor");
         else if (auto sent = m_session->SendOptionData(body.Value()); !sent.HasValue())
             m_context.log.Warning("no se manda el F3 30: {}", sent.Error());
-        return Tables::WriteMacroFile(m_context.dataRoot, UI::WrittenMacros(world.Runtime().chat.input.macros));
+        return Tables::WriteMacroFile(m_context.dataRoot, Tables::WrittenMacros(world.Runtime().chatInput.macros));
     };
     context.pickTarget = [this] { return GroundUnderTheMouse(); };
     context.sendWalk = [&](auto cells, auto target, float angle) -> Core::Expected<void, std::string>
@@ -88,7 +92,7 @@ Core::Expected<void, std::string> GameScene::StepTheHero(const Input::InputState
         context.requestGate = [&](std::uint8_t gate) { m_session->RequestGate(gate); };
     if (m_session)
         context.sendFacing = [&](std::uint8_t direction) { return m_session->SendFacing(direction); };
-    // El D7 de pegar al llegar (0x5650c0, CL9 hito 3).
+    // The D7 to attack on arrival (0x5650c0).
     if (m_session)
         context.sendAttack = [&](std::uint16_t key, std::uint8_t action, std::uint8_t direction)
         { return m_session->SendAttack(key, action, direction); };
@@ -96,7 +100,7 @@ Core::Expected<void, std::string> GameScene::StepTheHero(const Input::InputState
         context.sendElfCell = [&](std::uint8_t x, std::uint8_t y) { return m_session->SendElfCell(x, y); };
     if (m_session)
     {
-        // CL9 hito 11: el C1 03 97 va por la sesión; SetCursorPos queda pedido en GameMovementState::cursorWarpRequest.
+        // The C1 03 97 goes through the session; SetCursorPos stays requested in GameMovementState::cursorWarpRequest.
         context.sendEventWindowLeave = [&]() { return m_session->SendEventWindowLeave(); };
         context.sendWindowClose = [&]() { m_session->SendWindowClose(); };
         context.sendGamePacket = [&](Protocol::Outgoing outgoing) { m_session->SendGamePacket(std::move(outgoing)); };
@@ -106,9 +110,9 @@ Core::Expected<void, std::string> GameScene::StepTheHero(const Input::InputState
         context.sendAction = [&](std::uint8_t direction, std::uint8_t action)
         { m_session->SendAction(direction, action); };
     }
-    // 0x57ceea: la skill sin elegido apunta al terreno bajo el mouse: 0x5fc260(1), el barrido, y 0x5fac90, el reintento
-    // sobre la celda elegida; el punto es el que deja el barrido (0x7d366e0..0x7d366e8). *Inferido*: el mismo par que
-    // el clic (PickTerrainTarget) después de un PickTerrain del paso.
+    // 0x57ceea: the skill without a chosen target aims at the terrain under the mouse: 0x5fc260(1), the sweep, and
+    // 0x5fac90, the retry on the chosen cell; the point is the one the sweep leaves (0x7d366e0..0x7d366e8). *Inferred*:
+    // the same pair as the click (PickTerrainTarget) after a PickTerrain of the step.
     context.pickTerrainPoint = [&]() -> Core::Expected<std::optional<glm::vec3>, std::string>
     {
         if (!m_mouseRay)
@@ -142,9 +146,9 @@ Core::Expected<void, std::string> GameScene::StepTheHero(const Input::InputState
     context.texts = m_texts;
     context.measure = m_context.textMeasure;
     context.screen = m_screen;
-    const InventoryServices inventory = InventoryContext();
+    const Items::InventoryServices inventory = InventoryContext();
     context.inventory = &inventory;
-    return StepHeroMovement(context);
+    return Movement::StepHeroMovement(context);
 }
 
 Core::Expected<std::optional<Pathfinding::PathCell>, std::string> GameScene::GroundUnderTheMouse()
@@ -180,17 +184,17 @@ Core::Expected<void, std::string> GameScene::StepTheFauna()
     const float time =
         m_context.clock ? static_cast<float>(std::chrono::duration<double, std::milli>(m_context.clock->Now()).count())
                         : 0;
-    FaunaStepContext context{world.Fauna(),
-                             world.Runtime().map,
-                             world.Runtime().storm,
-                             hero.position,
-                             hero.animation.action,
-                             hero.safeZone,
-                             StepTerrain(),
-                             m_context.states->terrain.dynamicLight.Lighting(),
-                             LoadedFaunaModels(),
-                             *m_context.cloth,
-                             time};
+    Fauna::FaunaStepContext context{world.Fauna(),
+                                    world.Runtime().map,
+                                    world.Runtime().storm,
+                                    hero.position,
+                                    hero.animation.action,
+                                    hero.safeZone,
+                                    StepTerrain(),
+                                    m_context.states->terrain.dynamicLight.Lighting(),
+                                    LoadedFaunaModels(),
+                                    *m_context.cloth,
+                                    time};
     context.fixedHeight = CameraState().fixedHeight;
     context.prefixModel = LoadedFaunaModels().PrefixModel();
     context.runtime = &world.Runtime();
@@ -200,9 +204,9 @@ Core::Expected<void, std::string> GameScene::StepTheFauna()
     const Assets::FaunaModelLoadContext resources{
         m_context.dataRoot,           m_context.textures,   m_context.log, *slots, &LoadedFaunaModels().TextureTable(),
         &world.Runtime().modelSounds, world.Runtime().audio};
-    context.effects = BindFaunaStepEffects(LoadedFaunaModels(), resources, world.DrawTail().joints, world.Map().effects,
-                                           m_context.cloth->random);
-    return StepGameFauna(context);
+    context.effects = Fauna::BindFaunaStepEffects(LoadedFaunaModels(), resources, world, world.Map().effects,
+                                                  m_context.cloth->random);
+    return Fauna::StepGameFauna(context);
 }
 
 const Terrain::WorldTerrain& GameScene::StepTerrain() const
@@ -237,22 +241,22 @@ Core::Expected<void, std::string> GameScene::StepTheLeaves()
     const float time =
         m_context.clock ? static_cast<float>(std::chrono::duration<double, std::milli>(m_context.clock->Now()).count())
                         : 0;
-    GameLeafContext context{world.Leaves(),
-                            world.Runtime().leafWeather,
-                            *terrain.heights,
-                            *terrain.attributes,
-                            hero.position,
-                            m_drawnCamera.position.y,
-                            world.Runtime().map,
-                            world.Runtime().heroCellLayer,
-                            m_context.cloth->random,
-                            time,
-                            CameraState().fixedHeight,
-                            &world.Particles()};
+    Weather::GameLeafContext context{world.Leaves(),
+                                     world.Runtime().leafWeather,
+                                     *terrain.heights,
+                                     *terrain.attributes,
+                                     hero.position,
+                                     m_drawnCamera.position.y,
+                                     world.Runtime().map,
+                                     world.Runtime().heroCellLayer,
+                                     m_context.cloth->random,
+                                     time,
+                                     CameraState().fixedHeight,
+                                     &world.Particles()};
     context.cloudHero = &hero;
     context.movementSpeed = &world.Runtime().movementSpeed;
-    // 0x5304f6: el clima de Crywolf (0x5763358), que sortea 0x430510.
+    // 0x5304f6: the Crywolf weather (0x5763358), rolled by 0x430510.
     context.crywolfState = &world.Runtime().crywolf.weather;
-    return StepGameLeaves(context);
+    return Weather::StepGameLeaves(context);
 }
 } // namespace Client::Scenes

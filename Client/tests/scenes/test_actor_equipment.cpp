@@ -11,7 +11,7 @@
 #include "Actors/FullSetScan.h"
 #include "Player/ItemSetState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/ItemState.h"
 #include "support/ItemSetFiles.h"
@@ -101,7 +101,7 @@ protected:
                                                             .publishedHero = m_hero,
                                                             .fullSetScan = m_runtime.fullSetScan,
                                                             .stop = {.runtime = m_runtime,
-                                                                     .scene = Client::Scenes::SceneId::Game,
+                                                                     .scene = Client::Kernel::SceneId::Game,
                                                                      .playerSkeleton = m_skeleton,
                                                                      .items = &m_items,
                                                                      .random = m_random},
@@ -121,7 +121,12 @@ protected:
     Client::Kernel::OwnCharacterRecord m_own;
     std::uint8_t m_accesses = 0;
     ActorState m_hero;
-    Client::Kernel::WorldRuntime m_runtime{.map = 0, .movementSpeed = {}};
+    Client::Kernel::WorldRuntime m_runtime = []
+    {
+        Client::Kernel::WorldRuntime runtime;
+        runtime.map = 0;
+        return runtime;
+    }();
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
     Client::Tables::ItemTable m_items = Client::Tests::ItemsMarking({});
     // The set tables without any set: 0x40e1b0 walks the equipment and applies nothing.
@@ -218,7 +223,7 @@ TEST_F(ActorEquipmentTest, ANonPlayerIsLeftAsIs)
 }
 
 // +0x3e3 other than 0: after the hands and 0x4f2250 it closes the record (0x512bea..0x512cc6) and does not touch the
-// clothes, the head or the scale. The close that leaves the count at 0 draws 3,848 rand(), after that of 0x4f2250; if
+// clothes, the head or the scale. The close that leaves the count at 0 draws 3848 rand(), after that of 0x4f2250; if
 // the caller has it open, none.
 TEST_F(ActorEquipmentTest, WithByte3e3TheClothesStayAndTheRecordCloses)
 {

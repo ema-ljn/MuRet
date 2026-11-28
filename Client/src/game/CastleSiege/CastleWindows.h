@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "CastleSiege/CastleSiegeReceive.h"
+#include "GameApi.h"
 #include "Ui/PanelDialog.h"
 #include "Ui/PanelRegistry.h"
 
@@ -27,13 +28,17 @@ namespace Client::Kernel
 class WorldState;
 } // namespace Client::Kernel
 
-// Las tres ventanas del castillo: 0x64d350, 0x6691c0 y 0x648a30, llamadas por 0x657930, y sus dibujos desde
-// 0x6579e0. Los flags abiertos y la pestaña de Senior siguen en DelegatedPanels, sin copias paralelas.
-namespace Client::Scenes
+namespace Client::Ui
 {
 class GamePanels;
-struct GameUiContext;
 struct GameHudContext;
+struct GameUiContext;
+} // namespace Client::Ui
+
+// The three castle windows: 0x64d350, 0x6691c0 and 0x648a30, called by 0x657930, and their draws from 0x6579e0.
+// The open flags and Senior's tab stay in DelegatedPanels, without parallel copies.
+namespace Client::CastleSiege
+{
 
 struct CastleWindowServices
 {
@@ -45,29 +50,30 @@ struct CastleWindowServices
 
 [[nodiscard]] bool CastleSeniorBusy(const Kernel::WorldState& world);
 [[nodiscard]] bool HeroCanCraftAtTheCastle(const Kernel::WorldState& world);
-void LendTheCastleLifecycleTo(UI::PanelContext& panels, Kernel::WorldState& world, Crt::CrtRandom& random,
+void LendTheCastleLifecycleTo(Ui::PanelContext& panels, Kernel::WorldState& world, Crt::CrtRandom& random,
                               const CastleSender& send, CastleWindowServices services = {});
-void LendTheCastleWindowStepsTo(UI::PanelContext& panels, const GameUiContext& context);
-// El mismo préstamo para callers que no reciben un paquete Castle ni tienen un log propio.
-void LendTheCastlePanelServices(GamePanels& panels, Kernel::WorldState& world, Crt::CrtRandom& random,
-                                const CastleSender& send, const WorldEntryResources* entryResources,
+void LendTheCastleWindowStepsTo(Ui::PanelContext& panels, const Ui::GameUiContext& context);
+// The same lending for callers that get no Castle packet and have no log of their own.
+void LendTheCastlePanelServices(Ui::GamePanels& panels, Kernel::WorldState& world, Crt::CrtRandom& random,
+                                const CastleSender& send, const Kernel::WorldEntryResources* entryResources,
                                 CastleWindowServices services = {});
-void LendTheCastlePanelServices(GamePanels& panels, const CastleReceiveContext& context);
-// Para los cierres de entrada, teleport, misiones, comercio y tiendas: conserva también sus transportes específicos.
-void LendTheCastlePanelServices(GamePanels& panels, const WorldEntryResources& resources,
+GAME_API void LendTheCastlePanelServices(Ui::GamePanels& panels, const CastleReceiveContext& context);
+// For the closes of entry, teleport, quests, trade and shops: it also keeps their specific transports.
+void LendTheCastlePanelServices(Ui::GamePanels& panels, const Kernel::WorldEntryResources& resources,
                                 const CastleSender& send = {});
-[[nodiscard]] Core::Expected<void, std::string> StepTheCastleWindow(const GameUiContext& context, UI::PanelId id);
-[[nodiscard]] Core::Expected<void, std::string> DrawTheCastleWindows(GameHudContext& context);
+[[nodiscard]] GAME_API Core::Expected<void, std::string> StepTheCastleWindow(const Ui::GameUiContext& context,
+                                                                             Ui::PanelId id);
+[[nodiscard]] GAME_API Core::Expected<void, std::string> DrawTheCastleWindows(Ui::GameHudContext& context);
 [[nodiscard]] Core::Expected<bool, std::string> AnswerTheCastleWindowDialog(Kernel::WorldState& world,
                                                                             const CastleSender& send,
-                                                                            UI::PanelDialogOwner owner,
+                                                                            Ui::PanelDialogOwner owner,
                                                                             std::uint32_t reason);
 
-// 0x4e07f0 y 0x4e0860: B9 03/05 son también el guardia de la zona de caza. El lector H13 presta los campos leídos.
-[[nodiscard]] Core::Expected<void, std::string> ApplyHuntInformation(std::uint8_t mode, std::uint8_t allowed,
-                                                                     std::uint32_t fee, std::uint32_t max,
-                                                                     std::uint32_t step,
-                                                                     const CastleReceiveContext& context);
+// 0x4e07f0 and 0x4e0860: B9 03/05 are also the hunting zone guard. The H13 reader lends the fields it read.
+[[nodiscard]] GAME_API Core::Expected<void, std::string> ApplyHuntInformation(std::uint8_t mode, std::uint8_t allowed,
+                                                                              std::uint32_t fee, std::uint32_t max,
+                                                                              std::uint32_t step,
+                                                                              const CastleReceiveContext& context);
 [[nodiscard]] Core::Expected<void, std::string> ApplyHuntEntryResult(std::uint8_t result,
                                                                      const CastleReceiveContext& context);
-} // namespace Client::Scenes
+} // namespace Client::CastleSiege

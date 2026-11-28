@@ -6,17 +6,19 @@
 #include "Protocol/CastleSiege/CastleSiege.h"
 #include "Kernel/ActorState.h"
 #include "Chat/GameMessages.h"
-#include "Hud/GamePanels.h"
+#include "Ui/GamePanels.h"
 #include "CastleSiege/SiegeBattleUi.h"
 #include "CastleSiege/CastleWindowSupport.h"
 #include "CastleSiege/CastleWindows.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "Ui/GameText.h"
 #include "Ui/MessageArea.h"
 #include "Ui/PanelRegistry.h"
 #include "Ui/OldControls.h"
+#include "Tables/SkillId.h"
 
 #include <algorithm>
 #include <array>
@@ -32,22 +34,22 @@
 #include <variant>
 #include <vector>
 
-namespace Client::Scenes
+namespace Client::CastleSiege
 {
 namespace
 {
 namespace Castle = Protocol::CastleSiege;
 
-// Los textos de Text.bmd que muestran los casos (0x76bd1dc + id × 300).
+// The Text.bmd texts the cases show (0x76bd1dc + id × 300).
 constexpr std::size_t Text860 = 860;   // 0x76fc1ac
 constexpr std::size_t Text1386 = 1386; // 0x7722a14
 constexpr std::size_t Text1609 = 1609; // 0x7732f68
 constexpr std::size_t Text1616 = 1616; // 0x773379c
 
-// 0x4df806: la vida del registro que arma el B2 05, 500000 para una puerta y 400000 para lo demás.
+// 0x4df806: the life of the record B2 05 builds.
 constexpr std::uint32_t BoughtGateLife = 500000;
 constexpr std::uint32_t BoughtStatueLife = 400000;
-constexpr std::uint8_t NoSavedSkill = 0xff;
+constexpr std::uint8_t NoSavedSkill = Tables::NoSkill;
 
 std::string_view CString(std::string_view text)
 {
@@ -55,28 +57,28 @@ std::string_view CString(std::string_view text)
     return end == std::string_view::npos ? text : text.substr(0, end);
 }
 
-// 0x555190(nombre, texto, 1). El nombre es un string vacío de la .bss (0x5767ab0..0x5767b48, que solo se apilan).
+// 0x555190(name, text, 1). The name is an empty string of the .bss (0x5767ab0..0x5767b48, which are only pushed).
 Core::Expected<void, std::string> ShowMessage(const CastleReceiveContext& context, std::size_t index)
 {
     if (context.measure == nullptr)
     {
         return Core::Unexpected(std::string("0x555190: no hay con qué medir el mensaje"));
     }
-    const std::optional<std::string_view> text = UI::TextAt(context.texts, index);
+    const std::optional<std::string_view> text = Ui::TextAt(context.texts, index);
     if (!text)
     {
         return Core::Unexpected("el texto " + std::to_string(index) + " de Text.bmd no está");
     }
-    return AddGameMessage(context.world.Runtime(), *context.measure, context.screen, std::string_view{}, CString(*text),
-                          UI::SystemMessage);
+    return Chat::AddGameMessage(context.world.Runtime(), *context.measure, context.screen, std::string_view{},
+                                CString(*text), Ui::SystemMessage);
 }
 
-UI::CastleSiegeState& CastleOf(const CastleReceiveContext& context)
+CastleSiege::CastleSiegeState& CastleOf(const CastleReceiveContext& context)
 {
     return context.world.Runtime().castleSiege;
 }
 
-// Lo que cae fuera de 0x7d5c504..0x7d5c658: el original escribe igual (Q-C1360); MuRet descarta el paquete entero.
+// What falls outside 0x7d5c504..0x7d5c658: the original writes anyway (Q-C1360); MuRet discards the whole packet.
 Core::Expected<void, std::string> Discard(const CastleReceiveContext& context, std::string_view what,
                                           std::uint32_t address)
 {
@@ -85,14 +87,14 @@ Core::Expected<void, std::string> Discard(const CastleReceiveContext& context, s
     return {};
 }
 
-// 0x668fd0: dónde copia un registro entero; std::nullopt para un tipo que no es puerta ni estatua (no copia nada).
+// 0x668fd0: where it copies a whole record; std::nullopt for a type that is neither gate nor statue (copies nothing).
 std::optional<std::uint32_t> RecordTarget(std::uint32_t type, std::uint32_t index)
 {
-    if (type != UI::GateType && type != UI::StatueType)
+    if (type != CastleSiege::GateType && type != CastleSiege::StatueType)
     {
         return std::nullopt;
     }
-    return UI::NpcRecordAddress(type, index);
+    return CastleSiege::NpcRecordAddress(type, index);
 }
 
 std::uint32_t RecordU32(const Castle::NpcRecord& record, std::size_t at)
@@ -105,26 +107,28 @@ std::uint32_t RecordU32(const Castle::NpcRecord& record, std::size_t at)
     return value;
 }
 
-// 0x668fd0 sobre varios registros: los mira todos antes de copiar el primero.
+// 0x668fd0 on several records: checks them all before copying the first.
 Core::Expected<void, std::string> StoreTheNpcRecords(const CastleReceiveContext& context, std::string_view what,
                                                      const std::vector<Castle::NpcRecord>& records)
 {
     for (const Castle::NpcRecord& record : records)
     {
-        const auto target = RecordTarget(RecordU32(record, UI::RecordType), RecordU32(record, UI::RecordIndex));
-        if (target && !UI::CastleData::Holds(*target, UI::NpcRecordBytes))
+        const auto target =
+            RecordTarget(RecordU32(record, CastleSiege::RecordType), RecordU32(record, CastleSiege::RecordIndex));
+        if (target && !CastleSiege::CastleData::Holds(*target, CastleSiege::NpcRecordBytes))
         {
             return Discard(context, what, *target);
         }
     }
     for (const Castle::NpcRecord& record : records)
     {
-        const auto target = RecordTarget(RecordU32(record, UI::RecordType), RecordU32(record, UI::RecordIndex));
+        const auto target =
+            RecordTarget(RecordU32(record, CastleSiege::RecordType), RecordU32(record, CastleSiege::RecordIndex));
         if (!target)
         {
             continue;
         }
-        std::array<std::uint8_t, UI::NpcRecordBytes> bytes{};
+        std::array<std::uint8_t, CastleSiege::NpcRecordBytes> bytes{};
         std::ranges::transform(record, bytes.begin(), [](std::byte b) { return std::to_integer<std::uint8_t>(b); });
         CastleOf(context).data.SetBytes(*target, bytes);
     }
@@ -149,10 +153,10 @@ Core::Expected<void, std::string> ApplyState(const Castle::CastleState& state, c
     case 1:
     case 2:
     {
-        // 0x4e50f2: 0x6599a0(0x80000, 0) sin mirar lo que devuelve, y 0x64b0f0.
-        GamePanels panels(context.world, context.random);
+        // 0x4e50f2: 0x6599a0(0x80000, 0) without checking what it returns, and 0x64b0f0.
+        Ui::GamePanels panels(context.world, context.random);
         LendTheCastlePanelServices(panels, context);
-        auto opened = panels.Registry().Open(UI::CastleSiegePanel);
+        auto opened = panels.Registry().Open(Ui::CastleSiegePanel);
         if (!opened.HasValue())
         {
             return Core::Unexpected(std::move(opened).Error());
@@ -169,7 +173,7 @@ Core::Expected<void, std::string> ApplyState(const Castle::CastleState& state, c
     }
 }
 
-// B2 01, 0x4df080 (tabla 0x4df170): un mensaje por resultado, del 1503 al 1511; con 1, antes, 0x64d290(1).
+// B2 01, 0x4df080 (table 0x4df170): one message per result, from 1503 to 1511; with 1, before, 0x64d290(1).
 Core::Expected<void, std::string> ApplyRegister(const Castle::RegisterResult& result,
                                                 const CastleReceiveContext& context)
 {
@@ -193,7 +197,7 @@ Core::Expected<void, std::string> ApplyGiveUp(const Castle::GiveUpResult& result
     case 0:
         return ShowMessage(context, 1512);
     case 1:
-        // 0x4df1e7..0x4df660: el C1 04 B2 03 y el C1 03 B4 por el socket del juego, 0x64d290(0) y el mensaje.
+        // 0x4df1e7..0x4df660: C1 04 B2 03 and C1 03 B4 through the game socket, 0x64d290(0) and the message.
         if (!context.send)
         {
             return Core::Unexpected(std::string("0x4df1e7: el B2 02 con 1 manda dos paquetes y no hay GameServer"));
@@ -211,8 +215,8 @@ Core::Expected<void, std::string> ApplyGiveUp(const Castle::GiveUpResult& result
     }
 }
 
-// B2 03, 0x4e5186: con 0 o 2, 0x64d290(0); con 1, 0x64d290(pkt[0x11] == 0) y 0x64d2b0 con las marcas.
-void ApplyRegistration(const Castle::RegistrationInfo& info, UI::SiegeRegistrationWindow& window)
+// B2 03, 0x4e5186: with 0 or 2, 0x64d290(0); with 1, 0x64d290(pkt[0x11] == 0) and 0x64d2b0 with the marks.
+void ApplyRegistration(const Castle::RegistrationInfo& info, CastleSiege::SiegeRegistrationWindow& window)
 {
     if (info.result == 0 || info.result == 2)
     {
@@ -234,7 +238,7 @@ Core::Expected<void, std::string> ApplyRegisterMark(const Castle::RegisterMarkRe
     case 0:
         return ShowMessage(context, 1516);
     case 1:
-        // 0x64d2b0, sin mensaje.
+        // 0x64d2b0, without a message.
         CastleOf(context).registration.marks = result.marks;
         return {};
     case 2:
@@ -255,15 +259,15 @@ Core::Expected<void, std::string> ApplyNpcBuy(const Castle::NpcBuyResult& result
         return ShowMessage(context, 1519);
     case 1:
     {
-        // 0x4df806: el registro en la pila, con la defensa y la recuperación en 0, las dos vidas y +0x1a en 1. +0x18,
-        // +0x19 y +0x1b quedan con lo que había en la pila (Q-C1361): MuRet, 0.
+        // 0x4df806: the record on the stack, with defense and recovery at 0, both lives and +0x1a at 1. +0x18, +0x19
+        // and +0x1b keep whatever was on the stack (Q-C1361): MuRet, 0.
         Castle::NpcRecord record{};
-        const std::uint32_t life = result.type == UI::GateType ? BoughtGateLife : BoughtStatueLife;
-        PutU32(record, UI::RecordType, result.type);
-        PutU32(record, UI::RecordIndex, result.index);
-        PutU32(record, UI::RecordMaxLife, life);
-        PutU32(record, UI::RecordLife, life);
-        record[UI::RecordAlive] = std::byte{1};
+        const std::uint32_t life = result.type == CastleSiege::GateType ? BoughtGateLife : BoughtStatueLife;
+        PutU32(record, CastleSiege::RecordType, result.type);
+        PutU32(record, CastleSiege::RecordIndex, result.index);
+        PutU32(record, CastleSiege::RecordMaxLife, life);
+        PutU32(record, CastleSiege::RecordLife, life);
+        record[CastleSiege::RecordAlive] = std::byte{1};
         return StoreTheNpcRecords(context, "el B2 05", std::vector<Castle::NpcRecord>{record});
     }
     case 2:
@@ -277,7 +281,7 @@ Core::Expected<void, std::string> ApplyNpcBuy(const Castle::NpcBuyResult& result
     }
 }
 
-// B2 06, 0x4e52b7 (tabla 0x4e61e8): con 1, 0x669030 y las dos vidas, cruzadas.
+// B2 06, 0x4e52b7 (table 0x4e61e8): with 1, 0x669030 and the two lives, crossed.
 Core::Expected<void, std::string> ApplyNpcRepair(const Castle::NpcRepairResult& result,
                                                  const CastleReceiveContext& context)
 {
@@ -287,13 +291,13 @@ Core::Expected<void, std::string> ApplyNpcRepair(const Castle::NpcRepairResult& 
         return ShowMessage(context, 1519);
     case 1:
     {
-        const std::uint32_t record = UI::NpcRecordAddress(result.type, result.index);
-        if (!UI::CastleData::Holds(record + UI::RecordMaxLife, 8))
+        const std::uint32_t record = CastleSiege::NpcRecordAddress(result.type, result.index);
+        if (!CastleSiege::CastleData::Holds(record + CastleSiege::RecordMaxLife, 8))
         {
             return Discard(context, "el B2 06", record);
         }
-        CastleOf(context).data.SetU32(record + UI::RecordLife, result.life);
-        CastleOf(context).data.SetU32(record + UI::RecordMaxLife, result.maxLife);
+        CastleOf(context).data.SetU32(record + CastleSiege::RecordLife, result.life);
+        CastleOf(context).data.SetU32(record + CastleSiege::RecordMaxLife, result.maxLife);
         return {};
     }
     case 2:
@@ -305,7 +309,7 @@ Core::Expected<void, std::string> ApplyNpcRepair(const Castle::NpcRepairResult& 
     }
 }
 
-// B2 07, 0x4df950 (tabla 0x4dfa64): con 1, 0x669030 y lo que sube (1 la defensa, 2 la recuperación, 3 las dos vidas).
+// B2 07, 0x4df950 (table 0x4dfa64): with 1, 0x669030 and what goes up (1 defense, 2 recovery, 3 both lives).
 Core::Expected<void, std::string> ApplyNpcUpgrade(const Castle::NpcUpgradeResult& result,
                                                   const CastleReceiveContext& context)
 {
@@ -326,37 +330,37 @@ Core::Expected<void, std::string> ApplyNpcUpgrade(const Castle::NpcUpgradeResult
     {
         return {};
     }
-    const std::uint32_t record = UI::NpcRecordAddress(result.type, result.index);
+    const std::uint32_t record = CastleSiege::NpcRecordAddress(result.type, result.index);
     std::uint32_t at = 0;
     std::uint32_t size = 4;
     switch (result.kind)
     {
     case 1:
-        at = UI::RecordDefense;
+        at = CastleSiege::RecordDefense;
         break;
     case 2:
-        at = UI::RecordRecovery;
+        at = CastleSiege::RecordRecovery;
         break;
     case 3:
-        at = UI::RecordMaxLife;
+        at = CastleSiege::RecordMaxLife;
         size = 8;
         break;
     default:
         return {};
     }
-    if (!UI::CastleData::Holds(record + at, size))
+    if (!CastleSiege::CastleData::Holds(record + at, size))
     {
         return Discard(context, "el B2 07", record);
     }
     CastleOf(context).data.SetU32(record + at, result.value);
     if (result.kind == 3)
     {
-        CastleOf(context).data.SetU32(record + UI::RecordLife, result.value);
+        CastleOf(context).data.SetU32(record + CastleSiege::RecordLife, result.value);
     }
     return {};
 }
 
-// B2 08, 0x4e537b: con 1, 0x669070.
+// B2 08, 0x4e537b: with 1, 0x669070.
 Core::Expected<void, std::string> ApplyTaxInfo(const Castle::TaxInfo& info, const CastleReceiveContext& context)
 {
     switch (info.result)
@@ -365,12 +369,12 @@ Core::Expected<void, std::string> ApplyTaxInfo(const Castle::TaxInfo& info, cons
         return ShowMessage(context, 1525);
     case 1:
     {
-        UI::CastleData& data = CastleOf(context).data;
-        data.SetU32(UI::ServerChaosTaxAt, info.chaosTax);
-        data.SetU32(UI::ChaosTaxAt, info.chaosTax);
-        data.SetU32(UI::ServerStoreTaxAt, info.storeTax);
-        data.SetU32(UI::StoreTaxAt, info.storeTax);
-        data.SetU64(UI::CastleMoneyAt, info.money);
+        CastleSiege::CastleData& data = CastleOf(context).data;
+        data.SetU32(CastleSiege::ServerChaosTaxAt, info.chaosTax);
+        data.SetU32(CastleSiege::ChaosTaxAt, info.chaosTax);
+        data.SetU32(CastleSiege::ServerStoreTaxAt, info.storeTax);
+        data.SetU32(CastleSiege::StoreTaxAt, info.storeTax);
+        data.SetU64(CastleSiege::CastleMoneyAt, info.money);
         return {};
     }
     case 2:
@@ -380,7 +384,7 @@ Core::Expected<void, std::string> ApplyTaxInfo(const Castle::TaxInfo& info, cons
     }
 }
 
-// B2 09, 0x4e53e7: con 1, el precio de la zona de caza ([0x7d53700] + 0x18) o 0x6690f0.
+// B2 09, 0x4e53e7: with 1, the hunting zone's price ([0x7d53700] + 0x18) or 0x6690f0.
 Core::Expected<void, std::string> ApplyTaxRate(const Castle::TaxRateResult& rate, const CastleReceiveContext& context)
 {
     switch (rate.result)
@@ -389,20 +393,20 @@ Core::Expected<void, std::string> ApplyTaxRate(const Castle::TaxRateResult& rate
         return ShowMessage(context, 1526);
     case 1:
     {
-        UI::CastleSiegeState& castle = CastleOf(context);
+        CastleSiege::CastleSiegeState& castle = CastleOf(context);
         if (rate.kind == 3)
         {
             castle.huntZone.fee = rate.value;
         }
         else if (rate.kind == 1)
         {
-            castle.data.SetU32(UI::ServerChaosTaxAt, rate.value);
-            castle.data.SetU32(UI::ChaosTaxAt, rate.value);
+            castle.data.SetU32(CastleSiege::ServerChaosTaxAt, rate.value);
+            castle.data.SetU32(CastleSiege::ChaosTaxAt, rate.value);
         }
         else if (rate.kind == 2)
         {
-            castle.data.SetU32(UI::ServerStoreTaxAt, rate.value);
-            castle.data.SetU32(UI::StoreTaxAt, rate.value);
+            castle.data.SetU32(CastleSiege::ServerStoreTaxAt, rate.value);
+            castle.data.SetU32(CastleSiege::StoreTaxAt, rate.value);
         }
         return {};
     }
@@ -413,7 +417,7 @@ Core::Expected<void, std::string> ApplyTaxRate(const Castle::TaxRateResult& rate
     }
 }
 
-// B2 10, 0x4e548a: con 1, 0x669160.
+// B2 10, 0x4e548a: with 1, 0x669160.
 Core::Expected<void, std::string> ApplyMoneyOut(const Castle::MoneyOutResult& out, const CastleReceiveContext& context)
 {
     switch (out.result)
@@ -421,7 +425,7 @@ Core::Expected<void, std::string> ApplyMoneyOut(const Castle::MoneyOutResult& ou
     case 0:
         return ShowMessage(context, 1527);
     case 1:
-        CastleOf(context).data.SetU64(UI::CastleMoneyAt, out.money);
+        CastleOf(context).data.SetU64(CastleSiege::CastleMoneyAt, out.money);
         return {};
     case 2:
         return ShowMessage(context, Text1386);
@@ -435,11 +439,11 @@ void ApplySiegeFlags(const Castle::SiegeFlags& flags, Kernel::WorldRuntime& runt
 {
     if (flags.which == 1)
     {
-        runtime.npcWindows.chaosTaxRate = flags.value;
+        runtime.castleTaxes.chaosBox = flags.value;
     }
     else if (flags.which == 2)
     {
-        runtime.npcWindows.taxRate = flags.value;
+        runtime.castleTaxes.shop = flags.value;
     }
 }
 
@@ -477,19 +481,19 @@ Core::Expected<void, std::string> ApplyNpcList(const Castle::NpcList& list, cons
     }
 }
 
-void ClearGuildList(UI::OldList& list, std::deque<UI::CastleGuildRow>& rows)
+void ClearGuildList(Ui::OldList& list, std::deque<CastleSiege::CastleGuildRow>& rows)
 {
     rows.clear();
-    UI::SelectInTheList(list, 0, 0);
+    Ui::SelectInTheList(list, 0, 0);
     list.scroll = 0;
 }
 
-void AppendGuild(UI::OldList& list, std::deque<UI::CastleGuildRow>& rows, const Castle::GuildName& name,
+void AppendGuild(Ui::OldList& list, std::deque<CastleSiege::CastleGuildRow>& rows, const Castle::GuildName& name,
                  std::uint32_t marks, std::uint8_t first, std::uint8_t second)
 {
     if (name[0] == std::byte{0})
         return;
-    UI::CastleGuildRow row{.marks = marks, .first = first, .second = second};
+    CastleSiege::CastleGuildRow row{.marks = marks, .first = first, .second = second};
     bool ended = false;
     for (std::size_t i = 0; i < name.size(); ++i)
     {
@@ -497,11 +501,11 @@ void AppendGuild(UI::OldList& list, std::deque<UI::CastleGuildRow>& rows, const 
         row.name[i] = ended ? '\0' : static_cast<char>(std::to_integer<std::uint8_t>(name[i]));
     }
     rows.push_front(row);
-    // 0x46f7e0/0x470bb0: v6c recorta el BACK antes de ordenar, y el elegido termina en count.
+    // 0x46f7e0/0x470bb0: v6c trims the BACK before sorting, and the selected one ends at count.
     while (rows.size() > static_cast<std::size_t>(list.maxEntries))
         rows.pop_back();
-    UI::SelectInTheList(list, rows.size(), static_cast<std::int32_t>(rows.size()));
-    UI::ScrollTheList(list, rows.size(), -10000);
+    Ui::SelectInTheList(list, rows.size(), static_cast<std::int32_t>(rows.size()));
+    Ui::ScrollTheList(list, rows.size(), -10000);
 }
 
 // B4, 0x4dfce0.
@@ -518,7 +522,8 @@ Core::Expected<void, std::string> ApplySiegeGuildList(const Castle::SiegeGuildLi
         ClearGuildList(window.siegeGuildList, window.siegeGuilds);
         for (const auto& entry : list.entries)
             AppendGuild(window.siegeGuildList, window.siegeGuilds, entry.name, entry.marks, entry.first, entry.second);
-        Crt::Msvc6Sort(window.siegeGuilds, [](const UI::CastleGuildRow& left, const UI::CastleGuildRow& right)
+        Crt::Msvc6Sort(window.siegeGuilds,
+                       [](const CastleSiege::CastleGuildRow& left, const CastleSiege::CastleGuildRow& right)
                        { return std::bit_cast<std::int32_t>(left.marks) < std::bit_cast<std::int32_t>(right.marks); });
         return {};
     }
@@ -549,7 +554,7 @@ Core::Expected<void, std::string> ApplyRegisteredGuildList(const Castle::Registe
     }
 }
 
-// B6, 0x4e0ed0: solo con el panel del asedio de la clase 2 ([0x5763530], el primer método).
+// B6, 0x4e0ed0: only with the class 2 siege panel ([0x5763530], the first method).
 Core::Expected<void, std::string> ApplyMinimapPoints(const Castle::MinimapPoints& points,
                                                      const CastleReceiveContext& context)
 {
@@ -558,7 +563,7 @@ Core::Expected<void, std::string> ApplyMinimapPoints(const Castle::MinimapPoints
     {
         return {};
     }
-    // 0x411e80: borra el vector antes del loop, incluso sin puntos; +0x20 vuelve a1.
+    // 0x411e80: clears the vector before the loop, even without points; +0x20 goes back to 1.
     auto& runtime = context.world.Runtime();
     runtime.castleSiege.siegePanel.members.clear();
     runtime.castleSiege.siegePanel.membersHidden = 1;
@@ -567,7 +572,7 @@ Core::Expected<void, std::string> ApplyMinimapPoints(const Castle::MinimapPoints
     return {};
 }
 
-// B8 01, 0x4e0700 sobre el héroe ([0x743a170]).
+// B8 01, 0x4e0700 on the hero ([0x743a170]).
 void ApplyKillCount(const Castle::KillCount& count, Kernel::WorldState& world)
 {
     Kernel::ActorState& hero = world.Hero();
@@ -584,7 +589,7 @@ void ApplyKillCount(const Castle::KillCount& count, Kernel::WorldState& world)
     hero.byte372 = 0;
 }
 
-// strncpy(destino, origen, n): hasta el primer 0, y el resto en 0.
+// strncpy(destination, source, n): up to the first 0, and the rest at 0.
 template <std::size_t Size, std::size_t Out>
 void StrNCopy(const std::array<std::byte, Size>& from, std::array<std::uint8_t, Out>& to)
 {
@@ -600,14 +605,14 @@ void StrNCopy(const std::array<std::byte, Size>& from, std::array<std::uint8_t, 
 
 void StoreTheCastleState(const Protocol::CastleSiege::CastleState& state, Kernel::WorldRuntime& runtime)
 {
-    UI::SiegeRegistrationWindow& window = runtime.castleSiege.registration;
+    CastleSiege::SiegeRegistrationWindow& window = runtime.castleSiege.registration;
     runtime.panels.delegated.castleSiege = 1;
     window.state = state.state;
     StrNCopy(state.ownerGuild, window.ownerGuild);
     StrNCopy(state.ownerMaster, window.ownerMaster);
     for (std::size_t i = 0; i < window.dates.size(); ++i)
     {
-        window.dates[i] = UI::SiegeDate{.year = state.dates[i].year, .rest = state.dates[i].rest};
+        window.dates[i] = CastleSiege::SiegeDate{.year = state.dates[i].year, .rest = state.dates[i].rest};
     }
     window.remaining = state.remaining;
 }
@@ -668,4 +673,4 @@ Core::Expected<void, std::string> ApplyCastleSiegePacket(const Protocol::CastleS
         },
         packet);
 }
-} // namespace Client::Scenes
+} // namespace Client::CastleSiege

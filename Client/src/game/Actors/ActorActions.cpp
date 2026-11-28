@@ -13,11 +13,12 @@
 #include "Models/LogicalAccess.h"
 #include "Actors/ActionSend.h"
 #include "Kernel/ActorState.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
 #include "Math/Ftol.h"
 #include "Pathfinding/TerrainWalls.h"
 #include "Audio/SoundId.h"
+#include "Actors/MovementSpeed.h"
 
 #include <algorithm>
 #include <array>
@@ -217,7 +218,7 @@ std::uint8_t FenrirStand(const Kernel::ActorState& actor)
 Core::Expected<bool, std::string> IsFlying(const Kernel::ActorState& actor, const ActorStopContext& context)
 {
     bool flyingCell = false;
-    if (context.scene == Scenes::SceneId::Game && IsFlyingMap(context.runtime.map))
+    if (context.scene == Kernel::SceneId::Game && IsFlyingMap(context.runtime.map))
     {
         if (context.terrainWalls == nullptr)
         {

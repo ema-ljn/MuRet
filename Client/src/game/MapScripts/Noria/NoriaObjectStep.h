@@ -1,14 +1,19 @@
 #pragma once
 #include "Core/Expected.h"
+#include "GameApi.h"
 #include <string>
+namespace Client::Kernel
+{
+struct ObjectStepGlobals;
+struct WorldObject;
+} // namespace Client::Kernel
+
 namespace Client::Crt
 {
 class CrtRandom;
 }
-namespace Client::World
+namespace Client::MapScripts::Noria
 {
-struct WorldObject;
-struct ObjectStepGlobals;
-[[nodiscard]] Core::Expected<void, std::string> StepNoriaObject(WorldObject& object, Crt::CrtRandom& random,
-                                                                const ObjectStepGlobals& globals);
-} // namespace Client::World
+[[nodiscard]] GAME_API Core::Expected<void, std::string>
+StepNoriaObject(Kernel::WorldObject& object, Crt::CrtRandom& random, const Kernel::ObjectStepGlobals& globals);
+} // namespace Client::MapScripts::Noria

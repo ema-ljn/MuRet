@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Session/CharacterEvent.h"
+#include "FrontEnd/CharacterEvent.h"
 #include "Session/WorldEvent.h"
 #include "Core/Expected.h"
 
@@ -8,10 +8,10 @@
 #include <span>
 #include <string>
 
-namespace Client::Scenes
+namespace Client::Kernel
 {
 struct WorldEntryResources;
-}
+} // namespace Client::Kernel
 
 namespace Client::App
 {
@@ -32,7 +32,7 @@ class ISessionEventSink
 {
 public:
     virtual ~ISessionEventSink() = default;
-    virtual Core::Expected<void, std::string> ApplyCharacter(const CharacterEvent& event,
+    virtual Core::Expected<void, std::string> ApplyCharacter(const FrontEnd::CharacterEvent& event,
                                                              const ServerSession& session) = 0;
     virtual Core::Expected<void, std::string> ApplyWorld(const WorldEvent& event, ServerSession& session) = 0;
     // The dispatcher (0x4e2b10) copies the whole packet to the queue of 0x77f27b4 (Actors/ViewportPacketRing.h) before
@@ -44,7 +44,7 @@ public:
     // Los consumidores sin UI no conservan ese global.
     virtual void ClearLogoutRequest() {}
     // The world a routed row's handler takes its parts from (Session/Route.h). A sink without one drops those packets.
-    [[nodiscard]] virtual const Scenes::WorldEntryResources* RoutedWorld() const
+    [[nodiscard]] virtual const Kernel::WorldEntryResources* RoutedWorld() const
     {
         return nullptr;
     }

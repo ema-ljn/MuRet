@@ -7,7 +7,9 @@
 #include "Network/Packet.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/WorldMap.h"
-#include "MapScripts/Kalima/KalimaWorld.h"
+#include "Kernel/KalimaWater.h"
+
+#include "support/KalimaWaves.h"
 
 #include <gtest/gtest.h>
 
@@ -35,11 +37,11 @@ protected:
         if (!expected)
             return;
         EXPECT_EQ(m_world->Map().kalima->Map(), map);
-        EXPECT_EQ(m_world->Map().kalima->Waves().planes.size(), 2u);
-        EXPECT_EQ(m_world->Map().kalima->Waves().planes[0].size(), 65536u);
+        EXPECT_EQ(Client::Tests::WavesOf(*m_world->Map().kalima).planes.size(), 2u);
+        EXPECT_EQ(Client::Tests::WavesOf(*m_world->Map().kalima).planes[0].size(), 65536u);
         EXPECT_TRUE(m_world->Map().kalima->Height(1000, 1000).has_value());
-        EXPECT_TRUE(
-            std::ranges::all_of(m_world->Map().kalima->Waves().planes[0], [](auto value) { return value == 0; }));
+        EXPECT_TRUE(std::ranges::all_of(Client::Tests::WavesOf(*m_world->Map().kalima).planes[0],
+                                        [](auto value) { return value == 0; }));
     }
 
     void ExpectAliasWorldTen()
@@ -94,16 +96,16 @@ TEST_P(GameT16Transitions, EncryptedTeleportEntersAndReturnsOrNamesItsExactBound
     }
     if (!boundary.empty())
     {
-        ASSERT_NE(m_online->session.State(), Client::App::SessionState::InWorld);
+        ASSERT_NE(m_online->session.State(), Client::Session::SessionState::InWorld);
         ASSERT_TRUE(m_pollFailure.has_value());
         EXPECT_NE(m_pollFailure->find(boundary), std::string::npos) << *m_pollFailure;
         EXPECT_TRUE(sent.packets.empty());
         RecordProperty("scene_coverage", "blocked before scene: " + std::string(boundary));
         return;
     }
-    ASSERT_EQ(m_online->session.State(), Client::App::SessionState::InWorld);
-    // 0x42a981: al cargar el 30 sale el B9 02 (el estado del asedio), antes de la confirmación del teleport. 0x4c785d:
-    // al entrar al 34 por el 1C, el BD 00 (el pedido del estado de Crywolf) sale antes del F3 12.
+    ASSERT_EQ(m_online->session.State(), Client::Session::SessionState::InWorld);
+    // 0x42a981: loading 30 sends the B9 02 (the siege state), before the teleport confirmation. 0x4c785d: entering 34
+    // through the 1C, the BD 00 (the Crywolf state request) goes out before the F3 12.
     const std::size_t requests = map == 30 || map == 34 ? 1u : 0u;
     ASSERT_EQ(sent.packets.size(), 1u + requests);
     if (map == 30)
@@ -125,7 +127,7 @@ TEST_P(GameT16Transitions, EncryptedTeleportEntersAndReturnsOrNamesItsExactBound
     ASSERT_NE(m_states->terrain.current.heights, nullptr);
     ASSERT_NE(m_states->terrain.current.attributes, nullptr);
     Teleport(0);
-    ASSERT_EQ(m_online->session.State(), Client::App::SessionState::InWorld);
+    ASSERT_EQ(m_online->session.State(), Client::Session::SessionState::InWorld);
     EXPECT_EQ(m_world->Runtime().map, 0);
     ASSERT_NO_FATAL_FAILURE(ExpectKalimaResources(0));
     EXPECT_EQ(m_world->Runtime().hero, hero);
@@ -149,8 +151,8 @@ TEST_P(GameT16Transitions, RegenUsesRealMapDataWithoutSendingTeleportDone)
     EXPECT_EQ(m_world->Runtime().map, map == 32 ? 9 : map);
     EXPECT_EQ(m_world->Runtime().hero, slot);
     EXPECT_EQ(m_world->Runtime().warpCounter, 42);
-    // El regen no confirma nada; en el 30, la carga pide el estado del asedio (B9 02, 0x42a981). El BD 00 del 34 es
-    // del 1C (0x4c785d), no de la carga.
+    // The regen confirms nothing; in 30, the load asks for the siege state (B9 02, 0x42a981). 34's BD 00 belongs to the
+    // 1C (0x4c785d), not to the load.
     const auto regenSent = Sent();
     ASSERT_EQ(regenSent.packets.size(), map == 30 ? 1u : 0u);
     if (map == 30)
@@ -166,14 +168,14 @@ TEST_P(GameT16Transitions, RegenUsesRealMapDataWithoutSendingTeleportDone)
     }
     if (loadBoundary)
     {
-        ASSERT_EQ(m_online->session.State(), Client::App::SessionState::Failed);
+        ASSERT_EQ(m_online->session.State(), Client::Session::SessionState::Failed);
         ASSERT_TRUE(m_pollFailure.has_value());
         EXPECT_EQ(*m_pollFailure, TeleportBoundary(map));
-        EXPECT_EQ(m_online->session.Failure(), Client::App::SessionFailure::ApplicationFailed);
+        EXPECT_EQ(m_online->session.Failure(), Client::Session::SessionFailure::ApplicationFailed);
         RecordProperty("scene_coverage", "F304 blocked at " + std::string(TeleportBoundary(map)));
         return;
     }
-    ASSERT_EQ(m_online->session.State(), Client::App::SessionState::InWorld);
+    ASSERT_EQ(m_online->session.State(), Client::Session::SessionState::InWorld);
     EXPECT_EQ(Hero().guildStatus, 5);
     EXPECT_EQ(Hero().byte369, 6);
     EXPECT_EQ(Hero().byte370, 7);
@@ -183,7 +185,7 @@ TEST_P(GameT16Transitions, RegenUsesRealMapDataWithoutSendingTeleportDone)
     EXPECT_EQ(m_world->OwnCharacter().mana, 80);
     EXPECT_EQ(m_world->OwnCharacter().bp, 90);
     Regen(0);
-    ASSERT_EQ(m_online->session.State(), Client::App::SessionState::InWorld);
+    ASSERT_EQ(m_online->session.State(), Client::Session::SessionState::InWorld);
     EXPECT_EQ(m_world->Runtime().map, 0);
     ASSERT_NO_FATAL_FAILURE(ExpectKalimaResources(0));
     EXPECT_EQ(m_world->Runtime().warpCounter, 42);

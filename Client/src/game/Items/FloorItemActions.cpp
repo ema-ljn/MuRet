@@ -5,7 +5,7 @@
 #include "Tables/ItemTable.h"
 #include "Models/RayPicking.h"
 #include "Items/FloorItemPackets.h"
-#include "Scenes/GameDrawTail.h"
+#include "Kernel/DrawTailState.h"
 #include "Items/InventoryMoves.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
@@ -19,6 +19,7 @@
 #include "Terrain/TerrainPickingSegment.h"
 #include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainDefines.h"
+#include "Movement/GameMovementState.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -31,29 +32,29 @@
 #include <string>
 #include <string_view>
 
-namespace Client::Scenes
+namespace Client::Items
 {
 namespace
 {
-// 0x59e30e y 0x59e37f: la luz de los ítems a la vista (0x3e4ccccd) y la del elegido (0x3fc00000).
+// 0x59e30e (0x3e4ccccd) and 0x59e37f (0x3fc00000).
 constexpr float SeenLight = 0.2f;
 constexpr float PickedLight = 1.5f;
-// 0x566767..0x56679b: el centro de la celda (· 100 + 50, 0x6b86b4 y 0x6b86b0) y los 150 de 0x6b87ac.
+// 0x566767..0x56679b: the cell center (· 100 + 50, 0x6b86b4 and 0x6b86b0) and the 150 at 0x6b87ac.
 using Terrain::CellSize;
 constexpr float CellHalf = 50.0f;
 constexpr double ArrivalDistance = 150.0;
-// 0x5667ac: la espera del mouse.
+// 0x5667ac.
 constexpr std::int32_t PickUpMouseUpdateTimeMax = 6;
-// 0x566e29: "no hay lugar" (0x76d8950); 0x566e69 y 0x566e76: 3 (0x6b86b8) sobre el terreno y la caída en 50.
+// 0x566e29: the "no room" text (0x76d8950); 0x566e69 and 0x566e76: 3 (0x6b86b8) above the terrain and the drop at 50.
 constexpr std::size_t NoRoomText = 375;
 constexpr double NoRoomHeight = 3.0;
 constexpr float NoRoomDropSpeed = 50.0f;
-// 0x5ac970: los 300 de 0x6b8900.
+// 0x5ac970: the 300 at 0x6b8900.
 constexpr double SpaceDistance = 300.0;
-// 0x5650ef: el caso 1 de la tabla de 0x56ab20.
+// 0x5650ef: case 1 of 0x56ab20's table.
 constexpr std::uint8_t PickUpMovement = 1;
 
-// 0x5667d7..0x566b40 y 0x566e90..: el pedido y el C1 05 22, si no hay otro.
+// 0x5667d7..0x566b40 and 0x566e90..: the request and the C1 05 22, if there is no other one.
 Core::Expected<void, std::string> RequestThePickUp(const InventoryMoveContext& context)
 {
     Kernel::FloorItemGlobals& floor = context.world.Runtime().floor;
@@ -67,10 +68,10 @@ Core::Expected<void, std::string> RequestThePickUp(const InventoryMoveContext& c
 }
 } // namespace
 
-std::int32_t PickTheFloorItem(std::span<FloorItemState> items, const Terrain::TerrainPickingSegment& ray)
+std::int32_t PickTheFloorItem(std::span<Kernel::FloorItemState> items, const Terrain::TerrainPickingSegment& ray)
 {
     // 0x59e2f0..0x59e31f.
-    for (FloorItemState& item : items)
+    for (Kernel::FloorItemState& item : items)
     {
         if (!item.alive || !item.seen)
             continue;
@@ -80,7 +81,7 @@ std::int32_t PickTheFloorItem(std::span<FloorItemState> items, const Terrain::Te
     // 0x59e321..0x59e3a6.
     for (std::size_t index = 0; index < items.size(); ++index)
     {
-        FloorItemState& item = items[index];
+        Kernel::FloorItemState& item = items[index];
         if (!item.alive || !item.seen || !Models::SegmentHitsBox(ray.origin, ray.end, item.pickBox))
             continue;
         item.vertexLight = false;
@@ -125,19 +126,19 @@ Core::Expected<void, std::string> PickUpTheFloorItem(const InventoryMoveContext&
     Kernel::FloorItemGlobals& floor = runtime.floor;
     if (floor.fromSpace == 0)
     {
-        // 0x56675e..0x5667ac: en la x87, con el destino como entero con signo (FILD); con NaN sigue.
+        // 0x56675e..0x5667ac: on the x87, with the target as a signed integer (FILD); with NaN it goes on.
         const auto center = [](std::uint32_t cell)
         { return static_cast<double>(static_cast<std::int32_t>(cell)) * CellSize + static_cast<double>(CellHalf); };
         const double dx = static_cast<double>(actor.x) - center(runtime.movement.targetX);
         const double dy = static_cast<double>(actor.y) - center(runtime.movement.targetY);
         if (std::sqrt(dx * dx + dy * dy) > ArrivalDistance)
             return {};
-        runtime.movement.mouseUpdateTimeMax = PickUpMouseUpdateTimeMax;
+        runtime.mouse.updateTimeMax = PickUpMouseUpdateTimeMax;
     }
     if (floor.chosen < 0 || floor.chosen >= FloorItemCount)
         return Core::Unexpected(
             std::format("0x5667c6: el ítem elegido {} está fuera de la tabla 0x77f46c8", floor.chosen));
-    FloorItemState& item = world.DrawTail().floorItems[static_cast<std::size_t>(floor.chosen)];
+    Kernel::FloorItemState& item = world.DrawTail().floorItems[static_cast<std::size_t>(floor.chosen)];
     if (item.itemType == ZenItem)
         return RequestThePickUp(context);
     // 0x566e0a..0x566e1f.
@@ -146,13 +147,13 @@ Core::Expected<void, std::string> PickUpTheFloorItem(const InventoryMoveContext&
         return Core::Unexpected(room.Error());
     if (room.Value())
         return RequestThePickUp(context);
-    // 0x566e23..0x566e42: sprintf(buffer, 375) y 0x555190 con el nombre vacío de 0x77f3bec.
-    const std::optional<std::string_view> format = UI::TextAt(context.services.texts, NoRoomText);
+    // 0x566e23..0x566e42: sprintf(buffer, 375) and 0x555190 with the empty name at 0x77f3bec.
+    const std::optional<std::string_view> format = Ui::TextAt(context.services.texts, NoRoomText);
     if (!format)
         return Core::Unexpected(std::format("0x566e2f: falta el texto {} de Text.bmd", NoRoomText));
     if (!context.services.chatLine)
         return Core::Unexpected(std::string("0x566e42: 0x555190 con el aviso 375 sin el chat"));
-    if (auto said = context.services.chatLine(Crt::Sprintf(*format), UI::SystemMessage); !said.HasValue())
+    if (auto said = context.services.chatLine(Crt::Sprintf(*format), Ui::SystemMessage); !said.HasValue())
         return Core::Unexpected(std::format("0x566e42, 0x555190: {}", said.Error()));
     // 0x566e47..0x566e76.
     if (!terrain.heights || !terrain.attributes)
@@ -172,15 +173,15 @@ Core::Expected<void, std::string> PickUpTheNearestFloorItem(const InventoryMoveC
     auto& items = world.DrawTail().floorItems;
     for (std::size_t index = 0; index < items.size(); ++index)
     {
-        const FloorItemState& item = items[index];
+        const Kernel::FloorItemState& item = items[index];
         if (!item.alive || !item.seen)
             continue;
-        // 0x5ac947..0x5ac97b: la distancia en 3D a la posición del héroe (+0x10), en la x87.
+        // 0x5ac947..0x5ac97b: the 3D distance to the hero's position (+0x10), on the x87.
         const glm::vec3& hero = world.Hero().position;
         const double dx = static_cast<double>(item.position.x) - static_cast<double>(hero.x);
         const double dy = static_cast<double>(item.position.y) - static_cast<double>(hero.y);
         const double dz = static_cast<double>(item.position.z) - static_cast<double>(hero.z);
-        // TEST AH, 1: menos de 300 o NaN.
+        // TEST AH, 1: under 300 or NaN.
         if (std::sqrt(dx * dx + dy * dy + dz * dz) >= SpaceDistance)
             continue;
         // 0x5ac996..0x5ac9c2.
@@ -194,4 +195,4 @@ Core::Expected<void, std::string> PickUpTheNearestFloorItem(const InventoryMoveC
     }
     return {};
 }
-} // namespace Client::Scenes
+} // namespace Client::Items

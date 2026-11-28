@@ -4,7 +4,7 @@
 #include "Tables/ItemSetTables.h"
 #include "Tables/SkillTable.h"
 #include "Models/LogicalAccess.h"
-#include "Hud/GameHud.h"
+#include "Ui/GameHudContext.h"
 #include "Tooltips/TooltipWriter.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
@@ -18,19 +18,19 @@
 #include <string>
 #include <string_view>
 
-namespace Client::Scenes
+namespace Client::Tooltips
 {
 namespace
 {
-// D+0x1b: los bits de las opciones excelentes.
+// D+0x1b
 constexpr std::uint8_t ExcellentBits = 0x3f;
-// D+0x1c & 3: la clase de pieza de un conjunto; 0, ninguna.
+// D+0x1c & 3: a set piece's kind; 0, none.
 constexpr std::uint8_t SetKindMask = 3;
-// En ItemSetType.bmd, ningún conjunto (0x40cf51 y 0x40cf55).
+// No set in ItemSetType.bmd (0x40cf51 and 0x40cf55).
 constexpr std::uint8_t NoSet = 0xff;
-// 0x40cf72: el nombre se copia con 8 dwords.
+// 0x40cf72: the name is copied with 8 dwords.
 constexpr std::size_t SetNameBytes = 0x20;
-// Skill.bmd: el byte +0x21, el word +0x22 (el maná), el word +0x24 y el byte +0x26 (0x551e25..0x551e51).
+// Skill.bmd: byte +0x21, word +0x22 (the mana), word +0x24 and byte +0x26 (0x551e25..0x551e51).
 constexpr std::size_t SkillByte21 = 0x21;
 constexpr std::size_t SkillMana = 0x22;
 constexpr std::size_t SkillStamina = 0x24;
@@ -53,13 +53,13 @@ bool IsExcellent(const Kernel::ItemState& item)
     return (item.flags1b & ExcellentBits) != 0;
 }
 
-std::uint8_t HeroClassOf(const GameHudContext& context)
+std::uint8_t HeroClassOf(const Ui::GameHudContext& context)
 {
     const Kernel::WorldState& world = context.world;
     return world.Hero().characterClass;
 }
 
-Core::Expected<SkillEntryFields, std::string> ReadTheSkillEntry(GameHudContext& context, std::uint32_t skill,
+Core::Expected<SkillEntryFields, std::string> ReadTheSkillEntry(Ui::GameHudContext& context, std::uint32_t skill,
                                                                 std::string_view where)
 {
     if (context.skills == nullptr)
@@ -68,7 +68,7 @@ Core::Expected<SkillEntryFields, std::string> ReadTheSkillEntry(GameHudContext& 
     if (!record)
         return Core::Unexpected(std::format("{}: Skill.bmd no tiene la skill {}", where, skill));
     const std::span<const std::byte, Tables::SkillRecordSize> entry = *record;
-    const Models::LogicalAccess access(context.world.Runtime().movement.skillDepths[skill], context.random,
+    const Models::LogicalAccess access(context.world.Runtime().skillDepths[skill], context.random,
                                        static_cast<std::uint16_t>(Tables::SkillRecordSize));
     SkillEntryFields fields;
     for (const std::byte value : entry)
@@ -92,14 +92,14 @@ Core::Expected<SkillEntryFields, std::string> ReadTheSkillEntry(ItemTooltipFrame
     return ReadTheSkillEntry(frame.context, skill, where);
 }
 
-Core::Expected<std::optional<std::string>, std::string> ItemSetNameOf(const GameHudContext& context,
+Core::Expected<std::optional<std::string>, std::string> ItemSetNameOf(const Ui::GameHudContext& context,
                                                                       const Kernel::ItemState& item)
 {
     return ItemSetNameOf(context, item.id, static_cast<std::uint8_t>(item.flags1c & SetKindMask));
 }
 
-Core::Expected<std::optional<std::string>, std::string> ItemSetNameOf(const GameHudContext& context, std::uint16_t type,
-                                                                      std::uint8_t piece)
+Core::Expected<std::optional<std::string>, std::string> ItemSetNameOf(const Ui::GameHudContext& context,
+                                                                      std::uint16_t type, std::uint8_t piece)
 {
     const auto kind = static_cast<std::uint8_t>(piece & SetKindMask);
     if (kind == 0)
@@ -131,4 +131,4 @@ Core::Expected<std::optional<std::string>, std::string> ItemSetNameOf(const Game
                                         "sigue por la pila)",
                                         set));
 }
-} // namespace Client::Scenes
+} // namespace Client::Tooltips

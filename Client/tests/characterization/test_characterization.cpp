@@ -1,6 +1,6 @@
 #include "support/FrameDigest.h"
 
-#include "Session/Credentials.h"
+#include "FrontEnd/Credentials.h"
 #include "App/GameClient.h"
 #include "Scenes/ILoopClient.h"
 #include "Session/ServerAddress.h"
@@ -21,10 +21,10 @@
 #include "Kernel/ActorState.h"
 #include "Tables/GameData.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
-#include "Chat/ChatLog.h"
+#include "Ui/ChatLog.h"
 #include "Ui/PanelRegistry.h"
 #include "support/AppPrinters.h"
 #include "support/BlackScreenReader.h"
@@ -38,6 +38,7 @@
 #include "support/ScenePrinters.h"
 #include "support/TemporaryFolder.h"
 #include "support/TestGameServer.h"
+#include "Chat/ChatRuntime.h"
 
 #include <gtest/gtest.h>
 
@@ -339,8 +340,8 @@ public:
                        .socket = m_socket,
                        .obfuscation = Network::IdentityObfuscation::Shared(),
                        .keys = GameClientKeys(),
-                       .settings = App::SessionSettings{.connectServer = App::ServerAddress{"10.0.0.1", 44405}},
-                       .autoLogin = App::Credentials{"user0001", "pass0002"},
+                       .settings = App::SessionSettings{.connectServer = Session::ServerAddress{"10.0.0.1", 44405}},
+                       .autoLogin = FrontEnd::Credentials{"user0001", "pass0002"},
                        .paddingSeed = PaddingSeed})
     {
     }
@@ -421,7 +422,7 @@ public:
         m_audioBefore = m_audio.Rows().size();
         const std::size_t sentBefore = m_socket.sent.size();
         m_target.frames.clear();
-        App::ILoopClient& loop = m_client.Loop();
+        Scenes::ILoopClient& loop = m_client.Loop();
         loop.Poll();
         loop.Step(m_input);
         m_input.ConsumeEdges();
@@ -450,7 +451,7 @@ public:
         return exit->message.empty() ? std::string("the client quit") : exit->message;
     }
 
-    [[nodiscard]] std::optional<Scenes::SceneId> CurrentScene() const
+    [[nodiscard]] std::optional<Kernel::SceneId> CurrentScene() const
     {
         return m_client.CurrentScene();
     }
@@ -479,7 +480,7 @@ public:
             const std::vector<std::string> fields = SplitTabs(row);
             trace += "\n  audio " + fields[1] + (fields.size() > 2 ? " " + fields[2] : "");
         }
-        if (m_client.CurrentScene() == Scenes::SceneId::Game)
+        if (m_client.CurrentScene() == Kernel::SceneId::Game)
         {
             trace += WorldTrace();
         }
@@ -493,7 +494,7 @@ private:
         const Kernel::WorldState& world = m_client.World();
         const Kernel::WorldRuntime& runtime = world.Runtime();
         const Kernel::OwnCharacterRecord& own = world.OwnCharacter();
-        const UI::PanelState& panels = runtime.panels;
+        const Ui::PanelState& panels = runtime.panels;
         std::string trace =
             std::format("\n  map {} life {} mana {} zen {} panels inventory {} npc shop {} event {}", runtime.map,
                         own.life, own.mana, own.zen, panels.inventory, panels.npcShop, panels.eventNpc);
@@ -511,7 +512,7 @@ private:
         }
         if (!runtime.chat.log.entries.empty())
         {
-            const UI::ChatEntry& newest = runtime.chat.log.entries.front();
+            const Ui::ChatEntry& newest = runtime.chat.log.entries.front();
             trace += std::format("\n  chat {} lines, the newest {}: {} ({})", runtime.chat.log.entries.size(),
                                  newest.name, newest.text, newest.type);
         }
@@ -767,7 +768,7 @@ TEST_F(CharacterizationTest, PrintScreenReadsTheScreenOnce)
     {
         static_cast<void>(client.RunFrame());
     }
-    ASSERT_EQ(client.CurrentScene(), Scenes::SceneId::Login);
+    ASSERT_EQ(client.CurrentScene(), Kernel::SceneId::Login);
     for (const char* event : {"key-down", "key-up", "end", "end"})
     {
         const auto applied = client.Apply(ScriptRow{.frame = 0, .event = event, .value = "PrintScreen"});

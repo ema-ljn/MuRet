@@ -10,7 +10,7 @@
 #include "Kernel/ActorState.h"
 #include "Pets/DarkSpirit.h"
 #include "FrontEnd/LoginModels.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Terrain/TerrainHeight.h"
 #include "Terrain/WorldTerrain.h"
 
@@ -20,7 +20,7 @@
 #include <cstdint>
 #include <string>
 
-namespace Client::Scenes
+namespace Client::FrontEnd
 {
 namespace
 {
@@ -78,7 +78,8 @@ Core::Expected<void, std::string> ConstructLoginActor(Kernel::ActorState& actor,
     }
     EquipTheLoginActor(actor);
     const auto stopped = Actors::SetActorStop(
-        actor, {.runtime = runtime, .scene = SceneId::Login, .playerSkeleton = skeleton, .random = cloth.random});
+        actor,
+        {.runtime = runtime, .scene = Kernel::SceneId::Login, .playerSkeleton = skeleton, .random = cloth.random});
     if (!stopped.HasValue())
     {
         return Core::Unexpected(stopped.Error());
@@ -87,13 +88,13 @@ Core::Expected<void, std::string> ConstructLoginActor(Kernel::ActorState& actor,
     actor.position = transform.position;
     actor.angles = transform.angles;
     actor.scale = transform.scale;
-    // 0x420d60, después del caballo: la celda lógica sigue en (0, 0), aunque el dueño ya está situado.
+    // 0x420d60, after the horse: the logical cell stays at (0, 0), even though the owner is already placed.
     constexpr float CellCentre = 50.0f;
     const double ground = Terrain::TerrainHeightAt(*construction.terrain.heights, *construction.terrain.attributes,
                                                    CellCentre, CellCentre, construction.fixedHeight);
-    actor.darkSpirit = CreateDarkSpirit(
+    actor.darkSpirit = Pets::CreateDarkSpirit(
         actor.cellX, actor.cellY, ground, cloth.random,
         {.cellX = actor.cellXAccesses, .cellY = actor.cellYAccesses, .counter = cloth.openCounterAccesses});
     return {};
 }
-} // namespace Client::Scenes
+} // namespace Client::FrontEnd

@@ -13,7 +13,7 @@
 #include "FrontEnd/CharacterSlots.h"
 #include "Pets/DarkSpirit.h"
 #include "Pets/HelperTable.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldState.h"
 #include "Terrain/TerrainHeight.h"
 #include "Terrain/WorldTerrain.h"
@@ -25,7 +25,7 @@
 #include <optional>
 #include <string>
 
-namespace Client::Scenes
+namespace Client::FrontEnd
 {
 namespace
 {
@@ -39,8 +39,8 @@ void PutAppearance(Kernel::ActorState& actor, const Kernel::CharacterAppearance&
     actor.skin = appearance.skin;
     actor.scale = appearance.scale;
     actor.head = appearance.head.value_or(Kernel::NoItemModel);
-    // 0x512a30 escribe el modelo, el nivel y los bytes +3 y +4: el hueso y la animación de lo que cuelga
-    // quedan como estaban.
+    // 0x512a30 writes the model, the level and bytes +3 and +4: the bone and the animation of what hangs
+    // stay as they were.
     const auto put = [](Kernel::ActorItemPart& part, const Kernel::WornItem& item)
     {
         part.model = item.model;
@@ -89,7 +89,7 @@ Core::Expected<void, std::string> EquipSelectionActor(Kernel::WorldState& world,
                 ? 0.0
                 : Terrain::TerrainHeightAt(*construction.terrain.heights, *construction.terrain.attributes, CellCentre,
                                            CellCentre, construction.fixedHeight);
-        actor.darkSpirit = CreateDarkSpirit(
+        actor.darkSpirit = Pets::CreateDarkSpirit(
             actor.cellX, actor.cellY, height, cloth.random,
             {.cellX = actor.cellXAccesses, .cellY = actor.cellYAccesses, .counter = cloth.openCounterAccesses});
     }
@@ -100,8 +100,8 @@ Core::Expected<void, std::string> EquipSelectionActor(Kernel::WorldState& world,
         actor.wings.flags1c = 0;
     }
     Kernel::TurnOffHelpersOf(world.Helpers(), entry.slot);
-    if (auto pets =
-            Actors::CreateCharacterSetPets(world, entry.slot, entry.equipment, TableHelpers(world, &cloth.random));
+    if (auto pets = Actors::CreateCharacterSetPets(world, entry.slot, entry.equipment,
+                                                   Pets::TableHelpers(world, &cloth.random));
         !pets.HasValue())
     {
         return pets;
@@ -137,7 +137,7 @@ Core::Expected<void, std::string> ConstructSelectionActor(Kernel::WorldState& wo
     actor.flags7c = 0;
     const auto characterClass = Protocol::FrontEnd::CharacterClassOf(entry.classByte);
     PutAppearance(actor, Kernel::ClassAppearance(characterClass, 0));
-    // 0x51736f, antes de 0x5139f0: las partes de la clase base, aun para una segunda clase.
+    // 0x51736f, before 0x5139f0: the base class's parts, even for a second class.
     constexpr std::uint8_t ClassMask = 7;
     for (std::size_t part = 0; part < actor.body.size(); ++part)
     {
@@ -146,7 +146,7 @@ Core::Expected<void, std::string> ConstructSelectionActor(Kernel::WorldState& wo
     }
     actor.head = Kernel::HeadUnder(actor.body[0].model, characterClass).value_or(Kernel::NoItemModel);
     auto stopped = Actors::SetActorStop(actor, {.runtime = world.Runtime(),
-                                                .scene = SceneId::CharacterSelect,
+                                                .scene = Kernel::SceneId::CharacterSelect,
                                                 .playerSkeleton = skeleton,
                                                 .random = cloth.random});
     if (!stopped.HasValue())
@@ -169,4 +169,4 @@ Core::Expected<void, std::string> ConstructSelectionActor(Kernel::WorldState& wo
     actor.guildStatus = entry.guildStatus;
     return {};
 }
-} // namespace Client::Scenes
+} // namespace Client::FrontEnd

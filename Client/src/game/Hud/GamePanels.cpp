@@ -1,4 +1,4 @@
-#include "Hud/GamePanels.h"
+#include "Ui/GamePanels.h"
 #include "CastleSiege/SiegeBattleUi.h"
 
 #include "Crt/CrtRandom.h"
@@ -12,7 +12,7 @@
 #include "Protocol/Pets/PetInfo.h"
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
-#include "Hud/GameUi.h"
+#include "Ui/GameUiContext.h"
 #include "Guild/GuildPanels.h"
 #include "Items/InventoryMoves.h"
 #include "Player/ItemSetState.h"
@@ -31,6 +31,8 @@
 #include "Ui/PanelRegistry.h"
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
+#include "CastleSiege/CastleSiegeState.h"
+#include "Ui/GameUiState.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -38,13 +40,13 @@
 #include <string>
 #include <utility>
 
-namespace Client::Scenes
+namespace Client::Ui
 {
 namespace
 {
-// 0x65c966..0x65ca6d: [0x6eed3c] de +0x9304 a +0x9347 en 0 (los cuatro bytes y los dos nombres), y con el registro
-// propio abierto alrededor (3.848 rand() al cerrarlo sin otros accesos), 0x550d10 si 0x550cf0 encuentra un lugar del
-// equipo con la durabilidad (+0x1a) en 0, lo que pasa con cualquier lugar vacío.
+// 0x65c966..0x65ca6d: [0x6eed3c] from +0x9304 to +0x9347 at 0 (the four bytes and the two names), and with the own
+// record open around it (3848 rand() when closing it without other accesses), 0x550d10 if 0x550cf0 finds an equipment
+// slot with durability (+0x1a) at 0, which happens with any empty slot.
 Core::Expected<void, std::string> OpenTheCharacter(Kernel::WorldState& world, Crt::CrtRandom& random,
                                                    GamePanelTables tables)
 {
@@ -69,34 +71,36 @@ Core::Expected<void, std::string> OpenTheCharacter(Kernel::WorldState& world, Cr
                                                                     .scan505820 = runtime.fullSetScan});
 }
 
-UI::PanelContext ContextOf(Kernel::WorldState& world, Crt::CrtRandom& random, GamePanelTables tables)
+Ui::PanelContext ContextOf(Kernel::WorldState& world, Crt::CrtRandom& random, GamePanelTables tables)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
     const Kernel::ActorState& hero = world.Hero();
-    UI::PanelContext context{.random = random, .dialogs = runtime.dialogs};
+    Ui::PanelContext context{.random = random, .dialogs = runtime.dialogs};
     context.map = runtime.map;
     context.cursorItemCount = runtime.cursorItemCount;
     context.heroClass = Kernel::BaseClassOf(hero.characterClass);
     context.logoutRequested = runtime.ui.logoutRequested;
-    // 0x6689d0: el ancho del mundo con Senior y su auxiliar abiertos.
-    context.heroSiegeMark = HeroCanCraftAtTheCastle(world);
-    context.inventoryBusy = [&world]() { return CastleSeniorBusy(world); };
+    // 0x6689d0: the world's width with Senior and its helper open.
+    context.heroSiegeMark = CastleSiege::HeroCanCraftAtTheCastle(world);
+    context.inventoryBusy = [&world]() { return CastleSiege::CastleSeniorBusy(world); };
     context.sound = [&runtime](Audio::SoundId id) { runtime.RequestSound(id); };
     context.characterOpened = [&world, &random, tables]() { return OpenTheCharacter(world, random, tables); };
-    // Sin el cable, el cierre con aux en 0 (el que manda el 3D) corta; el 3D del GS cierra con 1 (0x4d5906).
-    context.tradeClosed = [&world, &random](bool aux) { return CloseTheTradeGrids(world, random, aux, {}); };
-    // Sin el cable, los envíos de abrir y cerrar las tiendas personales cortan (LendThePersonalShops).
-    context.personalShopOpened = [&world, &random](UI::PanelId id)
-    { return OpenThePersonalShop(world, random, id, {}); };
-    context.personalShopClosed = [&world, &random]() { return CloseThePersonalShop(world, random, {}); };
+    // Without the wire, the close with aux at 0 (the one the 3D sends) stops; the GS's 3D closes with 1 (0x4d5906).
+    context.tradeClosed = [&world, &random](bool aux) { return Social::CloseTheTradeGrids(world, random, aux, {}); };
+    // Without the wire, the personal shops' open and close sends stop (LendThePersonalShops).
+    context.personalShopOpened = [&world, &random](Ui::PanelId id)
+    { return PersonalShop::OpenThePersonalShop(world, random, id, {}); };
+    context.personalShopClosed = [&world, &random]() { return PersonalShop::CloseThePersonalShop(world, random, {}); };
     // 0x659c70: 0x419840(−1) sobre [0x710148].
-    context.questOpened = [&world, &random, tables]()
-    { return OpenTheQuestList(QuestContext{.world = world, .random = random, .texts = tables.texts}, -1); };
-    // El panel 1, la de amigos (CL9 hito 9): 0x490a00(+0x48) y 0x4914e0 sobre el administrador viejo.
-    UI::OldWindowManager& oldWindows = runtime.oldWindows;
-    context.friendsShown = [&oldWindows]() { return UI::FindTheOldWindow(oldWindows, oldWindows.friends) != nullptr; };
+    context.questOpened = [&world, &random, tables]() {
+        return Quests::OpenTheQuestList(Quests::QuestContext{.world = world, .random = random, .texts = tables.texts},
+                                        -1);
+    };
+    // Panel 1, the friends one (CL9 milestone 9): 0x490a00(+0x48) and 0x4914e0 on the old manager.
+    Ui::OldWindowManager& oldWindows = runtime.oldWindows;
+    context.friendsShown = [&oldWindows]() { return Ui::FindTheOldWindow(oldWindows, oldWindows.friends) != nullptr; };
     context.friendsClosed = [&runtime]()
-    { return UI::DropTheFriendsWindow(runtime.oldWindows, runtime.ui.pressedButton); };
+    { return Ui::DropTheFriendsWindow(runtime.oldWindows, runtime.ui.pressedButton); };
     return context;
 }
 } // namespace
@@ -104,38 +108,38 @@ UI::PanelContext ContextOf(Kernel::WorldState& world, Crt::CrtRandom& random, Ga
 GamePanels::GamePanels(Kernel::WorldState& world, Crt::CrtRandom& random, GamePanelTables tables)
     : m_context(ContextOf(world, random, tables)), m_registry(world.Runtime().panels, m_context)
 {
-    LendTheCastleLifecycleTo(m_context, world, random, {});
+    CastleSiege::LendTheCastleLifecycleTo(m_context, world, random, {});
 }
 
 void GamePanels::LendTheSiegeControls(Kernel::WorldState& world, std::function<void(Protocol::Outgoing)> send)
 {
-    m_context.siegeControlOpened = [&world](UI::PanelId id,
+    m_context.siegeControlOpened = [&world](Ui::PanelId id,
                                             std::uint32_t auxiliary) -> Core::Expected<void, std::string>
     {
-        if (id == UI::SiegeGatePanel)
-            OpenTheSiegeGate(world, static_cast<std::uint16_t>(auxiliary));
+        if (id == Ui::SiegeGatePanel)
+            CastleSiege::OpenTheSiegeGate(world, static_cast<std::uint16_t>(auxiliary));
         else
         {
-            world.Runtime().panels.delegated.siegeWeapon = id == UI::SiegeWeaponPanel ? 1 : 2;
+            world.Runtime().panels.delegated.siegeWeapon = id == Ui::SiegeWeaponPanel ? 1 : 2;
             world.Runtime().castleSiege.siegeBattleUi.weaponChoice = 0;
         }
         return {};
     };
     if (!send)
         return;
-    m_context.siegeControlClosed = [&world, send = std::move(send)](UI::PanelId id) -> Core::Expected<void, std::string>
+    m_context.siegeControlClosed = [&world, send = std::move(send)](Ui::PanelId id) -> Core::Expected<void, std::string>
     {
         Kernel::WorldRuntime& runtime = world.Runtime();
-        if (id == UI::SiegeGatePanel)
+        if (id == Ui::SiegeGatePanel)
         {
-            // 0x44f120: primero baja los campos, después sale el 31.
+            // 0x44f120: first it clears the fields, then the 31 goes out.
             runtime.panels.delegated.siegeGate = 0;
             runtime.castleSiege.siegeBattleUi.gateKey = 0;
             send(Protocol::Session::WriteWindowClose());
         }
         else
         {
-            // 0x657ba7..0x657daf y 0x657dc1..0x657f8e: el registro manda el 31 antes de 0x44dcf0.
+            // 0x657ba7..0x657daf and 0x657dc1..0x657f8e: the registry sends the 31 before 0x44dcf0.
             send(Protocol::Session::WriteWindowClose());
             runtime.panels.delegated.siegeWeapon = 0;
             runtime.castleSiege.siegeBattleUi.weaponChoice = 0;
@@ -144,11 +148,16 @@ void GamePanels::LendTheSiegeControls(Kernel::WorldState& world, std::function<v
     };
 }
 
-void GamePanels::LendTheCastleRequests(Kernel::WorldState& world, std::function<void(Protocol::Outgoing)> send,
-                                       CastleWindowServices services)
+void GamePanels::LendTheCastleRequests(Kernel::WorldState& world, std::function<void(Protocol::Outgoing)> send)
 {
-    // El aviso local de Senior ocupado necesita los servicios también sin un envío disponible.
-    LendTheCastleLifecycleTo(m_context, world, m_context.random, send, services);
+    LendTheCastleRequests(world, std::move(send), {});
+}
+
+void GamePanels::LendTheCastleRequests(Kernel::WorldState& world, std::function<void(Protocol::Outgoing)> send,
+                                       CastleSiege::CastleWindowServices services)
+{
+    // The local Senior-busy notice needs the services even with no send available.
+    CastleSiege::LendTheCastleLifecycleTo(m_context, world, m_context.random, send, services);
     if (!send)
         return;
     m_context.castleRegistrationOpened = [&world, send]() -> Core::Expected<void, std::string>
@@ -156,7 +165,7 @@ void GamePanels::LendTheCastleRequests(Kernel::WorldState& world, std::function<
         auto& opened = world.Runtime().panels.delegated.castleSiege;
         if (opened == 0)
         {
-            // 0x64ae10..0x64b0d9: primero el C1 04 B2 03; el byte +4 queda en 1 después del envío.
+            // 0x64ae10..0x64b0d9: first the C1 04 B2 03; byte +4 stays at 1 after the send.
             send(Protocol::CastleSiege::WriteRegistrationRequest());
             opened = 1;
         }
@@ -167,7 +176,7 @@ void GamePanels::LendTheCastleRequests(Kernel::WorldState& world, std::function<
         auto& opened = world.Runtime().panels.delegated.castleSiege;
         if (opened != 0)
         {
-            // 0x64b200..0x64b3db: el estado se modifica después de intentar el envío.
+            // 0x64b200..0x64b3db: the state changes after the send is attempted.
             send(Protocol::Session::WriteWindowClose());
             opened = 0;
             world.Runtime().castleSiege.registration.tab = 0;
@@ -176,23 +185,24 @@ void GamePanels::LendTheCastleRequests(Kernel::WorldState& world, std::function<
     };
 }
 
-void GamePanels::LendTheCastleWindowSteps(const GameUiContext& context)
+void GamePanels::LendTheCastleWindowSteps(const Ui::GameUiContext& context)
 {
-    LendTheCastleWindowStepsTo(m_context, context);
+    CastleSiege::LendTheCastleWindowStepsTo(m_context, context);
 }
 
-void GamePanels::LendTheNpcWindows(Kernel::WorldState& world, Crt::CrtRandom& random, InventoryServices services,
-                                   NpcWindowSender send)
+void GamePanels::LendTheNpcWindows(Kernel::WorldState& world, Crt::CrtRandom& random, Items::InventoryServices services,
+                                   Npc::NpcWindowSender send)
 {
-    m_context.npcWindowOpened = [&world, &random, services, send](UI::PanelId id) {
-        return NpcWindowOpened(NpcWindowContext{.world = world, .random = random, .services = services, .send = send},
-                               id);
+    m_context.npcWindowOpened = [&world, &random, services, send](Ui::PanelId id)
+    {
+        return Npc::NpcWindowOpened(
+            Npc::NpcWindowContext{.world = world, .random = random, .services = services, .send = send}, id);
     };
     m_context.npcWindowClosing =
-        [&world, &random, services = std::move(services), send = std::move(send)](UI::PanelId id)
+        [&world, &random, services = std::move(services), send = std::move(send)](Ui::PanelId id)
     {
-        return NpcWindowClosing(NpcWindowContext{.world = world, .random = random, .services = services, .send = send},
-                                id);
+        return Npc::NpcWindowClosing(
+            Npc::NpcWindowContext{.world = world, .random = random, .services = services, .send = send}, id);
     };
 }
 
@@ -201,9 +211,10 @@ void GamePanels::LendThePersonalShops(Kernel::WorldState& world, Crt::CrtRandom&
 {
     if (!send)
         return;
-    m_context.personalShopOpened = [&world, &random, send](UI::PanelId id)
-    { return OpenThePersonalShop(world, random, id, send); };
-    m_context.personalShopClosed = [&world, &random, send]() { return CloseThePersonalShop(world, random, send); };
+    m_context.personalShopOpened = [&world, &random, send](Ui::PanelId id)
+    { return PersonalShop::OpenThePersonalShop(world, random, id, send); };
+    m_context.personalShopClosed = [&world, &random, send]()
+    { return PersonalShop::CloseThePersonalShop(world, random, send); };
 }
 
 void GamePanels::LendTheSession(Kernel::WorldState& world, Crt::CrtRandom& random,
@@ -212,28 +223,28 @@ void GamePanels::LendTheSession(Kernel::WorldState& world, Crt::CrtRandom& rando
     if (send)
     {
         m_context.tradeClosed = [&world, &random, send](bool aux)
-        { return CloseTheTradeGrids(world, random, aux, send); };
+        { return Social::CloseTheTradeGrids(world, random, aux, send); };
         LendThePetRequests(send);
         LendTheCastleRequests(world, send);
         LendTheSiegeControls(world, send);
-        // 0x657b50 y 0x657b73: los cierres de las dos ventanas del gremio (la vtable + 0x2c, sin mirar nada) y el
-        // diálogo de los paneles, por el mismo socket.
-        LendTheGuildTo(m_context, world, send);
+        // 0x657b50 and 0x657b73: the closes of the two guild windows (the vtable + 0x2c, without checking anything) and
+        // the panels' dialog, over the same socket.
+        Guild::LendTheGuildTo(m_context, world, send);
         LendThePersonalShops(world, random, std::move(send));
     }
     if (sendWindowClose)
         LendTheWindowClose(std::move(sendWindowClose));
 }
 
-void GamePanels::LendTheSession(Kernel::WorldState& world, Crt::CrtRandom& random, IGameUiRequests* requests)
+void GamePanels::LendTheSession(Kernel::WorldState& world, Crt::CrtRandom& random, Ui::IGameUiRequests* requests)
 {
     if (requests == nullptr)
         return;
     LendTheSession(
         world, random, [requests](Protocol::Outgoing outgoing) { requests->SendGamePacket(std::move(outgoing)); },
         [requests]() { requests->SendWindowClose(); });
-    LendTheGuildTo(m_context, world,
-                   [requests](Protocol::Outgoing packet) { requests->SendGuildPacket(std::move(packet)); });
+    Guild::LendTheGuildTo(m_context, world,
+                          [requests](Protocol::Outgoing packet) { requests->SendGuildPacket(std::move(packet)); });
 }
 
 void GamePanels::LendTheWindowClose(std::function<void()> send)
@@ -242,7 +253,7 @@ void GamePanels::LendTheWindowClose(std::function<void()> send)
     m_context.eventNpcClosed = std::move(send);
 }
 
-void GamePanels::LendTheWindowClose(IGameUiRequests* requests)
+void GamePanels::LendTheWindowClose(Ui::IGameUiRequests* requests)
 {
     if (requests == nullptr)
     {
@@ -254,7 +265,7 @@ void GamePanels::LendTheWindowClose(IGameUiRequests* requests)
     m_context.eventNpcClosed = m_context.questClosed;
 }
 
-void GamePanels::LendThePartyList(Kernel::WorldState& world, IGameUiRequests* requests)
+void GamePanels::LendThePartyList(Kernel::WorldState& world, Ui::IGameUiRequests* requests)
 {
     if (requests == nullptr)
         return;
@@ -266,25 +277,25 @@ void GamePanels::LendThePartyList(Kernel::WorldState& world, IGameUiRequests* re
     };
 }
 
-void GamePanels::LendTheGuild(Kernel::WorldState& world, const GuildSender& send)
+void GamePanels::LendTheGuild(Kernel::WorldState& world, const Guild::GuildSender& send)
 {
-    LendTheGuildTo(m_context, world, send);
+    Guild::LendTheGuildTo(m_context, world, send);
 }
 
-void GamePanels::LendThePanelDialogStep(Kernel::WorldState& world, const GuildSender& send, std::int32_t mouseX,
+void GamePanels::LendThePanelDialogStep(Kernel::WorldState& world, const Guild::GuildSender& send, std::int32_t mouseX,
                                         std::int32_t mouseY, std::uint32_t now)
 {
-    LendThePanelDialogStepTo(m_context, world, send, mouseX, mouseY, now);
+    Guild::LendThePanelDialogStepTo(m_context, world, send, mouseX, mouseY, now);
 }
 
-void GamePanels::LendTheSecondGuildStep(const SecondGuildStepContext& context)
+void GamePanels::LendTheSecondGuildStep(const Guild::SecondGuildStepContext& context)
 {
-    LendTheSecondGuildStepTo(m_context, context);
+    Guild::LendTheSecondGuildStepTo(m_context, context);
 }
 
-void GamePanels::LendTheGuildWindowStep(const GuildWindowStepContext& context)
+void GamePanels::LendTheGuildWindowStep(const Guild::GuildWindowStepContext& context)
 {
-    LendTheGuildWindowStepTo(m_context, context);
+    Guild::LendTheGuildWindowStepTo(m_context, context);
 }
 
 void GamePanels::LendThePetRequests(std::function<void(Protocol::Outgoing)> send)
@@ -303,4 +314,4 @@ void GamePanels::LendTheFriends(std::function<Core::Expected<void, std::string>(
 {
     m_context.friendsOpened = std::move(opened);
 }
-} // namespace Client::Scenes
+} // namespace Client::Ui

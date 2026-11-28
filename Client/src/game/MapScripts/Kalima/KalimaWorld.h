@@ -1,10 +1,11 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "GameApi.h"
+#include "Kernel/KalimaWater.h"
 #include "MapScripts/Kalima/KalimaWaves.h"
 
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -19,44 +20,37 @@ namespace Client::Render
 class ModelBatch;
 } // namespace Client::Render
 
-// 06 § Kalima: dueño portable de4377a0/723c48. El mapa no sustituye su existencia.
-namespace Client::World
+namespace Client::Terrain
 {
-struct KalimaFrameContext
+struct TerrainDecal;
+} // namespace Client::Terrain
+
+// 06 § Kalima: portable owner of 0x4377a0/0x723c48. The map does not stand in for its existence.
+namespace Client::MapScripts::Kalima
 {
-    std::int32_t logicSteps;
-    float worldTime;
-    std::uint8_t heroTileX;
-    std::uint8_t heroTileY;
-    Crt::CrtRandom& random;
-    // Cada callback devuelve el valor por copia, después de cerrar su acceso lógico.
-    // Update los invoca en los puntos nativos; no prelee ambos ejes.
-    std::function<Core::Expected<std::int32_t, std::string>()> readHeroX{};
-    std::function<Core::Expected<std::int32_t, std::string>()> readHeroY{};
-};
-class KalimaWorld final
+class GAME_API KalimaWorld final : public Kernel::KalimaWater
 {
 public:
     explicit KalimaWorld(std::int32_t map);
-    ~KalimaWorld();
+    ~KalimaWorld() override;
     KalimaWorld(const KalimaWorld&) = delete;
     KalimaWorld& operator=(const KalimaWorld&) = delete;
-    [[nodiscard]] std::unique_ptr<KalimaWorld> CloneForFrame() const;
-    // 41cca0: perturbación condicional, selector, ondas y campos periódicos, en ese orden.
-    [[nodiscard]] Core::Expected<void, std::string> Update(const KalimaFrameContext& context);
-    // 41cf00/41d2d0: misma cámara; publica agua Alpha23 y brillo Additive24.
+    KalimaWorld(KalimaWorld&&) = delete;
+    KalimaWorld& operator=(KalimaWorld&&) = delete;
+    [[nodiscard]] std::unique_ptr<Kernel::KalimaWater> CloneForFrame() const override;
+    [[nodiscard]] Core::Expected<void, std::string> Update(const Kernel::KalimaFrameContext& context) override;
     [[nodiscard]] Core::Expected<void, std::string> Draw(Render::ModelBatch& batch, std::uint8_t heroTileX,
-                                                         std::uint8_t heroTileY);
-    // 437860: coordenadas de tile, el radio en celdas de onda. Conserva el selector.
+                                                         std::uint8_t heroTileY) override;
     [[nodiscard]] Core::Expected<void, std::string> Disturb(std::int32_t tileX, std::int32_t tileY, std::int32_t radius,
-                                                            std::int32_t amplitude, Crt::CrtRandom& random);
-    // 4378e0/41dc80: clampa negativos; fuera del plano definido no inventa un alias.
-    [[nodiscard]] std::optional<float> Height(float x, float y) const;
+                                                            std::int32_t amplitude, Crt::CrtRandom& random) override;
+    [[nodiscard]] std::optional<float> Height(float x, float y) const override;
+    [[nodiscard]] Core::Expected<void, std::string> DrawSurfaceDecal(Render::ModelBatch& batch,
+                                                                     const Terrain::TerrainDecal& decal) const override;
+    [[nodiscard]] std::int32_t Map() const override;
     [[nodiscard]] const KalimaWaveState& Waves() const;
-    [[nodiscard]] std::int32_t Map() const;
 
 private:
     struct Storage;
     std::unique_ptr<Storage> m_storage;
 };
-} // namespace Client::World
+} // namespace Client::MapScripts::Kalima

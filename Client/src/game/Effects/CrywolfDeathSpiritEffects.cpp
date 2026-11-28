@@ -19,19 +19,19 @@
 #include <limits>
 #include <optional>
 #include <string>
-namespace Client::Scenes
+namespace Client::Effects
 {
 namespace
 {
 using Math::F32;
-bool HasRoom(const World::ModelEffects& effects)
+bool HasRoom(const Effects::ModelEffects& effects)
 {
     return std::any_of(effects.Effects().begin(), effects.Effects().end(), [](const auto& e) { return !e.alive; });
 }
 } // namespace
 Core::Expected<std::optional<std::size_t>, std::string>
-CreateCrywolfDeathSpirit(const Kernel::ModelEffectArguments& args, World::ModelEffects& effects,
-                         World::Particles* particles, Crt::CrtRandom& random, float clock)
+CreateCrywolfDeathSpirit(const Kernel::ModelEffectArguments& args, Effects::ModelEffects& effects,
+                         Particles::Particles* particles, Crt::CrtRandom& random, float clock)
 {
     const auto slot = effects.Begin(args);
     if (!slot)
@@ -61,7 +61,7 @@ CreateCrywolfDeathSpirit(const Kernel::ModelEffectArguments& args, World::ModelE
         e.objectState.hiddenMesh = 1;
         e.transform.scale = .2f;
         e.objectState.blendMesh = -1;
-        // 51c9ce resta entera con wrap antes de FILD.
+        // 0x51c9ce: integer subtraction with wrap before the FILD.
         const auto remaining = static_cast<std::int32_t>(20u - static_cast<std::uint32_t>(e.life));
         e.alpha = F32(static_cast<double>(remaining) * static_cast<double>(.2f));
         e.light = {.3f, .4f, 1};
@@ -75,8 +75,8 @@ CreateCrywolfDeathSpirit(const Kernel::ModelEffectArguments& args, World::ModelE
     }
     return slot;
 }
-Core::Expected<void, std::string> StepCrywolfDeathSpirit(World::ModelEffect& e, Crt::CrtRandom& random,
-                                                         const World::ModelEffectStepServices& services,
+Core::Expected<void, std::string> StepCrywolfDeathSpirit(Effects::ModelEffect& e, Crt::CrtRandom& random,
+                                                         const Effects::ModelEffectStepServices& services,
                                                          std::optional<glm::vec3> point)
 {
     if (e.subtype == 1)
@@ -99,7 +99,7 @@ Core::Expected<void, std::string> StepCrywolfDeathSpirit(World::ModelEffect& e, 
         if ((random.Next() & 1) == 0)
             e.transform.angles.x = F32(static_cast<double>(e.transform.angles.x) +
                                        (e.transform.angles.x < -90 || std::isnan(e.transform.angles.x) ? 20 : -20));
-        // El resultado de distancia sólo llega a un cálculo local muerto de altura; no se usa para mover.
+        // The distance result only reaches a dead local height computation; it is not used to move.
         static_cast<void>(Math::MoveToward(e.transform.position, e.transform.angles, target, e.speed));
         const double accelerated = static_cast<double>(e.speed) + static_cast<double>(.4f);
         e.speed = F32(accelerated);
@@ -123,16 +123,16 @@ Core::Expected<void, std::string> StepCrywolfDeathSpirit(World::ModelEffect& e, 
             e.transform.position[axis] = F32(static_cast<double>((*point)[axis]) + e.transform.position[axis]);
         if (services.effects == nullptr)
             return Core::Unexpected(std::string("0x52720c: falta el pool de la estela104/0"));
-        static_cast<void>(World::CreateSpiritTrail({.type = 0x104,
-                                                    .position = e.transform.position,
-                                                    .angles = e.transform.angles,
-                                                    .light = e.light,
-                                                    .owner = &e},
-                                                   *services.effects));
+        static_cast<void>(Effects::CreateSpiritTrail({.type = 0x104,
+                                                      .position = e.transform.position,
+                                                      .angles = e.transform.angles,
+                                                      .light = e.light,
+                                                      .owner = &e},
+                                                     *services.effects));
     }
     e.turnDirection = F32(static_cast<double>(e.turnDirection) + static_cast<double>(.1f));
     if (services.sound)
         services.sound(Audio::SoundId{0x1ca});
     return {};
 }
-} // namespace Client::Scenes
+} // namespace Client::Effects

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Session/CharacterEvent.h"
+#include "FrontEnd/CharacterEvent.h"
 #include "Session/ISessionEventSink.h"
 #include "Session/ServerSession.h"
 #include "Session/SessionState.h"
@@ -16,20 +16,20 @@
 #include <variant>
 #include <vector>
 
-// Copia explícita de los argumentos prestados; el collector, no la sesión, conserva las recepciones.
+// Explicit copy of the borrowed arguments; the collector, not the session, keeps the receives.
 namespace Client::Tests
 {
 class RecordingSessionEventSink final : public App::ISessionEventSink
 {
 public:
-    Core::Expected<void, std::string> ApplyCharacter(const App::CharacterEvent& event,
+    Core::Expected<void, std::string> ApplyCharacter(const FrontEnd::CharacterEvent& event,
                                                      const App::ServerSession& session) override
     {
         characters.push_back(event);
         characterStates.push_back(session.State());
-        trace.push_back(std::holds_alternative<App::CharacterListReceived>(event) ? "list"
-                        : std::holds_alternative<App::CharacterCreated>(event)    ? "create"
-                                                                                  : "delete");
+        trace.push_back(std::holds_alternative<FrontEnd::CharacterListReceived>(event) ? "list"
+                        : std::holds_alternative<FrontEnd::CharacterCreated>(event)    ? "create"
+                                                                                       : "delete");
         return onCharacter ? onCharacter(event, session) : Core::Expected<void, std::string>{};
     }
 
@@ -43,7 +43,7 @@ public:
         return onWorld ? onWorld(event, session) : Core::Expected<void, std::string>{};
     }
 
-    // La copia del dispatcher a la cola de 0x77f27b4: se guarda aparte, sin entrar en `world` ni en `trace`.
+    // The dispatcher's copy to the queue at 0x77f27b4: kept apart, without going into `world` or `trace`.
     Core::Expected<void, std::string> CopyToPacketRing(std::span<const std::byte> packet) override
     {
         packetCopies.emplace_back(packet.begin(), packet.end());
@@ -56,7 +56,7 @@ public:
             onLogoutResponse();
     }
 
-    const Scenes::WorldEntryResources* RoutedWorld() const override
+    const Kernel::WorldEntryResources* RoutedWorld() const override
     {
         return routedWorld;
     }
@@ -69,7 +69,7 @@ public:
             onRoutedReception(session);
     }
 
-    std::vector<App::CharacterEvent> TakeCharacterEvents()
+    std::vector<FrontEnd::CharacterEvent> TakeCharacterEvents()
     {
         return std::exchange(characters, {});
     }
@@ -78,17 +78,18 @@ public:
         return std::exchange(world, {});
     }
 
-    std::vector<App::CharacterEvent> characters;
+    std::vector<FrontEnd::CharacterEvent> characters;
     std::vector<App::WorldEvent> world;
     std::vector<std::vector<std::byte>> packetCopies;
-    std::vector<App::SessionState> characterStates;
-    std::vector<App::SessionState> worldStates;
+    std::vector<Session::SessionState> characterStates;
+    std::vector<Session::SessionState> worldStates;
     std::vector<std::string> trace;
-    std::function<Core::Expected<void, std::string>(const App::CharacterEvent&, const App::ServerSession&)> onCharacter;
+    std::function<Core::Expected<void, std::string>(const FrontEnd::CharacterEvent&, const App::ServerSession&)>
+        onCharacter;
     std::function<Core::Expected<void, std::string>(const App::WorldEvent&, App::ServerSession&)> onWorld;
     std::function<void()> onLogoutResponse;
     // Without it, the routed rows' packets are read and dropped (Session/Route.h).
-    const Scenes::WorldEntryResources* routedWorld = nullptr;
+    const Kernel::WorldEntryResources* routedWorld = nullptr;
     std::vector<std::size_t> routedAfter;
     std::function<void(App::ServerSession&)> onRoutedReception;
 };

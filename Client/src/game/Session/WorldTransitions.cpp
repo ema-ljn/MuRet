@@ -11,13 +11,13 @@
 #include "Actors/ActorConstruction.h"
 #include "Kernel/ActorState.h"
 #include "Combat/CombatActionSpeeds.h"
-#include "Hud/GameUi.h"
+#include "Ui/OldWindowRuntime.h"
 #include "Pets/HelperTable.h"
 #include "Session/IWorldTransitionPublisher.h"
 #include "Hud/MapBanner.h"
 #include "Session/MapLoad.h"
 #include "Items/InventoryMoves.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Session/WorldTransitionSupport.h"
@@ -27,6 +27,8 @@
 #include "Terrain/TerrainCulling.h"
 #include "Terrain/TerrainDefines.h"
 #include "Sound/SoundIds.h"
+#include "Movement/GameMovementState.h"
+#include "Ui/GameUiState.h"
 
 #include <chrono>
 #include <cstddef>
@@ -43,7 +45,7 @@ constexpr float CellCenter = 50.0f;
 constexpr float DirectionDegrees = 45.0f;
 using Maps::IsChaosCastle;
 void WriteHeroCells(Kernel::ActorState& hero, const Protocol::Movement::Teleport& reply,
-                    const WorldEntryResources& resources)
+                    const Kernel::WorldEntryResources& resources)
 {
     {
         const Models::LogicalAccess x(hero.cellXAccesses, resources.cloth.random, Models::SmallLogicalCloseRandoms);
@@ -63,7 +65,7 @@ void WriteHeroCells(Kernel::ActorState& hero, const Protocol::Movement::Teleport
     }
 }
 Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint16_t playerKey,
-                                                    const WorldEntryResources& resources,
+                                                    const Kernel::WorldEntryResources& resources,
                                                     IWorldTransitionPublisher& publisher)
 {
     const auto oldMap = resources.world.Runtime().map;
@@ -81,13 +83,13 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
         // escondidas sin anotarlas (0x4906a0 con 1 y 0, Q-C572) y la de amigos suelta (0x4914e0).
         Kernel::WorldRuntime& runtime = resources.world.Runtime();
         runtime.RequestSound(Sound::ChaosSound, std::nullopt, true);
-        if (auto hidden = UI::HideTheOldWindows(runtime.oldWindows, 1, 0, OldWindowGlobalsOf(runtime));
+        if (auto hidden = Ui::HideTheOldWindows(runtime.oldWindows, 1, 0, Ui::OldWindowGlobalsOf(runtime));
             !hidden.HasValue())
             return hidden;
-        if (auto dropped = UI::DropTheFriendsWindow(runtime.oldWindows, runtime.ui.pressedButton); !dropped.HasValue())
+        if (auto dropped = Ui::DropTheFriendsWindow(runtime.oldWindows, runtime.ui.pressedButton); !dropped.HasValue())
             return dropped;
         // 4c7b34..4c7b53: mismas escrituras de ResetTheCommands, sin volver a crear el objeto.
-        UI::ResetTheCommands(runtime.panels.delegated);
+        Ui::ResetTheCommands(runtime.panels.delegated);
         if (auto dressed = DressTransitionHero(PublishedHero(resources), resources); !dressed.HasValue())
             return dressed;
         // 4c7b68: apagar los ayudantes del héroe después de publicar su equipo.
@@ -106,7 +108,7 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
     // 0x4c7c17..0x4c7c4e: el renglón de bienvenida al mapa nuevo.
     return AddTheWelcomeLine(resources);
 }
-Core::Expected<void, std::string> FinishTeleport(const WorldEntryResources& resources,
+Core::Expected<void, std::string> FinishTeleport(const Kernel::WorldEntryResources& resources,
                                                  IWorldTransitionPublisher& publisher)
 {
     auto& runtime = resources.world.Runtime();
@@ -119,8 +121,8 @@ Core::Expected<void, std::string> FinishTeleport(const WorldEntryResources& reso
         const Models::LogicalAccess wait(runtime.warpDepth, resources.cloth.random, Models::SmallLogicalCloseRandoms);
         runtime.warpCounter = Kernel::WaitDrawThreshold;
     }
-    runtime.movement.mouseUpdateTime = 0;
-    runtime.movement.mouseUpdateTimeMax = 6;
+    runtime.mouse.updateTime = 0;
+    runtime.mouse.updateTimeMax = 6;
     if (auto closed = CloseTransitionWindows(resources); !closed.HasValue())
         return closed;
     auto& hero = PublishedHero(resources);
@@ -135,7 +137,7 @@ Core::Expected<void, std::string> FinishTeleport(const WorldEntryResources& reso
     runtime.byte6c8e4d = 0xff;
     return StopTransitionHero(hero, resources);
 }
-void ApplyRegenStats(const Protocol::Movement::Regen& reply, const WorldEntryResources& resources)
+void ApplyRegenStats(const Protocol::Movement::Regen& reply, const Kernel::WorldEntryResources& resources)
 {
     const Models::LogicalAccess own(resources.world.Runtime().ownRecordDepth, resources.cloth.random,
                                     Models::OwnRecordCloseRandoms);
@@ -147,7 +149,7 @@ void ApplyRegenStats(const Protocol::Movement::Regen& reply, const WorldEntryRes
     record.zen = reply.zen;
 }
 Core::Expected<void, std::string> RebuildRegenHero(const Protocol::Movement::Regen& reply, std::uint16_t playerKey,
-                                                   const WorldEntryResources& resources)
+                                                   const Kernel::WorldEntryResources& resources)
 {
     auto& world = resources.world;
     const auto pk = PublishedHero(resources).pk;
@@ -159,7 +161,7 @@ Core::Expected<void, std::string> RebuildRegenHero(const Protocol::Movement::Reg
     const auto guildStatus = hero.guildStatus;
     const auto byte369 = hero.byte369;
     const auto byte370 = hero.byte370;
-    const Actors::ActorConstructionContext construction{TerrainOf(resources), world.Runtime().map,
+    const Actors::ActorConstructionContext construction{Kernel::TerrainOf(resources), world.Runtime().map,
                                                         Terrain::CullingScene::Game, resources.camera.fixedHeight};
     const auto built =
         Actors::ConstructActor(hero, Tables::PlayerSkeletonModel,
@@ -189,7 +191,7 @@ Core::Expected<void, std::string> RebuildRegenHero(const Protocol::Movement::Reg
     return {};
 }
 Core::Expected<void, std::string> ChangeRegenMap(const Protocol::Movement::Regen& reply, std::uint16_t playerKey,
-                                                 Kernel::ActorState& hero, const WorldEntryResources& resources)
+                                                 Kernel::ActorState& hero, const Kernel::WorldEntryResources& resources)
 {
     const auto oldMap = resources.world.Runtime().map;
     if (oldMap == reply.map)
@@ -212,12 +214,13 @@ Core::Expected<void, std::string> ChangeRegenMap(const Protocol::Movement::Regen
 }
 } // namespace
 Core::Expected<void, std::string> ApplyTeleport(const Protocol::Movement::Teleport& reply, std::uint16_t playerKey,
-                                                const WorldEntryResources& resources,
+                                                const Kernel::WorldEntryResources& resources,
                                                 IWorldTransitionPublisher& publisher)
 {
     // 0x4c7523: 0x5be150 va antes de leer/mover al héroe, también con el gate0 de Teleport.
-    const InventoryServices inventory = InventoryServicesOf(resources);
-    if (auto returned = ReturnTheCursorItem({resources.world, resources.cloth.random, inventory}); !returned.HasValue())
+    const Items::InventoryServices inventory = Items::InventoryServicesOf(resources);
+    if (auto returned = Items::ReturnTheCursorItem({resources.world, resources.cloth.random, inventory});
+        !returned.HasValue())
         return returned;
     auto& hero = PublishedHero(resources);
     WriteHeroCells(hero, reply, resources);
@@ -238,14 +241,14 @@ Core::Expected<void, std::string> ApplyTeleport(const Protocol::Movement::Telepo
         return finished;
     // 0x4c830c..0x4c831c: con el gate (pkt[3]) en algo, 0x65dc30, el cartel con el nombre del mapa.
     auto& runtime = resources.world.Runtime();
-    ShowTheMapBanner(runtime.hud.mapBanner, runtime.map);
+    Hud::ShowTheMapBanner(runtime.hud.mapBanner, runtime.map);
     return {};
 }
 Core::Expected<void, std::string> ApplyRegen(const Protocol::Movement::Regen& reply, std::uint16_t playerKey,
-                                             const WorldEntryResources& resources)
+                                             const Kernel::WorldEntryResources& resources)
 {
     auto& world = resources.world;
-    world.Runtime().movement.pendingClick = false;
+    world.Runtime().mouse.pendingClick = false;
     world.Runtime().movement.gateRequestBlocked = 0;
     PublishedHero(resources).alive = false;
     ApplyRegenStats(reply, resources);
@@ -263,7 +266,7 @@ Core::Expected<void, std::string> ApplyRegen(const Protocol::Movement::Regen& re
                            ? 1
                            : 0;
     // 0x4c5048..0x4c504e: 0x65dc30, el cartel con el nombre del mapa, antes de cerrar las ventanas (0x657a90).
-    ShowTheMapBanner(world.Runtime().hud.mapBanner, world.Runtime().map);
+    Hud::ShowTheMapBanner(world.Runtime().hud.mapBanner, world.Runtime().map);
     if (auto closed = CloseTransitionWindows(resources); !closed.HasValue())
         return closed;
     return {};

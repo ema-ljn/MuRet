@@ -8,7 +8,7 @@
 #include "Math/OriginalRotation.h"
 #include "Models/Skeleton.h"
 #include "Particles/Sprites.h"
-#include "WorldObjects/WorldObjects.h"
+#include "Kernel/WorldObject.h"
 
 #include "support/DragonVectors.h"
 #include "support/WorldObjectVectors.h"
@@ -28,21 +28,19 @@
 #include <string>
 #include <utility>
 
-// Client::World::ModelEffects con el dragón del login (06 § El dragón de fondo), contra lo que hizo el
-// código real del main.exe: 0x518cf0 con el 0xb4 y 1.500 pasos de 0x5208a0 (tests/vectors/world55,
-// make_dragon_vectors.py), bit a bit.
+// Client::Effects::ModelEffects with the login dragon (06 § El dragón de fondo), against what the real main.exe code
+// did: 0x518cf0 with the 0xb4 and 1500 steps of 0x5208a0 (tests/vectors/world55, make_dragon_vectors.py), bit for bit.
 namespace
 {
+using Client::Effects::DragonEffect;
+using Client::Effects::ModelEffect;
+using Client::Effects::ModelEffects;
 using Client::Tests::DragonVectors;
 using Client::Tests::DragonVectorState;
-using Client::World::DragonEffect;
-using Client::World::ModelEffect;
-using Client::World::ModelEffects;
 
 using Client::Math::Bits;
 
-// El esqueleto del dragón para el paso: la acción de Dragon.bmd, 41 keys que repiten (el +0 en 0, como
-// la del generador).
+// The dragon's skeleton for the step: Dragon.bmd's action, 41 repeating keys (the +0 at 0, like the generator's).
 Client::Models::Skeleton DragonSkeleton()
 {
     Client::Models::Skeleton skeleton;
@@ -92,12 +90,12 @@ protected:
         ASSERT_FALSE(error.has_value()) << *error;
     }
 
-    // 0x606660 con el dueño del dragón (el 0xb4 de la carga del mapa, en (5.600; 23.000; 0)): 0x518cf0
-    // con su posición, ángulos 0, luz blanca y escala 1,6.
+    // 0x606660 with the dragon's owner (the 0xb4 of the map load, at (5600; 23000; 0)): 0x518cf0 with its position,
+    // zero angles, white light and scale 1.6.
     std::optional<std::size_t> CreateTheDragon(ModelEffects& effects) const
     {
         return effects.Create(DragonEffect, {5600.0f, 23000.0f, 0.0f}, glm::vec3(0.0f), glm::vec3(1.0f),
-                              Client::World::DragonScale);
+                              Client::Effects::DragonScale);
     }
 
     DragonVectors m_vectors;
@@ -122,7 +120,7 @@ TEST_F(DragonTest, FifteenHundredStepsMatchTheBinary)
     for (std::size_t step = 0; step < m_vectors.steps.size(); ++step)
     {
         ModelEffect& dragon = effects.Effects()[*index];
-        Client::World::StepModelEffect(dragon, &skeleton);
+        Client::Effects::StepModelEffect(dragon, &skeleton);
         ExpectSameState(dragon, m_vectors.steps[step], "en el paso " + std::to_string(step + 1));
         if (HasFailure())
         {
@@ -131,11 +129,11 @@ TEST_F(DragonTest, FifteenHundredStepsMatchTheBinary)
     }
 }
 
-// 0x518cf0 toma el primer lugar sin el byte vivo, de los 200; 0x6070a0 los apaga todos (Q-C138).
+// 0x518cf0 takes the first slot without the alive byte, of the 200; 0x6070a0 kills them all (Q-C138).
 TEST(ModelEffectsTest, TheTableHasTwoHundredPlaces)
 {
     ModelEffects effects;
-    for (std::size_t k = 0; k < Client::World::ModelEffectCount; ++k)
+    for (std::size_t k = 0; k < Client::Effects::ModelEffectCount; ++k)
     {
         const auto index = effects.Create(DragonEffect, glm::vec3(0.0f), glm::vec3(0.0f), glm::vec3(1.0f), 1.0f);
         ASSERT_TRUE(index.has_value());
@@ -150,27 +148,27 @@ TEST(ModelEffectsTest, TheTableHasTwoHundredPlaces)
     EXPECT_EQ(effects.Create(DragonEffect, glm::vec3(0.0f), glm::vec3(0.0f), glm::vec3(1.0f), 1.0f), 0u);
 }
 
-// De los tipos de 0x518cf0, MuRet solo arma el 0xb4: los demás no se crean.
+// Of 0x518cf0's types, MuRet only builds the 0xb4: the others are not created.
 TEST(ModelEffectsTest, OnlyTheDragonIsCreated)
 {
     ModelEffects effects;
     EXPECT_FALSE(effects.Create(0xb5, glm::vec3(0.0f), glm::vec3(0.0f), glm::vec3(1.0f), 1.0f).has_value());
 }
 
-// Q-C278: 0x518cf0 no escribe +0x16c. El efecto nuevo hereda la visibilidad del lugar, aun después de
-// 0x6070a0 (Clear), y no la de otro lugar de la tabla.
+// Q-C278: 0x518cf0 does not write +0x16c. The new effect inherits the slot's visibility, even after 0x6070a0 (Clear),
+// and not another slot's.
 TEST(ModelEffectsTest, ReusingASlotRetainsItsLastDrawVisibility)
 {
     ModelEffects effects;
     const auto first = effects.Create(DragonEffect, {}, {}, {}, 1.0f);
     ASSERT_EQ(first, 0u);
     effects.Effects()[0].seen = true;
-    const auto second = effects.Create(Client::World::ArrivalEffect, {}, {}, {}, 1.0f);
+    const auto second = effects.Create(Client::Effects::ArrivalEffect, {}, {}, {}, 1.0f);
     ASSERT_EQ(second, 1u);
     EXPECT_FALSE(effects.Effects()[1].seen);
     effects.Clear();
     EXPECT_TRUE(effects.Effects()[0].seen);
-    ASSERT_EQ(effects.Create(Client::World::ArrivalEffect, {}, {}, {}, 1.0f), 0u);
+    ASSERT_EQ(effects.Create(Client::Effects::ArrivalEffect, {}, {}, {}, 1.0f), 0u);
     EXPECT_TRUE(effects.Effects()[0].seen);
     EXPECT_FALSE(effects.Effects()[1].seen);
     effects.Effects()[0].alive = false;
@@ -184,14 +182,14 @@ TEST(ModelEffectsTest, AnUnseenSlotDoesNotBecomeSeenWhenReused)
     ASSERT_EQ(effects.Create(DragonEffect, {}, {}, {}, 1.0f), 0u);
     EXPECT_FALSE(effects.Effects()[0].seen);
     effects.Effects()[0].alive = false;
-    ASSERT_EQ(effects.Create(Client::World::ArrivalEffect, {}, {}, {}, 1.0f), 0u);
+    ASSERT_EQ(effects.Create(Client::Effects::ArrivalEffect, {}, {}, {}, 1.0f), 0u);
     EXPECT_FALSE(effects.Effects()[0].seen);
 }
 
-// 0x518d28..0x518e36 sólo pisa el prefijo: los otros campos físicos pertenecen al lugar reciclado.
+// 0x518d28..0x518e36 only overwrites the prefix: the other physical fields belong to the recycled slot.
 TEST(ModelEffectsTest, ReusingTheGenericEffectsRetainsFieldsOutsideTheNativePrefix)
 {
-    for (const auto type : {DragonEffect, Client::World::ArrivalEffect, Client::World::TeleportEffect})
+    for (const auto type : {DragonEffect, Client::Effects::ArrivalEffect, Client::Effects::TeleportEffect})
     {
         SCOPED_TRACE(type);
         ModelEffects effects;
@@ -239,10 +237,10 @@ TEST(ModelEffectsTest, ReusingTheGenericEffectsRetainsFieldsOutsideTheNativePref
     }
 }
 
-// 0x518db5/0x518dcb/0x518dbe: el teletransporte también pisa los bytes de argumentos y +0x100.
+// 0x518db5/0x518dcb/0x518dbe: the teleport also overwrites the argument bytes and +0x100.
 TEST(ModelEffectsTest, ReusingTheGenericEffectsReinitializesEveryNativePrefixField)
 {
-    for (const auto type : {DragonEffect, Client::World::ArrivalEffect, Client::World::TeleportEffect})
+    for (const auto type : {DragonEffect, Client::Effects::ArrivalEffect, Client::Effects::TeleportEffect})
     {
         SCOPED_TRACE(type);
         ModelEffects effects;
@@ -293,17 +291,17 @@ TEST(ModelEffectsTest, AnUnimplementedSubtypeLeavesTheFreeSlotUntouched)
     ModelEffect& slot = effects.Effects()[0];
     slot.life = 42;
     slot.disturbanceState = 17;
-    const Client::Kernel::ModelEffectArguments arguments{.type = Client::World::ArrivalEffect, .subtype = 6};
+    const Client::Kernel::ModelEffectArguments arguments{.type = Client::Effects::ArrivalEffect, .subtype = 6};
     EXPECT_FALSE(effects.Create(arguments));
     EXPECT_FALSE(slot.alive);
     EXPECT_EQ(slot.life, 42);
     EXPECT_EQ(slot.disturbanceState, 17);
 }
 
-// El overload conserva los argumentos reales del caller, en vez de sintetizar un dueño o una clave.
+// The overload keeps the caller's real arguments, instead of synthesizing an owner or a key.
 TEST(ModelEffectsTest, GenericCreationForwardsTheNativePrefixArguments)
 {
-    for (const auto type : {DragonEffect, Client::World::ArrivalEffect, Client::World::TeleportEffect})
+    for (const auto type : {DragonEffect, Client::Effects::ArrivalEffect, Client::Effects::TeleportEffect})
     {
         SCOPED_TRACE(type);
         ModelEffects effects;
@@ -327,7 +325,7 @@ TEST(ModelEffectsTest, GenericCreationForwardsTheNativePrefixArguments)
         EXPECT_EQ(effect.byte1bd, 24);
         EXPECT_EQ(effect.state, type == DragonEffect ? 0 : 2);
         EXPECT_EQ(effect.transform.scale, 0.5f);
-        EXPECT_EQ(effect.life, type == DragonEffect ? 1000 : type == Client::World::ArrivalEffect ? 20 : 10);
+        EXPECT_EQ(effect.life, type == DragonEffect ? 1000 : type == Client::Effects::ArrivalEffect ? 20 : 10);
         if (type != DragonEffect)
         {
             EXPECT_EQ(effect.transform.position, arguments.position);
@@ -337,7 +335,7 @@ TEST(ModelEffectsTest, GenericCreationForwardsTheNativePrefixArguments)
     }
 }
 
-// La vida baja uno por paso y se vuelve a llenar en 10 (0x520b3b): el dragón no muere nunca.
+// Life drops one per step and refills at 10 (0x520b3b): the dragon never dies.
 TEST_F(DragonTest, TheDragonNeverDies)
 {
     ModelEffects effects;
@@ -346,15 +344,15 @@ TEST_F(DragonTest, TheDragonNeverDies)
     const auto skeleton = DragonSkeleton();
     for (int step = 0; step < 5000; ++step)
     {
-        Client::World::StepModelEffect(effects.Effects()[*index], &skeleton);
+        Client::Effects::StepModelEffect(effects.Effects()[*index], &skeleton);
         ASSERT_TRUE(effects.Effects()[*index].alive) << step;
         ASSERT_GT(effects.Effects()[*index].life, 0) << step;
     }
 }
 
-// 0x518cf0 con otras entradas que las del login (emuladas en la revisión de la CL7.6 A): la z es la del
-// dueño más 3.400 (0x518fc9), el alabeo va en 0 (0x518fb3), la luz en blanco (la salida 0x51a97b) y una
-// escala de 0 o menos pasa a 0,9 (0x518d3c).
+// 0x518cf0 with inputs other than the login's (emulated in the review of CL7.6 A): z is the owner's plus 3400
+// (0x518fc9), the roll goes at 0 (0x518fb3), the light white (exit 0x51a97b) and a scale of 0 or less becomes 0.9
+// (0x518d3c).
 TEST(ModelEffectsTest, CreateIsTheBinaryWithOtherInputs)
 {
     ModelEffects effects;
@@ -369,38 +367,38 @@ TEST(ModelEffectsTest, CreateIsTheBinaryWithOtherInputs)
     EXPECT_EQ(dragon.start, dragon.transform.position);
 }
 
-// Las comparaciones de 0x5208a0 sin orden, como la x87: con +0xdc en NaN, `test ah, 0x40` (C3 prendido)
-// no da la vuelta, y el dragón gira con +0xe4 en 1 hacia la meta del alabeo de su estado.
+// 0x5208a0's unordered comparisons, like the x87: with +0xdc at NaN, `test ah, 0x40` (C3 set) does not turn around,
+// and the dragon turns with +0xe4 at 1 toward its state's roll goal.
 TEST(ModelEffectsTest, ANotANumberTurnIsNotATurn)
 {
     ModelEffects effects;
     const auto index = effects.Create(DragonEffect, {5600.0f, 23000.0f, 0.0f}, glm::vec3(0.0f), glm::vec3(1.0f),
-                                      Client::World::DragonScale);
+                                      Client::Effects::DragonScale);
     ASSERT_TRUE(index.has_value());
     ModelEffect& dragon = effects.Effects()[*index];
     dragon.transform.position.y += 2000.0f;
     dragon.turnPending = std::numeric_limits<float>::quiet_NaN();
-    Client::World::StepModelEffect(dragon, nullptr);
+    Client::Effects::StepModelEffect(dragon, nullptr);
     EXPECT_EQ(dragon.transform.angles.z, 1.5f);
     EXPECT_EQ(dragon.turnDirection, 1.0f);
     EXPECT_EQ(dragon.reference, 30.0f);
 }
 
-// Y con el frame en NaN, `test ah, 1` (C0 prendido) no lo vuelve a 0.
+// And with the frame at NaN, `test ah, 1` (C0 set) does not reset it to 0.
 TEST(ModelEffectsTest, ANotANumberFrameIsNotReset)
 {
     ModelEffects effects;
     const auto index = effects.Create(DragonEffect, {5600.0f, 23000.0f, 0.0f}, glm::vec3(0.0f), glm::vec3(1.0f),
-                                      Client::World::DragonScale);
+                                      Client::Effects::DragonScale);
     ASSERT_TRUE(index.has_value());
     ModelEffect& dragon = effects.Effects()[*index];
     dragon.animation.frame = std::numeric_limits<float>::quiet_NaN();
-    Client::World::StepModelEffect(dragon, nullptr);
+    Client::Effects::StepModelEffect(dragon, nullptr);
     EXPECT_TRUE(std::isnan(dragon.animation.frame));
 }
-// 0x518cf0(0xae, …, subtipo, dueño, −1, 0, 0, 0, 0) → 0x51913a: oculta en la escena 4, vida 250, animación
-// a 0,3, sin luz por vértice, el estado con rand() & 1, la velocidad (0, escala del dueño · −5, 0) y la
-// escala 0,9 con el /3 (0,25 con los demás). Con el pool lleno no saca rand().
+// 0x518cf0(0xae, …, subtype, owner, −1, 0, 0, 0, 0) → 0x51913a: hidden in scene 4, life 250, animation at 0.3, no
+// per-vertex light, the state from rand() & 1, the speed (0, owner's scale · −5, 0) and scale 0.9 with the /3 (0.25
+// with the others). With the pool full it draws no rand().
 TEST(ModelEffectsTest, TheButterflyIsCreatedHiddenInTheSelectionWithOneDraw)
 {
     for (const bool selection : {true, false})
@@ -415,12 +413,12 @@ TEST(ModelEffectsTest, TheButterflyIsCreatedHiddenInTheSelectionWithOneDraw)
             ASSERT_EQ(slot, std::optional<std::size_t>(0));
             const ModelEffect& effect = effects.Effects()[0];
             EXPECT_TRUE(effect.alive);
-            EXPECT_EQ(effect.type, Client::World::ButterflyEffect);
+            EXPECT_EQ(effect.type, Client::Effects::ButterflyEffect);
             EXPECT_EQ(effect.subtype, subtype);
             EXPECT_EQ(effect.transform.position, glm::vec3(10.0f, 20.0f, 30.0f));
             EXPECT_EQ(effect.transform.angles, glm::vec3(0.0f, 0.0f, 45.0f));
             EXPECT_EQ(effect.objectState.hiddenMesh,
-                      selection ? Client::World::HiddenObject : ModelEffect{}.objectState.hiddenMesh);
+                      selection ? Client::Kernel::HiddenObject : ModelEffect{}.objectState.hiddenMesh);
             EXPECT_EQ(effect.life, 250);
             EXPECT_EQ(effect.speed, std::bit_cast<float>(0x3e99999au));
             EXPECT_FALSE(effect.vertexLight);
@@ -439,9 +437,9 @@ TEST(ModelEffectsTest, TheButterflyIsCreatedHiddenInTheSelectionWithOneDraw)
     EXPECT_EQ(random.State(), 9u);
 }
 
-// 0x518cf0(0xda, …, −1, …) → 0x51b80a: el prefijo común sin dueño y seis rand(): vida (& 15) + 24, escala
-// ((& 7) + 6) · 0,1f, caída −(& 3) (−0 con 0), y el corrimiento ((& 63) − 32; −((& 31) + 50); (& 127) +
-// 200), girado (con los ángulos en 0 queda igual) y sumado a la posición en float.
+// 0x518cf0(0xda, …, −1, …) → 0x51b80a: the common ownerless prefix and six rand(): life (& 15) + 24, scale ((& 7) + 6)
+// · 0.1f, fall −(& 3) (−0 with 0), and the shift ((& 63) − 32; −((& 31) + 50); (& 127) + 200), rotated (with zero
+// angles it stays the same) and added to the position in float.
 TEST(ModelEffectsTest, TheFallingStoneDrawsSixTimesAndStartsAboveItsDrip)
 {
     for (const std::uint32_t seed : {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u})
@@ -462,7 +460,7 @@ TEST(ModelEffectsTest, TheFallingStoneDrawsSixTimesAndStartsAboveItsDrip)
         const auto y = -static_cast<float>((draws.Next() & 31) + 50);
         const auto z = static_cast<float>((draws.Next() & 127) + 200);
         EXPECT_TRUE(effect.alive);
-        EXPECT_EQ(effect.type, Client::World::FallingStoneEffect);
+        EXPECT_EQ(effect.type, Client::Effects::FallingStoneEffect);
         EXPECT_EQ(effect.subtype, 0);
         EXPECT_EQ(effect.life, life);
         EXPECT_EQ(effect.transform.scale, scale);
@@ -483,8 +481,8 @@ TEST(ModelEffectsTest, TheFallingStoneDrawsSixTimesAndStartsAboveItsDrip)
     EXPECT_EQ(random.State(), 9u);
 }
 
-// 0x518cf0(0x5de, …) → 0x51e7d8 con el subtipo 0: vida 40 y el registro propio abierto y cerrado; con la
-// cuenta en 0, el cierre gasta los 3.848 rand() del registro.
+// 0x518cf0(0x5de, …) → 0x51e7d8 with subtype 0: life 40 and the own record opened and closed; with the count at 0, the
+// close spends the record's 3848 rand().
 TEST(ModelEffectsTest, TheFlameJetLivesFortyAndClosesTheOwnRecord)
 {
     for (const std::uint8_t start : {std::uint8_t{0}, std::uint8_t{2}})
@@ -497,7 +495,7 @@ TEST(ModelEffectsTest, TheFlameJetLivesFortyAndClosesTheOwnRecord)
             effects.CreateFlameJet({1.0f, 2.0f, 3.0f}, {0.0f, 0.0f, 90.0f}, glm::vec3(1.0f), depth, random);
         ASSERT_EQ(slot, std::optional<std::size_t>(0));
         const ModelEffect& effect = effects.Effects()[0];
-        EXPECT_EQ(effect.type, Client::World::FlameJetEffect);
+        EXPECT_EQ(effect.type, Client::Effects::FlameJetEffect);
         EXPECT_EQ(effect.subtype, 0);
         EXPECT_EQ(effect.life, 40);
         EXPECT_EQ(effect.transform.position, glm::vec3(1.0f, 2.0f, 3.0f));
@@ -512,14 +510,14 @@ TEST(ModelEffectsTest, TheFlameJetLivesFortyAndClosesTheOwnRecord)
     }
 }
 
-// 0x518cf0(0x5de, punto, ángulos, luz, 0, o, o+0x8a, lugar, 0, 0, 0) → 0x51e7d8, el chorro de la Flame (0x500531): el
-// prefijo con el dueño, la clave en +0x8a y el lugar en +0x89, vida 40 y, con el registro abierto, su cuenta +0xf04 en
-// +0x8c (MOVZX); el cierre con la cuenta en 0 gasta los 3.848 rand(). Otro tipo o subtipo, o la tabla llena, ninguno,
-// sin rand().
+// 0x518cf0(0x5de, point, angles, light, 0, o, o+0x8a, slot, 0, 0, 0) → 0x51e7d8, the Flame's jet (0x500531): the
+// prefix with the owner, the key in +0x8a and the slot in +0x89, life 40 and, with the record open, its count +0xf04
+// in +0x8c (MOVZX); the close with the count at 0 spends the 3848 rand(). Another type or subtype, or the table full,
+// none, no rand().
 TEST(ModelEffectsTest, TheOwnedFlameJetKeepsTheOwnCountForItsOwner)
 {
     int owner = 0;
-    Client::Kernel::ModelEffectArguments arguments{.type = Client::World::FlameJetEffect,
+    Client::Kernel::ModelEffectArguments arguments{.type = Client::Effects::FlameJetEffect,
                                                    .position = {1050.0f, 2050.0f, 130.0f},
                                                    .angles = {0.0f, 0.0f, 90.0f},
                                                    .light = glm::vec3(0.5f),
@@ -537,7 +535,7 @@ TEST(ModelEffectsTest, TheOwnedFlameJetKeepsTheOwnCountForItsOwner)
         const auto slot = effects.CreateOwnedFlameJet(arguments, depth, std::uint8_t{0xc5}, random);
         ASSERT_EQ(slot, std::optional<std::size_t>(0));
         const ModelEffect& effect = effects.Effects()[0];
-        EXPECT_EQ(effect.type, Client::World::FlameJetEffect);
+        EXPECT_EQ(effect.type, Client::Effects::FlameJetEffect);
         EXPECT_EQ(effect.subtype, 0);
         EXPECT_EQ(effect.life, 40);
         EXPECT_EQ(effect.transform.position, glm::vec3(1050.0f, 2050.0f, 130.0f));
@@ -561,9 +559,9 @@ TEST(ModelEffectsTest, TheOwnedFlameJetKeepsTheOwnCountForItsOwner)
     arguments.subtype = 1;
     EXPECT_FALSE(other.CreateOwnedFlameJet(arguments, depth, 0, untouched).has_value());
     arguments.subtype = 0;
-    arguments.type = Client::World::IcarusFlareEffect;
+    arguments.type = Client::Effects::IcarusFlareEffect;
     EXPECT_FALSE(other.CreateOwnedFlameJet(arguments, depth, 0, untouched).has_value());
-    arguments.type = Client::World::FlameJetEffect;
+    arguments.type = Client::Effects::FlameJetEffect;
     ModelEffects full;
     for (auto& effect : full.Effects())
         effect.alive = true;
@@ -571,12 +569,12 @@ TEST(ModelEffectsTest, TheOwnedFlameJetKeepsTheOwnCountForItsOwner)
     EXPECT_EQ(untouched.State(), 9u);
 }
 
-// 0x518cf0(0x5ac, blanco+0x10, blanco+0x1c, blanco+0xf4, 1 o 2, blanco, −1, 0, 0, 0, 0) → 0x51e4a6: el prefijo común
-// con el blanco de dueño, vida 1.000 y +0xd8 en 0, sin rand(). El /3 y otros subtipos no; lleno, ninguno.
+// 0x518cf0(0x5ac, target+0x10, target+0x1c, target+0xf4, 1 or 2, target, −1, 0, 0, 0, 0) → 0x51e4a6: the common
+// prefix with the target as owner, life 1000 and +0xd8 at 0, no rand(). The /3 and other subtypes do not; full, none.
 TEST(ModelEffectsTest, TheSkillFlaresLiveAThousandStepsWithTheirTarget)
 {
     int owner = 0;
-    for (const std::int32_t subtype : {Client::World::SwellFlareSubtype, Client::World::GuardFlareSubtype})
+    for (const std::int32_t subtype : {Client::Effects::SwellFlareSubtype, Client::Effects::GuardFlareSubtype})
     {
         SCOPED_TRACE(subtype);
         ModelEffects effects;
@@ -584,7 +582,7 @@ TEST(ModelEffectsTest, TheSkillFlaresLiveAThousandStepsWithTheirTarget)
             effects.CreateSkillFlare({10.0f, 20.0f, 30.0f}, {0.0f, 0.0f, 45.0f}, glm::vec3(0.5f), subtype, &owner);
         ASSERT_EQ(slot, std::optional<std::size_t>(0));
         const ModelEffect& flare = effects.Effects()[0];
-        EXPECT_EQ(flare.type, Client::World::IcarusFlareEffect);
+        EXPECT_EQ(flare.type, Client::Effects::IcarusFlareEffect);
         EXPECT_EQ(flare.subtype, subtype);
         EXPECT_EQ(flare.life, 1000);
         EXPECT_EQ(flare.speed, 0.0f);
@@ -597,20 +595,20 @@ TEST(ModelEffectsTest, TheSkillFlaresLiveAThousandStepsWithTheirTarget)
     ModelEffects other;
     EXPECT_FALSE(other.CreateSkillFlare({}, {}, glm::vec3(1.0f), 0, &owner).has_value());
     EXPECT_FALSE(
-        other.CreateSkillFlare({}, {}, glm::vec3(1.0f), Client::World::FullSetFlareSubtype, &owner).has_value());
+        other.CreateSkillFlare({}, {}, glm::vec3(1.0f), Client::Effects::FullSetFlareSubtype, &owner).has_value());
     ModelEffects full;
     for (auto& effect : full.Effects())
         effect.alive = true;
     EXPECT_FALSE(full.CreateSkillFlare({}, {}, glm::vec3(1.0f), 2, &owner).has_value());
 }
 
-// 0x518cf0(0xc8 o 0xc9, …) → 0x51b72b con el subtipo 0: el empuje ((& 255) + 64) · 0,1f en y, la vida (& 15)
-// + 32, la escala ((& 3) + 8) · 0,1f, el yaw rand() % 360, la velocidad (el empuje girado con ese yaw) y la
-// caída (& 15) + 8. Otro tipo no crea nada ni saca rand().
+// 0x518cf0(0xc8 or 0xc9, …) → 0x51b72b with subtype 0: the push ((& 255) + 64) · 0.1f in y, life (& 15) + 32, scale
+// ((& 3) + 8) · 0.1f, yaw rand() % 360, the speed (the push rotated by that yaw) and the fall (& 15) + 8. Another type
+// creates nothing and draws no rand().
 TEST(ModelEffectsTest, TheStoneChipsArePushedAlongTheirDrawnYaw)
 {
     constexpr double Tenth = static_cast<double>(std::bit_cast<float>(0x3dcccccdu));
-    for (const std::int16_t type : {Client::World::FirstStoneChipEffect, Client::World::SecondStoneChipEffect})
+    for (const std::int16_t type : {Client::Effects::FirstStoneChipEffect, Client::Effects::SecondStoneChipEffect})
     {
         SCOPED_TRACE(type);
         ModelEffects effects;
@@ -642,14 +640,14 @@ TEST(ModelEffectsTest, TheStoneChipsArePushedAlongTheirDrawnYaw)
     EXPECT_EQ(random.State(), 4u);
 }
 
-// 0x518cf0(0xc8 o 0xc9, …, 0xc, 0, −1, …) → 0x51b426 → 0x51b509..0x51b5d6: la piedrita de la columna 0x5de/3
-// (0x52afe1) saca los cinco rand() de la /0 en su orden, con la escala ((& 3) + 15) · 0,1f; con la tabla llena,
-// ninguno. Conserva la x y la y de los ángulos que recibe y pisa la z con el rand() % 360, y el empuje gira con los
-// tres.
+// 0x518cf0(0xc8 or 0xc9, …, 0xc, 0, −1, …) → 0x51b426 → 0x51b509..0x51b5d6: the small stone of column 0x5de/3
+// (0x52afe1) draws the /0's five rand() in its order, with scale ((& 3) + 15) · 0.1f; with the table full, none. It
+// keeps the x and y of the angles it receives and overwrites z with the rand() % 360, and the push turns with all
+// three.
 TEST(ModelEffectsTest, TheColumnChipIsBornLikeTheFirstOneButBigger)
 {
     constexpr double Tenth = static_cast<double>(std::bit_cast<float>(0x3dcccccdu));
-    for (const std::int16_t type : {Client::World::FirstStoneChipEffect, Client::World::SecondStoneChipEffect})
+    for (const std::int16_t type : {Client::Effects::FirstStoneChipEffect, Client::Effects::SecondStoneChipEffect})
     {
         SCOPED_TRACE(type);
         ModelEffects effects;
@@ -657,7 +655,7 @@ TEST(ModelEffectsTest, TheColumnChipIsBornLikeTheFirstOneButBigger)
         Client::Crt::CrtRandom draws(9);
         const glm::vec3 angles{12.0f, 34.0f, 30.0f};
         const auto slot = effects.CreateStoneChip(type, {10.0f, 20.0f, 30.0f}, angles, {0.5f, 0.6f, 0.7f}, random,
-                                                  Client::World::ColumnStoneChipSubtype);
+                                                  Client::Effects::ColumnStoneChipSubtype);
         ASSERT_EQ(slot, std::optional<std::size_t>(0));
         const ModelEffect& effect = effects.Effects()[0];
         const auto push = static_cast<float>(((draws.Next() & 255) + 64) * Tenth);
@@ -682,20 +680,20 @@ TEST(ModelEffectsTest, TheColumnChipIsBornLikeTheFirstOneButBigger)
     for (auto& effect : full.Effects())
         effect.alive = true;
     Client::Crt::CrtRandom random(9);
-    EXPECT_FALSE(full.CreateStoneChip(Client::World::FirstStoneChipEffect, {}, {}, glm::vec3(1.0f), random,
-                                      Client::World::ColumnStoneChipSubtype)
+    EXPECT_FALSE(full.CreateStoneChip(Client::Effects::FirstStoneChipEffect, {}, {}, glm::vec3(1.0f), random,
+                                      Client::Effects::ColumnStoneChipSubtype)
                      .has_value());
     EXPECT_EQ(random.State(), 9u);
 }
 
-// 0x518cf0(0xe5 o 0xe6, …, 0, 0, −1, …) → 0x51b659..0x51b6d6 y 0x51b72b: la muerte del 0x16b (0x4f59ca) los corre
-// rand() % 128 − 64 en x e y y rand() % 180 en z (cada uno guardado en float y sumado con un fstp) y después da los
-// cinco rand() de las piedritas: ocho en total. Con otro subtipo que el 0 (el 5 es del estallido, el 10 de la piedra
-// que cae) o la tabla llena, ninguno.
+// 0x518cf0(0xe5 or 0xe6, …, 0, 0, −1, …) → 0x51b659..0x51b6d6 and 0x51b72b: the 0x16b's death (0x4f59ca) shifts them
+// rand() % 128 − 64 in x and y and rand() % 180 in z (each stored as float and added with one fstp) and then takes the
+// small stones' five rand(): eight in all. With a subtype other than 0 (5 is the burst's, 10 the falling stone's) or
+// the table full, none.
 TEST(ModelEffectsTest, TheSplintersAreScatteredBeforeTheChipPath)
 {
     constexpr double Tenth = static_cast<double>(std::bit_cast<float>(0x3dcccccdu));
-    for (const std::int16_t type : {Client::World::FirstSplinterEffect, Client::World::SecondSplinterEffect})
+    for (const std::int16_t type : {Client::Effects::FirstSplinterEffect, Client::Effects::SecondSplinterEffect})
     {
         SCOPED_TRACE(type);
         ModelEffects effects;
@@ -713,7 +711,7 @@ TEST(ModelEffectsTest, TheSplintersAreScatteredBeforeTheChipPath)
         const auto scale = static_cast<float>(((draws.Next() & 3) + 8) * Tenth);
         const auto yaw = static_cast<float>(draws.Next() % 360);
         const auto fall = static_cast<float>((draws.Next() & 15) + 8);
-        // Enteros chicos sumados a 1000, 2000 y 30: exactos en float.
+        // Small integers added to 1000, 2000 and 30: exact in float.
         EXPECT_EQ(effect.transform.position,
                   glm::vec3(static_cast<float>(1000 + dx), static_cast<float>(2000 + dy), static_cast<float>(30 + dz)));
         EXPECT_EQ(effect.type, type);
@@ -731,44 +729,44 @@ TEST(ModelEffectsTest, TheSplintersAreScatteredBeforeTheChipPath)
     ModelEffects effects;
     Client::Crt::CrtRandom random(7);
     EXPECT_FALSE(
-        effects.CreateStoneChip(Client::World::FirstSplinterEffect, {}, {}, glm::vec3(1.0f), random, 5).has_value());
+        effects.CreateStoneChip(Client::Effects::FirstSplinterEffect, {}, {}, glm::vec3(1.0f), random, 5).has_value());
     for (auto& effect : effects.Effects())
         effect.alive = true;
     EXPECT_FALSE(
-        effects.CreateStoneChip(Client::World::SecondSplinterEffect, {}, {}, glm::vec3(1.0f), random).has_value());
+        effects.CreateStoneChip(Client::Effects::SecondSplinterEffect, {}, {}, glm::vec3(1.0f), random).has_value());
     EXPECT_EQ(random.State(), 7u);
 }
 
-// 0x518cf0(0x5de, …, 3, …) → 0x51ecaa: la columna del 0x1a4 vive 15, sin rand(); con otro tipo o subtipo, o la tabla
-// llena, nada.
+// 0x518cf0(0x5de, …, 3, …) → 0x51ecaa: the 0x1a4's column lives 15, no rand(); with another type or subtype, or the
+// table full, nothing.
 TEST(ModelEffectsTest, TheFlameColumnLivesFifteenSteps)
 {
     ModelEffects effects;
-    const auto slot = effects.CreateFlameColumn({.type = Client::World::FlameJetEffect,
+    const auto slot = effects.CreateFlameColumn({.type = Client::Effects::FlameJetEffect,
                                                  .position = {1.0f, 2.0f, 3.0f},
                                                  .angles = {0.0f, 0.0f, 45.0f},
                                                  .light = {0.5f, 0.5f, 0.5f},
-                                                 .subtype = Client::World::FlameColumnSubtype});
+                                                 .subtype = Client::Effects::FlameColumnSubtype});
     ASSERT_EQ(slot, std::optional<std::size_t>(0));
     const ModelEffect& column = effects.Effects()[0];
     EXPECT_TRUE(column.alive);
-    EXPECT_EQ(column.type, Client::World::FlameJetEffect);
+    EXPECT_EQ(column.type, Client::Effects::FlameJetEffect);
     EXPECT_EQ(column.subtype, 3);
     EXPECT_EQ(column.life, 15);
     EXPECT_EQ(column.transform.position, glm::vec3(1.0f, 2.0f, 3.0f));
     EXPECT_EQ(column.transform.angles, glm::vec3(0.0f, 0.0f, 45.0f));
     EXPECT_EQ(column.disturbanceState, 0xffff);
-    EXPECT_FALSE(effects.CreateFlameColumn({.type = Client::World::FlameJetEffect}).has_value());
+    EXPECT_FALSE(effects.CreateFlameColumn({.type = Client::Effects::FlameJetEffect}).has_value());
     EXPECT_FALSE(effects.CreateFlameColumn({.type = 0x5dd, .subtype = 3}).has_value());
     for (auto& effect : effects.Effects())
         effect.alive = true;
-    EXPECT_FALSE(effects.CreateFlameColumn({.type = Client::World::FlameJetEffect, .subtype = 3}).has_value());
+    EXPECT_FALSE(effects.CreateFlameColumn({.type = Client::Effects::FlameJetEffect, .subtype = 3}).has_value());
 }
 
-// 0x518cf0(0xca, …) → 0x51b659..0x51b809, el pedazo de hielo de 0x52e810: el blendMesh (+0x64) en 0 y su luz (+0x68)
-// en 0,3f, el empuje ((& 255) + 64) · 0,1f en y, la z 50 más (0x6b86b0), la vida (& 15) + 32, la escala ((& 3) + 8) ·
-// 0,1f, el yaw rand() % 360 sobre los ángulos que trae, la velocidad (el empuje girado) y la caída (& 15) + 8. Cinco
-// rand(); con la tabla llena, ninguno.
+// 0x518cf0(0xca, …) → 0x51b659..0x51b809, 0x52e810's ice piece: the blendMesh (+0x64) at 0 and its light (+0x68) at
+// 0.3f, the push ((& 255) + 64) · 0.1f in y, z 50 more (0x6b86b0), life (& 15) + 32, scale ((& 3) + 8) · 0.1f, yaw
+// rand() % 360 over the angles it brings, the speed (the rotated push) and the fall (& 15) + 8. Five rand(); with the
+// table full, none.
 TEST(ModelEffectsTest, TheIceShardRisesFiftyAndIsPushedAlongItsDrawnYaw)
 {
     constexpr double Tenth = static_cast<double>(std::bit_cast<float>(0x3dcccccdu));
@@ -785,7 +783,7 @@ TEST(ModelEffectsTest, TheIceShardRisesFiftyAndIsPushedAlongItsDrawnYaw)
     const auto yaw = static_cast<float>(draws.Next() % 360);
     const auto fall = static_cast<float>((draws.Next() & 15) + 8);
     EXPECT_TRUE(effect.alive);
-    EXPECT_EQ(effect.type, Client::World::IceShardEffect);
+    EXPECT_EQ(effect.type, Client::Effects::IceShardEffect);
     EXPECT_EQ(effect.subtype, 0);
     EXPECT_EQ(effect.objectState.blendMesh, 0);
     EXPECT_EQ(effect.objectState.light, std::bit_cast<float>(0x3e99999au));
@@ -808,19 +806,19 @@ TEST(ModelEffectsTest, TheIceShardRisesFiftyAndIsPushedAlongItsDrawnYaw)
 }
 } // namespace
 
-// 0x518cf0(0xbb, …) → 0x51b968: la nube de Icarus vive 2, sin blendMesh, escala 10, 200 más en y y 190 menos
-// en z, sin luz por vértice y sin rand(). 0x518cf0(0x5ac, …) → 0x51e3ec: luz 0,3f, s = rand() % 5 + 9 y la
-// velocidad sin girar (sen 30° · cos 70°; cos 30° · cos 70°; sen 70°) · s · 0,5 en la x87, escala 3 y vida
-// 400. Otro tipo, ninguno.
+// 0x518cf0(0xbb, …) → 0x51b968: the Icarus cloud lives 2, no blendMesh, scale 10, 200 more in y and 190 less in z, no
+// per-vertex light and no rand(). 0x518cf0(0x5ac, …) → 0x51e3ec: light 0.3f, s = rand() % 5 + 9 and the unrotated
+// speed (sin 30° · cos 70°; cos 30° · cos 70°; sin 70°) · s · 0.5 in the x87, scale 3 and life 400. Another type,
+// none.
 TEST(ModelEffectsTest, TheIcarusCloudAndFlareAreCreatedWithTheirOwnFields)
 {
     ModelEffects effects;
     Client::Crt::CrtRandom random(1);
-    const auto cloud = effects.CreateIcarusEffect(Client::World::IcarusCloudEffect, {100.0f, 200.0f, 300.0f},
+    const auto cloud = effects.CreateIcarusEffect(Client::Effects::IcarusCloudEffect, {100.0f, 200.0f, 300.0f},
                                                   glm::vec3(0.0f), {0.1f, 0.2f, 0.3f}, random);
     ASSERT_EQ(cloud, std::optional<std::size_t>(0));
     const ModelEffect& sky = effects.Effects()[0];
-    EXPECT_EQ(sky.type, Client::World::IcarusCloudEffect);
+    EXPECT_EQ(sky.type, Client::Effects::IcarusCloudEffect);
     EXPECT_EQ(sky.transform.position, glm::vec3(100.0f, 400.0f, 110.0f));
     EXPECT_EQ(sky.previousPosition, sky.transform.position);
     EXPECT_EQ(sky.light, glm::vec3(0.1f, 0.2f, 0.3f));
@@ -834,11 +832,11 @@ TEST(ModelEffectsTest, TheIcarusCloudAndFlareAreCreatedWithTheirOwnFields)
     while (Client::Crt::CrtRandom(seed).Next() % 5 != 0)
         ++seed;
     Client::Crt::CrtRandom draws(seed);
-    const auto flare = effects.CreateIcarusEffect(Client::World::IcarusFlareEffect, {1.0f, 2.0f, 3.0f}, glm::vec3(0.0f),
-                                                  glm::vec3(1.0f), draws);
+    const auto flare = effects.CreateIcarusEffect(Client::Effects::IcarusFlareEffect, {1.0f, 2.0f, 3.0f},
+                                                  glm::vec3(0.0f), glm::vec3(1.0f), draws);
     ASSERT_EQ(flare, std::optional<std::size_t>(1));
     const ModelEffect& falling = effects.Effects()[1];
-    EXPECT_EQ(falling.type, Client::World::IcarusFlareEffect);
+    EXPECT_EQ(falling.type, Client::Effects::IcarusFlareEffect);
     EXPECT_EQ(falling.light, glm::vec3(std::bit_cast<float>(0x3e99999au)));
     EXPECT_EQ(std::bit_cast<std::uint32_t>(falling.velocity.x), 0x3f4500edu);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(falling.velocity.y), 0x3faa9c31u);
@@ -852,8 +850,8 @@ TEST(ModelEffectsTest, TheIcarusCloudAndFlareAreCreatedWithTheirOwnFields)
     EXPECT_FALSE(effects.CreateIcarusEffect(0xb4, {}, {}, glm::vec3(1.0f), draws).has_value());
 }
 
-// 0x51900b: el 0xb3 de Aida. El prefijo común con la escala 0 (pasa a 0,9) y seis rand(): la z, la y y la x
-// corridas ± 100, el yaw, la y de la velocidad y la escala; la partida en la posición ya corrida.
+// 0x51900b: Aida's 0xb3. The common prefix with scale 0 (becomes 0.9) and six rand(): z, y and x shifted ± 100, the
+// yaw, the speed's y and the scale; the start at the already shifted position.
 TEST(ModelEffectsTest, TheAidaWispIsCreatedWithSixDrawsAroundItsObject)
 {
     ModelEffects effects;
@@ -873,7 +871,7 @@ TEST(ModelEffectsTest, TheAidaWispIsCreatedWithSixDrawsAroundItsObject)
     const int push = draws.Next() & 7;
     const int grow = draws.Next() % 5;
     EXPECT_EQ(random.State(), draws.State());
-    EXPECT_EQ(wisp.type, Client::World::AidaWispEffect);
+    EXPECT_EQ(wisp.type, Client::Effects::AidaWispEffect);
     EXPECT_EQ(wisp.subtype, 0);
     const glm::vec3 moved{static_cast<float>(static_cast<double>(x) - 100.0 + static_cast<double>(at.x)),
                           static_cast<float>(static_cast<double>(y) - 100.0 + static_cast<double>(at.y)),
@@ -892,7 +890,7 @@ TEST(ModelEffectsTest, TheAidaWispIsCreatedWithSixDrawsAroundItsObject)
     EXPECT_EQ(wisp.speed, 1.0f);
     EXPECT_EQ(wisp.turnDirection, 1.0f);
     EXPECT_EQ(wisp.flagEc, 1.0f);
-    EXPECT_EQ(wisp.turnPending, 7.0f); // +0xdc no lo escribe nadie: queda lo del lugar.
+    EXPECT_EQ(wisp.turnPending, 7.0f); // +0xdc is written by nobody: the slot's value stays.
     EXPECT_EQ(wisp.objectState.light, 1.0f);
     EXPECT_EQ(wisp.objectState.blendMesh, -1);
     EXPECT_TRUE(wisp.vertexLight);
@@ -906,8 +904,8 @@ TEST(ModelEffectsTest, TheAidaWispIsCreatedWithSixDrawsAroundItsObject)
     EXPECT_EQ(full.State(), 11u);
 }
 
-// 0x518cf0(0x6eb, …) → 0x51f4ad con el subtipo 1, la onda del galope en Icarus: sin dueño, vida 20 y la escala
-// ((rand() % 10) + 10) · 0,1f en la x87. Con la semilla 1, 41: 1,1f. Lleno, ninguna y sin rand().
+// 0x518cf0(0x6eb, …) → 0x51f4ad with subtype 1, the gallop wave in Icarus: ownerless, life 20 and scale ((rand() % 10)
+// + 10) · 0.1f in the x87. With seed 1, 41: 1.1f. Full, none and no rand().
 TEST(ModelEffectsTest, TheGallopShockWaveIsBornWithOneRandom)
 {
     ModelEffects effects;
@@ -917,8 +915,8 @@ TEST(ModelEffectsTest, TheGallopShockWaveIsBornWithOneRandom)
     ASSERT_EQ(slot, std::optional<std::size_t>(0));
     const ModelEffect& wave = effects.Effects()[0];
     EXPECT_TRUE(wave.alive);
-    EXPECT_EQ(wave.type, Client::World::ShockWaveEffect);
-    EXPECT_EQ(wave.subtype, Client::World::GallopShockWaveSubtype);
+    EXPECT_EQ(wave.type, Client::Effects::ShockWaveEffect);
+    EXPECT_EQ(wave.subtype, Client::Effects::GallopShockWaveSubtype);
     EXPECT_EQ(wave.life, 20);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(wave.transform.scale), 0x3f8ccccdu);
     EXPECT_EQ(wave.transform.position, glm::vec3(100.5f, 200.25f, 300.0f));
@@ -939,9 +937,9 @@ TEST(ModelEffectsTest, TheGallopShockWaveIsBornWithOneRandom)
 
 namespace
 {
-// 0x518cf0(0x14d, …) → 0x51db7a, el rayo de los Fenrir: vida 100, la escala (rand() % 100) · 0,002f + 0,3f, el alpha
-// 0,7f, tres ángulos rand() % 360 y el lugar por rand() % 30. Para cada semilla repite las cuentas con otra CRT, con
-// el punto de cada hueso en (hueso, 2 · hueso, 3 · hueso), y el sprite 0x5ac de 2 con la luz menos 0,3f.
+// 0x518cf0(0x14d, …) → 0x51db7a, the Fenrirs' ray: life 100, scale (rand() % 100) · 0.002f + 0.3f, alpha 0.7f, three
+// angles rand() % 360 and the place by rand() % 30. For each seed it repeats the computations with another CRT, with
+// each bone's point at (bone, 2 · bone, 3 · bone), and the 0x5ac sprite of 2 with the light minus 0.3f.
 TEST(ModelEffectsTest, TheLightningPicksItsPlaceWithItsOwnRandoms)
 {
     const auto bonePoint = [](std::size_t bone)
@@ -956,7 +954,7 @@ TEST(ModelEffectsTest, TheLightningPicksItsPlaceWithItsOwnRandoms)
     {
         SCOPED_TRACE(seed);
         ModelEffects effects;
-        Client::World::FrameSprites sprites;
+        Client::Particles::FrameSprites sprites;
         int owner = 0;
         Client::Crt::CrtRandom random(seed);
         const auto slot = effects.CreateLightning(at, {0.0f, 0.0f, 45.0f}, light, &owner, random, bonePoint, sprites);
@@ -1005,7 +1003,7 @@ TEST(ModelEffectsTest, TheLightningPicksItsPlaceWithItsOwnRandoms)
         }
         EXPECT_EQ(random.State(), draws.State());
         EXPECT_EQ(bolt.alive, alive);
-        EXPECT_EQ(bolt.type, Client::World::LightningEffect);
+        EXPECT_EQ(bolt.type, Client::Effects::LightningEffect);
         EXPECT_EQ(bolt.subtype, 0);
         EXPECT_EQ(bolt.life, 100);
         EXPECT_EQ(bolt.alpha, alive ? std::bit_cast<float>(0x3f333333u) : 0.0f);
@@ -1030,7 +1028,7 @@ TEST(ModelEffectsTest, TheLightningPicksItsPlaceWithItsOwnRandoms)
     ModelEffects full;
     for (auto& effect : full.Effects())
         effect.alive = true;
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     Client::Crt::CrtRandom untouched(1);
     const auto none = full.CreateLightning(at, {}, light, nullptr, untouched, bonePoint, sprites);
     ASSERT_TRUE(none.HasValue());
@@ -1042,19 +1040,19 @@ TEST(ModelEffectsTest, TheLightningPicksItsPlaceWithItsOwnRandoms)
     EXPECT_FALSE(empty.Effects()[0].alive);
 }
 
-// 0x518cf0(0x14e, …) → 0x51ddfc, el calco de los Fenrir: vida 200, el cuadro en 0, la luz, el alpha en 1, la hora de
-// timeGetTime() y la z en 0, con el subtipo del color. Sin rand(); lleno, ninguno.
+// 0x518cf0(0x14e, …) → 0x51ddfc, the Fenrirs' decal: life 200, frame at 0, the light, alpha at 1, timeGetTime()'s time
+// and z at 0, with the color's subtype. No rand(); full, none.
 TEST(ModelEffectsTest, TheLightningDecalKeepsItsHourAndLiesOnZeroHeight)
 {
     ModelEffects effects;
-    effects.Effects()[0].textureFrame = 3; // lo que dejó el anterior.
+    effects.Effects()[0].textureFrame = 3; // what the previous one left.
     int owner = 0;
     const auto slot =
         effects.CreateLightningDecal({100.5f, 200.25f, 300.0f}, {0.0f, 0.0f, 45.0f}, glm::vec3(1.0f), 2, &owner, 4321u);
     ASSERT_EQ(slot, std::optional<std::size_t>(0));
     const ModelEffect& decal = effects.Effects()[0];
     EXPECT_TRUE(decal.alive);
-    EXPECT_EQ(decal.type, Client::World::LightningDecalEffect);
+    EXPECT_EQ(decal.type, Client::Effects::LightningDecalEffect);
     EXPECT_EQ(decal.subtype, 2);
     EXPECT_EQ(decal.life, 200);
     EXPECT_EQ(decal.textureFrame, 0);
@@ -1070,8 +1068,8 @@ TEST(ModelEffectsTest, TheLightningDecalKeepsItsHourAndLiesOnZeroHeight)
         effect.alive = true;
     EXPECT_FALSE(full.CreateLightningDecal({}, {}, glm::vec3(1.0f), 1, nullptr, 0u).has_value());
 }
-// 0x518cf0(0x61e, …, 1, héroe, −1, 0, 0, 0, 0) → 0x51eebb, el calco de la mascota: el prefijo común (escala 0,9, +0x8a
-// en −1), el dueño y vida 20; el subtipo 1 sale sin caso. Sin rand(); lleno, ninguno.
+// 0x518cf0(0x61e, …, 1, hero, −1, 0, 0, 0, 0) → 0x51eebb, the pet's decal: the common prefix (scale 0.9, +0x8a at −1),
+// the owner and life 20; subtype 1 goes out without a case. No rand(); full, none.
 TEST(ModelEffectsTest, ThePetSummonIsTheColoredDecalWithItsOwnerAndTwentySteps)
 {
     ModelEffects effects;
@@ -1080,8 +1078,8 @@ TEST(ModelEffectsTest, ThePetSummonIsTheColoredDecalWithItsOwnerAndTwentySteps)
     ASSERT_EQ(slot, std::optional<std::size_t>(0));
     const ModelEffect& summon = effects.Effects()[0];
     EXPECT_TRUE(summon.alive);
-    EXPECT_EQ(summon.type, Client::World::ColoredDecalEffect);
-    EXPECT_EQ(summon.subtype, Client::World::PetSummonSubtype);
+    EXPECT_EQ(summon.type, Client::Effects::ColoredDecalEffect);
+    EXPECT_EQ(summon.subtype, Client::Effects::PetSummonSubtype);
     EXPECT_EQ(summon.life, 20);
     EXPECT_EQ(summon.transform.scale, 0.9f);
     EXPECT_EQ(summon.transform.position, glm::vec3(100.5f, 200.25f, 300.0f));
@@ -1098,8 +1096,8 @@ TEST(ModelEffectsTest, ThePetSummonIsTheColoredDecalWithItsOwnerAndTwentySteps)
         effect.alive = true;
     EXPECT_FALSE(full.CreatePetSummon({}, {}, glm::vec3(1.0f), &owner).has_value());
 
-    // El /3 de la 0x1c y de las invocaciones (y el 0 y el 2) salen igual; desde el 4, cada uno tiene su caso.
-    for (const std::int32_t subtype : {0, 2, Client::World::SummonDecalSubtype})
+    // The /3 of the 0x1c and of the summons (and 0 and 2) come out the same; from 4 on, each has its case.
+    for (const std::int32_t subtype : {0, 2, Client::Effects::SummonDecalSubtype})
     {
         SCOPED_TRACE(subtype);
         ModelEffects decals;
@@ -1119,17 +1117,17 @@ TEST(ModelEffectsTest, ThePetSummonIsTheColoredDecalWithItsOwnerAndTwentySteps)
 
 namespace
 {
-using Client::World::ModelEffectOwner;
+using Client::Effects::ModelEffectOwner;
 
 float EarthquakeSum(float value, double addend)
 {
     return static_cast<float>(static_cast<double>(value) + addend);
 }
 
-// 0x518cf0(0xfa, posición, ángulos, luz, 0, caballo, −1, 0, 2, 0, 0) → 0x51a66d: el prefijo común con el estado 2
-// y el dueño, +0x28..+0x30 con los ángulos (x 80 más, z 180 más), la partida, vida 20, el subtipo rand() % 100, la
-// z de los ángulos 330 más y +0xe4 en 50. 0x51a8d8: abre el registro, sube su +0xf04 (envuelve) y lo cierra; con la
-// cuenta de accesos en 0, el cierre gasta sus 3.848 rand(). Lleno, ninguno: sin rand() ni registro.
+// 0x518cf0(0xfa, position, angles, light, 0, horse, −1, 0, 2, 0, 0) → 0x51a66d: the common prefix with state 2 and the
+// owner, +0x28..+0x30 with the angles (x 80 more, z 180 more), the start, life 20, subtype rand() % 100, the angles' z
+// 330 more and +0xe4 at 50. 0x51a8d8: opens the record, raises its +0xf04 (wraps) and closes it; with the access count
+// at 0, the close spends its 3848 rand(). Full, none: no rand() or record.
 TEST(ModelEffectsTest, TheEarthquakeIsBornWithItsSubtypeAndClosesTheOwnRecord)
 {
     for (const std::uint8_t start : {std::uint8_t{0}, std::uint8_t{2}})
@@ -1152,7 +1150,7 @@ TEST(ModelEffectsTest, TheEarthquakeIsBornWithItsSubtypeAndClosesTheOwnRecord)
         Client::Crt::CrtRandom expected(7);
         const int subtype = expected.Next() % 100;
         EXPECT_TRUE(quake.alive);
-        EXPECT_EQ(quake.type, Client::World::EarthquakeEffect);
+        EXPECT_EQ(quake.type, Client::Effects::EarthquakeEffect);
         EXPECT_EQ(quake.subtype, subtype);
         EXPECT_EQ(quake.state, 2);
         EXPECT_EQ(quake.life, 20);
@@ -1171,8 +1169,8 @@ TEST(ModelEffectsTest, TheEarthquakeIsBornWithItsSubtypeAndClosesTheOwnRecord)
         EXPECT_EQ(quake.owner.type, &horseType);
         EXPECT_EQ(quake.owner.angles, &horseAngles);
         EXPECT_EQ(quake.renderFlags, 0u);
-        EXPECT_EQ(Client::World::OwnerTypeOf(quake.owner), std::optional<std::uint16_t>(std::uint16_t{0x1b2}));
-        // La cuenta +0xf04 es un byte: 0xff más uno vuelve a 0.
+        EXPECT_EQ(Client::Effects::OwnerTypeOf(quake.owner), std::optional<std::uint16_t>(std::uint16_t{0x1b2}));
+        // The +0xf04 count is a byte: 0xff plus one wraps to 0.
         EXPECT_EQ(count, 0);
         EXPECT_EQ(depth, start);
         if (start == 0)
@@ -1201,17 +1199,17 @@ struct CrackLifeCase
     std::int32_t life;
 };
 
-// 0x51a6e4..0x51a85c: la vida de cada grieta con sus subtipos, la escala size · 0,01f en la x87, +0x8a con el tamaño
-// y +0x64 en 0 salvo en 0xfd y 0x100. Sin rand().
+// 0x51a6e4..0x51a85c: each crack's life with its subtypes, scale size · 0.01f in the x87, +0x8a with the size and
+// +0x64 at 0 except for 0xfd and 0x100. No rand().
 TEST(ModelEffectsTest, TheEarthquakeBurstUsesTheFirstFreeSlotWithoutAnOwner)
 {
-    auto effects = std::make_unique<Client::World::ModelEffects>();
+    auto effects = std::make_unique<Client::Effects::ModelEffects>();
     effects->Effects()[0].alive = true;
     const auto slot = effects->CreateEarthquakeBurst({1, 2, 40}, {3, 4, 5}, glm::vec3(0.2f));
     ASSERT_EQ(slot, 1u);
     const auto& burst = effects->Effects()[*slot];
     EXPECT_TRUE(burst.alive);
-    EXPECT_EQ(burst.type, Client::World::EarthquakeBurstEffect);
+    EXPECT_EQ(burst.type, Client::Effects::EarthquakeBurstEffect);
     EXPECT_EQ(burst.life, 15);
     EXPECT_EQ(burst.transform.position, (glm::vec3{1, 2, 25}));
     EXPECT_EQ(burst.transform.angles, (glm::vec3{3, 4, 5}));
@@ -1258,7 +1256,7 @@ TEST(ModelEffectsTest, TheEarthquakeCracksTakeTheirLifeAndScaleFromTheirSize)
             EXPECT_EQ(effect.objectState.blendMesh, keepsItsBlend ? Client::Models::NoBlendMesh : 0);
             const bool flagged =
                 crack.subtype == 1 && (crack.type == 0xfc || crack.type == 0xff || crack.type == 0x102);
-            EXPECT_EQ(effect.renderFlags, flagged ? Client::World::CrackRenderFlags : 0u);
+            EXPECT_EQ(effect.renderFlags, flagged ? Client::Effects::CrackRenderFlags : 0u);
             EXPECT_EQ(effect.transform.position, glm::vec3(1.0f, 2.0f, 3.0f));
             EXPECT_EQ(effect.transform.angles, glm::vec3(0.0f, 0.0f, 72.5f));
             EXPECT_EQ(effect.light, glm::vec3(0.25f));
@@ -1268,8 +1266,8 @@ TEST(ModelEffectsTest, TheEarthquakeCracksTakeTheirLifeAndScaleFromTheirSize)
     }
 }
 
-// Q-C423: 0xfb con un subtipo que no es 0 ni 1 y 0xfc con uno fuera de 0..2 salen por 0x51db73 sin caso: la escala
-// 0,9 del prefijo y la vida que el lugar tenía de su uso anterior. Otro tipo o la tabla llena, ninguno.
+// Q-C423: 0xfb with a subtype other than 0 or 1 and 0xfc with one outside 0..2 go out through 0x51db73 without a case:
+// the prefix's scale 0.9 and the life the slot had from its previous use. Another type or the table full, none.
 TEST(ModelEffectsTest, AnEarthquakeCrackWithoutItsCaseKeepsTheLifeOfThePreviousEffect)
 {
     for (const auto& [type, subtype] : {std::pair<std::int16_t, std::int32_t>{std::int16_t{0xfb}, 2},
@@ -1299,19 +1297,19 @@ TEST(ModelEffectsTest, AnEarthquakeCrackWithoutItsCaseKeepsTheLifeOfThePreviousE
     EXPECT_FALSE(effects.CreateEarthquakeCrack(0xfb, {}, {}, glm::vec3(1.0f), 0, {}, 0x96).has_value());
 }
 
-// El tipo del dueño se lee en vivo: un efecto (su +0x2 con signo, como WORD) antes que el tipo de un helper.
+// The owner's type is read live: an effect (its +0x2, signed, as a WORD) before a helper's type.
 TEST(ModelEffectsTest, TheOwnerTypeIsReadFromTheLiveOwner)
 {
     ModelEffect owner;
-    owner.type = Client::World::EarthquakeEffect;
+    owner.type = Client::Effects::EarthquakeEffect;
     std::uint16_t helperType = 0x1b1;
-    EXPECT_EQ(Client::World::OwnerTypeOf({.type = &helperType, .effect = &owner, .angles = nullptr}),
+    EXPECT_EQ(Client::Effects::OwnerTypeOf({.type = &helperType, .effect = &owner, .angles = nullptr}),
               std::optional<std::uint16_t>(std::uint16_t{0xfa}));
-    EXPECT_EQ(Client::World::OwnerTypeOf({.type = &helperType, .effect = nullptr, .angles = nullptr}),
+    EXPECT_EQ(Client::Effects::OwnerTypeOf({.type = &helperType, .effect = nullptr, .angles = nullptr}),
               std::optional<std::uint16_t>(std::uint16_t{0x1b1}));
     helperType = 0x1b2;
-    EXPECT_EQ(Client::World::OwnerTypeOf({.type = &helperType, .effect = nullptr, .angles = nullptr}),
+    EXPECT_EQ(Client::Effects::OwnerTypeOf({.type = &helperType, .effect = nullptr, .angles = nullptr}),
               std::optional<std::uint16_t>(std::uint16_t{0x1b2}));
-    EXPECT_EQ(Client::World::OwnerTypeOf({}), std::nullopt);
+    EXPECT_EQ(Client::Effects::OwnerTypeOf({}), std::nullopt);
 }
 } // namespace

@@ -4,7 +4,9 @@
 #include "Render/ModelBatch.h"
 #include "Render/Pass3D.h"
 #include "Kernel/ActorState.h"
+#include "Kernel/DrawTailState.h"
 #include "Scenes/GameDrawTail.h"
+#include "Joints/JointDrawing.h"
 #include "Kernel/JointRequest.h"
 #include "Particles/Particles.h"
 #include "Particles/Sprites.h"
@@ -21,17 +23,17 @@
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Scenes::JointState;
+using Client::Kernel::JointState;
 
-// 0x531b0c, /7: dos rand() y z +1050, sin la cola común; el paso dibuja 50 tramos sin emitir las partículas de /2. Los
-// 45 de la bajada bajan 20 cada uno (0x53774b, 0x6b86d0).
+// 0x531b0c, /7: two rand() and z +1050, without the common tail; the step draws 50 segments without emitting the /2's
+// particles. The 45 of the descent drop 20 each (0x53774b, 0x6b86d0).
 TEST(CrywolfJointsTest, ArrivalBoltCreatesStepsAndDrawsWithoutTheChaosCastleEmission)
 {
     std::array<JointState, 1> joints{};
     CrtRandom random(7);
     glm::vec3 position{100, 200, 300};
     glm::vec3 angles{};
-    const auto created = Client::Scenes::CreateFaunaJoint(
+    const auto created = Client::Joints::CreateFaunaJoint(
         joints, Client::Kernel::JointRequest{0x615, position, position, angles, 7, nullptr, 60, -1, 0, 0, -1}, random);
     ASSERT_TRUE(created.HasValue()) << created.Error();
     ASSERT_EQ(created.Value(), 0u);
@@ -44,7 +46,7 @@ TEST(CrywolfJointsTest, ArrivalBoltCreatesStepsAndDrawsWithoutTheChaosCastleEmis
     EXPECT_FALSE(joint.tailEnabled);
     EXPECT_EQ(joint.texture, 0x614);
     EXPECT_EQ(random.State(), 0xc40e66b9u);
-    const auto stepped = Client::Scenes::StepJoints(joints, random);
+    const auto stepped = Client::Joints::StepJoints(joints, random);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(joint.life, 19);
     EXPECT_EQ(joint.count, 49);
@@ -53,13 +55,13 @@ TEST(CrywolfJointsTest, ArrivalBoltCreatesStepsAndDrawsWithoutTheChaosCastleEmis
     EXPECT_FALSE(joint.tailEnabled);
     Client::Render::ModelBatch batch;
     batch.Begin(Client::Render::Pass3D{});
-    ASSERT_TRUE(Client::Scenes::DrawJoints(batch, joints, 0).HasValue());
+    ASSERT_TRUE(Client::Joints::DrawJoints(batch, joints, 0).HasValue());
     EXPECT_EQ(batch.Vertices().size(), 588u);
 }
 
-// 0x531b0c, /1 (el rayo del invocado que llega, 0x51747c): como la /7, pero la z sube 800 (0x6b8ac8) y la cola se
-// apaga después del destino (0x531b9e); el paso baja 16 por tramo (0x537753) y, como la /7, no vuelve a prender la cola
-// (0x5379ca), con los mismos rand() que la /2 y la /7. La /2 la prende con vida de más de 10.
+// 0x531b0c, /1 (the arriving summon's bolt, 0x51747c): like the /7, but z rises 800 (0x6b8ac8) and the tail turns off
+// after the target (0x531b9e); the step drops 16 per segment (0x537753) and, like the /7, does not turn the tail back
+// on (0x5379ca), with the same rand() as the /2 and /7. The /2 turns it on with life over 10.
 TEST(CrywolfJointsTest, TheSummonBoltFallsLikeTheArrivalWithItsTailOff)
 {
     std::array<JointState, 3> joints{};
@@ -69,7 +71,7 @@ TEST(CrywolfJointsTest, TheSummonBoltFallsLikeTheArrivalWithItsTailOff)
     glm::vec3 angles{};
     for (const std::int32_t subtype : {1, 2})
     {
-        const auto created = Client::Scenes::CreateFaunaJoint(
+        const auto created = Client::Joints::CreateFaunaJoint(
             joints, Client::Kernel::JointRequest{0x615, position, position, angles, subtype, nullptr, 55, -1, 0, 0, -1},
             subtype == 1 ? random : twin);
         ASSERT_TRUE(created.HasValue()) << created.Error();
@@ -89,23 +91,23 @@ TEST(CrywolfJointsTest, TheSummonBoltFallsLikeTheArrivalWithItsTailOff)
     std::array<JointState, 1> chaos{joints[1]};
     chaos[0].position = alone[0].position;
     chaos[0].pathIncrement = alone[0].pathIncrement;
-    auto sprites = std::make_unique<Client::World::FrameSprites>();
-    auto particles = std::make_unique<Client::World::Particles>();
-    ASSERT_TRUE(Client::Scenes::StepJoints(alone, random).HasValue());
-    ASSERT_TRUE(Client::Scenes::StepJoints(chaos, twin, nullptr, particles.get(), 0, sprites.get()).HasValue());
+    auto sprites = std::make_unique<Client::Particles::FrameSprites>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    ASSERT_TRUE(Client::Joints::StepJoints(alone, random).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(chaos, twin, nullptr, particles.get(), 0, sprites.get()).HasValue());
     EXPECT_EQ(alone[0].life, 19);
     EXPECT_EQ(alone[0].position, position);
     EXPECT_EQ(alone[0].points[5][0].z, 1100.0f - 45 * 16.0f);
     EXPECT_EQ(alone[0].count, 49);
-    // La /2 con la cola prendida agrega además el tramo de la cola común.
+    // The /2 with the tail on also appends the common tail's segment.
     EXPECT_EQ(chaos[0].points[6][0].z, alone[0].points[5][0].z);
     EXPECT_FALSE(alone[0].tailEnabled);
     EXPECT_TRUE(chaos[0].tailEnabled);
 }
 
-// 0x530afa → 0x5309d6 → 0x530a00: /17 pasa por FirstQuad con el ancho retenido (el 0x614 solo llega a 0x5309d6 por
-// la tabla 0x534ccc, después del primer tramo) y usa un rand() para la velocidad. Sigue el paso común del 614
-// (giro 25, dos rand por tramo, cola/vida), sin las emisiones del ancho 50.
+// 0x530afa → 0x5309d6 → 0x530a00: /17 goes through FirstQuad with the retained width (the 0x614 only reaches 0x5309d6
+// via table 0x534ccc, after the first segment) and uses one rand() for the speed. It follows the common 614 step (turn
+// 25, two rand per segment, tail/life), without the width-50 emissions.
 TEST(CrywolfJointsTest, RisingBeamBuildsItsFirstQuadWithTheRetainedWidthAndCompletesItsStep)
 {
     std::array<JointState, 1> joints{};
@@ -114,7 +116,7 @@ TEST(CrywolfJointsTest, RisingBeamBuildsItsFirstQuadWithTheRetainedWidthAndCompl
     CrtRandom random(7);
     glm::vec3 origin{};
     glm::vec3 angles{};
-    const auto created = Client::Scenes::CreateFaunaJoint(
+    const auto created = Client::Joints::CreateFaunaJoint(
         joints, Client::Kernel::JointRequest{0x614, origin, origin, angles, 17, nullptr, 10, -1, 0, 0, -1}, random);
     ASSERT_TRUE(created.HasValue()) << created.Error();
     ASSERT_EQ(created.Value(), 0u);
@@ -126,7 +128,7 @@ TEST(CrywolfJointsTest, RisingBeamBuildsItsFirstQuadWithTheRetainedWidthAndCompl
     EXPECT_EQ(joint.life, 10);
     EXPECT_EQ(joint.maximumCount, 50);
     EXPECT_EQ(random.State(), 0x003d7aaeu);
-    const auto stepped = Client::Scenes::StepJoints(joints, random);
+    const auto stepped = Client::Joints::StepJoints(joints, random);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(joint.life, 9);
     EXPECT_EQ(joint.count, 2);
@@ -145,7 +147,7 @@ TEST(CrywolfJointsTest, TheBarrierBeamsFollowBothRetainedBonePointsAndStopWithTh
     glm::vec3 angles{};
     for (const std::int32_t subtype : {2, 3})
     {
-        const auto created = Client::Scenes::CreateFaunaJoint(
+        const auto created = Client::Joints::CreateFaunaJoint(
             joints, Client::Kernel::JointRequest{0x618, origin, origin, angles, subtype, &actor, 30, -1, 0, 0, -1},
             random);
         ASSERT_TRUE(created.HasValue()) << created.Error();
@@ -160,8 +162,8 @@ TEST(CrywolfJointsTest, TheBarrierBeamsFollowBothRetainedBonePointsAndStopWithTh
     EXPECT_EQ(random.State(), 7u);
     actor.effectOrigin = {10, 20, 30};
     actor.bonePoint4c = {40, 50, 60};
-    auto particles = std::make_unique<Client::World::Particles>();
-    const auto stepped = Client::Scenes::StepJoints(joints, random, nullptr, particles.get());
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    const auto stepped = Client::Joints::StepJoints(joints, random, nullptr, particles.get());
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(joints[0].position, actor.effectOrigin);
     EXPECT_EQ(joints[1].position, actor.bonePoint4c);
@@ -170,14 +172,14 @@ TEST(CrywolfJointsTest, TheBarrierBeamsFollowBothRetainedBonePointsAndStopWithTh
     ASSERT_TRUE(particles->All()[0].alive);
     EXPECT_EQ(particles->All()[0].type, 0x5d5);
     EXPECT_EQ(particles->All()[0].position, actor.effectOrigin);
-    // 0x540bf2 añade0,5 a cada componente del color que 0x538285 calculó para la partícula.
+    // 0x540bf2 adds 0.5 to each component of the color that 0x538285 computed for the particle.
     EXPECT_FLOAT_EQ(particles->All()[0].light.x, 0.9f);
     EXPECT_FLOAT_EQ(particles->All()[0].light.y, 0.58f);
     EXPECT_FLOAT_EQ(particles->All()[0].light.z, 1.3f);
     EXPECT_EQ(particles->All()[1].position, actor.bonePoint4c);
     EXPECT_EQ(random.State(), 7u);
     actor.alive = false;
-    ASSERT_TRUE(Client::Scenes::StepJoints(joints, random, nullptr, particles.get()).HasValue());
+    ASSERT_TRUE(Client::Joints::StepJoints(joints, random, nullptr, particles.get()).HasValue());
     EXPECT_FALSE(joints[0].alive);
     EXPECT_FALSE(joints[1].alive);
     EXPECT_EQ(joints[0].life, 999999998);

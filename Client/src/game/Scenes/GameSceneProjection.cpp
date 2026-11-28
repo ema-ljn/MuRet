@@ -11,7 +11,7 @@
 #include "Models/LogicalAccess.h"
 #include "Models/Cloth.h"
 #include "Ui/GameUiState.h"
-#include "MapScripts/Kalima/KalimaWorld.h"
+#include "Kernel/KalimaWater.h"
 #include <memory>
 #include <span>
 #include <cstdint>
@@ -27,8 +27,8 @@ void GameScene::PrepareDrawProjection(int frames)
         m_projection = std::make_unique<GameSceneFrameProjection>();
     auto& world = *m_context.world;
     m_projection->tail = world.DrawTail();
-    // Las uniones del objeto local de la UI (0x1a18) mueren antes del dibujo siguiente del original (Q-C1821).
-    HideUiItemJoints(m_projection->tail);
+    // The joints of the UI's local object (0x1a18) die before the original's next draw (Q-C1821).
+    Items::HideUiItemJoints(m_projection->tail);
     m_projection->lighting = DynamicLight().Lighting();
     m_projection->modelState = world.Runtime().objectModelState;
     m_projection->items = world.Runtime().itemRender;
@@ -50,11 +50,11 @@ void GameScene::PrepareDrawProjection(int frames)
     m_projection->crywolfSandOverlay = world.Runtime().crywolf.sandOverlay;
     m_projection->crywolfInterface = world.Runtime().crywolf.ui;
     m_projection->sound.reset();
-    m_projection->altLatch = world.Runtime().ui.keyLatches[UI::AltVirtualKey];
+    m_projection->altLatch = world.Runtime().ui.keyLatches[Ui::AltVirtualKey];
     m_projection->altNames = world.Runtime().ui.altNames;
     m_projection->oldWindows = world.Runtime().oldWindows;
 }
-GameDrawTailState& GameScene::FrameTail()
+Kernel::GameDrawTailState& GameScene::FrameTail()
 {
     return m_projectingFrame ? m_projection->tail : m_context.world->DrawTail();
 }
@@ -66,7 +66,7 @@ Models::ClothWorld& GameScene::FrameCloth()
 {
     return m_projectingFrame ? m_projection->cloth : *m_context.cloth;
 }
-World::ObjectModelStepState& GameScene::FrameModelState()
+Kernel::ObjectModelStepState& GameScene::FrameModelState()
 {
     return m_projectingFrame ? m_projection->modelState : m_context.world->Runtime().objectModelState;
 }
@@ -74,19 +74,19 @@ Actors::Drawing::GameItemRenderState& GameScene::FrameItemRender()
 {
     return m_projectingFrame ? m_projection->items : m_context.world->Runtime().itemRender;
 }
-World::ModelEffects& GameScene::FrameEffects()
+Effects::ModelEffects& GameScene::FrameEffects()
 {
     return m_projectingFrame ? m_projection->effects : m_context.world->Map().effects;
 }
-World::Particles& GameScene::FrameParticles()
+Particles::Particles& GameScene::FrameParticles()
 {
     return m_projectingFrame ? m_projection->particles : m_context.world->Particles();
 }
-std::span<World::WorldObject> GameScene::FrameObjects()
+std::span<Kernel::WorldObject> GameScene::FrameObjects()
 {
     return m_projectingFrame ? std::span(m_projection->objects) : std::span(m_context.world->Map().objects);
 }
-World::KalimaWorld* GameScene::FrameKalima()
+Kernel::KalimaWater* GameScene::FrameKalima()
 {
     return m_projectingFrame ? m_projection->kalima.get() : m_context.world->Map().kalima.get();
 }

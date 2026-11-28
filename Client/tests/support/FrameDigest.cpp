@@ -12,11 +12,12 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
-#include "Chat/ChatLog.h"
+#include "Ui/ChatLog.h"
 #include "Ui/PanelRegistry.h"
 #include "support/Fnv1a.h"
 #include "support/RecordingFrameTarget.h"
 #include "support/RecordingTextDrawer.h"
+#include "Chat/ChatRuntime.h"
 
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/vector_float2.hpp>
@@ -309,14 +310,14 @@ std::uint64_t StateOf(const Kernel::WorldState& world)
     writer.Add(own.life);
     writer.Add(own.mana);
     writer.Add(own.zen);
-    const UI::PanelState& panels = runtime.panels;
+    const Ui::PanelState& panels = runtime.panels;
     for (const std::uint8_t open : {panels.inventory, panels.character, panels.party, panels.warehouse, panels.chaosBox,
                                     panels.personalShop, panels.npcShop, panels.trade, panels.eventNpc})
     {
         writer.Add(open);
     }
     writer.Add(static_cast<std::uint64_t>(runtime.chat.log.entries.size()));
-    for (const UI::ChatEntry& entry : runtime.chat.log.entries)
+    for (const Ui::ChatEntry& entry : runtime.chat.log.entries)
     {
         writer.Add(std::string_view{entry.name});
         writer.Add(std::string_view{entry.text});

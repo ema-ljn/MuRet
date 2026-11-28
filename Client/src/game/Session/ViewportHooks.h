@@ -2,6 +2,7 @@
 
 #include "Actors/ViewportHooks.h"
 #include "Core/Expected.h"
+#include "GameApi.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -13,21 +14,17 @@ namespace Client::Kernel
 {
 class WorldState;
 struct ActorState;
-} // namespace Client::Kernel
-
-namespace Client::Scenes
-{
 struct WorldEntryResources;
-} // namespace Client::Scenes
+} // namespace Client::Kernel
 
 // The viewport's slots (Actors/ViewportHooks.h), each one in the module that owns the call. Route.h builds them per
 // packet.
 namespace Client::Session
 {
-class ViewportHooks final : public Actors::IViewportHooks
+class GAME_API ViewportHooks final : public Actors::IViewportHooks
 {
 public:
-    explicit ViewportHooks(const Scenes::WorldEntryResources& resources);
+    explicit ViewportHooks(const Kernel::WorldEntryResources& resources);
 
     [[nodiscard]] Core::Expected<void, std::string> StartTheTeleportAction(Kernel::ActorState& actor) const override;
     void CreateTheArrivalEffect(Kernel::ActorState& actor) const override;
@@ -47,10 +44,10 @@ public:
                                                                     std::size_t rider) const override;
 
 private:
-    const Scenes::WorldEntryResources& m_resources;
+    const Kernel::WorldEntryResources& m_resources;
 };
 
-class ViewportLeaveHooks final : public Actors::IViewportLeaveHooks
+class GAME_API ViewportLeaveHooks final : public Actors::IViewportLeaveHooks
 {
 public:
     explicit ViewportLeaveHooks(Kernel::WorldState& world);

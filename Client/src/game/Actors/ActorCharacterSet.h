@@ -8,14 +8,10 @@
 
 namespace Client::Kernel
 {
-struct ActorState;
 class WorldState;
-} // namespace Client::Kernel
-
-namespace Client::Scenes
-{
+struct ActorState;
 struct WorldEntryResources;
-} // namespace Client::Scenes
+} // namespace Client::Kernel
 
 // Another character's equipment from the 17 bytes of the list (0x5139f0), in the game: 0x12 (0x4c91fa) and F3 13
 // (0x4e316e, InventoryMoves.h). Contract: Client/docs/research/06-render-escenas-y-ui.md, "Los otros jugadores en el
@@ -44,16 +40,16 @@ class IHelperHooks;
 // 0x4053f0 and 0x512930. What MuRet does not have stops with an error after what came before. 0x443d40 and 0x443fa0
 // go through `helpers`.
 [[nodiscard]] Core::Expected<void, std::string> ApplyCharacterSet(std::size_t index, Kernel::Equipment equipment,
-                                                                  const Scenes::WorldEntryResources& resources,
+                                                                  const Kernel::WorldEntryResources& resources,
                                                                   const IHelperHooks& helpers);
 
 // 0x5139f0(0, equipment, object, helper), as the letters' portrait calls it (0x497810): the same on a character
-// outside the pool with its own helper (`helper`, Scenes::OwnHelper). Instead of 0x443d40 it turns that helper off
+// outside the pool with its own helper (`helper`, Pets::OwnHelper). Instead of 0x443d40 it turns that helper off
 // (0x513b39), and each pet goes straight to 0x443d70 on it (0x513b7b..0x513ce5), without the conditions of 0x443fa0
 // (on maps 18 to 23 0x443d70 builds nothing): the first one that builds it leaves it alive and the later ones do not
 // touch it (Q-C1026). The raven (0x420cf0) goes to the character as in the pool.
 [[nodiscard]] Core::Expected<void, std::string> ApplyCharacterSetTo(Kernel::ActorState& actor,
                                                                     const IHelperHooks& helper,
                                                                     Kernel::Equipment equipment,
-                                                                    const Scenes::WorldEntryResources& resources);
+                                                                    const Kernel::WorldEntryResources& resources);
 } // namespace Client::Actors

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "GameApi.h"
 
 #include <cstdint>
 #include <string>
@@ -8,12 +9,8 @@
 namespace Client::Kernel
 {
 struct ActorState;
-} // namespace Client::Kernel
-
-namespace Client::Scenes
-{
 struct WorldEntryResources;
-} // namespace Client::Scenes
+} // namespace Client::Kernel
 
 // The effect flags of another character (+0x78 and +0x7c) that 0x12 and 0x45 bring: 0x4e6380 and 0x42ab40.
 // Contract: Client/docs/research/06-render-escenas-y-ui.md, "Los otros jugadores en el viewport". *Static*.
@@ -27,15 +24,15 @@ namespace Client::Actors
 // instead of setting their bit. 0x400 and 0x10 turn off the 0x5ac/2 or /1 of `actor` in `effects` (0x518ac0) and
 // create another with it as owner (0x518cf0, `CreateSkillFlare`; with the table full, none), always, and set their
 // bit. 0x20 without its bit turns off the character's 0xc1/1 (0x518ac0) and creates 0xc1/1 and /2 with it as owner
-// (World::CreateWizardModelEffect, which overwrites its +0xf4 light). 0x40 without its bit turns off the 0x628/0 of
+// (Effects::CreateWizardModelEffect, which overwrites its +0xf4 light). 0x40 without its bit turns off the 0x628/0 of
 // `actor`, creates another with it as owner (PutTheSkullOn) and requests sound 0x85 on it. 0x100 on a 0x20a without
 // the bit (sound 0x84 stays in `lastSound`) turns off its 0x10f/0 (0x534f90) and creates the five 0x10f joints that
 // turn around it; 0x1000 sets its bit and creates the three 0x10f/8 (both, 0x530860 of AuraJoints).
 // With 0x2000000 and the published hero, 0x555190 adds Text[1828] with an empty name and type 1 before setting the
 // bit, even if it was already set. It needs Text.bmd and the measurer; without the bit it does not consult them.
-[[nodiscard]] Core::Expected<void, std::string> ApplyEffectFlags(Kernel::ActorState& actor, std::uint32_t flags,
-                                                                 bool publishedHero,
-                                                                 const Scenes::WorldEntryResources& resources);
+[[nodiscard]] GAME_API Core::Expected<void, std::string> ApplyEffectFlags(Kernel::ActorState& actor,
+                                                                          std::uint32_t flags, bool publishedHero,
+                                                                          const Kernel::WorldEntryResources& resources);
 
 // The two 0x518cf0 sites of an ice (for the error).
 struct IceCalls
@@ -45,10 +42,10 @@ struct IceCalls
 };
 
 // A character's ice: 0x518ac0(0xc1, character, 1) and 0xc1/1 and /2 (z + 180) with it as owner, its position, its
-// angles and its +0xf4 light, which each creation overwrites (World::CreateWizardModelEffect). Flag 0x20 (0x4e67bc)
+// angles and its +0xf4 light, which each creation overwrites (Effects::CreateWizardModelEffect). Flag 0x20 (0x4e67bc)
 // and the reply of 0x33 (0x4cd6bc) use it. With the table full, nothing and no rand().
-[[nodiscard]] Core::Expected<void, std::string>
-WrapInIce(Kernel::ActorState& actor, const Scenes::WorldEntryResources& resources, const IceCalls& calls);
+[[nodiscard]] GAME_API Core::Expected<void, std::string>
+WrapInIce(Kernel::ActorState& actor, const Kernel::WorldEntryResources& resources, const IceCalls& calls);
 
 // 0x42ab40(character, flags): only on map 30. With 0x80000, 0x400000 or 0x800000 (the first one present, in that
 // order), +0x360 at 6, 7 or 8, freeing the layer first (0x414340) if it was at 0xc; otherwise, with 0x40000, +0x360

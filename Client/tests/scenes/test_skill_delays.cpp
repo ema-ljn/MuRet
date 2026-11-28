@@ -21,11 +21,11 @@
 #include <utility>
 #include <vector>
 
-// La espera de las skills (CL9 hito 4, 06 § La espera de las skills), con un Skill.bmd inventado.
+// The skill delays (06 § La espera de las skills), with an invented Skill.bmd.
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Scenes::SkillDelayContext;
+using Client::Skills::SkillDelayContext;
 
 constexpr int OwnRecordRandoms = 3848;
 constexpr int SkillEntryRandoms = 60;
@@ -44,7 +44,6 @@ struct InventedSkill
     std::uint16_t requirement = 0;
 };
 
-// Skill.bmd con la espera (+0x28, int) y el requisito (+0x2e, WORD) de cada skill de `skills`.
 Client::Tables::SkillTable SkillsWith(std::initializer_list<InventedSkill> skills)
 {
     std::vector<std::byte> plain(Client::Tables::SkillTableSize);
@@ -88,81 +87,82 @@ struct Delays
     Client::Tables::SkillTable skills = SkillsWith({{0x11, 3000, 15}, {0x12, 0, 0}, {0x4c, 2000, 0}, {0x13, 1500, 16}});
 };
 
-// 0x5521f0: el WORD +0x2e, con la entrada abierta y cerrada.
+// 0x5521f0: the WORD +0x2e, with the entry opened and closed.
 TEST(SkillDelaysTest, TheRequirementIsTheWordAt2e)
 {
     auto tested = std::make_unique<Delays>();
     const CrtRandom expected = Advanced(tested->random, SkillEntryRandoms);
-    const auto requirement = Client::Scenes::SkillDelayRequirement(0x13, tested->Context());
+    const auto requirement = Client::Skills::SkillDelayRequirement(0x13, tested->Context());
     ASSERT_TRUE(requirement.HasValue()) << requirement.Error();
     EXPECT_EQ(requirement.Value(), 16);
     EXPECT_EQ(tested->random.State(), expected.State());
 }
 
-// 0x552990: la skill del lugar, su espera y, con la del registro en 0 y el requisito cumplido (15 <= 10 + 5), la
-// pone. Abre el registro dos veces y la entrada dos.
+// 0x552990: the slot's skill, its delay and, with the record's at 0 and the requirement met (15 <= 10 + 5), it sets
+// it. It opens the record twice and the entry twice.
 TEST(SkillDelaysTest, StartingPutsTheDelayWhenTheRequirementIsMet)
 {
     auto tested = std::make_unique<Delays>();
     const CrtRandom expected =
         Advanced(tested->random, OwnRecordRandoms + SkillEntryRandoms + SkillEntryRandoms + OwnRecordRandoms);
-    ASSERT_TRUE(Client::Scenes::StartSkillDelay(0, tested->Context()).HasValue());
+    ASSERT_TRUE(Client::Skills::StartSkillDelay(0, tested->Context()).HasValue());
     EXPECT_EQ(tested->Own().skillDelays[0], 3000);
     EXPECT_EQ(tested->random.State(), expected.State());
     EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
 }
 
-// Con el requisito sin cumplir (16 > 15), no la pone.
+// With the requirement unmet (16 > 15), it does not set it.
 TEST(SkillDelaysTest, StartingWithoutTheRequirementLeavesTheDelay)
 {
     auto tested = std::make_unique<Delays>();
-    ASSERT_TRUE(Client::Scenes::StartSkillDelay(3, tested->Context()).HasValue());
+    ASSERT_TRUE(Client::Skills::StartSkillDelay(3, tested->Context()).HasValue());
     EXPECT_EQ(tested->Own().skillDelays[3], 0);
     tested->Own().leadership = 6;
-    ASSERT_TRUE(Client::Scenes::StartSkillDelay(3, tested->Context()).HasValue());
+    ASSERT_TRUE(Client::Skills::StartSkillDelay(3, tested->Context()).HasValue());
     EXPECT_EQ(tested->Own().skillDelays[3], 1500);
 }
 
-// Sin espera en Skill.bmd, vuelve sin abrir el registro otra vez; con la espera corriendo, sin el requisito.
+// Without a delay in Skill.bmd, it returns without opening the record again; with the delay running, without the
+// requirement.
 TEST(SkillDelaysTest, StartingStopsWithoutDelayOrWithItRunning)
 {
     auto tested = std::make_unique<Delays>();
     const CrtRandom none = Advanced(tested->random, OwnRecordRandoms + SkillEntryRandoms);
-    ASSERT_TRUE(Client::Scenes::StartSkillDelay(1, tested->Context()).HasValue());
+    ASSERT_TRUE(Client::Skills::StartSkillDelay(1, tested->Context()).HasValue());
     EXPECT_EQ(tested->random.State(), none.State());
     EXPECT_EQ(tested->Own().skillDelays[1], 0);
 
     tested->Own().skillDelays[0] = 7;
     const CrtRandom running = Advanced(tested->random, OwnRecordRandoms + SkillEntryRandoms + OwnRecordRandoms);
-    ASSERT_TRUE(Client::Scenes::StartSkillDelay(0, tested->Context()).HasValue());
+    ASSERT_TRUE(Client::Skills::StartSkillDelay(0, tested->Context()).HasValue());
     EXPECT_EQ(tested->random.State(), running.State());
     EXPECT_EQ(tested->Own().skillDelays[0], 7);
 }
 
-// 0x552c50: dice si se puede usar.
+// 0x552c50
 TEST(SkillDelaysTest, TryingSaysWhetherTheSkillCanBeUsed)
 {
     auto tested = std::make_unique<Delays>();
-    const auto first = Client::Scenes::TryStartSkillDelay(0, tested->Context());
+    const auto first = Client::Skills::TryStartSkillDelay(0, tested->Context());
     ASSERT_TRUE(first.HasValue()) << first.Error();
     EXPECT_TRUE(first.Value());
     EXPECT_EQ(tested->Own().skillDelays[0], 3000);
-    const auto again = Client::Scenes::TryStartSkillDelay(0, tested->Context());
+    const auto again = Client::Skills::TryStartSkillDelay(0, tested->Context());
     ASSERT_TRUE(again.HasValue());
     EXPECT_FALSE(again.Value());
-    const auto unmet = Client::Scenes::TryStartSkillDelay(3, tested->Context());
+    const auto unmet = Client::Skills::TryStartSkillDelay(3, tested->Context());
     ASSERT_TRUE(unmet.HasValue());
     EXPECT_FALSE(unmet.Value());
-    const auto free = Client::Scenes::TryStartSkillDelay(1, tested->Context());
+    const auto free = Client::Skills::TryStartSkillDelay(1, tested->Context());
     ASSERT_TRUE(free.HasValue());
     EXPECT_TRUE(free.Value());
 }
 
-// 0x552ee3: la 0x4c se puede usar pero no le pone la espera.
+// 0x552ee3
 TEST(SkillDelaysTest, TryingTheSkill4cDoesNotPutItsDelay)
 {
     auto tested = std::make_unique<Delays>();
-    const auto tried = Client::Scenes::TryStartSkillDelay(2, tested->Context());
+    const auto tried = Client::Skills::TryStartSkillDelay(2, tested->Context());
     ASSERT_TRUE(tried.HasValue());
     EXPECT_TRUE(tried.Value());
     EXPECT_EQ(tested->Own().skillDelays[2], 0);
@@ -173,12 +173,12 @@ TEST(SkillDelaysTest, WithoutSkillBmdItIsACut)
     auto tested = std::make_unique<Delays>();
     SkillDelayContext context = tested->Context();
     context.skills = nullptr;
-    const auto started = Client::Scenes::StartSkillDelay(0, context);
+    const auto started = Client::Skills::StartSkillDelay(0, context);
     ASSERT_FALSE(started.HasValue());
     EXPECT_NE(started.Error().find("0x552990"), std::string::npos) << started.Error();
 }
 
-// 0x552f10: baja las esperas de los +0x6a + 2 primeros lugares, sin pasar de 0, con el registro abierto.
+// 0x552f10: lowers the delays of the first +0x6a + 2 slots, not below 0, with the record open.
 TEST(SkillDelaysTest, TheCountDownLowersTheFirstSlots)
 {
     auto tested = std::make_unique<Delays>();
@@ -190,7 +190,7 @@ TEST(SkillDelaysTest, TheCountDownLowersTheFirstSlots)
     own.skillDelays[4] = 100;
     own.skillDelays[2] = -5;
     const CrtRandom expected = Advanced(tested->random, OwnRecordRandoms);
-    ASSERT_TRUE(Client::Scenes::CountDownSkillDelays(40, tested->Context()).HasValue());
+    ASSERT_TRUE(Client::Skills::CountDownSkillDelays(40, tested->Context()).HasValue());
     EXPECT_EQ(own.skillDelays[0], 60);
     EXPECT_EQ(own.skillDelays[1], 0);
     EXPECT_EQ(own.skillDelays[2], -5);
@@ -199,7 +199,7 @@ TEST(SkillDelaysTest, TheCountDownLowersTheFirstSlots)
     EXPECT_EQ(tested->random.State(), expected.State());
 }
 
-// 5530c2 SUB32 seguido de CMP signed: la resta desborda como DWORD antes de truncar negativos.
+// 0x5530c2: a SUB32 followed by a signed CMP: the subtraction wraps as a DWORD before negatives are clamped.
 TEST(SkillDelaysTest, TheCountDownWrapsBeforeTheSignedClamp)
 {
     for (const auto elapsed : {std::numeric_limits<std::int32_t>::min(), std::int32_t{-1}})
@@ -210,7 +210,7 @@ TEST(SkillDelaysTest, TheCountDownWrapsBeforeTheSignedClamp)
         own.skillDelays[0] = elapsed == -1 ? std::numeric_limits<std::int32_t>::max() : 1;
         own.skillDelays[1] = -7;
         own.skillDelays[2] = 0;
-        const auto counted = Client::Scenes::CountDownSkillDelays(elapsed, tested->Context());
+        const auto counted = Client::Skills::CountDownSkillDelays(elapsed, tested->Context());
         ASSERT_TRUE(counted.HasValue()) << counted.Error();
         EXPECT_EQ(own.skillDelays[0], 0);
         EXPECT_EQ(own.skillDelays[1], -7);
@@ -218,15 +218,15 @@ TEST(SkillDelaysTest, TheCountDownWrapsBeforeTheSignedClamp)
     }
 }
 
-// Con +0x6a en 0xfe o más, el lazo llegaría al lugar 255, que es el equipo (+0xb68): corta.
+// With +0x6a at 0xfe or more, the loop would reach slot 255, which is the equipment (+0xb68): it cuts.
 TEST(SkillDelaysTest, TheCountDownPastTheDelaysIsACut)
 {
     auto tested = std::make_unique<Delays>();
     tested->Own().byte6a = 0xfe;
-    const auto counted = Client::Scenes::CountDownSkillDelays(1, tested->Context());
+    const auto counted = Client::Skills::CountDownSkillDelays(1, tested->Context());
     ASSERT_FALSE(counted.HasValue());
     EXPECT_NE(counted.Error().find("0x5530bb"), std::string::npos) << counted.Error();
     tested->Own().byte6a = 0xfd;
-    EXPECT_TRUE(Client::Scenes::CountDownSkillDelays(1, tested->Context()).HasValue());
+    EXPECT_TRUE(Client::Skills::CountDownSkillDelays(1, tested->Context()).HasValue());
 }
 } // namespace

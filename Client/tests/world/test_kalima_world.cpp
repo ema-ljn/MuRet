@@ -1,4 +1,5 @@
 #include "Crt/CrtRandom.h"
+#include "Kernel/KalimaWater.h"
 #include "Maps/MapId.h"
 #include "MapScripts/Kalima/KalimaWorld.h"
 #include "MapScripts/Kalima/KalimaResources.h"
@@ -12,6 +13,7 @@
 #include "Render/SpriteVertex.h"
 #include "Render/TextureSlot.h"
 #include "support/GoldenDir.h"
+#include "support/KalimaWaves.h"
 #include "support/TemporaryFolder.h"
 #include <gtest/gtest.h>
 #include <algorithm>
@@ -30,10 +32,10 @@
 namespace
 {
 using Client::Crt::CrtRandom;
+using Client::Kernel::KalimaFrameContext;
+using Client::MapScripts::Kalima::KalimaWorld;
 using Client::Render::ModelBatch;
 using Client::Render::TextureSlot;
-using Client::World::KalimaFrameContext;
-using Client::World::KalimaWorld;
 
 TEST(KalimaWorldTest, MapMembershipDoesNotCreateAnOwner)
 {
@@ -61,10 +63,10 @@ TEST(KalimaWorldTest, TogglesBeforeTheRealWaveKernelAndConsumesNoRandomOutsideTh
     KalimaWorld world(24);
     CrtRandom random(17);
     ASSERT_TRUE(world.Disturb(64, 64, 4, 1000000, random).HasValue());
-    auto expected = std::make_unique<Client::World::KalimaWaveState>(world.Waves());
+    auto expected = std::make_unique<Client::MapScripts::Kalima::KalimaWaveState>(world.Waves());
     EXPECT_NE(expected->planes[0][128 * 256 + 128], 0u);
     expected->selected = true;
-    Client::World::UpdateKalimaWaves(*expected);
+    Client::MapScripts::Kalima::UpdateKalimaWaves(*expected);
     const auto state = random.State();
     ASSERT_TRUE(world.Update(KalimaFrameContext{1, 0, 64, 64, random}).HasValue());
     EXPECT_EQ(random.State(), state);
@@ -107,7 +109,7 @@ TEST(KalimaWorldTest, DrawsBothRealModesWithCheckerboardTrianglesAndNoSimulation
     EXPECT_FLOAT_EQ(batch.Vertices()[0].uv.y, 1.0f);
     EXPECT_EQ(batch.Vertices()[0].color, (Client::Render::Color{0.2f, 0.5f, 0.65f, 1}));
     EXPECT_EQ(batch.Vertices()[10086].color, (Client::Render::Color{0, 0, 0, 1}));
-    // Columna impar: la otra diagonal corta por arriba-derecha / abajo-izquierda.
+    // Odd column: the other diagonal cuts top-right / bottom-left.
     EXPECT_EQ(batch.Vertices()[8].position.x, 5200.0f);
     EXPECT_EQ(batch.Vertices()[8].position.y, 5700.0f);
     EXPECT_FALSE(world.Waves().selected);
@@ -130,7 +132,7 @@ TEST(KalimaWorldTest, HighlightKeepsTheUnspilledLightForBlueOnTheUpdatedSurface)
                                              { return candidate.position.x == 5800 && candidate.position.y == 5650; });
     ASSERT_NE(vertex, vertices.end());
     ASSERT_EQ(vertex->position.z, 341.75f);
-    // 41d257 conserva la luz x87 para el azul; rojo/verde recargan su copia float.
+    // 0x41d257 keeps the x87 light for the blue; red/green reload their float copy.
     EXPECT_EQ(std::bit_cast<std::uint32_t>(vertex->color.red), 0xbda71640u);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(vertex->color.green), 0xbe50dbd0u);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(vertex->color.blue), 0xbe7aa15fu);
@@ -143,13 +145,13 @@ TEST(KalimaWorldTest, PerturbationKeepsTheSignedShiftStrictDiskAndInteriorBorder
     ASSERT_TRUE(world.Disturb(64, 64, 3, -1000000, random).HasValue());
     const auto& plane = world.Waves().planes[0];
     EXPECT_EQ(plane[128 * 256 + 128], 0xfffffffcU);
-    EXPECT_EQ(plane[128 * 256 + 131], 0u); // distancia² == radio² queda afuera.
+    EXPECT_EQ(plane[128 * 256 + 131], 0u); // distance² == radius² stays outside.
     EXPECT_EQ(random.State(), initialRandom);
     ASSERT_TRUE(world.Disturb(0, 0, 20, 1000000000, random).HasValue());
-    for (std::size_t index = 0; index < Client::World::KalimaWaveSide; ++index)
+    for (std::size_t index = 0; index < Client::MapScripts::Kalima::KalimaWaveSide; ++index)
     {
         EXPECT_EQ(plane[index], 0u);
-        EXPECT_EQ(plane[index * Client::World::KalimaWaveSide], 0u);
+        EXPECT_EQ(plane[index * Client::MapScripts::Kalima::KalimaWaveSide], 0u);
     }
     EXPECT_NE(plane[257], 0u);
 }
@@ -207,10 +209,10 @@ TEST(KalimaWorldTest, ExplicitProjectionCopiesAllStateAndHasIndependentLifetime)
     CrtRandom random;
     ASSERT_TRUE(world->Disturb(64, 64, 4, 1000000, random).HasValue());
     auto projected = world->CloneForFrame();
-    EXPECT_EQ(projected->Waves().planes, world->Waves().planes);
+    EXPECT_EQ(Client::Tests::WavesOf(*projected).planes, world->Waves().planes);
     ASSERT_TRUE(projected->Update(KalimaFrameContext{1, 1000, 64, 64, random}).HasValue());
     EXPECT_FALSE(world->Waves().selected);
-    EXPECT_TRUE(projected->Waves().selected);
+    EXPECT_TRUE(Client::Tests::WavesOf(*projected).selected);
     world.reset();
     EXPECT_TRUE(projected->Height(6400, 6400).has_value());
 }
@@ -317,9 +319,9 @@ TEST(KalimaWorldTest, AFailedPeriodicReadKeepsTheAlreadyToggledAndUpdatedWaveKer
     KalimaWorld world(24);
     CrtRandom random(1);
     ASSERT_TRUE(world.Disturb(64, 64, 3, 1000000, random).HasValue());
-    auto expected = std::make_unique<Client::World::KalimaWaveState>(world.Waves());
+    auto expected = std::make_unique<Client::MapScripts::Kalima::KalimaWaveState>(world.Waves());
     expected->selected = true;
-    Client::World::UpdateKalimaWaves(*expected);
+    Client::MapScripts::Kalima::UpdateKalimaWaves(*expected);
     KalimaFrameContext context{1, 1000, 64, 64, random};
     context.readHeroX = []() -> Client::Core::Expected<std::int32_t, std::string>
     { return Client::Core::Unexpected(std::string("X periódico no disponible")); };
@@ -346,7 +348,7 @@ TEST(KalimaResourcesTest, LoadsTheRealObject25FilesIntoNativeSlotsAndSampling)
     EXPECT_EQ(set[1].slot, 0x24);
     EXPECT_EQ(set[1].sampling.filter, Client::Data::Textures::Filter::Nearest);
     EXPECT_EQ(set[1].sampling.wrap, Client::Data::Textures::Wrap::Clamp);
-    const auto loaded = Client::World::LoadKalimaTextures(Client::Tests::RepoDataDir());
+    const auto loaded = Client::MapScripts::Kalima::LoadKalimaTextures(Client::Tests::RepoDataDir());
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     ASSERT_EQ(loaded.Value().size(), 2u);
     EXPECT_EQ(loaded.Value()[0].texture.format, Client::Data::Textures::PixelFormat::Rgba);
@@ -357,6 +359,6 @@ TEST(KalimaResourcesTest, LoadsTheRealObject25FilesIntoNativeSlotsAndSampling)
 TEST(KalimaResourcesTest, MissingFilesAreAnErrorBeforeAnyUpload)
 {
     Client::Tests::TemporaryFolder empty("kalima-empty");
-    EXPECT_FALSE(Client::World::LoadKalimaTextures(empty.Path()).HasValue());
+    EXPECT_FALSE(Client::MapScripts::Kalima::LoadKalimaTextures(empty.Path()).HasValue());
 }
 } // namespace

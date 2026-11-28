@@ -1,10 +1,11 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "GameApi.h"
 #include "Tables/ItemTable.h"
 #include "Data/Terrain/TerrainGrid.h"
 #include "Actors/ActionSend.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Audio/SoundId.h"
 
 #include <cstdint>
@@ -39,7 +40,7 @@ struct ActorStopContext
     // The current world (DAT_006c9dd0) and the Fenrir latch (0x7d3a0d0, movementSpeed.itemLatch).
     Kernel::WorldRuntime& runtime;
     // DAT_006d5dc8: the flying maps look at the cell only in scene 5 (0x4f23a2).
-    Scenes::SceneId scene;
+    Kernel::SceneId scene;
     // The actions of Player.bmd: 0x4ea030 does not set one the model lacks.
     const Models::Skeleton& playerSkeleton;
     // *[0x7758550], Item.bmd in memory: the weapon matrix reads byte +0x1e of the weapon's record
@@ -70,6 +71,6 @@ struct ActorStopResult
 // action 0x82, or nothing if it already has it; then the suffix runs. Error if a dependency it consults is missing:
 // TerrainWall for the cases that read it, sendAction when sitting down, or the sound table when the suffix's gate
 // opens.
-[[nodiscard]] Core::Expected<ActorStopResult, std::string> SetActorStop(Kernel::ActorState& actor,
-                                                                        const ActorStopContext& context);
+[[nodiscard]] GAME_API Core::Expected<ActorStopResult, std::string> SetActorStop(Kernel::ActorState& actor,
+                                                                                 const ActorStopContext& context);
 } // namespace Client::Actors

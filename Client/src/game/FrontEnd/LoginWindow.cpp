@@ -1,6 +1,6 @@
 #include "FrontEnd/LoginWindow.h"
 
-#include "Session/Credentials.h"
+#include "FrontEnd/Credentials.h"
 #include "Core/PixelSize.h"
 #include "Tables/TextTable.h"
 #include "Input/InputEvent.h"
@@ -22,12 +22,12 @@
 #include <string_view>
 #include <utility>
 
-namespace Client::UI
+namespace Client::FrontEnd
 {
 namespace
 {
-// 0x6415c0: el fondo (login_back, slot 0x13), los campos (login_me, 0x14) y los botones de 0x61ccb0
-// (message_ok_b_all, 0x724, y loding_cancel_b_all, 0x725), de tres cuadros.
+// 0x6415c0: the background (login_back, slot 0x13), the fields (login_me, 0x14) and the buttons of 0x61ccb0
+// (message_ok_b_all, 0x724, and loding_cancel_b_all, 0x725), of three frames.
 constexpr Render::TextureSlot BackgroundSlot{0x13};
 constexpr Render::TextureSlot FieldSlot{0x14};
 constexpr Render::TextureSlot OkSlot{0x724};
@@ -45,8 +45,8 @@ constexpr int CancelLeft = 211;
 constexpr int ButtonWidth = 54;
 constexpr int ButtonHeight = 30;
 
-// 0x641990: lo de cada campo en (+6, +6); los rótulos 450 y 451 en (+30, +113) y (+30, +139); el
-// título en (+111, +80).
+// 0x641990: each field's content at (+6, +6); labels 450 and 451 at (+30, +113) and (+30, +139); the
+// title at (+111, +80).
 constexpr int FieldTextInset = 6;
 constexpr std::size_t AccountLabelText = 450;
 constexpr std::size_t PasswordLabelText = 451;
@@ -56,9 +56,9 @@ constexpr int PasswordLabelTop = 139;
 constexpr int TitleLeft = 111;
 constexpr int TitleTop = 80;
 
-// 0x641a7a..0x641a91: los rótulos con DAT_05763560, en blanco y sin fondo. FieldStyle conserva
-// la presentación previa de MuRet: sus colores y fuente efectivos aún deben contrastarse con la
-// configuración del EDIT activo, 0x468320 (06 § La cuenta y la clave).
+// 0x641a7a..0x641a91: the labels with DAT_05763560, in white and without a background. FieldStyle keeps
+// MuRet's previous presentation: its effective colors and font still have to be checked against the
+// configuration of the active EDIT, 0x468320 (06 § La cuenta y la clave).
 constexpr Render::Text::TextStyle LabelStyle{Render::Text::FontKind::OtherFace12,
                                              Render::Text::TextColors{0xffffffff, 0}};
 constexpr Render::Text::TextStyle FieldStyle{Render::Text::FontKind::Normal, Render::Text::TextColors{0xffd2e6ff, 0}};
@@ -69,16 +69,16 @@ LoginLayout LayoutLogin(Core::PixelSize screen)
     const int x = (screen.width - Width) / 2;
     const int y = (screen.height - Height) * 2 / 3;
     return LoginLayout{
-        .window = Rect{.x = x, .y = y, .width = Width, .height = Height},
-        .account = Rect{.x = x + FieldLeft, .y = y + AccountTop, .width = FieldWidth, .height = FieldHeight},
-        .password = Rect{.x = x + FieldLeft, .y = y + PasswordTop, .width = FieldWidth, .height = FieldHeight},
-        .ok = Rect{.x = x + OkLeft, .y = y + ButtonsTop, .width = ButtonWidth, .height = ButtonHeight},
-        .cancel = Rect{.x = x + CancelLeft, .y = y + ButtonsTop, .width = ButtonWidth, .height = ButtonHeight}};
+        .window = Ui::Rect{.x = x, .y = y, .width = Width, .height = Height},
+        .account = Ui::Rect{.x = x + FieldLeft, .y = y + AccountTop, .width = FieldWidth, .height = FieldHeight},
+        .password = Ui::Rect{.x = x + FieldLeft, .y = y + PasswordTop, .width = FieldWidth, .height = FieldHeight},
+        .ok = Ui::Rect{.x = x + OkLeft, .y = y + ButtonsTop, .width = ButtonWidth, .height = ButtonHeight},
+        .cancel = Ui::Rect{.x = x + CancelLeft, .y = y + ButtonsTop, .width = ButtonWidth, .height = ButtonHeight}};
 }
 
-LoginWindow::LoginWindow(TextureSizes sizes, const Tables::TextTable* texts)
-    : m_sizes(std::move(sizes)), m_texts(texts), m_account(App::MaxCredentialBytes, false),
-      m_password(App::MaxCredentialBytes, true), m_ok(OkSlot, ButtonWidth, ButtonHeight),
+LoginWindow::LoginWindow(Ui::TextureSizes sizes, const Tables::TextTable* texts)
+    : m_sizes(std::move(sizes)), m_texts(texts), m_account(FrontEnd::MaxCredentialBytes, false),
+      m_password(FrontEnd::MaxCredentialBytes, true), m_ok(OkSlot, ButtonWidth, ButtonHeight),
       m_cancel(CancelSlot, ButtonWidth, ButtonHeight)
 {
 }
@@ -87,8 +87,8 @@ void LoginWindow::Open(LoginFocus focus)
 {
     m_open = true;
     m_focus = focus;
-    m_ok = Button(OkSlot, ButtonWidth, ButtonHeight);
-    m_cancel = Button(CancelSlot, ButtonWidth, ButtonHeight);
+    m_ok = Ui::Button(OkSlot, ButtonWidth, ButtonHeight);
+    m_cancel = Ui::Button(CancelSlot, ButtonWidth, ButtonHeight);
 }
 
 void LoginWindow::Close()
@@ -112,29 +112,30 @@ void LoginWindow::SetTitle(std::string title)
     m_title = std::move(title);
 }
 
-const TextField& LoginWindow::Account() const
+const Ui::TextField& LoginWindow::Account() const
 {
     return m_account;
 }
 
-const TextField& LoginWindow::Password() const
+const Ui::TextField& LoginWindow::Password() const
 {
     return m_password;
 }
 
-Rect LoginWindow::Bounds(Core::PixelSize screen) const
+Ui::Rect LoginWindow::Bounds(Core::PixelSize screen) const
 {
     return LayoutLogin(screen).window;
 }
 
-std::optional<LoginRequest> LoginWindow::Step(const Input::InputState& input, Core::PixelSize screen, NewUiTurn turn)
+std::optional<LoginRequest> LoginWindow::Step(const Input::InputState& input, Core::PixelSize screen,
+                                              Ui::NewUiTurn turn)
 {
     if (!m_open)
     {
         return std::nullopt;
     }
     Place(screen);
-    const std::optional<Point> mouse = MouseOfTheTurn(turn, input, screen);
+    const std::optional<Ui::Point> mouse = Ui::MouseOfTheTurn(turn, input, screen);
     if (turn.logic && mouse && input.WasPressed(Input::MouseButton::Left))
     {
         if (m_layout.account.Contains(*mouse))
@@ -162,8 +163,8 @@ std::optional<LoginRequest> LoginWindow::Step(const Input::InputState& input, Co
     {
         return Cancel();
     }
-    // 0x6418b0: Enter y Esc, si el byte +0x31 del mouse (0x640850) está en 0. Solo lo escribe su
-    // init, en 0 (0x640926): valen también con un botón del mouse abajo.
+    // 0x6418b0: Enter and Esc, if the mouse's byte +0x31 (0x640850) is 0. Only its init writes it, at 0
+    // (0x640926): they also work with a mouse button down.
     if (input.TakePress(Input::Key::Enter))
     {
         return Send();
@@ -183,22 +184,22 @@ void LoginWindow::Draw(Render::SpriteBatch& sprites, Render::Frame::ITextDrawer&
     }
     Place(screen);
     sprites.SetBlend(Render::BlendMode::Alpha);
-    sprites.Image(PixelImage(BackgroundSlot, m_layout.window, m_sizes(BackgroundSlot)));
-    sprites.Image(PixelImage(FieldSlot, m_layout.account, m_sizes(FieldSlot)));
-    sprites.Image(PixelImage(FieldSlot, m_layout.password, m_sizes(FieldSlot)));
+    sprites.Image(Ui::PixelImage(BackgroundSlot, m_layout.window, m_sizes(BackgroundSlot)));
+    sprites.Image(Ui::PixelImage(FieldSlot, m_layout.account, m_sizes(FieldSlot)));
+    sprites.Image(Ui::PixelImage(FieldSlot, m_layout.password, m_sizes(FieldSlot)));
     sprites.Image(m_ok.Image(m_sizes));
     sprites.Image(m_cancel.Image(m_sizes));
 
     DrawField(text, m_account, m_layout.account, screen);
     DrawField(text, m_password, m_layout.password, screen);
 
-    const Rect& window = m_layout.window;
+    const Ui::Rect& window = m_layout.window;
     const int labelX = Render::Text::DesignX(window.x + LabelLeft, screen);
-    if (const auto account = TextAt(m_texts, AccountLabelText); account && !account->empty())
+    if (const auto account = Ui::TextAt(m_texts, AccountLabelText); account && !account->empty())
     {
         text.Draw(labelX, Render::Text::DesignY(window.y + AccountLabelTop, screen), *account, LabelStyle);
     }
-    if (const auto password = TextAt(m_texts, PasswordLabelText); password && !password->empty())
+    if (const auto password = Ui::TextAt(m_texts, PasswordLabelText); password && !password->empty())
     {
         text.Draw(labelX, Render::Text::DesignY(window.y + PasswordLabelTop, screen), *password, LabelStyle);
     }
@@ -209,7 +210,7 @@ void LoginWindow::Draw(Render::SpriteBatch& sprites, Render::Frame::ITextDrawer&
     }
 }
 
-TextField& LoginWindow::Focused()
+Ui::TextField& LoginWindow::Focused()
 {
     return m_focus == LoginFocus::Account ? m_account : m_password;
 }
@@ -236,14 +237,14 @@ void LoginWindow::TypeInOrder(std::string_view typed)
 void LoginWindow::Place(Core::PixelSize screen)
 {
     m_layout = LayoutLogin(screen);
-    m_ok.MoveTo(Point{m_layout.ok.x, m_layout.ok.y});
-    m_cancel.MoveTo(Point{m_layout.cancel.x, m_layout.cancel.y});
+    m_ok.MoveTo(Ui::Point{m_layout.ok.x, m_layout.ok.y});
+    m_cancel.MoveTo(Ui::Point{m_layout.cancel.x, m_layout.cancel.y});
 }
 
 LoginRequest LoginWindow::Send()
 {
-    // 0x641bf0: cierra la ventana de arriba y mira los campos, sin tocarlos: con la cuenta vacía,
-    // la clave queda para cuando el aviso abra otra vez la cuenta.
+    // 0x641bf0: closes the top window and checks the fields, without touching them: with the account empty,
+    // the password stays for when the notice opens the account again.
     m_open = false;
     if (m_account.Size() == 0)
     {
@@ -255,19 +256,19 @@ LoginRequest LoginWindow::Send()
     }
     LoginRequest request{.kind = LoginRequest::Kind::Submit,
                          .credentials =
-                             App::Credentials{std::string(m_account.Value()), std::string(m_password.Value())}};
+                             FrontEnd::Credentials{std::string(m_account.Value()), std::string(m_password.Value())}};
     m_password.Clear();
     return request;
 }
 
 LoginRequest LoginWindow::Cancel()
 {
-    // Close vacía la clave.
+    // Close empties the password.
     Close();
     return LoginRequest{.kind = LoginRequest::Kind::Cancel, .credentials = {}};
 }
 
-void LoginWindow::DrawField(Render::Frame::ITextDrawer& text, const TextField& field, const Rect& area,
+void LoginWindow::DrawField(Render::Frame::ITextDrawer& text, const Ui::TextField& field, const Ui::Rect& area,
                             Core::PixelSize screen) const
 {
     const int x = Render::Text::DesignX(area.x + FieldTextInset, screen);
@@ -278,4 +279,4 @@ void LoginWindow::DrawField(Render::Frame::ITextDrawer& text, const TextField& f
         text.Draw(x, y, shown, FieldStyle);
     }
 }
-} // namespace Client::UI
+} // namespace Client::FrontEnd

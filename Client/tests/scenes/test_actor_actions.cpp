@@ -9,11 +9,12 @@
 #include "Models/Skeleton.h"
 #include "Actors/ActionSend.h"
 #include "Kernel/ActorState.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
 #include "Sound/SoundRequests.h"
 #include "support/PlayerActors.h"
 #include "support/SentActions.h"
+#include "Actors/MovementSpeed.h"
 
 #include <gtest/gtest.h>
 
@@ -36,7 +37,7 @@ using Client::Actors::ActorStopContext;
 using Client::Crt::CrtRandom;
 using Client::Kernel::ActorState;
 using Client::Kernel::NoItemModel;
-using Client::Scenes::SceneId;
+using Client::Kernel::SceneId;
 using Client::Tests::AfterDraws;
 using Client::Tests::FirstSeedWhere;
 using Client::Tests::UnarmedPlayer;
@@ -109,7 +110,12 @@ protected:
         return actor.animation.action;
     }
 
-    Client::Kernel::WorldRuntime m_runtime{.map = 0, .movementSpeed = {}};
+    Client::Kernel::WorldRuntime m_runtime = []
+    {
+        Client::Kernel::WorldRuntime runtime;
+        runtime.map = 0;
+        return runtime;
+    }();
     SceneId m_scene = SceneId::Game;
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
     Client::Models::Skeleton m_actorModelSkeleton = Client::Tests::PlayerActionsSkeleton();

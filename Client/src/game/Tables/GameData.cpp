@@ -18,7 +18,7 @@
 #include "Tables/NpcNames.h"
 #include "Tables/SlideTable.h"
 #include "Tables/TextTable.h"
-#include "Chat/MacroFile.h"
+#include "Tables/MacroFile.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -206,16 +206,16 @@ Core::Expected<std::vector<CreditEntry>, std::string> LoadCreditsFile(const std:
 }
 
 // 0x61c1c0: without the file, or unable to read it, the macros stay empty.
-Core::Expected<UI::Macros, std::string> LoadMacros(const std::filesystem::path& dataRoot)
+Core::Expected<Tables::Macros, std::string> LoadMacros(const std::filesystem::path& dataRoot)
 {
     std::error_code error;
     const auto path = Data::ResolveDataPath(dataRoot, MacroFile, error);
     if (error || !path)
-        return UI::Macros{};
+        return Tables::Macros{};
     const auto file = Data::ReadDataFilePrefix(*path, MaxMacroFileBytes);
     if (!file.HasValue())
-        return UI::Macros{};
-    auto macros = UI::ReadTheMacros(std::as_bytes(std::span(file.Value())));
+        return Tables::Macros{};
+    auto macros = Tables::ReadTheMacros(std::as_bytes(std::span(file.Value())));
     if (!macros.HasValue())
         return Core::Unexpected(std::format("{}: {}", MacroFile, macros.Error()));
     return std::move(macros).Value();

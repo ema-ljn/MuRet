@@ -1,6 +1,6 @@
 #include "App/AutoLogin.h"
 
-#include "Session/Credentials.h"
+#include "FrontEnd/Credentials.h"
 #include "Session/ServerSession.h"
 #include "Session/SessionState.h"
 #include "Core/Log.h"
@@ -9,7 +9,7 @@
 
 namespace Client::App
 {
-AutoLogin::AutoLogin(ServerSession& session, Credentials credentials, Core::Log& log)
+AutoLogin::AutoLogin(ServerSession& session, FrontEnd::Credentials credentials, Core::Log& log)
     : m_session(session), m_credentials(std::move(credentials)), m_log(log)
 {
 }
@@ -22,29 +22,29 @@ void AutoLogin::Poll()
     }
     switch (m_session.State())
     {
-    case SessionState::ChoosingServer:
+    case Session::SessionState::ChoosingServer:
         Choose();
         return;
-    case SessionState::WaitingCredentials:
+    case Session::SessionState::WaitingCredentials:
         Submit();
         return;
-    case SessionState::Idle:
-    case SessionState::ConnectingConnectServer:
-    case SessionState::WaitingConnectHello:
-    case SessionState::WaitingServerList:
-    case SessionState::WaitingServerAddress:
-    case SessionState::ConnectingGameServer:
-    case SessionState::WaitingGameHello:
-    case SessionState::WaitingLoginResult:
-    case SessionState::LoggedIn:
-    case SessionState::WaitingCharacterList:
-    case SessionState::ChoosingCharacter:
-    case SessionState::WaitingCreateResult:
-    case SessionState::WaitingDeleteResult:
-    case SessionState::EnteringWorld:
-    case SessionState::InWorld:
-    case SessionState::QuitOrdered:
-    case SessionState::Failed:
+    case Session::SessionState::Idle:
+    case Session::SessionState::ConnectingConnectServer:
+    case Session::SessionState::WaitingConnectHello:
+    case Session::SessionState::WaitingServerList:
+    case Session::SessionState::WaitingServerAddress:
+    case Session::SessionState::ConnectingGameServer:
+    case Session::SessionState::WaitingGameHello:
+    case Session::SessionState::WaitingLoginResult:
+    case Session::SessionState::LoggedIn:
+    case Session::SessionState::WaitingCharacterList:
+    case Session::SessionState::ChoosingCharacter:
+    case Session::SessionState::WaitingCreateResult:
+    case Session::SessionState::WaitingDeleteResult:
+    case Session::SessionState::EnteringWorld:
+    case Session::SessionState::InWorld:
+    case Session::SessionState::QuitOrdered:
+    case Session::SessionState::Failed:
         return;
     }
 }
@@ -53,7 +53,7 @@ void AutoLogin::Choose()
 {
     if (!m_round.chose)
     {
-        // Una lista vacía no llega a ChoosingServer: la sesión falla con EmptyServerList.
+        // An empty list does not reach ChoosingServer: the session fails with EmptyServerList.
         if (m_session.ServerList().empty())
         {
             return;

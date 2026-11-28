@@ -13,11 +13,11 @@
 #include "Chat/ChatBubbles.h"
 #include "Guild/GuildState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "FrontEnd/SelectionInventory.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "FrontEnd/SelectionState.h"
 #include "FrontEnd/LoginModels.h"
 #include "Camera/GameCamera.h"
@@ -28,12 +28,18 @@
 #include "support/RecordingSink.h"
 #include "support/Bytes.h"
 #include "support/SameBytes.h"
-#include "Chat/ChatInput.h"
+#include "Ui/ChatInput.h"
 #include "Ui/MessageArea.h"
 #include "Chat/WhisperSenders.h"
 #include "Audio/SoundId.h"
 
 #include "support/SceneDataFiles.h"
+#include "Chat/ChatRuntime.h"
+#include "Items/HudItems.h"
+#include "Ui/GameUiState.h"
+#include "Npc/NpcWindowState.h"
+#include "CastleSiege/CastleSiegeState.h"
+#include "Ui/SlideBanner.h"
 
 #include <gtest/gtest.h>
 
@@ -50,12 +56,14 @@
 #include <utility>
 #include <vector>
 
-// El chat que llega (CL8 hito 3; 04 § El chat que llega): 0x4c6070, 0x4e33fc, 0x4e34ea, 0x4e366f, 0x4c65b0 y
-// 0x4dd570 sobre el mundo. Los nombres y los textos son inventados.
+// The incoming chat (CL8 milestone 3; 04 § El chat que llega): 0x4c6070, 0x4e33fc, 0x4e34ea, 0x4e366f, 0x4c65b0 and
+// 0x4dd570 on the world. The names and the texts are made up.
 namespace
 {
+using Client::Chat::ChatReceiveContext;
 using Client::Crt::CrtRandom;
 using Client::Kernel::ActorState;
+using Client::Kernel::SceneId;
 using Client::Kernel::WorldState;
 using Client::Protocol::Chat::Chat;
 using Client::Protocol::Chat::KeyChat;
@@ -66,8 +74,6 @@ using Client::Protocol::Player::OptionData;
 using Client::Render::Text::FontKind;
 using Client::Render::Text::ITextMeasure;
 using Client::Render::Text::TextExtent;
-using Client::Scenes::ChatReceiveContext;
-using Client::Scenes::SceneId;
 
 class LetterMeasure final : public ITextMeasure
 {
@@ -113,7 +119,7 @@ protected:
                                   .chosenSlot = std::uint8_t{1}};
     }
 
-    // Un jugador vivo y a la vista en `index`.
+    // A live player in view at `index`.
     ActorState& Player(std::size_t index, std::string_view name)
     {
         ActorState& actor = m_world->Actors()[index];
@@ -131,7 +137,7 @@ protected:
         return m_world->Runtime();
     }
 
-    // El estado del rand() después de `count` más desde la semilla.
+    // The rand() state after `count` more from the seed.
     [[nodiscard]] static std::uint32_t After(std::uint32_t count)
     {
         CrtRandom expected(Seed);
@@ -144,20 +150,20 @@ protected:
     LetterMeasure m_letters;
 };
 
-// 0x4c6386: el chat normal va a un globo (0x557560 con 0) y al chat (el tipo 3), con 60 bytes desde pkt[0xd].
+// 0x4c6386: the normal chat goes to a bubble (0x557560 with 0) and to the chat (type 3), with 60 bytes from pkt[0xd].
 TEST_F(ChatReceiveTest, AChatGoesToABubbleAndToTheChat)
 {
     Player(7, "Zorzal");
-    ASSERT_TRUE(Client::Scenes::ApplyChat(SpokenBy<Chat>("Zorzal", "buen dia"), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyChat(SpokenBy<Chat>("Zorzal", "buen dia"), Context()).HasValue());
 
-    const Client::Scenes::ChatBubble& bubble = Runtime().chat.bubbles[0];
+    const Client::Chat::ChatBubble& bubble = Runtime().chat.bubbles[0];
     EXPECT_EQ(bubble.owner, std::optional<std::size_t>(7));
     EXPECT_EQ(bubble.name, "Zorzal");
     EXPECT_EQ(bubble.line1, "buen dia");
     EXPECT_EQ(bubble.time1, 2 * 8 + 0xa0);
     EXPECT_EQ(bubble.color, 3);
     ASSERT_EQ(Runtime().chat.log.entries.size(), 1u);
-    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::UI::ChatMessage);
+    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::Ui::ChatMessage);
     EXPECT_EQ(Runtime().chat.log.entries[0].text, "buen dia");
     EXPECT_EQ(m_random.State(), After(0));
 }
@@ -170,7 +176,7 @@ TEST_F(ChatReceiveTest, AtTheLoginTheChatOnlyAsksForTheListAgain)
     ChatReceiveContext context = Context(SceneId::Login);
     context.measure = nullptr;
     context.requestServerList = [&requests] { ++requests; };
-    ASSERT_TRUE(Client::Scenes::ApplyChat(SpokenBy<Chat>("Zorzal", "buen dia"), context).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyChat(SpokenBy<Chat>("Zorzal", "buen dia"), context).HasValue());
 
     EXPECT_EQ(requests, 1);
     EXPECT_TRUE(Runtime().chat.bubbles[0].name.empty());
@@ -178,33 +184,33 @@ TEST_F(ChatReceiveTest, AtTheLoginTheChatOnlyAsksForTheListAgain)
     EXPECT_EQ(m_random.State(), After(0));
 }
 
-// 0x4c62ef..0x4c6380: ~ al chat de la party, @@ al aviso del gremio, @ al gremio; sin la marca.
+// 0x4c62ef..0x4c6380: ~ to the party chat, @@ to the guild notice, @ to the guild; without the mark.
 TEST_F(ChatReceiveTest, TheMarksPickTheChannel)
 {
-    ASSERT_TRUE(Client::Scenes::ApplyChat(SpokenBy<Chat>("Tero", "~vamos"), Context()).HasValue());
-    ASSERT_TRUE(Client::Scenes::ApplyChat(SpokenBy<Chat>("Tero", "@@reunion"), Context()).HasValue());
-    ASSERT_TRUE(Client::Scenes::ApplyChat(SpokenBy<Chat>("Tero", "@listos"), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyChat(SpokenBy<Chat>("Tero", "~vamos"), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyChat(SpokenBy<Chat>("Tero", "@@reunion"), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyChat(SpokenBy<Chat>("Tero", "@listos"), Context()).HasValue());
 
     const auto& entries = Runtime().chat.log.entries;
     ASSERT_EQ(entries.size(), 3u);
-    EXPECT_EQ(entries[2].type, Client::UI::PartyMessage);
+    EXPECT_EQ(entries[2].type, Client::Ui::PartyMessage);
     EXPECT_EQ(entries[2].text, "vamos");
-    EXPECT_EQ(entries[1].type, Client::UI::GuildNoticeMessage);
+    EXPECT_EQ(entries[1].type, Client::Ui::GuildNoticeMessage);
     EXPECT_EQ(entries[1].text, "reunion");
-    EXPECT_EQ(entries[0].type, Client::UI::GuildMessage);
+    EXPECT_EQ(entries[0].type, Client::Ui::GuildMessage);
     EXPECT_EQ(entries[0].text, "listos");
-    // Nadie habla con ese nombre: ningún globo.
+    // Nobody with that name speaks: no bubble.
     EXPECT_FALSE(Runtime().chat.bubbles[0].owner.has_value());
 }
 
-// 0x4c62f6, 0x4c6334 y 0x4c6386: 59 bytes después de ~, 58 después de @@ y 60 sin marca.
+// 0x4c62f6, 0x4c6334 and 0x4c6386: 59 bytes after ~, 58 after @@ and 60 without a mark.
 TEST_F(ChatReceiveTest, EachBranchCopiesItsOwnByteCount)
 {
-    // De a un punto por letra, el registro no corta ningún texto en dos.
+    // At one point per letter, the log splits no text in two.
     m_letters.width = 1;
-    ASSERT_TRUE(Client::Scenes::ApplyChat(SpokenBy<Chat>("Tero", "~" + std::string(59, 'p')), Context()).HasValue());
-    ASSERT_TRUE(Client::Scenes::ApplyChat(SpokenBy<Chat>("Tero", "@@" + std::string(58, 'g')), Context()).HasValue());
-    ASSERT_TRUE(Client::Scenes::ApplyChat(SpokenBy<Chat>("Tero", std::string(60, 'n')), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyChat(SpokenBy<Chat>("Tero", "~" + std::string(59, 'p')), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyChat(SpokenBy<Chat>("Tero", "@@" + std::string(58, 'g')), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyChat(SpokenBy<Chat>("Tero", std::string(60, 'n')), Context()).HasValue());
 
     const auto& entries = Runtime().chat.log.entries;
     std::string all;
@@ -215,71 +221,71 @@ TEST_F(ChatReceiveTest, EachBranchCopiesItsOwnByteCount)
     EXPECT_EQ(std::count(all.begin(), all.end(), 'n'), 60);
 }
 
-// 0x4c6352: # solo al globo, que con el modo 1 también va al registro y dura 1.000 pasos.
+// 0x4c6352: # only to the bubble, which with mode 1 also goes to the log and lasts 1000 steps.
 TEST_F(ChatReceiveTest, AShoutOnlyMakesALongBubble)
 {
     Player(3, "Calandria");
-    ASSERT_TRUE(Client::Scenes::ApplyChat(SpokenBy<Chat>("Calandria", "#aca"), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyChat(SpokenBy<Chat>("Calandria", "#aca"), Context()).HasValue());
 
     EXPECT_EQ(Runtime().chat.bubbles[0].line1, "aca");
     EXPECT_EQ(Runtime().chat.bubbles[0].time1, 1000);
     ASSERT_EQ(Runtime().chat.log.entries.size(), 1u);
-    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::UI::ChatMessage);
+    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::Ui::ChatMessage);
     EXPECT_EQ(Runtime().chat.area.count, 0);
 }
 
-// 0x4e34ea: el registro propio se abre una vez (3.848 rand() al cerrarlo) y, con nivel 9, el emisor queda anotado.
+// 0x4e34ea: the own record opens once (3848 rand() on closing it) and, with level 9, the sender is noted.
 TEST_F(ChatReceiveTest, AWhisperClosesTheOwnRecordAndRemembersTheSender)
 {
     m_world->OwnCharacter().level = 9;
     Runtime().chat.noticeSound = true;
-    ASSERT_TRUE(Client::Scenes::ApplyWhisper(SpokenBy<Whisper>("Benteveo", "psst"), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyWhisper(SpokenBy<Whisper>("Benteveo", "psst"), Context()).HasValue());
 
     EXPECT_EQ(m_random.State(), After(Client::Models::OwnRecordCloseRandoms));
-    EXPECT_EQ(Client::UI::WhisperSenderAt(Runtime().chat.whisperSenders, 0), "Benteveo");
+    EXPECT_EQ(Client::Chat::WhisperSenderAt(Runtime().chat.whisperSenders, 0), "Benteveo");
     EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x26});
     ASSERT_EQ(Runtime().chat.log.entries.size(), 1u);
-    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::UI::WhisperMessage);
+    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::Ui::WhisperMessage);
     EXPECT_EQ(Runtime().chat.log.entries[0].text, "psst");
 }
 
-// Con nivel 10 no lo anota; con el registro ya abierto, el cierre no saca nada.
+// With level 10 it does not note it; with the record already open, the close draws nothing.
 TEST_F(ChatReceiveTest, AWhisperAtLevelTenWithTheRecordOpenTakesNoRandoms)
 {
     m_world->OwnCharacter().level = 10;
     Runtime().ownRecordDepth = 1;
-    ASSERT_TRUE(Client::Scenes::ApplyWhisper(SpokenBy<Whisper>("Benteveo", "psst"), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyWhisper(SpokenBy<Whisper>("Benteveo", "psst"), Context()).HasValue());
 
     EXPECT_EQ(m_random.State(), After(0));
-    EXPECT_EQ(Client::UI::WhisperSenderAt(Runtime().chat.whisperSenders, 0), "");
+    EXPECT_EQ(Client::Chat::WhisperSenderAt(Runtime().chat.whisperSenders, 0), "");
 }
 
-// 0x4e34f1: con 0x77f3b98, nada: ni el registro propio.
+// 0x4e34f1: with 0x77f3b98, nothing: not even the own record.
 TEST_F(ChatReceiveTest, BlockedWhispersDoNothing)
 {
     Runtime().chat.whisperBlocked = true;
-    ASSERT_TRUE(Client::Scenes::ApplyWhisper(SpokenBy<Whisper>("Benteveo", "psst"), Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyWhisper(SpokenBy<Whisper>("Benteveo", "psst"), Context()).HasValue());
 
     EXPECT_EQ(m_random.State(), After(0));
     EXPECT_TRUE(Runtime().chat.log.entries.empty());
 }
 
-// 0x4e366f: solo el 0; el texto 482 sin Text.bmd corta.
+// 0x4e366f: only the 0; the text 482 without Text.bmd stops.
 TEST_F(ChatReceiveTest, OnlyAFailedWhisperIsReported)
 {
-    EXPECT_TRUE(Client::Scenes::ApplyWhisperResult(WhisperResult{1}, Context()).HasValue());
+    EXPECT_TRUE(Client::Chat::ApplyWhisperResult(WhisperResult{1}, Context()).HasValue());
     EXPECT_TRUE(Runtime().chat.log.entries.empty());
-    EXPECT_FALSE(Client::Scenes::ApplyWhisperResult(WhisperResult{0}, Context()).HasValue());
+    EXPECT_FALSE(Client::Chat::ApplyWhisperResult(WhisperResult{0}, Context()).HasValue());
 }
 
-// 0x4e33fc: el globo del que tiene la clave; una clave desde 0x8000 no la tiene nadie (MOVSX).
+// 0x4e33fc: the bubble of the one with the key; a key from 0x8000 belongs to nobody (MOVSX).
 TEST_F(ChatReceiveTest, AKeyChatFindsTheSpeakerByItsKey)
 {
     Player(12, "Hornero").key = 0x1234;
     Player(13, "Carancho").key = 0x8001;
     ASSERT_TRUE(
-        Client::Scenes::ApplyKeyChat(KeyChat{.key = 0x1234, .text = std::string("hola\0x", 6)}, Context()).HasValue());
-    ASSERT_TRUE(Client::Scenes::ApplyKeyChat(KeyChat{.key = 0x8001, .text = "chau"}, Context()).HasValue());
+        Client::Chat::ApplyKeyChat(KeyChat{.key = 0x1234, .text = std::string("hola\0x", 6)}, Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyKeyChat(KeyChat{.key = 0x8001, .text = "chau"}, Context()).HasValue());
 
     EXPECT_EQ(Runtime().chat.bubbles[0].owner, std::optional<std::size_t>(12));
     EXPECT_EQ(Runtime().chat.bubbles[0].name, "Hornero");
@@ -287,9 +293,9 @@ TEST_F(ChatReceiveTest, AKeyChatFindsTheSpeakerByItsKey)
     EXPECT_FALSE(Runtime().chat.bubbles[1].owner.has_value());
 }
 
-// 0x4e341d y 0x4e3450: con el héroe en 0x80 y el que habla con el nombre de 0x6c8404, sin globo, la ventana 2 del
-// gremio (0x6599a0(0x40000, 0): las consultas de la tienda de NPC y del comercio en 0x661b90 y las dos de 0x657ab0), el
-// campo del alta prendido, el del chat cerrado, los buffers vacíos, la cuenta de Tab en 0 y el héroe en el 1999.
+// 0x4e341d and 0x4e3450: with the hero at 0x80 and the speaker with the name of 0x6c8404, without a bubble, the guild's
+// window 2 (0x6599a0(0x40000, 0): the NPC shop and trade queries at 0x661b90 and the two of 0x657ab0), the sign-up
+// field on, the chat's closed, the buffers empty, the Tab count at 0 and the hero at the 1999.
 TEST_F(ChatReceiveTest, TheGuildMasterKeyChatOpensTheSecondGuildWindow)
 {
     ActorState& master = Player(20, "");
@@ -301,12 +307,12 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeyChatOpensTheSecondGuildWindow)
     ActorState& hero = m_world->Hero();
     hero.guildStatus = 0x80;
     hero.word1f2 = 0xffff;
-    Client::UI::ChatInputState& input = Runtime().chat.input;
+    Client::Ui::ChatInputState& input = Runtime().chatInput;
     Runtime().ui.chatOpen = true;
     input.fieldCount = 2;
-    Client::UI::CopyIntoTheBuffer(input.messageBuffer, "algo");
+    Client::Ui::CopyIntoTheBuffer(input.messageBuffer, "algo");
     input.messageLength = 4;
-    ASSERT_TRUE(Client::Scenes::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, Context()).HasValue());
 
     EXPECT_EQ(Runtime().panels.delegated.secondGuild, 1);
     EXPECT_TRUE(input.dialogFieldOn);
@@ -319,10 +325,10 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeyChatOpensTheSecondGuildWindow)
     EXPECT_EQ(m_random.State(), After(4));
 }
 
-// 0x4e345c → 0x6599a0: abrir el gremio cierra también Senior, Hunt y los tres controles de batalla.
+// 0x4e345c → 0x6599a0: opening the guild also closes Senior, Hunt and the three battle controls.
 TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
 {
-    Client::Scenes::ClearSelectionInventory(*m_world, m_random);
+    Client::FrontEnd::ClearSelectionInventory(*m_world, m_random);
     ActorState& master = Player(20, "");
     constexpr std::array<std::uint8_t, 10> GuildMaster{0xb1, 0xe6, 0xb5, 0xe5, 0x20, 0xb8, 0xb6, 0xbd, 0xba, 0xc5};
     for (std::size_t i = 0; i < GuildMaster.size(); ++i)
@@ -345,7 +351,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
         auto context = Context();
         context.guildSend = [&](Client::Protocol::Outgoing packet)
         {
-            // Senior baja el flag antes del 31; Hunt y las armas después; puerta limpia también su clave antes.
+            // Senior lowers the flag before the 31; Hunt and the weapons after; the gate also clears its key before.
             EXPECT_EQ(delegated.castleSiegeList, 0);
             EXPECT_EQ(delegated.secondCastleSiege, kind == 1 ? 1 : 0);
             EXPECT_EQ(delegated.siegeWeapon, kind == 2 ? 1 : kind == 3 ? 2 : 0);
@@ -357,9 +363,9 @@ TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
             sent.push_back(std::move(packet));
         };
         auto expected = m_random;
-        expected.Discard(4); // Los mismos accesos protegidos que al abrir el gremio sin otra ventana.
+        expected.Discard(4); // The same protected accesses as opening the guild without another window.
 
-        auto result = Client::Scenes::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, context);
+        auto result = Client::Chat::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, context);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         ASSERT_EQ(sent.size(), 1u);
@@ -376,7 +382,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
         EXPECT_EQ(m_random.State(), expected.State());
     }
 
-    // 0x659933→0x661b90: incluso occupied=0 bloquea CanOpen si el WORD de la caja del Senior no es 0xffff.
+    // 0x659933→0x661b90: even occupied=0 blocks CanOpen if the WORD of the Senior's box is not 0xffff.
     auto& delegated = Runtime().panels.delegated;
     delegated = {};
     delegated.castleSiegeList = 1;
@@ -388,7 +394,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
     context.guildSend = [&](Client::Protocol::Outgoing packet) { sent.push_back(std::move(packet)); };
     auto expected = m_random;
     expected.Discard(2); // CanOpen consulta tienda/comercio antes de rechazar; no entra a CloseByMask.
-    const auto result = Client::Scenes::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, context);
+    const auto result = Client::Chat::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, context);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(delegated.castleSiegeList, 1);
@@ -398,7 +404,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
     EXPECT_EQ(m_random.State(), expected.State());
 }
 
-// 0x659889..0x659894: CanOpen rechaza el almacén antes de los cierres. 0x4e3461 continúa sin mirar el retorno.
+// 0x659889..0x659894: CanOpen rejects the warehouse before the closes. 0x4e3461 goes on without looking at the return.
 TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefusesTheGuild)
 {
     ActorState& master = Player(20, "");
@@ -408,14 +414,14 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefuses
     master.byte1e3 = 0xcd;
     master.key = 0x0042;
     m_world->Hero().guildStatus = 0x80;
-    Client::Scenes::SelectionState selection(*m_world);
+    Client::FrontEnd::SelectionState selection(*m_world);
     Client::Models::ClothWorld cloth;
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput cameraInput;
-    Client::Scenes::SingleModelLibrary models;
+    Client::FrontEnd::SingleModelLibrary models;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
-    Client::Scenes::WorldEntryResources resources{.world = *m_world,
+    Client::Kernel::WorldEntryResources resources{.world = *m_world,
                                                   .selection = selection,
                                                   .dataRoot = {},
                                                   .cloth = cloth,
@@ -432,9 +438,9 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefuses
     context.worldEntry = &resources;
     context.guildSend = [&](Client::Protocol::Outgoing packet) { sent.push_back(std::move(packet)); };
     auto expected = m_random;
-    expected.Discard(2); // Sólo las consultas protegidas de la tienda del NPC y del comercio.
+    expected.Discard(2); // Only the protected queries of the NPC shop and the trade.
 
-    auto result = Client::Scenes::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, context);
+    auto result = Client::Chat::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, context);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(sent.empty());
@@ -443,13 +449,13 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefuses
     EXPECT_EQ(Runtime().npcWindows.grid[0].id, 3);
     EXPECT_EQ(Runtime().npcWindows.grid[0].occupied, 1u);
     EXPECT_EQ(Runtime().panels.delegated.secondGuild, 0);
-    EXPECT_TRUE(Runtime().chat.input.dialogFieldOn);
+    EXPECT_TRUE(Runtime().chatInput.dialogFieldOn);
     EXPECT_FALSE(Runtime().ui.chatOpen);
-    EXPECT_EQ(Runtime().chat.input.fieldCount, 0);
+    EXPECT_EQ(Runtime().chatInput.fieldCount, 0);
     EXPECT_EQ(m_random.State(), expected.State());
 }
 
-// 0x4e3492: el héroe con gremio lo conserva.
+// 0x4e3492: the hero with a guild keeps it.
 TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheHerosGuild)
 {
     ActorState& master = Player(20, "");
@@ -461,40 +467,40 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheHerosGuild)
     ActorState& hero = m_world->Hero();
     hero.guildStatus = 0x80;
     hero.word1f2 = 12;
-    ASSERT_TRUE(Client::Scenes::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, Context()).HasValue());
     EXPECT_EQ(hero.word1f2, 12);
     EXPECT_EQ(Runtime().panels.delegated.secondGuild, 1);
 }
 
-// 0x4c65b0: el 0 al aviso centrado; el 1 al chat fuera de la selección.
+// 0x4c65b0: the 0 to the centered notice; the 1 to the chat outside the selection.
 TEST_F(ChatReceiveTest, NoticesGoToTheCenterOrToTheChat)
 {
-    ASSERT_TRUE(Client::Scenes::ApplyNotice(Notice{.type = 0, .text = "atencion"}, Context()).HasValue());
-    ASSERT_TRUE(Client::Scenes::ApplyNotice(Notice{.type = 1, .text = "sistema"}, Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyNotice(Notice{.type = 0, .text = "atencion"}, Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyNotice(Notice{.type = 1, .text = "sistema"}, Context()).HasValue());
 
     EXPECT_EQ(Runtime().chat.area.noticeCount, 1);
     EXPECT_EQ(Runtime().chat.area.notices[0].text, "atencion");
     ASSERT_EQ(Runtime().chat.log.entries.size(), 1u);
-    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::UI::SystemMessage);
+    EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::Ui::SystemMessage);
     EXPECT_FALSE(Runtime().chat.selectionNotice.has_value());
 }
 
-// 0x4c6634..0x4c665f: el 2 va al área de los avisos con el 483 (0x554610 con 1) y su texto, sin el 483, a la lista del
-// aviso de la ventana del gremio (0x651680: adelante, renglón por renglón).
+// 0x4c6634..0x4c665f: the 2 goes to the notices' area with the 483 (0x554610 with 1) and its text, without the 483, to
+// the list of the guild window's notice (0x651680: in front, line by line).
 TEST_F(ChatReceiveTest, TheGuildNoticeGoesToTheAreaAndToTheGuildWindow)
 {
     auto table = Client::Tables::LoadTextTable(Client::Tests::TextTableBytes({{483, "Gremio: %s"}}));
     ASSERT_TRUE(table.HasValue());
     ChatReceiveContext context = Context();
     context.texts = &table.Value();
-    ASSERT_TRUE(Client::Scenes::ApplyNotice(Notice{.type = 2, .text = "reunion"}, context).HasValue());
-    ASSERT_TRUE(Client::Scenes::ApplyNotice(Notice{.type = 2, .text = "hoy"}, context).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyNotice(Notice{.type = 2, .text = "reunion"}, context).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyNotice(Notice{.type = 2, .text = "hoy"}, context).HasValue());
 
     EXPECT_EQ(Runtime().chat.area.noticeCount, 2);
     const auto& notices = Runtime().chat.area.notices;
     EXPECT_TRUE(std::any_of(notices.begin(), notices.begin() + 2,
                             [](const auto& notice) { return notice.text == "Gremio: reunion"; }));
-    const Client::Scenes::GuildWindowState& window = Runtime().guild.window;
+    const Client::Guild::GuildWindowState& window = Runtime().guild.window;
     ASSERT_EQ(window.notice.size(), 2u);
     EXPECT_EQ(window.notice[0].text, "hoy");
     EXPECT_EQ(window.notice[1].text, "reunion");
@@ -502,37 +508,37 @@ TEST_F(ChatReceiveTest, TheGuildNoticeGoesToTheAreaAndToTheGuildWindow)
     EXPECT_EQ(m_random.State(), After(0));
 }
 
-// 0x4c65f9: en la selección, el primer 1 va a la franja de la barra y los demás al chat.
+// 0x4c65f9: in the selection, the first 1 goes to the bar's strip and the others to the chat.
 TEST_F(ChatReceiveTest, TheFirstSystemNoticeInTheSelectionGoesToTheBar)
 {
     const ChatReceiveContext selection = Context(SceneId::CharacterSelect);
-    ASSERT_TRUE(Client::Scenes::ApplyNotice(Notice{.type = 1, .text = "primero"}, selection).HasValue());
-    ASSERT_TRUE(Client::Scenes::ApplyNotice(Notice{.type = 1, .text = "segundo"}, selection).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyNotice(Notice{.type = 1, .text = "primero"}, selection).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyNotice(Notice{.type = 1, .text = "segundo"}, selection).HasValue());
 
     EXPECT_EQ(Runtime().chat.selectionNotice, std::optional<std::string>("primero"));
     ASSERT_EQ(Runtime().chat.log.entries.size(), 1u);
     EXPECT_EQ(Runtime().chat.log.entries[0].text, "segundo");
 }
 
-// 0x4c6669..0x4c66b3: el cartel (10 a 15) solo encola en el juego, con texto y de 1 a 30 repeticiones: 0x46b720(pkt[4],
-// pkt[6..7], texto, tipo − 10, pkt[0xc] · 0,1f, pkt[8..0xb]), sin rand().
+// 0x4c6669..0x4c66b3: the banner (10 to 15) only queues in the game, with text and from 1 to 30 repeats:
+// 0x46b720(pkt[4], pkt[6..7], text, type − 10, pkt[0xc] · 0.1f, pkt[8..0xb]), without rand().
 TEST_F(ChatReceiveTest, TheSlideNoticeQueuesOnlyInTheGame)
 {
     const auto& slides = m_world->Runtime().hud.slides;
     EXPECT_TRUE(
-        Client::Scenes::ApplyNotice(Notice{.type = 11, .byte4 = 1, .text = "evento"}, Context(SceneId::CharacterSelect))
+        Client::Chat::ApplyNotice(Notice{.type = 11, .byte4 = 1, .text = "evento"}, Context(SceneId::CharacterSelect))
             .HasValue());
-    EXPECT_TRUE(Client::Scenes::ApplyNotice(Notice{.type = 11, .byte4 = 31, .text = "evento"}, Context()).HasValue());
-    EXPECT_TRUE(Client::Scenes::ApplyNotice(Notice{.type = 11, .byte4 = 1, .text = ""}, Context()).HasValue());
+    EXPECT_TRUE(Client::Chat::ApplyNotice(Notice{.type = 11, .byte4 = 31, .text = "evento"}, Context()).HasValue());
+    EXPECT_TRUE(Client::Chat::ApplyNotice(Notice{.type = 11, .byte4 = 1, .text = ""}, Context()).HasValue());
     EXPECT_TRUE(slides.normal.entries.empty());
     EXPECT_TRUE(slides.bold.entries.empty());
 
     ASSERT_TRUE(
-        Client::Scenes::ApplyNotice(
+        Client::Chat::ApplyNotice(
             Notice{.type = 11, .byte4 = 2, .word6 = 5, .color = 0xff112233u, .speed = 30, .text = "evento"}, Context())
             .HasValue());
     ASSERT_TRUE(
-        Client::Scenes::ApplyNotice(Notice{.type = 14, .byte4 = 1, .color = 0x80ffffffu, .text = "aviso"}, Context())
+        Client::Chat::ApplyNotice(Notice{.type = 14, .byte4 = 1, .color = 0x80ffffffu, .text = "aviso"}, Context())
             .HasValue());
 
     ASSERT_EQ(slides.normal.entries.size(), 2U);
@@ -549,11 +555,11 @@ TEST_F(ChatReceiveTest, TheSlideNoticeQueuesOnlyInTheGame)
     EXPECT_EQ(m_random.State(), After(0));
 }
 
-// 0x4dd570: 3.848 rand() al cerrar el registro, las teclas del elegido y lo demás después.
+// 0x4dd570: 3848 rand() on closing the record, the selected one's keys and the rest after.
 TEST_F(ChatReceiveTest, TheOptionDataFillsTheKeysAndTheOptions)
 {
     Client::Kernel::OwnCharacterRecord& own = m_world->OwnCharacter();
-    own.words6c[0] = 0x00110a00u; // las skills 0x00, 0x0a, 0x11 y 0x00 en +0x6c..+0x6f
+    own.words6c[0] = 0x00110a00u; // the skills 0x00, 0x0a, 0x11 and 0x00 at +0x6c..+0x6f
     OptionData data;
     data.skillKeys.fill(0xff);
     data.skillKeys[2] = 0x11;
@@ -563,7 +569,7 @@ TEST_F(ChatReceiveTest, TheOptionDataFillsTheKeysAndTheOptions)
     data.quickSlots = {0x01, 0x04, 0x09};
     data.chatWindow = 0x37;
 
-    ASSERT_TRUE(Client::Scenes::ApplyOptionData(data, Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyOptionData(data, Context()).HasValue());
 
     EXPECT_EQ(m_random.State(), After(Client::Models::OwnRecordCloseRandoms));
     const auto& keys = own.skillKeys[1];
@@ -582,14 +588,14 @@ TEST_F(ChatReceiveTest, TheOptionDataFillsTheKeysAndTheOptions)
     EXPECT_EQ(Runtime().chat.log.alpha, 0.7f);
 }
 
-// Sin renglones, el registro sale de su ventana y los renglones quedan.
+// Without lines, the log leaves its window and the lines stay.
 TEST_F(ChatReceiveTest, ZeroRowsTakeTheLogOutOfItsWindow)
 {
     Runtime().ui.chatModes.placement = 1;
     OptionData data;
     data.skillKeys.fill(0xff);
     data.chatWindow = 0x04;
-    ASSERT_TRUE(Client::Scenes::ApplyOptionData(data, Context()).HasValue());
+    ASSERT_TRUE(Client::Chat::ApplyOptionData(data, Context()).HasValue());
 
     EXPECT_EQ(Runtime().ui.chatModes.placement, 0);
     EXPECT_EQ(Runtime().chat.log.rows, 6);
@@ -597,13 +603,13 @@ TEST_F(ChatReceiveTest, ZeroRowsTakeTheLogOutOfItsWindow)
     EXPECT_TRUE(Runtime().chat.slidesOn);
 }
 
-// 0x4dd645: sin elegido corta antes de abrir el registro: ningún rand().
+// 0x4dd645: without a selected one it stops before opening the record: no rand().
 TEST_F(ChatReceiveTest, TheOptionDataWithoutAChosenSlotIsCutBeforeTheRecord)
 {
     ChatReceiveContext context = Context();
     context.chosenSlot.reset();
     OptionData data;
-    EXPECT_FALSE(Client::Scenes::ApplyOptionData(data, context).HasValue());
+    EXPECT_FALSE(Client::Chat::ApplyOptionData(data, context).HasValue());
     EXPECT_EQ(m_random.State(), After(0));
 }
 } // namespace

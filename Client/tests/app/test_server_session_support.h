@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Session/Credentials.h"
+#include "FrontEnd/Credentials.h"
 #include "Session/ServerSession.h"
 #include "Session/SessionState.h"
 #include "Session/WorldEvent.h"
@@ -44,14 +44,13 @@
 // and a FakeSocket, the steps that take it to each state, and the world packets of the entry.
 namespace Client::Tests::ServerSessionSupport
 {
-using App::Credentials;
 using App::ServerSession;
 using App::SessionSettings;
-using App::SessionState;
 using App::WorldEvent;
 using Core::Duration;
 using Core::Log;
 using Core::LogLevel;
+using FrontEnd::Credentials;
 using Network::Connection;
 using Network::IObfuscation;
 using Network::Packet;
@@ -64,6 +63,7 @@ using Protocol::KeepaliveOpcode;
 using Protocol::FrontEnd::CharacterSelectResult;
 using Protocol::Items::InventoryList;
 using Protocol::Session::ClientVersion;
+using Session::SessionState;
 
 using std::chrono::milliseconds;
 

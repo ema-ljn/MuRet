@@ -5,7 +5,7 @@
 #include "Models/Skeleton.h"
 #include "Actors/ActorActions.h"
 #include "Kernel/ActorState.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
 
 #include "support/PlayerActors.h"
@@ -54,7 +54,7 @@ protected:
     Client::Core::Expected<Client::Actors::ActorStopResult, std::string> Apply(ActorState& actor)
     {
         const ActorStopContext context{.runtime = m_runtime,
-                                       .scene = Client::Scenes::SceneId::Game,
+                                       .scene = Client::Kernel::SceneId::Game,
                                        .playerSkeleton = m_skeleton,
                                        .random = m_random};
         return Client::Actors::ApplyTheClassParts(actor, context);
@@ -70,7 +70,12 @@ protected:
         return actor;
     }
 
-    Client::Kernel::WorldRuntime m_runtime{.map = 0, .movementSpeed = {}};
+    Client::Kernel::WorldRuntime m_runtime = []
+    {
+        Client::Kernel::WorldRuntime runtime;
+        runtime.map = 0;
+        return runtime;
+    }();
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
     CrtRandom m_random{1};
 };

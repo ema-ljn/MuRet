@@ -10,15 +10,16 @@
 #include "Combat/BlastEffectCalls.h"
 #include "CastleSiege/CastleBattleReceive.h"
 #include "Joints/FaunaJointCreation.h"
-#include "Scenes/GameDrawTail.h"
+#include "Kernel/DrawTailState.h"
 #include "Pets/HelperTable.h"
 #include "Monsters/MonsterCreation.h"
-#include "PersonalShop/PersonalShopTitles.h"
+#include "Social/PersonalShopTitles.h"
 #include "CastleSiege/SiegeBattleUi.h"
 #include "Social/SocialState.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Session/WorldTransitionSupport.h"
 #include "Effects/ModelEffects.h"
+#include "Models/Cloth.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -35,7 +36,7 @@ namespace
 constexpr std::uint16_t NoEffectKey = 0xffff;
 } // namespace
 
-ViewportHooks::ViewportHooks(const Scenes::WorldEntryResources& resources) : m_resources(resources) {}
+ViewportHooks::ViewportHooks(const Kernel::WorldEntryResources& resources) : m_resources(resources) {}
 
 Core::Expected<void, std::string> ViewportHooks::StartTheTeleportAction(Kernel::ActorState& actor) const
 {
@@ -44,13 +45,14 @@ Core::Expected<void, std::string> ViewportHooks::StartTheTeleportAction(Kernel::
 
 void ViewportHooks::CreateTheArrivalEffect(Kernel::ActorState& actor) const
 {
-    static_cast<void>(m_resources.world.Map().effects.Create(Kernel::ModelEffectArguments{.type = World::ArrivalEffect,
-                                                                                          .position = actor.position,
-                                                                                          .angles = actor.angles,
-                                                                                          .light = actor.light,
-                                                                                          .owner = &actor,
-                                                                                          .key = NoEffectKey,
-                                                                                          .scale = 0.0f}));
+    static_cast<void>(
+        m_resources.world.Map().effects.Create(Kernel::ModelEffectArguments{.type = Effects::ArrivalEffect,
+                                                                            .position = actor.position,
+                                                                            .angles = actor.angles,
+                                                                            .light = actor.light,
+                                                                            .owner = &actor,
+                                                                            .key = NoEffectKey,
+                                                                            .scale = 0.0f}));
 }
 
 // 0x530860(0x610, position, position, angles, 8, player, 20, −1, 0, 0, −1).
@@ -58,7 +60,7 @@ Core::Expected<void, std::string> ViewportHooks::CreateTheKalimaBeam(Kernel::Act
 {
     constexpr std::int32_t KalimaBeamJoint = 0x610, KalimaBeamSubtype = 8, NoKey = -1, NoTarget = -1;
     constexpr float KalimaBeamWidth = 20.0f;
-    const auto beam = Scenes::CreateFaunaJoint(m_resources.world.DrawTail().joints,
+    const auto beam = Joints::CreateFaunaJoint(m_resources.world.DrawTail().joints,
                                                {KalimaBeamJoint, actor.position, actor.position, actor.angles,
                                                 KalimaBeamSubtype, &actor, KalimaBeamWidth, NoKey, 0, 0, NoTarget},
                                                m_resources.cloth.random, Kernel::JointOwnerKind::Actor);
@@ -69,7 +71,7 @@ Core::Expected<void, std::string> ViewportHooks::CreateTheKalimaBeam(Kernel::Act
 
 Core::Expected<void, std::string> ViewportHooks::RefreshTheSiegePanel() const
 {
-    return Scenes::RefreshTheSiegePanel(m_resources.world.Runtime());
+    return CastleSiege::RefreshTheSiegePanel(m_resources.world.Runtime());
 }
 
 std::uint8_t ViewportHooks::PublishedHeroClass() const
@@ -80,14 +82,14 @@ std::uint8_t ViewportHooks::PublishedHeroClass() const
 Core::Expected<std::size_t, std::string> ViewportHooks::CreateMonster(std::int32_t type, std::uint8_t x, std::uint8_t y,
                                                                       std::int32_t key) const
 {
-    return Scenes::CreateMonster(type, x, y, key, m_resources);
+    return Monsters::CreateMonster(type, x, y, key, m_resources);
 }
 
 // 0x518cf0(0xec, +0x10, +0x1c, +0xf4, 0, the character, −1, 0, 0, 0, 0), without a rand().
 Core::Expected<void, std::string> ViewportHooks::CreateTheMagicCircle(Kernel::ActorState& actor) const
 {
     constexpr std::int16_t MagicCircle = 0xec;
-    const auto circle = Scenes::CreateBlastEffectOutsideTheStep({.type = MagicCircle,
+    const auto circle = Combat::CreateBlastEffectOutsideTheStep({.type = MagicCircle,
                                                                  .position = actor.position,
                                                                  .angles = actor.angles,
                                                                  .light = actor.light,
@@ -122,7 +124,7 @@ void ViewportHooks::TurnOffTheHelpersOf(std::size_t rider) const
 Core::Expected<void, std::string> ViewportHooks::CreateTheHelper(std::uint16_t type, const glm::vec3& position,
                                                                  std::size_t rider) const
 {
-    const auto created = Scenes::CreateHelper(m_resources.world, type, position, rider, &m_resources.cloth.random);
+    const auto created = Pets::CreateHelper(m_resources.world, type, position, rider, &m_resources.cloth.random);
     if (!created.HasValue())
         return Core::Unexpected(created.Error());
     return {};
@@ -132,13 +134,13 @@ ViewportLeaveHooks::ViewportLeaveHooks(Kernel::WorldState& world) : m_world(worl
 
 void ViewportLeaveHooks::ForgetTheSwitchHolder(std::uint16_t key) const
 {
-    Scenes::ForgetTheSwitchHolder(m_world.Runtime(), key);
+    CastleSiege::ForgetTheSwitchHolder(m_world.Runtime(), key);
 }
 
 void ViewportLeaveHooks::RemoveTheShopTitle(std::int32_t key) const
 {
-    Scenes::PersonalShopState& shops = m_world.Runtime().social.personalShop;
-    if (const std::optional<std::size_t> owner = Scenes::ShopTitleWithKey(shops, key))
-        Scenes::RemoveShopTitle(shops, *owner);
+    Social::PersonalShopState& shops = m_world.Runtime().social.personalShop;
+    if (const std::optional<std::size_t> owner = Social::ShopTitleWithKey(shops, key))
+        Social::RemoveShopTitle(shops, *owner);
 }
 } // namespace Client::Session

@@ -9,7 +9,7 @@
 #include "Kernel/ActorState.h"
 #include "Monsters/MonsterCreation.h"
 #include "Kernel/WorldRuntime.h"
-#include "Hud/WorldTexts.h"
+#include "Kernel/WorldTextQueue.h"
 #include "Crt/SprintfFormat.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -25,7 +25,7 @@
 #include <string>
 #include <string_view>
 
-namespace Client::Scenes
+namespace Client::Monsters
 {
 namespace
 {
@@ -34,13 +34,13 @@ constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
 using Math::D;
 using Math::F32;
 
-// El dec de 32 bits, que da la vuelta en el mínimo.
+// The 32-bit dec, which wraps at the minimum.
 std::int32_t Decremented(std::int32_t value)
 {
     return static_cast<std::int32_t>(static_cast<std::uint32_t>(value) - 1u);
 }
 
-// 0x42db4b..0x42dc28: las puertas 286 y 287.
+// 0x42db4b..0x42dc28: gates 286 and 287.
 Core::Expected<void, std::string> StepTheGate(Kernel::ActorState& actor, const CastleObjectStep& step)
 {
     Kernel::WorldRuntime& runtime = step.runtime;
@@ -59,31 +59,31 @@ Core::Expected<void, std::string> StepTheGate(Kernel::ActorState& actor, const C
     if (actor.byte110 == 0)
     {
         actor.dword100 = 0;
-        if (PlayerNear(actor, step.pool, Front, Reach) || runtime.castleSiege.castleByte7239d8 == Opened)
+        if (PlayerNear(actor, step.pool, Front, Reach) || runtime.castleFlags.castleByte7239d8 == Opened)
         {
             constexpr std::uint8_t OpenedAction = 4;
             if (auto set = setAction(OpenedAction, "0x42db87"); !set.HasValue())
                 return set;
-            runtime.castleSiege.castleByte7239d8 = Opened;
+            runtime.castleFlags.castleByte7239d8 = Opened;
             actor.byte110 = 1;
             actor.dword100 = OpenTime;
         }
     }
     constexpr std::uint8_t OpeningAction = 5;
     if (actor.animation.action != OpeningAction && actor.byte110 != 0 &&
-        (actor.dword100 < 0 || runtime.castleSiege.castleByte7239d8 == 0))
+        (actor.dword100 < 0 || runtime.castleFlags.castleByte7239d8 == 0))
     {
         if (PlayerNear(actor, step.pool, Front, Reach))
         {
             actor.dword100 = OpenTime;
-            runtime.castleSiege.castleByte7239d8 = Opened;
+            runtime.castleFlags.castleByte7239d8 = Opened;
         }
         else
         {
             if (auto set = setAction(0, "0x42dc00"); !set.HasValue())
                 return set;
             actor.byte110 = 0;
-            runtime.castleSiege.castleByte7239d8 = 0;
+            runtime.castleFlags.castleByte7239d8 = 0;
         }
     }
     actor.dword100 = Decremented(actor.dword100);
@@ -92,7 +92,7 @@ Core::Expected<void, std::string> StepTheGate(Kernel::ActorState& actor, const C
 } // namespace
 
 Core::Expected<void, std::string> QueueTheGateName(const Kernel::ActorState& actor, const Tables::TextTable* texts,
-                                                   WorldTextQueue& queue)
+                                                   Kernel::WorldTextQueue& queue)
 {
     constexpr std::size_t LevelText = 1176; // 0x77133fc
     if (texts == nullptr)
@@ -100,19 +100,19 @@ Core::Expected<void, std::string> QueueTheGateName(const Kernel::ActorState& act
     const std::optional<std::string_view> format = texts->Text(LevelText);
     if (!format)
         return Core::Unexpected<std::string>("0x4fd63b: Text.bmd no tiene el texto 1176");
-    // 0x4fd625: el wsprintfA del nombre de +0x1d9, que sin 0 seguiría en +0x1f6 (Q-C847).
+    // 0x4fd625: the wsprintfA of the +0x1d9 name, which without a 0 would go on into +0x1f6 (Q-C847).
     const auto name = ActorCString(actor, 0x4fd625);
     if (!name.HasValue())
         return Core::Unexpected(name.Error());
     std::string text = Crt::Sprintf("%s .", std::string_view(name.Value()));
     text += Crt::Sprintf(*format, static_cast<std::uint32_t>(actor.level));
-    // 0x4fd5f3: los dos buffers de la pila son de 100 bytes (0xf8 − 0x94).
+    // 0x4fd5f3: the two stack buffers are 100 bytes (0xf8 − 0x94).
     constexpr std::size_t Buffer = 100;
     if (text.size() >= Buffer)
         return Core::Unexpected(std::format("0x4fd67c: el nombre del 0xc5 con su nivel ocupa {} bytes y se pasa del "
                                             "buffer de 100",
                                             text.size() + 1));
-    QueueWorldText(queue, text, actor.position);
+    Kernel::QueueWorldText(queue, text, actor.position);
     return {};
 }
 
@@ -125,7 +125,7 @@ void StepTheFallingBall(Kernel::ActorState& actor, const std::function<double(fl
     constexpr float Damping = 0.8f; // 0x6b8a38
     actor.floatE4 = F32(D(actor.floatE4) - Gravity);
     const double ground = height(actor.position.x, actor.position.y) + Lift;
-    // 0x4fb950: fcom con la z guardada; con la altura por encima (ordenada), la z pasa a ella.
+    // 0x4fb950: fcom with the stored z; with the height above (ordered), z takes it.
     if (ground > D(actor.position.z))
     {
         actor.position.z = F32(ground);
@@ -154,12 +154,12 @@ bool PlayerNear(const Kernel::ActorState& object, std::span<const Kernel::ActorS
         switch (mode)
         {
         case 0:
-            // 0x42a05c..0x42a07c: C0 con NaN también.
+            // 0x42a05c..0x42a07c: C0 with NaN too.
             if (!(dx >= D(range)) && !(dy >= 100.0))
                 return true;
             break;
         case 1:
-            // 0x42a085..0x42a0b2: |dx| debajo de 1 (o NaN), dy mayor que 0 y debajo del rango.
+            // 0x42a085..0x42a0b2: |dx| below 1 or NaN.
             if (!(std::abs(dx) >= 1.0) && dy > 0.0 && !(dy >= D(range)))
                 return true;
             break;
@@ -187,26 +187,26 @@ Core::Expected<void, std::string> StepTheCastleObject(Kernel::ActorState& actor,
             return Core::Unexpected<std::string>("0x42dad6: falta la altura del terreno (0x5f93c0) para el 216");
         constexpr double Raise = 200.0; // 0x6b8928
         actor.position.z = F32(step.height(actor.position.x, actor.position.y) + Raise);
-        runtime.castleSiege.castleFlags7239e4 = actor.flags78;
+        runtime.castleFlags.castleFlags7239e4 = actor.flags78;
         actor.byte42c = actor.flags78 != 0 ? 1 : 0;
         return {};
     }
     case 277: // 0x42db0f
-        runtime.castleSiege.castleGatesClosed = 1;
+        runtime.castleFlags.castleGatesClosed = 1;
         return {};
     case 278: // 0x42dc29
     {
         constexpr std::uint8_t Marked = 0x80;
         if (actor.byte42d == Marked)
         {
-            runtime.castleSiege.castleMarkX = actor.position.x;
-            runtime.castleSiege.castleMarkY = actor.position.y;
+            runtime.castleFlags.castleMarkX = actor.position.x;
+            runtime.castleFlags.castleMarkY = actor.position.y;
         }
         return {};
     }
     case 283: // 0x42db1c: 0x4294b0.
-        actor.dword58 = runtime.castleSiege.siegeActive ? -1 : -2;
-        actor.byte42c = runtime.castleSiege.siegeActive ? 1 : 0;
+        actor.dword58 = runtime.castleFlags.siegeActive ? -1 : -2;
+        actor.byte42c = runtime.castleFlags.siegeActive ? 1 : 0;
         return {};
     case 286:
     case 287:
@@ -215,4 +215,4 @@ Core::Expected<void, std::string> StepTheCastleObject(Kernel::ActorState& actor,
         return {};
     }
 }
-} // namespace Client::Scenes
+} // namespace Client::Monsters

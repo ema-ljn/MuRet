@@ -5,7 +5,7 @@
 #include "Render/SpriteBatch.h"
 #include "Render/SpriteVertex.h"
 #include "Kernel/ActorState.h"
-#include "Scenes/GameProjection.h"
+#include "Kernel/GameProjection.h"
 #include "Kernel/WorldRuntime.h"
 #include "Ui/HudPrimitives.h"
 
@@ -19,15 +19,15 @@
 #include <string>
 #include <vector>
 
-// Las barras de vida del 0x1a8 (CL9 hito 2): la cola de 0x42a2b0 y el dibujo de 0x42a4d0. Las posiciones son
-// inventadas; la proyección deja el ojo en (x, y, 1), así que un punto va a (320 − x, 240 + y).
+// The health bars of the 0x1a8 (CL9 milestone 2): the queue of 0x42a2b0 and the drawing of 0x42a4d0. The positions are
+// made up; the projection leaves the eye at (x, y, 1), so a point goes to (320 − x, 240 + y).
 namespace
 {
 using Client::Kernel::ActorState;
+using Client::Kernel::GameProjection;
 using Client::Kernel::QueuedHealthBar;
 using Client::Render::SpriteBatch;
 using Client::Render::SpriteVertex;
-using Client::Scenes::GameProjection;
 
 constexpr Client::Core::PixelSize Screen640{640, 480};
 constexpr std::uint16_t LifeStoneType = 0x1a8;
@@ -55,18 +55,18 @@ ActorState Stone(std::uint8_t stage)
     return stone;
 }
 
-// Lo que dejaría 0x5a6af0 con los argumentos que 0x42a4d0 le pasa por cada barra.
+// What 0x5a6af0 would leave with the arguments 0x42a4d0 passes it for each bar.
 std::vector<SpriteVertex> ExpectedGauges(const std::vector<QueuedHealthBar>& bars, const GameProjection& projection)
 {
     SpriteBatch sprites;
     sprites.Begin(Screen640);
     for (const QueuedHealthBar& bar : bars)
     {
-        const auto point = Client::Scenes::ProjectGamePoint(projection, bar.position);
+        const auto point = Client::Kernel::ProjectGamePoint(projection, bar.position);
         EXPECT_TRUE(point.HasValue());
         if (!point.HasValue())
             continue;
-        Client::UI::DrawGauge(sprites, static_cast<float>(point.Value().x - 25),
+        Client::Ui::DrawGauge(sprites, static_cast<float>(point.Value().x - 25),
                               static_cast<float>(point.Value().y + 12), 50.0f, 2.0f, static_cast<float>(bar.fill * 10),
                               false, true);
     }
@@ -74,17 +74,17 @@ std::vector<SpriteVertex> ExpectedGauges(const std::vector<QueuedHealthBar>& bar
     return {vertices.begin(), vertices.end()};
 }
 
-// 0x42a2b0: solo el 0x1a8 con +0x93 debajo de 5, al final de la cola, con la z sobre el techo de su caja (la suma en
-// double y el FSTP en float).
+// 0x42a2b0: only the 0x1a8 with +0x93 below 5, at the end of the queue, with the z above the top of its box (the sum
+// in double and the FSTP in float).
 TEST(HealthBarsTest, OnlyTheLifeStoneUnderFiveIsQueued)
 {
     std::deque<QueuedHealthBar> queue;
-    Client::Scenes::QueueTheHealthBar(Stone(4), queue);
-    Client::Scenes::QueueTheHealthBar(Stone(0), queue);
-    Client::Scenes::QueueTheHealthBar(Stone(5), queue);
+    Client::Hud::QueueTheHealthBar(Stone(4), queue);
+    Client::Hud::QueueTheHealthBar(Stone(0), queue);
+    Client::Hud::QueueTheHealthBar(Stone(5), queue);
     ActorState other = Stone(1);
     other.type = 0x1a7;
-    Client::Scenes::QueueTheHealthBar(other, queue);
+    Client::Hud::QueueTheHealthBar(other, queue);
 
     ASSERT_EQ(queue.size(), 2u);
     const float top = static_cast<float>(static_cast<double>(0.1f) + static_cast<double>(70.3f) + 100.0);
@@ -94,8 +94,9 @@ TEST(HealthBarsTest, OnlyTheLifeStoneUnderFiveIsQueued)
     EXPECT_NE(top, 0.1f + 70.3f + 100.0f) << "la suma en float da otro valor: el caso no prueba la x87";
 }
 
-// 0x42a4d0: la cuenta baja con cada pop_front y el índice sube, así que de 1, 2, 3 y 4 dibuja 1, 1, 2 y 2, los
-// primeros, y deja el resto en la cola. Cada barra: 0x5a6af0(x − 25, y + 12, 50, 2, +0x93 · 10, verde, acotada).
+// 0x42a4d0: the count goes down with each pop_front and the index goes up, so from 1, 2, 3 and 4 it draws 1, 1, 2 and
+// 2, the first ones, and leaves the rest in the queue. Each bar: 0x5a6af0(x − 25, y + 12, 50, 2, +0x93 · 10, green,
+// clamped).
 TEST(HealthBarsTest, EachFrameDrawsTheFirstHalfRoundedUp)
 {
     const GameProjection flat = FlatProjection();
@@ -113,7 +114,7 @@ TEST(HealthBarsTest, EachFrameDrawsTheFirstHalfRoundedUp)
         SpriteBatch sprites;
         sprites.Begin(Screen640);
 
-        const auto drawn = Client::Scenes::DrawTheHealthBars(queue, &flat, sprites);
+        const auto drawn = Client::Hud::DrawTheHealthBars(queue, &flat, sprites);
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         const std::size_t shown = (queued + 1) / 2;
@@ -135,7 +136,7 @@ TEST(HealthBarsTest, EachFrameDrawsTheFirstHalfRoundedUp)
     }
 }
 
-// La barra del punto en (−20, 30) va a (340 − 25, 270 + 12): el marco de 0x5a6af0 en (315, 282), 54 por 6.
+// The bar of the point at (−20, 30) goes to (340 − 25, 270 + 12): the frame of 0x5a6af0 at (315, 282), 54 by 6.
 TEST(HealthBarsTest, TheBarHangsUnderThePoint)
 {
     const GameProjection flat = FlatProjection();
@@ -143,11 +144,11 @@ TEST(HealthBarsTest, TheBarHangsUnderThePoint)
     SpriteBatch sprites;
     sprites.Begin(Screen640);
 
-    ASSERT_TRUE(Client::Scenes::DrawTheHealthBars(queue, &flat, sprites).HasValue());
+    ASSERT_TRUE(Client::Hud::DrawTheHealthBars(queue, &flat, sprites).HasValue());
 
     SpriteBatch expected;
     expected.Begin(Screen640);
-    Client::UI::DrawGauge(expected, 315.0f, 282.0f, 50.0f, 2.0f, 20.0f, false, true);
+    Client::Ui::DrawGauge(expected, 315.0f, 282.0f, 50.0f, 2.0f, 20.0f, false, true);
     ASSERT_EQ(sprites.Vertices().size(), expected.Vertices().size());
     for (std::size_t v = 0; v < expected.Vertices().size(); ++v)
     {
@@ -157,16 +158,17 @@ TEST(HealthBarsTest, TheBarHangsUnderThePoint)
     EXPECT_TRUE(queue.empty());
 }
 
-// Sin la proyección del pase del mundo, una cola con algo corta antes de sacar nada; la vacía no la necesita.
+// Without the world pass's projection, a queue with something stops before taking anything out; the empty one does not
+// need it.
 TEST(HealthBarsTest, WithoutTheProjectionAQueuedBarStops)
 {
     SpriteBatch sprites;
     sprites.Begin(Screen640);
     std::deque<QueuedHealthBar> empty;
-    EXPECT_TRUE(Client::Scenes::DrawTheHealthBars(empty, nullptr, sprites).HasValue());
+    EXPECT_TRUE(Client::Hud::DrawTheHealthBars(empty, nullptr, sprites).HasValue());
 
     std::deque<QueuedHealthBar> queue{QueuedHealthBar{}, QueuedHealthBar{}};
-    const auto drawn = Client::Scenes::DrawTheHealthBars(queue, nullptr, sprites);
+    const auto drawn = Client::Hud::DrawTheHealthBars(queue, nullptr, sprites);
     ASSERT_FALSE(drawn.HasValue());
     EXPECT_NE(drawn.Error().find("0x42a529"), std::string::npos) << drawn.Error();
     EXPECT_EQ(queue.size(), 2u);

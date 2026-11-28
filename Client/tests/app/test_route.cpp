@@ -1,6 +1,6 @@
 #include "Session/Route.h"
 
-#include "App/IChatRoomLinks.h"
+#include "Chat/IChatRoomLinks.h"
 #include "Session/SessionState.h"
 #include "Core/Expected.h"
 #include "Core/Log.h"
@@ -19,7 +19,7 @@
 #include "Social/SocialEvents.h"
 #include "Kernel/WorldState.h"
 #include "Session/ServerSession.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Tables/PlayerModels.h"
 
 #include "test_server_session_support.h"
@@ -42,8 +42,8 @@
 
 namespace
 {
-using Client::App::SessionState;
 using Client::Protocol::Movement::Walk;
+using Client::Session::SessionState;
 using Client::Tests::ServerSessionSupport::Harness;
 
 struct Handled
@@ -51,7 +51,7 @@ struct Handled
     Walk walk;
     std::optional<Client::Kernel::PlayerKey> player;
     const Client::Kernel::WorldState* world = nullptr;
-    const Client::Scenes::WorldEntryResources* resources = nullptr;
+    const Client::Kernel::WorldEntryResources* resources = nullptr;
 };
 
 // What the handlers below were given, and the error the next one returns.
@@ -60,7 +60,7 @@ std::optional<std::string> nextFailure;
 
 Client::Core::Expected<void, std::string> HandleWithEveryPart(const Walk& walk, Client::Kernel::PlayerKey player,
                                                               Client::Kernel::WorldState& world,
-                                                              const Client::Scenes::WorldEntryResources& resources)
+                                                              const Client::Kernel::WorldEntryResources& resources)
 {
     handled.push_back({walk, player, &world, &resources});
     if (nextFailure)
@@ -79,12 +79,12 @@ struct ChatParts
     const Client::Crt::CrtRandom* random = nullptr;
     std::optional<std::uint8_t> chosenSlot;
     bool sendsToTheGuild = false;
-    const Client::App::IChatRoomLinks* rooms = nullptr;
-    const Client::Scenes::WorldEntryResources* worldEntry = nullptr;
+    const Client::Chat::IChatRoomLinks* rooms = nullptr;
+    const Client::Kernel::WorldEntryResources* worldEntry = nullptr;
 };
 std::optional<ChatParts> chatParts;
 
-void HandleWithTheChat(const Walk&, const Client::Scenes::ChatReceiveContext& chat)
+void HandleWithTheChat(const Walk&, const Client::Chat::ChatReceiveContext& chat)
 {
     chatParts = ChatParts{.world = &chat.world,
                           .random = &chat.random,
@@ -103,7 +103,7 @@ struct CombatParts
 };
 std::optional<CombatParts> combatParts;
 
-void HandleWithTheCombat(const Walk&, const Client::Scenes::ActorCombatContext& combat)
+void HandleWithTheCombat(const Walk&, const Client::Combat::ActorCombatContext& combat)
 {
     combatParts = CombatParts{.world = &combat.world,
                               .random = &combat.random,
@@ -128,7 +128,7 @@ void HandleWithTheLogAndTheRandom(const Walk&, Client::Core::Log& log, Client::C
     worldServices = WorldServices{.log = &log, .random = &random};
 }
 
-void HandleBySendingTheAction(const Walk& walk, const Client::Scenes::GamePacketSender& send)
+void HandleBySendingTheAction(const Walk& walk, const Client::Social::GamePacketSender& send)
 {
     send(Client::Protocol::Movement::WriteAction(walk.direction, 0x7a));
 }
@@ -240,7 +240,7 @@ TEST_F(RouteTest, AChatHandlerGetsTheChatContextOfTheWorldAndTheSession)
     EXPECT_EQ(chatParts->random, &world->cloth.random);
     EXPECT_FALSE(chatParts->chosenSlot.has_value());
     EXPECT_TRUE(chatParts->sendsToTheGuild);
-    EXPECT_EQ(chatParts->rooms, static_cast<const Client::App::IChatRoomLinks*>(&online.session));
+    EXPECT_EQ(chatParts->rooms, static_cast<const Client::Chat::IChatRoomLinks*>(&online.session));
     EXPECT_EQ(chatParts->worldEntry, &world->resources);
 }
 
@@ -425,7 +425,7 @@ TEST_F(RouteTest, AHandlerErrorFailsTheSessionAfterItsReceptionEnds)
     ASSERT_TRUE(stateAtTheEnd.has_value());
     EXPECT_NE(*stateAtTheEnd, SessionState::Failed);
     EXPECT_EQ(online.session.State(), SessionState::Failed);
-    EXPECT_EQ(online.session.Failure(), Client::App::SessionFailure::ApplicationFailed);
+    EXPECT_EQ(online.session.Failure(), Client::Session::SessionFailure::ApplicationFailed);
     const auto polled = online.session.Poll();
     ASSERT_FALSE(polled.HasValue());
     EXPECT_EQ(polled.Error(), "the handler failed");

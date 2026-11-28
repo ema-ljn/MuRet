@@ -1,28 +1,27 @@
 #pragma once
 
+#include "GameApi.h"
 #include "Kernel/GameContext.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Kernel/ActorState.h"
-#include "Actors/Drawing/CharacterCloth.h"
 #include "Kernel/HelperTable.h"
-#include "Player/ItemSetState.h"
-#include "Actors/PlayerActionSpeeds.h"
-#include "Fauna/FaunaState.h"
 #include "Kernel/PoseBuffer.h"
-#include "Scenes/GameDrawTail.h"
-#include "Weather/Leaves.h"
+#include "Kernel/DrawTailState.h"
+#include "Kernel/JointCreation.h"
+#include "Kernel/JointRequest.h"
+#include "Core/Expected.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
-#include "Particles/Particles.h"
 
 #include <glm/ext/vector_float3.hpp>
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
+#include <string>
 #include <span>
 #include <memory>
 
@@ -30,6 +29,41 @@ namespace Client::Crt
 {
 class CrtRandom;
 }
+
+namespace Client::Actors
+{
+class PlayerActionSpeeds;
+} // namespace Client::Actors
+
+namespace Client::Actors::Drawing
+{
+class CharacterCloth;
+} // namespace Client::Actors::Drawing
+
+namespace Client::Fauna
+{
+class FaunaState;
+} // namespace Client::Fauna
+
+namespace Client::Particles
+{
+class Particles;
+} // namespace Client::Particles
+
+namespace Client::Player
+{
+struct ItemSetState;
+} // namespace Client::Player
+
+namespace Client::Weather
+{
+class Leaves;
+} // namespace Client::Weather
+
+namespace Client::Session
+{
+struct WorldStates;
+} // namespace Client::Session
 
 // What WinMain zeroes and lasts from one scene to another: the pool of 401 character records (REP STOSD at
 // 0x4bafa6..0x4bafb3, with the hero in the first, 0x4bafdf), the own record ([0x7681eb0], 0x4bafbc..0x4bafc2), the own
@@ -57,11 +91,11 @@ struct SharedModelPlacement
 // 0x6b88d4 (0.01f): with less alpha, 0x6001b0 leaves without copying anything to the model.
 inline constexpr float PlayerModelAlpha = 0.01f;
 
-class WorldState
+class GAME_API WorldState
 {
 public:
-    WorldState() = default;
-    ~WorldState() = default;
+    WorldState();
+    ~WorldState();
     WorldState(const WorldState&) = delete;
     WorldState& operator=(const WorldState&) = delete;
     WorldState(WorldState&&) = delete;
@@ -93,18 +127,28 @@ public:
     [[nodiscard]] HelperTable& Helpers();
     [[nodiscard]] const HelperTable& Helpers() const;
     // 0x743a198 and its wind: one pool for the login, the selection and the game, on the heap because of its size.
-    [[nodiscard]] World::Particles& Particles();
-    [[nodiscard]] const World::Particles& Particles() const;
+    [[nodiscard]] Particles::Particles& Particles();
+    [[nodiscard]] const Particles::Particles& Particles() const;
     [[nodiscard]] Actors::PlayerActionSpeeds& ActionSpeeds();
     [[nodiscard]] const Actors::PlayerActionSpeeds& ActionSpeeds() const;
-    [[nodiscard]] Scenes::FaunaState& Fauna();
-    [[nodiscard]] const Scenes::FaunaState& Fauna() const;
+    [[nodiscard]] Fauna::FaunaState& Fauna();
+    [[nodiscard]] const Fauna::FaunaState& Fauna() const;
     [[nodiscard]] PoseBuffer& PoseCarry();
     [[nodiscard]] const PoseBuffer& PoseCarry() const;
-    [[nodiscard]] Scenes::GameDrawTailState& DrawTail();
-    [[nodiscard]] const Scenes::GameDrawTailState& DrawTail() const;
-    [[nodiscard]] World::Leaves& Leaves();
-    [[nodiscard]] const World::Leaves& Leaves() const;
+    [[nodiscard]] Kernel::GameDrawTailState& DrawTail();
+    [[nodiscard]] const Kernel::GameDrawTailState& DrawTail() const;
+    // The composition root lends Joints::CreateJoint (Kernel/JointCreation.h).
+    void LendJointCreation(CreateJointFunction create);
+    // 0x530860 into `joints`, or into DrawTail's. Without the lent creation, an error before reading the request or the
+    // RNG.
+    [[nodiscard]] Core::Expected<std::optional<std::size_t>, std::string>
+    CreateJoint(std::span<JointState> joints, const JointRequest& request, Crt::CrtRandom& random,
+                JointOwnerKind ownerKind = JointOwnerKind::ByType) const;
+    [[nodiscard]] Core::Expected<std::optional<std::size_t>, std::string>
+    CreateJoint(const JointRequest& request, Crt::CrtRandom& random,
+                JointOwnerKind ownerKind = JointOwnerKind::ByType) const;
+    [[nodiscard]] Weather::Leaves& Leaves();
+    [[nodiscard]] const Weather::Leaves& Leaves() const;
     // Player.bmd (0x20a), shared by all players: each one's step (0x505ec6) and its body's pose (0x6001b0, with alpha
     // from 0.01) copy it, in the game, the login and the selection. The raven reads it in the safe zone (0x4178d2 and
     // 0x4179a5), before its owner's 0x505ec6 (Q-C412). It starts at zero: before the first copy, MuRet adds nothing.
@@ -135,17 +179,13 @@ public:
 
 private:
     Kernel::GameContext m_context;
-    // On the heap for the same reason as the actor pool (GameContext.h).
-    std::unique_ptr<std::array<Actors::Drawing::CharacterCloth, ActorPoolSize>> m_actorCloths =
-        std::make_unique<std::array<Actors::Drawing::CharacterCloth, ActorPoolSize>>();
-    Player::ItemSetState m_itemSets;
+    // The modules' cloths, sets, particles, speeds, fauna and leaves, which Session defines and builds
+    // (Session/HeldModules.cpp): on the heap, for the same reason as the actor pool (GameContext.h).
+    std::unique_ptr<Session::WorldStates> m_modules;
     HelperTable m_helpers{};
-    std::unique_ptr<World::Particles> m_particles = std::make_unique<World::Particles>();
-    Actors::PlayerActionSpeeds m_actionSpeeds;
-    Scenes::FaunaState m_fauna;
     PoseBuffer m_poseCarry;
-    std::unique_ptr<Scenes::GameDrawTailState> m_drawTail = std::make_unique<Scenes::GameDrawTailState>();
-    std::unique_ptr<World::Leaves> m_leaves = std::make_unique<World::Leaves>();
+    std::unique_ptr<Kernel::GameDrawTailState> m_drawTail = std::make_unique<Kernel::GameDrawTailState>();
+    CreateJointFunction m_createJoint = nullptr;
     SharedModelPlacement m_playerModel;
     std::map<std::uint16_t, SharedModelPlacement> m_modelPlacements;
 };

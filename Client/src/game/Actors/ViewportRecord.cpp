@@ -5,12 +5,12 @@
 #include "Kernel/ActorState.h"
 #include "Models/Cloth.h"
 #include "Models/LogicalAccess.h"
-#include "Pathfinding/PathFinder.h"
-#include "Events/Crywolf/CrywolfContract.h"
+#include "Actors/WalkPath.h"
 #include "Protocol/FrontEnd/CharacterName.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
+#include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainDefines.h"
-#include "FrontEnd/NameChecks.h"
+#include "Ui/NameChecks.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -88,17 +88,16 @@ void PutInTheCellCenter(Kernel::ActorState& actor, Crt::CrtRandom& random)
 // 0x4c907c..0x4c91a3 and 0x4c9684..0x4c972c: the Y, the X and 0x4eac00(X, Y, target, +0x3e8, 0); +0x378 at 1 only if
 // there is a path (without one it stays as it was).
 Core::Expected<void, std::string> WalkToTheTarget(Kernel::ActorState& actor, std::uint8_t targetX, std::uint8_t targetY,
-                                                  const Scenes::WorldEntryResources& resources)
+                                                  const Kernel::WorldEntryResources& resources)
 {
     auto& random = resources.cloth.random;
     const std::uint8_t y = ReadCell(actor.cellY, actor.cellYAccesses, random);
     const std::uint8_t x = ReadCell(actor.cellX, actor.cellXAccesses, random);
-    const auto& attributes = Scenes::TerrainOf(resources).attributes;
+    const auto& attributes = Kernel::TerrainOf(resources).attributes;
     if (!attributes)
         return Core::Unexpected(std::string("0x4eac00: no current walls for another player's path"));
-    Pathfinding::PathFinder finder(attributes->cells);
     // 0x4eac0a..0x4eac41: with a Crywolf altar at 0x6c8e54, the A* flag also on another character's path.
-    const auto path = finder.Find({x, y}, {targetX, targetY}, Scenes::CrywolfAltarGoal(resources.world));
+    const auto path = FindThePath(resources.world, attributes->cells, {x, y}, {targetX, targetY});
     if (!path)
         return {};
     actor.path = *path;
@@ -108,6 +107,6 @@ Core::Expected<void, std::string> WalkToTheTarget(Kernel::ActorState& actor, std
 
 bool IsHiddenName(const Protocol::FrontEnd::NameBytes& name)
 {
-    return UI::ContainsLikeTheOriginal(NameText(name), HiddenName);
+    return Ui::ContainsLikeTheOriginal(NameText(name), HiddenName);
 }
 } // namespace Client::Actors

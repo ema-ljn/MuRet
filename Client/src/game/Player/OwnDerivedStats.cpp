@@ -8,7 +8,7 @@
 #include "Player/ItemSetOptionList.h"
 #include "Player/ItemSetState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Items/OwnItemOptions.h"
+#include "Player/OwnItemOptions.h"
 #include "Player/OwnItemSets.h"
 #include "Player/OwnStatHelpers.h"
 #include "Kernel/ItemState.h"
@@ -262,7 +262,7 @@ Core::Expected<void, std::string> AddCapeOfLordOptions(Kernel::OwnCharacterRecor
                                             wings.optionCount));
     }
     std::array<std::byte, 2> word36 = LittleEndianWord(own.word36);
-    Scenes::AddOwnItemOptionValues(word36, Word36OptionSelector,
+    Player::AddOwnItemOptionValues(word36, Word36OptionSelector,
                                    {wings.id, wings.durability, wings.optionCount, wings.optionBytes});
     own.word36 = FromLittleEndian(word36);
     return {};

@@ -16,11 +16,11 @@
 #include "Kernel/ActorState.h"
 #include "Events/EventMapObject.h"
 #include "Fauna/FaunaState.h"
-#include "Scenes/GameDrawTail.h"
+#include "Kernel/DrawTailState.h"
 #include "Pets/HelperTable.h"
 #include "WorldObjects/MapModelEffectServices.h"
-#include "PersonalShop/PersonalShopTitles.h"
-#include "Scenes/SceneId.h"
+#include "Social/PersonalShopTitles.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
@@ -28,11 +28,13 @@
 #include "Weather/Leaves.h"
 #include "MapScripts/Kalima/KalimaWorld.h"
 #include "Particles/Particles.h"
-#include "WorldObjects/WorldObjectRegistrations.h"
+#include "Kernel/WorldObject.h"
 #include "WorldObjects/WorldObjects.h"
 #include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainState.h"
 #include "Assets/FaunaModels.h"
+#include "Effects/ModelEffects.h"
+#include "Actors/Drawing/CharacterCloth.h"
 
 #include <array>
 #include <cstddef>
@@ -98,15 +100,15 @@ void ForgetThePreviousTerrain(Kernel::WorldMap& loaded, Terrain::WorldTerrain& c
     current = std::move(terrain);
 }
 
-std::string DescribeCreationError(World::WorldObjectCreationError error)
+std::string DescribeCreationError(WorldObjects::WorldObjectCreationError error)
 {
     switch (error)
     {
-    case World::WorldObjectCreationError::UnsupportedEffect:
+    case WorldObjects::WorldObjectCreationError::UnsupportedEffect:
         return "un efecto que MuRet no crea";
-    case World::WorldObjectCreationError::UnsupportedMapHandler:
+    case WorldObjects::WorldObjectCreationError::UnsupportedMapHandler:
         return "un caso del mapa sin su estado (el asedio o el rand())";
-    case World::WorldObjectCreationError::InvalidAngle:
+    case WorldObjects::WorldObjectCreationError::InvalidAngle:
         return "un ángulo fuera de lo que porta ftol";
     }
     return "un caso desconocido";
@@ -114,16 +116,16 @@ std::string DescribeCreationError(World::WorldObjectCreationError error)
 
 // 0x606660 sobre cada registro, en orden; se detiene en el primero que MuRet no crea.
 // DAT_006d5dc8 al crear (0x60685e): el farol y el dueño del dragón solo corren en el login y la selección.
-World::ObjectScene ObjectSceneOf(SceneId scene)
+WorldObjects::ObjectScene ObjectSceneOf(Kernel::SceneId scene)
 {
     switch (scene)
     {
-    case SceneId::Login:
-        return World::ObjectScene::Login;
-    case SceneId::CharacterSelect:
-        return World::ObjectScene::CharacterSelect;
+    case Kernel::SceneId::Login:
+        return WorldObjects::ObjectScene::Login;
+    case Kernel::SceneId::CharacterSelect:
+        return WorldObjects::ObjectScene::CharacterSelect;
     default:
-        return World::ObjectScene::Other;
+        return WorldObjects::ObjectScene::Other;
     }
 }
 
@@ -132,17 +134,17 @@ Core::Expected<void, std::string> CreateTheObjects(std::span<const Data::Terrain
                                                    const MapLoadContext& context)
 {
     Crt::CrtRandom& random = context.random;
-    MapModelEffectServices services(loaded.effects, random);
+    WorldObjects::MapModelEffectServices services(loaded.effects, random);
     // 0x4294b0 lee el byte 0x7239ec en cada objeto del 30 (0x42b480); ningún paquete corre durante la carga.
-    const std::uint8_t siegeState = context.world.Runtime().castleSiege.siegeActive ? 1 : 0;
-    World::WorldObjectCreationContext creation{.map = map,
-                                               .scene = ObjectSceneOf(context.scene),
-                                               .registrations = loaded.registrations,
-                                               .services = &services,
-                                               .random = &random,
-                                               .state7239Ec = &siegeState};
-    World::WorldObjectCreationResult created = World::CreateWorldObjects(records, creation);
-    for (World::WorldObject& object : created.objects)
+    const std::uint8_t siegeState = context.world.Runtime().castleFlags.siegeActive ? 1 : 0;
+    WorldObjects::WorldObjectCreationContext creation{.map = map,
+                                                      .scene = ObjectSceneOf(context.scene),
+                                                      .registrations = loaded.registrations,
+                                                      .services = &services,
+                                                      .random = &random,
+                                                      .state7239Ec = &siegeState};
+    WorldObjects::WorldObjectCreationResult created = WorldObjects::CreateWorldObjects(records, creation);
+    for (Kernel::WorldObject& object : created.objects)
     {
         loaded.objects.push_back(std::move(object));
     }
@@ -168,14 +170,14 @@ void FillTheGrassOffsets(std::vector<float>& offsets, Crt::CrtRandom& random)
 // 0x42a760, con el mapa 30, después de los especiales de 0x616ec0 y antes de leer los archivos: 0x7239f0 en 0
 // (0x42a795), el pedido B9 02 (0x42a7d3..0x42aa52), el lancero 0x612d90(0x4d) en el modelo 0x19f y sus cinco
 // objetos con 0x606660 (0x42aa70..0x42ab27), en (x; 11.300; 270), ángulos en 0 y escala 1. El byte 0x7239d8
-// (CastleSiegeState::castleByte7239d8), que también pone en 0 (0x42a78e), lo escribe 0x42d890 y lo lee 0x42da90 con los
+// (CastleSiegeFlags::castleByte7239d8), que también pone en 0 (0x42a78e), lo escribe 0x42d890 y lo lee 0x42da90 con los
 // monstruos 0x11e y 0x11f.
 Core::Expected<void, std::string> PrepareTheCastleSiege(Kernel::WorldMap& loaded, std::int32_t map,
                                                         const MapLoadContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    runtime.castleSiege.siegeMusicTime = 0.0f;
-    runtime.castleSiege.castleByte7239d8 = 0;
+    runtime.castleFlags.siegeMusicTime = 0.0f;
+    runtime.castleFlags.castleByte7239d8 = 0;
     // 0x42a981: el B9 02 sale solo con el socket del GS abierto (0x6c82a0 + 0xc distinto de −1).
     if (context.requestCastleSiegeState)
         context.requestCastleSiegeState();
@@ -253,7 +255,7 @@ void ReleaseTheMapObjects(Kernel::WorldMap& loaded)
     loaded.objects.clear();
     loaded.objectRecords.clear();
     // 0x60719c..0x6071ac: solo el byte vivo de los 200 registros; los demás campos sobreviven.
-    for (World::WorldObjectRegistration& entry : loaded.registrations.entries)
+    for (Kernel::WorldObjectRegistration& entry : loaded.registrations.entries)
     {
         entry.active = 0;
     }
@@ -295,13 +297,13 @@ Core::Expected<void, std::string> LoadMap(std::uint8_t argumentMap, const MapLoa
     ReleaseTheMapObjects(loaded);
     ClearWorldTransientPools(context.world);
     ForgetThePreviousTerrain(loaded, context.terrain.current, reusePreviousPaths);
-    if (context.scene != SceneId::CharacterSelect)
+    if (context.scene != Kernel::SceneId::CharacterSelect)
     {
         // El DWORD 0x57678bc lleva la clave sin signo.
         KillOtherActors(context.world, static_cast<std::int32_t>(context.playerKey));
     }
     // 0x61a5b5..0x61a5bc, también en la selección: 0x451590 deja solo el cartel de la tienda del héroe.
-    KeepTheHeroShopTitle(context.world);
+    Social::KeepTheHeroShopTitle(context.world);
     if (map == LoginMap)
     {
         return Core::Unexpected(std::string("0x616ec0: los especiales del mapa 55 (0x6188ae) no están leídos"));
@@ -338,7 +340,7 @@ Core::Expected<void, std::string> LoadMap(std::uint8_t argumentMap, const MapLoa
         }
     }
     // 61a6ea/61a8af: el estado activo elige312 yTerrainLight2; elMAP yOBJ conservan el mundo31.
-    if (map == CastleSiegeMap && context.world.Runtime().castleSiege.siegeActive)
+    if (map == CastleSiegeMap && context.world.Runtime().castleFlags.siegeActive)
     {
         constexpr std::int32_t WarAttributes = 312;
         names.attributesNumber = WarAttributes;
@@ -354,7 +356,7 @@ Core::Expected<void, std::string> LoadMap(std::uint8_t argumentMap, const MapLoa
     {
         try
         {
-            loaded.kalima = std::make_unique<World::KalimaWorld>(map);
+            loaded.kalima = std::make_unique<MapScripts::Kalima::KalimaWorld>(map);
         }
         catch (const std::bad_alloc&)
         {
@@ -369,18 +371,18 @@ void ArmEventMapObject(std::int32_t map, Kernel::WorldRuntime& runtime)
     // 0x447d84..0x447de2: el argumento entre 11 y 17, la vtable 0x6b8c30.
     if (map >= FirstBloodCastleMap && map <= LastBloodCastleMap)
     {
-        runtime.eventObject = EventMapObject{.kind = EventMapKind::BloodCastle};
+        runtime.eventObject = Events::EventMapObject{.kind = Events::EventMapKind::BloodCastle};
         return;
     }
     // 0x447de7..0x447e1b: el mundo en curso (no el argumento) entre 18 y 23; 0x404d60 pone 0x6c634c en 0xff.
     if (runtime.map >= FirstChaosCastleMap && runtime.map <= LastChaosCastleMap)
     {
-        runtime.eventObject = EventMapObject{.kind = EventMapKind::ChaosCastle};
+        runtime.eventObject = Events::EventMapObject{.kind = Events::EventMapKind::ChaosCastle};
         runtime.chaosCastleArea = ChaosCastleAreaReset;
         return;
     }
     // 0x447e47..0x447e8d: el argumento en 9, la vtable 0x6b8c1c.
     if (map == DevilSquareMap)
-        runtime.eventObject = EventMapObject{.kind = EventMapKind::DevilSquare};
+        runtime.eventObject = Events::EventMapObject{.kind = Events::EventMapKind::DevilSquare};
 }
 } // namespace Client::Scenes

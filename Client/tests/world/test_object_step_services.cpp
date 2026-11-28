@@ -1,5 +1,6 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainGrid.h"
+#include "Kernel/WorldObject.h"
 #include "Particles/Particles.h"
 #include "Terrain/TerrainLighting.h"
 #include "WorldObjects/WorldObjects.h"
@@ -20,11 +21,11 @@
 namespace
 {
 using Client::Crt::CrtRandom;
+using Client::Kernel::ObjectStepGlobals;
+using Client::Kernel::WorldObject;
+using Client::Particles::Particles;
 using Client::Terrain::TerrainLighting;
-using Client::World::ObjectStepGlobals;
-using Client::World::Particles;
-using Client::World::StepWorldObjectChecked;
-using Client::World::WorldObject;
+using Client::WorldObjects::StepWorldObjectChecked;
 
 WorldObject Object(std::int16_t type)
 {
@@ -78,7 +79,7 @@ TEST(ObjectStepServicesTest, AFireWithoutAParticleStillLightsItsJitteredPosition
     const auto stepped = StepWorldObjectChecked(object, 0, nullptr, random, globals);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(random.State(), 0xbca151d2u);
-    EXPECT_GT(Cell(*lighting, 14, 10)[0], 0.0f); // Centro 10,05: radio 4, no 3.
+    EXPECT_GT(Cell(*lighting, 14, 10)[0], 0.0f); // Center 10.05: radius 4, not 3.
     EXPECT_FLOAT_EQ(Cell(*lighting, 10, 10)[0], 0.784379542f);
     EXPECT_EQ(Cell(*lighting, 15, 10)[0], 0.0f);
 }
@@ -126,9 +127,9 @@ TEST(ObjectStepServicesTest, FullParticlePoolSkipsKernelRandomButKeepsTheFollowi
     CrtRandom random(2);
     const auto stepped = StepWorldObjectChecked(object, 0, nullptr, random, globals);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(object.state.hiddenMesh, Client::World::HiddenObject);
+    EXPECT_EQ(object.state.hiddenMesh, Client::Kernel::HiddenObject);
     EXPECT_GT(Cell(*lighting, 10, 10)[0], 0.0f);
-    EXPECT_EQ(random.State(), 0x4cc2cb10u); // Seis llamadas del emisor; ninguna del pool lleno.
+    EXPECT_EQ(random.State(), 0x4cc2cb10u); // Six calls from the emitter; none from the full pool.
 }
 
 TEST(ObjectStepServicesTest, SmokeMarkersUseTheirOwnLightAndHideOnlyAfterTheEmissionReturns)
@@ -148,7 +149,7 @@ TEST(ObjectStepServicesTest, SmokeMarkersUseTheirOwnLightAndHideOnlyAfterTheEmis
         EXPECT_EQ(particle.subtype, type == 0x83 ? 0 : 2);
         EXPECT_EQ(particle.position, glm::vec3(1005.0f, 1006.0f, 27.0f));
         EXPECT_EQ(particle.light, object.light);
-        EXPECT_EQ(object.state.hiddenMesh, Client::World::HiddenObject);
+        EXPECT_EQ(object.state.hiddenMesh, Client::Kernel::HiddenObject);
         CrtRandom expected(7);
         for (int draw = 0; draw < (type == 0x83 ? 6 : 7); ++draw)
         {
@@ -165,7 +166,7 @@ TEST(ObjectStepServicesTest, MissingParticleBindingKeepsRandomPrefixAndDoesNotHi
     const auto stepped = StepWorldObjectChecked(object, 0, nullptr, random, {});
     ASSERT_FALSE(stepped.HasValue());
     EXPECT_NE(stepped.Error().find("0x53fe70"), std::string::npos);
-    EXPECT_NE(object.state.hiddenMesh, Client::World::HiddenObject);
+    EXPECT_NE(object.state.hiddenMesh, Client::Kernel::HiddenObject);
     CrtRandom expected(2);
     for (int draw = 0; draw < 6; ++draw)
     {
@@ -185,7 +186,7 @@ TEST(ObjectStepServicesTest, MissingLightKeepsTheParticleAlreadyEmittedButNotThe
     ASSERT_FALSE(stepped.HasValue());
     EXPECT_NE(stepped.Error().find("0x52f534"), std::string::npos);
     EXPECT_TRUE(particles->All().front().alive);
-    EXPECT_NE(object.state.hiddenMesh, Client::World::HiddenObject);
+    EXPECT_NE(object.state.hiddenMesh, Client::Kernel::HiddenObject);
     CrtRandom expected(2);
     for (int draw = 0; draw < 8; ++draw)
     {
@@ -329,11 +330,11 @@ TEST(ObjectStepServicesTest, EveryFireCallerKeepsItsNativeOffsetBeforeJitter)
         EXPECT_EQ(particles->All().front().position, probe.position);
         if (probe.type == 0x37)
         {
-            EXPECT_GT(Cell(*lighting, 12, 8)[0], 0.0f); // Segunda antorcha: x=1150, y=850.
+            EXPECT_GT(Cell(*lighting, 12, 8)[0], 0.0f); // Second torch: x=1150, y=850.
         }
         if (probe.type == 0x50)
         {
-            EXPECT_GT(Cell(*lighting, 11, 14)[0], 0.0f); // Segundo fuego: y=1200, radio 4.
+            EXPECT_GT(Cell(*lighting, 11, 14)[0], 0.0f); // Second fire: y=1200, radius 4.
         }
     }
 }
@@ -395,7 +396,7 @@ TEST(ObjectStepServicesTest, TheDoorDistanceBranchUsesTheRetainedValueBeforeItsF
     object.copiedPosition = glm::vec3(0.0f);
     CrtRandom random(7);
     ASSERT_TRUE(StepWorldObjectChecked(object, 2, nullptr, random, globals).HasValue());
-    EXPECT_EQ(sounds, 1); // Distancia retenida <200; el store f32 ya redondeó a200.
+    EXPECT_EQ(sounds, 1); // Retained distance <200; the f32 store already rounded to 200.
     EXPECT_EQ(object.transform.position.x, 0.0f);
 }
 

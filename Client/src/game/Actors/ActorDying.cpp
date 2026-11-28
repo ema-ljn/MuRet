@@ -7,7 +7,7 @@
 #include "Math/OriginalRotation.h"
 #include "Actors/ActorCreation.h"
 #include "Kernel/ActorState.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Particles/KalimaParticleKernels.h"
@@ -15,6 +15,8 @@
 #include "Particles/Particles.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
+#include "Tables/SkillId.h"
+#include "Actors/Drawing/CharacterCloth.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -51,7 +53,7 @@ using Maps::LastChaosCastleMap;
 constexpr int ChaosOffsetSpan = 160;
 constexpr int ChaosOffsetCenter = 80;
 // 0x4fbc1e..0x4fbc9b: the skills that push and up to which step.
-constexpr std::uint8_t PushSkill = 0x28;
+constexpr std::uint8_t PushSkill = Tables::NovaSkill;
 constexpr std::uint8_t SecondPushSkill = 0x3b;
 constexpr std::uint8_t LastFlightStep = 14;
 constexpr std::uint8_t LastSparkStep = 30;
@@ -118,7 +120,8 @@ Core::Expected<void, std::string> CreateTheChaosCastleBurst(Kernel::ActorState& 
         return Core::Unexpected(
             std::format("0x4fbba8: falta el pool para las chispas de Chaos Castle del lugar {}", slot));
     }
-    const auto burst = World::CreateParticleBurst(*context.particles, point, context.random, true, context.worldClock);
+    const auto burst =
+        Particles::CreateParticleBurst(*context.particles, point, context.random, true, context.worldClock);
     if (!burst.HasValue())
         return Core::Unexpected(std::format("0x4fbba8: falla el burst de Chaos Castle del lugar {} con error {}", slot,
                                             static_cast<unsigned>(burst.Error())));
@@ -152,7 +155,7 @@ Core::Expected<void, std::string> CreateTheDeathSkillFlares(const Kernel::ActorS
         const int scaleDraw = context.random.Next() % DeathSkillScaleSpan;
         const auto scale = static_cast<float>(static_cast<double>(scaleDraw) * ScaleStep + ScaleBase);
         const auto created =
-            context.particles->CreateChecked(World::KalimaFlare, point, actor.angles, FlareLight,
+            context.particles->CreateChecked(Particles::KalimaFlare, point, actor.angles, FlareLight,
                                              DeathSkillFlareSubtype, scale, context.worldClock, context.random);
         if (!created.HasValue())
             return Core::Unexpected(std::format("0x4fbd3a: la partícula 0x5ac/5 del lugar {} falla con error {}", slot,
@@ -222,7 +225,10 @@ Core::Expected<void, std::string> StepActorDying(Kernel::ActorState& actor, std:
                 ForgetNamedBones(context.world->Runtime(), slot);
         }
         if (context.world != nullptr && slot < Kernel::ActorPoolSize)
-            context.world->ActorCloths()[slot].ReleaseResources();
+        {
+            Drawing::CharacterCloth& cloth = context.world->ActorCloths()[slot];
+            cloth.ReleaseResources();
+        }
     }
     const std::int32_t map = context.map;
     if (map >= FirstBloodCastleMap && map <= LastBloodCastleMap && actor.byte1a1 != 0)
@@ -264,7 +270,7 @@ Core::Expected<void, std::string> StepActorDying(Kernel::ActorState& actor, std:
                 return Core::Unexpected(std::format("{} (paso {})", flare.Error(), actor.dying));
         }
     }
-    if (context.scene == Scenes::SceneId::Game && map == BubbleMap)
+    if (context.scene == Kernel::SceneId::Game && map == BubbleMap)
         return BlowTheBubbles(actor, slot, context);
     return {};
 }

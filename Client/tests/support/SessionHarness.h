@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Session/Credentials.h"
+#include "FrontEnd/Credentials.h"
 #include "Session/ISessionEventSink.h"
 #include "Session/ServerAddress.h"
 #include "Session/ServerSession.h"
@@ -23,22 +23,23 @@
 
 #include <vector>
 
-// Una ServerSession sobre un FakeSocket, llevada hasta el login aceptado sin la escena del login,
-// para los tests de las escenas que siguen (CL6.3): la selección, la carga del mundo y el juego. Los
-// paquetes son los de SessionPackets.h, en claro, y la cuenta y la lista, sintéticas.
+// A ServerSession over a FakeSocket, taken up to the accepted login without the login scene, for the tests of the
+// scenes that follow (CL6.3): the selection, the world load and the game. The packets are those of SessionPackets.h,
+// in clear, and the account and the list are synthetic.
 namespace Client::Tests
 {
 struct LoggedInSession
 {
     explicit LoggedInSession(App::ISessionEventSink* eventSinkOverride = nullptr)
         : log(sink, Core::LogLevel::Debug), connection(socket, Network::IdentityObfuscation::Shared(), clock, log, 1),
-          session(connection, clock, log, GameClientKeys(), App::SessionSettings{App::ServerAddress{"10.0.0.1", 44405}},
+          session(connection, clock, log, GameClientKeys(),
+                  App::SessionSettings{Session::ServerAddress{"10.0.0.1", 44405}},
                   eventSinkOverride != nullptr ? *eventSinkOverride : eventSink)
     {
     }
 
-    // Del Start al login aceptado: el saludo y la lista del CS, la elección, la dirección, el Opened
-    // y el saludo del GS, la cuenta y el resultado.
+    // From Start to the accepted login: the CS hello and list, the choice, the address, the GS's Opened and hello, the
+    // account and the result.
     void LogIn()
     {
         session.Start();
@@ -52,13 +53,13 @@ struct LoggedInSession
         static_cast<void>(session.Poll());
         socket.reads = {GameHello(1, Protocol::Session::ClientVersion)};
         static_cast<void>(session.Poll());
-        session.SubmitCredentials(App::Credentials{"user0001", "pass0002"});
+        session.SubmitCredentials(FrontEnd::Credentials{"user0001", "pass0002"});
         socket.reads = {LoginResult(1)};
         static_cast<void>(session.Poll());
-        ASSERT_EQ(session.State(), App::SessionState::LoggedIn);
+        ASSERT_EQ(session.State(), Session::SessionState::LoggedIn);
     }
 
-    // La lista de personajes del GS, en claro.
+    // The GS's character list, in clear.
     void ReceiveTheList(const std::vector<CharacterEntryFields>& characters)
     {
         socket.reads = {CharacterListBytes(characters)};

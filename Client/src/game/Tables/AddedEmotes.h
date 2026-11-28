@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "GameApi.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -34,7 +35,8 @@ struct AddedEmote
 // Line 1 is AddedEmotesHeader. Each line after it has tab-separated columns: the action (FirstAddedEmoteAction to
 // 255), the elf's action (0 to 255), the keys per step (above 0, at most MostKeysPerStep), `loop` or `once`, and one or
 // more triggers, none empty. "\r\n" ends a line as "\n" does, an empty line is skipped and an action comes once.
-[[nodiscard]] Core::Expected<std::vector<AddedEmote>, std::string> ReadAddedEmotes(std::span<const std::byte> file);
+[[nodiscard]] GAME_API Core::Expected<std::vector<AddedEmote>, std::string>
+ReadAddedEmotes(std::span<const std::byte> file);
 
-[[nodiscard]] const AddedEmote* FindAddedEmote(std::span<const AddedEmote> emotes, std::uint8_t action);
+[[nodiscard]] GAME_API const AddedEmote* FindAddedEmote(std::span<const AddedEmote> emotes, std::uint8_t action);
 } // namespace Client::Tables

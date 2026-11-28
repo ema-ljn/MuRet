@@ -6,8 +6,8 @@
 #include "Actors/CharacterStep.h"
 #include "Kernel/ModelEffectArguments.h"
 #include "Joints/FaunaJointCreation.h"
-#include "Scenes/GameDrawTail.h"
-#include "Skills/SkillHits.h"
+#include "Kernel/DrawTailState.h"
+#include "Actors/SkillHits.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Terrain/WorldTerrain.h"
@@ -21,9 +21,9 @@
 #include <optional>
 #include <string>
 
-namespace Client::Scenes
+namespace Client::Combat
 {
-World::ModelEffectOwner BlastOwnerOf(const Kernel::ActorState& actor)
+Effects::ModelEffectOwner BlastOwnerOf(const Kernel::ActorState& actor)
 {
     return {.type = &actor.type,
             .effect = nullptr,
@@ -35,19 +35,19 @@ World::ModelEffectOwner BlastOwnerOf(const Kernel::ActorState& actor)
 
 namespace
 {
-// El alta con el dueño en +0x108 (lo que el paso lee en vivo) y sus +0x8c y +0x8e.
+// The creation with the owner in +0x108 (what the step reads live) and its +0x8c and +0x8e.
 Core::Expected<std::optional<std::size_t>, std::string> PlaceTheBlast(const Kernel::ModelEffectArguments& arguments,
                                                                       Kernel::ActorState* owner,
                                                                       Kernel::WorldState& world, Crt::CrtRandom& random,
-                                                                      const World::BlastEffectServices& services)
+                                                                      const Effects::BlastEffectServices& services)
 {
     Kernel::ModelEffectArguments placed = arguments;
     placed.owner = owner;
-    const World::ModelEffectOwner live = owner != nullptr ? BlastOwnerOf(*owner) : World::ModelEffectOwner{};
-    auto made = World::CreateBlastModelEffect(world.Map().effects, placed, live, random, services);
+    const Effects::ModelEffectOwner live = owner != nullptr ? BlastOwnerOf(*owner) : Effects::ModelEffectOwner{};
+    auto made = Effects::CreateBlastModelEffect(world.Map().effects, placed, live, random, services);
     if (made.HasValue() && made.Value().has_value() && owner != nullptr)
     {
-        World::ModelEffect& effect = world.Map().effects.Effects()[*made.Value()];
+        Effects::ModelEffect& effect = world.Map().effects.Effects()[*made.Value()];
         effect.itemType = &owner->word8c;
         effect.itemLevel = &owner->byte8e;
     }
@@ -60,20 +60,20 @@ Core::Expected<std::optional<std::size_t>, std::string> CreateBlastEffect(const 
                                                                           const Actors::CharacterStepContext& context)
 {
     Kernel::WorldState& world = context.world;
-    const World::BlastEffectServices services{
+    const Effects::BlastEffectServices services{
         .ownRecordDepth = &world.Runtime().ownRecordDepth,
         .ownRecordCount = &world.OwnCharacter().bytef04,
         .hero = &world.Hero(),
-        .skillHits = [&](const World::ModelEffect& effect, float radius) -> Core::Expected<void, std::string>
+        .skillHits = [&](const Effects::ModelEffect& effect, float radius) -> Core::Expected<void, std::string>
         {
-            const SkillHitsRequest request{.skillIndex = effect.byte89,
-                                           .point = effect.transform.position,
-                                           .radius = radius,
-                                           .volley = static_cast<std::uint8_t>(effect.word8c & 0xff),
-                                           .key = effect.disturbanceState,
-                                           .extra = 0};
-            const auto hit = HitTheTargetsAround(request, world, Terrain::TerrainOrEmpty(context.terrain),
-                                                 context.random, context.send);
+            const Actors::SkillHitsRequest request{.skillIndex = effect.byte89,
+                                                   .point = effect.transform.position,
+                                                   .radius = radius,
+                                                   .volley = static_cast<std::uint8_t>(effect.word8c & 0xff),
+                                                   .key = effect.disturbanceState,
+                                                   .extra = 0};
+            const auto hit = Actors::HitTheTargetsAround(request, world, Terrain::TerrainOrEmpty(context.terrain),
+                                                         context.random, context.send);
             if (!hit.HasValue())
                 return Core::Unexpected(hit.Error());
             return {};
@@ -82,14 +82,14 @@ Core::Expected<std::optional<std::size_t>, std::string> CreateBlastEffect(const 
         {
             if (context.joints.empty())
                 return Core::Unexpected(std::string("0x530860: el paso no tiene la tabla de joints (0x74a8d78)"));
-            const auto made =
-                CreateFaunaJoint(context.joints, request, context.random,
-                                 effectOwner ? Kernel::JointOwnerKind::ModelEffect : Kernel::JointOwnerKind::ByType);
+            const auto made = Joints::CreateFaunaJoint(context.joints, request, context.random,
+                                                       effectOwner ? Kernel::JointOwnerKind::ModelEffect
+                                                                   : Kernel::JointOwnerKind::ByType);
             if (!made.HasValue())
                 return Core::Unexpected(made.Error());
             return {};
         },
-        // 0x41ed10(id, 0, 0): el pedido de sonido del paso (WorldRuntime::RequestSound en el juego).
+        // 0x41ed10(id, 0, 0): the step's sound request (WorldRuntime::RequestSound in the game).
         .sound =
             [&](Audio::SoundId id)
         {
@@ -103,18 +103,18 @@ Core::Expected<std::optional<std::size_t>, std::string>
 CreateBlastEffectOutsideTheStep(const Kernel::ModelEffectArguments& arguments, Kernel::ActorState* owner,
                                 Kernel::WorldState& world, Crt::CrtRandom& random)
 {
-    // 0x530860: la tabla de joints es la global (0x74a8d78), también fuera del paso (los sesenta 0x5ac/0 del 0x112).
-    const World::BlastEffectServices services{
+    // 0x530860: the joint table is the global one (0x74a8d78), also outside the step (the 0x112's sixty 0x5ac/0).
+    const Effects::BlastEffectServices services{
         .joint = [&world, &random](const Kernel::JointRequest& request,
                                    bool effectOwner) -> Core::Expected<void, std::string>
         {
-            const auto made =
-                CreateFaunaJoint(world.DrawTail().joints, request, random,
-                                 effectOwner ? Kernel::JointOwnerKind::ModelEffect : Kernel::JointOwnerKind::ByType);
+            const auto made = Joints::CreateFaunaJoint(world.DrawTail().joints, request, random,
+                                                       effectOwner ? Kernel::JointOwnerKind::ModelEffect
+                                                                   : Kernel::JointOwnerKind::ByType);
             if (!made.HasValue())
                 return Core::Unexpected(made.Error());
             return {};
         }};
     return PlaceTheBlast(arguments, owner, world, random, services);
 }
-} // namespace Client::Scenes
+} // namespace Client::Combat

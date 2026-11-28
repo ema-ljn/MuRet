@@ -23,9 +23,9 @@
 #include "Actors/EffectHooks.h"
 #include "Actors/JointHooks.h"
 #include "Actors/FullSetScan.h"
-#include "Scenes/GameDrawTail.h"
+#include "Kernel/DrawTailState.h"
 #include "Party/PartyActors.h"
-#include "Scenes/SceneId.h"
+#include "Kernel/SceneId.h"
 #include "Social/SocialState.h"
 #include "Actors/Drawing/VertexEffects.h"
 #include "Kernel/WorldMap.h"
@@ -41,6 +41,7 @@
 #include "Terrain/TerrainLighting.h"
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
+#include "Kernel/ModelEffectArguments.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -319,13 +320,13 @@ Core::Expected<AfterTheActions, std::string> Actions(Tail& tail)
         if (tail.pass.effectHooks == nullptr)
             return Core::Unexpected(std::format("0x50f9b3: no effect hooks for the 0x621/2 of action {:#x}", action));
         const auto made =
-            tail.pass.effectHooks->CreateTheHighEffect({.type = GlowEffect,
-                                                        .position = actor.position,
-                                                        .angles = actor.angles,
-                                                        .light = actor.light,
-                                                        .subtype = HeldSubtype,
-                                                        .owner = &tail.actor,
-                                                        .key = 0xffff},
+            tail.pass.effectHooks->CreateTheHighEffect(Kernel::ModelEffectArguments{.type = GlowEffect,
+                                                                                    .position = actor.position,
+                                                                                    .angles = actor.angles,
+                                                                                    .light = actor.light,
+                                                                                    .subtype = HeldSubtype,
+                                                                                    .owner = &tail.actor,
+                                                                                    .key = 0xffff},
                                                        *tail.pass.world, tail.pass.random, tail.pass.worldClock);
         if (!made.HasValue())
             return Core::Unexpected(std::format("0x50f9b3: {}", made.Error()));
@@ -338,9 +339,9 @@ Core::Expected<AfterTheActions, std::string> Actions(Tail& tail)
     // (0x50fa1c..0x50faba).
     if (!(frame >= PartyFrameLimit) && !tail.pass.party.empty())
     {
-        if (!Scenes::IsInTheParty(tail.pass.party, actor))
+        if (!Party::IsInTheParty(tail.pass.party, actor))
             return GuildMark;
-        for (const Scenes::PartySlot& member : tail.pass.party)
+        for (const Social::PartySlot& member : tail.pass.party)
         {
             if (!original || member.actorIndex < 0 || static_cast<std::size_t>(member.actorIndex) == tail.pass.slot)
                 continue;
@@ -397,13 +398,13 @@ Core::Expected<AfterTheActions, std::string> Actions(Tail& tail)
         for (const auto& [angles, call] : skills)
         {
             const auto made =
-                tail.pass.effectHooks->CreateTheHighEffect({.type = DarkLordSkill,
-                                                            .position = point.Value(),
-                                                            .angles = angles,
-                                                            .light = SkillLight,
-                                                            .subtype = WideSubtype,
-                                                            .owner = nullptr,
-                                                            .key = 0xffff},
+                tail.pass.effectHooks->CreateTheHighEffect(Kernel::ModelEffectArguments{.type = DarkLordSkill,
+                                                                                        .position = point.Value(),
+                                                                                        .angles = angles,
+                                                                                        .light = SkillLight,
+                                                                                        .subtype = WideSubtype,
+                                                                                        .owner = nullptr,
+                                                                                        .key = 0xffff},
                                                            *tail.pass.world, tail.pass.random, tail.pass.worldClock);
             if (!made.HasValue())
                 return Core::Unexpected(std::format("{}: {}", call, made.Error()));
@@ -445,7 +446,7 @@ Result Flags(Tail& tail)
         return Core::Unexpected(std::string("0x50fcff: faltan los joints del frame (0x534fd0)"));
     const bool bound =
         std::ranges::any_of(tail.pass.joints,
-                            [&actor](const Scenes::JointState& joint)
+                            [&actor](const Kernel::JointState& joint)
                             {
                                 return joint.alive && joint.type == AuraType && joint.ownerContext == &actor &&
                                        (joint.subtype == BindingSubtype || joint.subtype == RiderBindingSubtype);
@@ -540,7 +541,7 @@ Result BootsMist(Tail& tail, const glm::vec3& offset, std::string_view call)
     Kernel::ActorState& actor = tail.actor;
     const auto created = tail.pass.particles->CreateKalimaChecked(
         BootsParticle, point.Value(), actor.angles, actor.light, BootsSubtype, 1.0f, tail.pass.worldClock,
-        tail.pass.random, static_cast<std::int32_t>(Scenes::SceneId::Game));
+        tail.pass.random, static_cast<std::int32_t>(Kernel::SceneId::Game));
     if (!created.HasValue())
         return Core::Unexpected(std::format("{}: la partícula {:#x}/{} falla con el error {}", call, BootsParticle,
                                             BootsSubtype, static_cast<unsigned>(created.Error())));
@@ -595,11 +596,11 @@ Result SparkleOrbit(const Tail& tail, std::string_view call)
     if (tail.pass.particles == nullptr)
         return Core::Unexpected(std::format("{}: falta el pool de partículas del frame", call));
     Kernel::ActorState& actor = tail.actor;
-    World::PortableParticleTrigonometry trigonometry;
+    Particles::PortableParticleTrigonometry trigonometry;
     const auto created = tail.pass.particles->CreateChecked(
         SparkleType, actor.position, actor.angles, actor.light, SparkleSubtype, SparkleOrbitScale,
         std::cref(tail.pass.worldClock), tail.pass.random, 0, trigonometry,
-        World::ParticleOwner{World::ParticleOwnerKind::Actor, tail.pass.slot});
+        Particles::ParticleOwner{Particles::ParticleOwnerKind::Actor, tail.pass.slot});
     if (!created.HasValue())
         return Core::Unexpected(std::format("{}: la partícula {:#x}/{} falla con el error {}", call, SparkleType,
                                             SparkleSubtype, static_cast<unsigned>(created.Error())));
@@ -773,7 +774,7 @@ Core::Expected<void, std::string> DrawGameCharacterEffects(Kernel::ActorState& a
 // EndTheShout.
 Core::Expected<void, std::string> DrawTheRavenAttack(Kernel::DarkSpirit& spirit, const Kernel::ActorState& owner,
                                                      const Models::Skeleton* skeleton, Crt::CrtRandom& random,
-                                                     World::Particles* particles, float worldClock,
+                                                     Particles::Particles* particles, float worldClock,
                                                      Kernel::WorldState* world, const IJointHooks* jointHooks,
                                                      const IEffectHooks* effectHooks)
 {
@@ -825,14 +826,15 @@ Core::Expected<void, std::string> DrawTheRavenAttack(Kernel::DarkSpirit& spirit,
                 const glm::vec3 angles{Pitch, F32(static_cast<double>(turn) - QuarterTurn), 0.0f};
                 if (effectHooks == nullptr)
                     return Core::Unexpected(std::string("0x418b71: no effect hooks for the raven's 0x117/3"));
-                const auto made = effectHooks->CreateTheHighEffect({.type = DarkLordSkill,
-                                                                    .position = spirit.position,
-                                                                    .angles = angles,
-                                                                    .light = SkillLight,
-                                                                    .subtype = SkillSubtype,
-                                                                    .owner = nullptr,
-                                                                    .key = 0xffff},
-                                                                   *world, random, worldClock);
+                const auto made =
+                    effectHooks->CreateTheHighEffect(Kernel::ModelEffectArguments{.type = DarkLordSkill,
+                                                                                  .position = spirit.position,
+                                                                                  .angles = angles,
+                                                                                  .light = SkillLight,
+                                                                                  .subtype = SkillSubtype,
+                                                                                  .owner = nullptr,
+                                                                                  .key = 0xffff},
+                                                     *world, random, worldClock);
                 if (!made.HasValue())
                     return Core::Unexpected(std::format("0x418b71: {}", made.Error()));
             }
@@ -999,7 +1001,7 @@ Core::Expected<void, std::string> DrawGameRaven(Kernel::ActorState& owner, const
     }
     // 0x5ffdff..0x5ffe3b: in maps 18 to 23, with the hero's +0x1a1, the alpha drops by 0.15f and stays stored.
     if (pass.originalFrame)
-        spirit.alpha = World::ChaosCastlePoseAlpha(pass.map, pass.heroByte1a1, spirit.alpha);
+        spirit.alpha = Events::ChaosCastle::ChaosCastlePoseAlpha(pass.map, pass.heroByte1a1, spirit.alpha);
     // If 0x602e90 posed the raven in this draw: its scratch (0x5786f9c) is the pose buffer's.
     bool ravenPosed = false;
     if (spirit.alpha >= DrawnAlpha)

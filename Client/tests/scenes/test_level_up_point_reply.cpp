@@ -16,7 +16,7 @@
 #include "Kernel/OwnInventory.h"
 #include "Player/OwnStatHelpers.h"
 #include "FrontEnd/SelectionState.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
@@ -40,8 +40,8 @@ namespace
 {
 using Client::Crt::CrtRandom;
 using Client::Kernel::OwnCharacterRecord;
+using Client::Kernel::WorldEntryResources;
 using Client::Protocol::Player::LevelUpPointResult;
-using Client::Scenes::WorldEntryResources;
 
 constexpr std::uint32_t Seed = 0x2468;
 constexpr int Own = Client::Models::OwnRecordCloseRandoms;
@@ -84,11 +84,11 @@ struct Stage
     }
 
     Client::Kernel::WorldState world;
-    Client::Scenes::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput cameraInput;
     Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
-    Client::Scenes::SingleModelLibrary models;
+    Client::FrontEnd::SingleModelLibrary models;
     Client::Tables::ItemTable items = Client::Tests::ItemTableOf({});
     Client::Tables::ItemSetTables sets = Client::Tests::ItemSetTablesFrom(
         std::vector<std::byte>(Client::Tables::ItemSetTypeTableSize, std::byte{0xff}),

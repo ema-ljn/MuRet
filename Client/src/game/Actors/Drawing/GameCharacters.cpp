@@ -3,7 +3,7 @@
 #include "Maps/MapId.h"
 #include "Models/IModelLibrary.h"
 #include "Models/ObjectState.h"
-#include "CastleSiege/CastleSiegeBlessing.h"
+#include "Actors/CastleSiegeBlessing.h"
 
 #include "Crt/CrtRandom.h"
 #include "Actors/ActorPickingBox.h"
@@ -34,7 +34,7 @@
 #include "Actors/Drawing/GameCharacterEffects.h"
 #include "Actors/Drawing/GameHanging.h"
 #include "Actors/Drawing/CharacterDrawHooks.h"
-#include "Scenes/GameTailDrawingPrimitives.h"
+#include "Kernel/GameTailDrawingPrimitives.h"
 #include "Guild/GuildMarks.h"
 #include "Guild/GuildState.h"
 #include "Kernel/OwnCharacterRecord.h"
@@ -48,6 +48,7 @@
 #include "Terrain/TerrainLighting.h"
 #include "Pathfinding/TerrainWalls.h"
 #include "Terrain/WorldTerrain.h"
+#include "Events/EventGlobals.h"
 
 #include <glm/ext/vector_float2.hpp>
 #include <glm/ext/vector_float3.hpp>
@@ -235,21 +236,21 @@ constexpr glm::vec3 BlueCloth{0.0f, 0.2f, 1.0f};
 Core::Expected<void, std::string> DressForTheWar(const Kernel::WorldState& world, const Kernel::ActorState& actor,
                                                  ClothLook& look)
 {
-    const Scenes::GuildState& guild = world.Runtime().guild;
+    const Guild::GuildState& guild = world.Runtime().guild;
     const auto index = static_cast<std::int16_t>(actor.word1f2);
-    if (index == Scenes::NoGuildIndex || guild.warType == 0)
+    if (index == Guild::NoGuildIndex || guild.warType == 0)
         return {};
-    const auto own = Scenes::GuildNameAt(guild, index);
+    const auto own = Guild::GuildNameAt(guild, index);
     if (!own)
         return Core::Unexpected(std::format("0x50c9b8: el gremio {} cae fuera de la tabla (0x787aa48)", index));
     const auto heroIndex = static_cast<std::int16_t>(world.Hero().word1f2);
-    const auto heros = Scenes::GuildNameAt(guild, heroIndex);
+    const auto heros = Guild::GuildNameAt(guild, heroIndex);
     if (!heros)
         return Core::Unexpected(std::format("0x50c9cf: el gremio {} del héroe cae fuera de la tabla", heroIndex));
     const bool firstTeam = guild.warTeam == 0;
     if (*heros == *own)
         look = {.wears = true, .color = firstTeam ? RedCloth : BlueCloth};
-    if (Scenes::GuildTextOf(guild.rival) == *own)
+    if (Guild::GuildTextOf(guild.rival) == *own)
         look = {.wears = true, .color = firstTeam ? BlueCloth : RedCloth};
     return {};
 }
@@ -262,12 +263,12 @@ Core::Expected<void, std::string> DressForSoccer(const Kernel::WorldState& world
     if (!soccer.active)
         return {};
     const auto index = static_cast<std::int16_t>(actor.word1f2);
-    const auto name = Scenes::GuildNameAt(world.Runtime().guild, index);
+    const auto name = Guild::GuildNameAt(world.Runtime().guild, index);
     if (!name)
         return Core::Unexpected(std::format("0x50cac6: el gremio {} cae fuera de la tabla", index));
-    if (*name == Scenes::GuildTextOf(soccer.firstName))
+    if (*name == Guild::GuildTextOf(soccer.firstName))
         look = {.wears = true, .color = RedCloth};
-    if (*name == Scenes::GuildTextOf(soccer.secondName))
+    if (*name == Guild::GuildTextOf(soccer.secondName))
         look = {.wears = true, .color = BlueCloth};
     return {};
 }
@@ -289,7 +290,7 @@ Core::Expected<ClothLook, std::string> LookOfTheCloth(const Kernel::WorldState& 
         return Core::Unexpected(std::move(war).Error());
     if (auto soccer = DressForSoccer(world, actor, look); !soccer.HasValue())
         return Core::Unexpected(std::move(soccer).Error());
-    const Scenes::DuelState& duel = world.Runtime().social.duel;
+    const Social::DuelState& duel = world.Runtime().social.duel;
     if (duel.active == 0)
         return look;
     const std::string name = ChatNameOf(actor);
@@ -381,7 +382,7 @@ Core::Expected<void, std::string> DrawTheMarkQuad(Render::ModelBatch& batch, con
     const std::vector<Math::BoneTransform> body = PoseCharacterBody(models, character);
     if (body.size() <= GuildMarkBone)
         return Core::Unexpected<std::string>("0x50928d: la marca del gremio sin el hueso 26 del cuerpo (+0x120)");
-    Scenes::TailDrawing::Blend(batch, Render::ModelBlend::Alpha);
+    Kernel::TailDrawing::Blend(batch, Render::ModelBlend::Alpha);
     Render::ModelDrawState state = batch.State();
     state.cullEnabled = true;
     batch.ApplyOperation(state, Render::ModelStateOperation::Cull);
@@ -408,7 +409,7 @@ Core::Expected<void, std::string> DrawTheMarkQuad(Render::ModelBatch& batch, con
     std::array<Render::ModelVertex, 4> vertices{};
     for (std::size_t i = 0; i < vertices.size(); ++i)
         vertices[i] = {actor.position + Math::OriginalVectorTransform(corners[i], matrix), uv[i], {1, 1, 1, 1}};
-    Scenes::TailDrawing::Quad(batch, vertices);
+    Kernel::TailDrawing::Quad(batch, vertices);
     state = batch.State();
     state.cullEnabled = false;
     batch.ApplyOperation(state, Render::ModelStateOperation::Cull);
@@ -420,16 +421,16 @@ Core::Expected<void, std::string> DrawTheMarkQuad(Render::ModelBatch& batch, con
 // the 0x4000 flag of +0x78: the mark of 0x5f16a0(+0x1f2, 1) in the quad of 0x5091e0.
 Core::Expected<void, std::string> DrawTheGuildMark(Render::ModelBatch& batch, const Models::IModelLibrary& models,
                                                    const Kernel::ActorState& actor, const DrawnCharacter& character,
-                                                   const GameCharacterPass& pass, const Scenes::GuildState& guild)
+                                                   const GameCharacterPass& pass, const Guild::GuildState& guild)
 {
     const auto index = static_cast<std::int16_t>(actor.word1f2);
     if (IsChaosCastle(character.map) || index < 0 || actor.type != Tables::PlayerSkeletonModel || actor.alpha == 0.0f)
         return {};
-    if (index != Scenes::CreatingGuildIndex)
+    if (index != Guild::CreatingGuildIndex)
     {
-        if (static_cast<std::size_t>(index) >= Scenes::GuildTableSize)
+        if (static_cast<std::size_t>(index) >= Guild::GuildTableSize)
             return Core::Unexpected(std::format("0x50d543: el gremio {} cae fuera de la tabla", index));
-        const auto found = Scenes::FindGuild(guild, guild.table[static_cast<std::size_t>(index)].key);
+        const auto found = Guild::FindGuild(guild, guild.table[static_cast<std::size_t>(index)].key);
         if (!found)
             return Core::Unexpected<std::string>("0x447b00: la búsqueda pasa de las 2.000 entradas de la tabla");
         if (*found == -1)
@@ -459,7 +460,7 @@ Core::Expected<glm::vec3, std::string> LightTheBody(Kernel::WorldState& world, K
 
 Core::Expected<void, std::string> DrawTheBody(Render::ModelBatch& batch, const Models::IModelLibrary& models,
                                               const Kernel::ActorState& actor, const DrawnCharacter& character,
-                                              const GameCharacterPass& pass, bool hero, const Scenes::GuildState& guild)
+                                              const GameCharacterPass& pass, bool hero, const Guild::GuildState& guild)
 {
     if (WearsTheSkeletonBody(actor))
     {
@@ -540,7 +541,7 @@ Core::Expected<void, std::string> DrawTheTail(Render::ModelBatch& batch, const M
                                       .worldClock = worldClock,
                                       .map = map,
                                       .heroByte1a1 = heroByte1a1,
-                                      .siegeActive = world.Runtime().castleSiege.siegeActive,
+                                      .siegeActive = world.Runtime().castleFlags.siegeActive,
                                       .logicSteps = pass.clothWorld->logicSteps,
                                       .originalFrame = originalFrame,
                                       .guild = &world.Runtime().guild,
@@ -558,7 +559,7 @@ Core::Expected<void, std::string> DrawTheTail(Render::ModelBatch& batch, const M
                                                .world = &world,
                                                .slot = slot,
                                                .scan = scan,
-                                               .party = Scenes::PartyMembers(world.Runtime()),
+                                               .party = Party::PartyMembers(world.Runtime()),
                                                .actors = world.Actors(),
                                                .worldClock = worldClock,
                                                .map = map,
@@ -713,13 +714,13 @@ Core::Expected<void, std::string> DrawThePool(Render::ModelBatch& batch, const M
         // 0x510ea9..0x510eb3: with the 0x20a, 0x42afe0, which only in map 30, with the siege and with +0x16c calls
         // 0x42ddb0(character, 380); without the siege it does nothing.
         if (world.Runtime().map == 30 && actor.type == Tables::PlayerSkeletonModel &&
-            world.Runtime().castleSiege.siegeActive && actor.seen && originalFrame)
+            world.Runtime().castleFlags.siegeActive && actor.seen && originalFrame)
         {
             if (pass.clothWorld == nullptr || pass.particles == nullptr)
                 return Core::Unexpected(std::string("0x42de7f: faltan partículas o CRT para la bendición del asedio"));
-            if (auto blessed = Scenes::DrawTheCastleBlessing(
-                    actor, world.Actors()[hero].word1f2, world.Runtime().castleSiege.castleMarkX,
-                    world.Runtime().castleSiege.castleMarkY, pass.clothWorld->logicSteps, *pass.particles,
+            if (auto blessed = Actors::DrawTheCastleBlessing(
+                    actor, world.Actors()[hero].word1f2, world.Runtime().castleFlags.castleMarkX,
+                    world.Runtime().castleFlags.castleMarkY, pass.clothWorld->logicSteps, *pass.particles,
                     pass.clothWorld->random);
                 !blessed.HasValue())
                 return blessed;
@@ -752,11 +753,11 @@ void FinishTheCastleFrame(Kernel::WorldRuntime* runtime, Data::Terrain::TerrainL
         Pathfinding::OpenTheGates(walls);
         return;
     }
-    runtime->castleSiege.castleMarkX = 0.0f;
-    runtime->castleSiege.castleMarkY = 0.0f;
-    if (runtime->castleSiege.castleGatesClosed == 0)
+    runtime->castleFlags.castleMarkX = 0.0f;
+    runtime->castleFlags.castleMarkY = 0.0f;
+    if (runtime->castleFlags.castleGatesClosed == 0)
         Pathfinding::OpenTheGates(walls);
-    runtime->castleSiege.castleGatesClosed = 0;
+    runtime->castleFlags.castleGatesClosed = 0;
 }
 
 Core::Expected<void, std::string> DrawGameCharacters(Render::ModelBatch& batch, const Models::IModelLibrary& models,
@@ -766,7 +767,7 @@ Core::Expected<void, std::string> DrawGameCharacters(Render::ModelBatch& batch, 
         return Core::Unexpected<std::string>(
             "0x510d00: cantidad de frames del original fuera del presupuesto del dibujo");
     const int frames = std::max(pass.originalFrames, 1);
-    std::optional<World::FrameSprites> discardedSprites;
+    std::optional<Particles::FrameSprites> discardedSprites;
     if (frames > 1 && pass.sprites != nullptr)
         discardedSprites.emplace();
     for (int frame = 0; frame < frames; ++frame)

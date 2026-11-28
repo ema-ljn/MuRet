@@ -44,7 +44,7 @@ private:
 
     // Only LoadTextTable builds a table. A moved-from table is valid but unspecified (empty in practice), and its
     // Text() does not read outside what it kept.
-    friend Core::Expected<TextTable, Data::DataError> LoadTextTable(std::span<const std::byte> file);
+    friend GAME_API Core::Expected<TextTable, Data::DataError> LoadTextTable(std::span<const std::byte> file);
 
     std::vector<char> m_records;
 };

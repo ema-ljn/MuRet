@@ -10,7 +10,6 @@
 #include "Render/Text/TextStyle.h"
 #include "ChaosMix/ChaosMix.h"
 #include "Ui/GameHudContext.h"
-#include "Hud/GameInventoryHud.h"
 #include "Chat/GameMessages.h"
 #include "Hud/GameWindowDrawing.h"
 #include "Npc/NpcWindowState.h"
@@ -456,7 +455,7 @@ Core::Expected<void, std::string> DrawTheBox(Ui::GameHudContext& context)
     sprites.SetColor(White);
     // 0x44d6ac: 0x5ee220(0x104, 0, 0) and the grid (0x5e3660).
     Ui::WindowDrawing::DrawTheWindowBack(sprites, BoxLeft, BoxTop);
-    Hud::DrawTheGridBoxes(sprites, GridLeft, GridTop, npc.trainerBox, GridColumns, GridRows);
+    Ui::WindowDrawing::DrawTheGridBoxes(sprites, GridLeft, GridTop, npc.trainerBox, GridColumns, GridRows);
     sprites.SetColor(White);
     Quad(sprites, BarSlot, BarLeft, FirstBarTop, BarWidth, BarHeight, BarDu, BarDv);
     Quad(sprites, BarSlot, BarLeft, SecondBarTop, BarWidth, BarHeight, BarDu, BarDv);

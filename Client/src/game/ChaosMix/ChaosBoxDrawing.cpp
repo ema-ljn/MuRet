@@ -8,7 +8,6 @@
 #include "Render/Text/TextStyle.h"
 #include "ChaosMix/ChaosMix.h"
 #include "Ui/GameHudContext.h"
-#include "Hud/GameInventoryHud.h"
 #include "Hud/GameWindowDrawing.h"
 #include "Npc/NpcWindowState.h"
 #include "Kernel/WorldRuntime.h"
@@ -408,7 +407,7 @@ Core::Expected<void, std::string> DrawTheChaosBox(Ui::GameHudContext& context, U
     const std::int32_t y = runtime.ui.npcWindowY;
     // 0x5fec2c: 0x5ee220(0x104, 0, 0) and the grid (0x5e3660).
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
-    Hud::DrawTheGridBoxes(sprites, F32(static_cast<double>(x) + GridLeft), F32(static_cast<double>(y) + GridTop),
+    Ui::WindowDrawing::DrawTheGridBoxes(sprites, F32(static_cast<double>(x) + GridLeft), F32(static_cast<double>(y) + GridTop),
                           npc.chaosBox, GridColumns, GridRows);
     sprites.SetColor(White);
     Ui::WindowDrawing::SelectFont(context, FontKind::Bold);

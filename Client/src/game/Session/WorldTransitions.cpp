@@ -11,7 +11,7 @@
 #include "Actors/ActorConstruction.h"
 #include "Kernel/ActorState.h"
 #include "Combat/CombatActionSpeeds.h"
-#include "Hud/GameUi.h"
+#include "Ui/OldWindowRuntime.h"
 #include "Pets/HelperTable.h"
 #include "Session/IWorldTransitionPublisher.h"
 #include "Hud/MapBanner.h"
@@ -83,7 +83,7 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
         // escondidas sin anotarlas (0x4906a0 con 1 y 0, Q-C572) y la de amigos suelta (0x4914e0).
         Kernel::WorldRuntime& runtime = resources.world.Runtime();
         runtime.RequestSound(Sound::ChaosSound, std::nullopt, true);
-        if (auto hidden = Ui::HideTheOldWindows(runtime.oldWindows, 1, 0, Hud::OldWindowGlobalsOf(runtime));
+        if (auto hidden = Ui::HideTheOldWindows(runtime.oldWindows, 1, 0, Ui::OldWindowGlobalsOf(runtime));
             !hidden.HasValue())
             return hidden;
         if (auto dropped = Ui::DropTheFriendsWindow(runtime.oldWindows, runtime.ui.pressedButton); !dropped.HasValue())

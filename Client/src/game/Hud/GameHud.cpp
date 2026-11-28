@@ -1120,7 +1120,7 @@ Core::Expected<void, std::string> DrawTheUi3DItems(Frame& frame)
         const auto type = static_cast<std::int32_t>(static_cast<std::int16_t>(item.id));
         const Items::UiItemBox box{
             .x = static_cast<float>(208 + 31 * slot), .y = 454.0f, .width = 20.0f, .height = 20.0f};
-        if (auto drawn = DrawUiItem(frame.context, box, type, item.scalar1Low, 0, 0, false); !drawn.HasValue())
+        if (auto drawn = Items::DrawUiItem(frame.context, box, type, item.scalar1Low, 0, 0, false); !drawn.HasValue())
             return drawn;
     }
     return {};

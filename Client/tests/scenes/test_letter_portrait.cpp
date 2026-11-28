@@ -34,7 +34,7 @@
 #include "Messenger/GameFriends.h"
 #include "Ui/GameHudContext.h"
 #include "Messenger/GameLetters.h"
-#include "Hud/GameUi.h"
+#include "Ui/OldWindowRuntime.h"
 #include "Kernel/SceneId.h"
 #include "Pets/HelperTable.h"
 #include "FrontEnd/LoginModels.h"
@@ -1015,7 +1015,7 @@ protected:
     Client::Ui::OldWindow* OpenTheWriteWindow(Game& game, const Client::Kernel::WorldEntryResources& resources)
     {
         auto view = View(game, resources);
-        auto globals = Client::Hud::OldWindowGlobalsOf(game.world.Runtime());
+        auto globals = Client::Ui::OldWindowGlobalsOf(game.world.Runtime());
         auto created = Client::Ui::CreateTheOldWindow(
             game.world.Runtime().oldWindows,
             Client::Ui::OldWindowRequest{
@@ -1148,7 +1148,7 @@ TEST_F(LetterPortraitWindowsTest, TheStepFollowsZoomsAndTurns)
     Client::Ui::OldWindowManager& manager = game->world.Runtime().oldWindows;
     game->Hero().byte360 = 4;
     game->world.Runtime().ui.field78abaac = 1;
-    const auto globals = Client::Hud::OldWindowGlobalsOf(game->world.Runtime());
+    const auto globals = Client::Ui::OldWindowGlobalsOf(game->world.Runtime());
     auto view = View(*game, resources);
     view.mouseX = part.base.x + part.base.width / 2;
     view.mouseY = part.base.y + part.base.height / 3;

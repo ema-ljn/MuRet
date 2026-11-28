@@ -17,7 +17,6 @@
 #include "Render/Text/TextStyle.h"
 #include "Kernel/ActorState.h"
 #include "Ui/GameHudContext.h"
-#include "Hud/GameInventoryHud.h"
 #include "Movement/GameMovementState.h"
 #include "Hud/GamePanels.h"
 #include "Hud/GameUi.h"
@@ -963,7 +962,7 @@ TEST_P(QuestWindowTest, TheUi3DPassDrawsTheAskedItems)
     {
         GameHudContext context = HudContext(0, 0, expected);
         const Client::Items::UiItemBox box{.x = 480.0f, .y = 235.0f, .width = 20.0f, .height = 20.0f};
-        ASSERT_TRUE(Client::Hud::DrawUiItem(context, box, ScrollType, 0, 0, 0, false).HasValue());
+        ASSERT_TRUE(Client::Items::DrawUiItem(context, box, ScrollType, 0, 0, 0, false).HasValue());
     }
     EXPECT_EQ(m_random.State(), expected.State());
 }

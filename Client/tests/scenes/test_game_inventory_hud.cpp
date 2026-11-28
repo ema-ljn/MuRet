@@ -234,7 +234,7 @@ protected:
                                                      std::uint8_t set)
     {
         GameHudContext context = Context();
-        return Client::Hud::DrawUiItem(context, Client::Items::UiItemBox{}, type, level, excellent, set, false);
+        return Client::Items::DrawUiItem(context, Client::Items::UiItemBox{}, type, level, excellent, set, false);
     }
 
     // An item of `width` × `height` from cell `origin`, as 0x5bc740 leaves it: the type in all of them and +0x3c at 1
@@ -625,7 +625,7 @@ TEST_F(GameInventoryHudTest, TheWingsOfDarknessHangTheirJointsFromTheUiLocalObje
     {
         GameHudContext context = Context();
         context.uiItems = &resources;
-        const auto drawn = Client::Hud::DrawUiItem(context, {.x = 465.0f, .y = 200.0f, .width = 40.0f, .height = 40.0f},
+        const auto drawn = Client::Items::DrawUiItem(context, {.x = 465.0f, .y = 200.0f, .width = 40.0f, .height = 40.0f},
                                                    0x1806, 0, 0, 0, false);
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     }
@@ -1089,7 +1089,7 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
             const std::vector<glm::vec3> expected = pass(
                 [&probe](GameHudContext& context) -> Client::Core::Expected<void, std::string>
                 {
-                    auto box = Client::Hud::ItemSizeOf(context, probe.type, "test");
+                    auto box = Client::Items::ItemSizeOf(context, probe.type, "test");
                     if (!box.HasValue())
                         return Client::Core::Unexpected(box.Error());
                     box.Value().x = 540.0f;
@@ -1097,12 +1097,12 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
                     {
                         box.Value().y = 298.0f;
                         if (auto upper =
-                                Client::Hud::DrawUiItem(context, box.Value(), probe.type, probe.level, 0, 0, false);
+                                Client::Items::DrawUiItem(context, box.Value(), probe.type, probe.level, 0, 0, false);
                             !upper.HasValue())
                             return upper;
                     }
                     box.Value().y = 333.0f;
-                    return Client::Hud::DrawUiItem(context, box.Value(), probe.type, probe.level, 0, 0, false);
+                    return Client::Items::DrawUiItem(context, box.Value(), probe.type, probe.level, 0, 0, false);
                 });
             EXPECT_EQ(random.State(), afterChips.State());
             ASSERT_FALSE(drawn.empty());

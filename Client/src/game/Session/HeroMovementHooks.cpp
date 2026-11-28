@@ -6,7 +6,7 @@
 #include "Combat/Attackable.h"
 #include "Hero/HeroAttack.h"
 #include "Hud/GamePanels.h"
-#include "Hud/GameUi.h"
+#include "Ui/OldWindowRuntime.h"
 #include "Items/InventoryMoves.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/WorldRuntime.h"
@@ -55,7 +55,7 @@ bool HeroMovementHooks::CameraTourRunning(const Kernel::WorldRuntime& runtime) c
 
 Ui::OldWindowGlobals HeroMovementHooks::OldWindowGlobalsOf(Kernel::WorldRuntime& runtime) const
 {
-    return Hud::OldWindowGlobalsOf(runtime);
+    return Ui::OldWindowGlobalsOf(runtime);
 }
 
 std::int32_t HeroMovementHooks::WorldWidth(const Movement::HeroMovementContext& context) const

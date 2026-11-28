@@ -36,6 +36,7 @@
 #include "Social/GameSocialDrawing.h"
 #include "Tooltips/GameTooltips.h"
 #include "Hud/GameUi.h"
+#include "Ui/GameKeys.h"
 #include "Guild/GuildDrawing.h"
 #include "Items/InventoryMoves.h"
 #include "Hud/MapBanner.h"
@@ -624,7 +625,7 @@ Core::Expected<void, std::string> GameScene::DrawTheInterface(Render::Frame::Sce
     Ui::OldWindowStepView drawStep{.mouseX = hud.mouse.x,
                                    .mouseY = hud.mouse.y,
                                    .keyEdge = [&drawUi, &input](std::uint8_t key)
-                                   { return Hud::OldWindowKeyEdge(drawUi, input, key); },
+                                   { return Ui::OldWindowKeyEdge(drawUi, input, key); },
                                    .chatOpen = drawUi.chatOpen,
                                    .texts = &friendTexts,
                                    .measure = &drawMeasure,

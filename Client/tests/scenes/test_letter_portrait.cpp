@@ -43,7 +43,7 @@
 #include "Tooltips/TooltipLines.h"
 #include "Session/CharacterStepHooks.h"
 #include "Session/ModuleStates.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
@@ -207,7 +207,7 @@ struct Game
         for (auto& item : world.OwnCharacter().equipment)
             item.id = NoItemModel;
     }
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = world,
                 .selection = selection,
@@ -1002,7 +1002,7 @@ std::map<std::size_t, std::string> LetterTexts()
 class LetterPortraitWindowsTest : public LetterPortraitTest
 {
 protected:
-    [[nodiscard]] Client::Ui::OldWindowStepView View(Game& game, const Client::Scenes::WorldEntryResources& resources)
+    [[nodiscard]] Client::Ui::OldWindowStepView View(Game& game, const Client::Kernel::WorldEntryResources& resources)
     {
         Client::Ui::OldWindowStepView view{.texts = &m_oldTexts, .measure = &m_oldMeasure};
         view.portrait = Client::Messenger::LetterPortraitHook(resources);
@@ -1012,7 +1012,7 @@ protected:
     }
 
     // 0x48ee60(7) at (100, 100): the write window with its portrait (0x497f50).
-    Client::Ui::OldWindow* OpenTheWriteWindow(Game& game, const Client::Scenes::WorldEntryResources& resources)
+    Client::Ui::OldWindow* OpenTheWriteWindow(Game& game, const Client::Kernel::WorldEntryResources& resources)
     {
         auto view = View(game, resources);
         auto globals = Client::Hud::OldWindowGlobalsOf(game.world.Runtime());

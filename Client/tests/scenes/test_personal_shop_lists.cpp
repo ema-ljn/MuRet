@@ -23,7 +23,7 @@
 #include "FrontEnd/SelectionState.h"
 #include "Social/SocialEvents.h"
 #include "Social/SocialState.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "FrontEnd/SelectionInventory.h"
@@ -151,7 +151,7 @@ protected:
             actor.name[at] = static_cast<std::byte>(name[at]);
     }
 
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = *m_world,
                 .selection = m_selection,
@@ -459,7 +459,7 @@ TEST_P(PersonalShopListsTest, TheCursorItemGoesBackToItsGrid)
     WorldState& world = *m_world;
     Client::Kernel::WorldRuntime& runtime = world.Runtime();
     // The services keep references to the resources: they must live the whole test.
-    const Client::Scenes::WorldEntryResources resources = Resources();
+    const Client::Kernel::WorldEntryResources resources = Resources();
     const auto services = Client::Items::InventoryServicesOf(resources);
     const Client::Items::InventoryMoveContext context{.world = world, .random = m_cloth.random, .services = services};
     runtime.cursorItem.id = TallType;

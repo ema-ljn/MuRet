@@ -33,7 +33,7 @@
 #include "Social/SocialRequests.h"
 #include "Social/SocialState.h"
 #include "Session/ModuleStates.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/Widget.h"
@@ -208,7 +208,7 @@ struct Game
         world.Runtime().drawingEnabled = true;
         Client::Social::ClearTheTradeForSelection(world.Runtime().social.trade);
     }
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = world,
                 .selection = selection,

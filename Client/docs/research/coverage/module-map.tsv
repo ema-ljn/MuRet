@@ -1224,8 +1224,8 @@ game/Effects/WizardEffectDrawing.cpp	107	game/Effects	game/Effects	high	model ef
 game/Effects/WizardEffectDrawing.h	40	game/Effects	game/Effects	high	model effects; uses Joints and Particles (2026-11-21 review)
 game/Effects/WizardEffects.cpp	216	game/Effects	game/Effects	medium	model effects; uses Joints and Particles (2026-11-21 review)
 game/Effects/WizardEffects.h	105	game/Effects	game/Effects	medium	model effects; uses Joints and Particles (2026-11-21 review)
-game/Session/WorldEntry.cpp	385	game/Session	game/Session	medium	top-level packet/transition application that reaches every feature: durable globals, map load, world entry F3 03, map tr
-game/Session/WorldEntry.h	193	game/Session	game/Session	medium	top-level packet/transition application that reaches every feature: durable globals, map load, world entry F3 03, map tr
+game/Session/WorldEntry.cpp	360	game/Session	game/Session	medium	top-level packet/transition application that reaches every feature: durable globals, map load, world entry F3 03, map tr
+game/Session/WorldEntry.h	130	game/Session	game/Session	medium	top-level packet/transition application that reaches every feature: durable globals, map load, world entry F3 03, map tr
 game/Scenes/WorldLoadingScene.cpp	130	game/Scenes	game/Scenes	high	scene 3, the world loading scene script (AR0.1 review)
 game/Scenes/WorldLoadingScene.h	50	game/Scenes	game/Scenes	high	scene 3, the world loading scene script (AR0.1 review)
 game/Kernel/WorldMap.h	31	game/Kernel	game/Kernel	medium	durable globals, map load, world entry F3 03, map transitions, terrain state; include graph pulls to Hero (7 vs 1 own)
@@ -1572,7 +1572,9 @@ game/Actors/Drawing/PosePublishing.h	64	game/Actors/Drawing	game/Actors/Drawing	
 game/Actors/Drawing/PosePublishing.cpp	175	game/Actors/Drawing	game/Actors/Drawing	high	(addr.) publishing a model pose into the global pose buffer (AR4.1)
 game/Session/ItemCreators.h	15	game/Session	game/Session	high	what the items create in the joints and model effects, outside the actors (AR4.1)
 game/Session/ItemCreators.cpp	45	game/Session	game/Session	high	what the items create in the joints and model effects, outside the actors (AR4.1)
+game/Session/WorldEntryResources.cpp	42	game/Session	game/Session	high	the context's accessors, which read the module states only Session sees
 game/Kernel/ModelEffectArguments.h	29	game/Kernel	game/Kernel	high	the arguments of the model effect creation every module hands it (AR4.1)
+game/Kernel/WorldEntryResources.h	159	game/Kernel	game/Kernel	high	the handlers' shared context (world, tables, sends, hooks), by reference, so a module's handler includes no Session
 game/Actors/EffectHooks.h	112	game/Actors	game/Actors	high	the port the characters create and turn off their model effects through (AR4.1)
 game/Actors/WalkPath.cpp	41	game/Actors	game/Actors	high	the path ported once, with Crywolf's altar goal, for every character's path (AR4.2)
 game/Actors/WalkPath.h	33	game/Actors	game/Actors	high	the path ported once, with Crywolf's altar goal, for every character's path (AR4.2)

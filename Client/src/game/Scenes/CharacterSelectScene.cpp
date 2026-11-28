@@ -59,7 +59,7 @@
 #include "Chat/GameMessages.h"
 #include "Chat/ChatInput.h"
 #include "Hud/GamePanels.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Protocol/Outgoing.h"
 #include "Ui/PanelRegistry.h"
 #include "Actors/Drawing/ItemDrawResources.h"

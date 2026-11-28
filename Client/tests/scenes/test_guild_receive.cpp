@@ -23,7 +23,7 @@
 #include "Guild/GuildState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "FrontEnd/SelectionState.h"
 #include "Camera/GameCamera.h"
 #include "Core/Log.h"
@@ -304,7 +304,7 @@ TEST_F(GuildReceiveTest, TheMasterQuestionBorrowsBothCastleAndTrainerClosersFrom
         Client::Camera::GameCameraInput cameraInput;
         Client::Tests::RecordingSink sink;
         Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
-        Client::Scenes::WorldEntryResources resources{.world = *m_world,
+        Client::Kernel::WorldEntryResources resources{.world = *m_world,
                                                       .selection = selection,
                                                       .dataRoot = {},
                                                       .cloth = cloth,

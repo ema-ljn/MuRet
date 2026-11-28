@@ -34,7 +34,7 @@
 #include "Items/OwnItemPlacement.h"
 #include "FrontEnd/SelectionState.h"
 #include "Items/UiItemDrawing.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameUiState.h"
@@ -77,7 +77,7 @@ namespace
 {
 using Client::Crt::CrtRandom;
 using Client::Kernel::ItemState;
-using Client::Scenes::WorldEntryResources;
+using Client::Kernel::WorldEntryResources;
 using Client::Ui::GameHudContext;
 
 constexpr Client::Core::PixelSize Screen640{640, 480};

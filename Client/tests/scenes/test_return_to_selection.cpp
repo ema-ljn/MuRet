@@ -68,7 +68,7 @@ namespace
 using Client::Crt::CrtRandom;
 using Client::Kernel::ActorState;
 using Client::Scenes::ApplyReturnToSelection;
-using Client::Scenes::WorldEntryResources;
+using Client::Kernel::WorldEntryResources;
 
 constexpr std::uint32_t Seed = 0x1234;
 constexpr std::uint16_t PlayerKey = 5;

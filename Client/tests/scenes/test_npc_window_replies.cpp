@@ -25,7 +25,7 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
 #include "FrontEnd/SelectionState.h"
-#include "Session/WorldEntry.h"
+#include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/Dialogs.h"
@@ -71,7 +71,7 @@ using Client::Crt::CrtRandom;
 using Client::Network::Delivery;
 using Client::Network::Xor32Decode;
 using Client::Npc::NpcWindowState;
-using Client::Scenes::WorldEntryResources;
+using Client::Kernel::WorldEntryResources;
 using Client::Tests::Bytes;
 using Client::Tests::SameBytes;
 namespace Npc = Client::Protocol::Npc;

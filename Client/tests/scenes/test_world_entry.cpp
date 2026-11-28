@@ -87,7 +87,7 @@ using Client::Crt::CrtRandom;
 using Client::Kernel::ActorState;
 using Client::Scenes::ApplyWorldEntry;
 using Client::Scenes::SettleWorldEntry;
-using Client::Scenes::WorldEntryResources;
+using Client::Kernel::WorldEntryResources;
 using Client::Scenes::WorldEntryResult;
 using Client::Tests::AfterDraws;
 

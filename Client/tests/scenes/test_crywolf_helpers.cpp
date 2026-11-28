@@ -1,17 +1,18 @@
 #include "Crt/CrtRandom.h"
-#include "Scenes/ModelEffects.h"
+#include "Monsters/ModelEffects.h"
 #include "Models/Skeleton.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "Scenes/WorldMap.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/OwnCharacterRecord.h"
+#include "Kernel/ActorState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Kernel/WorldMap.h"
+#include "Kernel/OwnCharacterRecord.h"
 #include "Math/HalfLifeMath.h"
 #include "support/PlayerActors.h"
-#include "World/ModelEffects.h"
-#include "World/Particles.h"
-#include "World/Sprites.h"
+#include "Effects/ModelEffects.h"
+#include "Particles/Particles.h"
+#include "Particles/Sprites.h"
+#include "Assets/FaunaModels.h"
+#include "Audio/SoundId.h"
 #include <gtest/gtest.h>
 #include <cstdint>
 #include <memory>
@@ -30,8 +31,8 @@ TEST(CrywolfHelpersTest, TheThreeAttackWindowsContinueWhenTheRealPoolsAreFull)
     for (const Attack hit : {Attack{0x1ab, 4, 7.5f}, Attack{0x1b0, 3, 6.5f}, Attack{0x1b4, 4, 5.5f}})
     {
         SCOPED_TRACE(hit.type);
-        auto world = std::make_unique<Client::Scenes::WorldState>();
-        auto actor = std::make_unique<Client::Scenes::ActorState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
+        auto actor = std::make_unique<Client::Kernel::ActorState>();
         actor->alive = true;
         actor->type = hit.type;
         actor->scale = 1;
@@ -41,20 +42,22 @@ TEST(CrywolfHelpersTest, TheThreeAttackWindowsContinueWhenTheRealPoolsAreFull)
             effect.alive = true;
         for (auto& particle : world->Particles().All())
             particle.alive = true;
-        Client::Render::Models::Skeleton skeleton;
+        Client::Models::Skeleton skeleton;
         skeleton.bones.assign(50, {.dummy = true, .parent = -1, .actions = {}});
         skeleton.actions.assign(12, {.repeats = true, .speed = 0.25f, .keyCount = 10, .lockPositions = false});
-        Client::World::FrameSprites sprites;
+        Client::Particles::FrameSprites sprites;
         Client::Crt::CrtRandom random(7);
-        Client::Scenes::ModelEffectsPass pass{.actor = *actor,
-                                              .slot = 3,
-                                              .world = *world,
-                                              .random = random,
-                                              .skeleton = skeleton,
-                                              .particles = &world->Particles(),
-                                              .sprites = &sprites,
-                                              .map = 34};
-        const auto stepped = Client::Scenes::StepTheModelEffects(pass);
+        Client::Assets::FaunaModels faunaModels;
+        Client::Monsters::ModelEffectsPass pass{.actor = *actor,
+                                                .slot = 3,
+                                                .world = *world,
+                                                .random = random,
+                                                .skeleton = skeleton,
+                                                .particles = &world->Particles(),
+                                                .sprites = &sprites,
+                                                .map = 34,
+                                                .faunaModels = &faunaModels};
+        const auto stepped = Client::Monsters::StepTheModelEffects(pass);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(random.State(), 0x003d7aaeu);
     }
@@ -77,28 +80,30 @@ TEST(CrywolfHelpersTest, TheAttackWindowsCreateTheirNativeChildrenOnlyInsideTheH
         {
             SCOPED_TRACE(hit.type);
             SCOPED_TRACE(edge);
-            auto world = std::make_unique<Client::Scenes::WorldState>();
-            auto actor = std::make_unique<Client::Scenes::ActorState>();
+            auto world = std::make_unique<Client::Kernel::WorldState>();
+            auto actor = std::make_unique<Client::Kernel::ActorState>();
             actor->alive = true;
             actor->type = hit.type;
             actor->scale = 1;
             actor->position = {1000, 2000, 50};
             actor->animation.action = hit.action;
             actor->animation.frame = hit.frame + static_cast<float>(edge) * 0.25f;
-            Client::Render::Models::Skeleton skeleton;
+            Client::Models::Skeleton skeleton;
             skeleton.bones.assign(50, {.dummy = true, .parent = -1, .actions = {}});
             skeleton.actions.assign(12, {.repeats = true, .speed = 0.25f, .keyCount = 10, .lockPositions = false});
-            Client::World::FrameSprites sprites;
+            Client::Particles::FrameSprites sprites;
             Client::Crt::CrtRandom random(7);
-            Client::Scenes::ModelEffectsPass pass{.actor = *actor,
-                                                  .slot = 3,
-                                                  .world = *world,
-                                                  .random = random,
-                                                  .skeleton = skeleton,
-                                                  .particles = &world->Particles(),
-                                                  .sprites = &sprites,
-                                                  .map = 34};
-            const auto stepped = Client::Scenes::StepTheModelEffects(pass);
+            Client::Assets::FaunaModels faunaModels;
+            Client::Monsters::ModelEffectsPass pass{.actor = *actor,
+                                                    .slot = 3,
+                                                    .world = *world,
+                                                    .random = random,
+                                                    .skeleton = skeleton,
+                                                    .particles = &world->Particles(),
+                                                    .sprites = &sprites,
+                                                    .map = 34,
+                                                    .faunaModels = &faunaModels};
+            const auto stepped = Client::Monsters::StepTheModelEffects(pass);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
             const bool inside = edge == 0;
             EXPECT_EQ(random.State(), Client::Tests::AfterDraws(7, inside ? hit.draws : 1).State());
@@ -110,7 +115,7 @@ TEST(CrywolfHelpersTest, TheAttackWindowsCreateTheirNativeChildrenOnlyInsideTheH
             {
                 EXPECT_EQ(world->Map().effects.Effects()[0].type, 0x636);
                 EXPECT_EQ(world->Particles().All()[0].subtype, 2);
-                EXPECT_EQ(world->Runtime().lastSoundId, 0x40);
+                EXPECT_EQ(world->Runtime().lastSoundId, Client::Audio::SoundId{0x40});
             }
         }
 }
@@ -119,29 +124,29 @@ TEST(CrywolfHelpersTest, TheNamedSpritesReadTheRegisteredActorBonesAndKeepBothRo
 {
     for (const int map : {34, 35})
     {
-        auto world = std::make_unique<Client::Scenes::WorldState>();
-        auto actor = std::make_unique<Client::Scenes::ActorState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
+        auto actor = std::make_unique<Client::Kernel::ActorState>();
         actor->alive = true;
         actor->type = 0x1b2;
         actor->scale = 1;
         actor->position = {1000, 2000, 50};
         actor->animation.action = 3;
-        actor->bodyPose.assign(3, Client::Render::Models::BoneTransform(1.0f));
+        actor->bodyPose.assign(3, Client::Math::BoneTransform(1.0f));
         actor->bodyPose[0][3] = {10, 20, 30};
         actor->bodyPose[1][3] = {40, 50, 60};
         actor->bodyPose[2][3] = {70, 80, 90};
         world->Runtime().namedBones = {{3, "Monster96_Center", 0}, {3, "Monster96_Top", 1}, {3, "Monster96_Bottom", 2}};
-        Client::Render::Models::Skeleton skeleton;
-        Client::World::FrameSprites sprites;
+        Client::Models::Skeleton skeleton;
+        Client::Particles::FrameSprites sprites;
         Client::Crt::CrtRandom random(7);
-        Client::Scenes::ModelEffectsPass pass{.actor = *actor,
-                                              .slot = 3,
-                                              .world = *world,
-                                              .random = random,
-                                              .skeleton = skeleton,
-                                              .sprites = &sprites,
-                                              .map = map};
-        const auto stepped = Client::Scenes::StepTheModelEffects(pass);
+        Client::Monsters::ModelEffectsPass pass{.actor = *actor,
+                                                .slot = 3,
+                                                .world = *world,
+                                                .random = random,
+                                                .skeleton = skeleton,
+                                                .sprites = &sprites,
+                                                .map = map};
+        const auto stepped = Client::Monsters::StepTheModelEffects(pass);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(random.State(), Client::Tests::AfterDraws(7, map == 35 ? 3 : 2).State());
         const auto out = sprites.Sprites();
@@ -165,18 +170,18 @@ TEST(CrywolfHelpersTest, ThePiercingKeepsBothInclusiveFrameEdgesAndBothHelpersIn
     for (const int map : {34, 35})
         for (const float frame : {3.99f, 4.0f, 6.0f, 6.01f})
         {
-            auto world = std::make_unique<Client::Scenes::WorldState>();
-            auto actor = std::make_unique<Client::Scenes::ActorState>();
+            auto world = std::make_unique<Client::Kernel::WorldState>();
+            auto actor = std::make_unique<Client::Kernel::ActorState>();
             actor->alive = true;
             actor->type = 0x1b3;
             actor->animation.action = 4;
             actor->animation.frame = frame;
             actor->position = {100, 200, 300};
-            Client::Render::Models::Skeleton skeleton;
+            Client::Models::Skeleton skeleton;
             Client::Crt::CrtRandom random(7);
-            Client::Scenes::ModelEffectsPass pass{
+            Client::Monsters::ModelEffectsPass pass{
                 .actor = *actor, .slot = 3, .world = *world, .random = random, .skeleton = skeleton, .map = map};
-            const auto stepped = Client::Scenes::StepTheModelEffects(pass);
+            const auto stepped = Client::Monsters::StepTheModelEffects(pass);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
             const int expected = frame >= 4 && frame <= 6 ? map == 35 ? 2 : 1 : 0;
             EXPECT_EQ(std::ranges::count_if(world->Map().effects.Effects(), [](const auto& e) { return e.alive; }),
@@ -189,28 +194,28 @@ TEST(CrywolfHelpersTest, TheHeadAttackCreatesTheOwnedEarthquakeAboveTheScaleThre
 {
     for (const float scale : {1.25f, 1.2501f})
     {
-        auto world = std::make_unique<Client::Scenes::WorldState>();
-        auto actor = std::make_unique<Client::Scenes::ActorState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
+        auto actor = std::make_unique<Client::Kernel::ActorState>();
         actor->alive = true;
         actor->type = 0x1b1;
         actor->scale = scale;
         actor->animation.action = 3;
         actor->animation.frame = 2.5f;
-        actor->bodyPose.assign(21, Client::Render::Models::BoneTransform(1.0f));
+        actor->bodyPose.assign(21, Client::Math::BoneTransform(1.0f));
         world->Runtime().namedBones = {{3, "Monster95_Head", 0}};
         world->Runtime().ownRecordDepth = 1;
-        Client::Render::Models::Skeleton skeleton;
+        Client::Models::Skeleton skeleton;
         skeleton.actions.assign(12, {.repeats = true, .speed = 0.25f, .keyCount = 10, .lockPositions = false});
-        Client::World::FrameSprites sprites;
+        Client::Particles::FrameSprites sprites;
         Client::Crt::CrtRandom random(7);
-        Client::Scenes::ModelEffectsPass pass{.actor = *actor,
-                                              .slot = 3,
-                                              .world = *world,
-                                              .random = random,
-                                              .skeleton = skeleton,
-                                              .sprites = &sprites,
-                                              .map = 34};
-        const auto stepped = Client::Scenes::StepTheModelEffects(pass);
+        Client::Monsters::ModelEffectsPass pass{.actor = *actor,
+                                                .slot = 3,
+                                                .world = *world,
+                                                .random = random,
+                                                .skeleton = skeleton,
+                                                .sprites = &sprites,
+                                                .map = 34};
+        const auto stepped = Client::Monsters::StepTheModelEffects(pass);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(sprites.Sprites()[0].texture, 0x5ac);
         const bool quake = scale > 1.25f;
@@ -227,7 +232,7 @@ TEST(CrywolfHelpersTest, TheHeadAttackCreatesTheOwnedEarthquakeAboveTheScaleThre
         }
     }
 }
-// SetAction conserva el frame si ya estaba en3. El gate llama antes de comprobar el frame5 y el bit1 de la fase.
+// SetAction keeps the frame if it was already at 3. The gate calls before checking frame 5 and bit 1 of the phase.
 TEST(CrywolfHelpersTest, TheBalgassAppliesBothRandomGateOutcomesBeforeItsFrameGate)
 {
     for (const bool called : {false, true})
@@ -239,8 +244,8 @@ TEST(CrywolfHelpersTest, TheBalgassAppliesBothRandomGateOutcomesBeforeItsFrameGa
                     static_cast<void>(candidate.Next());
                     return (candidate.Next() % 100 == 0) == called;
                 });
-            auto world = std::make_unique<Client::Scenes::WorldState>();
-            auto actor = std::make_unique<Client::Scenes::ActorState>();
+            auto world = std::make_unique<Client::Kernel::WorldState>();
+            auto actor = std::make_unique<Client::Kernel::ActorState>();
             actor->alive = true;
             actor->type = 0x1b5;
             actor->animation.action = initialAction;
@@ -248,12 +253,12 @@ TEST(CrywolfHelpersTest, TheBalgassAppliesBothRandomGateOutcomesBeforeItsFrameGa
             actor->movementPhase = 1;
             world->Runtime().crywolf.stage = 4;
             world->Runtime().ownRecordDepth = 1;
-            Client::Render::Models::Skeleton skeleton;
+            Client::Models::Skeleton skeleton;
             skeleton.actions.resize(4);
             Client::Crt::CrtRandom random(seed);
-            Client::Scenes::ModelEffectsPass pass{
+            Client::Monsters::ModelEffectsPass pass{
                 .actor = *actor, .slot = 3, .world = *world, .random = random, .skeleton = skeleton, .map = 34};
-            const auto stepped = Client::Scenes::StepTheModelEffects(pass);
+            const auto stepped = Client::Monsters::StepTheModelEffects(pass);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
             EXPECT_EQ(world->Map().effects.Effects()[0].alive, initialAction == 3);
             EXPECT_EQ(actor->animation.frame, called && initialAction == 0 ? 0 : 5);

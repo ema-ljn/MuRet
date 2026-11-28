@@ -1,4 +1,4 @@
-#include "Protocol/Combat.h"
+#include "Protocol/Combat/Combat.h"
 
 #include "App/LabXorRemapTables.h"
 #include "Network/XorRemap/XorRemapObfuscation.h"
@@ -12,7 +12,7 @@
 namespace
 {
 using Client::App::LabXorRemapTables;
-using Client::Network::XorRemapObfuscation;
+using Client::Network::XorRemap::XorRemapObfuscation;
 namespace Combat = Client::Protocol::Combat;
 
 // The D7 of the attack leaves as A4, the GS's PMSG_ATTACK (CGAttack 0x4254d0).

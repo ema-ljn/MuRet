@@ -1,4 +1,4 @@
-#include "Scenes/CastleBattleReceive.h"
+#include "CastleSiege/CastleBattleReceive.h"
 
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
@@ -8,22 +8,24 @@
 #include "Data/Textures/TextureSet.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
-#include "Scenes/ModelTextureTable.h"
-#include "Scenes/ViewportPlayers.h"
-#include "Protocol/Viewport.h"
-#include "UI/PanelDialog.h"
-#include "Protocol/CastleBattle.h"
+#include "Assets/ModelTextureTable.h"
+#include "Protocol/Actors/Viewport.h"
+#include "Ui/PanelDialog.h"
+#include "Protocol/CastleSiege/CastleBattle.h"
 #include "Protocol/Outgoing.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/CastleSiegeReceive.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/CastleBattleState.h"
-#include "UI/CastleSiegeState.h"
+#include "Kernel/ActorState.h"
+#include "CastleSiege/CastleSiegeReceive.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "CastleSiege/CastleBattleState.h"
+#include "CastleSiege/CastleSiegeState.h"
 
 #include "support/RecordingSink.h"
 #include "support/FakeTextureStore.h"
 #include "support/SceneDataFiles.h"
+#include "support/ViewportHandlers.h"
+#include "Assets/FaunaModels.h"
+#include "Ui/PanelRegistry.h"
 
 #include <gtest/gtest.h>
 
@@ -37,17 +39,17 @@
 #include <vector>
 #include <string>
 
-// Los paquetes de la batalla del castillo sobre el mundo (CL9 hito 13; 04 § Castle Siege, la batalla). Ningún caso
-// mira el mapa: cada test corre en Lorencia (0), Devias (2) y el castillo (30). Los valores son inventados; el estado
-// del rand() se compara para ver que ninguno saca.
+// The castle battle packets on the world (CL9 milestone 13; 04 § Castle Siege, la batalla). No case looks at the
+// map: each test runs in Lorencia (0), Devias (2) and the castle (30). The values are made up; the rand() state is
+// compared to see that none takes one.
 namespace
 {
-namespace Battle = Client::Protocol::CastleBattle;
+namespace Battle = Client::Protocol::CastleSiege;
+using Client::CastleSiege::CastleReceiveContext;
+using Client::CastleSiege::SwitchHolderHalf;
+using Client::CastleSiege::SwitchHoldersSize;
 using Client::Crt::CrtRandom;
-using Client::Scenes::CastleReceiveContext;
-using Client::Scenes::WorldState;
-using Client::UI::SwitchHolderHalf;
-using Client::UI::SwitchHoldersSize;
+using Client::Kernel::WorldState;
 
 constexpr std::uint32_t Seed = 4242;
 constexpr std::size_t PhantomRecord = 400;
@@ -87,26 +89,27 @@ protected:
                                     .texts = &m_texts,
                                     .send = [this](Client::Protocol::Outgoing packet)
                                     { m_sent.push_back(std::move(packet)); },
-                                    .tick = 77};
+                                    .tick = 77,
+                                    .faunaModels = &m_faunaModels};
     }
 
     void Apply(const Battle::CastleBattlePacket& packet)
     {
-        const auto applied = Client::Scenes::ApplyCastleBattlePacket(packet, Context());
+        const auto applied = Client::CastleSiege::ApplyCastleBattlePacket(packet, Context());
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
     }
 
-    [[nodiscard]] Client::UI::CastleSiegeState& Castle()
+    [[nodiscard]] Client::CastleSiege::CastleSiegeState& Castle()
     {
         return m_world->Runtime().castleSiege;
     }
 
-    [[nodiscard]] Client::Scenes::ActorState& Actor(std::size_t index)
+    [[nodiscard]] Client::Kernel::ActorState& Actor(std::size_t index)
     {
         return m_world->Actors()[index];
     }
 
-    // Un personaje vivo con esta clave en el lugar `index`.
+    // A live character with this key at slot `index`.
     void Place(std::size_t index, std::uint16_t key)
     {
         Actor(index).alive = true;
@@ -119,10 +122,11 @@ protected:
     }
 
     Client::Tests::FakeTextureStore m_store;
+    Client::Assets::FaunaModels m_faunaModels;
     std::unique_ptr<WorldState> m_world;
     CrtRandom m_random;
     BattleMeasure m_measure;
-    Client::Data::Text::TextTable m_texts = Client::Tests::MakeTextTable(BattleTexts());
+    Client::Tables::TextTable m_texts = Client::Tests::MakeTextTable(BattleTexts());
     std::vector<Client::Protocol::Outgoing> m_sent;
     Client::Tests::RecordingSink m_sink;
     Client::Core::Log m_log{m_sink, Client::Core::LogLevel::Debug};
@@ -130,7 +134,7 @@ protected:
 
 INSTANTIATE_TEST_SUITE_P(Maps, CastleBattleReceiveTest, ::testing::Values(0, 2, 30));
 
-// B9 01 (0x4e0750): +0x93 del que tiene la clave; sin nadie con ella, el registro 400.
+// B9 01 (0x4e0750).
 TEST_P(CastleBattleReceiveTest, NpcLevelWritesByte93OfTheKeyOrOfRecord400)
 {
     Place(7, 0x0123);
@@ -143,10 +147,10 @@ TEST_P(CastleBattleReceiveTest, NpcLevelWritesByte93OfTheKeyOrOfRecord400)
     ExpectNoRandom();
 }
 
-// B9 02 (0x4e0790): el par de cada byte arriba y el impar abajo, 64 colores, y una vuelta más de la marca.
+// B9 02 (0x4e0790): 64 colors, and the mark applied once more.
 TEST_P(CastleBattleReceiveTest, OwnerMarkUnpacksTheNibblesHighFirst)
 {
-    auto& table = m_world->FaunaResources().TextureTable();
+    auto& table = m_faunaModels.TextureTable();
     table.Bind(m_store);
     ASSERT_TRUE(table
                     .Upload(Client::Data::Textures::LoadedTexture{
@@ -174,7 +178,7 @@ TEST_P(CastleBattleReceiveTest, OwnerMarkUnpacksTheNibblesHighFirst)
     ExpectNoRandom();
 }
 
-// B9 03 (0x4e07f0) distinto de 0: los campos de [0x7d53700] y después el 0x200000, que abre la ventana del hito 12.
+// B9 03 (0x4e07f0) non-zero: the fields of [0x7d53700] and then 0x200000, which opens the milestone 12 window.
 TEST_P(CastleBattleReceiveTest, HuntZoneInfoWritesTheWindowBeforeOpeningIt)
 {
     Apply(Battle::HuntZoneInfo{.mode = 2, .allowed = 9, .fee = 7000, .at0c = 11, .at10 = 22});
@@ -188,14 +192,14 @@ TEST_P(CastleBattleReceiveTest, HuntZoneInfoWritesTheWindowBeforeOpeningIt)
     EXPECT_EQ(window.step, 22u);
 }
 
-// Con 0 cancela el diálogo previo y abre el texto 860, conservando los campos de la zona.
+// With 0 it cancels the previous dialog and opens text 860, keeping the zone's fields.
 TEST_P(CastleBattleReceiveTest, HuntZoneInfoAndEntryWithZeroOpenTheFailureDialog)
 {
     Castle().huntZone.fee = 5;
     Apply(Battle::HuntZoneInfo{.mode = 0});
     auto& dialog = m_world->Runtime().panels.delegated.panelDialog;
     EXPECT_EQ(dialog.lines[0], "denegado");
-    EXPECT_EQ(dialog.flags, Client::UI::PanelDialogOk);
+    EXPECT_EQ(dialog.flags, Client::Ui::PanelDialogOk);
     EXPECT_EQ(Castle().huntZone.fee, 5u);
     EXPECT_EQ(Castle().huntZone.mode, 0);
     Apply(Battle::HuntZoneEntryResult{.result = 0});
@@ -206,7 +210,7 @@ TEST_P(CastleBattleReceiveTest, HuntZoneInfoAndEntryWithZeroOpenTheFailureDialog
     ExpectNoRandom();
 }
 
-// BA (0x4cf1b0): +0x1bc solo con cuál en 0x28, también en el registro 400.
+// BA (0x4cf1b0): also on record 400.
 TEST_P(CastleBattleReceiveTest, ActorFieldWritesByte1bcOnlyWithKind28)
 {
     Place(3, 0x0042);
@@ -219,23 +223,23 @@ TEST_P(CastleBattleReceiveTest, ActorFieldWritesByte1bcOnlyWithKind28)
     ExpectNoRandom();
 }
 
-// BB (0x4e0f30): solo con el panel del asedio de la clase 2 y alguna terna.
+// BB (0x4e0f30): only with the class 2 siege panel and some triple.
 TEST_P(CastleBattleReceiveTest, MinimapMembersAppendOnlyToTheClassTwoPanelAndWrapTheirIndex)
 {
     const Battle::MinimapMembers some{.members = {{.index = 0, .x = 10, .y = 20}}};
     Apply(some);
     auto& runtime = m_world->Runtime();
-    runtime.siegePanelKind = std::uint8_t{1};
+    runtime.castleSiege.siegePanelKind = std::uint8_t{1};
     Apply(some);
-    EXPECT_TRUE(runtime.siegePanel.members.empty());
-    runtime.siegePanelKind = std::uint8_t{2};
+    EXPECT_TRUE(runtime.castleSiege.siegePanel.members.empty());
+    runtime.castleSiege.siegePanelKind = std::uint8_t{2};
     Apply(some);
     Apply(Battle::MinimapMembers{.members = {{.index = 255, .x = 30, .y = 40}}});
     Apply(Battle::MinimapMembers{});
-    ASSERT_EQ(runtime.siegePanel.members.size(), 2u);
-    EXPECT_EQ(runtime.siegePanel.members[0], (std::array<std::uint8_t, 3>{1, 10, 20}));
-    EXPECT_EQ(runtime.siegePanel.members[1], (std::array<std::uint8_t, 3>{0, 30, 40}));
-    EXPECT_EQ(runtime.siegePanel.membersHidden, 0);
+    ASSERT_EQ(runtime.castleSiege.siegePanel.members.size(), 2u);
+    EXPECT_EQ(runtime.castleSiege.siegePanel.members[0], (std::array<std::uint8_t, 3>{1, 10, 20}));
+    EXPECT_EQ(runtime.castleSiege.siegePanel.members[1], (std::array<std::uint8_t, 3>{0, 30, 40}));
+    EXPECT_EQ(runtime.castleSiege.siegePanel.membersHidden, 0);
     ExpectNoRandom();
 }
 
@@ -247,21 +251,21 @@ Battle::SwitchHolder Holder(std::uint16_t key, std::uint8_t fill)
     return holder;
 }
 
-// B2 20 (0x4e04e0) sin objeto: lo arma con la mitad que elige la clave tal cual, también el último byte; la otra
-// queda en 0 en MuRet (Q-C1400).
+// B2 20 (0x4e04e0) without an object: it builds it with the half the key picks as is, also the last byte; the other
+// stays at 0 in MuRet (Q-C1400).
 TEST_P(CastleBattleReceiveTest, SwitchHolderCreatesTheObjectWithItsHalf)
 {
     Apply(Holder(0x013d, 0x40));
-    ASSERT_TRUE(m_world->Runtime().castleSiegeInfo.has_value());
-    const auto& first = *m_world->Runtime().castleSiegeInfo;
+    ASSERT_TRUE(m_world->Runtime().castleSiege.castleSiegeInfo.has_value());
+    const auto& first = *m_world->Runtime().castleSiege.castleSiegeInfo;
     for (std::size_t i = 0; i < SwitchHolderHalf; ++i)
         EXPECT_EQ(first.at(i), 0x40 + i) << i;
     for (std::size_t i = SwitchHolderHalf; i < SwitchHoldersSize; ++i)
         EXPECT_EQ(first.at(i), 0) << i;
 
-    m_world->Runtime().castleSiegeInfo.reset();
+    m_world->Runtime().castleSiege.castleSiegeInfo.reset();
     Apply(Holder(0x013e, 0x80));
-    const auto& second = *m_world->Runtime().castleSiegeInfo;
+    const auto& second = *m_world->Runtime().castleSiege.castleSiegeInfo;
     for (std::size_t i = 0; i < SwitchHolderHalf; ++i)
     {
         EXPECT_EQ(second.at(i), 0) << i;
@@ -270,13 +274,13 @@ TEST_P(CastleBattleReceiveTest, SwitchHolderCreatesTheObjectWithItsHalf)
     ExpectNoRandom();
 }
 
-// Con objeto: la mitad tal cual y el último byte en 0 (0x4e05e4, Q-C1401).
+// 0x4e05e4, Q-C1401.
 TEST_P(CastleBattleReceiveTest, SwitchHolderUpdatesItsHalfWithTheLastByteInZero)
 {
     Apply(Holder(0x013d, 0x10));
     Apply(Holder(0x0001, 0x60));
     Apply(Holder(0x013d, 0x20));
-    const auto& holders = *m_world->Runtime().castleSiegeInfo;
+    const auto& holders = *m_world->Runtime().castleSiege.castleSiegeInfo;
     for (std::size_t i = 0; i + 1 < SwitchHolderHalf; ++i)
     {
         EXPECT_EQ(holders.at(i), 0x20 + i) << i;
@@ -286,17 +290,17 @@ TEST_P(CastleBattleReceiveTest, SwitchHolderUpdatesItsHalfWithTheLastByteInZero)
     EXPECT_EQ(holders.at(SwitchHoldersSize - 1), 0);
 }
 
-// 0x4ca799: el 0x14 apaga +4..+6 con la clave 0x13d y +0x1f..+0x21 con cualquier otra; sin objeto, nada.
+// 0x4ca799: the 0x14 clears +4..+6 with key 0x13d and +0x1f..+0x21 with any other; without an object, nothing.
 TEST_P(CastleBattleReceiveTest, ForgetTheSwitchHolderClearsTheKeyAndTheShownByte)
 {
     auto& runtime = m_world->Runtime();
-    Client::Scenes::ForgetTheSwitchHolder(runtime, 0x013d);
-    EXPECT_FALSE(runtime.castleSiegeInfo.has_value());
+    Client::CastleSiege::ForgetTheSwitchHolder(runtime, 0x013d);
+    EXPECT_FALSE(runtime.castleSiege.castleSiegeInfo.has_value());
 
     Apply(Holder(0x013d, 0x10));
     Apply(Holder(0x0002, 0x60));
-    Client::Scenes::ForgetTheSwitchHolder(runtime, 0x0777);
-    const auto& holders = *runtime.castleSiegeInfo;
+    Client::CastleSiege::ForgetTheSwitchHolder(runtime, 0x0777);
+    const auto& holders = *runtime.castleSiege.castleSiegeInfo;
     EXPECT_EQ(holders.at(3), 0x13);
     for (const std::size_t at : {std::size_t{4}, std::size_t{5}, std::size_t{6}})
     {
@@ -304,24 +308,24 @@ TEST_P(CastleBattleReceiveTest, ForgetTheSwitchHolderClearsTheKeyAndTheShownByte
         EXPECT_EQ(holders.at(SwitchHolderHalf + at), 0) << at;
     }
     EXPECT_EQ(holders.at(SwitchHolderHalf + 7), 0x67);
-    // Con el bit de arriba, la clave entera no es 0x13d.
-    Client::Scenes::ForgetTheSwitchHolder(runtime, 0x813d);
+    // With the top bit, the whole key is not 0x13d.
+    Client::CastleSiege::ForgetTheSwitchHolder(runtime, 0x813d);
     EXPECT_EQ(holders.at(6), 0x16);
-    Client::Scenes::ForgetTheSwitchHolder(runtime, 0x013d);
+    Client::CastleSiege::ForgetTheSwitchHolder(runtime, 0x013d);
     for (const std::size_t at : {std::size_t{4}, std::size_t{5}, std::size_t{6}})
         EXPECT_EQ(holders.at(at), 0) << at;
     EXPECT_EQ(holders.at(7), 0x17);
 }
-// El B2 20 y el viewport 14 deben operar sobre el mismo objeto que lee el HUD.
+// B2 20 and viewport 14 must operate on the same object the HUD reads.
 TEST_P(CastleBattleReceiveTest, AViewportLeaveClearsTheReceivedHolderUsingTheFullWireKey)
 {
     Apply(Holder(0x013d, 0x10));
     Apply(Holder(0x0002, 0x60));
-    Client::Scenes::ApplyViewportLeave(Client::Protocol::Viewport::Leave{.keys = {0x813d}}, *m_world);
-    auto& holders = *m_world->Runtime().castleSiegeInfo;
+    Client::Tests::ApplyViewportLeave(Client::Protocol::Actors::Leave{.keys = {0x813d}}, *m_world);
+    auto& holders = *m_world->Runtime().castleSiege.castleSiegeInfo;
     EXPECT_EQ(holders[6], 0x16);
     EXPECT_EQ(holders[0x1b + 6], 0);
-    Client::Scenes::ApplyViewportLeave(Client::Protocol::Viewport::Leave{.keys = {0x013d}}, *m_world);
+    Client::Tests::ApplyViewportLeave(Client::Protocol::Actors::Leave{.keys = {0x013d}}, *m_world);
     EXPECT_EQ(holders[6], 0);
     ExpectNoRandom();
 }
@@ -335,8 +339,8 @@ TEST_P(CastleBattleReceiveTest, CrownRegistrationKeepsUnsignedDurationWrapAndThe
         Apply(Battle::CrownRegistration{.result = 0, .elapsed = elapsed});
         const auto& dialog = m_world->Runtime().panels.delegated.panelDialog;
         EXPECT_EQ(dialog.timerMs, duration);
-        EXPECT_EQ(dialog.owner, Client::UI::PanelDialogOwner::CastleCrownRegistration);
-        EXPECT_EQ(dialog.flags, Client::UI::PanelDialogTimed);
+        EXPECT_EQ(dialog.owner, Client::Ui::PanelDialogOwner::CastleCrownRegistration);
+        EXPECT_EQ(dialog.flags, Client::Ui::PanelDialogTimed);
         EXPECT_EQ(dialog.placed, 0);
     }
     Apply(Battle::CrownRegistration{.result = 255});
@@ -360,7 +364,7 @@ TEST_P(CastleBattleReceiveTest, SiegeSideClearsOnlyTheFirstOpposingBitAndZeroPre
 
 TEST_P(CastleBattleReceiveTest, TheBattleClockStoresRawHoursAndMinutesAndTheReceiveTick)
 {
-    auto& clock = m_world->Runtime().siegeBattleUi.clock;
+    auto& clock = m_world->Runtime().castleSiege.siegeBattleUi.clock;
     clock.blink = 1;
     clock.blinkTime = 123.0f;
     Apply(Battle::SiegeTime{.hours = 255, .minutes = 255});

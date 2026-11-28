@@ -1,5 +1,5 @@
 #include "Math/HalfLifeMath.h"
-#include "Scenes/FaunaState.h"
+#include "Fauna/FaunaState.h"
 
 #include <gtest/gtest.h>
 
@@ -8,10 +8,10 @@
 
 namespace
 {
-// 60712a..607150 sólo escribe byte vivo; el dibujo conserva la historia de los slots muertos.
+// 0x60712a..0x607150 only writes the live byte; the draw keeps the history of the dead slots.
 TEST(FaunaStateTest, ClearingPreservesPhysicalRecordsAndTheirHistory)
 {
-    Client::Scenes::FaunaState fauna;
+    Client::Fauna::FaunaState fauna;
     auto birds = fauna.Birds();
     auto fish = fauna.Fish();
     birds[39].active = 1;
@@ -34,7 +34,7 @@ TEST(FaunaStateTest, ClearingPreservesPhysicalRecordsAndTheirHistory)
 
 TEST(FaunaStateTest, ViewsBorrowCanonicalStorageAndKeepEffectIdentity)
 {
-    Client::Scenes::FaunaState fauna;
+    Client::Fauna::FaunaState fauna;
     auto birds = fauna.BirdRecords();
     auto fish = fauna.FishViews();
     EXPECT_EQ(birds[1].data() - birds[0].data(), 0x1d4);
@@ -46,14 +46,14 @@ TEST(FaunaStateTest, ViewsBorrowCanonicalStorageAndKeepEffectIdentity)
 }
 } // namespace
 
-#include "Scenes/WorldState.h"
+#include "Kernel/WorldState.h"
 namespace
 {
 TEST(FaunaStateTest, PoseScratchBelongsToTheDurableWorldAndSurvivesFaunaClear)
 {
-    Client::Scenes::WorldState world;
+    Client::Kernel::WorldState world;
     auto& pose = world.PoseCarry();
-    pose.bones.resize(3, Client::Render::Models::BoneTransform(0));
+    pose.bones.resize(3, Client::Math::BoneTransform(0));
     pose.bones[2][3] = {7, 8, 9};
     world.Fauna().Clear();
     EXPECT_EQ(&world.PoseCarry(), &pose);

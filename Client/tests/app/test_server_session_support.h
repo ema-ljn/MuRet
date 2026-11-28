@@ -1,9 +1,9 @@
 #pragma once
 
-#include "App/Credentials.h"
-#include "App/ServerSession.h"
-#include "App/SessionState.h"
-#include "App/WorldEvent.h"
+#include "FrontEnd/Credentials.h"
+#include "Session/ServerSession.h"
+#include "Session/SessionState.h"
+#include "Session/WorldEvent.h"
 #include "Core/IClock.h"
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
@@ -12,11 +12,9 @@
 #include "Network/Packet.h"
 #include "Network/PacketSerials.h"
 #include "Network/Xor32Packet.h"
-#include "Protocol/BuildConstants.h"
-#include "Protocol/Character/CharacterSelectResult.h"
-#include "Protocol/Character/InventoryList.h"
-#include "Protocol/Character/Opcodes.h"
-#include "Protocol/Connection/Opcodes.h"
+#include "Protocol/Session/BuildConstants.h"
+#include "Protocol/FrontEnd/CharacterSelectResult.h"
+#include "Protocol/Items/InventoryList.h"
 
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
@@ -27,6 +25,7 @@
 #include "support/SameBytes.h"
 #include "support/SessionPackets.h"
 #include "support/TestGameServer.h"
+#include "Protocol/Opcodes.h"
 
 #include <gtest/gtest.h>
 
@@ -45,14 +44,13 @@
 // and a FakeSocket, the steps that take it to each state, and the world packets of the entry.
 namespace Client::Tests::ServerSessionSupport
 {
-using App::Credentials;
 using App::ServerSession;
 using App::SessionSettings;
-using App::SessionState;
 using App::WorldEvent;
 using Core::Duration;
 using Core::Log;
 using Core::LogLevel;
+using FrontEnd::Credentials;
 using Network::Connection;
 using Network::IObfuscation;
 using Network::Packet;
@@ -60,11 +58,12 @@ using Network::PacketSerials;
 using Network::PacketType;
 using Network::SerialCheck;
 using Network::Xor32Decode;
-using Protocol::ClientVersion;
-using Protocol::Character::CharacterOpcode;
-using Protocol::Character::CharacterSelectResult;
-using Protocol::Character::InventoryList;
-using Protocol::Connection::KeepaliveOpcode;
+using Protocol::CharacterOpcode;
+using Protocol::KeepaliveOpcode;
+using Protocol::FrontEnd::CharacterSelectResult;
+using Protocol::Items::InventoryList;
+using Protocol::Session::ClientVersion;
+using Session::SessionState;
 
 using std::chrono::milliseconds;
 
@@ -247,14 +246,14 @@ struct Harness
     }
 
     // The F3 `subcode` packets the GS received, without the XOR32, in order.
-    [[nodiscard]] std::vector<Packet> CharacterPacketsSent(std::uint8_t subcode) const
+    [[nodiscard]] std::vector<Packet> CharacterPacketsSent(Client::Network::Subcode subcode) const
     {
         std::vector<Packet> found;
         for (const Packet& packet : GameServerReads().packets)
         {
             Packet clear = Xor32Decode(packet);
             if (clear.Type() == PacketType::C1 && clear.Opcode() == CharacterOpcode && clear.Bytes().size() > 3 &&
-                std::to_integer<std::uint8_t>(clear.Bytes()[3]) == subcode)
+                Client::Network::Subcode{std::to_integer<std::uint8_t>(clear.Bytes()[3])} == subcode)
             {
                 found.push_back(std::move(clear));
             }

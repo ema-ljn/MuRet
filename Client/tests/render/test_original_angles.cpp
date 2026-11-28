@@ -16,9 +16,9 @@ struct AngularCase
     std::array<std::uint32_t, 4> arguments;
     double expected;
 };
-// Valores numéricos PC53/RN; no contiene registros ni bytes del ejecutable.
-// Primeros 133: run3, SHA256 salida: 5b4d0c36cc15bd2496d3f5382f5614c35a50c1ab7c3f8125e82910d8bfba5e0e.
-// Tres qNaN adicionales: run4, SHA256 e6481dc2b83c8dae0b579dbb21cffcec14c53b340371667625fc8e5e46775a7b.
+// PC53/RN numeric values; no registers or bytes of the executable.
+// First 133: run3, output SHA256: 5b4d0c36cc15bd2496d3f5382f5614c35a50c1ab7c3f8125e82910d8bfba5e0e.
+// Three extra qNaNs: run4, SHA256 e6481dc2b83c8dae0b579dbb21cffcec14c53b340371667625fc8e5e46775a7b.
 constexpr std::array Cases{
     AngularCase{0x4e93f0u, {0x00000000u, 0x00000000u, 0xbf800000u, 0xbf800000u}, 0x1.3affffd68c14ap+8},
     AngularCase{0x4e93f0u, {0x00000000u, 0x00000000u, 0xbf800000u, 0x3f800000u}, 0x1.c2000052e7d6cp+7},
@@ -159,7 +159,7 @@ constexpr std::array Cases{
 };
 TEST(OriginalAnglesTest, NativePc53NearestCorpus)
 {
-    using namespace Client::Render::Models;
+    using namespace Client::Math;
     ASSERT_EQ(std::fegetround(), FE_TONEAREST);
     for (const auto& sample : Cases)
     {
@@ -184,15 +184,15 @@ TEST(OriginalAnglesTest, NativePc53NearestCorpus)
 }
 TEST(OriginalAnglesTest, OnlyModeOneChangesTheSign)
 {
-    using Client::Render::Models::AngleDistance;
+    using Client::Math::AngleDistance;
     EXPECT_EQ(AngleDistance(270.0f, 90.0f, static_cast<std::uint8_t>(2)), -180.0);
     EXPECT_EQ(AngleDistance(270.0f, 90.0f, static_cast<std::uint8_t>(255)), -180.0);
     EXPECT_EQ(AngleDistance(270.0f, 90.0f, static_cast<std::uint8_t>(1)), 180.0);
 }
-// Cambiar Q a float, o eliminar el spill de P, rompe respectivamente estas dos expectativas.
+// Changing Q to float, or removing P's spill, breaks these two expectations respectively.
 TEST(OriginalAnglesTest, TurnKeepsQButSpillsP)
 {
-    using Client::Render::Models::TurnAngle;
+    using Client::Math::TurnAngle;
     EXPECT_EQ(TurnAngle(10.0f, 20.0f, 0x1p-25f), 0x1.4000001p+3);
     EXPECT_EQ(TurnAngle(10.0f, 5.0f, 0x1p-25f), 10.0);
     EXPECT_EQ(TurnAngle(180.0f, 170.0f, 0x1p-20f), 180.0 - 0x1p-20);
@@ -200,14 +200,14 @@ TEST(OriginalAnglesTest, TurnKeepsQButSpillsP)
 }
 TEST(OriginalAnglesTest, DistanceRemainsBelowFortyFiveBeforeTheCallerSpill)
 {
-    const double result = Client::Render::Models::AngleDistance(0x1p-20f, 45.0f, 1);
+    const double result = Client::Math::AngleDistance(0x1p-20f, 45.0f, 1);
     EXPECT_EQ(result, 45.0 - 0x1p-20);
     EXPECT_LT(result, 45.0);
     EXPECT_EQ(static_cast<float>(result), 45.0f);
 }
 TEST(OriginalAnglesTest, AxialEpsilonIsStrictAndCoincidentPointsFaceHalfTurn)
 {
-    using Client::Render::Models::CreateAngle;
+    using Client::Math::CreateAngle;
     constexpr float Epsilon = std::bit_cast<float>(0x38d1b717u);
     constexpr float BelowEpsilon = std::bit_cast<float>(0x38d1b716u);
     EXPECT_EQ(CreateAngle(0, 0, 0, 0), 180.0);
@@ -220,8 +220,8 @@ TEST(OriginalAnglesTest, AxialEpsilonIsStrictAndCoincidentPointsFaceHalfTurn)
 }
 TEST(OriginalAnglesTest, OnlyOneNegativeAdjustmentAndAsymmetricAntipodes)
 {
-    using Client::Render::Models::AngleDistance;
-    using Client::Render::Models::TurnAngle;
+    using Client::Math::AngleDistance;
+    using Client::Math::TurnAngle;
     EXPECT_EQ(AngleDistance(0, 720, 1), 360.0);
     EXPECT_EQ(AngleDistance(90, 270, 0), 180.0);
     EXPECT_EQ(AngleDistance(270, 90, 0), -180.0);
@@ -231,25 +231,25 @@ TEST(OriginalAnglesTest, OnlyOneNegativeAdjustmentAndAsymmetricAntipodes)
     EXPECT_EQ(TurnAngle(10, 5, -1), 11.0);
     EXPECT_EQ(TurnAngle(10, 20, -1000), -990.0);
 }
-// TEST AH,1 incluye unordered. Usar < como sustituto cambia estos tres resultados de gameplay.
+// TEST AH,1 includes unordered. Using < instead changes these three gameplay results.
 TEST(OriginalAnglesTest, NaNCurrentReturnsTheTarget)
 {
     const float nan = std::bit_cast<float>(0x7fc00001u);
-    EXPECT_EQ(Client::Render::Models::TurnAngle(nan, 20.0f, 10.0f), 20.0);
+    EXPECT_EQ(Client::Math::TurnAngle(nan, 20.0f, 10.0f), 20.0);
 }
 TEST(OriginalAnglesTest, NaNTargetInTheLowArmReturnsSpilledP)
 {
     const float nan = std::bit_cast<float>(0x7fc00001u);
-    EXPECT_EQ(Client::Render::Models::TurnAngle(10.0f, nan, 10.0f), 0.0);
+    EXPECT_EQ(Client::Math::TurnAngle(10.0f, nan, 10.0f), 0.0);
 }
 TEST(OriginalAnglesTest, NaNTargetInTheHighArmReturnsRetainedQ)
 {
     const float nan = std::bit_cast<float>(0x7fc00001u);
-    EXPECT_EQ(Client::Render::Models::TurnAngle(180.0f, nan, 10.0f), 170.0);
+    EXPECT_EQ(Client::Math::TurnAngle(180.0f, nan, 10.0f), 170.0);
 }
 TEST(OriginalAnglesTest, CreateAngleTreatsUnorderedAsC0InBothAxialGuards)
 {
-    using Client::Render::Models::CreateAngle;
+    using Client::Math::CreateAngle;
     const float nan = std::bit_cast<float>(0x7fc00001u);
     EXPECT_EQ(CreateAngle(0, 0, nan, 1), 180.0);
     EXPECT_EQ(CreateAngle(0, 0, nan, -1), 0.0);
@@ -259,7 +259,7 @@ TEST(OriginalAnglesTest, CreateAngleTreatsUnorderedAsC0InBothAxialGuards)
 }
 TEST(OriginalAnglesTest, NaNStepFollowsDifferentBranchesOnEachSideOfHalfTurn)
 {
-    using Client::Render::Models::TurnAngle;
+    using Client::Math::TurnAngle;
     const float nan = std::bit_cast<float>(0x7fc00001u);
     EXPECT_EQ(TurnAngle(10, 20, nan), 20.0);
     EXPECT_TRUE(std::isnan(TurnAngle(180, 20, nan)));
@@ -267,7 +267,7 @@ TEST(OriginalAnglesTest, NaNStepFollowsDifferentBranchesOnEachSideOfHalfTurn)
 }
 TEST(OriginalAnglesTest, DistanceModeOneFlipsTheSignOfUnordered)
 {
-    using Client::Render::Models::AngleDistance;
+    using Client::Math::AngleDistance;
     const float nan = std::bit_cast<float>(0x7fc00001u);
     const double signedResult = AngleDistance(10, nan, 0);
     const double modeOneResult = AngleDistance(10, nan, 1);
@@ -277,14 +277,14 @@ TEST(OriginalAnglesTest, DistanceModeOneFlipsTheSignOfUnordered)
 }
 TEST(OriginalAnglesTest, NegativeInputsReceiveOnlyOneAdjustment)
 {
-    using Client::Render::Models::AngleDistance;
-    using Client::Render::Models::TurnAngle;
+    using Client::Math::AngleDistance;
+    using Client::Math::TurnAngle;
     EXPECT_EQ(TurnAngle(-720.0f, 20.0f, 1.0f), 20.0);
     EXPECT_EQ(AngleDistance(-720.0f, 20.0f, 0), -20.0);
 }
 TEST(OriginalAnglesTest, NegativeAdjustmentSpillsToExactlyOneTurn)
 {
-    const double result = Client::Render::Models::AngleDistance(-0x1p-30f, 0.0f, 0);
+    const double result = Client::Math::AngleDistance(-0x1p-30f, 0.0f, 0);
     EXPECT_EQ(std::bit_cast<std::uint64_t>(result), 0u);
 }
 TEST(OriginalAnglesTest, HostRoundingMatchesTheDeclaredNearestProfile)
@@ -293,7 +293,7 @@ TEST(OriginalAnglesTest, HostRoundingMatchesTheDeclaredNearestProfile)
 }
 } // namespace
 
-// R5: sólo valores numéricos archivados, sin registros ni volcados (ADR0014).
+// R5: only archived numeric values, no registers or dumps (ADR0014).
 TEST(OriginalAnglesTest, RetainsPhiThroughNativeNonunitProducts)
 {
     struct Case
@@ -347,17 +347,16 @@ TEST(OriginalAnglesTest, RetainsPhiThroughNativeNonunitProducts)
     for (const auto& row : cases)
     {
         const auto& p = row.arguments;
-        const double actual =
-            Client::Render::Models::CreateAngle(std::bit_cast<float>(p[0]), std::bit_cast<float>(p[1]),
-                                                std::bit_cast<float>(p[2]), std::bit_cast<float>(p[3]));
+        const double actual = Client::Math::CreateAngle(std::bit_cast<float>(p[0]), std::bit_cast<float>(p[1]),
+                                                        std::bit_cast<float>(p[2]), std::bit_cast<float>(p[3]));
         EXPECT_EQ(std::bit_cast<std::uint64_t>(actual), row.expectedDouble);
         EXPECT_EQ(std::bit_cast<std::uint32_t>(static_cast<float>(actual)), row.expectedFloat);
     }
 }
 
-// ADR0014: phi64 es el atan64 bien redondeado, no el FPATAN de la x87. Desde (0,0) hasta estos destinos
-// enteros, la x87 medida (un Xeon) deja 1 ULP de double de diferencia; el store f32 es el mismo. Los
-// valores del modelo se verificaron con Boost 1.83 cpp_bin_float<113> y con mpmath a 400 bits.
+// ADR0014: phi64 is the correctly rounded atan64, not the x87 FPATAN. From (0,0) to these integer targets the measured
+// x87 (a Xeon) differs by 1 double ULP; the f32 store is the same. The model's values were verified with Boost 1.83
+// cpp_bin_float<113> and with mpmath at 400 bits.
 TEST(OriginalAnglesTest, KeepsTheRoundedAtanModelWhereFpatanDiffers)
 {
     struct Case
@@ -374,7 +373,7 @@ TEST(OriginalAnglesTest, KeepsTheRoundedAtanModelWhereFpatanDiffers)
     };
     for (const auto& row : cases)
     {
-        const double actual = Client::Render::Models::CreateAngle(0.0f, 0.0f, row.x2, row.y2);
+        const double actual = Client::Math::CreateAngle(0.0f, 0.0f, row.x2, row.y2);
         EXPECT_EQ(std::bit_cast<std::uint64_t>(actual), row.expectedDouble);
         EXPECT_EQ(std::bit_cast<std::uint32_t>(static_cast<float>(actual)), row.expectedFloat);
     }

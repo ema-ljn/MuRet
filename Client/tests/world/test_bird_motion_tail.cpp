@@ -1,4 +1,4 @@
-#include "World/Birds.h"
+#include "Fauna/Birds.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -11,7 +11,7 @@
 
 namespace
 {
-using Client::World::FinishOrdinaryBirdMotion;
+using Client::Fauna::FinishOrdinaryBirdMotion;
 
 TEST(BirdMotionTailTest, WaterTurnSubtractsOnceAndDeathStillDecrementsTheResetTimer)
 {

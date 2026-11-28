@@ -1,17 +1,20 @@
 #include "Network/Xor32Packet.h"
-#include "Scenes/HeroSkillCasts.h"
+#include "Skills/HeroSkillCasts.h"
 
 #include "Crt/CrtRandom.h"
 #include "Tables/SkillTable.h"
 #include "Core/Expected.h"
 #include "Network/Delivery.h"
 #include "Protocol/Outgoing.h"
-#include "Scenes/HeroSkills.h"
-#include "Scenes/InventoryMoves.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
+#include "Skills/HeroSkills.h"
+#include "Items/InventoryMoves.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Audio/SoundId.h"
 
 #include "support/TableFiles.h"
+#include "Ui/GameUiState.h"
+#include "Ui/PanelRegistry.h"
 
 #include <gtest/gtest.h>
 
@@ -23,12 +26,12 @@
 #include <utility>
 #include <vector>
 
-// Lo que comparten las ramas de las clases de 0x57cfc0 (CL9 hito 4, fase 2c; 06 § Usar una skill): el costo de una
-// skill (0x551c70) y el camino sin maná (0x558110(3) y el corte de 0x5af520).
+// What the class branches of 0x57cfc0 share (06 § Usar una skill): a skill's cost (0x551c70) and the path without mana
+// (0x558110(3) and 0x5af520's cut).
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Scenes::HeroSkillContext;
+using Client::Skills::HeroSkillContext;
 
 constexpr int EntryDraws = 60;
 
@@ -39,24 +42,24 @@ CrtRandom Advanced(CrtRandom random, int count)
     return random;
 }
 
-// Skill.bmd con el maná (+0x22) y la stamina (+0x24) de la skill 0x2b.
-Client::Data::Tables::SkillTable ACostlySkill()
+// Skill.bmd with skill 0x2b's mana (+0x22) and stamina (+0x24).
+Client::Tables::SkillTable ACostlySkill()
 {
-    std::vector<std::byte> plain(Client::Data::Tables::SkillTableSize);
-    const std::size_t base = std::size_t{0x2b} * Client::Data::Tables::SkillRecordSize;
+    std::vector<std::byte> plain(Client::Tables::SkillTableSize);
+    const std::size_t base = std::size_t{0x2b} * Client::Tables::SkillRecordSize;
     plain[base + 0x22] = std::byte{0x34};
     plain[base + 0x23] = std::byte{0x01};
     plain[base + 0x24] = std::byte{0x0a};
     const std::vector<std::byte> encrypted =
-        Client::Tests::EncryptRecords(std::move(plain), Client::Data::Tables::SkillRecordSize);
-    return Client::Data::Tables::SkillTable(std::span<const std::byte>(encrypted));
+        Client::Tests::EncryptRecords(std::move(plain), Client::Tables::SkillRecordSize);
+    return Client::Tables::SkillTable(std::span<const std::byte>(encrypted));
 }
 
 struct Casting
 {
-    Client::Scenes::WorldState world;
+    Client::Kernel::WorldState world;
     CrtRandom random;
-    Client::Data::Tables::SkillTable skills = ACostlySkill();
+    Client::Tables::SkillTable skills = ACostlySkill();
 
     HeroSkillContext Context()
     {
@@ -64,7 +67,7 @@ struct Casting
     }
 };
 
-// 0x551c70(skill, 1, 0, &maná, 0, &stamina): los WORD +0x22 y +0x24, con los 60 rand() de la entrada al cerrarla.
+// 0x551c70(skill, 1, 0, &mana, 0, &stamina): the WORDs +0x22 and +0x24, with the entry's 60 rand() when it closes.
 TEST(HeroSkillCastsTest, TheCostReadsTheManaAndTheStaminaOfTheEntry)
 {
     const auto tested = std::make_unique<Casting>();
@@ -74,12 +77,11 @@ TEST(HeroSkillCastsTest, TheCostReadsTheManaAndTheStaminaOfTheEntry)
     EXPECT_EQ(cost.Value().mana, 0x134);
     EXPECT_EQ(cost.Value().stamina, 0x0a);
     EXPECT_EQ(tested->random.State(), expected.State());
-    // Abierta por fuera, no se vuelve a cifrar.
-    tested->world.Runtime().movement.skillDepths[0x2b] = 1;
+    // Opened from outside, it is not encrypted again.
+    tested->world.Runtime().skillDepths[0x2b] = 1;
     const CrtRandom open = tested->random;
     ASSERT_TRUE(SkillCostOf(0x2b, tested->Context(), "0x559b0b").HasValue());
     EXPECT_EQ(tested->random.State(), open.State());
-    // Sin Skill.bmd, la dirección.
     HeroSkillContext without = tested->Context();
     without.skills = nullptr;
     const auto missing = SkillCostOf(0x2b, without, "0x559b0b");
@@ -87,7 +89,8 @@ TEST(HeroSkillCastsTest, TheCostReadsTheManaAndTheStaminaOfTheEntry)
     EXPECT_NE(missing.Error().find("0x559b0b"), std::string::npos) << missing.Error();
 }
 
-// 0x559b29..0x559b41: sin poción, nada; con ella, 0x5af520 usa el slot real, sin anticipar la respuesta del GS.
+// 0x559b29..0x559b41: without a potion, nothing; with one, 0x5af520 uses the real slot, without anticipating the GS
+// reply.
 TEST(HeroSkillCastsTest, WithoutManaTheSkillLooksForAPotion)
 {
     const auto tested = std::make_unique<Casting>();
@@ -115,10 +118,10 @@ TEST(HeroSkillCastsTest, WithoutManaTheSkillLooksForAPotion)
     EXPECT_EQ(bytes[4], std::byte{0});
     EXPECT_EQ(bytes[5], std::byte{7});
     EXPECT_EQ(tested->world.Runtime().ui.field5767954, 10);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, 0x20);
+    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x20});
     EXPECT_EQ(cells[20].id, 0x1c06);
     EXPECT_EQ(tested->random.State(), Advanced(before, 3).State());
-    // Con la espera activa, solo se consulta el comercio protegido: ni otro envío ni otro sonido.
+    // With the wait active, only the protected trade is checked: no other send and no other sound.
     ASSERT_TRUE(UseAManaPotion(context, "0x559b41").HasValue());
     EXPECT_EQ(sent.size(), 1u);
     EXPECT_EQ(tested->random.State(), Advanced(before, 4).State());
@@ -133,7 +136,7 @@ TEST(HeroSkillCastsTest, ABlockedManaPotionShowsTheNativeNoticeBeforeTheWait)
     tested->world.Runtime().panels.warehouse = 1;
     tested->world.Runtime().ui.field5767954 = 5;
     std::vector<std::size_t> notices;
-    const Client::Scenes::InventoryServices inventory{
+    const Client::Items::InventoryServices inventory{
         .systemMessage = [&notices](std::size_t text, std::int32_t type) -> Client::Core::Expected<void, std::string>
         {
             EXPECT_EQ(type, 2);

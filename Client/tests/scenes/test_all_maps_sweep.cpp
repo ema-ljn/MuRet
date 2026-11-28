@@ -1,4 +1,4 @@
-#include "Scenes/MapLoad.h"
+#include "Session/MapLoad.h"
 
 #include "Diagnostics/Crc32.h"
 #include "Crt/CrtRandom.h"
@@ -11,23 +11,25 @@
 #include "Data/Terrain/TerrainObjects.h"
 #include "Maps/WorldFolder.h"
 #include "Maps/MapId.h"
-#include "Scenes/HelperTable.h"
-#include "Scenes/SceneId.h"
-#include "Scenes/WorldMap.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/GroundMarks.h"
-#include "World/ModelEffects.h"
-#include "World/KalimaWorld.h"
-#include "World/Particles.h"
-#include "World/TerrainLighting.h"
-#include "World/WorldObjectRegistrations.h"
-#include "World/WorldObjects.h"
-#include "World/WorldTerrain.h"
+#include "Pets/HelperTable.h"
+#include "Kernel/SceneId.h"
+#include "Kernel/WorldMap.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Effects/ModelEffects.h"
+#include "Kernel/KalimaWater.h"
+#include "MapScripts/Kalima/KalimaWorld.h"
+#include "Particles/Particles.h"
+#include "Terrain/TerrainLighting.h"
+#include "Terrain/TerrainState.h"
+#include "Kernel/WorldObject.h"
+#include "Terrain/WorldTerrain.h"
 
 #include "support/FileBytes.h"
 #include "support/GoldenDir.h"
 #include "support/MapSweepCases.h"
+// The optional eventObject is read through, which needs the whole type.
+#include "Events/EventMapObject.h" // IWYU pragma: keep
 
 #include <glm/ext/vector_float2.hpp>
 
@@ -47,8 +49,8 @@
 
 namespace
 {
-using Client::Scenes::SceneId;
-using Client::Scenes::WorldState;
+using Client::Kernel::SceneId;
+using Client::Kernel::WorldState;
 using Client::Tests::MapSweepCase;
 using Client::Tests::MapSweepCases;
 using Client::Tests::MapSweepCut;
@@ -56,8 +58,8 @@ using Client::Tests::MapSweepWorldCase;
 using Client::Tests::MapSweepWorlds;
 
 constexpr std::uint16_t PlayerKey = 5;
-constexpr Client::World::WorldObjectIdentity FirstIdentity = 50000;
-constexpr Client::World::WorldObjectIdentity StaleIdentity = 1000;
+constexpr Client::Kernel::WorldObjectIdentity FirstIdentity = 50000;
+constexpr Client::Kernel::WorldObjectIdentity StaleIdentity = 1000;
 constexpr std::int16_t StaleType = -30000;
 constexpr std::int32_t EffectLife = 73;
 constexpr std::int32_t ParticleLife = 81;
@@ -65,8 +67,6 @@ constexpr std::array<std::uint8_t, 7> RegistrationPayload{1, 2, 3, 4, 5, 6, 7};
 constexpr std::size_t OwnActor = 1;
 constexpr std::size_t OtherActor = 2;
 constexpr std::size_t LastActor = 400;
-constexpr std::size_t DurableMarkSlot = 63;
-constexpr Client::World::GroundMark DurableMark{.live = true, .type = 0x5e3, .size = 0.65f, .life = 25};
 
 const MapSweepWorldCase* WorldCase(std::uint8_t folder)
 {
@@ -102,19 +102,19 @@ std::string_view ExpectedError(MapSweepCut cut)
     return "corte sin inventariar";
 }
 
-void SeedThePreviousMap(WorldState& world)
+void SeedThePreviousMap(WorldState& world, Client::Terrain::WorldTerrain& terrain)
 {
     auto& loaded = world.Map();
-    loaded.kalima = std::make_unique<Client::World::KalimaWorld>(24);
-    loaded.terrain.mapping = std::make_unique<Client::Data::Terrain::TerrainMapping>();
-    loaded.terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-    loaded.terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    loaded.terrain.lighting = std::make_unique<Client::World::TerrainLighting>();
-    loaded.terrain.mapping->layer1.front() = 91;
-    loaded.terrain.heights->cells.front() = -123456.0f;
+    loaded.kalima = std::make_unique<Client::MapScripts::Kalima::KalimaWorld>(24);
+    terrain.mapping = std::make_unique<Client::Data::Terrain::TerrainMapping>();
+    terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+    terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
+    terrain.lighting = std::make_unique<Client::Terrain::TerrainLighting>();
+    terrain.mapping->layer1.front() = 91;
+    terrain.heights->cells.front() = -123456.0f;
     loaded.grassOffsets = {-99.0f};
     loaded.objectRecords.push_back(Client::Data::Terrain::TerrainObject{.type = StaleType});
-    Client::World::WorldObject stale;
+    Client::Kernel::WorldObject stale;
     stale.identity = StaleIdentity;
     stale.type = StaleType;
     loaded.objects.push_back(stale);
@@ -128,20 +128,19 @@ void SeedThePreviousMap(WorldState& world)
 
 void SeedTheEffectPools(WorldState& world)
 {
-    for (Client::World::ModelEffect& effect : world.Map().effects.Effects())
+    for (Client::Effects::ModelEffect& effect : world.Map().effects.Effects())
     {
         effect.alive = true;
         effect.seen = true;
         effect.life = EffectLife;
     }
-    for (Client::World::Particle& particle : world.Particles().All())
+    for (Client::Particles::Particle& particle : world.Particles().All())
     {
         particle.alive = true;
         particle.life = ParticleLife;
     }
     world.Particles().Wind().wind = glm::vec2(1.0f, -0.5f);
     world.Particles().Wind().change = glm::vec2(-0.25f, 0.125f);
-    world.Runtime().groundMarks[DurableMarkSlot] = DurableMark;
     world.Runtime().warpCounter = 123;
     world.Runtime().drawingEnabled = true;
 }
@@ -155,7 +154,7 @@ void SeedTheActors(WorldState& world)
         actors[slot].key = slot == OwnActor ? PlayerKey : PlayerKey + 1;
         actors[slot].darkSpirit.emplace();
     }
-    actors[3].darkSpirit.emplace(); // También se suelta el cuervo del que ya estaba muerto.
+    actors[3].darkSpirit.emplace(); // The raven of the one already dead is released too.
     world.Helpers()[0] = {.alive = true, .rider = OwnActor};
     world.Helpers()[1] = {.alive = true, .rider = OtherActor};
     world.Helpers()[2] = {.alive = true, .rider = LastActor};
@@ -163,12 +162,12 @@ void SeedTheActors(WorldState& world)
 
 std::uint32_t CrcOf(std::span<const std::uint8_t> bytes)
 {
-    Client::Core::Crash::Crc32 crc;
+    Client::Diagnostics::Crc32 crc;
     crc.Update(std::as_bytes(bytes));
     return crc.Value();
 }
 
-void ExpectTerrain(const Client::World::WorldTerrain& terrain, const MapSweepWorldCase& expected)
+void ExpectTerrain(const Client::Terrain::WorldTerrain& terrain, const MapSweepWorldCase& expected)
 {
     ASSERT_NE(terrain.mapping, nullptr);
     ASSERT_NE(terrain.attributes, nullptr);
@@ -176,42 +175,42 @@ void ExpectTerrain(const Client::World::WorldTerrain& terrain, const MapSweepWor
     ASSERT_NE(terrain.lighting, nullptr);
     EXPECT_EQ(CrcOf(terrain.mapping->layer1), expected.layer1Crc);
     EXPECT_EQ(CrcOf(terrain.mapping->layer2), expected.layer2Crc);
-    // La altura ocupa byte*1,5; World56 usa byte*3. Ambas sumas son exactas en double.
+    // The height is byte*1.5; World56 uses byte*3. Both sums are exact in double.
     const double scale = expected.folder == 56 ? 3.0 : 1.5;
     EXPECT_EQ(std::accumulate(terrain.heights->cells.begin(), terrain.heights->cells.end(), 0.0),
               static_cast<double>(expected.heightByteSum) * scale);
 }
 
-void ExpectPublishedFiles(const Client::Scenes::WorldMap& loaded, const MapSweepCase& probe,
-                          const MapSweepWorldCase& expected)
+void ExpectPublishedFiles(const Client::Kernel::WorldMap& loaded, const Client::Terrain::WorldTerrain& terrain,
+                          const MapSweepCase& probe, const MapSweepWorldCase& expected)
 {
     if (probe.cut == MapSweepCut::MissingHeight)
     {
-        // 61a650..61a7e9 publica MAP/ATT y OBJ antes de cargar las alturas (Q-C180).
-        ASSERT_NE(loaded.terrain.mapping, nullptr);
-        ASSERT_NE(loaded.terrain.attributes, nullptr);
-        EXPECT_EQ(CrcOf(loaded.terrain.mapping->layer1), expected.layer1Crc);
-        EXPECT_EQ(CrcOf(loaded.terrain.mapping->layer2), expected.layer2Crc);
-        EXPECT_EQ(loaded.terrain.heights, nullptr);
-        EXPECT_EQ(loaded.terrain.lighting, nullptr);
+        // 61a650..61a7e9 publishes MAP/ATT and OBJ before loading the heights (Q-C180).
+        ASSERT_NE(terrain.mapping, nullptr);
+        ASSERT_NE(terrain.attributes, nullptr);
+        EXPECT_EQ(CrcOf(terrain.mapping->layer1), expected.layer1Crc);
+        EXPECT_EQ(CrcOf(terrain.mapping->layer2), expected.layer2Crc);
+        EXPECT_EQ(terrain.heights, nullptr);
+        EXPECT_EQ(terrain.lighting, nullptr);
         EXPECT_EQ(loaded.objectRecords.size(), expected.records);
         return;
     }
     if (!PublishesTerrain(probe.cut))
     {
-        EXPECT_EQ(loaded.terrain.mapping, nullptr);
-        EXPECT_EQ(loaded.terrain.attributes, nullptr);
-        EXPECT_EQ(loaded.terrain.heights, nullptr);
-        EXPECT_EQ(loaded.terrain.lighting, nullptr);
+        EXPECT_EQ(terrain.mapping, nullptr);
+        EXPECT_EQ(terrain.attributes, nullptr);
+        EXPECT_EQ(terrain.heights, nullptr);
+        EXPECT_EQ(terrain.lighting, nullptr);
         EXPECT_TRUE(loaded.objectRecords.empty());
         return;
     }
-    ExpectTerrain(loaded.terrain, expected);
+    ExpectTerrain(terrain, expected);
     ASSERT_EQ(loaded.objectRecords.size(), expected.records);
     ASSERT_FALSE(loaded.objectRecords.empty());
     EXPECT_EQ(loaded.objectRecords.front().type, expected.firstType);
     EXPECT_EQ(loaded.objectRecords.back().type, expected.lastType);
-    // Los especiales preceden al archivo: dos en Devias, la torre de Noria y los cinco lanceros 0x19f del 30
+    // The specials come before the file: two in Devias, the Noria tower and the five 0x19f lancers of map 30
     // (0x42a760).
     const std::size_t specialCount = probe.nominal == 2 ? 2 : (probe.nominal == 3 ? 1 : (probe.nominal == 30 ? 5 : 0));
     ASSERT_EQ(loaded.objects.size(), specialCount + loaded.objectRecords.size());
@@ -221,7 +220,7 @@ void ExpectPublishedFiles(const Client::Scenes::WorldMap& loaded, const MapSweep
     }
 }
 
-void ExpectObjectIdentities(const Client::Scenes::WorldMap& loaded, const MapSweepCase& probe)
+void ExpectObjectIdentities(const Client::Kernel::WorldMap& loaded, const MapSweepCase& probe)
 {
     ASSERT_EQ(loaded.objects.size(), probe.created);
     EXPECT_EQ(loaded.registrations.nextIdentity, FirstIdentity + probe.created);
@@ -247,7 +246,7 @@ void ExpectObjectIdentities(const Client::Scenes::WorldMap& loaded, const MapSwe
     }
 }
 
-void ExpectGrassAndRandom(const Client::Scenes::WorldMap& loaded, const MapSweepCase& probe,
+void ExpectGrassAndRandom(const Client::Kernel::WorldMap& loaded, const MapSweepCase& probe,
                           const Client::Crt::CrtRandom& random)
 {
     EXPECT_EQ(random.State(), probe.randomState);
@@ -264,8 +263,8 @@ void ExpectGrassAndRandom(const Client::Scenes::WorldMap& loaded, const MapSweep
         ASSERT_TRUE(offset == 0.0f || offset == 0.25f || offset == 0.5f || offset == 0.75f);
         quarters.push_back(static_cast<std::uint8_t>(offset * 4.0f));
     }
-    // CRC de la secuencia literal de la CRT, calculada fuera de MuRet desde seed=5eed.
-    // Noria antepone12 sorteos de sus cuatro efectos322/323; CRC calculado con la LCG literal.
+    // CRC of the literal CRT sequence, computed outside MuRet from seed=5eed. Noria first draws 12 for its four 322/323
+    // effects; CRC computed with the literal LCG.
     EXPECT_EQ(CrcOf(quarters), probe.nominal == 3 ? 0x7c9c1daau : 0xc78fa93bu);
 }
 
@@ -276,7 +275,7 @@ void ExpectEffectCleanup(const WorldState& world, const MapSweepCase& probe)
     for (std::size_t slot = 0; slot < effects.size(); ++slot)
     {
         const auto& effect = effects[slot];
-        ASSERT_TRUE(effect.seen); // El creador retiene seen incluso al reutilizar estos primeros slots.
+        ASSERT_TRUE(effect.seen); // The creator keeps seen even when reusing these first slots.
         if (probe.nominal == 3 && slot < NoriaEffects.size())
         {
             ASSERT_TRUE(effect.alive);
@@ -285,7 +284,7 @@ void ExpectEffectCleanup(const WorldState& world, const MapSweepCase& probe)
         }
         else if (probe.nominal == 30 && slot == 0)
         {
-            // El único 79 de World31 pide el plano 0x135 con vida 100 (0x42c6b0 → 0x51d73b).
+            // World31's only 79 asks for the 0x135 plane with life 100 (0x42c6b0 → 0x51d73b).
             ASSERT_TRUE(effect.alive);
             ASSERT_EQ(effect.type, 0x135);
             ASSERT_EQ(effect.life, 100);
@@ -296,14 +295,13 @@ void ExpectEffectCleanup(const WorldState& world, const MapSweepCase& probe)
             ASSERT_EQ(effect.life, EffectLife);
         }
     }
-    for (const Client::World::Particle& particle : world.Particles().All())
+    for (const Client::Particles::Particle& particle : world.Particles().All())
     {
         ASSERT_FALSE(particle.alive);
         ASSERT_EQ(particle.life, ParticleLife);
     }
     EXPECT_EQ(world.Particles().Wind().wind, glm::vec2(1.0f, -0.5f));
     EXPECT_EQ(world.Particles().Wind().change, glm::vec2(-0.25f, 0.125f));
-    EXPECT_EQ(world.Runtime().groundMarks[DurableMarkSlot], DurableMark);
     EXPECT_EQ(world.Runtime().warpCounter, 123);
     EXPECT_TRUE(world.Runtime().drawingEnabled);
 }
@@ -327,7 +325,7 @@ void ExpectActorCleanup(const WorldState& world, SceneId scene)
 void ExpectArchiveObjects(const std::filesystem::path& dataRoot, const MapSweepCase& probe,
                           const MapSweepWorldCase& expected)
 {
-    const auto records = Client::World::LoadWorldObjects(dataRoot, probe.nominal);
+    const auto records = Client::Terrain::LoadWorldObjects(dataRoot, probe.nominal);
     if (probe.folder == 36)
     {
         ASSERT_FALSE(records.HasValue());
@@ -346,7 +344,7 @@ void ExpectArchiveObjects(const std::filesystem::path& dataRoot, const MapSweepC
 void ExpectArchiveTerrain(const std::filesystem::path& dataRoot, const MapSweepCase& probe,
                           const MapSweepWorldCase& expected)
 {
-    const auto terrain = Client::World::LoadWorldTerrain(dataRoot, probe.nominal);
+    const auto terrain = Client::Terrain::LoadWorldTerrain(dataRoot, probe.nominal);
     if (probe.cut == MapSweepCut::MissingHeight || probe.cut == MapSweepCut::MissingWorld)
     {
         ASSERT_FALSE(terrain.HasValue());
@@ -361,19 +359,19 @@ void ExpectGateInventory(const std::filesystem::path& path, const MapSweepCase& 
 {
     const auto bytes = Client::Tests::ReadFileBytes(path);
     ASSERT_TRUE(bytes.has_value());
-    const auto gates = Client::Data::Tables::LoadGateTable(std::as_bytes(std::span(*bytes)));
+    const auto gates = Client::Tables::LoadGateTable(std::as_bytes(std::span(*bytes)));
     ASSERT_TRUE(gates.HasValue());
     std::array<std::size_t, 3> counts{};
     std::size_t populated = 0;
-    for (std::size_t index = 0; index < Client::Data::Tables::GateCount; ++index)
+    for (std::size_t index = 0; index < Client::Tables::GateCount; ++index)
     {
-        const auto record = Client::Data::Tables::ReadGateRecord(gates.Value(), index);
+        const auto record = Client::Tables::ReadGateRecord(gates.Value(), index);
         ASSERT_TRUE(record.has_value());
-        if (*record == Client::Data::Tables::GateRecord{})
+        if (*record == Client::Tables::GateRecord{})
             continue;
         ++populated;
         ASSERT_LT(record->flag, counts.size()) << index;
-        ASSERT_NE(std::ranges::find(Client::Data::OriginalMaps, record->map), Client::Data::OriginalMaps.end())
+        ASSERT_NE(std::ranges::find(Client::Maps::OriginalMaps, record->map), Client::Maps::OriginalMaps.end())
             << index;
         if (record->map == probe.nominal)
             ++counts[record->flag];
@@ -385,12 +383,12 @@ void ExpectGateInventory(const std::filesystem::path& path, const MapSweepCase& 
 TEST(MapSweepInventoryTest, IncludesAllThirtyNineNominalMapsAndAllGateSources)
 {
     ASSERT_EQ(MapSweepCases.size(), 39u);
-    ASSERT_EQ(MapSweepCases.size(), Client::Data::OriginalMaps.size());
+    ASSERT_EQ(MapSweepCases.size(), Client::Maps::OriginalMaps.size());
     std::array<std::size_t, 3> gates{};
     for (std::size_t index = 0; index < MapSweepCases.size(); ++index)
     {
         const MapSweepCase& probe = MapSweepCases[index];
-        EXPECT_EQ(probe.nominal, Client::Data::OriginalMaps[index]);
+        EXPECT_EQ(probe.nominal, Client::Maps::OriginalMaps[index]);
         EXPECT_NE(WorldCase(probe.folder), nullptr);
         for (std::size_t flag = 0; flag < gates.size(); ++flag)
             gates[flag] += probe.gates[flag];
@@ -403,6 +401,7 @@ class MapSweep : public Client::Tests::GoldenDataTest, public ::testing::WithPar
 {
 protected:
     WorldState m_world;
+    Client::Terrain::TerrainState m_terrain;
     Client::Crt::CrtRandom m_random{Client::Tests::MapSweepSeed};
 };
 
@@ -411,15 +410,18 @@ TEST_P(MapSweep, LoadsTheNominalIdentityOrStopsAtTheDeclaredBoundary)
     const MapSweepCase& probe = GetParam();
     const MapSweepWorldCase* expected = WorldCase(probe.folder);
     ASSERT_NE(expected, nullptr);
-    SeedThePreviousMap(m_world);
+    SeedThePreviousMap(m_world, m_terrain.current);
     SeedTheEffectPools(m_world);
     SeedTheActors(m_world);
     m_world.Runtime().map = probe.nominal;
     const SceneId scene = SceneOf(probe.nominal);
 
-    const auto loaded = Client::Scenes::LoadMap(
-        probe.nominal,
-        {.dataRoot = m_dataRoot, .world = m_world, .scene = scene, .playerKey = PlayerKey, .random = m_random});
+    const auto loaded = Client::Scenes::LoadMap(probe.nominal, {.dataRoot = m_dataRoot,
+                                                                .world = m_world,
+                                                                .terrain = m_terrain,
+                                                                .scene = scene,
+                                                                .playerKey = PlayerKey,
+                                                                .random = m_random});
 
     EXPECT_EQ(loaded.HasValue(), probe.cut == MapSweepCut::None);
     if (!loaded.HasValue())
@@ -433,7 +435,7 @@ TEST_P(MapSweep, LoadsTheNominalIdentityOrStopsAtTheDeclaredBoundary)
     {
         EXPECT_EQ(m_world.Map().kalima->Map(), loaded.HasValue() ? probe.effective : 24);
     }
-    ExpectPublishedFiles(m_world.Map(), probe, *expected);
+    ExpectPublishedFiles(m_world.Map(), m_terrain.current, probe, *expected);
     ExpectObjectIdentities(m_world.Map(), probe);
     ExpectGrassAndRandom(m_world.Map(), probe, m_random);
     ExpectEffectCleanup(m_world, probe);
@@ -445,15 +447,15 @@ TEST_P(MapSweep, LoadsTheNominalIdentityOrStopsAtTheDeclaredBoundary)
     }
 }
 
-// Los lectores aislados también cubren las carpetas que LoadMap todavía no alcanza: World4,
-// World31/35 y World56. No afirman que estén implementados sus hooks, variantes de .att ni escenas.
+// The isolated readers also cover the folders LoadMap does not reach yet: World4, World31/35 and World56. They do not
+// claim their hooks, .att variants or scenes are implemented.
 TEST_P(MapSweep, MatchesTheIndependentArchivedWorldAndGateInventory)
 {
     const MapSweepCase& probe = GetParam();
     const MapSweepWorldCase* expected = WorldCase(probe.folder);
     ASSERT_NE(expected, nullptr);
-    EXPECT_EQ(Client::Data::WorldFolderNumber(probe.nominal), probe.folder);
-    EXPECT_EQ(Client::Data::WorldFolder(probe.nominal), "World" + std::to_string(probe.folder));
+    EXPECT_EQ(Client::Maps::WorldFolderNumber(probe.nominal), probe.folder);
+    EXPECT_EQ(Client::Maps::WorldFolder(probe.nominal), "World" + std::to_string(probe.folder));
     ExpectArchiveObjects(m_dataRoot, probe, *expected);
     ExpectArchiveTerrain(m_dataRoot, probe, *expected);
     const auto gates = DataFile("Gate.bmd");

@@ -1,21 +1,23 @@
-#include "Scenes/NpcChatter.h"
+#include "Monsters/NpcChatter.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
-#include "Data/Models/PlayerModels.h"
+#include "Tables/PlayerModels.h"
 #include "Tables/TextTable.h"
 #include "Models/Skeleton.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/CharacterStep.h"
-#include "Scenes/ChatBubbles.h"
-#include "Scenes/SceneId.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
+#include "Kernel/ActorState.h"
+#include "Actors/CharacterStep.h"
+#include "Chat/ChatBubbles.h"
+#include "Kernel/SceneId.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Monsters/MonstersState.h"
 
 #include "support/PlayerActors.h"
 #include "support/SceneDataFiles.h"
+#include "Chat/ChatRuntime.h"
 
 #include <glm/ext/vector_float3.hpp>
 #include <gtest/gtest.h>
@@ -29,21 +31,21 @@
 #include <string>
 #include <string_view>
 
-// Lo que dicen los NPC (CL9 hito 2): el giro de 0x4fcd0c, 0x4fc790, el mensaje del nombre (0x4fcd65..0x4fce15) y
-// 0x4fc8c0. Los textos son inventados; los índices y las ramas salen del ASM.
+// What the NPCs say: the 0x4fcd0c turn, 0x4fc790, the name message (0x4fcd65..0x4fce15) and 0x4fc8c0. The texts are
+// made up; the indices and branches come from the ASM.
 namespace
 {
+using Client::Actors::CharacterStepContext;
+using Client::Chat::ChatBubble;
 using Client::Crt::CrtRandom;
-using Client::Scenes::ActorState;
-using Client::Scenes::CharacterStepContext;
-using Client::Scenes::ChatBubble;
-using Client::Scenes::WorldState;
+using Client::Kernel::ActorState;
+using Client::Kernel::WorldState;
 
 constexpr std::size_t NpcSlot = 9;
 constexpr std::int32_t Lorencia = 0;
 constexpr std::int32_t Devias = 2;
 constexpr std::int32_t CastleSiege = 30;
-// 0x6c88b0, el nombre del tipo 236.
+// 0x6c88b0, the name of type 236.
 constexpr std::array<std::uint8_t, 11> MessageName{0xc8, 0xb2, 0xb1, 0xdd, 0xc0, 0xc7, 0x20, 0xb1, 0xc3, 0xbc, 0xf6};
 
 class LetterMeasure final : public Client::Render::Text::ITextMeasure
@@ -56,7 +58,6 @@ public:
     }
 };
 
-// La primera semilla desde 1 cuyos rand() cumplen `wanted`.
 std::uint32_t SeedWhere(const std::function<bool(CrtRandom&)>& wanted)
 {
     for (std::uint32_t seed = 1;; ++seed)
@@ -115,7 +116,7 @@ protected:
     {
         return CharacterStepContext{.world = *m_world,
                                     .random = m_random,
-                                    .scene = Client::Scenes::SceneId::Game,
+                                    .scene = Client::Kernel::SceneId::Game,
                                     .playerSkeleton = &m_skeleton,
                                     .texts = m_withTexts ? &m_texts : nullptr,
                                     .textMeasure = m_withMeasure ? &m_letters : nullptr,
@@ -128,7 +129,7 @@ protected:
                                                               : std::function<std::uint32_t()>()};
     }
 
-    // Lo que dice el NPC, el renglón de abajo de su globo; vacío si no tiene.
+    // The bottom line of the NPC's bubble; empty if it has none.
     [[nodiscard]] std::optional<std::string> Said() const
     {
         for (const ChatBubble& bubble : m_world->Runtime().chat.bubbles)
@@ -145,16 +146,17 @@ protected:
     }
 
     std::unique_ptr<WorldState> m_world = std::make_unique<WorldState>();
+    Client::Monsters::MonstersState m_monsters;
     CrtRandom m_random{1};
-    Client::Render::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
-    Client::Data::Text::TextTable m_texts = Client::Tests::MakeTextTable({{1974, "pociones"},
-                                                                          {1975, "alas"},
-                                                                          {1976, "gremio"},
-                                                                          {1827, "fuerza"},
-                                                                          {904, "flechas"},
-                                                                          {905, "arco"},
-                                                                          {1167, "evento uno"},
-                                                                          {1168, "evento dos"}});
+    Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
+    Client::Tables::TextTable m_texts = Client::Tests::MakeTextTable({{1974, "pociones"},
+                                                                      {1975, "alas"},
+                                                                      {1976, "gremio"},
+                                                                      {1827, "fuerza"},
+                                                                      {904, "flechas"},
+                                                                      {905, "arco"},
+                                                                      {1167, "evento uno"},
+                                                                      {1168, "evento dos"}});
     LetterMeasure m_letters;
     bool m_withTexts = true;
     bool m_withMeasure = true;
@@ -163,13 +165,13 @@ protected:
     int m_clockReads = 0;
 };
 
-// 0x4fcd0c..0x4fcd55: con +0x88 en 4, en Lorencia y Devias, el 0x20a de subtipo 0xd1 a 0xd3 mira a 90 o a 0.
+// 0x4fcd0c..0x4fcd55: with +0x88 at 4, in Lorencia and Devias, the 0x20a of subtype 0xd1 to 0xd3 faces 90 or 0.
 TEST_F(NpcChatterTest, TheArcherTurnsInLorenciaAndDevias)
 {
     Npc().angles = {10.0f, 20.0f, 30.0f};
-    EXPECT_TRUE(Client::Scenes::TurnTheNpc(Npc(), Lorencia));
+    EXPECT_TRUE(Client::Monsters::TurnTheNpc(Npc(), Lorencia));
     EXPECT_EQ(Npc().angles, glm::vec3(0.0f, 0.0f, 90.0f));
-    EXPECT_TRUE(Client::Scenes::TurnTheNpc(Npc(), Devias));
+    EXPECT_TRUE(Client::Monsters::TurnTheNpc(Npc(), Devias));
     EXPECT_EQ(Npc().angles, glm::vec3(0.0f));
 
     struct Case
@@ -191,12 +193,12 @@ TEST_F(NpcChatterTest, TheArcherTurnsInLorenciaAndDevias)
         ActorState npc = Npc();
         probe.prepare(npc);
         npc.angles = {10.0f, 20.0f, 30.0f};
-        EXPECT_FALSE(Client::Scenes::TurnTheNpc(npc, probe.map));
+        EXPECT_FALSE(Client::Monsters::TurnTheNpc(npc, probe.map));
         EXPECT_EQ(npc.angles, glm::vec3(10.0f, 20.0f, 30.0f));
     }
 }
 
-// 0x4fc790: con +0x88 en 4, un rand() par y el tipo, su mensaje con el globo del chat (0x557170 con 0 y −1).
+// 0x4fc790: with +0x88 at 4, an even rand() and the type, its message in the chat bubble (0x557170 with 0 and −1).
 TEST_F(NpcChatterTest, AnEvenRandomSaysTheLineOfTheType)
 {
     struct Case
@@ -209,8 +211,8 @@ TEST_F(NpcChatterTest, AnEvenRandomSaysTheLineOfTheType)
         Case{0x1cd, 0, "pociones"},
         Case{0x1d3, 0, "alas"},
         Case{0x1d5, 0, "gremio"},
-        Case{Client::Data::Models::PlayerSkeletonModel, 0x101, "fuerza"},
-        Case{Client::Data::Models::PlayerSkeletonModel, 0x100, std::nullopt},
+        Case{Client::Tables::PlayerSkeletonModel, 0x101, "fuerza"},
+        Case{Client::Tables::PlayerSkeletonModel, 0x100, std::nullopt},
         Case{0x1d4, 0, std::nullopt},
         Case{0x1cc, 0, std::nullopt},
     };
@@ -223,7 +225,7 @@ TEST_F(NpcChatterTest, AnEvenRandomSaysTheLineOfTheType)
         Npc().type = probe.type;
         Npc().word376 = probe.npcClass;
 
-        const auto said = Client::Scenes::SayTheNpcLine(Npc(), NpcSlot, Context());
+        const auto said = Client::Monsters::SayTheNpcLine(Npc(), NpcSlot, Context());
 
         ASSERT_TRUE(said.HasValue()) << said.Error();
         EXPECT_EQ(Said(), probe.said);
@@ -231,19 +233,19 @@ TEST_F(NpcChatterTest, AnEvenRandomSaysTheLineOfTheType)
     }
 }
 
-// Un rand() impar no dice nada; sin +0x88 en 4 ni lo saca; el 0x1cd calla en el mapa 30.
+// An odd rand() says nothing; without +0x88 at 4 it is not even drawn; 0x1cd is silent on map 30.
 TEST_F(NpcChatterTest, AnOddRandomOrAnotherKindSaysNothing)
 {
     Npc().type = 0x1d3;
     const std::uint32_t odd = SeedWhere([](CrtRandom& random) { return random.Next() % 2 != 0; });
     UseTheSeed(odd);
-    ASSERT_TRUE(Client::Scenes::SayTheNpcLine(Npc(), NpcSlot, Context()).HasValue());
+    ASSERT_TRUE(Client::Monsters::SayTheNpcLine(Npc(), NpcSlot, Context()).HasValue());
     EXPECT_EQ(Said(), std::nullopt);
     EXPECT_EQ(m_random.State(), AfterDraws(odd, 1).State());
 
     Npc().byte88 = 2;
     UseTheSeed(odd);
-    ASSERT_TRUE(Client::Scenes::SayTheNpcLine(Npc(), NpcSlot, Context()).HasValue());
+    ASSERT_TRUE(Client::Monsters::SayTheNpcLine(Npc(), NpcSlot, Context()).HasValue());
     EXPECT_EQ(m_random.State(), AfterDraws(odd, 0).State());
 
     Npc().byte88 = 4;
@@ -251,112 +253,122 @@ TEST_F(NpcChatterTest, AnOddRandomOrAnotherKindSaysNothing)
     m_world->Runtime().map = CastleSiege;
     const std::uint32_t even = SeedWhere([](CrtRandom& random) { return random.Next() % 2 == 0; });
     UseTheSeed(even);
-    ASSERT_TRUE(Client::Scenes::SayTheNpcLine(Npc(), NpcSlot, Context()).HasValue());
+    ASSERT_TRUE(Client::Monsters::SayTheNpcLine(Npc(), NpcSlot, Context()).HasValue());
     EXPECT_EQ(Said(), std::nullopt);
     EXPECT_EQ(m_random.State(), AfterDraws(even, 1).State());
 }
 
-// Sin Text.bmd o sin el medidor, el que tiene que hablar corta con la dirección de su 0x557170.
+// Without Text.bmd or the measure, the speaker cuts with the address of its 0x557170.
 TEST_F(NpcChatterTest, WithoutTheTextOrTheMeasureTheSpeakerStops)
 {
     Npc().type = 0x1d5;
     const std::uint32_t even = SeedWhere([](CrtRandom& random) { return random.Next() % 2 == 0; });
     m_withTexts = false;
     UseTheSeed(even);
-    const auto withoutTexts = Client::Scenes::SayTheNpcLine(Npc(), NpcSlot, Context());
+    const auto withoutTexts = Client::Monsters::SayTheNpcLine(Npc(), NpcSlot, Context());
     ASSERT_FALSE(withoutTexts.HasValue());
     EXPECT_NE(withoutTexts.Error().find("0x4fc838"), std::string::npos) << withoutTexts.Error();
 
     m_withTexts = true;
     m_withMeasure = false;
     UseTheSeed(even);
-    const auto withoutMeasure = Client::Scenes::SayTheNpcLine(Npc(), NpcSlot, Context());
+    const auto withoutMeasure = Client::Monsters::SayTheNpcLine(Npc(), NpcSlot, Context());
     ASSERT_FALSE(withoutMeasure.HasValue());
     EXPECT_NE(withoutMeasure.Error().find("0x4fc838"), std::string::npos) << withoutMeasure.Error();
     EXPECT_EQ(Said(), std::nullopt);
 }
 
-// 0x4fcd65..0x4fce15: la primera vez el reloj arranca 5.000 ms atrás, así que el primero habla enseguida, con el 1168
-// (0x743a190 en 0). Después, más de 4.000 ms sin signo, y los mensajes se turnan.
+// 0x4fcd65..0x4fce15: the first time the clock starts 5000 ms back, so the first one speaks at once, with 1168
+// (0x743a190 at 0). Then, more than 4000 ms unsigned, and the messages take turns.
 TEST_F(NpcChatterTest, TheNamedLineTakesTurnsEveryFourSeconds)
 {
     TheMessageName();
     m_now = 1000;
-    ASSERT_TRUE(Client::Scenes::SayTheNamedLine(Npc(), NpcSlot, Context()).HasValue());
+    ASSERT_TRUE(Client::Monsters::SayTheNamedLine(Npc(), NpcSlot, Context(), &m_monsters).HasValue());
     EXPECT_EQ(m_clockReads, 2);
     EXPECT_EQ(Said(), "evento dos");
-    EXPECT_EQ(m_world->Runtime().namedLineTime, 1000u);
-    EXPECT_TRUE(m_world->Runtime().namedLineFirst);
+    EXPECT_EQ(m_monsters.namedLineTime, 1000u);
+    EXPECT_TRUE(m_monsters.namedLineFirst);
 
     m_world->Runtime().chat.bubbles = {};
     m_now = 5000;
-    ASSERT_TRUE(Client::Scenes::SayTheNamedLine(Npc(), NpcSlot, Context()).HasValue());
+    ASSERT_TRUE(Client::Monsters::SayTheNamedLine(Npc(), NpcSlot, Context(), &m_monsters).HasValue());
     EXPECT_EQ(m_clockReads, 3);
     EXPECT_EQ(Said(), std::nullopt);
-    EXPECT_EQ(m_world->Runtime().namedLineTime, 1000u);
+    EXPECT_EQ(m_monsters.namedLineTime, 1000u);
 
     m_now = 5001;
-    ASSERT_TRUE(Client::Scenes::SayTheNamedLine(Npc(), NpcSlot, Context()).HasValue());
+    ASSERT_TRUE(Client::Monsters::SayTheNamedLine(Npc(), NpcSlot, Context(), &m_monsters).HasValue());
     EXPECT_EQ(Said(), "evento uno");
-    EXPECT_EQ(m_world->Runtime().namedLineTime, 5001u);
-    EXPECT_FALSE(m_world->Runtime().namedLineFirst);
+    EXPECT_EQ(m_monsters.namedLineTime, 5001u);
+    EXPECT_FALSE(m_monsters.namedLineFirst);
 }
 
-// 0x4fcda2: el strcmp sigue después de los once bytes iguales y compara +0x1e4 con el 0 de 0x6c88b0. Con algo ahí (lo
-// que deja un nombre largo, Q-C847), el nombre no es el del mensaje; un byte de menos tampoco lo es.
+// 0x4fcda2: the strcmp goes on after the eleven equal bytes and compares +0x1e4 with the 0 of 0x6c88b0. With something
+// there (what a long name leaves, Q-C847), the name is not the message's; one byte short is not either.
 TEST_F(NpcChatterTest, TheMessageNameNeedsTheZeroAfterItsElevenBytes)
 {
     TheMessageName();
     Npc().nameSpill[0] = std::byte{0};
-    EXPECT_TRUE(Client::Scenes::HasTheMessageName(Npc()));
+    EXPECT_TRUE(Client::Monsters::HasTheMessageName(Npc()));
     Npc().nameSpill[0] = std::byte{'s'};
-    EXPECT_FALSE(Client::Scenes::HasTheMessageName(Npc()));
+    EXPECT_FALSE(Client::Monsters::HasTheMessageName(Npc()));
     Npc().nameSpill[0] = std::byte{0};
     Npc().byte1e3 = 0;
-    EXPECT_FALSE(Client::Scenes::HasTheMessageName(Npc()));
+    EXPECT_FALSE(Client::Monsters::HasTheMessageName(Npc()));
 
-    // Con +0x1e4 en algo, SayTheNamedLine no habla aunque pasen los 4.000 ms.
     TheMessageName();
     Npc().nameSpill[0] = std::byte{'s'};
     m_now = 1000;
-    ASSERT_TRUE(Client::Scenes::SayTheNamedLine(Npc(), NpcSlot, Context()).HasValue());
+    ASSERT_TRUE(Client::Monsters::SayTheNamedLine(Npc(), NpcSlot, Context(), &m_monsters).HasValue());
     EXPECT_EQ(Said(), std::nullopt);
 }
 
-// El reloj arranca con cualquier personaje, aunque no tenga el nombre; antes de las 5.000 ms del arranque la resta da
-// la vuelta sin signo. Sin timeGetTime() no se toca y solo el del nombre corta.
+// The clock starts with any character, even without the name; before the start's 5000 ms the unsigned subtraction
+// wraps. Without timeGetTime() it is not touched and only the named one cuts.
 TEST_F(NpcChatterTest, TheClockStartsWithAnyoneAndWithoutItOnlyTheNameStops)
 {
     m_now = 300;
-    ASSERT_TRUE(Client::Scenes::SayTheNamedLine(Npc(), NpcSlot, Context()).HasValue());
-    EXPECT_EQ(m_world->Runtime().namedLineTime, 300u - 5000u);
+    ASSERT_TRUE(Client::Monsters::SayTheNamedLine(Npc(), NpcSlot, Context(), &m_monsters).HasValue());
+    EXPECT_EQ(m_monsters.namedLineTime, 300u - 5000u);
     EXPECT_EQ(Said(), std::nullopt);
-    EXPECT_FALSE(m_world->Runtime().namedLineFirst);
+    EXPECT_FALSE(m_monsters.namedLineFirst);
 
     m_withClock = false;
-    m_world->Runtime().namedLineTime.reset();
-    ASSERT_TRUE(Client::Scenes::SayTheNamedLine(Npc(), NpcSlot, Context()).HasValue());
-    EXPECT_FALSE(m_world->Runtime().namedLineTime.has_value());
+    m_monsters.namedLineTime.reset();
+    ASSERT_TRUE(Client::Monsters::SayTheNamedLine(Npc(), NpcSlot, Context(), &m_monsters).HasValue());
+    EXPECT_FALSE(m_monsters.namedLineTime.has_value());
     TheMessageName();
-    const auto named = Client::Scenes::SayTheNamedLine(Npc(), NpcSlot, Context());
+    const auto named = Client::Monsters::SayTheNamedLine(Npc(), NpcSlot, Context(), &m_monsters);
     ASSERT_FALSE(named.HasValue());
     EXPECT_NE(named.Error().find("0x4fcd82"), std::string::npos) << named.Error();
     EXPECT_EQ(Said(), std::nullopt);
 }
 
-// 0x4fc8c0 fuera de la acción 1: el rand() % 100 sale igual y vuelve a la 1.
+// Without the monsters' state the clock of 0x7437488 has no home: the step stops and nothing is said.
+TEST_F(NpcChatterTest, TheNamedLineStopsWithoutTheMonstersState)
+{
+    TheMessageName();
+    m_now = 1000;
+    const auto named = Client::Monsters::SayTheNamedLine(Npc(), NpcSlot, Context(), nullptr);
+    ASSERT_FALSE(named.HasValue());
+    EXPECT_NE(named.Error().find("0x4fcd65"), std::string::npos) << named.Error();
+    EXPECT_EQ(Said(), std::nullopt);
+}
+
+// 0x4fc8c0 outside action 1: the rand() % 100 is drawn anyway and it goes back to action 1.
 TEST_F(NpcChatterTest, TheTurnedArcherGoesBackToRest)
 {
     Npc().animation.action = 0x9d;
     UseTheSeed(7);
-    ASSERT_TRUE(Client::Scenes::FinishTheTurnedNpc(Npc(), NpcSlot, Context()).HasValue());
+    ASSERT_TRUE(Client::Monsters::FinishTheTurnedNpc(Npc(), NpcSlot, Context()).HasValue());
     EXPECT_EQ(Npc().animation.action, 1);
     EXPECT_EQ(Said(), std::nullopt);
     EXPECT_EQ(m_random.State(), AfterDraws(7, 1).State());
 }
 
-// 0x4fc8c0 en la acción 1: el tramo del rand() % 100 da la acción y, en Devias, con el segundo rand() par (o múltiplo
-// de 3 desde 90), el 904 o el 905. El segundo rand() sale también en Lorencia, que no habla.
+// 0x4fc8c0 in action 1: the rand() % 100 range gives the action and, in Devias, with the second rand() even (or a
+// multiple of 3 from 90), 904 or 905. The second rand() is drawn in Lorencia too, which does not speak.
 TEST_F(NpcChatterTest, TheRestingArcherDrawsItsNextAction)
 {
     struct Case
@@ -391,7 +403,7 @@ TEST_F(NpcChatterTest, TheRestingArcherDrawsItsNextAction)
                 Npc().animation.action = 1;
                 UseTheSeed(seed);
 
-                ASSERT_TRUE(Client::Scenes::FinishTheTurnedNpc(Npc(), NpcSlot, Context()).HasValue());
+                ASSERT_TRUE(Client::Monsters::FinishTheTurnedNpc(Npc(), NpcSlot, Context()).HasValue());
 
                 EXPECT_EQ(Npc().animation.action, probe.action);
                 EXPECT_EQ(Said(), speaks && map == Devias ? std::optional<std::string>(probe.said) : std::nullopt);

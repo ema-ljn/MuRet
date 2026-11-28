@@ -13,11 +13,11 @@
 #include <utility>
 #include <vector>
 
-namespace Client::Data::Text
+namespace Client::Tables
 {
 namespace
 {
-// 0x46b47b..0x46b4c9: el período y la velocidad, y desde +8 los tramos; en cada uno, el nivel y la cuenta.
+// 0x46b47b..0x46b4c9: the period and the speed, and from +8 the brackets; in each, the level and the count.
 constexpr std::size_t GroupsAt = 8;
 constexpr std::size_t TextsInGroupAt = 8;
 
@@ -30,12 +30,12 @@ std::uint32_t DwordAt(const std::vector<std::byte>& bytes, std::size_t at)
 }
 } // namespace
 
-Core::Expected<SlideTable, DataError> LoadSlideTable(std::span<const std::byte> file)
+Core::Expected<SlideTable, Data::DataError> LoadSlideTable(std::span<const std::byte> file)
 {
     if (file.size() < SlideTableSize)
-        return Core::Unexpected(DataError::FileTooShort);
+        return Core::Unexpected(Data::DataError::FileTooShort);
     std::vector<std::byte> bytes(file.begin(), file.begin() + static_cast<std::ptrdiff_t>(SlideTableSize));
-    Core::Xor3(bytes);
+    Crypto::Xor3(bytes);
     SlideTable table;
     table.periodSeconds = static_cast<std::int32_t>(DwordAt(bytes, 0));
     table.speed = std::bit_cast<float>(DwordAt(bytes, 4));
@@ -49,11 +49,11 @@ Core::Expected<SlideTable, DataError> LoadSlideTable(std::span<const std::byte> 
         {
             const std::size_t at = base + TextsInGroupAt + static_cast<std::size_t>(text) * SlideTextSize;
             if (at >= bytes.size())
-                return Core::Unexpected(DataError::InvalidData);
+                return Core::Unexpected(Data::DataError::InvalidData);
             const auto first = bytes.begin() + static_cast<std::ptrdiff_t>(at);
             const auto end = std::find(first, bytes.end(), std::byte{0});
             if (end == bytes.end())
-                return Core::Unexpected(DataError::InvalidData);
+                return Core::Unexpected(Data::DataError::InvalidData);
             std::string read;
             read.reserve(static_cast<std::size_t>(end - first));
             for (auto byte = first; byte != end; ++byte)
@@ -63,4 +63,4 @@ Core::Expected<SlideTable, DataError> LoadSlideTable(std::span<const std::byte> 
     }
     return table;
 }
-} // namespace Client::Data::Text
+} // namespace Client::Tables

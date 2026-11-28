@@ -1,10 +1,10 @@
 #include "support/CheckedWorldObjectProjection.h"
 
-#include "World/WorldObjects.h"
+#include "WorldObjects/WorldObjects.h"
 
 #include "Data/Terrain/TerrainObjects.h"
-#include "World/WorldObjectRegistrations.h"
-#include "World/WorldTerrain.h"
+#include "Kernel/WorldObject.h"
+#include "Terrain/WorldTerrain.h"
 
 #include "support/GoldenDir.h"
 
@@ -17,16 +17,16 @@
 #include <cstdint>
 #include <map>
 
-// Los 2.870 registros y 109 tipos de Data/world1/EncTerrain1.obj; los expected son la tabla ASM
-// cerrada de 0x606660 (06 § Lo propio de Lorencia), no un fixture producido por el port ni emulación.
+// The 2870 records and 109 types of Data/world1/EncTerrain1.obj; the expected values are 0x606660's closed ASM table
+// (06 § Lo propio de Lorencia), not a fixture produced by the port or by emulation.
 namespace
 {
 class GoldenLorenciaWorldObjects : public Client::Tests::GoldenDataTest
 {
 };
 
-// Oráculos literales para las seis escalas de Tree01/02 de este Data. Contrastados con cociente
-// racional exacto y redondeo al binary32 más cercano, fuera del algoritmo de producción.
+// Literal oracles for the six Tree01/02 scales of this Data. Checked against an exact rational quotient and rounding
+// to the nearest binary32, outside the production algorithm.
 std::uint32_t ExpectedTreeSpeed(float scale)
 {
     const std::map<std::uint32_t, std::uint32_t> speeds{{0x3F2E1480u, 0x3F169692u}, {0x3F333338u, 0x3F124921u},
@@ -39,12 +39,12 @@ std::uint32_t ExpectedTreeSpeed(float scale)
 
 TEST_F(GoldenLorenciaWorldObjects, AllFileRecordsKeepTheirOrderAndReceiveTheClosedConstructorRules)
 {
-    const auto records = Client::World::LoadWorldObjects(m_dataRoot, 0);
+    const auto records = Client::Terrain::LoadWorldObjects(m_dataRoot, 0);
     ASSERT_TRUE(records.HasValue()) << records.Error();
     ASSERT_EQ(records.Value().size(), 2870u);
-    Client::World::WorldObjectRegistrations registry;
-    const auto objects =
-        Client::Tests::CheckedWorldObjectProjection(records.Value(), 0, Client::World::ObjectScene::Other, &registry);
+    Client::Kernel::WorldObjectRegistrations registry;
+    const auto objects = Client::Tests::CheckedWorldObjectProjection(
+        records.Value(), 0, Client::WorldObjects::ObjectScene::Other, &registry);
     ASSERT_EQ(objects.size(), 2870u);
     const std::map<int, int> blendByType{{52, 1},  {90, 1},  {150, 1}, {98, 2}, {119, 2},
                                          {105, 3}, {117, 4}, {122, 4}, {118, 8}};

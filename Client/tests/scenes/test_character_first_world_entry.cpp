@@ -1,33 +1,34 @@
 #include "Scenes/CharacterSelectScene.h"
 
-#include "App/ServerSession.h"
+#include "Session/ServerSession.h"
 #include "Core/Log.h"
 #include "Core/ILogSink.h"
 #include "Input/InputState.h"
 #include "Input/Key.h"
-#include "App/CharacterEvent.h"
-#include "App/SessionState.h"
-#include "App/WorldEvent.h"
+#include "FrontEnd/CharacterEvent.h"
+#include "Session/SessionState.h"
+#include "Session/WorldEvent.h"
 #include "Network/PacketSerials.h"
 #include "Network/LinkState.h"
-#include "Protocol/Character/CharacterList.h"
+#include "Protocol/FrontEnd/CharacterList.h"
 #include "Models/Cloth.h"
 #include "Render/SpriteBatch.h"
 #include "Tables/GameData.h"
-#include "Scenes/GameModels.h"
+#include "Assets/GameModels.h"
 #include "Scenes/GameScene.h"
-#include "Scenes/InventoryMoves.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/OwnInventory.h"
-#include "Scenes/SessionEventApplier.h"
+#include "Items/InventoryMoves.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/OwnInventory.h"
+#include "Session/SessionEventApplier.h"
 #include "Scenes/SceneContext.h"
-#include "Scenes/SceneId.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/WorldEntry.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/GameCamera.h"
-#include "World/ItemState.h"
+#include "Kernel/SceneId.h"
+#include "FrontEnd/SelectionState.h"
+#include "Kernel/WorldEntryResources.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Camera/GameCamera.h"
+#include "Kernel/ItemState.h"
+#include "Session/ModuleStates.h"
 
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
@@ -39,6 +40,7 @@
 #include "support/SessionHarness.h"
 #include "support/TestGameServer.h"
 #include "support/UiInput.h"
+#include "Ui/GameUiState.h"
 
 #include <gtest/gtest.h>
 
@@ -55,9 +57,9 @@
 
 namespace
 {
-bool DrawsPart(const Client::Tests::RecordedFrame& frame, const Client::Scenes::GameModels& models, std::uint16_t part)
+bool DrawsPart(const Client::Tests::RecordedFrame& frame, const Client::Assets::GameModels& models, std::uint16_t part)
 {
-    const auto textures = models.MeshTextures(part);
+    const auto textures = models.MeshTextures(Client::Models::ModelId{part});
     for (const auto& event : frame.events)
         for (const auto& command : event.modelCommands)
             if (command.vertexCount > 0 && std::ranges::find(textures, command.state.texture) != textures.end())
@@ -70,14 +72,14 @@ class CharacterFirstWorldEntryTest : public Client::Tests::GoldenDataTest
 protected:
     void Load()
     {
-        auto loaded = Client::Scenes::LoadGameData(m_dataRoot);
+        auto loaded = Client::Tables::LoadGameData(m_dataRoot);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         m_data = std::move(loaded).Value();
         const auto loadedModels = m_models.Load(m_dataRoot, m_textures, m_log);
         ASSERT_TRUE(loadedModels.HasValue()) << loadedModels.Error();
         m_applier.emplace(Resources());
         m_online.eventSink.onCharacter =
-            [this](const Client::App::CharacterEvent& event, const Client::App::ServerSession& session)
+            [this](const Client::FrontEnd::CharacterEvent& event, const Client::App::ServerSession& session)
         { return m_applier->ApplyCharacter(event, session); };
         m_online.eventSink.onWorld = [this](const Client::App::WorldEvent& event, Client::App::ServerSession& session)
         { return m_applier->ApplyWorld(event, session); };
@@ -96,7 +98,8 @@ protected:
                 .cameraInput = &m_cameraInput,
                 .selection = &m_selection,
                 .world = m_world.get(),
-                .textMeasure = &m_letters};
+                .textMeasure = &m_letters,
+                .states = &m_states};
     }
 
     void CreateAndChoose(std::uint8_t characterClass = 0, std::uint8_t slot = 3, bool firstSelection = true)
@@ -131,7 +134,7 @@ protected:
         m_online.session.ChooseCharacter(slot);
         Client::Tests::TapKey(m_input, Client::Input::Key::Enter);
         choose.Step(m_input);
-        ASSERT_EQ(choose.Next(), Client::Scenes::SceneId::WorldLoading);
+        ASSERT_EQ(choose.Next(), Client::Kernel::SceneId::WorldLoading);
         m_input.ConsumeEdges();
         choose.Leave();
     }
@@ -144,19 +147,19 @@ protected:
         ASSERT_TRUE(m_online.session.Poll().HasValue());
         m_game->Leave();
         m_game.reset();
-        m_scene = Client::Scenes::SceneId::CharacterSelect;
+        m_scene = Client::Kernel::SceneId::CharacterSelect;
         Client::Tests::CharacterEntryFields knight{.slot = 0, .name = "knight", .classByte = 0x10};
-        // Manos, alas y mascota vacías en la fotografía de la lista; no toca el registro propio.
+        // Empty hands, wings and pet in the list's snapshot; it does not touch the own record.
         knight.equipment[0] = 0xff;
         knight.equipment[1] = 0xff;
         knight.equipment[4] = 0x0f;
         knight.equipment[11] = 0xf0;
         knight.equipment[12] = 0xf0;
         m_online.ReceiveTheList({knight});
-        ASSERT_EQ(m_online.session.State(), Client::App::SessionState::ChoosingCharacter);
+        ASSERT_EQ(m_online.session.State(), Client::Session::SessionState::ChoosingCharacter);
     }
 
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = *m_world,
                 .selection = m_selection,
@@ -170,12 +173,13 @@ protected:
                 .log = m_log,
                 .textMeasure = &m_letters,
                 .scene = [this] { return std::optional(m_scene); },
-                .texts = &*m_data.text};
+                .texts = &*m_data.text,
+                .states = &m_states};
     }
 
     void EnterWorld()
     {
-        m_scene = Client::Scenes::SceneId::Game;
+        m_scene = Client::Kernel::SceneId::Game;
         m_game.emplace(Context(), &m_online.session, &m_models, &m_data.items->table, &m_models.TextureSlots(),
                        &*m_data.gates, &*m_data.skills, &*m_data.text);
         ASSERT_TRUE(m_game->Enter().HasValue());
@@ -189,7 +193,7 @@ protected:
         m_online.socket.reads = {Client::Tests::FromTheGameServer(reply, m_serverSends)};
         const auto entered = m_online.session.Poll();
         ASSERT_TRUE(entered.HasValue()) << entered.Error();
-        ASSERT_EQ(m_online.session.State(), Client::App::SessionState::InWorld);
+        ASSERT_EQ(m_online.session.State(), Client::Session::SessionState::InWorld);
     }
 
     void ReceiveInventory(bool withBackpack)
@@ -199,7 +203,7 @@ protected:
             reply = Client::Tests::Bytes({0xc2, 0, 14, 0xf3, 0x10, 1, 12, 0, 0, 1, 0, 0, 0xe0, 0});
         m_online.socket.reads = {Client::Tests::FromTheGameServer(reply, m_serverSends)};
         ASSERT_TRUE(m_online.session.Poll().HasValue());
-        ASSERT_EQ(m_online.session.State(), Client::App::SessionState::InWorld);
+        ASSERT_EQ(m_online.session.State(), Client::Session::SessionState::InWorld);
     }
 
     void DrawFrames()
@@ -216,11 +220,12 @@ protected:
         }
     }
 
-    std::unique_ptr<Client::Scenes::WorldState> m_world = std::make_unique<Client::Scenes::WorldState>();
-    Client::Scenes::SelectionState m_selection{*m_world};
-    Client::Render::Models::ClothWorld m_cloth;
-    Client::World::GameCamera m_camera;
-    Client::World::GameCameraInput m_cameraInput;
+    std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
+    Client::Session::ModuleStates m_states;
+    Client::FrontEnd::SelectionState m_selection{*m_world};
+    Client::Models::ClothWorld m_cloth;
+    Client::Camera::GameCamera m_camera;
+    Client::Camera::GameCameraInput m_cameraInput;
     Client::Input::InputState m_input;
     Client::Tests::FakeTextureStore m_textures;
     Client::Tests::RecordingSink m_sink;
@@ -229,19 +234,19 @@ protected:
     Client::Tests::RecordingFrameTarget m_target;
     Client::Render::SpriteBatch m_textBatch;
     Client::Tests::RecordingTextDrawer m_letters{m_textBatch};
-    Client::Scenes::GameData m_data;
-    Client::Scenes::GameModels m_models;
+    Client::Tables::GameData m_data;
+    Client::Assets::GameModels m_models;
     std::optional<Client::Scenes::SessionEventApplier> m_applier;
     std::optional<Client::Scenes::GameScene> m_game;
     Client::Network::PacketSerials m_serverSends;
-    Client::Scenes::SceneId m_scene = Client::Scenes::SceneId::CharacterSelect;
+    Client::Kernel::SceneId m_scene = Client::Kernel::SceneId::CharacterSelect;
 };
 
 class FirstCreatedWorldEntryTest : public CharacterFirstWorldEntryTest, public ::testing::WithParamInterface<bool>
 {
 };
 
-// 633f91 -> 5bbe10 precede al primer F303. F310 vacío o sólo mochila no vuelve a vestir el cuerpo.
+// 0x633f91 -> 0x5bbe10 precedes the first F303. An empty or backpack-only F310 does not dress the body again.
 TEST_P(FirstCreatedWorldEntryTest, TheFirstCreatedWizardDrawsItsClassBodyWithoutEquippedItems)
 {
     ASSERT_NO_FATAL_FAILURE(Load());
@@ -250,7 +255,7 @@ TEST_P(FirstCreatedWorldEntryTest, TheFirstCreatedWizardDrawsItsClassBodyWithout
     ASSERT_NO_FATAL_FAILURE(ReceiveInventory(GetParam()));
 
     constexpr std::array<std::uint16_t, 5> WizardBody{0x2212, 0x221a, 0x2222, 0x222a, 0x2232};
-    const auto& hero = m_world->Actors()[m_world->Runtime().hero];
+    const auto& hero = m_world->Hero();
     for (std::size_t part = 0; part < WizardBody.size(); ++part)
         EXPECT_EQ(hero.body[part].model, WizardBody[part]);
 
@@ -265,7 +270,7 @@ TEST_P(FirstCreatedWorldEntryTest, TheFirstCreatedWizardDrawsItsClassBodyWithout
 
 INSTANTIATE_TEST_SUITE_P(EmptyOrBackpackOnly, FirstCreatedWorldEntryTest, ::testing::Bool());
 
-// Regresión del reporte: caballero equipado -> selección -> crear mago -> F303 del lugar nuevo.
+// Regression from the report: equipped knight -> selection -> create wizard -> F303 of the new place.
 TEST_F(CharacterFirstWorldEntryTest, ASecondCreatedWizardEntersAfterAnEquippedKnight)
 {
     ASSERT_NO_FATAL_FAILURE(Load());
@@ -274,8 +279,8 @@ TEST_F(CharacterFirstWorldEntryTest, ASecondCreatedWizardEntersAfterAnEquippedKn
     m_online.socket.reads = {Client::Tests::FromTheGameServer(
         Client::Tests::Bytes({0xc2, 0, 14, 0xf3, 0x10, 1, 0, 1, 0, 25, 0, 0, 0, 0}), m_serverSends)};
     ASSERT_TRUE(m_online.session.Poll().HasValue());
-    ASSERT_EQ(m_online.session.State(), Client::App::SessionState::InWorld);
-    const Client::World::ItemState& weapon = m_world->OwnCharacter().equipment[0];
+    ASSERT_EQ(m_online.session.State(), Client::Session::SessionState::InWorld);
+    const Client::Kernel::ItemState& weapon = m_world->OwnCharacter().equipment[0];
     ASSERT_EQ(weapon.id, 1);
     ASSERT_EQ(weapon.durability, 25);
     ASSERT_NO_FATAL_FAILURE(DrawFrames());
@@ -288,7 +293,7 @@ TEST_F(CharacterFirstWorldEntryTest, ASecondCreatedWizardEntersAfterAnEquippedKn
     ASSERT_NO_FATAL_FAILURE(ReceiveInventory(true));
     ASSERT_NO_FATAL_FAILURE(DrawFrames());
 
-    const auto& hero = m_world->Actors()[m_world->Runtime().hero];
+    const auto& hero = m_world->Hero();
     ASSERT_NE(m_online.session.ChosenCharacter(), nullptr);
     EXPECT_EQ(m_online.session.ChosenCharacter()->slot, 1);
     EXPECT_EQ(hero.characterClass, 0);
@@ -309,13 +314,12 @@ TEST_F(CharacterFirstWorldEntryTest, TheServerListResponseReturnsTheHeldItemBefo
     ASSERT_NO_FATAL_FAILURE(ReceiveInventory(true));
     ASSERT_NO_FATAL_FAILURE(DrawFrames());
     const auto resources = Resources();
-    const auto services = Client::Scenes::InventoryServicesOf(resources);
+    const auto services = Client::Items::InventoryServicesOf(resources);
     const auto hero = m_world->Runtime().hero;
     m_world->Runtime().ui.logoutRequested = true;
     m_online.session.RequestLogout(2);
-    ASSERT_TRUE(
-        Client::Scenes::PickUpFromTheGrid({.world = *m_world, .random = m_cloth.random, .services = services}, 0)
-            .HasValue());
+    ASSERT_TRUE(Client::Items::PickUpFromTheGrid({.world = *m_world, .random = m_cloth.random, .services = services}, 0)
+                    .HasValue());
     ASSERT_GT(m_world->Runtime().cursorItemCount, 0);
     m_online.socket.reads = {
         Client::Tests::FromTheGameServer(Client::Tests::Bytes({0xc1, 5, 0xf1, 2, 2}), m_serverSends)};
@@ -323,9 +327,9 @@ TEST_F(CharacterFirstWorldEntryTest, TheServerListResponseReturnsTheHeldItemBefo
     const auto returned = m_online.session.Poll();
 
     ASSERT_TRUE(returned.HasValue()) << returned.Error();
-    EXPECT_EQ(m_online.session.State(), Client::App::SessionState::Idle);
+    EXPECT_EQ(m_online.session.State(), Client::Session::SessionState::Idle);
     EXPECT_EQ(m_online.connection.State(), Client::Network::LinkState::Closed);
-    EXPECT_EQ(m_world->Runtime().orderedScene, Client::Scenes::SceneId::Login);
+    EXPECT_EQ(m_world->Runtime().orderedScene, Client::Kernel::SceneId::Login);
     EXPECT_EQ(m_world->Runtime().cursorItemCount, 0);
     EXPECT_EQ(m_world->Inventory().cells[0].id, 0x1c00u);
     EXPECT_FALSE(m_world->Runtime().ui.logoutRequested);

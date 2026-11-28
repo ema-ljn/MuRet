@@ -1,16 +1,16 @@
-#include "Scenes/SkillHits.h"
+#include "Actors/SkillHits.h"
 #include "Data/Terrain/TerrainAttributes.h"
-#include "World/WorldTerrain.h"
+#include "Terrain/WorldTerrain.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Protocol/Outgoing.h"
-#include "Protocol/Skill.h"
+#include "Protocol/Skills/Skill.h"
 #include "Models/LogicalAccess.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
+#include "Kernel/ActorState.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 
 #include "support/SameBytes.h"
 
@@ -27,21 +27,20 @@
 #include <utility>
 #include <vector>
 
-// Client::Scenes::HitTheTargetsAround: 0x517a20, los blancos de una skill alrededor de un punto y el C1 10 que los
-// manda (06, "La flecha").
+// HitTheTargetsAround (0x517a20): a skill's targets around a point and the C1 10 that sends them (06, "La flecha").
 namespace
 {
+using Client::Actors::HitTheTargetsAround;
+using Client::Actors::SkillHitsRequest;
 using Client::Crt::CrtRandom;
-using Client::Scenes::ActorState;
-using Client::Scenes::HitTheTargetsAround;
-using Client::Scenes::SkillHitsRequest;
-using Client::Scenes::WorldState;
+using Client::Kernel::ActorState;
+using Client::Kernel::WorldState;
 
 constexpr std::uint32_t Seed = 0x13579bdfu;
 constexpr std::size_t HeroSlot = 42;
 constexpr std::size_t SkillPlace = 3;
-constexpr int OwnRecord = Client::Render::Models::OwnRecordCloseRandoms;
-// 0x518515..0x518606: el relleno y el serial del C3.
+constexpr int OwnRecord = Client::Models::OwnRecordCloseRandoms;
+// 0x518515..0x518606: the C3's padding and serial.
 constexpr int Delivery = 2;
 
 int DrawsSince(std::uint32_t seed, const CrtRandom& random)
@@ -73,7 +72,7 @@ struct HitsWorld
         hero.position = {12345.0f, 6789.0f, 0.0f};
     }
 
-    // Un monstruo (+0x88 en 2) o un jugador (en 1), vivo y visto, a `distance` del punto en x.
+    // A monster (+0x88 at 2) or a player (at 1), at `distance` from the point on the x axis.
     ActorState& Put(std::size_t slot, std::uint8_t kind, std::uint16_t key, float distance)
     {
         ActorState& actor = world.Actors()[slot];
@@ -88,13 +87,14 @@ struct HitsWorld
 
     Client::Core::Expected<bool, std::string> Hit(const SkillHitsRequest& request)
     {
-        return HitTheTargetsAround(request, world, random,
+        return HitTheTargetsAround(request, world, terrain, random,
                                    [this](Client::Protocol::Outgoing packet) { sent.push_back(std::move(packet)); });
     }
 
     static constexpr glm::vec3 Point{12345.0f, 6789.0f, 150.0f};
     std::unique_ptr<WorldState> ownedWorld = std::make_unique<WorldState>();
     WorldState& world = *ownedWorld;
+    Client::Terrain::WorldTerrain terrain;
     CrtRandom random{Seed};
     std::vector<Client::Protocol::Outgoing> sent;
 };
@@ -115,10 +115,10 @@ void Name(ActorState& actor, std::string_view name)
         actor.name[index] = static_cast<std::byte>(name[index]);
 }
 
-// En Lorencia y en Devias, de los 400 en orden: entran los monstruos a 100 o menos y el jugador de la clave; quedan
-// afuera el jugador sin la clave, el monstruo a más de 100, el que no se ve, el que se muere y el que no está vivo. El
-// C1 10 lleva la skill, la celda del punto (ftol(x · 0,01) & 0xff = 123 y 67), la tanda, la cuenta y las claves, con
-// los 3.848 rand() del registro propio y los dos del C3.
+// In Lorencia and in Devias, of the 400 in order: the monsters at 100 or less and the player of the key enter; the
+// player without the key, the monster beyond 100, the unseen one, the dying one and the dead one stay out. The C1 10
+// carries the skill, the point's cell (ftol(x · 0.01) & 0xff = 123 and 67), the volley, the count and the keys, with
+// the own record's 3848 rand() and the C3's two.
 TEST(SkillHitsTest, TheMonstersAroundAndThePlayerOfTheKeyAreHit)
 {
     for (const std::int32_t map : {0, 2})
@@ -141,15 +141,15 @@ TEST(SkillHitsTest, TheMonstersAroundAndThePlayerOfTheKeyAreHit)
         EXPECT_TRUE(hit.Value());
         EXPECT_EQ(DrawsSince(Seed, tested.random), OwnRecord + Delivery);
         ASSERT_EQ(tested.sent.size(), 1u);
-        Client::Protocol::Skill::SkillHitsSend expected{.skill = 0x18, .x = 123, .y = 67, .volley = 0x0c, .hits = 3};
+        Client::Protocol::Skills::SkillHitsSend expected{.skill = 0x18, .x = 123, .y = 67, .volley = 0x0c, .hits = 3};
         expected.keys = {0x1005, 0x0222, 0x100d, 0, 0};
         EXPECT_TRUE(Client::Tests::SameBytes(tested.sent[0].packet.Bytes(),
-                                             Client::Protocol::Skill::WriteSkillHits(expected).packet.Bytes()));
+                                             Client::Protocol::Skills::WriteSkillHits(expected).packet.Bytes()));
     }
 }
 
-// Hasta cinco: el sexto monstruo no entra. Con la skill 8 o 9, cada uno con +0x394 en 0 queda con +0x398 en 10; con
-// otra, ninguno.
+// Up to five: the sixth monster does not enter. With skill 8 or 9, each one with +0x394 at 0 gets +0x398 at 10; with
+// another, none.
 TEST(SkillHitsTest, FiveAtMostAndTheEighthAndNinthSkillsMark)
 {
     for (const std::uint8_t skill : {std::uint8_t{8}, std::uint8_t{9}, std::uint8_t{0x33}})
@@ -164,10 +164,10 @@ TEST(SkillHitsTest, FiveAtMostAndTheEighthAndNinthSkillsMark)
 
         ASSERT_TRUE(hit.HasValue()) << hit.Error();
         ASSERT_EQ(tested.sent.size(), 1u);
-        Client::Protocol::Skill::SkillHitsSend expected{.skill = skill, .x = 123, .y = 67, .volley = 0x0c, .hits = 5};
+        Client::Protocol::Skills::SkillHitsSend expected{.skill = skill, .x = 123, .y = 67, .volley = 0x0c, .hits = 5};
         expected.keys = {0x2014, 0x2015, 0x2016, 0x2017, 0x2018};
         EXPECT_TRUE(Client::Tests::SameBytes(tested.sent[0].packet.Bytes(),
-                                             Client::Protocol::Skill::WriteSkillHits(expected).packet.Bytes()));
+                                             Client::Protocol::Skills::WriteSkillHits(expected).packet.Bytes()));
         const bool marks = skill != 0x33;
         for (std::size_t slot = 20; slot < 26; ++slot)
         {
@@ -177,8 +177,8 @@ TEST(SkillHitsTest, FiveAtMostAndTheEighthAndNinthSkillsMark)
     }
 }
 
-// Sin nadie, false con solo los rand() del registro propio. Con "webzen" en el nombre del héroe, true sin mandar nada
-// ni los rand() del C3. El héroe nunca entra, aunque esté en el punto.
+// With nobody, false with only the own record's rand(). With "webzen" in the hero's name, true without sending anything
+// or the C3's rand(). The hero never enters, even at the point.
 TEST(SkillHitsTest, NobodyOrTheGameMasterSendNothing)
 {
     for (const std::int32_t map : {0, 2})
@@ -203,24 +203,24 @@ TEST(SkillHitsTest, NobodyOrTheGameMasterSendNothing)
     }
 }
 
-// Sin la sesión, los dos rand() del C3 salen igual. Con el radio NaN, la comparación de la x87 deja entrar a todos.
+// Without the session, the C3's two rand() are drawn anyway. With a NaN radius, the x87 comparison lets everyone in.
 TEST(SkillHitsTest, WithoutTheSessionTheDeliveryStillDraws)
 {
     HitsWorld tested(0, 0x18);
     tested.Put(5, 2, 0x1005, 5000.0f);
-    const auto hit =
-        HitTheTargetsAround(Request(std::numeric_limits<float>::quiet_NaN()), tested.world, tested.random, nullptr);
+    const auto hit = HitTheTargetsAround(Request(std::numeric_limits<float>::quiet_NaN()), tested.world, tested.terrain,
+                                         tested.random, nullptr);
     ASSERT_TRUE(hit.HasValue()) << hit.Error();
     EXPECT_TRUE(hit.Value());
     EXPECT_EQ(DrawsSince(Seed, tested.random), OwnRecord + Delivery);
 }
 
-// En el mapa 30 con el asedio (0x4294b0), el atributo de la celda del punto corta (0x517b1e, CL9.5), después de leer
-// la skill; sin el asedio, el 30 es como los demás. Un punto que el ftol no representa corta en 0x517deb.
+// On map 30 with the siege (0x4294b0), the attribute of the point's cell cuts (0x517b1e, CL9.5), after reading the
+// skill; without the siege, 30 is like the rest. A point the ftol cannot represent cuts at 0x517deb.
 TEST(SkillHitsTest, TheSiegeRequiresAttributesAndTheOutOfRangePointCuts)
 {
     HitsWorld siege(30, 0x18);
-    siege.world.Runtime().siegeActive = true;
+    siege.world.Runtime().castleFlags.siegeActive = true;
     siege.Put(5, 2, 0x1005, 1.0f);
     const auto cut = siege.Hit(Request(100.0f));
     ASSERT_FALSE(cut.HasValue());
@@ -244,7 +244,7 @@ TEST(SkillHitsTest, TheSiegeRequiresAttributesAndTheOutOfRangePointCuts)
     EXPECT_TRUE(far.sent.empty());
 }
 
-// 517bf3..517c00: EBX < 0x190. El slot400 de MuRet es reserva, no uno de los400 actores nativos.
+// 0x517bf3..0x517c00: EBX < 0x190. MuRet's slot 400 is a spare, not one of the 400 native actors.
 TEST(SkillHitsTest, OnlyTheFourHundredNativeSlotsCanBeHitOrMarked)
 {
     for (const std::size_t slot : {399u, 400u})
@@ -265,15 +265,15 @@ TEST(SkillHitsTest, OnlyTheFourHundredNativeSlotsCanBeHitOrMarked)
 TEST(SkillHitsTest, WarIncludesOtherPlayersAndAttribute100StopsBeforeCollectingTargets)
 {
     HitsWorld tested(30, 0x18);
-    tested.world.Runtime().siegeActive = true;
-    tested.world.Map().terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+    tested.world.Runtime().castleFlags.siegeActive = true;
+    tested.terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     tested.Put(5, 1, 0x1005, 1.0f);
     const auto hit = tested.Hit(Request(100.0f));
     ASSERT_TRUE(hit.HasValue());
     EXPECT_TRUE(hit.Value());
     EXPECT_EQ(tested.sent.size(), 1u);
-    // 12345/6789 por−.01f sinstore: índicenativo123+67*256.
-    tested.world.Map().terrain.attributes->cells[123 + 67 * 256] = 0x100;
+    // 12345/6789 · .01f without a store: native index 123 + 67 * 256.
+    tested.terrain.attributes->cells[123 + 67 * 256] = 0x100;
     const auto blocked = tested.Hit(Request(100.0f));
     ASSERT_TRUE(blocked.HasValue());
     EXPECT_FALSE(blocked.Value());

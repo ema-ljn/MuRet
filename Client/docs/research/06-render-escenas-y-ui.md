@@ -1288,7 +1288,7 @@ más de 5, `+0x14c` en 0 y `0x4a6420(0)`. `0x4a48b0` pone `+0x144`..`+0x150` en 
 
 El paso y el ubicado de las tres ventanas siguen el orden del ASM. El retrato lo da el juego
 ([El retrato de las cartas](#el-retrato-de-las-cartas)); el `CA` arma el chat y abre la conexión de la sala
-(`App::IChatRoomLinks`; 04).
+(`Chat::IChatRoomLinks`; 04).
 
 **Los paneles.**
 
@@ -2314,7 +2314,7 @@ viejo; no se declara equivalente al EDIT completo. Los ids de los dos EDIT (1 y 
   que empiece en el segundo byte de un carácter doble; MuRet compara de a un byte, como con la occidental (1252). Ni
   la búsqueda ni los casos sacan `rand()`. En MuRet: `UI::FindTheEmote`, `Scenes::PlayTheEmote` y
   `Scenes::DoTheEmote`, con los `C1 18` por el `send` del chat. El caller `GameChat` consulta primero los modelos
-  ya cargados en `WorldState::FaunaResources()` y después la biblioteca base: un transformado no falla sólo porque
+  ya cargados en `Assets::AssetsState::fauna` y después la biblioteca base: un transformado no falla sólo porque
   su BMD no esté en `GameModels`, incluso antes del primer dibujo. Si la animación queda fuera del modelo,
   `0x4ea030` no la cambia, pero se conservan los dos envíos del héroe parado y el chat posterior.
 
@@ -4447,7 +4447,7 @@ de `0x443d70` en el mapa 55 y la escena 2; los slots, **verificados** en `lor_sl
   publicado, los cuerpos de efecto (`0x52da99` → `0x602e90(efecto, 0, …)`: el `0x140` de
   `HighEffectDrawing`, el `+0x74` en `0x80` de `WizardEffectDrawing`, el `0x137/1` de `SkinShells` y
   el `0x13d`/`0x13e` de `MeteorEffects`) lo arman con `Scenes::WorldScratchOf`, como `DrawObject`.
-  La vista previa publica con `PublishFaunaPose(…, false)` (`CharacterSelectScene`).
+  La vista previa publica con `PublishPose(…, false)` (`CharacterSelectScene`).
   `0x4ecc30` la multiplica por el color en el pase con textura (el modo 2): con el blanco del caballo
   y la escala 1,6, va de 0,2 a 0,8 · 1,6 · 2,385 + 0,4 = 3,45, que el GL recorta a 1. **Verificado**
   contra las trazas de GL: el color por vértice de los bloques con luz por vértice ajusta con
@@ -4477,7 +4477,7 @@ de `0x443d70` en el mapa 55 y la escena 2; los slots, **verificados** en `lor_sl
   (`WorldState::Particles`, con el reloj del mundo de `HelperStepContext::worldClock`) y la onda de Icarus
   a los efectos con modelo (`ModelEffects::CreateGallopShockWave`, con su paso en `StepGameModelEffect`);
   el buffer global de la pose es `WorldState::PoseCarry`, que publican los dibujos del frame anterior
-  (el del caballo, `DrawHelpers` por `onPose`, que `GameScene` manda a `PublishFaunaPose`). La `0x5f3`
+  (el del caballo, `DrawHelpers` por `onPose`, que `GameScene` manda a `PublishPose`). La `0x5f3`
   es de `World::Particles` (el alta, el paso con el alto de su textura por `ParticleTextureHeightsOf` y
   el dibujo), y `Effect\ShockWave.jpg` y `Effect\smoke02.tga` suben con `EffectTextureSet`. Un hueso del
   buffer global que ningún dibujo escribió todavía es la matriz en cero de la `.bss` (200 huesos, hasta
@@ -7373,7 +7373,7 @@ bloque de la entrada, en orden (*estático*):
 | `0x636da3` | el estado `0x3d` pone `0x7d3a101 = 1` (`0x636dac`) | si no, y `0x7d3a101` está en 0, sale (`0x636dbc`) | sí (`GameScene::StepWorld`) |
 | `0x636dc2..0x636ddb` | el temblor `0x7d325c8` · 0,2 | [La cámara del juego](#la-cámara-del-juego) | sí (`GameScene::StepWorld`) |
 | `0x636dd4` | `0x652940`, si el héroe tiene `+0x371 == 'C'` (siempre: lo pone `0x511290`) | lo del asedio y del gremio (`0x4294b0`) | no hace falta: sin asedio no hace nada ([08](08-pendientes.md) P-C41 c) |
-| `0x636de8` | **`0x5fbf60`** | copia la luz sombreada `0x7c0ccc4` al buffer dinámico `0x7b4ccc4` en la ventana del rango y escribe las olas | `DynamicWorldLight::Update` copia el RGB con el rango compartido de `WorldState::DynamicLighting()`; `LoadedWorld::Step` y `GameScene::StepWorld` actualizan las olas con ese rango, pero sus buffers siguen siendo de cada escena ([08](08-pendientes.md) P-C41 b) |
+| `0x636de8` | **`0x5fbf60`** | copia la luz sombreada `0x7c0ccc4` al buffer dinámico `0x7b4ccc4` en la ventana del rango y escribe las olas | `DynamicWorldLight::Update` copia el RGB con el rango compartido de `Terrain::TerrainState::dynamicLight`; `LoadedWorld::Step` y `GameScene::StepWorld` actualizan las olas con ese rango, pero sus buffers siguen siendo de cada escena ([08](08-pendientes.md) P-C41 b) |
 | `0x636e11..0x63705b` | con `0x7d36899` en 0: `0x5ecdc0`, `0x46b7b0`, `0x490490`, `0x5ebca0`, `0x435bd0`, `0x5ee140`, `0x59ff10`, `0x5a7cc0`, `0x657930`, `0x659290`, `0x45a9d0` y dos por vtable | la UI, el chat y los paquetes de la interfaz | CL8, CL9 |
 | `0x63706a` | **`0x606560` → `0x604ab0`** | los objetos del mundo que vio el último dibujo ([Los objetos del juego](#los-objetos-del-juego)) | en el login, con los casos del 55; en el juego, `GameScene::StepTheObjects` con los techos y los casos que MuRet tiene del 0 y del 2, y corta en el primero que no tiene; en los demás mapas, con un objeto visto, corta en `0x606560` ([08](08-pendientes.md) P-C53) |
 | `0x637078` | `0x608880` | los ítems del piso que caen | CL9.3 |
@@ -7531,7 +7531,7 @@ volvió a posar, usa ese origen del suelo y los huesos retenidos. Los dos pases 
 tormenta y sus sorteos sólo corren en frames nativos.
 
 El piso tiene otro gate: `0x608b0a..0x608b20` posa sin traslación aun con alpha0; `0x60cf70` sólo
-publica el skin/cuerpo con alpha>0,01. `PublishFaunaFloorPose` conserva esa diferencia. Los objetos,
+publica el skin/cuerpo con alpha>0,01. `PublishFloorPose` conserva esa diferencia. Los objetos,
 piso, personajes, helpers y efectos comparten el mismo carry en orden. En frames de proyección de
 MuRet se usa **una copia temporal para todo el frame**: cada escritor actualiza ese scratch y el
 siguiente lo lee, sin cambiar la historia durable ni repetir RNG/seen/yaw nativos. Copiar y descartar
@@ -8234,7 +8234,7 @@ lectura de la celda. Los tamaños van desde la entrada hasta el último `ret` (*
 | `0x4ea190` | 208 | la cabeza de otro modelo | corta antes, en `0x505e0b` |
 | `0x4e96f0`, `0x4e9560` | 169, 394 | la distancia entre dos ángulos y el giro | `Render::Models::AngleDistance` y `TurnAngle` (`Scenes::StepCharacterHead`) |
 | `0x53fe70`, `0x518cf0`, `0x530860` | 15.049, 27.599, 17.516 | las partículas, los efectos y los joints | aparte, para el login; acá cortan antes |
-| `0x5f9780` | 904 | la luz al buffer dinámico | `World::AddDynamicLight` sobre `WorldState::DynamicLighting` (`0x506b50`) |
+| `0x5f9780` | 904 | la luz al buffer dinámico | `World::AddDynamicLight` sobre `Terrain::TerrainState::dynamicLight` (`0x506b50`) |
 | `0x4ec110` | 120 | un punto de un hueso | `Render::Models::OriginalRotation`; el del `0x20a` (`0x506ffc`) va a un local que nadie lee |
 | `0x5189f0` | 206 | los tres joints `0x619/8` de las `0x44` y `0x45` | `Scenes::EmitChargedSkillJoints` (`CharacterStep.cpp`), con el alta y el paso en `FaunaJointCreation.cpp` |
 | `0x548fe0` | 168 | llena una marca del suelo ([Las marcas del suelo](#las-marcas-del-suelo)) | solo el `0x182`; no se llega |
@@ -9268,7 +9268,7 @@ debajo de 0,01, que el `0x67` no baja porque no es un techo), el `+0xa8` es de o
 `WorldState::Particles`; si el modelo actual no escribió un hueso, conserva el corte de la lectura de
 pose anterior (`0x6030a5/0x603121`), con los sorteos y las gotas previos ya hechos
 ([Las partículas de la fuente en el juego](#las-partículas-de-la-fuente-en-el-juego)). Los objetos ya
-reciben `WorldState::DynamicLighting().Lighting()`, no la tabla de base; siguen pendientes en el paso
+reciben `Terrain::TerrainState::dynamicLight.Lighting()`, no la tabla de base; siguen pendientes en el paso
 los fuegos, las luces que van a ese buffer (la lámpara y la vela, después de su `rand()`) y las puertas
 del 2. Los modelos los carga `Scenes::WorldModels` la primera vez que el dibujo o el paso los piden:
 ya incluye los modelos con nombre de Lorencia y las familias de `WorldSpecialModels`, con sus archivos,
@@ -10391,7 +10391,7 @@ lado, el color y el alfa del último paso del juego, quietas (Q-C233).
 
 **MuRet** (CL7, hito 1):
 
-- **La tabla.** `WorldRuntime::groundMarks` (`World::GroundMarkTable`): 100 `GroundMark` apagadas al
+- **La tabla.** `Terrain::TerrainState::groundMarks` (`Terrain::GroundMarkTable`): 100 `GroundMark` apagadas al
   arrancar, como la .bss, que `LoadMap` no toca.
 - **`0x548fe0`.** `World::AddGroundMark`, con el `rand()` de `CrtRandom`. Si la tabla está llena y
   ninguna vida baja de 9.999, corta con error en `0x54900c`. La llama `0x52e810` (`Scenes::LeaveTheRemains`,
@@ -10766,12 +10766,12 @@ escribió: en las escenas 2, 4 y 5, que son las que los escriben, prueba el trap
 .data del archivo, desde `0x6c6000`, trae `0x20000` bytes): arrancan en cero, un trapecio sin área en (0, 0)
 que deja pasar todo con margen negativo (Q-C217). Así, el paso de los personajes de cada escena lee el del
 último dibujo de cualquiera: el primero del login, los ceros o el de la escena de antes; el primero del
-juego después de la espera, el de la selección (Q-C216). En MuRet son `Scenes::WorldRuntime::terrainPolygon`
-y `terrainPolygonState`. Cada frame del original corre la cámara (`0x635ae0`) y detrás `0x5fbb00`, en par
-(`Scenes::StepTheTerrainPolygon`, en la selección y el juego); un dibujo intermedio de MuRet solo calcula con
+juego después de la espera, el de la selección (Q-C216). En MuRet son `Camera::CameraState::trapezoid`
+y `Camera::CameraState::trapezoidLevel`. Cada frame del original corre la cámara (`0x635ae0`) y detrás `0x5fbb00`, en par
+(`Camera::StepTheTerrainPolygon`, en la selección y el juego); un dibujo intermedio de MuRet solo calcula con
 el nivel que hay, sin escribir (`TerrainPolygonBetweenFrames`). El login escribe el trapecio del nivel 0 sin
 la transición: con el nivel pedido siempre en 0, da lo mismo ([08](08-pendientes.md) P-C41 d). El rango
-también es compartido ahora por `WorldState::DynamicLighting()`, que lo publica desde el dibujo de las
+también es compartido ahora por `Terrain::TerrainState::dynamicLight`, que lo publica desde el dibujo de las
 tres escenas y lo conserva para la copia RGB del paso posterior. Los buffers de olas siguen siendo de
 cada escena, y la historia global de los planos de `0x5fbb00` continúa pendiente (P-C46).
 
@@ -12627,8 +12627,8 @@ diez ranuras de `0x100` bytes (los largos en `0x77e1bb0` y la cuenta, un char co
 `0x4d3cc0`), sin mirar el flag de cifrado ni si el paquete se lee. Con la cuenta en más de 9 la deja en 9 y corre las
 ranuras 1..9 a 0..8; un paquete de más de `0x100` no entra, pero el corrimiento ya se hizo. El estado 1 del `12` la
 escribe otra vez (paso 5, Q-C801). Nadie la lee: `0x557830` (un volcado) y `0x4c12a0` no tienen llamadores. MuRet: la
-sesión hace la copia (`ISessionEventSink::CopyToPacketRing`) y la cola es `WorldRuntime::viewportPackets`
-(`Scenes::StoreViewportPacket`); el `0x0B` la copia en `ServerSession::OnEventPacket`, antes del lector (hito 11).
+sesión hace la copia (`ISessionEventSink::CopyToPacketRing`) y la cola es `Actors::ActorsState::viewportPackets`
+(`Actors::StoreViewportPacket`); el `0x0B` la copia en `ServerSession::OnEventPacket`, antes del lector (hito 11).
 
 **El `12`, `0x4c8860(paquete, largo)`**, por cada registro:
 
@@ -13703,7 +13703,7 @@ MuRet: `Scenes::MonsterKinds` (las tablas en `MonsterKindTable.cpp`, `MonsterCre
 `ResolveMonsterSteps` y `MonsterTailOf`) y `Scenes::CreateMonster` (`MonsterCreation.h`), que corre los pasos en orden
 con cada `rand()` en su lugar entre los del alta. `LoadMonster` y `LoadNpc` cargan el modelo ([Los modelos de los
 monstruos y los NPC](#los-modelos-de-los-monstruos-y-los-npc); sin el `Monster*.bmd` corta, como el cierre del
-original, P-C173) y `Action` usa sus acciones (`Scenes::SetMonsterAction`). `MeshFlag` y `ModelByte` quedan en `WorldRuntime::modelPatches` y `BoneName` en `WorldRuntime::namedBones`;
+original, P-C173) y `Action` usa sus acciones (`Scenes::SetMonsterAction`). `MeshFlag` y `ModelByte` quedan en `Monsters::MonstersState::modelPatches` y `BoneName` en `WorldRuntime::namedBones`;
 el sonido, en `WorldRuntime::lastSoundId` (CL10). Cortan los joints y la llegada (CL11) y el asedio prendido (CL9.5),
 08, P-C175. El nombre se guarda en `+0x1d9..+0x1f1` (el nombre, `+0x1e3` y `ActorState::nameSpill`); uno más largo
 sigue por el `WORD` de `+0x1f2`, la clave y la cabeza como en el original, y lo que llegaría a `+0x218` corta (Q-C847,
@@ -13781,7 +13781,7 @@ GL_REPEAT, 1)`. Un `.bmd` que falta no cierra: `0x60da30` solo cierra con `Monst
 
 MuRet: `Scenes::MonsterModelTable` (las tablas: `CommonMonsterSpeeds`, `MonsterSpeedFactorOf`, `EarlyMonsterSpeedsOf`,
 `MonsterFirstActionStops`, `MonsterModelCaseOf`, `MonsterTextureFolderOf` y `NpcModelCaseOf`) y
-`FaunaModels::LoadMonster` y `LoadNpc`, que cargan en `WorldState::FaunaResources()`, el dueño que dura más que los
+`FaunaModels::LoadMonster` y `LoadNpc`, que cargan en `Assets::AssetsState::fauna`, el dueño que dura más que los
 mapas, con la biblioteca del mapa detrás para las guardas (el `0x19f` que carga el mapa 30, `WorldModels::LoadTheSpearman`,
 no se vuelve a leer). Las texturas suben por la tabla propia de `FaunaModels`, con el backend que le liga
 `GameScene::Enter` (sin él, el alta corta). Los `.wav` quedan en `FaunaModels::SoundFiles` y las tablas de `0x612c80`
@@ -13923,7 +13923,7 @@ Tests: `MagicAttackCountTest`, `HandShineTest` y `ViewportTest.MagicAttackCountR
 
 **MuRet** (`Scenes/NpcChatter.h`): `TurnTheNpc`, `SayTheNpcLine`, `SayTheNamedLine` y `FinishTheTurnedNpc` desde
 `StepTheAnimation` (`CharacterStep.cpp`), con el globo de `AddChatBubble` (modo 0, sin color). El reloj del nombre es
-`WorldRuntime::namedLineTime`, con la guarda en el `optional`, y el que se turna, `namedLineFirst`; `timeGetTime()` es
+`Monsters::MonstersState::namedLineTime`, con la guarda en el `optional`, y el que se turna, `namedLineFirst`; `timeGetTime()` es
 `CharacterStepContext::systemTime`, que el juego toma del reloj de la escena. Sin él (el login y la selección), MuRet
 no lee ni escribe el reloj y corta solo con el nombre (`0x4fcd82`). Sin Text.bmd o sin medidor, el que tiene que
 hablar corta con la dirección de su `0x557170`. Las acciones de `0x4fc8c0` van con las de Player.bmd. Hoy llegan al
@@ -14028,7 +14028,7 @@ NewFace suelto o el que cargó el alta ([Los modelos de los monstruos y los NPC]
 
 MuRet: `Scenes::ModelBody` (`ModelSpeedOf`, `FinishTheModelAction` con `0x42d890`, `SetTheModelHeadTarget` y
 `LookAtTheTarget` y `ModelTrailCutOf`) y `Scenes::StepTheModelEffects` (los casos de `0x505de0`), llamados desde `CharacterStep` con el modelo de
-`WorldState::FaunaResources()` (con la biblioteca del mapa detrás); el sonido al caminar con
+`Assets::AssetsState::fauna` (con la biblioteca del mapa detrás); el sonido al caminar con
 `ActorWalkContext::modelSounds` (`FaunaModels::SoundActions`); con el subtipo 209 a 211, antes el `0x7b` (`0x4f3ef2`, que
 la tabla pisa en `lastSoundId` si suena). El `0x1f5` lee la key de la última pose de su modelo en
 `FaunaModels::PoseKey`, que guarda el dibujo ([El dibujo de los monstruos y los NPC](#el-dibujo-de-los-monstruos-y-los-npc)).
@@ -14278,7 +14278,7 @@ con el modelo de `0x5769ad8 + tipo · 0xe0` (sin acciones, nada: `0x50ba82`), en
    después el cuervo (`0x420df0`).
 
 MuRet: `Scenes::DrawGameMonster` (`MonsterDrawing.cpp`), llamado desde `DrawGameCharacters` con el modelo de
-`WorldState::FaunaResources()`; el cuerpo con `Scenes::SkinObjectMeshes`, `DrawObjectOutline` y `DrawObjectFromMeshes`,
+`Assets::AssetsState::fauna`; el cuerpo con `Scenes::SkinObjectMeshes`, `DrawObjectOutline` y `DrawObjectFromMeshes`,
 y la sombra con `DrawObjectShadow` (`CharacterDrawing.h`); lo que cuelga con `DrawGameHanging`, que ya no corta con
 otro tipo; el contorno del `0xc5` con `DrawObjectOutlineOfTheFirstMesh`, que corta en `0x60ce4e` con el `+0x58`
 distinto de −1; el calco del `0xe8` y el `0xe9` con `World::DrawTerrainDecal` sobre las alturas del terreno del pase o
@@ -14289,7 +14289,7 @@ del mundo (sin ellas, corta en `0x5fb2f0`; sus tipos de verdad, el `0x1f3` y el 
 copia del personaje y del `rand()`. Del `0x45`, sus nueve sprites y los cuatro `rand()` de su primera partícula, que
 corta en `0x50c0db` (la `0x5c6/3` no está en `World::Particles`, CL11; entre frames del original no crea las
 partículas); del `0x46`, su sprite; del `0x4d`, todo (`DrawGameMonster` con el modo de `0x5ffdf0`, que da la escala de
-`SkinObjectMeshes`; los huesos en `WorldRuntime::phoenixBones`, en el frame del original; la tela con
+`SkinObjectMeshes`; los huesos en `Monsters::MonstersState::phoenixBones`, en el frame del original; la tela con
 `CharacterCloth::FrameTheMonsterCloth` del lugar, y entre frames del original `DrawTheMonsterCloth`, que la dibuja como
 quedó; sin `GameCharacterPass::cloths`, corta en `0x50c283`); del `0x47`, el `0x4a` y el `0x12d`, su tela, igual (sin
 `GameCharacterPass::cloths`, corta en `0x50c59f`); del `0x2a` y de las estatuas, lo que cuelgan, con
@@ -14461,7 +14461,7 @@ MuRet: `Scenes::CreateHighModelEffect` y `StepHighModelEffect` (`HighModelEffect
 (`MonsterCreation`, `StepTheSiege`, `StepTheDoppelganger`), de Crywolf (`LaunchTheRadialVolley`) y desde
 `GameSceneLogic`; la flecha y la estela en `ArrowEffects.cpp` y `World/GameModelEffects.cpp`; el alta del `0x61e` en
 `World/ColoredDecals` y su dibujo en `World/GroundEffectDrawing`. El BMD del `0x19f` sale de
-`WorldState::FaunaResources()` y, si no está, de los modelos del contexto, como `MonsterSkeletonOf`. Los llamadores
+`Assets::AssetsState::fauna` y, si no está, de los modelos del contexto, como `MonsterSkeletonOf`. Los llamadores
 destrabados: de `0x4fd5f0` la 0x30 y la 0x45 (`0x4fe015`, `0x4fe253`, el anillo de calcos hasta su primer joint
 `0x613`), la 0x46 (`0x4fe424`), la 0x2c (el `0x13b` sobre o), la 0x31 (el `0x6ac`, `0x4fec15`, `Scenes::FireBreathEffect`), la 0x2d (los tres `0x139`, `0x504a3a`, `Scenes::JavelinEffect`), la 0x0c (`0x500cb9`), las manos de la 0x40 y
 la 0x4b (con el `0x138`), la 0x4a y la 0x3d; de `0x4f97b0` la 0x2b, la 0x2f y la 0x37 (`0x4f9f3e`); de `0x4f5b70` el
@@ -14577,7 +14577,7 @@ Otro tipo o subtipo no hace nada ni saca `rand()`. Los que llaman: el cuervo al 
 `0x4ee770(1, 0x5ac, 1, cuervo+0x1c, personaje)` sobre su malla 1, después de su `0x602e90(cuervo, 0, 0, …)`: en
 `0x5ffdf0`, `0x4eb860` con la bandera en 1 arma los huesos en el mundo, con la escala y el origen en la raíz
 (`0x4ebbda..0x4ebc14`, R · s en float y la traslación en el origen) y sin tocar los dummy, y `0x4ebc80` corre con
-Translate en 0 (`0x600154`, `0x6001a1`): el scratch es hueso · v. MuRet: `PublishFaunaPose` con `translated`, con
+Translate en 0 (`0x600154`, `0x6001a1`): el scratch es hueso · v. MuRet: `PublishPose` con `translated`, con
 `PoseWorldSkeleton` y `Render::Models::SkinMeshInWorld`: las posiciones con `OriginalVectorTransform` (`0x5fccc0`)
 y las normales con `OriginalVectorRotate` (`0x5fcbd0`) sobre el hueso del mundo, con su escala, en x87 emulado), las puertas del asedio
 (`0x42cfcb`, `0x12f`), sus monstruos (`0x42e6f3` el `0x131`, `0x42e76b` el `0x10a`), `0x439d90` (`0x439dc5`, la malla
@@ -14731,7 +14731,7 @@ En MuRet, el `0x1a7` en la 3 y la 4, el `0x1b3` en la 3 y el `0x1b1` en la 4 cor
 MuRet: `Scenes::DrawTheMonsterHelpers` (`MonsterHelpers.h`), desde la cola de `DrawGameMonster` después de `0x43c150` y
 `0x42dfe0`, con el personaje o su copia, el `rand()` del dibujo y los sprites y las partículas del frame; los sonidos en
 `WorldRuntime::lastSoundId`, solo en un frame del original. `Scenes::StepTheSwingsOf1abTo1b4`, desde
-`StepTheWeaponTrail` (`CharacterStep`), con las partículas y el reloj del paso: las poses van a `WorldState::PoseCarry` con `PublishFaunaPoseRaw` (sin mallas)
+`StepTheWeaponTrail` (`CharacterStep`), con las partículas y el reloj del paso: las poses van a `WorldState::PoseCarry` con `PublishPoseRaw` (sin mallas)
 y la key a `FaunaModels::RecordPoseKey`; la acción, la escala y la posición del modelo son las del personaje
 (Q-C1102). Un hueso con nombre que falta corta en su llamada. Tests: `MonsterHelpersTest` (`test_monster_helpers.cpp`:
 cada tipo en Lorencia, Devias o Crywolf, con sus `rand()` contados) y
@@ -15160,7 +15160,7 @@ por los ángulos, `0x5fc8f0` y `0x5fcbd0`) y la caída (`+0xe4`) en `(rand() & 1
 
 **MuRet.** `Scenes::LeaveTheRemains` (`ActorRemains.h`), desde `CharacterStep`: `StopAtTheEnd` con el `0x20a` y
 `ModelActionEnd::LeaveRemains` de `FinishTheModelAction` con los monstruos. Toma el esqueleto del tipo, la tabla
-`WorldMap::effects`, `WorldRuntime::groundMarks` y la escala y la posición de `WorldState::ModelPlacement`, las del
+`WorldMap::effects`, `Terrain::TerrainState::groundMarks` y la escala y la posición de `WorldState::ModelPlacement`, las del
 último `0x505ec6` de ese tipo (`WorldState::PlaceModel`). El pedazo, `ModelEffects::CreateIceShard`, y su paso,
 `StepStoneChip` con el aliento. El juego sube `Effect\blood01.tga` al `0x5e3` (`0x61d7aa`) para dibujar las marcas.
 Cortan el modelo sin cargar (`0x52e834`) y un hueso fuera de los huesos propios posados (`0x52e91c`, donde el original

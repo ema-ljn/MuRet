@@ -40,9 +40,10 @@ file belongs to is the [`muret-module`](../muret-module/SKILL.md) skill.
      --map Client/docs/research/coverage/module-map.tsv --baseline Client/tools/architecture/layers-baseline.tsv
    ```
 
-   `check_pure_move.py` compares each renamed file's lines without its includes and blank lines, and lists any line
-   that changed or went missing. It does not look at the files that were only edited: in a move those are include lines
-   and build paths, so read `git diff -M50% --diff-filter=M` before pushing.
+   `check_pure_move.py` compares each renamed file's lines without its includes, blank lines and export macros (a file
+   that leaves the engine drops its `ENGINE_API`), and lists any line that changed or went missing. It does not look at
+   the files that were only edited: in a move those are include lines and build paths, so read
+   `git diff -M50% --diff-filter=M` before pushing.
 5. Commit and title the PR `refactor(AR<epic>.<milestone>): move <what> to Client/src/<root>`. CI's "Refactor moves and
    comments" step runs `check_pure_move.py` on every PR titled `type(ARn)` or `type(ARn.m)`.
 6. If the base moves before the merge, merge it in and rerun `move.py` with the same modules: it moves the files the
@@ -63,6 +64,9 @@ After the move's squash, on its own branch, titled `docs(AR<epic>.<milestone>): 
 
 - Each comment of the moved code becomes the one-line citation (`// 0x4d3200`) plus a short why the code cannot say, in
   English (CODING_RULES §9). Longer explanations go to a note in `Client/docs/research/`.
+- A citation of a piece MuRet does not port keeps saying so on the line that cites the address, in words the
+  reference's cut regex reads (`CUT` in `build_roadmap_matrix.py`): `not ported`, `MuRet does not …`. The regex reads
+  one line at a time, so a marker on the next line counts the citation as ported.
 - Check it, as CI does for every `docs(ARn.m)` title:
 
   ```bash

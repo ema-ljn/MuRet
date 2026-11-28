@@ -1,32 +1,34 @@
 #include "Scenes/GameScene.h"
 #include "Tables/GameData.h"
-#include "Scenes/GameModels.h"
+#include "Assets/GameModels.h"
 #include "Scenes/SceneContext.h"
-#include "Scenes/SceneId.h"
-#include "Scenes/MapLoad.h"
-#include "Scenes/WorldState.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldMap.h"
-#include "Scenes/WorldEntry.h"
-#include "Scenes/IWorldEntryPublisher.h"
-#include "Scenes/IWorldTransitionPublisher.h"
-#include "Scenes/WorldTransitions.h"
-#include "Protocol/World.h"
-#include "Scenes/SelectionState.h"
-#include "Protocol/Character/CharacterSelectResult.h"
+#include "Kernel/SceneId.h"
+#include "Session/MapLoad.h"
+#include "Kernel/WorldState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldMap.h"
+#include "Session/WorldEntry.h"
+#include "Session/IWorldEntryPublisher.h"
+#include "Session/IWorldTransitionPublisher.h"
+#include "Session/WorldTransitions.h"
+#include "Protocol/Movement/World.h"
+#include "FrontEnd/SelectionState.h"
+#include "Protocol/FrontEnd/CharacterSelectResult.h"
 #include "Input/InputState.h"
-#include "World/GameCamera.h"
+#include "Camera/GameCamera.h"
 #include "Models/Cloth.h"
 #include "Render/ModelVertex.h"
 #include "Render/TextureSlot.h"
 #include "Core/Log.h"
 #include "Core/ILogSink.h"
+#include "Session/ModuleStates.h"
 #include "support/GoldenDir.h"
 #include "support/FakeClock.h"
 #include "support/FakeTextureStore.h"
 #include "support/LetterMeasure.h"
 #include "support/RecordingFrameTarget.h"
 #include "support/RecordingSink.h"
+#include "Fauna/FaunaState.h"
 #include <gtest/gtest.h>
 #include <chrono>
 #include <cstdint>
@@ -74,18 +76,19 @@ TEST_F(CompleteGameFrameTest, EmptyTailPoolsAllowTheWholeWorldPassInBothReferenc
         Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
         Client::Tests::FakeTextureStore textures;
         Client::Tests::FakeClock clock;
-        Client::Render::Models::ClothWorld cloth;
-        Client::Scenes::WorldState world;
-        Client::World::GameCamera camera;
-        Client::World::GameCameraInput cameraInput;
-        auto data = Client::Scenes::LoadGameData(m_dataRoot);
+        Client::Models::ClothWorld cloth;
+        Client::Kernel::WorldState world;
+        Client::Session::ModuleStates states;
+        Client::Camera::GameCamera camera;
+        Client::Camera::GameCameraInput cameraInput;
+        auto data = Client::Tables::LoadGameData(m_dataRoot);
         ASSERT_TRUE(data.HasValue()) << data.Error();
-        Client::Scenes::GameModels models;
+        Client::Assets::GameModels models;
         const auto modelsLoaded = models.Load(m_dataRoot, textures, log);
         ASSERT_TRUE(modelsLoaded.HasValue()) << modelsLoaded.Error();
         world.Runtime().map = map;
-        const auto loaded =
-            Client::Scenes::LoadMap(map, {m_dataRoot, world, Client::Scenes::SceneId::Game, 0, cloth.random});
+        const auto loaded = Client::Scenes::LoadMap(
+            map, {m_dataRoot, world, states.terrain, Client::Kernel::SceneId::Game, 0, cloth.random});
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         world.Runtime().drawingEnabled = true;
         world.Actors()[0].position = {13550.0f, 12550.0f, 0.0f};
@@ -110,7 +113,8 @@ TEST_F(CompleteGameFrameTest, EmptyTailPoolsAllowTheWholeWorldPassInBothReferenc
                                                    .cloth = &cloth,
                                                    .camera = &camera,
                                                    .cameraInput = &cameraInput,
-                                                   .world = &world};
+                                                   .world = &world,
+                                                   .states = &states};
         Client::Scenes::GameScene scene(context, nullptr, &models, &data.Value().items->table, &models.TextureSlots(),
                                         &*data.Value().gates, &*data.Value().skills);
         ASSERT_TRUE(scene.Enter().HasValue());
@@ -127,7 +131,7 @@ TEST_F(CompleteGameFrameTest, EmptyTailPoolsAllowTheWholeWorldPassInBothReferenc
             {
                 if (map == 0)
                 {
-                    ASSERT_TRUE(world.FaunaResources().TextureTable().Metadata(0x64).has_value());
+                    ASSERT_TRUE(states.assets.fauna.TextureTable().Metadata(0x64).has_value());
                 }
                 ASSERT_FALSE(world.PoseCarry().bones.empty());
                 const auto bones = world.PoseCarry().bones;
@@ -154,9 +158,9 @@ TEST_F(CompleteGameFrameTest, EmptyTailPoolsAllowTheWholeWorldPassInBothReferenc
                 }
             }
             clock.Advance(std::chrono::milliseconds(47));
-            // Los dos pasos de 40 ms que el bucle corre antes del dibujo siguiente, que así es un frame del
-            // original (OriginalFramesOfTheSteps). La mariposa del arreglo no la creó 0x446120 y no tiene el
-            // modelo preparado, así que se apaga antes de que el paso la mueva.
+            // The two 40 ms steps the loop runs before the next draw, which is thus a frame of the original
+            // (OriginalFramesOfTheSteps). The test's butterfly was not created by 0x446120 and has no prepared model,
+            // so it is turned off before the step moves it.
             butterfly.active = 0;
             scene.Step(Client::Input::InputState{});
             scene.Step(Client::Input::InputState{});
@@ -176,17 +180,18 @@ TEST_P(CompleteWorldEntryTest, ARealWorldEntryRunsLogicBetweenCompleteFrames)
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
     Client::Tests::FakeTextureStore textures;
     Client::Tests::FakeClock clock;
-    Client::Render::Models::ClothWorld cloth;
-    Client::Scenes::WorldState world;
-    Client::Scenes::SelectionState selection(world);
-    Client::World::GameCamera camera;
-    Client::World::GameCameraInput cameraInput;
-    auto data = Client::Scenes::LoadGameData(m_dataRoot);
+    Client::Models::ClothWorld cloth;
+    Client::Kernel::WorldState world;
+    Client::Session::ModuleStates states;
+    Client::FrontEnd::SelectionState selection(world);
+    Client::Camera::GameCamera camera;
+    Client::Camera::GameCameraInput cameraInput;
+    auto data = Client::Tables::LoadGameData(m_dataRoot);
     ASSERT_TRUE(data.HasValue()) << data.Error();
-    Client::Scenes::GameModels models;
+    Client::Assets::GameModels models;
     const auto loaded = models.Load(m_dataRoot, textures, log);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
-    Client::Protocol::Character::CharacterSelectResult reply;
+    Client::Protocol::FrontEnd::CharacterSelectResult reply;
     reply.map = GetParam();
     reply.x = 135;
     reply.y = 125;
@@ -194,7 +199,7 @@ TEST_P(CompleteWorldEntryTest, ARealWorldEntryRunsLogicBetweenCompleteFrames)
     world.OwnCharacter().ClearEquipmentForEntry();
     Publisher publisher;
     const Client::Tests::LetterMeasure letters;
-    Client::Scenes::WorldEntryResources resources{world,
+    Client::Kernel::WorldEntryResources resources{world,
                                                   selection,
                                                   m_dataRoot,
                                                   cloth,
@@ -205,9 +210,10 @@ TEST_P(CompleteWorldEntryTest, ARealWorldEntryRunsLogicBetweenCompleteFrames)
                                                   &*data.Value().itemSets,
                                                   log,
                                                   &clock};
-    // El renglón de bienvenida del F3 03 (0x4c4b60).
+    // The F3 03 welcome line (0x4c4b60).
     resources.textMeasure = &letters;
     resources.texts = &*data.Value().text;
+    resources.states = &states;
     const auto entered = Client::Scenes::ApplyWorldEntry(reply, 1, resources, publisher);
     ASSERT_TRUE(entered.HasValue()) << entered.Error();
     world.Runtime().drawingEnabled = true;
@@ -221,7 +227,8 @@ TEST_P(CompleteWorldEntryTest, ARealWorldEntryRunsLogicBetweenCompleteFrames)
                                                .camera = &camera,
                                                .cameraInput = &cameraInput,
                                                .selection = &selection,
-                                               .world = &world};
+                                               .world = &world,
+                                               .states = &states};
     Client::Scenes::GameScene scene(context, nullptr, &models, &data.Value().items->table, &models.TextureSlots(),
                                     &*data.Value().gates, &*data.Value().skills);
     ASSERT_TRUE(scene.Enter().HasValue());
@@ -241,7 +248,7 @@ TEST_P(CompleteWorldEntryTest, ARealWorldEntryRunsLogicBetweenCompleteFrames)
     ASSERT_EQ(target.frames.size(), 4u);
     for (const auto& frame : target.frames)
         EXPECT_TRUE(frame.presented);
-    // La espera de un gate retiene el dibujo, pero sigue la lógica posterior a MoveHero.
+    // A gate wait holds the draw, but the logic after MoveHero goes on.
     auto& arrival = world.Map().effects.Effects()[0];
     ASSERT_TRUE(arrival.alive);
     const auto life = arrival.life;
@@ -259,7 +266,7 @@ TEST_P(CompleteWorldEntryTest, ARealWorldEntryRunsLogicBetweenCompleteFrames)
         for (const std::uint8_t destination : {std::uint8_t{3}, std::uint8_t{0}})
         {
             SCOPED_TRACE(static_cast<int>(destination));
-            const Client::Protocol::World::Teleport teleport{1, destination, 135, 125, 1};
+            const Client::Protocol::Movement::Teleport teleport{1, destination, 135, 125, 1};
             const auto changed = Client::Scenes::ApplyTeleport(teleport, 1, resources, publisher);
             ASSERT_TRUE(changed.HasValue()) << changed.Error();
             EXPECT_EQ(world.Runtime().hero, hero);

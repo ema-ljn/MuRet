@@ -4,10 +4,12 @@
 #include "Crt/CrtRandom.h"
 #include "Models/Animation.h"
 #include "Models/LogicalAccess.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/SlideBanner.h"
+#include "Kernel/ActorState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Ui/SlideBanner.h"
+#include "Audio/SoundId.h"
+#include "Ui/GameUiState.h"
 
 #include <gtest/gtest.h>
 
@@ -17,25 +19,24 @@
 #include <optional>
 #include <string>
 
-// Client::Scenes::StepTheWinMainLoop y CloseTheFrameCounter: los rand() de la vuelta de WinMain (P-C61, Q-C461),
-// leídos del ASM de 0x4bbc57..0x4be02f y de 0x63950d..0x63b066.
+// Client::Scenes::StepTheWinMainLoop and CloseTheFrameCounter: the rand() of WinMain's loop (P-C61, Q-C461), read
+// from the ASM of 0x4bbc57..0x4be02f and 0x63950d..0x63b066.
 namespace
 {
 using Client::Core::Duration;
 using Client::Crt::CrtRandom;
-using Client::Render::Models::OriginalFramePace;
-using Client::Render::Models::OriginalFrameTime;
+using Client::Kernel::WorldState;
+using Client::Models::OriginalFramePace;
+using Client::Models::OriginalFrameTime;
 using Client::Scenes::CloseTheFrameCounter;
 using Client::Scenes::FinishTheWinMainLoop;
 using Client::Scenes::InTheDeviasChurch;
 using Client::Scenes::StepTheWinMainLoop;
 using Client::Scenes::WinMainCounters;
 using Client::Scenes::WinMainLoopState;
-using Client::Scenes::WorldState;
 
 constexpr std::uint32_t Seed = 0x1234;
 
-// La CRT con `draws` rand() sacados desde Seed.
 CrtRandom After(int draws)
 {
     CrtRandom random(Seed);
@@ -53,7 +54,7 @@ std::uint32_t PackedAfter(int draws)
     return packed;
 }
 
-// Cada vuelta abre, sube y cierra el contador (4) y lee el byte del foco (1).
+// Each loop opens, raises and closes the counter (4) and reads the focus byte (1).
 TEST(WinMainLoopTest, AQuietLoopDrawsFiveAndCountsIt)
 {
     WinMainCounters counters;
@@ -66,8 +67,8 @@ TEST(WinMainLoopTest, AQuietLoopDrawsFiveAndCountsIt)
     EXPECT_EQ(counters.rounds, 0);
 }
 
-// 0x4bbd44: la vuelta 31 cierra el primero, abre, sube y cierra el segundo, y con la ventana sin minimizar
-// (0x4bdaef) deja los dos en 0, cada uno con su cierre, antes de la cola común: 4 * 5 + 1.
+// 0x4bbd44: loop 31 closes the first, opens, raises and closes the second, and with the window not minimized
+// (0x4bdaef) leaves both at 0, each with its close, before the common tail: 4 * 5 + 1.
 TEST(WinMainLoopTest, TheThirtyFirstLoopResetsBothCounters)
 {
     WinMainCounters counters;
@@ -83,13 +84,13 @@ TEST(WinMainLoopTest, TheThirtyFirstLoopResetsBothCounters)
     EXPECT_EQ(counters.loops, 0);
     EXPECT_EQ(counters.rounds, 0);
 
-    // Y vuelve a empezar: la vuelta siguiente es la 1.
+    // And it starts again: the next loop is 1.
     StepTheWinMainLoop(counters, random);
     EXPECT_EQ(random.State(), After(30 * 5 + 21 + 5).State());
     EXPECT_EQ(counters.loops, 1);
 }
 
-// 0x63945d, después de 0x637700: abre y cierra el contador.
+// 0x63945d, after 0x637700: opens and closes the counter.
 TEST(WinMainLoopTest, TheFrameClosesTheCounterWithFour)
 {
     CrtRandom random(Seed);
@@ -112,7 +113,7 @@ TEST(WinMainLoopTest, DeviasClosesEachReachedCoordinateRead)
          {Case{204, 13, 4, false}, Case{215, 13, 8, false}, Case{205, 12, 12, false}, Case{205, 13, 16, true},
           Case{214, 31, 16, true}, Case{214, 32, 16, false}})
     {
-        Client::Scenes::ActorState hero;
+        Client::Kernel::ActorState hero;
         hero.cellX = x;
         hero.cellY = y;
         CrtRandom random(Seed);
@@ -126,7 +127,7 @@ TEST(WinMainLoopTest, DeviasClosesEachReachedCoordinateRead)
             EXPECT_EQ(hero.cellYLeft, PackedAfter(draws - 4));
         }
     }
-    Client::Scenes::ActorState hero;
+    Client::Kernel::ActorState hero;
     hero.cellX = 205;
     hero.cellY = 13;
     hero.cellXAccesses = 1;
@@ -140,7 +141,7 @@ TEST(WinMainLoopTest, DeviasClosesEachReachedCoordinateRead)
     EXPECT_EQ(hero.cellYLeft, PackedAfter(4));
 }
 
-// Una vuelta entera con su frame: 9, y 25 en la de las rondas.
+// A whole loop with its frame: 9, and 25 in the rounds one.
 TEST(WinMainLoopTest, ThirtyOneLoopsWithTheirFramesDrawTwoHundredNinetyFive)
 {
     WinMainCounters counters;
@@ -242,7 +243,7 @@ TEST(WinMainLoopTest, CrywolfAtStageFiveRequestsItsSound)
 
         tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, true);
 
-        EXPECT_EQ(runtime.lastSoundId, std::optional<std::int32_t>(sound));
+        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{sound});
     }
 }
 
@@ -271,7 +272,7 @@ TEST(WinMainLoopTest, TheGameMusicStepsBeforeTheFrameCounterCloses)
 
     tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, true);
 
-    EXPECT_EQ(tail.world->Runtime().lastSoundId, std::optional<std::int32_t>(ForestSound));
+    EXPECT_EQ(tail.world->Runtime().lastSoundId, Client::Audio::SoundId{ForestSound});
 }
 
 TEST(WinMainLoopTest, TheCrywolfSoundNeedsItsMapAndItsStage)
@@ -310,7 +311,7 @@ TEST(WinMainLoopTest, TheMapMusicReadsTheDeviasChurchWithTheLoopsRandom)
         LoopTail tail;
         auto& runtime = tail.world->Runtime();
         runtime.map = DeviasMap;
-        auto& hero = tail.world->Actors()[runtime.hero];
+        auto& hero = tail.world->Hero();
         hero.safeZone = safeZone;
         hero.cellX = 205;
         hero.cellY = 13;
@@ -328,7 +329,7 @@ TEST(WinMainLoopTest, TheSlideTimerRunsBetweenTheFrameCounterAndTheNextTurn)
 {
     constexpr int Texts = 16;
     constexpr std::uint32_t Period = 60'000;
-    constexpr int UntilThePick = 9 + 4 + 1 + Client::Render::Models::OwnRecordCloseRandoms;
+    constexpr int UntilThePick = 9 + 4 + 1 + Client::Models::OwnRecordCloseRandoms;
     LoopTail tail;
     auto& banner = tail.world->Runtime().hud.slides;
     banner.maxLevels[0] = 15;

@@ -1,4 +1,4 @@
-#include "Scenes/ItemDrawing.h"
+#include "Actors/Drawing/ItemDrawing.h"
 
 #include "Core/Expected.h"
 #include "Data/Models/Model.h"
@@ -8,11 +8,12 @@
 #include "Models/IModelLibrary.h"
 #include "Math/RoundedMath.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/Pass3D.h"
 #include "Render/SpriteVertex.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/CharacterDrawing.h"
-#include "Scenes/GameItemSpecialDrawing.h"
+#include "Actors/Drawing/CharacterDrawing.h"
+#include "Actors/Drawing/GameItemSpecialDrawing.h"
 
 #include <gtest/gtest.h>
 
@@ -31,14 +32,14 @@
 
 namespace
 {
+using Client::Actors::Drawing::ItemPart;
+using Client::Actors::Drawing::ItemPartOwner;
+using Client::Actors::Drawing::ObjectOutlinePass;
+using Client::Actors::Drawing::SkinIndexOf;
+using Client::Actors::Drawing::WornParts;
+using Client::Math::BoneTransform;
 using Client::Render::Color;
 using Client::Render::TextureSlot;
-using Client::Render::Models::BoneTransform;
-using Client::Scenes::ItemPart;
-using Client::Scenes::ItemPartOwner;
-using Client::Scenes::ObjectOutlinePass;
-using Client::Scenes::SkinIndexOf;
-using Client::Scenes::WornParts;
 
 constexpr std::uint16_t Head = 0x1ec;
 constexpr std::uint16_t Helm = 0x1013;
@@ -62,7 +63,7 @@ float X(std::uint16_t model)
 }
 
 // One triangle per model of `Models`, at x = X(model), on the texture slot given to it.
-class PartLibrary final : public Client::Render::Models::IModelLibrary
+class PartLibrary final : public Client::Models::IModelLibrary
 {
 public:
     void Add(std::uint16_t id, TextureSlot slot = TextureSlot{0x400})
@@ -79,18 +80,18 @@ public:
         entry.slots = {slot};
     }
 
-    [[nodiscard]] const Client::Data::Models::Model* Find(std::uint16_t id) const override
+    [[nodiscard]] const Client::Data::Models::Model* Find(Client::Models::ModelId id) const override
     {
-        const auto found = m_models.find(id);
+        const auto found = m_models.find(id.Value());
         return found == m_models.end() ? nullptr : &found->second.model;
     }
-    [[nodiscard]] const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    [[nodiscard]] const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    [[nodiscard]] std::span<const TextureSlot> MeshTextures(std::uint16_t id) const override
+    [[nodiscard]] std::span<const TextureSlot> MeshTextures(Client::Models::ModelId id) const override
     {
-        const auto found = m_models.find(id);
+        const auto found = m_models.find(id.Value());
         if (found == m_models.end())
             return {};
         return found->second.slots;
@@ -121,14 +122,16 @@ protected:
 
     Client::Core::Expected<void, std::string> DrawPart(const ItemPart& part)
     {
-        return Client::Scenes::DrawItemPart(m_batch, m_models, m_owner, part, Clock, m_context,
-                                            [this](const glm::vec3& position) { m_boxes.push_back(position); });
+        return Client::Actors::Drawing::DrawItemPart(m_batch, m_models, m_owner, part, Clock, m_context,
+                                                     [this](const glm::vec3& position)
+                                                     { m_boxes.push_back(position); });
     }
 
     Client::Core::Expected<void, std::string> DrawWorn(const WornParts& parts, std::uint8_t characterClass)
     {
-        return Client::Scenes::DrawWornParts(m_batch, m_models, m_owner, parts, characterClass, Clock, m_context,
-                                             [this](const glm::vec3& position) { m_boxes.push_back(position); });
+        return Client::Actors::Drawing::DrawWornParts(m_batch, m_models, m_owner, parts, characterClass, Clock,
+                                                      m_context, [this](const glm::vec3& position)
+                                                      { m_boxes.push_back(position); });
     }
 
     // The x of the first vertex of each triangle drawn, in order.
@@ -155,8 +158,8 @@ protected:
     Client::Render::ModelBatch m_batch;
     std::array<BoneTransform, 1> m_bones{BoneTransform(1.0f)};
     float m_light = 1.0f;
-    Client::Scenes::ItemSpecialDrawContext m_special;
-    Client::Scenes::ItemDrawContext m_context;
+    Client::Actors::Drawing::ItemSpecialDrawContext m_special;
+    Client::Actors::Drawing::ItemDrawContext m_context;
     ItemPartOwner m_owner;
     std::vector<glm::vec3> m_boxes;
 };
@@ -256,7 +259,7 @@ TEST_F(ItemDrawingTest, TheClassFourHelmLightsTheHeadNowAndTheBootsNextFrame)
     m_batch.Begin(Client::Render::Pass3D{});
     m_special.worldClock = 1571.0f;
     ASSERT_TRUE(DrawWorn(parts, 4).HasValue());
-    EXPECT_NEAR(m_light, 0.7 + 0.1 * Client::Render::Models::RoundedSin(1.571), 1e-6);
+    EXPECT_NEAR(m_light, 0.7 + 0.1 * Client::Math::RoundedSin(1.571), 1e-6);
     const std::vector<Color> second = DrawnColors();
 
     ASSERT_EQ(first.size(), 3u);

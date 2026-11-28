@@ -1,16 +1,17 @@
 #include "Network/Xor32Packet.h"
 #include "Models/IModelLibrary.h"
-#include "Scenes/Emote.h"
+#include "Actors/Emote.h"
 
 #include "Data/Models/Model.h"
-#include "Data/Models/PlayerModels.h"
+#include "Tables/PlayerModels.h"
 #include "Network/Delivery.h"
-#include "Protocol/Movement.h"
+#include "Protocol/Movement/Movement.h"
 #include "Protocol/Outgoing.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ActorState.h"
-#include "UI/Emotes.h"
+#include "Kernel/ActorState.h"
+#include "Tables/AddedEmotes.h"
 
 #include "support/Bytes.h"
 #include "support/PlayerActors.h"
@@ -25,40 +26,40 @@
 #include <string>
 #include <vector>
 
-// Scenes::PlayTheEmote (0x576a60) y DoTheEmote (un caso de 0x576eb0): la compuerta, el +1 del elfo y los C1 05 18.
+// Actors::PlayTheEmote (0x576a60) y DoTheEmote (un caso de 0x576eb0): la compuerta, el +1 del elfo y los C1 05 18.
 // Los valores salen del ASM (0x576a84..0x576e97 y los casos), no de una corrida.
 namespace
 {
-using Client::Scenes::ActorState;
-using Client::Scenes::EmoteContext;
+using Client::Actors::EmoteCase;
+using Client::Actors::EmoteContext;
+using Client::Kernel::ActorState;
 using Client::Tests::Bytes;
 using Client::Tests::SameBytes;
-using Client::UI::EmoteCase;
 
 constexpr std::uint8_t ElfClass = 2;
 // Un tipo que no es jugador, como el de un transformado (0x45), con sus acciones.
 constexpr std::uint16_t TransformedModel = 0x30;
 
 // Player.bmd con 205 acciones y el modelo de un transformado, con las que diga el test; ninguno más.
-class EmoteModels final : public Client::Render::Models::IModelLibrary
+class EmoteModels final : public Client::Models::IModelLibrary
 {
 public:
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t model) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId model) const override
     {
-        if (model == Client::Data::Models::PlayerSkeletonModel)
+        if (model.Value() == Client::Tables::PlayerSkeletonModel)
             return &player;
-        return model == TransformedModel ? &transformed : nullptr;
+        return model.Value() == TransformedModel ? &transformed : nullptr;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return {};
     }
-    Client::Render::Models::Skeleton player = Client::Tests::PlayerActionsSkeleton();
-    Client::Render::Models::Skeleton transformed;
+    Client::Models::Skeleton player = Client::Tests::PlayerActionsSkeleton();
+    Client::Models::Skeleton transformed;
 };
 
 class EmoteTest : public ::testing::Test
@@ -103,7 +104,7 @@ TEST_F(EmoteTest, AStandingHeroAnimatesAndSendsTwoEqualActions)
         m_sent.clear();
         m_hero->animation.action = action;
         m_hero->angles.z = 100.0f;
-        ASSERT_TRUE(Client::Scenes::DoTheEmote(EmoteCase{0x99, 0x83}, Context()).HasValue());
+        ASSERT_TRUE(Client::Actors::DoTheEmote(EmoteCase{0x99, 0x83}, Context()).HasValue());
         EXPECT_EQ(m_hero->animation.action, 0x99);
         ExpectSent(2, 3, 0x83);
     }
@@ -121,7 +122,7 @@ TEST_F(EmoteTest, AHeroThatIsNotStandingSendsOnlyTheCase)
         m_sent.clear();
         m_hero->animation.action = action;
         m_hero->angles.z = -30.0f;
-        ASSERT_TRUE(Client::Scenes::DoTheEmote(EmoteCase{0xa9, 0x8b}, Context()).HasValue());
+        ASSERT_TRUE(Client::Actors::DoTheEmote(EmoteCase{0xa9, 0x8b}, Context()).HasValue());
         EXPECT_EQ(m_hero->animation.action, action);
         ExpectSent(1, 0, 0x8b);
     }
@@ -150,7 +151,7 @@ TEST_F(EmoteTest, TheElfTakesTheNextAnimationOutsideTheSharedOnes)
         m_sent.clear();
         m_hero->characterClass = tested.characterClass;
         m_hero->animation.action = 1;
-        const auto played = Client::Scenes::PlayTheEmote(*m_hero, EmoteCase{tested.animation, 0x8d}, Context());
+        const auto played = Client::Actors::PlayTheEmote(*m_hero, EmoteCase{tested.animation, 0x8d}, Context());
         ASSERT_TRUE(played.HasValue());
         EXPECT_TRUE(played.Value());
         EXPECT_EQ(m_hero->animation.action, tested.played);
@@ -163,7 +164,7 @@ TEST_F(EmoteTest, AnAnimationTheModelDoesNotHaveStillSends)
 {
     m_models.player.actions.resize(0x99);
     m_hero->animation.action = 2;
-    ASSERT_TRUE(Client::Scenes::DoTheEmote(EmoteCase{0x99, 0x83}, Context()).HasValue());
+    ASSERT_TRUE(Client::Actors::DoTheEmote(EmoteCase{0x99, 0x83}, Context()).HasValue());
     EXPECT_EQ(m_hero->animation.action, 2);
     ExpectSent(2, 1, 0x83);
 }
@@ -177,7 +178,7 @@ TEST_F(EmoteTest, AnotherActorTakesTheDirectionFromTheHero)
     other->angles.z = 200.0f;
     m_hero->angles.z = 0.0f;
     m_hero->animation.action = 0x20;
-    const auto played = Client::Scenes::PlayTheEmote(*other, EmoteCase{0xc0, 0x94}, Context());
+    const auto played = Client::Actors::PlayTheEmote(*other, EmoteCase{0xc0, 0x94}, Context());
     ASSERT_TRUE(played.HasValue());
     EXPECT_TRUE(played.Value());
     EXPECT_EQ(other->animation.action, 0xc0);
@@ -186,7 +187,7 @@ TEST_F(EmoteTest, AnotherActorTakesTheDirectionFromTheHero)
 
     m_sent.clear();
     other->animation.action = 0x0d;
-    const auto walking = Client::Scenes::PlayTheEmote(*other, EmoteCase{0xad, 0x8d}, Context());
+    const auto walking = Client::Actors::PlayTheEmote(*other, EmoteCase{0xad, 0x8d}, Context());
     ASSERT_TRUE(walking.HasValue());
     EXPECT_FALSE(walking.Value());
     EXPECT_EQ(other->animation.action, 0x0d);
@@ -197,7 +198,7 @@ TEST_F(EmoteTest, AnotherActorTakesTheDirectionFromTheHero)
 TEST_F(EmoteTest, WithoutASenderTheEmoteIsAnError)
 {
     m_hero->animation.action = 1;
-    const auto done = Client::Scenes::DoTheEmote(EmoteCase{0x99, 0x83},
+    const auto done = Client::Actors::DoTheEmote(EmoteCase{0x99, 0x83},
                                                  EmoteContext{.hero = *m_hero, .models = m_models, .send = {}});
     ASSERT_FALSE(done.HasValue());
     EXPECT_NE(done.Error().find("0x576b3e"), std::string::npos);
@@ -211,22 +212,51 @@ TEST_F(EmoteTest, TheAnimationUsesTheModelOfTheActorType)
     m_hero->type = TransformedModel;
     m_hero->animation.action = 1;
     m_models.transformed.actions.resize(0x99);
-    ASSERT_TRUE(Client::Scenes::DoTheEmote(EmoteCase{0x99, 0x83}, Context()).HasValue());
+    ASSERT_TRUE(Client::Actors::DoTheEmote(EmoteCase{0x99, 0x83}, Context()).HasValue());
     EXPECT_EQ(m_hero->animation.action, 1);
     ExpectSent(2, 1, 0x83);
 
     m_sent.clear();
     m_models.transformed.actions.resize(0x9a);
-    ASSERT_TRUE(Client::Scenes::DoTheEmote(EmoteCase{0x99, 0x83}, Context()).HasValue());
+    ASSERT_TRUE(Client::Actors::DoTheEmote(EmoteCase{0x99, 0x83}, Context()).HasValue());
     EXPECT_EQ(m_hero->animation.action, 0x99);
     ExpectSent(2, 1, 0x83);
 
     m_sent.clear();
     m_hero->type = 0x31;
     m_hero->animation.action = 1;
-    const auto missing = Client::Scenes::DoTheEmote(EmoteCase{0x99, 0x83}, Context());
+    const auto missing = Client::Actors::DoTheEmote(EmoteCase{0x99, 0x83}, Context());
     ASSERT_FALSE(missing.HasValue());
     EXPECT_NE(missing.Error().find("0x4ea030"), std::string::npos);
     EXPECT_TRUE(m_sent.empty());
+}
+// MuRet's added emote goes the way of a case: with the hero standing, its action and two equal C1 18.
+TEST_F(EmoteTest, AnAddedEmoteAnimatesAndSendsItsActionTwice)
+{
+    m_models.player.actions.resize(210);
+    m_hero->animation.action = 1;
+    m_hero->angles.z = 100.0f;
+    const Client::Tables::AddedEmote wave{
+        .action = 205, .elfAction = 207, .keysPerStep = 0.32f, .repeats = true, .triggers = {"wave"}};
+
+    ASSERT_TRUE(Client::Actors::DoTheAddedEmote(wave, Context()).HasValue());
+
+    EXPECT_EQ(m_hero->animation.action, 205);
+    ExpectSent(2, 3, 205);
+}
+
+// An elf takes the row's elfAction, and the C1 18 still carries the action.
+TEST_F(EmoteTest, AnElfTakesTheAddedEmotesElfAction)
+{
+    m_models.player.actions.resize(210);
+    m_hero->characterClass = ElfClass;
+    m_hero->animation.action = 1;
+    const Client::Tables::AddedEmote wave{
+        .action = 205, .elfAction = 207, .keysPerStep = 0.32f, .repeats = true, .triggers = {"wave"}};
+
+    ASSERT_TRUE(Client::Actors::DoTheAddedEmote(wave, Context()).HasValue());
+
+    EXPECT_EQ(m_hero->animation.action, 207);
+    ExpectSent(2, 1, 205);
 }
 } // namespace

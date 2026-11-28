@@ -1,34 +1,39 @@
 #include "Models/IModelLibrary.h"
-#include "World/GameModelEffects.h"
+#include "Effects/GameModelEffects.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
-#include "Scenes/FaunaJointCreation.h"
+#include "Joints/FaunaJointCreation.h"
+#include "Kernel/DrawTailState.h"
 #include "Scenes/GameDrawTail.h"
-#include "Scenes/CharacterDrawing.h"
+#include "Actors/Drawing/CharacterDrawing.h"
 #include "Render/ModelBatch.h"
 #include "Render/Pass3D.h"
 #include "Render/TextureSlot.h"
 #include "Data/Models/Model.h"
 #include "Core/IClock.h"
-#include "World/SphereFrustum.h"
-#include "Scenes/GameParticles.h"
-#include "Scenes/WorldState.h"
-#include "Scenes/WorldMap.h"
-#include "World/IFishStepServices.h"
+#include "Terrain/SphereFrustum.h"
+#include "Effects/GameParticles.h"
+#include "Kernel/WorldState.h"
+#include "Kernel/WorldMap.h"
+#include "Kernel/JointRequest.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Math/OriginalRetainedMath.h"
 #include "Math/OriginalRotation.h"
 #include "Models/Skeleton.h"
-#include "World/KalimaWorld.h"
-#include "World/ModelEffects.h"
-#include "World/Particles.h"
-#include "World/ParticleOwner.h"
-#include "World/SelectionParticleKernels.h"
-#include "World/Sprites.h"
-#include "World/TerrainLighting.h"
-#include "World/WorldObjectStepServices.h"
+#include "Models/ModelId.h"
+#include "Kernel/KalimaWater.h"
+#include "MapScripts/Kalima/KalimaWorld.h"
+#include "Effects/ModelEffects.h"
+#include "Particles/Particles.h"
+#include "Particles/ParticleOwner.h"
+#include "Particles/SelectionParticleKernels.h"
+#include "Particles/Sprites.h"
+#include "Terrain/TerrainLighting.h"
+#include "Terrain/DynamicWorldLight.h"
+#include "Audio/SoundId.h"
 
+#include "support/KalimaWaves.h"
 #include "support/PlayerActors.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -50,19 +55,19 @@
 
 namespace
 {
-// 0x523b8b..0x523d35 con el subtipo 3 (el pulso de la 0xf8/1): el mismo paso que la estela 0x105/0. Con la flecha viva,
-// +0xe4 90 más, sus ángulos en +0x1c y en +0x28, la partida en la posición de antes y la posición en la de ella; el
-// puntero retiene el lugar aunque cambie el tipo. Con la flecha apagada, la vida en −1 y la cola lo libera.
+// 0x523b8b..0x523d35 with subtype 3 (the 0xf8/1's pulse): the same step as trail 0x105/0. With the arrow alive, +0xe4
+// 90 more, its angles in +0x1c and +0x28, the start at the previous position and the position at the arrow's; the
+// pointer keeps the slot even if the type changes. With the arrow dead, life at −1 and the tail frees it.
 TEST(GameModelEffectsTest, TheVolleyPulseStepsLikeTheTrailAndRetiresWithItsArrow)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    Client::World::ModelEffect projectile;
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    Client::Effects::ModelEffect projectile;
     projectile.alive = true;
     projectile.type = 0xf8;
     projectile.subtype = 1;
     projectile.transform.position = {10, 20, 30};
     projectile.transform.angles = {0, 60, 90};
-    Client::World::ModelEffect pulse;
+    Client::Effects::ModelEffect pulse;
     pulse.alive = true;
     pulse.type = 0x105;
     pulse.subtype = 3;
@@ -71,9 +76,9 @@ TEST(GameModelEffectsTest, TheVolleyPulseStepsLikeTheTrailAndRetiresWithItsArrow
     pulse.owner.effect = &projectile;
     Client::Crt::CrtRandom random(1);
     const std::int32_t map = 34;
-    const Client::World::ModelEffectStepServices services{.map = &map};
+    const Client::Effects::ModelEffectStepServices services{.map = &map};
 
-    auto result = Client::World::StepGameModelEffect(pulse, nullptr, *particles, 0, random, nullptr, services);
+    auto result = Client::Effects::StepGameModelEffect(pulse, nullptr, *particles, 0, random, nullptr, services);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(pulse.alive);
     EXPECT_EQ(pulse.life, 9);
@@ -82,12 +87,12 @@ TEST(GameModelEffectsTest, TheVolleyPulseStepsLikeTheTrailAndRetiresWithItsArrow
     EXPECT_EQ(pulse.transform.angles, projectile.transform.angles);
     EXPECT_EQ(pulse.copiedAngles, (glm::vec3{0, 90, 90}));
     projectile.type = 0xc1a;
-    result = Client::World::StepGameModelEffect(pulse, nullptr, *particles, 0, random, nullptr, services);
+    result = Client::Effects::StepGameModelEffect(pulse, nullptr, *particles, 0, random, nullptr, services);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(pulse.alive);
     EXPECT_EQ(pulse.turnDirection, 180.0f);
     projectile.alive = false;
-    result = Client::World::StepGameModelEffect(pulse, nullptr, *particles, 0, random, nullptr, services);
+    result = Client::Effects::StepGameModelEffect(pulse, nullptr, *particles, 0, random, nullptr, services);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_FALSE(pulse.alive);
     EXPECT_EQ(pulse.life, -2);
@@ -96,13 +101,13 @@ TEST(GameModelEffectsTest, TheVolleyPulseStepsLikeTheTrailAndRetiresWithItsArrow
 
 TEST(GameModelEffectsTest, TheShortBowTrailFollowsThePhysicalArrowSlotAndRunsItsCommonTail)
 {
-    Client::World::Particles particles;
-    Client::World::ModelEffect arrow;
+    Client::Particles::Particles particles;
+    Client::Effects::ModelEffect arrow;
     arrow.alive = true;
     arrow.type = 0xdb;
     arrow.transform.position = {100, 200, 300};
     arrow.transform.angles = {10, 20, 30};
-    Client::World::ModelEffect trail;
+    Client::Effects::ModelEffect trail;
     trail.alive = true;
     trail.type = 0x105;
     trail.life = 100;
@@ -110,8 +115,8 @@ TEST(GameModelEffectsTest, TheShortBowTrailFollowsThePhysicalArrowSlotAndRunsIts
     trail.owner.effect = &arrow;
     Client::Crt::CrtRandom random(1);
     const std::int32_t map = 0;
-    const Client::World::ModelEffectStepServices services{.map = &map};
-    auto result = Client::World::StepGameModelEffect(trail, nullptr, particles, 0, random, nullptr, services);
+    const Client::Effects::ModelEffectStepServices services{.map = &map};
+    auto result = Client::Effects::StepGameModelEffect(trail, nullptr, particles, 0, random, nullptr, services);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(trail.life, 99);
     EXPECT_EQ(trail.turnDirection, 90);
@@ -119,16 +124,18 @@ TEST(GameModelEffectsTest, TheShortBowTrailFollowsThePhysicalArrowSlotAndRunsIts
     EXPECT_EQ(trail.transform.position, arrow.transform.position);
     EXPECT_EQ(trail.transform.angles, arrow.transform.angles);
     EXPECT_EQ(trail.copiedAngles, (glm::vec3{10, 90, 30}));
-    arrow.type = 0x123; // El original sigue el lugar reutilizado, no una generación ni un tipo.
+    arrow.type = 0x123; // The original follows the reused slot, not a generation or a type.
     arrow.transform.position = {400, 500, 600};
-    ASSERT_TRUE(Client::World::StepGameModelEffect(trail, nullptr, particles, 0, random, nullptr, services).HasValue());
+    ASSERT_TRUE(
+        Client::Effects::StepGameModelEffect(trail, nullptr, particles, 0, random, nullptr, services).HasValue());
     EXPECT_EQ(trail.life, 98);
     EXPECT_EQ(trail.turnDirection, 180);
     EXPECT_EQ(trail.start, (glm::vec3{100, 200, 300}));
     EXPECT_EQ(trail.transform.position, arrow.transform.position);
     EXPECT_EQ(trail.copiedAngles, (glm::vec3{10, 180, 30}));
     arrow.alive = false;
-    ASSERT_TRUE(Client::World::StepGameModelEffect(trail, nullptr, particles, 0, random, nullptr, services).HasValue());
+    ASSERT_TRUE(
+        Client::Effects::StepGameModelEffect(trail, nullptr, particles, 0, random, nullptr, services).HasValue());
     EXPECT_FALSE(trail.alive);
     EXPECT_EQ(trail.life, -2);
     EXPECT_EQ(trail.turnDirection, 180);
@@ -137,23 +144,23 @@ TEST(GameModelEffectsTest, TheShortBowTrailFollowsThePhysicalArrowSlotAndRunsIts
 
 TEST(GameModelEffectsTest, TheShortBowTrailPublishesAndAdvancesAnimationEvenOnItsDeadOwnerTick)
 {
-    Client::World::Particles particles;
-    Client::World::ModelEffect arrow;
+    Client::Particles::Particles particles;
+    Client::Effects::ModelEffect arrow;
     arrow.alive = true;
     arrow.transform.position = {100, 200, 300};
-    Client::World::ModelEffect trail;
+    Client::Effects::ModelEffect trail;
     trail.alive = true;
     trail.type = 0x105;
     trail.life = 100;
     trail.speed = 0.25f;
     trail.owner.effect = &arrow;
     trail.transform.position = {1, 2, 3};
-    Client::Render::Models::Skeleton skeleton;
+    Client::Models::Skeleton skeleton;
     skeleton.actions.resize(1, {.repeats = false, .speed = 1, .keyCount = 2});
     Client::Crt::CrtRandom random(1);
     const std::int32_t map = 0;
     int published = 0;
-    Client::World::ModelEffectStepServices services{.map = &map};
+    Client::Effects::ModelEffectStepServices services{.map = &map};
     services.publishAction = [&](std::uint16_t type, std::uint8_t action)
     {
         EXPECT_EQ(type, 0x105);
@@ -163,12 +170,12 @@ TEST(GameModelEffectsTest, TheShortBowTrailPublishesAndAdvancesAnimationEvenOnIt
         ++published;
     };
     ASSERT_TRUE(
-        Client::World::StepGameModelEffect(trail, &skeleton, particles, 0, random, nullptr, services).HasValue());
+        Client::Effects::StepGameModelEffect(trail, &skeleton, particles, 0, random, nullptr, services).HasValue());
     EXPECT_EQ(trail.animation.frame, 0.25f);
     EXPECT_EQ(trail.previousPosition, (glm::vec3{1, 2, 3}));
     arrow.alive = false;
     ASSERT_TRUE(
-        Client::World::StepGameModelEffect(trail, &skeleton, particles, 0, random, nullptr, services).HasValue());
+        Client::Effects::StepGameModelEffect(trail, &skeleton, particles, 0, random, nullptr, services).HasValue());
     EXPECT_EQ(trail.animation.frame, 0.5f);
     EXPECT_EQ(trail.life, -2);
     EXPECT_FALSE(trail.alive);
@@ -176,11 +183,11 @@ TEST(GameModelEffectsTest, TheShortBowTrailPublishesAndAdvancesAnimationEvenOnIt
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 2).State());
 }
 
-// 0x52d78f: la estela 0x105/0 sigue por 0x52da92 → 0x602e90 con su malla, Piercing.bmd (0x615700), en los dos pases
-// del mundo. En el segundo, 0x52d66a..0x52d693 la filtra por blendMesh.
+// 0x52d78f: trail 0x105/0 goes on through 0x52da92 → 0x602e90 with its mesh, Piercing.bmd (0x615700), in both world
+// passes. In the second, 0x52d66a..0x52d693 filters it by blendMesh.
 TEST(GameModelEffectsTest, TheShortBowTrailDrawsPiercingBmdInBothNativePasses)
 {
-    class TriangleModels final : public Client::Render::Models::IModelLibrary
+    class TriangleModels final : public Client::Models::IModelLibrary
     {
     public:
         TriangleModels()
@@ -192,35 +199,35 @@ TEST(GameModelEffectsTest, TheShortBowTrailDrawsPiercingBmdInBothNativePasses)
             mesh.triangles = {{3, {0, 1, 2, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}};
             mesh.textureName = "Piercing.jpg";
             model.meshes = {mesh};
-            Client::Render::Models::SkeletonBone bone;
-            bone.actions = {{Client::Render::Models::BoneKey{}}};
+            Client::Models::SkeletonBone bone;
+            bone.actions = {{Client::Models::BoneKey{}}};
             skeleton.bones = {bone};
-            skeleton.actions = {Client::Render::Models::ActionInfo{.keyCount = 1}};
+            skeleton.actions = {Client::Models::ActionInfo{.keyCount = 1}};
         }
-        const Client::Data::Models::Model* Find(std::uint16_t id) const override
+        const Client::Data::Models::Model* Find(Client::Models::ModelId id) const override
         {
-            found.push_back(id);
+            found.push_back(id.Value());
             return &model;
         }
-        const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+        const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
         {
             return &skeleton;
         }
-        std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+        std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
         {
             return textures;
         }
         Client::Data::Models::Model model;
-        Client::Render::Models::Skeleton skeleton;
+        Client::Models::Skeleton skeleton;
         std::array<Client::Render::TextureSlot, 1> textures{Client::Render::TextureSlot{0x400}};
         mutable std::vector<std::uint16_t> found;
     } models;
-    Client::World::ModelEffect trail;
+    Client::Effects::ModelEffect trail;
     trail.alive = true;
     trail.type = 0x105;
     trail.objectState.blendMesh = 0;
     trail.alpha = 1;
-    const Client::World::SphereFrustum frustum;
+    const Client::Terrain::SphereFrustum frustum;
     for (const std::uint8_t mode : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{2}})
     {
         SCOPED_TRACE(mode);
@@ -250,16 +257,16 @@ TEST(GameModelEffectsTest, TheShortBowTrailOnlyDisturbsKalimaForThePublishedHero
         for (const bool heroOwner : {false, true})
         {
             SCOPED_TRACE(map);
-            Client::World::Particles particles;
-            auto water = std::make_unique<Client::World::KalimaWorld>(map);
+            Client::Particles::Particles particles;
+            auto water = std::make_unique<Client::MapScripts::Kalima::KalimaWorld>(map);
             auto expectedWater = water->CloneForFrame();
             int hero = 0;
             int other = 0;
-            Client::World::ModelEffect arrow;
+            Client::Effects::ModelEffect arrow;
             arrow.alive = true;
             arrow.ownerContext = heroOwner ? &hero : &other;
             arrow.transform.position = {1000.25f, 2000.5f, 300};
-            Client::World::ModelEffect trail;
+            Client::Effects::ModelEffect trail;
             trail.alive = true;
             trail.type = 0x105;
             trail.life = 100;
@@ -271,11 +278,11 @@ TEST(GameModelEffectsTest, TheShortBowTrailOnlyDisturbsKalimaForThePublishedHero
             {
                 ASSERT_TRUE(expectedWater->Disturb(10, 20, 2, -200, expected).HasValue());
             }
-            const Client::World::ModelEffectStepServices services{.map = &map, .hero = &hero};
+            const Client::Effects::ModelEffectStepServices services{.map = &map, .hero = &hero};
             const auto stepped =
-                Client::World::StepGameModelEffect(trail, nullptr, particles, 0, random, water.get(), services);
+                Client::Effects::StepGameModelEffect(trail, nullptr, particles, 0, random, water.get(), services);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-            EXPECT_EQ(water->Waves().planes, expectedWater->Waves().planes);
+            EXPECT_EQ(water->Waves().planes, Client::Tests::WavesOf(*expectedWater).planes);
             EXPECT_EQ(random.State(), expected.State());
             EXPECT_EQ(trail.life, 99);
         }
@@ -283,14 +290,14 @@ TEST(GameModelEffectsTest, TheShortBowTrailOnlyDisturbsKalimaForThePublishedHero
 
 TEST(GameModelEffectsTest, NoriaUpdatesLightAndPitchThenTheCommonLifeWithOneRandom)
 {
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 322;
     effect.life = 100;
     effect.turnDirection = 3.0f;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
-    const auto result = Client::World::StepGameModelEffect(effect, nullptr, particles, 0.0f, random);
+    const auto result = Client::Effects::StepGameModelEffect(effect, nullptr, particles, 0.0f, random);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(effect.light, glm::vec3(0.01f));
     EXPECT_EQ(effect.transform.angles.y, 7.0f);
@@ -299,14 +306,14 @@ TEST(GameModelEffectsTest, NoriaUpdatesLightAndPitchThenTheCommonLifeWithOneRand
 }
 TEST(GameModelEffectsTest, MagicalTeleportCreatesEighteenSparksWithThreeAnglesEach)
 {
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
-    effect.type = Client::World::TeleportEffect;
+    effect.type = Client::Effects::TeleportEffect;
     effect.life = 10;
     effect.transform.position = {100.0f, 200.0f, 300.0f};
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
-    const auto result = Client::World::StepGameModelEffect(effect, nullptr, particles, 0.0f, random);
+    const auto result = Client::Effects::StepGameModelEffect(effect, nullptr, particles, 0.0f, random);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(effect.life, 9);
     ASSERT_TRUE(particles.All()[0].alive);
@@ -321,70 +328,70 @@ TEST(GameModelEffectsTest, MagicalTeleportCreatesEighteenSparksWithThreeAnglesEa
 }
 TEST(GameModelEffectsTest, AFullSparkPoolConsumesOnlyTheModelEffectPrefix)
 {
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
-    effect.type = Client::World::TeleportEffect;
+    effect.type = Client::Effects::TeleportEffect;
     effect.life = 10;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     for (auto& particle : particles.All())
         particle.alive = true;
     Client::Crt::CrtRandom random(1);
-    ASSERT_TRUE(Client::World::StepGameModelEffect(effect, nullptr, particles, 0.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(effect, nullptr, particles, 0.0f, random).HasValue());
     EXPECT_EQ(effect.life, 9);
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 1).State());
 }
 TEST(GameModelEffectsTest, TeleportSparksUseTheirOwnShrinkRatherThanTheRavenFade)
 {
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
     const auto created =
-        particles.CreateChecked(Client::World::SparkParticle, {}, {}, {1.0f, 0.5f, 0.25f}, 1, 12.0f, 0.0f, random);
+        particles.CreateChecked(Client::Particles::SparkParticle, {}, {}, {1.0f, 0.5f, 0.25f}, 1, 12.0f, 0.0f, random);
     ASSERT_TRUE(created.HasValue());
     ASSERT_TRUE(created.Value().has_value());
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 3).State());
-    const auto step = Client::World::StepParticlesChecked(particles, random);
+    const auto step = Client::Particles::StepParticlesChecked(particles, random);
     ASSERT_TRUE(step.HasValue());
     EXPECT_EQ(particles.All()[0].scale, 10.0f);
     EXPECT_EQ(particles.All()[0].light, glm::vec3(1.0f, 0.5f, 0.25f));
 }
 TEST(GameModelEffectsTest, NoriaUsesTheStoredBlueArgumentAtANonzeroClock)
 {
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 324;
     effect.life = 100;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
-    ASSERT_TRUE(Client::World::StepGameModelEffect(effect, nullptr, particles, 1000.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(effect, nullptr, particles, 1000.0f, random).HasValue());
     EXPECT_EQ(std::bit_cast<std::uint32_t>(effect.light.x), 0x3e40c25fu);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(effect.light.y), 0x3e55553du);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(effect.light.z), 0x3e4f93a4u);
 }
 TEST(GameModelEffectsTest, TextureEffectsSkipTheNativeModelAnimationRange)
 {
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
-    effect.type = Client::World::ArrivalEffect;
+    effect.type = Client::Effects::ArrivalEffect;
     effect.life = 100;
     effect.speed = 1.0f;
     effect.animation.frame = 1.0f;
-    Client::Render::Models::Skeleton skeleton;
+    Client::Models::Skeleton skeleton;
     skeleton.actions.resize(1);
     skeleton.actions[0].keyCount = 4;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
-    ASSERT_TRUE(Client::World::StepGameModelEffect(effect, &skeleton, particles, 1000.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(effect, &skeleton, particles, 1000.0f, random).HasValue());
     EXPECT_EQ(effect.animation.frame, 1.0f);
     EXPECT_EQ(effect.life, 99);
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 1).State());
 }
 TEST(GameModelEffectsTest, SparseParticleSlotsPreserveTheirPayloadAndConsumeOnlyTheirThreeAngles)
 {
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
-    effect.type = Client::World::TeleportEffect;
+    effect.type = Client::Effects::TeleportEffect;
     effect.life = 10;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     for (auto& particle : particles.All())
         particle.alive = true;
     particles.All()[5].alive = false;
@@ -392,7 +399,7 @@ TEST(GameModelEffectsTest, SparseParticleSlotsPreserveTheirPayloadAndConsumeOnly
     particles.All()[5].field38 = 0x12345678;
     particles.All()[5].rotationFactor = 23.0f;
     Client::Crt::CrtRandom random(1);
-    ASSERT_TRUE(Client::World::StepGameModelEffect(effect, nullptr, particles, 0.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(effect, nullptr, particles, 0.0f, random).HasValue());
     EXPECT_EQ(particles.All()[5].scale, 12.0f);
     EXPECT_EQ(particles.All()[7].scale, 6.0f);
     EXPECT_EQ(particles.All()[5].position.z, 24.0f);
@@ -401,21 +408,21 @@ TEST(GameModelEffectsTest, SparseParticleSlotsPreserveTheirPayloadAndConsumeOnly
     EXPECT_EQ(particles.All()[5].rotationFactor, 23.0f);
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 7).State());
 }
-// 0x520d11..0x520fd1, la mariposa 0xae del 0x3c de la selección: el giro según +0x88, la deriva y el aleteo
-// de la velocidad z, el freno contra la altura del terreno (más 50 sube, más 150 baja), el salto de z, la
-// luz del subtipo y el sprite 0x5ac de escala 1 en su lugar, antes del paso común.
+// 0x520d11..0x520fd1, the selection's 0x3c butterfly 0xae: the turn by +0x88, the drift and flap of the z speed, the
+// brake against the terrain height (at +50 it rises, at +150 it falls), the z jump, the subtype's light and the 0x5ac
+// sprite with scale 1 at its place, before the common step.
 struct Butterfly
 {
-    Client::World::ModelEffect effect;
-    Client::World::Particles particles;
-    Client::World::FrameSprites sprites;
+    Client::Effects::ModelEffect effect;
+    Client::Particles::Particles particles;
+    Client::Particles::FrameSprites sprites;
     double height = 1000.0;
-    Client::World::ModelEffectStepServices services;
+    Client::Effects::ModelEffectStepServices services;
 
     explicit Butterfly(std::int32_t subtype)
     {
         effect.alive = true;
-        effect.type = Client::World::ButterflyEffect;
+        effect.type = Client::Effects::ButterflyEffect;
         effect.subtype = subtype;
         effect.life = 250;
         effect.state = 1;
@@ -457,8 +464,8 @@ TEST(GameModelEffectsTest, TheButterflyFlutterKeepsItsHeightBandAndGlowsWithItsS
             const float z = static_cast<float>((draws.Next() % 15 - 7) * static_cast<double>(0.3f) + 300.0);
             const double level = ((draws.Next() & 31) + 64) * static_cast<double>(0.01f);
 
-            const auto stepped = Client::World::StepGameModelEffect(butterfly.effect, nullptr, butterfly.particles,
-                                                                    0.0f, random, nullptr, butterfly.services);
+            const auto stepped = Client::Effects::StepGameModelEffect(butterfly.effect, nullptr, butterfly.particles,
+                                                                      0.0f, random, nullptr, butterfly.services);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
             EXPECT_EQ(butterfly.effect.transform.angles.z, static_cast<float>(state > 0 ? 10.0 + turn : 10.0 - turn));
             EXPECT_EQ(butterfly.effect.velocity.z, velocity);
@@ -476,8 +483,8 @@ TEST(GameModelEffectsTest, TheButterflyFlutterKeepsItsHeightBandAndGlowsWithItsS
     }
 }
 
-// 0x520ec6..0x520fb1: la /3 brilla (0,7; 0,9; 0,5) y, con rand() & 1 en 0, suelta una 5c5/7 con la luz del
-// efecto, tres desplazamientos de (rand() & 15) − 8 sorteados antes de sumarse.
+// 0x520ec6..0x520fb1: the /3 shines (0.7; 0.9; 0.5) and, with rand() & 1 at 0, releases a 0x5c5/7 with the effect's
+// light, three shifts of (rand() & 15) − 8 drawn before being added.
 TEST(GameModelEffectsTest, TheLargeButterflyDropsASparkOnEvenDraws)
 {
     int sparks = 0;
@@ -487,11 +494,11 @@ TEST(GameModelEffectsTest, TheLargeButterflyDropsASparkOnEvenDraws)
         Client::Crt::CrtRandom random(seed);
         Client::Crt::CrtRandom draws(seed);
         static_cast<void>(draws.Next()); // 0x5208c5.
-        static_cast<void>(draws.Next()); // El giro.
+        static_cast<void>(draws.Next()); // The turn.
         if ((draws.Next() & 31) == 0)
-            static_cast<void>(draws.Next()); // La deriva.
-        static_cast<void>(draws.Next());     // El aleteo.
-        static_cast<void>(draws.Next());     // El salto.
+            static_cast<void>(draws.Next()); // The drift.
+        static_cast<void>(draws.Next());     // The flap.
+        static_cast<void>(draws.Next());     // The jump.
         const double level = ((draws.Next() & 31) + 64) * static_cast<double>(0.01f);
         const bool spark = (draws.Next() & 1) == 0;
         glm::vec3 offset{};
@@ -500,8 +507,8 @@ TEST(GameModelEffectsTest, TheLargeButterflyDropsASparkOnEvenDraws)
             for (int axis = 0; axis < 3; ++axis)
                 offset[axis] = static_cast<float>((draws.Next() & 15) - 8);
         }
-        const auto stepped = Client::World::StepGameModelEffect(butterfly.effect, nullptr, butterfly.particles, 0.0f,
-                                                                random, nullptr, butterfly.services);
+        const auto stepped = Client::Effects::StepGameModelEffect(butterfly.effect, nullptr, butterfly.particles, 0.0f,
+                                                                  random, nullptr, butterfly.services);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         const auto& sprite = butterfly.sprites.Sprites()[0];
         EXPECT_EQ(sprite.light, glm::vec3(static_cast<float>(level * static_cast<double>(0.7f)),
@@ -512,7 +519,7 @@ TEST(GameModelEffectsTest, TheLargeButterflyDropsASparkOnEvenDraws)
         if (!spark)
             continue;
         ++sparks;
-        EXPECT_EQ(particle.type, Client::World::FairySparkParticle);
+        EXPECT_EQ(particle.type, Client::Particles::FairySparkParticle);
         EXPECT_EQ(particle.subtype, 7);
         EXPECT_EQ(particle.light, glm::vec3(0.5f));
         EXPECT_EQ(particle.position.x, 100.0f + offset.x);
@@ -522,29 +529,29 @@ TEST(GameModelEffectsTest, TheLargeButterflyDropsASparkOnEvenDraws)
     EXPECT_GT(sparks, 0);
 }
 
-// Sin la altura del terreno corta en 0x520dad; sin la tabla de sprites, en 0x520fd1.
+// Without the terrain height it stops at 0x520dad; without the sprite table, at 0x520fd1.
 TEST(GameModelEffectsTest, TheButterflyNeedsTheTerrainHeightAndTheSpriteTable)
 {
     Butterfly heightless(0);
     heightless.services.terrainHeight = {};
     Client::Crt::CrtRandom random(5);
-    auto cut = Client::World::StepGameModelEffect(heightless.effect, nullptr, heightless.particles, 0.0f, random,
-                                                  nullptr, heightless.services);
+    auto cut = Client::Effects::StepGameModelEffect(heightless.effect, nullptr, heightless.particles, 0.0f, random,
+                                                    nullptr, heightless.services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x520dad"), std::string::npos);
 
     Butterfly spriteless(0);
     spriteless.services.sprites = nullptr;
-    cut = Client::World::StepGameModelEffect(spriteless.effect, nullptr, spriteless.particles, 0.0f, random, nullptr,
-                                             spriteless.services);
+    cut = Client::Effects::StepGameModelEffect(spriteless.effect, nullptr, spriteless.particles, 0.0f, random, nullptr,
+                                               spriteless.services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x520fd1"), std::string::npos);
 }
 
-// Los efectos del Dungeon y de Lost Tower, sin dueño y con la animación común fuera (sin esqueleto).
-Client::World::ModelEffect DungeonEffect(std::int16_t type, std::int32_t life)
+// Dungeon and Lost Tower effects, ownerless and with the common animation off (no skeleton).
+Client::Effects::ModelEffect DungeonEffect(std::int16_t type, std::int32_t life)
 {
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = type;
     effect.life = life;
@@ -555,7 +562,7 @@ Client::World::ModelEffect DungeonEffect(std::int16_t type, std::int32_t life)
     return effect;
 }
 
-// La primera semilla cuya sorteo número `draw` (desde 0) cumple la condición.
+// The first seed whose draw number `draw` (from 0) meets the condition.
 std::uint32_t SeedWhereDraw(int draw, bool (*condition)(int))
 {
     for (std::uint32_t seed = 1;; ++seed)
@@ -568,30 +575,30 @@ std::uint32_t SeedWhereDraw(int draw, bool (*condition)(int))
     }
 }
 
-// 0x52444d..0x5244ae: la z suma la caída (+0xe4), que pierde 1; con el suelo por encima, se apoya, la caída
-// rebota a −0,4f, pierde 4 de vida y 2 en la y de su velocidad (que 0x51fc80 suma girada en el mismo paso).
-// Un solo rand(), el del prefijo. previousPosition guarda la posición de antes del paso entero.
+// 0x52444d..0x5244ae: z adds the fall (+0xe4), which loses 1; with the ground above, it rests, the fall bounces to
+// −0.4f, it loses 4 life and 2 in its speed's y (which 0x51fc80 adds rotated in the same step). A single rand(), the
+// prefix's. previousPosition keeps the position before the whole step.
 TEST(GameModelEffectsTest, TheFallingStoneFallsAndBouncesOnTheGround)
 {
-    Client::World::ModelEffect falling = DungeonEffect(Client::World::FallingStoneEffect, 30);
+    Client::Effects::ModelEffect falling = DungeonEffect(Client::Effects::FallingStoneEffect, 30);
     falling.turnDirection = -2.0f;
-    Client::World::Particles particles;
-    Client::World::ModelEffectStepServices services;
+    Client::Particles::Particles particles;
+    Client::Effects::ModelEffectStepServices services;
     services.terrainHeight = [](float, float) { return 50.0; };
     Client::Crt::CrtRandom random(1);
     ASSERT_TRUE(
-        Client::World::StepGameModelEffect(falling, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+        Client::Effects::StepGameModelEffect(falling, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
     EXPECT_EQ(falling.transform.position, glm::vec3(1000.0f, 1000.0f, 98.0f));
     EXPECT_EQ(falling.turnDirection, -3.0f);
     EXPECT_EQ(falling.life, 29);
     EXPECT_EQ(falling.velocity, glm::vec3(0.0f));
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 1).State());
 
-    Client::World::ModelEffect landing = DungeonEffect(Client::World::FallingStoneEffect, 30);
+    Client::Effects::ModelEffect landing = DungeonEffect(Client::Effects::FallingStoneEffect, 30);
     landing.turnDirection = -2.0f;
     services.terrainHeight = [](float, float) { return 120.25; };
     ASSERT_TRUE(
-        Client::World::StepGameModelEffect(landing, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+        Client::Effects::StepGameModelEffect(landing, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
     EXPECT_EQ(landing.transform.position, glm::vec3(1000.0f, 998.0f, 120.25f));
     EXPECT_EQ(landing.turnDirection, static_cast<float>(-3.0 * static_cast<double>(std::bit_cast<float>(0xbecccccdu))));
     EXPECT_EQ(landing.life, 25);
@@ -599,27 +606,28 @@ TEST(GameModelEffectsTest, TheFallingStoneFallsAndBouncesOnTheGround)
     EXPECT_EQ(landing.previousPosition, glm::vec3(1000.0f, 1000.0f, 100.0f));
 
     services.terrainHeight = {};
-    Client::World::ModelEffect blind = DungeonEffect(Client::World::FallingStoneEffect, 30);
-    const auto cut = Client::World::StepGameModelEffect(blind, nullptr, particles, 0.0f, random, nullptr, services);
+    Client::Effects::ModelEffect blind = DungeonEffect(Client::Effects::FallingStoneEffect, 30);
+    const auto cut = Client::Effects::StepGameModelEffect(blind, nullptr, particles, 0.0f, random, nullptr, services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x524473"), std::string::npos) << cut.Error();
 }
 
-// La piedra 0x10b del ataque a las estatuas de Blood Castle. El alta (0x51bafb): nueve rand() con el 0x10b, que pasa al
-// subtipo 1, y ocho con el 0x10a; la z 50 más, sin dueño. El paso (0x52531d): la velocidad sin girar se suma y queda
-// por 0,9f (por 1,1f más con el subtipo 1), la caída suma y pierde 3; en el aire se inclina escala · 16 y en el suelo
-// se apoya, la caída por −0,2f, pierde 5 de vida y se inclina escala · 128; +0x174 = vida · 0,1f. Después, rand() % 10:
-// con 0 corta en 0x5252e6 (el polvo 0x5f3/0 va en un local sin escribir, Q-C1176); si no, la cola común resta la vida.
+// Stone 0x10b of the attack on Blood Castle's statues. The creation (0x51bafb): nine rand() with the 0x10b, which goes
+// to subtype 1, and eight with the 0x10a; z 50 more, no owner. The step (0x52531d): the unrotated speed is added and
+// multiplied by 0.9f (by 1.1f more with subtype 1), the fall adds and loses 3; in the air it tilts scale · 16 and on
+// the ground it rests, the fall times −0.2f, loses 5 life and tilts scale · 128; +0x174 = life · 0.1f. Then, rand() %
+// 10: with 0 it stops at 0x5252e6 (the 0x5f3/0 dust goes in an unwritten local, Q-C1176); otherwise, the common tail
+// takes the life.
 TEST(GameModelEffectsTest, TheStatueStonesJumpFallTiltAndCutAtTheDust)
 {
     {
-        Client::World::ModelEffects effects;
+        Client::Effects::ModelEffects effects;
         Client::Crt::CrtRandom random(7);
-        const auto slot = effects.CreateDebris(Client::World::DebrisEffect, {1000.0f, 1000.0f, 100.0f}, glm::vec3(0.0f),
-                                               glm::vec3(1.0f), random);
+        const auto slot = effects.CreateDebris(Client::Effects::DebrisEffect, {1000.0f, 1000.0f, 100.0f},
+                                               glm::vec3(0.0f), glm::vec3(1.0f), random);
         ASSERT_TRUE(slot.has_value());
         EXPECT_EQ(random.State(), Client::Tests::AfterDraws(7, 9).State());
-        const Client::World::ModelEffect& stone = effects.Effects()[*slot];
+        const Client::Effects::ModelEffect& stone = effects.Effects()[*slot];
         EXPECT_EQ(stone.subtype, 1);
         EXPECT_EQ(stone.transform.position, glm::vec3(1000.0f, 1000.0f, 150.0f));
         EXPECT_GE(stone.life, 32);
@@ -629,7 +637,7 @@ TEST(GameModelEffectsTest, TheStatueStonesJumpFallTiltAndCutAtTheDust)
         EXPECT_FALSE(stone.hasOwner);
         EXPECT_EQ(stone.disturbanceState, 0xffff);
         Client::Crt::CrtRandom other(7);
-        const auto first = effects.CreateDebris(Client::World::FirstDebrisEffect, glm::vec3(0.0f), glm::vec3(0.0f),
+        const auto first = effects.CreateDebris(Client::Effects::FirstDebrisEffect, glm::vec3(0.0f), glm::vec3(0.0f),
                                                 glm::vec3(1.0f), other);
         ASSERT_TRUE(first.has_value());
         EXPECT_EQ(other.State(), Client::Tests::AfterDraws(7, 8).State());
@@ -637,7 +645,7 @@ TEST(GameModelEffectsTest, TheStatueStonesJumpFallTiltAndCutAtTheDust)
     }
     const auto stone = []
     {
-        Client::World::ModelEffect effect = DungeonEffect(Client::World::DebrisEffect, 40);
+        Client::Effects::ModelEffect effect = DungeonEffect(Client::Effects::DebrisEffect, 40);
         effect.subtype = 1;
         effect.velocity = {0.0f, 10.0f, 0.0f};
         effect.turnDirection = 5.0f;
@@ -645,15 +653,15 @@ TEST(GameModelEffectsTest, TheStatueStonesJumpFallTiltAndCutAtTheDust)
         return effect;
     };
     const auto times = [](double a, float b) { return static_cast<float>(a * static_cast<double>(b)); };
-    Client::World::Particles particles;
-    Client::World::ModelEffectStepServices services;
+    Client::Particles::Particles particles;
+    Client::Effects::ModelEffectStepServices services;
     const std::uint32_t quiet = SeedWhereDraw(1, [](int draw) { return draw % 10 != 0; });
     {
-        Client::World::ModelEffect flying = stone();
+        Client::Effects::ModelEffect flying = stone();
         services.terrainHeight = [](float, float) { return 0.0; };
         Client::Crt::CrtRandom random(quiet);
-        ASSERT_TRUE(
-            Client::World::StepGameModelEffect(flying, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+        ASSERT_TRUE(Client::Effects::StepGameModelEffect(flying, nullptr, particles, 0.0f, random, nullptr, services)
+                        .HasValue());
         EXPECT_EQ(flying.velocity.y,
                   times(times(10.0, std::bit_cast<float>(0x3f666666u)), std::bit_cast<float>(0x3f8ccccdu)));
         EXPECT_EQ(flying.turnDirection, 2.0f);
@@ -665,10 +673,10 @@ TEST(GameModelEffectsTest, TheStatueStonesJumpFallTiltAndCutAtTheDust)
         EXPECT_FALSE(particles.Any());
     }
     {
-        Client::World::ModelEffect landing = stone();
+        Client::Effects::ModelEffect landing = stone();
         services.terrainHeight = [](float, float) { return 1000.0; };
         Client::Crt::CrtRandom random(quiet);
-        ASSERT_TRUE(Client::World::StepGameModelEffect(landing, nullptr, particles, 0.0f, random, nullptr, services)
+        ASSERT_TRUE(Client::Effects::StepGameModelEffect(landing, nullptr, particles, 0.0f, random, nullptr, services)
                         .HasValue());
         EXPECT_EQ(landing.turnDirection, times(2.0, std::bit_cast<float>(0xbe4ccccdu)));
         EXPECT_EQ(landing.transform.angles.x, -128.0f);
@@ -676,13 +684,13 @@ TEST(GameModelEffectsTest, TheStatueStonesJumpFallTiltAndCutAtTheDust)
         EXPECT_EQ(landing.life, 34);
     }
     {
-        // El paso en que rand() % 10 da 0: corta en 0x5252e6 después de sus dos rand(), sin el polvo ni la cola.
+        // The step where rand() % 10 gives 0: it stops at 0x5252e6 after its two rand(), without the dust or the tail.
         const std::uint32_t dusty = SeedWhereDraw(1, [](int draw) { return draw % 10 == 0; });
-        Client::World::ModelEffect raising = stone();
+        Client::Effects::ModelEffect raising = stone();
         services.terrainHeight = [](float, float) { return 0.0; };
         Client::Crt::CrtRandom random(dusty);
         const auto cut =
-            Client::World::StepGameModelEffect(raising, nullptr, particles, 0.0f, random, nullptr, services);
+            Client::Effects::StepGameModelEffect(raising, nullptr, particles, 0.0f, random, nullptr, services);
         ASSERT_FALSE(cut.HasValue());
         EXPECT_NE(cut.Error().find("0x5252e6"), std::string::npos) << cut.Error();
         EXPECT_NE(cut.Error().find("P-C232"), std::string::npos) << cut.Error();
@@ -693,30 +701,30 @@ TEST(GameModelEffectsTest, TheStatueStonesJumpFallTiltAndCutAtTheDust)
         EXPECT_FALSE(particles.Any());
     }
     services.terrainHeight = {};
-    Client::World::ModelEffect blind = stone();
+    Client::Effects::ModelEffect blind = stone();
     Client::Crt::CrtRandom random(quiet);
-    const auto cut = Client::World::StepGameModelEffect(blind, nullptr, particles, 0.0f, random, nullptr, services);
+    const auto cut = Client::Effects::StepGameModelEffect(blind, nullptr, particles, 0.0f, random, nullptr, services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x5253d9"), std::string::npos) << cut.Error();
 }
 
-// 0x5239c8..0x523b3a con el subtipo 0: la velocidad sin girar se suma y queda por 0,9f; la caída suma y
-// pierde 3; en el aire se inclina escala · 32 y en el suelo se apoya, rebota a −0,5, pierde 4 de vida y se
-// inclina escala · 128. Con rand() % 10 en 0, un fuego 5d9 de subtipo rand() % 3 + 1 con su luz.
+// 0x5239c8..0x523b3a with subtype 0: the unrotated speed is added and multiplied by 0.9f; the fall adds and loses 3; in
+// the air it tilts scale · 32 and on the ground it rests, bounces to −0.5, loses 4 life and tilts scale · 128. With
+// rand() % 10 at 0, a 0x5d9 fire of subtype rand() % 3 + 1 with its light.
 TEST(GameModelEffectsTest, TheStoneChipsDragTiltBounceAndSometimesBurn)
 {
     const std::uint32_t burns = SeedWhereDraw(1, [](int value) { return value % 10 == 0; });
     const std::uint32_t cold = SeedWhereDraw(1, [](int value) { return value % 10 != 0; });
     {
-        Client::World::ModelEffect chip = DungeonEffect(Client::World::FirstStoneChipEffect, 40);
+        Client::Effects::ModelEffect chip = DungeonEffect(Client::Effects::FirstStoneChipEffect, 40);
         chip.velocity = {10.0f, 0.0f, 0.0f};
         chip.turnDirection = 5.0f;
-        Client::World::Particles particles;
-        Client::World::ModelEffectStepServices services;
+        Client::Particles::Particles particles;
+        Client::Effects::ModelEffectStepServices services;
         services.terrainHeight = [](float, float) { return 0.0; };
         Client::Crt::CrtRandom random(cold);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(chip, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+            Client::Effects::StepGameModelEffect(chip, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
         EXPECT_EQ(chip.velocity.x, static_cast<float>(10.0 * static_cast<double>(std::bit_cast<float>(0x3f666666u))));
         EXPECT_EQ(chip.turnDirection, 2.0f);
         EXPECT_EQ(chip.transform.angles.x, -32.0f);
@@ -726,14 +734,14 @@ TEST(GameModelEffectsTest, TheStoneChipsDragTiltBounceAndSometimesBurn)
         EXPECT_EQ(random.State(), Client::Tests::AfterDraws(cold, 2).State());
     }
     {
-        Client::World::ModelEffect chip = DungeonEffect(Client::World::SecondStoneChipEffect, 40);
+        Client::Effects::ModelEffect chip = DungeonEffect(Client::Effects::SecondStoneChipEffect, 40);
         chip.turnDirection = 5.0f;
-        Client::World::Particles particles;
-        Client::World::ModelEffectStepServices services;
+        Client::Particles::Particles particles;
+        Client::Effects::ModelEffectStepServices services;
         services.terrainHeight = [](float, float) { return 200.0; };
         Client::Crt::CrtRandom random(burns);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(chip, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+            Client::Effects::StepGameModelEffect(chip, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
         EXPECT_EQ(chip.transform.position.z, 200.0f);
         EXPECT_EQ(chip.turnDirection, -1.0f);
         EXPECT_EQ(chip.transform.angles.x, -128.0f);
@@ -746,33 +754,33 @@ TEST(GameModelEffectsTest, TheStoneChipsDragTiltBounceAndSometimesBurn)
     }
 }
 
-// 0x523980, 0x523a3a y 0x523ad2: la piedrita 0xc8/0xc9 de la columna (subtipo 0xc) cae como la /0 (la velocidad sin
-// girar, el arrastre, la caída, el rebote y la inclinación) y, con rand() % 10 en 0, suelta su fuego 5d9 con el subtipo
-// rand() % 3 + 1 y su luz.
+// 0x523980, 0x523a3a and 0x523ad2: the column's small stone 0xc8/0xc9 (subtype 0xc) falls like the /0 (the unrotated
+// speed, the drag, the fall, the bounce and the tilt) and, with rand() % 10 at 0, releases its 0x5d9 fire with subtype
+// rand() % 3 + 1 and its light.
 TEST(GameModelEffectsTest, TheColumnChipFallsAndBurnsLikeTheFirstOne)
 {
     const std::uint32_t burns = SeedWhereDraw(1, [](int value) { return value % 10 == 0; });
     const std::uint32_t cold = SeedWhereDraw(1, [](int value) { return value % 10 != 0; });
-    for (const std::int16_t type : {Client::World::FirstStoneChipEffect, Client::World::SecondStoneChipEffect})
+    for (const std::int16_t type : {Client::Effects::FirstStoneChipEffect, Client::Effects::SecondStoneChipEffect})
     {
         SCOPED_TRACE(type);
         for (const std::uint32_t seed : {cold, burns})
         {
             SCOPED_TRACE(seed);
-            // La /0xc y su gemela /0, con la misma semilla, el mismo empuje y el mismo terreno.
-            std::array<Client::World::ModelEffect, 2> chips{DungeonEffect(type, 40), DungeonEffect(type, 40)};
-            std::array<std::unique_ptr<Client::World::Particles>, 2> particles{
-                std::make_unique<Client::World::Particles>(), std::make_unique<Client::World::Particles>()};
+            // The /0xc and its twin /0, with the same seed, the same push and the same terrain.
+            std::array<Client::Effects::ModelEffect, 2> chips{DungeonEffect(type, 40), DungeonEffect(type, 40)};
+            std::array<std::unique_ptr<Client::Particles::Particles>, 2> particles{
+                std::make_unique<Client::Particles::Particles>(), std::make_unique<Client::Particles::Particles>()};
             std::array<Client::Crt::CrtRandom, 2> randoms{Client::Crt::CrtRandom(seed), Client::Crt::CrtRandom(seed)};
-            chips[0].subtype = Client::World::ColumnStoneChipSubtype;
-            Client::World::ModelEffectStepServices services;
+            chips[0].subtype = Client::Effects::ColumnStoneChipSubtype;
+            Client::Effects::ModelEffectStepServices services;
             services.terrainHeight = [](float, float) { return 0.0; };
             for (std::size_t twin = 0; twin < chips.size(); ++twin)
             {
                 chips[twin].velocity = {10.0f, 0.0f, 0.0f};
                 chips[twin].turnDirection = 5.0f;
-                const auto stepped = Client::World::StepGameModelEffect(chips[twin], nullptr, *particles[twin], 0.0f,
-                                                                        randoms[twin], nullptr, services);
+                const auto stepped = Client::Effects::StepGameModelEffect(chips[twin], nullptr, *particles[twin], 0.0f,
+                                                                          randoms[twin], nullptr, services);
                 ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
             }
             const auto& column = chips[0];
@@ -800,23 +808,23 @@ TEST(GameModelEffectsTest, TheColumnChipFallsAndBurnsLikeTheFirstOne)
     }
 }
 
-// Los pedazos 0xe5 y 0xe6 de la muerte del 0x16b (subtipo 0) entran por 0x523926 → 0x523974 y dan el paso de la
-// piedrita; con rand() % 10 en 0 no sueltan nada (0x523b10): el del prefijo y el % 10.
+// Pieces 0xe5 and 0xe6 of the 0x16b's death (subtype 0) enter through 0x523926 → 0x523974 and take the small stone's
+// step; with rand() % 10 at 0 they release nothing (0x523b10): the prefix's and the % 10.
 TEST(GameModelEffectsTest, TheSplintersStepLikeChipsAndNeverBurn)
 {
     const std::uint32_t burns = SeedWhereDraw(1, [](int value) { return value % 10 == 0; });
-    for (const std::int16_t type : {Client::World::FirstSplinterEffect, Client::World::SecondSplinterEffect})
+    for (const std::int16_t type : {Client::Effects::FirstSplinterEffect, Client::Effects::SecondSplinterEffect})
     {
         SCOPED_TRACE(type);
-        Client::World::ModelEffect splinter = DungeonEffect(type, 40);
+        Client::Effects::ModelEffect splinter = DungeonEffect(type, 40);
         splinter.velocity = {10.0f, 0.0f, 0.0f};
         splinter.turnDirection = 5.0f;
-        auto particles = std::make_unique<Client::World::Particles>();
-        Client::World::ModelEffectStepServices services;
+        auto particles = std::make_unique<Client::Particles::Particles>();
+        Client::Effects::ModelEffectStepServices services;
         services.terrainHeight = [](float, float) { return 0.0; };
         Client::Crt::CrtRandom random(burns);
         const auto stepped =
-            Client::World::StepGameModelEffect(splinter, nullptr, *particles, 0.0f, random, nullptr, services);
+            Client::Effects::StepGameModelEffect(splinter, nullptr, *particles, 0.0f, random, nullptr, services);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(splinter.velocity.x,
                   static_cast<float>(10.0 * static_cast<double>(std::bit_cast<float>(0x3f666666u))));
@@ -831,8 +839,8 @@ TEST(GameModelEffectsTest, TheSplintersStepLikeChipsAndNeverBurn)
 
 TEST(GameModelEffectsTest, TheRisingStoneChipAcceleratesWithoutTerrainOrFire)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    auto chip = DungeonEffect(Client::World::FirstStoneChipEffect, 2);
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    auto chip = DungeonEffect(Client::Effects::FirstStoneChipEffect, 2);
     chip.subtype = 1;
     chip.transform.angles = {0, 0, 90};
     chip.velocity = {0, 10, 0};
@@ -840,7 +848,7 @@ TEST(GameModelEffectsTest, TheRisingStoneChipAcceleratesWithoutTerrainOrFire)
     const auto start = chip.transform.position;
     Client::Crt::CrtRandom random(1);
 
-    auto result = Client::World::StepGameModelEffect(chip, nullptr, *particles, 0.0f, random);
+    auto result = Client::Effects::StepGameModelEffect(chip, nullptr, *particles, 0.0f, random);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(chip.previousPosition, start);
@@ -852,7 +860,7 @@ TEST(GameModelEffectsTest, TheRisingStoneChipAcceleratesWithoutTerrainOrFire)
     EXPECT_EQ(chip.life, 1);
     EXPECT_TRUE(chip.alive);
 
-    result = Client::World::StepGameModelEffect(chip, nullptr, *particles, 0.0f, random);
+    result = Client::Effects::StepGameModelEffect(chip, nullptr, *particles, 0.0f, random);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(chip.transform.position.z, start.z + 16.5f);
@@ -862,25 +870,25 @@ TEST(GameModelEffectsTest, TheRisingStoneChipAcceleratesWithoutTerrainOrFire)
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 2).State());
 }
 
-// 0x523985..0x523a62 con la /2 (la de las tormentas): se mueve y sube como la /1 con los ángulos de antes y, después
-// del movimiento, gira 20 en z (0x523a44, 0x6b86d0). Sin terreno ni fuego: sólo el rand() de la luz de cada paso.
+// 0x523985..0x523a62 with the /2 (the storms'): it moves and rises like the /1 with the previous angles and, after the
+// move, turns 20 in z (0x523a44, 0x6b86d0). No terrain or fire: only each step's light rand().
 TEST(GameModelEffectsTest, TheSpinningStoneChipRisesAndTurnsTwentyEachStep)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    auto chip = DungeonEffect(Client::World::SecondStoneChipEffect, 3);
-    chip.subtype = Client::World::SpinningStoneChipSubtype;
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    auto chip = DungeonEffect(Client::Effects::SecondStoneChipEffect, 3);
+    chip.subtype = Client::Effects::SpinningStoneChipSubtype;
     chip.transform.angles = {0, 0, 90};
     chip.velocity = {0, 10, 0};
     chip.turnDirection = 8;
     Client::Crt::CrtRandom random(1);
-    // La gemela: el movimiento con los ángulos de antes, el arrastre, la caída, el giro de 20 y la cola común
-    // (StepModelEffect, 0x52cb98), escritos aparte.
+    // The twin: the move with the previous angles, the drag, the fall, the turn of 20 and the common tail
+    // (StepModelEffect, 0x52cb98), written separately.
     auto twin = chip;
     for (int step = 0; step < 2; ++step)
     {
         SCOPED_TRACE(step);
-        const auto moved = Client::Render::Models::OriginalVectorRotate(
-            twin.velocity, Client::Render::Models::OriginalAngleMatrix(twin.transform.angles));
+        const auto moved =
+            Client::Math::OriginalVectorRotate(twin.velocity, Client::Math::OriginalAngleMatrix(twin.transform.angles));
         for (int axis = 0; axis < 3; ++axis)
             twin.transform.position[axis] = static_cast<float>(static_cast<double>(moved[axis]) +
                                                                static_cast<double>(twin.transform.position[axis]));
@@ -891,9 +899,9 @@ TEST(GameModelEffectsTest, TheSpinningStoneChipRisesAndTurnsTwentyEachStep)
                                                        static_cast<double>(twin.turnDirection));
         twin.transform.angles.z = static_cast<float>(static_cast<double>(twin.transform.angles.z) + 20.0);
         twin.turnDirection = static_cast<float>(static_cast<double>(twin.turnDirection) + 0.5);
-        Client::World::StepModelEffect(twin, nullptr);
+        Client::Effects::StepModelEffect(twin, nullptr);
 
-        const auto result = Client::World::StepGameModelEffect(chip, nullptr, *particles, 0.0f, random);
+        const auto result = Client::Effects::StepGameModelEffect(chip, nullptr, *particles, 0.0f, random);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(chip.transform.position, twin.transform.position);
@@ -906,24 +914,24 @@ TEST(GameModelEffectsTest, TheSpinningStoneChipRisesAndTurnsTwentyEachStep)
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 2).State());
 }
 
-// El pedazo de hielo 0xca de 0x52e810 entra en 0x523974 con el subtipo 0: el mismo paso que la piedrita (se arrastra,
-// cae, rebota y se inclina) y, con rand() % 10 en 0, el aliento 5f2/0 con su luz y escala 1 en lugar del fuego, sin el
-// rand() de su subtipo (0x523af4 y 0x523b47): el prefijo, el % 10 y los dos de la creación de 0x54184b. Otro subtipo
-// corta en 0x523974.
+// 0x52e810's ice piece 0xca enters 0x523974 with subtype 0: the same step as the small stone (drags, falls, bounces
+// and tilts) and, with rand() % 10 at 0, the 0x5f2/0 breath with its light and scale 1 instead of the fire, without its
+// subtype's rand() (0x523af4 and 0x523b47): the prefix, the % 10 and the two of 0x54184b's creation. Another subtype
+// stops at 0x523974.
 TEST(GameModelEffectsTest, TheIceShardStepsLikeAChipAndSometimesBreathes)
 {
     const std::uint32_t breathes = SeedWhereDraw(1, [](int value) { return value % 10 == 0; });
     const std::uint32_t cold = SeedWhereDraw(1, [](int value) { return value % 10 != 0; });
-    Client::World::ModelEffectStepServices services;
+    Client::Effects::ModelEffectStepServices services;
     services.terrainHeight = [](float, float) { return 200.0; };
     {
-        Client::World::ModelEffect shard = DungeonEffect(Client::World::IceShardEffect, 40);
+        Client::Effects::ModelEffect shard = DungeonEffect(Client::Effects::IceShardEffect, 40);
         shard.velocity = {10.0f, 0.0f, 0.0f};
         shard.turnDirection = 5.0f;
-        auto particles = std::make_unique<Client::World::Particles>();
+        auto particles = std::make_unique<Client::Particles::Particles>();
         Client::Crt::CrtRandom random(breathes);
-        ASSERT_TRUE(
-            Client::World::StepGameModelEffect(shard, nullptr, *particles, 0.0f, random, nullptr, services).HasValue());
+        ASSERT_TRUE(Client::Effects::StepGameModelEffect(shard, nullptr, *particles, 0.0f, random, nullptr, services)
+                        .HasValue());
         EXPECT_EQ(shard.velocity.x, static_cast<float>(10.0 * static_cast<double>(std::bit_cast<float>(0x3f666666u))));
         EXPECT_EQ(shard.turnDirection, -1.0f);
         EXPECT_EQ(shard.transform.angles.x, -128.0f);
@@ -932,58 +940,58 @@ TEST(GameModelEffectsTest, TheIceShardStepsLikeAChipAndSometimesBreathes)
         ASSERT_TRUE(breath.alive);
         EXPECT_EQ(breath.type, 0x5f2);
         EXPECT_EQ(breath.subtype, 0);
-        // Donde quedó antes de 0x51fc80, que después le suma la velocidad girada.
+        // Where it was before 0x51fc80, which then adds the rotated speed.
         EXPECT_EQ(breath.position, glm::vec3(1010.0f, 1000.0f, 200.0f));
         EXPECT_FALSE(particles->All()[1].alive);
         EXPECT_EQ(random.State(), Client::Tests::AfterDraws(breathes, 2 + 2).State());
     }
     {
-        Client::World::ModelEffect shard = DungeonEffect(Client::World::IceShardEffect, 40);
-        auto particles = std::make_unique<Client::World::Particles>();
+        Client::Effects::ModelEffect shard = DungeonEffect(Client::Effects::IceShardEffect, 40);
+        auto particles = std::make_unique<Client::Particles::Particles>();
         Client::Crt::CrtRandom random(cold);
-        ASSERT_TRUE(
-            Client::World::StepGameModelEffect(shard, nullptr, *particles, 0.0f, random, nullptr, services).HasValue());
+        ASSERT_TRUE(Client::Effects::StepGameModelEffect(shard, nullptr, *particles, 0.0f, random, nullptr, services)
+                        .HasValue());
         EXPECT_FALSE(particles->Any());
         EXPECT_EQ(random.State(), Client::Tests::AfterDraws(cold, 2).State());
     }
-    Client::World::ModelEffect owned = DungeonEffect(Client::World::IceShardEffect, 40);
+    Client::Effects::ModelEffect owned = DungeonEffect(Client::Effects::IceShardEffect, 40);
     owned.subtype = 5;
-    auto particles = std::make_unique<Client::World::Particles>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
     Client::Crt::CrtRandom random(1);
-    const auto cut = Client::World::StepGameModelEffect(owned, nullptr, *particles, 0.0f, random, nullptr, services);
+    const auto cut = Client::Effects::StepGameModelEffect(owned, nullptr, *particles, 0.0f, random, nullptr, services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x523974"), std::string::npos) << cut.Error();
 }
 
-// 0x52ad21..0x52ae25 con el subtipo 0: seis llamas 5de/0 a ±25 en x e y (sus dos sorteos antes de cada
-// creación), con rand() & 7 en 0 la piedrita 0xc8 + (rand() & 1), y la luz dinámica (L; L · 0,4f; 0) de radio
-// 3 con L = ((primer rand() & 3) + 7) · 0,1f. Lo mismo con las mismas llamadas en otro orden daría otros
-// números: el esperado repite la secuencia del ASM con otro CrtRandom.
+// 0x52ad21..0x52ae25 with subtype 0: six 0x5de/0 flames at ±25 in x and y (their two draws before each creation), with
+// rand() & 7 at 0 the small stone 0xc8 + (rand() & 1), and the dynamic light (L; L · 0.4f; 0) with radius 3 and L =
+// ((first rand() & 3) + 7) · 0.1f. The same with the same calls in another order would give other numbers: the
+// expected one repeats the ASM's sequence with another CrtRandom.
 TEST(GameModelEffectsTest, TheFlameJetSpitsSixFlamesASometimesChipAndItsLight)
 {
     for (const bool chipped : {true, false})
     {
         SCOPED_TRACE(chipped);
-        // Sin el + de los lambdas: en MSVC, con varias convenciones de llamada, es ambiguo.
+        // No unary + on the lambdas: in MSVC, with several calling conventions, it is ambiguous.
         const auto chips = [](int value) { return (value & 7) == 0; };
         const auto stays = [](int value) { return (value & 7) != 0; };
         const std::uint32_t seed = chipped ? SeedWhereDraw(25, chips) : SeedWhereDraw(25, stays);
-        Client::World::ModelEffect jet = DungeonEffect(Client::World::FlameJetEffect, 30);
-        Client::World::Particles particles;
-        Client::World::ModelEffects effects;
-        auto lighting = std::make_unique<Client::World::TerrainLighting>();
-        Client::World::ModelEffectStepServices services;
+        Client::Effects::ModelEffect jet = DungeonEffect(Client::Effects::FlameJetEffect, 30);
+        Client::Particles::Particles particles;
+        Client::Effects::ModelEffects effects;
+        auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
+        Client::Effects::ModelEffectStepServices services;
         services.effects = &effects;
         services.lighting = lighting.get();
         Client::Crt::CrtRandom random(seed);
         const auto stepped =
-            Client::World::StepGameModelEffect(jet, nullptr, particles, 0.0f, random, nullptr, services);
+            Client::Effects::StepGameModelEffect(jet, nullptr, particles, 0.0f, random, nullptr, services);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
 
         Client::Crt::CrtRandom draws(seed);
         const auto luminosity =
             static_cast<float>(((draws.Next() & 3) + 7) * static_cast<double>(std::bit_cast<float>(0x3dcccccdu)));
-        Client::World::Particles expectedParticles;
+        Client::Particles::Particles expectedParticles;
         for (std::size_t flame = 0; flame < 6; ++flame)
         {
             const auto dx = static_cast<float>(draws.Next() % 50 - 25);
@@ -991,7 +999,7 @@ TEST(GameModelEffectsTest, TheFlameJetSpitsSixFlamesASometimesChipAndItsLight)
             const glm::vec3 point{static_cast<float>(static_cast<double>(dx) + 1000.0),
                                   static_cast<float>(static_cast<double>(dy) + 1000.0), 100.0f};
             ASSERT_TRUE(expectedParticles
-                            .CreateChecked(Client::World::FlameParticle, point, glm::vec3(0.0f), glm::vec3(1.0f), 0,
+                            .CreateChecked(Client::Particles::FlameParticle, point, glm::vec3(0.0f), glm::vec3(1.0f), 0,
                                            1.0f, 0.0f, draws)
                             .HasValue());
             EXPECT_EQ(particles.All()[flame].position, point) << flame;
@@ -1000,7 +1008,7 @@ TEST(GameModelEffectsTest, TheFlameJetSpitsSixFlamesASometimesChipAndItsLight)
             EXPECT_EQ(particles.All()[flame].scale, expectedParticles.All()[flame].scale);
         }
         EXPECT_FALSE(particles.All()[6].alive);
-        Client::World::ModelEffects expectedEffects;
+        Client::Effects::ModelEffects expectedEffects;
         if ((draws.Next() & 7) == 0)
         {
             const auto type = static_cast<std::int16_t>(0xc8 + (draws.Next() & 1));
@@ -1012,51 +1020,51 @@ TEST(GameModelEffectsTest, TheFlameJetSpitsSixFlamesASometimesChipAndItsLight)
         EXPECT_EQ(effects.Effects()[0].type, expectedEffects.Effects()[0].type);
         EXPECT_EQ(effects.Effects()[0].velocity, expectedEffects.Effects()[0].velocity);
         EXPECT_EQ(random.State(), draws.State());
-        auto expectedLighting = std::make_unique<Client::World::TerrainLighting>();
-        ASSERT_TRUE(
-            Client::World::AddDynamicLight(expectedLighting.get(), {1000.0f, 1000.0f, 100.0f},
-                                           {luminosity,
-                                            static_cast<float>(static_cast<double>(luminosity) *
-                                                               static_cast<double>(std::bit_cast<float>(0x3ecccccdu))),
-                                            0.0f},
-                                           3, "test")
-                .HasValue());
+        auto expectedLighting = std::make_unique<Client::Terrain::TerrainLighting>();
+        ASSERT_TRUE(Client::Terrain::AddDynamicLight(
+                        expectedLighting.get(), {1000.0f, 1000.0f, 100.0f},
+                        {luminosity,
+                         static_cast<float>(static_cast<double>(luminosity) *
+                                            static_cast<double>(std::bit_cast<float>(0x3ecccccdu))),
+                         0.0f},
+                        3, "test")
+                        .HasValue());
         EXPECT_EQ(lighting->cells, expectedLighting->cells);
         EXPECT_EQ(jet.life, 29);
     }
 }
 
-// 0x52ae9a..0x52b019, el 0x5de/3 del 0x1a4: tres veces la llama 5de/6 y la brasa 6ec/0 (±5, 40 más arriba, 2,8f); el
-// humo 5f2/0x15 (±5, 40 más abajo, 0,8f), en blanco; el rand() % 2 de la piedrita 0xc8/0xc9 con el subtipo 0xc
-// (0x52afe1), en su posición, con sus ángulos y su luz, que con la tabla llena no hace nada ni saca sus cinco rand(); y
-// la luz (L; L · 0,4f; 0) de radio 3.
+// 0x52ae9a..0x52b019, the 0x1a4's 0x5de/3: three times the 0x5de/6 flame and the 0x6ec/0 ember (±5, 40 higher, 2.8f);
+// the 0x5f2/0x15 smoke (±5, 40 lower, 0.8f), in white; the rand() % 2 of the small stone 0xc8/0xc9 with subtype 0xc
+// (0x52afe1), at its position, with its angles and light, which with the table full does nothing and does not draw its
+// five rand(); and the light (L; L · 0.4f; 0) with radius 3.
 TEST(GameModelEffectsTest, TheFlameColumnSpitsFlamesEmbersSmokeAndItsChip)
 {
     for (const bool room : {false, true})
     {
         SCOPED_TRACE(room);
         constexpr std::uint32_t Seed = 0x1a4u;
-        Client::World::ModelEffect column = DungeonEffect(Client::World::FlameJetEffect, 15);
-        column.subtype = Client::World::FlameColumnSubtype;
+        Client::Effects::ModelEffect column = DungeonEffect(Client::Effects::FlameJetEffect, 15);
+        column.subtype = Client::Effects::FlameColumnSubtype;
         column.transform.angles = {0.0f, 0.0f, 30.0f};
-        auto particles = std::make_unique<Client::World::Particles>();
-        auto effects = std::make_unique<Client::World::ModelEffects>();
+        auto particles = std::make_unique<Client::Particles::Particles>();
+        auto effects = std::make_unique<Client::Effects::ModelEffects>();
         if (!room)
             for (auto& effect : effects->Effects())
                 effect.alive = true;
-        auto lighting = std::make_unique<Client::World::TerrainLighting>();
-        Client::World::ModelEffectStepServices services;
+        auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
+        Client::Effects::ModelEffectStepServices services;
         services.effects = effects.get();
         services.lighting = lighting.get();
         Client::Crt::CrtRandom random(Seed);
         const auto stepped =
-            Client::World::StepGameModelEffect(column, nullptr, *particles, 0.0f, random, nullptr, services);
+            Client::Effects::StepGameModelEffect(column, nullptr, *particles, 0.0f, random, nullptr, services);
 
-        // La réplica: el rand() de la luz local, las mismas partículas en un pool gemelo y el de la piedrita.
+        // The replay: the local light's rand(), the same particles in a twin pool and the small stone's.
         Client::Crt::CrtRandom draws(Seed);
         const auto luminosity =
             static_cast<float>(((draws.Next() & 3) + 7) * static_cast<double>(std::bit_cast<float>(0x3dcccccdu)));
-        auto twin = std::make_unique<Client::World::Particles>();
+        auto twin = std::make_unique<Client::Particles::Particles>();
         const glm::vec3 angles{0.0f, 0.0f, 30.0f};
         const auto aside = [&draws](double height)
         {
@@ -1080,12 +1088,12 @@ TEST(GameModelEffectsTest, TheFlameColumnSpitsFlamesEmbersSmokeAndItsChip)
                                         0.0f, draws)
                         .HasValue());
         const auto chip = static_cast<std::int16_t>(0xc8 + draws.Next() % 2);
-        auto twinEffects = std::make_unique<Client::World::ModelEffects>();
+        auto twinEffects = std::make_unique<Client::Effects::ModelEffects>();
         if (room)
         {
             ASSERT_TRUE(twinEffects
                             ->CreateStoneChip(chip, {1000.0f, 1000.0f, 100.0f}, angles, {0.25f, 0.5f, 0.75f}, draws,
-                                              Client::World::ColumnStoneChipSubtype)
+                                              Client::Effects::ColumnStoneChipSubtype)
                             .has_value());
             const auto& made = effects->Effects()[0];
             const auto& expected = twinEffects->Effects()[0];
@@ -1118,23 +1126,23 @@ TEST(GameModelEffectsTest, TheFlameColumnSpitsFlamesEmbersSmokeAndItsChip)
         EXPECT_FALSE(particles->All()[7].alive);
         EXPECT_EQ(random.State(), draws.State());
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-        auto expectedLighting = std::make_unique<Client::World::TerrainLighting>();
-        ASSERT_TRUE(
-            Client::World::AddDynamicLight(expectedLighting.get(), {1000.0f, 1000.0f, 100.0f},
-                                           {luminosity,
-                                            static_cast<float>(static_cast<double>(luminosity) *
-                                                               static_cast<double>(std::bit_cast<float>(0x3ecccccdu))),
-                                            0.0f},
-                                           3, "test")
-                .HasValue());
+        auto expectedLighting = std::make_unique<Client::Terrain::TerrainLighting>();
+        ASSERT_TRUE(Client::Terrain::AddDynamicLight(
+                        expectedLighting.get(), {1000.0f, 1000.0f, 100.0f},
+                        {luminosity,
+                         static_cast<float>(static_cast<double>(luminosity) *
+                                            static_cast<double>(std::bit_cast<float>(0x3ecccccdu))),
+                         0.0f},
+                        3, "test")
+                        .HasValue());
         EXPECT_EQ(lighting->cells, expectedLighting->cells);
         EXPECT_EQ(column.life, 14);
     }
 }
 
-// 0x52ae2a: después de la luz, con el héroe ([0x743a170]) de dueño (+0x108) y la vida de antes de la cola múltiplo de
-// 20, el chorro de la Flame pide 0x517a20 a 150 sobre sí mismo; con otro dueño, sin dueño o con otra vida, no. Los
-// rand() del paso son los del chorro sin dueño (los de 0x517a20 los saca quien los pide). Sin `skillHits`, corta.
+// 0x52ae2a: after the light, with the hero ([0x743a170]) as owner (+0x108) and the life before the tail a multiple of
+// 20, the Flame's jet asks 0x517a20 at 150 over itself; with another owner, no owner or another life, it does not. The
+// step's rand() are those of the ownerless jet (0x517a20's are drawn by whoever asks). Without `skillHits`, it stops.
 TEST(GameModelEffectsTest, TheHerosFlameJetHitsEveryTwentySteps)
 {
     int hero = 0;
@@ -1150,21 +1158,21 @@ TEST(GameModelEffectsTest, TheHerosFlameJetHitsEveryTwentySteps)
                              Case{&hero, 21, false}, Case{&other, 40, false}, Case{nullptr, 40, false}})
     {
         SCOPED_TRACE(testing::Message() << "vida " << probe.life << ", héroe " << (probe.owner == &hero));
-        Client::World::ModelEffect jet = DungeonEffect(Client::World::FlameJetEffect, probe.life);
+        Client::Effects::ModelEffect jet = DungeonEffect(Client::Effects::FlameJetEffect, probe.life);
         jet.ownerContext = probe.owner;
         jet.hasOwner = probe.owner != nullptr;
-        Client::World::ModelEffect plain = DungeonEffect(Client::World::FlameJetEffect, probe.life);
-        Client::World::Particles particles;
-        Client::World::Particles plainParticles;
-        Client::World::ModelEffects effects;
-        auto lighting = std::make_unique<Client::World::TerrainLighting>();
-        Client::World::ModelEffectStepServices services;
+        Client::Effects::ModelEffect plain = DungeonEffect(Client::Effects::FlameJetEffect, probe.life);
+        Client::Particles::Particles particles;
+        Client::Particles::Particles plainParticles;
+        Client::Effects::ModelEffects effects;
+        auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
+        Client::Effects::ModelEffectStepServices services;
         services.effects = &effects;
         services.lighting = lighting.get();
         services.hero = &hero;
         std::vector<float> radii;
-        const Client::World::ModelEffect* asked = nullptr;
-        services.skillHits = [&](const Client::World::ModelEffect& flame,
+        const Client::Effects::ModelEffect* asked = nullptr;
+        services.skillHits = [&](const Client::Effects::ModelEffect& flame,
                                  float radius) -> Client::Core::Expected<void, std::string>
         {
             asked = &flame;
@@ -1175,9 +1183,9 @@ TEST(GameModelEffectsTest, TheHerosFlameJetHitsEveryTwentySteps)
         Client::Crt::CrtRandom plainRandom(quiet);
 
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(jet, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+            Client::Effects::StepGameModelEffect(jet, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(plain, nullptr, plainParticles, 0.0f, plainRandom, nullptr, services)
+            Client::Effects::StepGameModelEffect(plain, nullptr, plainParticles, 0.0f, plainRandom, nullptr, services)
                 .HasValue());
 
         EXPECT_EQ(radii, probe.hits ? std::vector<float>{150.0f} : std::vector<float>{});
@@ -1185,79 +1193,79 @@ TEST(GameModelEffectsTest, TheHerosFlameJetHitsEveryTwentySteps)
         EXPECT_EQ(random.State(), plainRandom.State());
         EXPECT_EQ(jet.life, probe.life - 1);
     }
-    Client::World::ModelEffect jet = DungeonEffect(Client::World::FlameJetEffect, 40);
+    Client::Effects::ModelEffect jet = DungeonEffect(Client::Effects::FlameJetEffect, 40);
     jet.ownerContext = &hero;
     jet.hasOwner = true;
-    Client::World::Particles particles;
-    Client::World::ModelEffects effects;
-    auto lighting = std::make_unique<Client::World::TerrainLighting>();
-    Client::World::ModelEffectStepServices services;
+    Client::Particles::Particles particles;
+    Client::Effects::ModelEffects effects;
+    auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
+    Client::Effects::ModelEffectStepServices services;
     services.effects = &effects;
     services.lighting = lighting.get();
     services.hero = &hero;
     Client::Crt::CrtRandom random(quiet);
-    const auto cut = Client::World::StepGameModelEffect(jet, nullptr, particles, 0.0f, random, nullptr, services);
+    const auto cut = Client::Effects::StepGameModelEffect(jet, nullptr, particles, 0.0f, random, nullptr, services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x52ae72"), std::string::npos) << cut.Error();
 }
 
-// La luz local del primer rand() se apaga con menos de 5 de vida: L − (5 − vida) · 0,2f, en 0 si queda debajo.
-// Sin la tabla de efectos corta cuando la piedrita sale; sin la luz dinámica, al final; otro subtipo, antes.
+// The first rand()'s local light dims with life under 5: L − (5 − life) · 0.2f, at 0 if below. Without the effect
+// table it stops when the small stone comes out; without the dynamic light, at the end; another subtype, before.
 TEST(GameModelEffectsTest, TheFlameJetFadesItsLightAndCutsWithoutItsTables)
 {
-    Client::World::ModelEffect fading = DungeonEffect(Client::World::FlameJetEffect, 1);
-    Client::World::Particles particles;
-    Client::World::ModelEffects effects;
-    auto lighting = std::make_unique<Client::World::TerrainLighting>();
-    Client::World::ModelEffectStepServices services;
+    Client::Effects::ModelEffect fading = DungeonEffect(Client::Effects::FlameJetEffect, 1);
+    Client::Particles::Particles particles;
+    Client::Effects::ModelEffects effects;
+    auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
+    Client::Effects::ModelEffectStepServices services;
     services.effects = &effects;
     services.lighting = lighting.get();
     Client::Crt::CrtRandom random(3);
     ASSERT_LT(Client::Tests::AfterDraws(3, 0).Next() & 3, 2);
     ASSERT_TRUE(
-        Client::World::StepGameModelEffect(fading, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+        Client::Effects::StepGameModelEffect(fading, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
     EXPECT_FALSE(fading.alive);
-    EXPECT_EQ(lighting->cells, std::make_unique<Client::World::TerrainLighting>()->cells)
+    EXPECT_EQ(lighting->cells, std::make_unique<Client::Terrain::TerrainLighting>()->cells)
         << "con la vida en 1, L − 0,8: el primer rand() de la semilla 3 deja L en 0,7 u 0,8 y la luz negra";
 
     const std::uint32_t chips = SeedWhereDraw(25, [](int value) { return (value & 7) == 0; });
-    Client::World::ModelEffect jet = DungeonEffect(Client::World::FlameJetEffect, 30);
+    Client::Effects::ModelEffect jet = DungeonEffect(Client::Effects::FlameJetEffect, 30);
     services.effects = nullptr;
     Client::Crt::CrtRandom chipping(chips);
-    auto cut = Client::World::StepGameModelEffect(jet, nullptr, particles, 0.0f, chipping, nullptr, services);
+    auto cut = Client::Effects::StepGameModelEffect(jet, nullptr, particles, 0.0f, chipping, nullptr, services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x52adf2"), std::string::npos) << cut.Error();
 
     const std::uint32_t quiet = SeedWhereDraw(25, [](int value) { return (value & 7) != 0; });
-    Client::World::ModelEffect dark = DungeonEffect(Client::World::FlameJetEffect, 30);
-    Client::World::Particles more;
+    Client::Effects::ModelEffect dark = DungeonEffect(Client::Effects::FlameJetEffect, 30);
+    Client::Particles::Particles more;
     services.lighting = nullptr;
     Client::Crt::CrtRandom quietRandom(quiet);
-    cut = Client::World::StepGameModelEffect(dark, nullptr, more, 0.0f, quietRandom, nullptr, services);
+    cut = Client::Effects::StepGameModelEffect(dark, nullptr, more, 0.0f, quietRandom, nullptr, services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x52ae25"), std::string::npos) << cut.Error();
 
-    // El /1 y el /2 son del lote switch de la CL11 (World/BlastModelEffects) y el /3 es la columna (StepFlameColumn);
-    // el /4 sigue sin portar.
-    Client::World::ModelEffect other = DungeonEffect(Client::World::FlameJetEffect, 30);
+    // The /1 and the /2 belong to the CL11 switch batch (Effects/BlastModelEffects) and the /3 is the column
+    // (StepFlameColumn); the /4 is still unported.
+    Client::Effects::ModelEffect other = DungeonEffect(Client::Effects::FlameJetEffect, 30);
     other.subtype = 4;
-    cut = Client::World::StepGameModelEffect(other, nullptr, more, 0.0f, quietRandom, nullptr, services);
+    cut = Client::Effects::StepGameModelEffect(other, nullptr, more, 0.0f, quietRandom, nullptr, services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x52ae7f"), std::string::npos) << cut.Error();
 }
 } // namespace
 
-// 0x52a737..0x52a7af y 0x52cdb3..0x52cdfb: el 0x5ac suma su velocidad, la baja 0,01f en z, suelta una 5ac/1
-// con su luz y su escala, y la cola común la vuelve a sumar; con la vida que queda impar da otro paso entero.
-// La nube 0xbb sólo tiene la cola común.
+// 0x52a737..0x52a7af and 0x52cdb3..0x52cdfb: the 0x5ac adds its speed, lowers it 0.01f in z, releases a 0x5ac/1 with
+// its light and scale, and the common tail adds it again; with the remaining life odd it takes another whole step.
+// Cloud 0xbb only has the common tail.
 TEST(GameModelEffectsTest, TheIcarusFlareStepsTwiceAndLeavesTwoTrails)
 {
-    Client::World::ModelEffect flare = DungeonEffect(Client::World::IcarusFlareEffect, 400);
+    Client::Effects::ModelEffect flare = DungeonEffect(Client::Effects::IcarusFlareEffect, 400);
     flare.velocity = {1.0f, 2.0f, 3.0f};
     flare.transform.scale = 3.0f;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
-    ASSERT_TRUE(Client::World::StepGameModelEffect(flare, nullptr, particles, 0.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(flare, nullptr, particles, 0.0f, random).HasValue());
     EXPECT_EQ(flare.life, 398);
     const float sink = std::bit_cast<float>(0x3c23d70au);
     const auto vz1 = static_cast<float>(3.0 - static_cast<double>(sink));
@@ -1284,33 +1292,33 @@ TEST(GameModelEffectsTest, TheIcarusFlareStepsTwiceAndLeavesTwoTrails)
         EXPECT_EQ(particle.light, glm::vec3(0.25f, 0.5f, 0.75f));
     }
     EXPECT_EQ(trails, 2);
-    // El rand() común de 0x5208a0, uno por paso entero.
+    // 0x5208a0's common rand(), one per whole step.
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 2).State());
 
-    Client::World::ModelEffect sinking = DungeonEffect(Client::World::IcarusFlareEffect, 400);
+    Client::Effects::ModelEffect sinking = DungeonEffect(Client::Effects::IcarusFlareEffect, 400);
     sinking.velocity = {0.0f, 0.0f, -1.995f};
-    ASSERT_TRUE(Client::World::StepGameModelEffect(sinking, nullptr, particles, 0.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(sinking, nullptr, particles, 0.0f, random).HasValue());
     EXPECT_FALSE(sinking.alive);
 
-    Client::World::ModelEffect cloud = DungeonEffect(Client::World::IcarusCloudEffect, 2);
-    ASSERT_TRUE(Client::World::StepGameModelEffect(cloud, nullptr, particles, 0.0f, random).HasValue());
+    Client::Effects::ModelEffect cloud = DungeonEffect(Client::Effects::IcarusCloudEffect, 2);
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(cloud, nullptr, particles, 0.0f, random).HasValue());
     EXPECT_EQ(cloud.life, 1);
     EXPECT_EQ(cloud.transform.position, glm::vec3(1000.0f, 1000.0f, 100.0f));
 }
 
 namespace
 {
-// El seno · f de la x87 (FSIN y FMUL), con el signo de f.
+// The x87's sine · f (FSIN and FMUL), with f's sign.
 double SineTimes(double argument, float multiplier)
 {
-    const auto product = Client::Render::Models::Detail::SineProductPC53(argument, std::abs(multiplier));
+    const auto product = Client::Math::Detail::SineProductPC53(argument, std::abs(multiplier));
     EXPECT_TRUE(product.has_value());
     return multiplier < 0.0f ? -product.value_or(0.0) : product.value_or(0.0);
 }
 
-Client::World::ModelEffect AidaWisp()
+Client::Effects::ModelEffect AidaWisp()
 {
-    Client::World::ModelEffect wisp = DungeonEffect(Client::World::AidaWispEffect, 1000);
+    Client::Effects::ModelEffect wisp = DungeonEffect(Client::Effects::AidaWispEffect, 1000);
     wisp.speed = 1.0f;
     wisp.turnDirection = 1.0f;
     wisp.flagEc = 1.0f;
@@ -1322,19 +1330,18 @@ Client::World::ModelEffect AidaWisp()
 }
 } // namespace
 
-// 0x520b77..0x520d0c: sin giros sorteados, el yaw suma sen(ftol(T) % 10.000 · 0,0001f) · +0xe4 y el pitch el
-// mismo seno · +0xec · 1/3f; la luz es +0x68 · (0,1f; 0,1f; 0,25f) y la 5ac/9 sale en el lugar con los
-// ángulos nuevos, antes de que la cola común lo avance por la velocidad girada. Tres rand(): el común y los dos
-// % 40.
+// 0x520b77..0x520d0c: without drawn turns, the yaw adds sin(ftol(T) % 10000 · 0.0001f) · +0xe4 and the pitch the same
+// sine · +0xec · 1/3f; the light is +0x68 · (0.1f; 0.1f; 0.25f) and the 0x5ac/9 comes out at its place with the new
+// angles, before the common tail advances it by the rotated speed. Three rand(): the common one and the two % 40.
 TEST(GameModelEffectsTest, TheAidaWispTurnsWithTheClockAndLeavesATrailBeforeMoving)
 {
     const std::uint32_t seed = SeedWhereDraw(1, [](int value) { return value % 40 != 1; });
     ASSERT_NE(Client::Tests::AfterDraws(seed, 2).Next() % 40, 1);
-    Client::World::ModelEffect wisp = AidaWisp();
-    Client::World::Particles particles;
+    Client::Effects::ModelEffect wisp = AidaWisp();
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(seed);
     const float clock = 12345.75f;
-    ASSERT_TRUE(Client::World::StepGameModelEffect(wisp, nullptr, particles, clock, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(wisp, nullptr, particles, clock, random).HasValue());
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(seed, 3).State());
     const double argument = 2345.0 * static_cast<double>(std::bit_cast<float>(0x38d1b717u));
     const float yaw = static_cast<float>(SineTimes(argument, 1.0f) + 30.0);
@@ -1353,18 +1360,18 @@ TEST(GameModelEffectsTest, TheAidaWispTurnsWithTheClockAndLeavesATrailBeforeMovi
     EXPECT_EQ(trail.angles, wisp.transform.angles);
     EXPECT_EQ(trail.light, glm::vec3(0.1f, 0.1f, 0.25f));
     EXPECT_EQ(trail.scale, 0.95f);
-    EXPECT_EQ(trail.life, 37); // ftol(0,95f · 40) = ftol(37,999998).
+    EXPECT_EQ(trail.life, 37); // ftol(0.95f · 40) = ftol(37.999998).
     EXPECT_FALSE(particles.All()[1].alive);
-    const glm::vec3 step = Client::Render::Models::OriginalVectorRotate(
-        glm::vec3(0.0f, -4.5f, 0.0f), Client::Render::Models::OriginalAngleMatrix(wisp.transform.angles));
+    const glm::vec3 step = Client::Math::OriginalVectorRotate(glm::vec3(0.0f, -4.5f, 0.0f),
+                                                              Client::Math::OriginalAngleMatrix(wisp.transform.angles));
     EXPECT_EQ(wisp.transform.position, glm::vec3(static_cast<float>(static_cast<double>(step.x) + 1000.0),
                                                  static_cast<float>(static_cast<double>(step.y) + 1000.0),
                                                  static_cast<float>(static_cast<double>(step.z) + 100.0)));
 }
 
-// Con rand() % 40 en 1, el sentido +0xd8 se da vuelta y +0xe4 pasa a (rand() % 3 + 5) · sentido (el yaw gira
-// al revés); el segundo hace lo mismo con +0xec y rand() % 3 + 1. Lejos de la partida, vida 50 y estado 1, una
-// sola vez.
+// With rand() % 40 at 1, the direction +0xd8 flips and +0xe4 becomes (rand() % 3 + 5) · direction (the yaw turns the
+// other way); the second does the same with +0xec and rand() % 3 + 1. Far from the start, life 50 and state 1, only
+// once.
 TEST(GameModelEffectsTest, TheAidaWispFlipsItsTurnsAndShortensItsLifeFarFromItsStart)
 {
     const std::uint32_t seed = SeedWhereDraw(1, [](int value) { return value % 40 == 1; });
@@ -1374,44 +1381,44 @@ TEST(GameModelEffectsTest, TheAidaWispFlipsItsTurnsAndShortensItsLifeFarFromItsS
     const int yawTurn = draws.Next() % 3 + 5;
     const bool second = draws.Next() % 40 == 1;
     const int pitchTurn = second ? draws.Next() % 3 + 1 : 0;
-    Client::World::ModelEffect wisp = AidaWisp();
+    Client::Effects::ModelEffect wisp = AidaWisp();
     wisp.start = {1000.0f, 1500.0f, 100.0f};
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(seed);
-    ASSERT_TRUE(Client::World::StepGameModelEffect(wisp, nullptr, particles, 5000.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(wisp, nullptr, particles, 5000.0f, random).HasValue());
     EXPECT_EQ(random.State(), draws.State());
     EXPECT_EQ(wisp.speed, second ? 1.0f : -1.0f);
     EXPECT_EQ(wisp.turnDirection, static_cast<float>(-yawTurn));
     EXPECT_EQ(wisp.flagEc, second ? static_cast<float>(pitchTurn) : 1.0f);
     const double argument = 5000.0 * static_cast<double>(std::bit_cast<float>(0x38d1b717u));
     EXPECT_EQ(wisp.transform.angles.z, static_cast<float>(SineTimes(argument, static_cast<float>(-yawTurn)) + 30.0));
-    // 0x520c3f: a 500 justo no es "menor"; vida 50 menos la de la cola.
+    // 0x520c3f: at exactly 500 it is not "less"; life 50 minus the tail's.
     EXPECT_EQ(wisp.life, 49);
     EXPECT_EQ(wisp.state, 1);
-    ASSERT_TRUE(Client::World::StepGameModelEffect(wisp, nullptr, particles, 5000.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(wisp, nullptr, particles, 5000.0f, random).HasValue());
     EXPECT_EQ(wisp.life, 48);
 
-    Client::World::ModelEffect near = AidaWisp();
+    Client::Effects::ModelEffect near = AidaWisp();
     near.start = {1000.0f, 1499.0f, 100.0f};
-    ASSERT_TRUE(Client::World::StepGameModelEffect(near, nullptr, particles, 5000.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(near, nullptr, particles, 5000.0f, random).HasValue());
     EXPECT_EQ(near.life, 999);
     EXPECT_EQ(near.state, 0);
 }
 
-// 0x52c5ca..0x52c7a6, la onda 0x6eb/1: después del rand() común, la escala crece (rand() % 5) · 0,1f y la posición
-// tiembla (rand() & 7) − 4 en x y en y; con la vida hasta 20 la luz es la vida por 0,05f, y pasados los 20, 40 menos
-// la vida. La cola baja la vida. Con la semilla 1 (41 de la creación, 18.467 común, 6.334, 26.500 y 19.169): la
-// escala 1,5, x + 0 e y − 3.
+// 0x52c5ca..0x52c7a6, wave 0x6eb/1: after the common rand(), the scale grows (rand() % 5) · 0.1f and the position
+// shakes (rand() & 7) − 4 in x and y; with life up to 20 the light is life times 0.05f, and past 20, 40 minus life.
+// The tail lowers the life. With seed 1 (41 from the creation, 18467 common, 6334, 26500 and 19169): scale 1.5, x + 0
+// and y − 3.
 TEST(GameModelEffectsTest, TheGallopShockWaveGrowsShakesAndFadesWithThreeRandoms)
 {
-    Client::World::ModelEffects effects;
+    Client::Effects::ModelEffects effects;
     Client::Crt::CrtRandom random(1);
     ASSERT_TRUE(effects.CreateGallopShockWave({100.5f, 200.25f, 300.0f}, {0.0f, 0.0f, 45.0f}, glm::vec3(1.0f), random)
                     .has_value());
-    Client::World::ModelEffect& wave = effects.Effects()[0];
-    Client::World::Particles particles;
+    Client::Effects::ModelEffect& wave = effects.Effects()[0];
+    Client::Particles::Particles particles;
 
-    ASSERT_TRUE(Client::World::StepGameModelEffect(wave, nullptr, particles, 0.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(wave, nullptr, particles, 0.0f, random).HasValue());
 
     EXPECT_EQ(wave.transform.scale, 1.5f);
     EXPECT_EQ(wave.transform.position, glm::vec3(100.5f, 197.25f, 300.0f));
@@ -1419,33 +1426,33 @@ TEST(GameModelEffectsTest, TheGallopShockWaveGrowsShakesAndFadesWithThreeRandoms
     EXPECT_EQ(wave.life, 19);
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 5).State());
 
-    ASSERT_TRUE(Client::World::StepGameModelEffect(wave, nullptr, particles, 0.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(wave, nullptr, particles, 0.0f, random).HasValue());
     EXPECT_EQ(std::bit_cast<std::uint32_t>(wave.light.x), 0x3f733333u);
     EXPECT_EQ(wave.life, 18);
 
-    // Pasados los 20, 40 − 25 = 15: 0,75. Una escala negativa vuelve a 0, también sin orden.
+    // Past 20, 40 − 25 = 15: 0.75. A negative scale goes back to 0, unordered too.
     for (const float scale : {-5.0f, std::numeric_limits<float>::quiet_NaN()})
     {
-        Client::World::ModelEffect young = wave;
+        Client::Effects::ModelEffect young = wave;
         young.life = 25;
         young.transform.scale = scale;
-        ASSERT_TRUE(Client::World::StepGameModelEffect(young, nullptr, particles, 0.0f, random).HasValue());
+        ASSERT_TRUE(Client::Effects::StepGameModelEffect(young, nullptr, particles, 0.0f, random).HasValue());
         EXPECT_EQ(young.light, glm::vec3(0.75f));
         EXPECT_EQ(young.transform.scale, 0.0f);
         EXPECT_EQ(young.life, 24);
     }
 }
 
-// 0x52c649..0x52c6d4 y 0x52c74e: después del rand() común, la /2 crece (rand() % 5) · 0,025f y tiembla como la /1; la
-// /3 crece 2 y la /4 0,3f, sin rand(); un subtipo sin rama (9, −1) no toca la escala. De 0 a 3 la luz sigue la vida;
-// fuera, con menos de 6 de vida, se apaga por 0,769f.
+// 0x52c649..0x52c6d4 and 0x52c74e: after the common rand(), the /2 grows (rand() % 5) · 0.025f and shakes like the /1;
+// the /3 grows 2 and the /4 0.3f, no rand(); a subtype without a branch (9, −1) does not touch the scale. From 0 to 3
+// the light follows the life; outside, with life under 6, it dims by 0.769f.
 TEST(GameModelEffectsTest, TheOtherShockWavesGrowByTheirOwnSteps)
 {
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     for (const std::int32_t subtype : {2, 3, 4, 9, -1})
     {
         SCOPED_TRACE(subtype);
-        Client::World::ModelEffect wave;
+        Client::Effects::ModelEffect wave;
         wave.alive = true;
         wave.type = 0x6eb;
         wave.subtype = subtype;
@@ -1454,7 +1461,7 @@ TEST(GameModelEffectsTest, TheOtherShockWavesGrowByTheirOwnSteps)
         wave.transform.scale = 1.0f;
         wave.light = glm::vec3(1.0f);
         Client::Crt::CrtRandom random(1);
-        ASSERT_TRUE(Client::World::StepGameModelEffect(wave, nullptr, particles, 0.0f, random).HasValue());
+        ASSERT_TRUE(Client::Effects::StepGameModelEffect(wave, nullptr, particles, 0.0f, random).HasValue());
         Client::Crt::CrtRandom replay(1);
         static_cast<void>(replay.Next());
         glm::vec3 position{100.5f, 200.25f, 300.0f};
@@ -1486,28 +1493,28 @@ TEST(GameModelEffectsTest, TheOtherShockWavesGrowByTheirOwnSteps)
 
 namespace
 {
-// 0x5295a4, el rayo 0x14d de los Fenrir, después del rand() común: con el subtipo 0 el alpha sube 0,3f hasta pasar a 1
-// con el subtipo 1; con el 1 baja 0,3f hasta apagarse en 0; los tres ángulos giran 0,15f; y la vida común.
+// 0x5295a4, the Fenrirs' ray 0x14d, after the common rand(): with subtype 0 alpha rises 0.3f until it switches to 1
+// with subtype 1; with 1 it drops 0.3f until it dies at 0; the three angles turn 0.15f; and the common life.
 TEST(GameModelEffectsTest, TheLightningFlashesOnAndOffAndSpins)
 {
-    using Client::World::ModelEffect;
+    using Client::Effects::ModelEffect;
     ModelEffect bolt;
     bolt.alive = true;
-    bolt.type = Client::World::LightningEffect;
+    bolt.type = Client::Effects::LightningEffect;
     bolt.life = 100;
     bolt.alpha = std::bit_cast<float>(0x3f333333u);
     bolt.transform.angles = {10.0f, 20.0f, 30.0f};
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
     const auto step = [&]
     {
-        const auto stepped = Client::World::StepGameModelEffect(bolt, nullptr, particles, 0.0f, random);
+        const auto stepped = Client::Effects::StepGameModelEffect(bolt, nullptr, particles, 0.0f, random);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     };
     const auto spun = [](float angle)
     { return static_cast<float>(static_cast<double>(angle) + static_cast<double>(0.15f)); };
 
-    // 0,7f + 0,3f da 1 justo en double: el subtipo 1 y el alpha en 1 en el primer paso.
+    // 0.7f + 0.3f gives exactly 1 in double: subtype 1 and alpha at 1 on the first step.
     ASSERT_EQ(static_cast<double>(std::bit_cast<float>(0x3f333333u)) + static_cast<double>(0.3f), 1.0);
     step();
     EXPECT_EQ(bolt.subtype, 1);
@@ -1519,42 +1526,42 @@ TEST(GameModelEffectsTest, TheLightningFlashesOnAndOffAndSpins)
         step();
     EXPECT_TRUE(bolt.alive);
     EXPECT_EQ(bolt.subtype, 1);
-    step(); // la cuarta resta no deja nada: se apaga con el alpha en 0.
+    step(); // the fourth subtraction leaves nothing: it dies with alpha at 0.
     EXPECT_FALSE(bolt.alive);
     EXPECT_EQ(bolt.alpha, 0.0f);
 
-    ModelEffect dim = bolt; // por debajo de 1 sigue en el 0 con la suma guardada.
+    ModelEffect dim = bolt; // below 1 it stays at 0 with the stored sum.
     dim.alive = true;
     dim.subtype = 0;
     dim.life = 50;
     dim.alpha = 0.5f;
-    ASSERT_TRUE(Client::World::StepGameModelEffect(dim, nullptr, particles, 0.0f, random).HasValue());
+    ASSERT_TRUE(Client::Effects::StepGameModelEffect(dim, nullptr, particles, 0.0f, random).HasValue());
     EXPECT_EQ(dim.subtype, 0);
     EXPECT_EQ(dim.alpha, static_cast<float>(0.5 + static_cast<double>(0.3f)));
 
-    ModelEffect negative = bolt; // un alpha guardado negativo (o sin orden) con el subtipo 0 vuelve a 1.
+    ModelEffect negative = bolt; // a negative (or unordered) stored alpha with subtype 0 goes back to 1.
     negative.alive = true;
     negative.subtype = 0;
     negative.life = 50;
     for (const float alpha : {-2.0f, std::numeric_limits<float>::quiet_NaN()})
     {
         negative.alpha = alpha;
-        ASSERT_TRUE(Client::World::StepGameModelEffect(negative, nullptr, particles, 0.0f, random).HasValue());
+        ASSERT_TRUE(Client::Effects::StepGameModelEffect(negative, nullptr, particles, 0.0f, random).HasValue());
         EXPECT_EQ(negative.alpha, 1.0f);
         EXPECT_EQ(negative.subtype, 0);
     }
 }
 
-// 0x52965a, el calco 0x14e: x gira 0,1f, la luz baja 0,05f en los canales del subtipo y el alpha 0,05f; con más de 200
-// ms desde su hora pasa al cuadro siguiente con una hora nueva, y pasado el cuarto se apaga. Sin timeGetTime(), corta
-// antes de tocarlo.
+// 0x52965a, decal 0x14e: x turns 0.1f, the light drops 0.05f in the subtype's channels and alpha 0.05f; with more than
+// 200 ms since its time it goes to the next frame with a new time, and past the fourth it dies. Without
+// timeGetTime(), it stops before touching it.
 TEST(GameModelEffectsTest, TheLightningDecalFadesItsColourAndTurnsItsFramesByTheClock)
 {
-    using Client::World::ModelEffect;
+    using Client::Effects::ModelEffect;
     std::uint32_t now = 1000;
-    Client::World::ModelEffectStepServices services;
+    Client::Effects::ModelEffectStepServices services;
     services.systemTime = [&now]() { return now; };
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
     const auto fade = [](float value)
     { return static_cast<float>(static_cast<double>(value) - static_cast<double>(0.05f)); };
@@ -1569,7 +1576,7 @@ TEST(GameModelEffectsTest, TheLightningDecalFadesItsColourAndTurnsItsFramesByThe
         SCOPED_TRACE(value.subtype);
         ModelEffect decal;
         decal.alive = true;
-        decal.type = Client::World::LightningDecalEffect;
+        decal.type = Client::Effects::LightningDecalEffect;
         decal.subtype = value.subtype;
         decal.life = 200;
         decal.alpha = 1.0f;
@@ -1577,50 +1584,50 @@ TEST(GameModelEffectsTest, TheLightningDecalFadesItsColourAndTurnsItsFramesByThe
         decal.textureTime = 800;
         decal.transform.angles = {5.0f, 0.0f, 45.0f};
         const auto stepped =
-            Client::World::StepGameModelEffect(decal, nullptr, particles, 0.0f, random, nullptr, services);
+            Client::Effects::StepGameModelEffect(decal, nullptr, particles, 0.0f, random, nullptr, services);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(decal.light, value.light);
         EXPECT_EQ(decal.alpha, fade(1.0f));
         EXPECT_EQ(decal.transform.angles, glm::vec3(static_cast<float>(5.0 + static_cast<double>(0.1f)), 0.0f, 45.0f));
-        EXPECT_EQ(decal.textureFrame, 0); // 1000 − 800 = 200, que no pasa de 200.
+        EXPECT_EQ(decal.textureFrame, 0); // 1000 − 800 = 200, which does not pass 200.
         EXPECT_EQ(decal.textureTime, 800u);
         EXPECT_EQ(decal.life, 199);
     }
 
     ModelEffect decal;
     decal.alive = true;
-    decal.type = Client::World::LightningDecalEffect;
+    decal.type = Client::Effects::LightningDecalEffect;
     decal.subtype = 1;
     decal.life = 200;
     decal.alpha = 1.0f;
     decal.textureTime = 799;
     decal.textureFrame = 3;
     ASSERT_TRUE(
-        Client::World::StepGameModelEffect(decal, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+        Client::Effects::StepGameModelEffect(decal, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
     EXPECT_EQ(decal.textureFrame, 4);
     EXPECT_EQ(decal.textureTime, 1000u);
     EXPECT_TRUE(decal.alive);
     now = 1201;
     ASSERT_TRUE(
-        Client::World::StepGameModelEffect(decal, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+        Client::Effects::StepGameModelEffect(decal, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
     EXPECT_EQ(decal.textureFrame, 5);
     EXPECT_EQ(decal.textureTime, 1201u);
     EXPECT_FALSE(decal.alive);
 
-    ModelEffect faded = decal; // la resta del alpha en 0 o menos lo apaga.
+    ModelEffect faded = decal; // the alpha subtraction at 0 or less kills it.
     faded.alive = true;
     faded.textureFrame = 0;
     faded.textureTime = now;
     faded.alpha = 0.05f;
     ASSERT_TRUE(
-        Client::World::StepGameModelEffect(faded, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
+        Client::Effects::StepGameModelEffect(faded, nullptr, particles, 0.0f, random, nullptr, services).HasValue());
     EXPECT_FALSE(faded.alive);
 
     ModelEffect untouched = faded;
     untouched.alive = true;
     untouched.alpha = 1.0f;
     const ModelEffect before = untouched;
-    const auto cut = Client::World::StepGameModelEffect(untouched, nullptr, particles, 0.0f, random);
+    const auto cut = Client::Effects::StepGameModelEffect(untouched, nullptr, particles, 0.0f, random);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x529701"), std::string::npos) << cut.Error();
     EXPECT_EQ(untouched.alpha, before.alpha);
@@ -1628,14 +1635,14 @@ TEST(GameModelEffectsTest, TheLightningDecalFadesItsColourAndTurnsItsFramesByThe
 }
 } // namespace
 
-// El terremoto 0xfa del caballo y sus grietas 0xfb..0x102 (0x521c5c..0x522bd2).
+// The horse's earthquake 0xfa and its cracks 0xfb..0x102 (0x521c5c..0x522bd2).
 namespace
 {
-using Client::World::ModelEffect;
-using Client::World::ModelEffectOwner;
-using Client::World::ModelEffects;
+using Client::Effects::ModelEffect;
+using Client::Effects::ModelEffectOwner;
+using Client::Effects::ModelEffects;
 
-constexpr std::uint16_t HorseType = 0xbf; // Scenes::DarkHorseModel
+constexpr std::uint16_t HorseType = 0xbf; // Pets::DarkHorseModel
 constexpr std::uint16_t SeparateType = 0x1b1;
 const glm::vec3 QuakeLight{0.25f, 0.5f, 0.75f};
 
@@ -1651,16 +1658,16 @@ double Wide(float value)
 
 glm::vec3 QuakeTurned(const glm::vec3& offset, const glm::vec3& angles)
 {
-    return Client::Render::Models::OriginalVectorRotate(offset, Client::Render::Models::OriginalAngleMatrix(angles));
+    return Client::Math::OriginalVectorRotate(offset, Client::Math::OriginalAngleMatrix(angles));
 }
 
-// La altura del terreno de los tests: depende de x y de y para que se vea qué punto se pidió.
+// The tests' terrain height: it depends on x and y so the asked point shows.
 double QuakeGround(float x, float y)
 {
     return Wide(x) * 0.0625 + Wide(y) * 0.03125;
 }
 
-// ftol(x · 0,01f) e y · 256 + x, como 0x5f8290.
+// ftol(x · 0.01f) and y · 256 + x, like 0x5f8290.
 std::size_t QuakeCell(const glm::vec3& point)
 {
     const double step = Wide(std::bit_cast<float>(0x3c23d70au));
@@ -1669,37 +1676,37 @@ std::size_t QuakeCell(const glm::vec3& point)
     return static_cast<std::size_t>(y) * 256u + static_cast<std::size_t>(x);
 }
 
-// La tabla de efectos, los atributos, el mapa, la luz dinámica, el temblor y los sonidos que pide el terremoto.
 struct QuakeScene
 {
     std::unique_ptr<ModelEffects> effects = std::make_unique<ModelEffects>();
     std::unique_ptr<Client::Data::Terrain::TerrainAttributes> attributes =
         std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-    std::unique_ptr<Client::World::TerrainLighting> lighting = std::make_unique<Client::World::TerrainLighting>();
+    std::unique_ptr<Client::Terrain::TerrainLighting> lighting = std::make_unique<Client::Terrain::TerrainLighting>();
     std::int32_t map = 0;
     float shake = 0.0f;
     std::vector<std::int32_t> sounds;
 
-    [[nodiscard]] Client::World::ModelEffectStepServices Services()
+    [[nodiscard]] Client::Effects::ModelEffectStepServices Services()
     {
-        Client::World::ModelEffectStepServices services;
+        Client::Effects::ModelEffectStepServices services;
         services.terrainHeight = QuakeGround;
         services.effects = effects.get();
         services.lighting = lighting.get();
         services.terrainAttributes = attributes.get();
         services.map = &map;
         services.cameraShake = &shake;
-        services.sound = [this](std::int32_t sound) { sounds.push_back(sound); };
+        services.sound = [this](Client::Audio::SoundId sound) { sounds.push_back(sound.Value()); };
         return services;
     }
 };
 
-// Lo que dejó 0x51a66d con el estado y el subtipo 17: la partida en la posición, +0x28 con 80 y 180 más, +0xe4 en 50.
+// What 0x51a66d left with the state and subtype 17: the start at the position, +0x28 with 80 and 180 more, +0xe4 at
+// 50.
 ModelEffect Earthquake(std::uint8_t state, std::int32_t life, const ModelEffectOwner& owner)
 {
     ModelEffect quake;
     quake.alive = true;
-    quake.type = Client::World::EarthquakeEffect;
+    quake.type = Client::Effects::EarthquakeEffect;
     quake.subtype = 17;
     quake.state = state;
     quake.life = life;
@@ -1743,7 +1750,7 @@ void ExpectSameEffects(const ModelEffects& actual, const ModelEffects& expected)
     }
 }
 
-// Un rayo de la vida 11, antes de mirar la celda: el punto con la z de la partida más 3, el tamaño y la inclinación.
+// A ray of life 11, before looking at the cell: the point with the start's z plus 3, the size and the tilt.
 struct QuakeSpoke
 {
     glm::vec3 point;
@@ -1751,8 +1758,8 @@ struct QuakeSpoke
     glm::vec3 tilt;
 };
 
-// Los cinco rayos de 0x522004..0x5221ea con sus tres rand(): rand() % 150 + 100 de largo a (k · 72 + subtipo)°,
-// rand() % 50 + 40 de tamaño y (rand() % 30 − 15) + 45 de inclinación.
+// The five rays of 0x522004..0x5221ea with their three rand(): rand() % 150 + 100 long at (k · 72 + subtype)°, rand()
+// % 50 + 40 in size and (rand() % 30 − 15) + 45 of tilt.
 std::array<QuakeSpoke, 5> QuakeSpokes(Client::Crt::CrtRandom& draws, const glm::vec3& start, std::int32_t subtype)
 {
     std::array<QuakeSpoke, 5> spokes{};
@@ -1770,11 +1777,11 @@ std::array<QuakeSpoke, 5> QuakeSpokes(Client::Crt::CrtRandom& draws, const glm::
 }
 } // namespace
 
-// 0x521c8f..0x5221f0, la vida 11 con el estado 2 del caballo: la partida 25 atrás y 80 al costado girados por los
-// ángulos del dueño, en el suelo más 25; la explosión 5ed/0 de 0,5f con su sonido 0x40; la partida 27 más abajo; con
-// un dueño que no es 0x1b1, las grietas 0xfd, 0xfb y 0xfc de tamaño 0x96 con el terremoto de dueño; y cinco rayos con
-// las grietas 0xfe y 0xff en el suelo más 3, con el dueño del terremoto. Una celda con 0x4, 0x8 o 0x10 deja su rayo
-// sin grietas. La cola no mueve el terremoto: sólo le quita una vida.
+// 0x521c8f..0x5221f0, life 11 with the horse's state 2: the start 25 back and 80 to the side rotated by the owner's
+// angles, on the ground plus 25; the 0x5ed/0 explosion of 0.5f with its sound 0x40; the start 27 lower; with an owner
+// that is not 0x1b1, cracks 0xfd, 0xfb and 0xfc of size 0x96 owned by the earthquake; and five rays with cracks 0xfe
+// and 0xff on the ground plus 3, owned by the earthquake's owner. A cell with 0x4, 0x8 or 0x10 leaves its ray without
+// cracks. The tail does not move the earthquake: it only takes a life.
 TEST(GameModelEffectsTest, TheEarthquakeAtElevenBurstsAndCracksTheGroundAroundIt)
 {
     for (const float yaw : {0.0f, 33.0f})
@@ -1785,18 +1792,18 @@ TEST(GameModelEffectsTest, TheEarthquakeAtElevenBurstsAndCracksTheGroundAroundIt
         const ModelEffectOwner horse{.type = &horseType, .effect = nullptr, .angles = &horseAngles};
         ModelEffect quake = Earthquake(2, 11, horse);
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
 
-        // Lo esperado, con otra CRT en el orden del ASM.
+        // The expected values, with another CRT in the ASM's order.
         Client::Crt::CrtRandom draws(5);
         static_cast<void>(draws.Next()); // 0x5208c5
         const glm::vec3 behind = QuakeTurned({-25.0f, -80.0f, 0.0f}, horseAngles);
         glm::vec3 start{Narrow(Wide(behind.x) + 5000.5), Narrow(Wide(behind.y) + 6000.25), 0.0f};
         start.z = Narrow(QuakeGround(start.x, start.y) + 25.0);
         const glm::vec3 burst = start;
-        Client::World::Particles expectedParticles;
+        Client::Particles::Particles expectedParticles;
         ASSERT_TRUE(expectedParticles
-                        .CreateChecked(Client::World::ExplosionParticle, start, glm::vec3(0.0f), glm::vec3(1.0f), 0,
+                        .CreateChecked(Client::Particles::ExplosionParticle, start, glm::vec3(0.0f), glm::vec3(1.0f), 0,
                                        0.5f, 0.0f, draws)
                         .HasValue());
         start.z = Narrow(Wide(start.z) - 27.0);
@@ -1811,7 +1818,7 @@ TEST(GameModelEffectsTest, TheEarthquakeAtElevenBurstsAndCracksTheGroundAroundIt
             ASSERT_TRUE(
                 expected->CreateEarthquakeCrack(type, start, glm::vec3(0.0f), QuakeLight, 0, self, 0x96).has_value());
         const auto spokes = QuakeSpokes(draws, start, quake.subtype);
-        // El rayo 1 cae en una celda con un solo bit (0x8): sin grietas.
+        // Ray 1 lands on a cell with a single bit (0x8): no cracks.
         const std::size_t blocked = QuakeCell(spokes[1].point);
         scene.attributes->cells[blocked] = 0x8;
         for (std::size_t spoke = 0; spoke < spokes.size(); ++spoke)
@@ -1829,12 +1836,12 @@ TEST(GameModelEffectsTest, TheEarthquakeAtElevenBurstsAndCracksTheGroundAroundIt
 
         Client::Crt::CrtRandom random(5);
         const auto stepped =
-            Client::World::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services());
+            Client::Effects::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services());
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(quake.start, start);
         const auto& explosion = particles.All()[0];
         ASSERT_TRUE(explosion.alive);
-        EXPECT_EQ(explosion.type, Client::World::ExplosionParticle);
+        EXPECT_EQ(explosion.type, Client::Particles::ExplosionParticle);
         EXPECT_EQ(explosion.position, burst);
         EXPECT_EQ(explosion.scale, 0.5f);
         EXPECT_EQ(explosion.life, 20);
@@ -1845,7 +1852,7 @@ TEST(GameModelEffectsTest, TheEarthquakeAtElevenBurstsAndCracksTheGroundAroundIt
         EXPECT_EQ(scene.effects->Effects()[3].type, 0xfe);
         EXPECT_EQ(scene.effects->Effects()[4].type, 0xff);
         EXPECT_EQ(random.State(), draws.State());
-        // 0x52cbb0: sin animación ni 0x51fc80.
+        // 0x52cbb0: no animation or 0x51fc80.
         EXPECT_TRUE(quake.alive);
         EXPECT_EQ(quake.life, 10);
         EXPECT_EQ(quake.transform.position, (glm::vec3{5000.5f, 6000.25f, 300.0f}));
@@ -1854,8 +1861,8 @@ TEST(GameModelEffectsTest, TheEarthquakeAtElevenBurstsAndCracksTheGroundAroundIt
     }
 }
 
-// Con un dueño 0x1b1 (o sin dueño) no salen las tres primeras grietas, sólo las de los rayos. El estado 3 deja la
-// partida donde estaba y no lee los ángulos del dueño.
+// With a 0x1b1 owner (or no owner) the first three cracks do not come out, only the rays'. State 3 leaves the start
+// where it was and does not read the owner's angles.
 TEST(GameModelEffectsTest, TheEarthquakeSkipsItsFirstCracksForTheSeparateOwnerAndKeepsAnUnanchoredStart)
 {
     for (const bool separate : {true, false})
@@ -1865,17 +1872,17 @@ TEST(GameModelEffectsTest, TheEarthquakeSkipsItsFirstCracksForTheSeparateOwnerAn
         const ModelEffectOwner owner{.type = separate ? &ownerType : nullptr, .effect = nullptr, .angles = nullptr};
         ModelEffect quake = Earthquake(3, 11, owner);
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(9);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services())
+            Client::Effects::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services())
                 .HasValue());
         Client::Crt::CrtRandom draws(9);
         static_cast<void>(draws.Next());
         glm::vec3 start{5000.5f, 6000.25f, Narrow(QuakeGround(5000.5f, 6000.25f) + 25.0)};
-        Client::World::Particles expectedParticles;
+        Client::Particles::Particles expectedParticles;
         ASSERT_TRUE(expectedParticles
-                        .CreateChecked(Client::World::ExplosionParticle, start, glm::vec3(0.0f), glm::vec3(1.0f), 0,
+                        .CreateChecked(Client::Particles::ExplosionParticle, start, glm::vec3(0.0f), glm::vec3(1.0f), 0,
                                        0.5f, 0.0f, draws)
                         .HasValue());
         start.z = Narrow(Wide(start.z) - 27.0);
@@ -1898,8 +1905,9 @@ TEST(GameModelEffectsTest, TheEarthquakeSkipsItsFirstCracksForTheSeparateOwnerAn
     }
 }
 
-// En Kalima (24..29 y 36), con el estado 0 o 2 el terremoto agita el agua (0x437860 en la celda de la partida, radio 2
-// y −1.000) y sube 25; con otro estado no la agita y sube 100. Las grietas de los rayos quedan 100 sobre el suelo.
+// In Kalima (24..29 and 36), with state 0 or 2 the earthquake stirs the water (0x437860 at the start's cell, radius 2
+// and −1000) and rises 25; with another state it does not stir it and rises 100. The rays' cracks stay 100 above the
+// ground.
 TEST(GameModelEffectsTest, TheEarthquakeInKalimaDisturbsTheWaterOrRisesHigher)
 {
     for (const std::uint8_t state : {std::uint8_t{2}, std::uint8_t{3}})
@@ -1911,18 +1919,18 @@ TEST(GameModelEffectsTest, TheEarthquakeInKalimaDisturbsTheWaterOrRisesHigher)
         ModelEffect quake = Earthquake(state, 11, horse);
         QuakeScene scene;
         scene.map = 24;
-        auto water = std::make_unique<Client::World::KalimaWorld>(24);
+        auto water = std::make_unique<Client::MapScripts::Kalima::KalimaWorld>(24);
         auto stillWater = water->CloneForFrame();
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(3);
-        const auto stepped =
-            Client::World::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, water.get(), scene.Services());
+        const auto stepped = Client::Effects::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, water.get(),
+                                                                  scene.Services());
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
 
         Client::Crt::CrtRandom draws(3);
         static_cast<void>(draws.Next());
         glm::vec3 start = state == 2 ? glm::vec3{4975.5f, 5920.25f, 0.0f} : glm::vec3{5000.5f, 6000.25f, 0.0f};
-        auto expectedWater = std::make_unique<Client::World::KalimaWorld>(24);
+        auto expectedWater = std::make_unique<Client::MapScripts::Kalima::KalimaWorld>(24);
         if (state == 2)
         {
             ASSERT_TRUE(expectedWater->Disturb(49, 59, 2, -1000, draws).HasValue());
@@ -1932,11 +1940,11 @@ TEST(GameModelEffectsTest, TheEarthquakeInKalimaDisturbsTheWaterOrRisesHigher)
         EXPECT_EQ(water->Waves().planes, expectedWater->Waves().planes);
         if (state == 2)
         {
-            EXPECT_NE(water->Waves().planes, stillWater->Waves().planes);
+            EXPECT_NE(water->Waves().planes, Client::Tests::WavesOf(*stillWater).planes);
         }
-        Client::World::Particles expectedParticles;
+        Client::Particles::Particles expectedParticles;
         ASSERT_TRUE(expectedParticles
-                        .CreateChecked(Client::World::ExplosionParticle, start, glm::vec3(0.0f), glm::vec3(1.0f), 0,
+                        .CreateChecked(Client::Particles::ExplosionParticle, start, glm::vec3(0.0f), glm::vec3(1.0f), 0,
                                        0.5f, 0.0f, draws)
                         .HasValue());
         start.z = Narrow(Wide(start.z) - 27.0);
@@ -1948,22 +1956,22 @@ TEST(GameModelEffectsTest, TheEarthquakeInKalimaDisturbsTheWaterOrRisesHigher)
                              Narrow(QuakeGround(spokes[0].point.x, spokes[0].point.y) + 100.0)}));
         EXPECT_EQ(random.State(), draws.State());
 
-        // Sin el agua de Kalima, el estado 2 corta antes de la altura.
+        // Without Kalima's water, state 2 stops before the height.
         if (state == 2)
         {
             ModelEffect dry = Earthquake(state, 11, horse);
             QuakeScene other;
             other.map = 24;
             const auto cut =
-                Client::World::StepGameModelEffect(dry, nullptr, particles, 0.0f, random, nullptr, other.Services());
+                Client::Effects::StepGameModelEffect(dry, nullptr, particles, 0.0f, random, nullptr, other.Services());
             ASSERT_FALSE(cut.HasValue());
             EXPECT_NE(cut.Error().find("0x521db2"), std::string::npos) << cut.Error();
         }
     }
 }
 
-// 0x5224ec..0x52266a: los dos grupos de cuatro estelas reutilizan el alta 0x5192a3.
-// El pool lleno no evita los dos rand() intermedios ni el sonido ni la hamaca del padre.
+// 0x5224ec..0x52266a: the two groups of four trails reuse creation 0x5192a3. The full pool does not avoid the two
+// intermediate rand(), the sound or the parent's swing.
 TEST(GameModelEffectsTest, TheDarkLordAtThirteenDropsTwoTrailGroupsBeforeItsSoundAndSwing)
 {
     constexpr std::uint32_t Seed = 19;
@@ -1975,7 +1983,7 @@ TEST(GameModelEffectsTest, TheDarkLordAtThirteenDropsTwoTrailGroupsBeforeItsSoun
         glm::vec3 horseAngles{0.0f, 0.0f, 0.0f};
         const ModelEffectOwner horse{.type = &horseType, .effect = nullptr, .angles = &horseAngles};
         ModelEffect quake = Earthquake(0, 13, horse);
-        // El dueño gira después del alta; la posición actual difiere de la partida de la hamaca.
+        // The owner turns after the creation; the current position differs from the swing's start.
         horseAngles = {15.0f, 25.0f, 75.0f};
         quake.transform.position = {5100.75f, 6200.5f, 450.25f};
         const glm::vec3 before = quake.transform.position;
@@ -1988,7 +1996,7 @@ TEST(GameModelEffectsTest, TheDarkLordAtThirteenDropsTwoTrailGroupsBeforeItsSoun
             expected->Effects()[slot] = scene.effects->Effects()[slot];
         }
         Client::Crt::CrtRandom draws(Seed);
-        static_cast<void>(draws.Next()); // Prólogo del padre.
+        static_cast<void>(draws.Next()); // The parent's prologue.
         const glm::vec3 offset = QuakeTurned({-25.0f, -40.0f, 0.0f}, horseAngles);
         glm::vec3 base;
         for (int axis = 0; axis < 3; ++axis)
@@ -1999,7 +2007,7 @@ TEST(GameModelEffectsTest, TheDarkLordAtThirteenDropsTwoTrailGroupsBeforeItsSoun
             for (int child = 0; child < 4; ++child)
             {
                 const glm::vec3 point{base.x, base.y, Narrow(Wide(base.z) - child * Wide(spacing))};
-                static_cast<void>(Client::World::CreateSpiritTrail(
+                static_cast<void>(Client::Effects::CreateSpiritTrail(
                     {.type = 0x104, .position = point, .angles = {}, .light = QuakeLight}, *expected));
             }
             if (group == 0)
@@ -2008,20 +2016,20 @@ TEST(GameModelEffectsTest, TheDarkLordAtThirteenDropsTwoTrailGroupsBeforeItsSoun
                 base.z = Narrow(Wide(base.z) + (draws.Next() % 500 - 250));
             }
         }
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(Seed);
         auto services = scene.Services();
-        services.sound = [&](std::int32_t sound)
+        services.sound = [&](Client::Audio::SoundId sound)
         {
-            scene.sounds.push_back(sound);
-            EXPECT_EQ(sound, 0x96);
+            scene.sounds.push_back(sound.Value());
+            EXPECT_EQ(sound, Client::Audio::SoundId{0x96});
             EXPECT_EQ(random.State(), draws.State());
             EXPECT_EQ(quake.life, 13);
             EXPECT_EQ(quake.transform.position, before);
             ExpectSameEffects(*scene.effects, *expected);
         };
         const auto result =
-            Client::World::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, services);
+            Client::Effects::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, services);
         ASSERT_TRUE(result.HasValue()) << result.Error();
         ExpectSameEffects(*scene.effects, *expected);
         EXPECT_EQ(scene.sounds, std::vector<std::int32_t>{0x96});
@@ -2035,7 +2043,7 @@ TEST(GameModelEffectsTest, TheDarkLordAtThirteenDropsTwoTrailGroupsBeforeItsSoun
         ModelEffect plain = Earthquake(2, 13, horse);
         plain.transform.position = before;
         Client::Crt::CrtRandom plainRandom(Seed);
-        ASSERT_TRUE(Client::World::StepGameModelEffect(plain, nullptr, particles, 0.0f, plainRandom).HasValue());
+        ASSERT_TRUE(Client::Effects::StepGameModelEffect(plain, nullptr, particles, 0.0f, plainRandom).HasValue());
         EXPECT_EQ(quake.transform.position, plain.transform.position);
         EXPECT_EQ(quake.velocity, plain.velocity);
         EXPECT_FALSE(particles.All()[0].alive);
@@ -2059,11 +2067,11 @@ TEST(GameModelEffectsTest, TheSecondTrailGroupAddsTheSignedRandomOffsetAsAnInteg
     constexpr float NonzeroHeight = 0x1p-50f;
     quake.transform.position.z = NonzeroHeight;
     QuakeScene scene;
-    Client::World::Particles particles;
-    // 0x5225fa: el tercer sorteo con semilla 48 da 26750. Su desplazamiento entero de Z vale cero.
+    Client::Particles::Particles particles;
+    // 0x5225fa: the third draw with seed 48 gives 26750. Its integer Z shift is zero.
     Client::Crt::CrtRandom random(48);
     const auto result =
-        Client::World::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services());
+        Client::Effects::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services());
     ASSERT_TRUE(result.HasValue()) << result.Error();
     const ModelEffect& firstOfSecondGroup = scene.effects->Effects()[4];
     ASSERT_TRUE(firstOfSecondGroup.alive);
@@ -2074,18 +2082,18 @@ TEST(GameModelEffectsTest, TheSecondTrailGroupAddsTheSignedRandomOffsetAsAnInteg
 TEST(GameModelEffectsTest, TheSharedDispatcherStepsAndExpiresAnUnownedSpiritTrail)
 {
     auto effects = std::make_unique<ModelEffects>();
-    const auto slot = Client::World::CreateSpiritTrail(
+    const auto slot = Client::Effects::CreateSpiritTrail(
         {.type = 0x104, .position = {100.0f, 200.0f, 1000.0f}, .angles = {}, .light = QuakeLight}, *effects);
     ASSERT_TRUE(slot.has_value());
     ModelEffect& child = effects->Effects()[*slot];
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
     for (int frame = 0; frame < 6; ++frame)
     {
         SCOPED_TRACE(frame);
         const glm::vec3 before = child.transform.position;
         const float fall = child.turnDirection;
-        const auto result = Client::World::StepGameModelEffect(child, nullptr, particles, 0.0f, random);
+        const auto result = Client::Effects::StepGameModelEffect(child, nullptr, particles, 0.0f, random);
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(child.previousPosition, before);
         EXPECT_EQ(child.transform.position.z, Narrow(Wide(before.z) - Wide(fall)));
@@ -2097,7 +2105,7 @@ TEST(GameModelEffectsTest, TheSharedDispatcherStepsAndExpiresAnUnownedSpiritTrai
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, 6).State());
 }
 
-// 0x521e13: orden real entre los ocho intentos, su primera chispa, el pulso y las grietas.
+// 0x521e13: the real order among the eight attempts, their first spark, the pulse and the cracks.
 TEST(GameModelEffectsTest, TheDarkLordEarthquakeEmitsItsBurstEvenWhenThePoolsAreFull)
 {
     struct Capacity
@@ -2116,8 +2124,8 @@ TEST(GameModelEffectsTest, TheDarkLordEarthquakeEmitsItsBurstEvenWhenThePoolsAre
         const glm::vec3 ownerAngles(0.0f);
         ModelEffect quake = Earthquake(0, 11, {.type = &ownerType, .effect = nullptr, .angles = &ownerAngles});
         QuakeScene scene;
-        auto particles = std::make_unique<Client::World::Particles>();
-        auto tail = std::make_unique<Client::Scenes::GameDrawTailState>();
+        auto particles = std::make_unique<Client::Particles::Particles>();
+        auto tail = std::make_unique<Client::Kernel::GameDrawTailState>();
         if (particlesFull)
             for (auto& particle : particles->All())
                 particle.alive = true;
@@ -2131,8 +2139,7 @@ TEST(GameModelEffectsTest, TheDarkLordEarthquakeEmitsItsBurstEvenWhenThePoolsAre
         Client::Crt::CrtRandom random(1);
         auto services = scene.Services();
         int calls = 0;
-        services.joint =
-            [&](const Client::World::FishEffectRequest& request) -> Client::Core::Expected<void, std::string>
+        services.joint = [&](const Client::Kernel::JointRequest& request) -> Client::Core::Expected<void, std::string>
         {
             EXPECT_EQ(request.type, 0x617);
             EXPECT_EQ(request.subtype, 0);
@@ -2156,20 +2163,20 @@ TEST(GameModelEffectsTest, TheDarkLordEarthquakeEmitsItsBurstEvenWhenThePoolsAre
                 EXPECT_EQ(particles->All()[1].alive, calls > 0);
             }
             ++calls;
-            const auto created = Client::Scenes::CreateFaunaJoint(tail->joints, request, random);
+            const auto created = Client::Joints::CreateFaunaJoint(tail->joints, request, random);
             if (!created.HasValue())
                 return Client::Core::Unexpected(created.Error());
             return {};
         };
         const auto stepped =
-            Client::World::StepGameModelEffect(quake, nullptr, *particles, 0, random, nullptr, services);
+            Client::Effects::StepGameModelEffect(quake, nullptr, *particles, 0, random, nullptr, services);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(calls, 8);
         EXPECT_EQ(random.State(), Client::Tests::AfterDraws(1, draws).State());
         EXPECT_EQ(quake.life, 10);
         const auto& burst = effects[burstIndex];
         EXPECT_TRUE(burst.alive);
-        EXPECT_EQ(burst.type, Client::World::EarthquakeBurstEffect);
+        EXPECT_EQ(burst.type, Client::Effects::EarthquakeBurstEffect);
         EXPECT_EQ(burst.transform.position.z, Narrow(Wide(quake.start.z) + 12.0));
         EXPECT_EQ(burst.transform.angles, glm::vec3(0.0f));
         if (!lastEffectSlot)
@@ -2180,7 +2187,7 @@ TEST(GameModelEffectsTest, TheDarkLordEarthquakeEmitsItsBurstEvenWhenThePoolsAre
         EXPECT_EQ(scene.sounds.size(), particlesFull ? 0u : 1u);
         if (!particlesFull)
         {
-            EXPECT_EQ(particles->All()[1].type, Client::World::FairySparkParticle);
+            EXPECT_EQ(particles->All()[1].type, Client::Particles::FairySparkParticle);
         }
     }
 }
@@ -2191,7 +2198,7 @@ TEST(GameModelEffectsTest, TheEarthquakeBurstExpandsDriftsAndExpiresWithNegative
     const auto slot = effects.CreateEarthquakeBurst({5000, 6000, 40}, {}, glm::vec3(0.2f));
     ASSERT_TRUE(slot);
     auto& burst = effects.Effects()[*slot];
-    auto particles = std::make_unique<Client::World::Particles>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
     QuakeScene scene;
     for (auto& cell : scene.lighting->cells)
         cell = {10.0f, 10.0f, 10.0f};
@@ -2200,7 +2207,7 @@ TEST(GameModelEffectsTest, TheEarthquakeBurstExpandsDriftsAndExpiresWithNegative
     int actionsPublished = 0;
     services.publishAction = [&](std::uint16_t type, std::uint8_t action)
     {
-        EXPECT_EQ(type, Client::World::EarthquakeBurstEffect);
+        EXPECT_EQ(type, Client::Effects::EarthquakeBurstEffect);
         EXPECT_EQ(action, burst.animation.action);
         EXPECT_EQ(burst.life, 15 - actionsPublished);
         ++actionsPublished;
@@ -2211,7 +2218,7 @@ TEST(GameModelEffectsTest, TheEarthquakeBurstExpandsDriftsAndExpiresWithNegative
         const auto life = burst.life;
         const bool expanding = before.scale <= 2.0f;
         const auto stepped =
-            Client::World::StepGameModelEffect(burst, nullptr, *particles, 0, random, nullptr, services);
+            Client::Effects::StepGameModelEffect(burst, nullptr, *particles, 0, random, nullptr, services);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(burst.transform.scale, Narrow(Wide(before.scale) + (expanding ? Wide(1.2f) : Wide(0.1f))));
         EXPECT_EQ(burst.transform.position.x, Narrow(Wide(before.position.x) - (expanding ? Wide(1.2f) : 1.0)));
@@ -2231,8 +2238,8 @@ TEST(GameModelEffectsTest, TheEarthquakeBurstExpandsDriftsAndExpiresWithNegative
     EXPECT_EQ(center[1], center[2]);
 }
 
-// Sin el servicio de joints, el estado 0 corta después de sus cuatro sorteos del primer intento; los demás servicios
-// cortan en la dirección que los necesita.
+// Without the joint service, state 0 stops after its four draws of the first attempt; the other services stop at the
+// address that needs them.
 TEST(GameModelEffectsTest, TheEarthquakeCutsTheDarkLordStateAndWhatItLacks)
 {
     const std::uint16_t horseType = HorseType;
@@ -2241,10 +2248,10 @@ TEST(GameModelEffectsTest, TheEarthquakeCutsTheDarkLordStateAndWhatItLacks)
     {
         ModelEffect quake = Earthquake(0, 11, horse);
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(1);
         const auto cut =
-            Client::World::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services());
+            Client::Effects::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services());
         ASSERT_FALSE(cut.HasValue());
         EXPECT_NE(cut.Error().find("0x521ef5"), std::string::npos) << cut.Error();
         EXPECT_EQ(cut.Error().find("no están portados"), std::string::npos) << cut.Error();
@@ -2253,15 +2260,16 @@ TEST(GameModelEffectsTest, TheEarthquakeCutsTheDarkLordStateAndWhatItLacks)
         EXPECT_FALSE(scene.effects->Effects()[0].alive);
     }
     const auto cutWith = [](std::uint8_t state, std::int32_t life, const ModelEffectOwner& owner,
-                            const std::function<void(QuakeScene&, Client::World::ModelEffectStepServices&)>& take)
+                            const std::function<void(QuakeScene&, Client::Effects::ModelEffectStepServices&)>& take)
     {
         ModelEffect quake = Earthquake(state, life, owner);
         QuakeScene scene;
         auto services = scene.Services();
         take(scene, services);
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(1);
-        const auto cut = Client::World::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, services);
+        const auto cut =
+            Client::Effects::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, services);
         return cut.HasValue() ? std::string("sin corte") : cut.Error();
     };
     const ModelEffectOwner blind{.type = &horseType, .effect = nullptr, .angles = nullptr};
@@ -2282,25 +2290,25 @@ TEST(GameModelEffectsTest, TheEarthquakeCutsTheDarkLordStateAndWhatItLacks)
     EXPECT_NE(cutWith(2, 10, horse, [](QuakeScene&, auto& services) { services.terrainAttributes = nullptr; })
                   .find("0x522378"),
               std::string::npos);
-    // Q-C425: 0x5f8290 no enmascara; una celda fuera de las 256 × 256 corta.
+    // Q-C425: 0x5f8290 does not mask; a cell outside the 256 × 256 stops.
     const auto outside = cutWith(3, 11, horse, [](QuakeScene&, auto&) {});
     EXPECT_EQ(outside, "sin corte");
     ModelEffect far = Earthquake(3, 11, horse);
     far.start = {5000.5f, -500.0f, 0.0f};
     QuakeScene scene;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(1);
     const auto cut =
-        Client::World::StepGameModelEffect(far, nullptr, particles, 0.0f, random, nullptr, scene.Services());
+        Client::Effects::StepGameModelEffect(far, nullptr, particles, 0.0f, random, nullptr, scene.Services());
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x52211d: la celda (49, -3) de 0x5f8290 cae fuera"), std::string::npos) << cut.Error();
 }
 
-// 0x5221fe..0x522493, la vida 10: cuatro anillos de cinco grietas 0x101 y 0x102 de tamaño 100 que salen de la
-// partida. Cada anillo avanza (rand() % 15) + 85; los tres primeros alternan afuera (rand() % 30 + 50) y adentro
-// (−50 − rand() % 30) y el cuarto lo decide un rand() nuevo (Q-C429); el giro suma (rand() % 10 + 62) · i. Sólo una
-// celda con los tres bits deja la grieta sin crear (un solo bit no, Q-C424); la grieta mira 270° más. Después, la vida
-// en 0 y el sonido 0x97; la cola la deja en −1 y muere.
+// 0x5221fe..0x522493, life 10: four rings of five cracks 0x101 and 0x102 of size 100 coming out of the start. Each ring
+// advances (rand() % 15) + 85; the first three alternate out (rand() % 30 + 50) and in (−50 − rand() % 30) and the
+// fourth is decided by a new rand() (Q-C429); the turn adds (rand() % 10 + 62) · i. Only a cell with all three bits
+// leaves the crack uncreated (a single bit does not, Q-C424); the crack faces 270° more. Then life at 0 and sound 0x97;
+// the tail leaves it at −1 and it dies.
 TEST(GameModelEffectsTest, TheEarthquakeAtTenOpensFourRingsOfCracks)
 {
     const std::uint16_t horseType = HorseType;
@@ -2337,12 +2345,12 @@ TEST(GameModelEffectsTest, TheEarthquakeAtTenOpensFourRingsOfCracks)
             for (int axis = 0; axis < 3; ++axis)
                 points[crack][axis] = Narrow(Wide(step[axis]) + Wide(points[crack][axis]));
             plan[ring][crack] = {points[crack], local};
-            // La z del suelo la escribe sólo una grieta creada; las celdas se eligen abajo, antes de correr.
+            // Only a created crack writes the ground's z; the cells are chosen below, before running.
             points[crack].z = Narrow(QuakeGround(points[crack].x, points[crack].y) + 3.0);
         }
         ++parity;
     }
-    // La grieta 2 del primer anillo cae en una celda con los tres bits, y la 3 en una con uno solo.
+    // Crack 2 of the first ring lands on a cell with all three bits, and 3 on one with a single bit.
     const std::size_t walled = QuakeCell(plan[0][2].point);
     const std::size_t marked = QuakeCell(plan[0][3].point);
     ASSERT_NE(walled, marked);
@@ -2386,10 +2394,10 @@ TEST(GameModelEffectsTest, TheEarthquakeAtTenOpensFourRingsOfCracks)
     }
     EXPECT_GE(walledCracks, 1u);
 
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(11);
     const auto stepped =
-        Client::World::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services());
+        Client::Effects::StepGameModelEffect(quake, nullptr, particles, 0.0f, random, nullptr, scene.Services());
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     ExpectSameEffects(*scene.effects, *expected);
     EXPECT_EQ(scene.effects->Effects()[0].type, 0x101);
@@ -2403,10 +2411,10 @@ TEST(GameModelEffectsTest, TheEarthquakeAtTenOpensFourRingsOfCracks)
     EXPECT_EQ(quake.life, -1);
 }
 
-// 0x522498..0x522765, las demás vidas: el pitch suma 80; la y de la velocidad es sen((20 − fase) · paso · π / 180) ·
-// 260 con la fase en la vida y el paso 15, o 12,5 y 18 entre 10 y 15; +0xe4 baja 8 con la fase en 12,5 y si no sube 8
-// (en la 15, antes cambia de signo); la posición es la partida más la velocidad girada por +0x28, con la z más +0xe4 y
-// 200. Un rand(), el del prólogo.
+// 0x522498..0x522765, the other lives: the pitch adds 80; the speed's y is sin((20 − phase) · step · π / 180) · 260
+// with the phase at the life and step 15, or 12.5 and 18 between 10 and 15; +0xe4 drops 8 with the phase at 12.5 and
+// otherwise rises 8 (at 15, it first changes sign); the position is the start plus the speed rotated by +0x28, with z
+// plus +0xe4 and 200. One rand(), the prologue's.
 TEST(GameModelEffectsTest, TheEarthquakeSwingsAroundItsStartBetweenItsBursts)
 {
     struct SwingCase
@@ -2426,9 +2434,9 @@ TEST(GameModelEffectsTest, TheEarthquakeSwingsAroundItsStartBetweenItsBursts)
         SCOPED_TRACE(swing.life);
         ModelEffect quake = Earthquake(2, swing.life, {});
         quake.transform.angles = {10.0f, 0.0f, 375.0f};
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(1);
-        ASSERT_TRUE(Client::World::StepGameModelEffect(quake, nullptr, particles, 0.0f, random).HasValue());
+        ASSERT_TRUE(Client::Effects::StepGameModelEffect(quake, nullptr, particles, 0.0f, random).HasValue());
         EXPECT_EQ(quake.transform.angles, (glm::vec3{90.0f, 0.0f, 375.0f}));
         const double argument = (((20.0 - swing.phase) * swing.pace) * Pi) * InverseDegrees;
         const float sine = Narrow(SineTimes(argument, 260.0f));
@@ -2449,7 +2457,7 @@ TEST(GameModelEffectsTest, TheEarthquakeSwingsAroundItsStartBetweenItsBursts)
 
 namespace
 {
-// Una grieta como la deja 0x518cf0, con la escala 1,5 y el dueño dado.
+// A crack as 0x518cf0 leaves it, with scale 1.5 and the given owner.
 ModelEffect Crack(std::int16_t type, std::int32_t life, const ModelEffectOwner& owner)
 {
     ModelEffect crack;
@@ -2474,11 +2482,12 @@ float CrackGlow(double factor)
 const double CrackTenth = Wide(std::bit_cast<float>(0x3dcccccdu));
 const double CrackThird = Wide(std::bit_cast<float>(0x3eaaaaabu));
 
-// La luz dinámica de radio 1 que deja una grieta con la luz local del primer rand().
+// The dynamic light with radius 1 that a crack leaves with the first rand()'s local light.
 void ExpectCrackLight(const QuakeScene& scene, const ModelEffect& crack, const glm::vec3& color)
 {
-    auto expected = std::make_unique<Client::World::TerrainLighting>();
-    ASSERT_TRUE(Client::World::AddDynamicLight(expected.get(), crack.transform.position, color, 1, "test").HasValue());
+    auto expected = std::make_unique<Client::Terrain::TerrainLighting>();
+    ASSERT_TRUE(
+        Client::Terrain::AddDynamicLight(expected.get(), crack.transform.position, color, 1, "test").HasValue());
     EXPECT_EQ(scene.lighting->cells, expected->cells);
 }
 
@@ -2489,8 +2498,8 @@ float CrackLuminosity(std::uint32_t seed)
 }
 } // namespace
 
-// 0x52276a: la 0xfb brilla vida · 0,1f · 1/3f, se hunde 0,5f con menos de 10 y, con más de 15 y múltiplo de 3, tiembla
-// la cámara (rand() % 8 − 4) · 0,1f. Sin luz dinámica; la cola la anima y le quita una vida.
+// 0x52276a: the 0xfb glows life · 0.1f · 1/3f, sinks 0.5f with under 10 and, with more than 15 and a multiple of 3,
+// shakes the camera (rand() % 8 − 4) · 0.1f. No dynamic light; the tail animates it and takes a life.
 TEST(GameModelEffectsTest, TheFirstCrackGlowsSinksAndShakesTheCamera)
 {
     const std::uint16_t horseType = HorseType;
@@ -2501,10 +2510,10 @@ TEST(GameModelEffectsTest, TheFirstCrackGlowsSinksAndShakesTheCamera)
         ModelEffect crack = Crack(0xfb, life, horse);
         QuakeScene scene;
         scene.shake = 7.0f;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(4);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
                 .HasValue());
         EXPECT_EQ(crack.objectState.light, CrackGlow(static_cast<double>(life) * CrackTenth * CrackThird));
         EXPECT_EQ(crack.transform.position.z, life < 10 ? 299.5f : 300.0f);
@@ -2519,7 +2528,7 @@ TEST(GameModelEffectsTest, TheFirstCrackGlowsSinksAndShakesTheCamera)
             EXPECT_EQ(scene.shake, 7.0f);
         }
         EXPECT_EQ(random.State(), draws.State());
-        EXPECT_EQ(scene.lighting->cells, std::make_unique<Client::World::TerrainLighting>()->cells);
+        EXPECT_EQ(scene.lighting->cells, std::make_unique<Client::Terrain::TerrainLighting>()->cells);
         EXPECT_EQ(crack.life, life - 1);
         EXPECT_EQ(crack.previousPosition, (glm::vec3{5000.5f, 6000.25f, 300.0f}));
     }
@@ -2527,15 +2536,15 @@ TEST(GameModelEffectsTest, TheFirstCrackGlowsSinksAndShakesTheCamera)
     QuakeScene scene;
     auto services = scene.Services();
     services.cameraShake = nullptr;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(4);
-    const auto cut = Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, services);
+    const auto cut = Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x5227ca"), std::string::npos) << cut.Error();
 }
 
-// 0x5227d5 y 0x522b04: la 0xfd y la 0x100 brillan vida · 0,1f · 0,1f y se hunden con menos de 13; la 0xfe y la 0x101,
-// vida · 0,1f · 1/3f y con menos de 10. Sin rand() propios ni luz dinámica.
+// 0x5227d5 and 0x522b04: the 0xfd and the 0x100 glow life · 0.1f · 0.1f and sink with under 13; the 0xfe and the
+// 0x101, life · 0.1f · 1/3f and with under 10. No own rand() or dynamic light.
 TEST(GameModelEffectsTest, TheQuietCracksOnlyGlowAndSink)
 {
     struct QuietCase
@@ -2551,10 +2560,10 @@ TEST(GameModelEffectsTest, TheQuietCracksOnlyGlowAndSink)
         SCOPED_TRACE(quiet.type);
         ModelEffect crack = Crack(quiet.type, quiet.life, {});
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(4);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
                 .HasValue());
         EXPECT_EQ(crack.objectState.light, CrackGlow(static_cast<double>(quiet.life) * CrackTenth * quiet.third));
         EXPECT_EQ(crack.transform.position.z, quiet.sinks ? 299.5f : 300.0f);
@@ -2564,9 +2573,10 @@ TEST(GameModelEffectsTest, TheQuietCracksOnlyGlowAndSink)
     }
 }
 
-// 0x5227f0: la 0xfc con escala mayor que 50 pierde la vida; con 10 o más brilla (20 − vida) · 0,1f; con menos, vida ·
-// 0,1f, se hunde debajo de 5 y, con 5 o más, rand() % 10 en 0 suelta una piedrita 0xc8 + (rand() & 1) a rand() % 150
-// girado rand() % 360. Siempre, +0x6c en vida · −0,01f y la luz dinámica de radio 1: roja con un dueño que no es 0x1b1.
+// 0x5227f0: the 0xfc with scale above 50 loses its life; with 10 or more it glows (20 − life) · 0.1f; with less, life ·
+// 0.1f, sinks below 5 and, with 5 or more, rand() % 10 at 0 releases a small stone 0xc8 + (rand() & 1) at rand() % 150
+// turned rand() % 360. Always, +0x6c at life · −0.01f and the dynamic light with radius 1: red with an owner that is
+// not 0x1b1.
 TEST(GameModelEffectsTest, TheWideCrackDropsChipsAndLightsTheGroundRed)
 {
     const std::uint16_t horseType = HorseType;
@@ -2574,10 +2584,10 @@ TEST(GameModelEffectsTest, TheWideCrackDropsChipsAndLightsTheGroundRed)
     {
         ModelEffect crack = Crack(0xfc, 15, horse);
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(6);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
                 .HasValue());
         EXPECT_EQ(crack.objectState.light, CrackGlow(5.0 * CrackTenth));
         EXPECT_EQ(crack.objectState.uv.x, Narrow(15.0 * Wide(std::bit_cast<float>(0xbc23d70au))));
@@ -2591,15 +2601,15 @@ TEST(GameModelEffectsTest, TheWideCrackDropsChipsAndLightsTheGroundRed)
         SCOPED_TRACE(chips);
         const std::uint32_t seed = chips ? SeedWhereDraw(1, [](int value) { return value % 10 == 0; })
                                          : SeedWhereDraw(1, [](int value) { return value % 10 != 0; });
-        // El dueño es el terremoto que la creó: su tipo 0xfa no es 0x1b1.
+        // The owner is the earthquake that created it: its type 0xfa is not 0x1b1.
         ModelEffect quake = Earthquake(2, 5, {});
         const ModelEffectOwner self{.type = nullptr, .effect = &quake, .angles = &quake.transform.angles};
         ModelEffect crack = Crack(0xfc, 7, self);
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(seed);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
                 .HasValue());
         EXPECT_EQ(crack.objectState.light, CrackGlow(7.0 * CrackTenth));
         Client::Crt::CrtRandom draws(seed);
@@ -2624,12 +2634,12 @@ TEST(GameModelEffectsTest, TheWideCrackDropsChipsAndLightsTheGroundRed)
         ModelEffect crack = Crack(0xfc, 3, horse);
         crack.transform.scale = 50.5f;
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(6);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
                 .HasValue());
-        // La vida en 0: hundida, sin brillo, +0x6c en −0 (0 · −0,01f) y sin rand() de piedrita; la cola la mata.
+        // Life at 0: sunk, no glow, +0x6c at −0 (0 · −0.01f) and no small-stone rand(); the tail kills it.
         EXPECT_EQ(crack.objectState.light, 0.0f);
         EXPECT_EQ(std::bit_cast<std::uint32_t>(crack.objectState.uv.x), 0x80000000u);
         EXPECT_EQ(crack.transform.position.z, 299.5f);
@@ -2643,9 +2653,10 @@ TEST(GameModelEffectsTest, TheWideCrackDropsChipsAndLightsTheGroundRed)
         QuakeScene scene;
         auto services = scene.Services();
         services.effects = nullptr;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(seed);
-        const auto cut = Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, services);
+        const auto cut =
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, services);
         ASSERT_FALSE(cut.HasValue());
         EXPECT_NE(cut.Error().find("0x522a94"), std::string::npos) << cut.Error();
     }
@@ -2654,38 +2665,40 @@ TEST(GameModelEffectsTest, TheWideCrackDropsChipsAndLightsTheGroundRed)
         QuakeScene scene;
         auto services = scene.Services();
         services.lighting = nullptr;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(6);
-        const auto cut = Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, services);
+        const auto cut =
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, services);
         ASSERT_FALSE(cut.HasValue());
         EXPECT_NE(cut.Error().find("0x522af7"), std::string::npos) << cut.Error();
     }
     {
-        // Un dueño sin tipo que leer corta en la lectura de 0x522ab2.
+        // An owner without a type to read stops at the read at 0x522ab2.
         const glm::vec3 angles(0.0f);
         ModelEffect crack = Crack(0xfc, 15, {.type = nullptr, .effect = nullptr, .angles = &angles});
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(6);
         const auto cut =
-            Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services());
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services());
         ASSERT_FALSE(cut.HasValue());
         EXPECT_NE(cut.Error().find("0x522ab2"), std::string::npos) << cut.Error();
     }
 }
 
-// 0x52294c: la 0xff brilla (40 − vida) · 0,1f con 30 o más; si no, vida · 0,1f, se hunde debajo de 15 y, con 5 o más,
-// rand() % 15 en 0 suelta una piedrita. La luz es azul con un dueño 0x1b1 y blanca sin dueño (Q-C427).
+// 0x52294c: the 0xff glows (40 − life) · 0.1f with 30 or more; otherwise life · 0.1f, sinks below 15 and, with 5 or
+// more, rand() % 15 at 0 releases a small stone. The light is blue with a 0x1b1 owner and white without an owner
+// (Q-C427).
 TEST(GameModelEffectsTest, TheLongCrackLightsBlueForTheSeparateOwnerAndWhiteWithoutOne)
 {
     const std::uint16_t separate = SeparateType;
     {
         ModelEffect crack = Crack(0xff, 35, {.type = &separate, .effect = nullptr, .angles = nullptr});
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(8);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
                 .HasValue());
         EXPECT_EQ(crack.objectState.light, CrackGlow(5.0 * CrackTenth));
         EXPECT_EQ(crack.transform.position.z, 300.0f);
@@ -2699,10 +2712,10 @@ TEST(GameModelEffectsTest, TheLongCrackLightsBlueForTheSeparateOwnerAndWhiteWith
                                          : SeedWhereDraw(1, [](int value) { return value % 15 != 0; });
         ModelEffect crack = Crack(0xff, 12, {});
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(seed);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
                 .HasValue());
         EXPECT_EQ(crack.objectState.light, CrackGlow(12.0 * CrackTenth));
         EXPECT_EQ(crack.transform.position.z, 299.5f);
@@ -2712,8 +2725,8 @@ TEST(GameModelEffectsTest, TheLongCrackLightsBlueForTheSeparateOwnerAndWhiteWith
     }
 }
 
-// 0x522b31: la 0x102 brilla (40 − vida) · 0,1f con 30 o más y si no vida · 0,1f, se hunde debajo de 15 y con 13 o más
-// saca un rand() que nadie usa (Q-C428). La luz va por 0x5212ce: roja con el caballo.
+// 0x522b31: the 0x102 glows (40 − life) · 0.1f with 30 or more and otherwise life · 0.1f, sinks below 15 and with 13 or
+// more draws a rand() nobody uses (Q-C428). The light goes through 0x5212ce: red with the horse.
 TEST(GameModelEffectsTest, TheLastCrackDrawsARandomItNeverUses)
 {
     const std::uint16_t horseType = HorseType;
@@ -2731,10 +2744,10 @@ TEST(GameModelEffectsTest, TheLastCrackDrawsARandomItNeverUses)
         SCOPED_TRACE(last.life);
         ModelEffect crack = Crack(0x102, last.life, horse);
         QuakeScene scene;
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         Client::Crt::CrtRandom random(2);
         ASSERT_TRUE(
-            Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
+            Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, scene.Services())
                 .HasValue());
         EXPECT_EQ(crack.objectState.light, CrackGlow(last.glow * CrackTenth));
         EXPECT_EQ(crack.transform.position.z, last.sinks ? 299.5f : 300.0f);
@@ -2745,16 +2758,16 @@ TEST(GameModelEffectsTest, TheLastCrackDrawsARandomItNeverUses)
     QuakeScene scene;
     auto services = scene.Services();
     services.lighting = nullptr;
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     Client::Crt::CrtRandom random(2);
-    const auto cut = Client::World::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, services);
+    const auto cut = Client::Effects::StepGameModelEffect(crack, nullptr, particles, 0.0f, random, nullptr, services);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x5212da"), std::string::npos) << cut.Error();
 }
 
 TEST(PiercingShotTest, NativeBirthOffsetsTheFirstFreeSlotWithoutRandom)
 {
-    auto effects = std::make_unique<Client::World::ModelEffects>();
+    auto effects = std::make_unique<Client::Effects::ModelEffects>();
     const auto slot = effects->CreatePiercingShot(
         {.type = 0x621, .position = {10, 20, 30}, .angles = {}, .light = {0.2f, 0.4f, 0.6f}});
     ASSERT_TRUE(slot);
@@ -2772,9 +2785,9 @@ TEST(PiercingShotTest, ThreeEmissionsRetainActorRgbAndSpendSixteenDrawsEvenWithF
     for (const int free : {0, 1, 3})
     {
         SCOPED_TRACE(free);
-        auto effects = std::make_unique<World::ModelEffects>();
-        World::Particles particles;
-        World::FrameSprites sprites;
+        auto effects = std::make_unique<Effects::ModelEffects>();
+        Particles::Particles particles;
+        Particles::FrameSprites sprites;
         for (auto& sprite : sprites.Sprites())
             sprite.alive = true;
         for (auto& particle : particles.All())
@@ -2792,16 +2805,15 @@ TEST(PiercingShotTest, ThreeEmissionsRetainActorRgbAndSpendSixteenDrawsEvenWithF
         Crt::CrtRandom random(17);
         Crt::CrtRandom expected(17);
         static_cast<void>(expected.Next());
-        const World::ModelEffectStepServices services{.sprites = &sprites, .effects = effects.get()};
-        const auto stepped = World::StepGameModelEffect(effect, nullptr, particles, 0, random, nullptr, services);
+        const Effects::ModelEffectStepServices services{.sprites = &sprites, .effects = effects.get()};
+        const auto stepped = Effects::StepGameModelEffect(effect, nullptr, particles, 0, random, nullptr, services);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_FALSE(effect.alive);
         for (int index = 0; index < 3; ++index)
         {
             const glm::vec3 angles{static_cast<float>(expected.Next() % 360), 0,
                                    static_cast<float>(expected.Next() % 360)};
-            const auto offset =
-                Render::Models::OriginalVectorRotate(glm::vec3{0, 120, 0}, Render::Models::OriginalAngleMatrix(angles));
+            const auto offset = Math::OriginalVectorRotate(glm::vec3{0, 120, 0}, Math::OriginalAngleMatrix(angles));
             const float rotation = static_cast<float>(expected.Next() % 360);
             const float spriteScale =
                 static_cast<float>(static_cast<double>((expected.Next() & 7) + 8) * static_cast<double>(0.3f));
@@ -2821,7 +2833,8 @@ TEST(PiercingShotTest, ThreeEmissionsRetainActorRgbAndSpendSixteenDrawsEvenWithF
             EXPECT_EQ(particle.light, glm::vec3(1));
             EXPECT_EQ(particle.angles, glm::vec3(0));
             EXPECT_EQ(particle.start, particle.position);
-            EXPECT_EQ(particle.typedOwner, (World::ParticleOwner{World::ParticleOwnerKind::ModelEffect, *slot}));
+            EXPECT_EQ(particle.typedOwner,
+                      (Particles::ParticleOwner{Particles::ParticleOwnerKind::ModelEffect, *slot}));
             EXPECT_FLOAT_EQ(particle.scale, particleScale);
             for (int axis = 0; axis < 3; ++axis)
             {
@@ -2840,7 +2853,7 @@ TEST(PiercingShotTest, ThreeEmissionsRetainActorRgbAndSpendSixteenDrawsEvenWithF
 TEST(PiercingShotTest, BirthUsesTheFirstFreePhysicalSlotAndLeavesRetainedFields)
 {
     using namespace Client;
-    auto effects = std::make_unique<World::ModelEffects>();
+    auto effects = std::make_unique<Effects::ModelEffects>();
     for (auto& effect : effects->Effects())
         effect.alive = true;
     EXPECT_FALSE(effects->CreatePiercingShot({.type = 0x621}));
@@ -2856,8 +2869,8 @@ TEST(PiercingShotTest, BirthUsesTheFirstFreePhysicalSlotAndLeavesRetainedFields)
     EXPECT_EQ(retained.start, (glm::vec3{11, 22, 33}));
     EXPECT_EQ(retained.copiedAngles, (glm::vec3{44, 55, 66}));
     EXPECT_EQ(retained.ownerContext, &actor);
-    const auto offset = Render::Models::OriginalVectorRotate(
-        glm::vec3{0, -100, 0}, Render::Models::OriginalAngleMatrix(glm::vec3{15, 25, 35}));
+    const auto offset =
+        Math::OriginalVectorRotate(glm::vec3{0, -100, 0}, Math::OriginalAngleMatrix(glm::vec3{15, 25, 35}));
     EXPECT_FLOAT_EQ(retained.transform.position.x, static_cast<float>(static_cast<double>(offset.x) + 10));
     EXPECT_FLOAT_EQ(retained.transform.position.y, static_cast<float>(static_cast<double>(offset.y) + 20));
     EXPECT_FLOAT_EQ(retained.transform.position.z, static_cast<float>(static_cast<double>(offset.z) + 30 + 150));
@@ -2866,12 +2879,12 @@ TEST(PiercingShotTest, BirthUsesTheFirstFreePhysicalSlotAndLeavesRetainedFields)
 TEST(PiercingShotTest, ParentResolverReadsTheSamePhysicalSlotAfterReuse)
 {
     using namespace Client;
-    auto world = std::make_unique<Scenes::WorldState>();
-    World::Particle particle;
-    particle.type = World::SparkParticle;
-    particle.subtype = World::PiercingSparkSubtype;
-    particle.typedOwner = {World::ParticleOwnerKind::ModelEffect, 37};
-    const auto resolve = Scenes::ParticleOwnerBonesOf(*world);
+    auto world = std::make_unique<Kernel::WorldState>();
+    Particles::Particle particle;
+    particle.type = Particles::SparkParticle;
+    particle.subtype = Particles::PiercingSparkSubtype;
+    particle.typedOwner = {Particles::ParticleOwnerKind::ModelEffect, 37};
+    const auto resolve = Effects::ParticleOwnerBonesOf(*world);
     EXPECT_FALSE(resolve(particle));
     auto& parent = world->Map().effects.Effects()[37];
     parent.alive = true;
@@ -2881,13 +2894,13 @@ TEST(PiercingShotTest, ParentResolverReadsTheSamePhysicalSlotAfterReuse)
     parent.alive = false;
     EXPECT_FALSE(resolve(particle));
     parent.alive = true;
-    parent.type = World::TeleportEffect;
+    parent.type = Effects::TeleportEffect;
     parent.transform.position = {100, 200, 300};
     ASSERT_TRUE(resolve(particle));
     EXPECT_EQ(*resolve(particle), parent.transform.position);
     particle.subtype = 0;
     EXPECT_FALSE(resolve(particle));
-    particle.subtype = World::PiercingSparkSubtype;
+    particle.subtype = Particles::PiercingSparkSubtype;
     particle.typedOwner.identity = world->Map().effects.Effects().size();
     EXPECT_FALSE(resolve(particle));
 }

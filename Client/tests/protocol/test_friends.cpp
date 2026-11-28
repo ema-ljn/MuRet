@@ -1,4 +1,4 @@
-#include "Protocol/Friends.h"
+#include "Protocol/Messenger/Friends.h"
 
 #include "Network/Delivery.h"
 #include "Protocol/Outgoing.h"
@@ -6,6 +6,7 @@
 
 #include "support/Bytes.h"
 #include "support/ExpectedError.h"
+#include "support/MinimumSize.h"
 #include "support/Packets.h"
 #include "support/SameBytes.h"
 
@@ -23,18 +24,18 @@
 namespace
 {
 using Client::Network::Delivery;
-using Client::Protocol::ProtocolError;
-using Client::Protocol::Friends::FriendRow;
-using Client::Protocol::Friends::ReadFriendAddResult;
-using Client::Protocol::Friends::ReadFriendDeleteResult;
-using Client::Protocol::Friends::ReadFriendList;
-using Client::Protocol::Friends::ReadFriendRequest;
-using Client::Protocol::Friends::ReadFriendState;
-using Client::Protocol::Friends::WriteFriendAdd;
-using Client::Protocol::Friends::WriteFriendAnswer;
-using Client::Protocol::Friends::WriteFriendDelete;
-using Client::Protocol::Friends::WriteFriendListRequest;
-using Client::Protocol::Friends::WriteFriendState;
+using Client::Network::ProtocolError;
+using Client::Protocol::Messenger::FriendRow;
+using Client::Protocol::Messenger::ReadFriendAddResult;
+using Client::Protocol::Messenger::ReadFriendDeleteResult;
+using Client::Protocol::Messenger::ReadFriendList;
+using Client::Protocol::Messenger::ReadFriendRequest;
+using Client::Protocol::Messenger::ReadFriendState;
+using Client::Protocol::Messenger::WriteFriendAdd;
+using Client::Protocol::Messenger::WriteFriendAnswer;
+using Client::Protocol::Messenger::WriteFriendDelete;
+using Client::Protocol::Messenger::WriteFriendListRequest;
+using Client::Protocol::Messenger::WriteFriendState;
 using Client::Tests::Bytes;
 using Client::Tests::ErrorOf;
 using Client::Tests::PacketOf;
@@ -205,5 +206,25 @@ TEST(FriendsTest, TheStateReadsTheNameAndTheState)
     ASSERT_TRUE(state.HasValue());
     EXPECT_EQ(state.Value().name, "Golondrina");
     EXPECT_EQ(state.Value().state, 0xfc);
+}
+
+TEST(FriendsTest, ReadsEachMinimumSizeAndNotOneByteLess)
+{
+    std::vector<std::byte> list = Bytes({0xc2, 0x00, 0x12, 0xc0, 0x00, 0x00, 0x01});
+    list.resize(0x12);
+    std::vector<std::byte> added = Bytes({0xc1, 0x0f, 0xc1, 0x01});
+    added.resize(0x0f);
+    std::vector<std::byte> request = Bytes({0xc1, 0x0d, 0xc2});
+    request.resize(0x0d);
+    std::vector<std::byte> deleted = Bytes({0xc1, 0x0e, 0xc3, 0x01});
+    deleted.resize(0x0e);
+    std::vector<std::byte> state = Bytes({0xc1, 0x0e, 0xc4});
+    state.resize(0x0e);
+    Client::Tests::ExpectMinimumSize(ReadFriendList, Bytes({0xc2, 0x00, 0x07, 0xc0, 0x00, 0x00, 0x00}));
+    Client::Tests::ExpectMinimumSize(ReadFriendList, list);
+    Client::Tests::ExpectMinimumSize(ReadFriendAddResult, added);
+    Client::Tests::ExpectMinimumSize(ReadFriendRequest, request);
+    Client::Tests::ExpectMinimumSize(ReadFriendDeleteResult, deleted);
+    Client::Tests::ExpectMinimumSize(ReadFriendState, state);
 }
 } // namespace

@@ -1,4 +1,4 @@
-#include "Scenes/SocialEvents.h"
+#include "Social/SocialEvents.h"
 
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
@@ -6,28 +6,30 @@
 #include "Tables/ItemTable.h"
 #include "Tables/TextTable.h"
 #include "Network/Packet.h"
-#include "Protocol/PersonalShop.h"
-#include "Protocol/Viewport.h"
+#include "Protocol/PersonalShop/PersonalShop.h"
+#include "Protocol/Actors/Viewport.h"
 #include "Models/Cloth.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/ChatBubbles.h"
-#include "Scenes/LoginModels.h"
-#include "Scenes/PersonalShopTitles.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/SocialState.h"
-#include "Scenes/ViewportPlayers.h"
-#include "Scenes/WorldEntry.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/ChatLog.h"
-#include "UI/MessageArea.h"
-#include "World/GameCamera.h"
+#include "Kernel/ActorState.h"
+#include "Chat/ChatBubbles.h"
+#include "FrontEnd/LoginModels.h"
+#include "Social/PersonalShopTitles.h"
+#include "FrontEnd/SelectionState.h"
+#include "Social/SocialState.h"
+#include "Kernel/WorldEntryResources.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Ui/ChatLog.h"
+#include "Ui/MessageArea.h"
+#include "Camera/GameCamera.h"
 
 #include "support/ItemFiles.h"
+#include "support/MinimumSize.h"
 #include "support/RecordingSink.h"
 #include "support/SceneDataFiles.h"
+#include "support/ViewportHandlers.h"
+#include "Chat/ChatRuntime.h"
 
 #include <gtest/gtest.h>
 
@@ -41,13 +43,13 @@
 #include <utility>
 #include <vector>
 
-// Las tiendas personales que llegan (CL9 hito 7, fase 3): los lectores del 3F y los carteles del mapa de 0x7245c8
-// (0x4511f0, 0x451430, 0x451630, 0x451810, 0x451fe0, 0x4516d0 y 0x451720), contra el ASM de 0x4dae80, 0x4db700,
-// 0x4dafe0 y los casos 3, 8 y 0x12 de 0x4e2b10. El GameServer 0.97 no tiene el 3F: los paquetes salen del cliente.
-// Nombres, títulos y textos inventados; cada caso en Lorencia y en Devias.
+// The incoming personal shops (CL9 milestone 7, phase 3): the 3F readers and the signs of 0x7245c8's map (0x4511f0,
+// 0x451430, 0x451630, 0x451810, 0x451fe0, 0x4516d0 and 0x451720), against the ASM of 0x4dae80, 0x4db700, 0x4dafe0 and
+// cases 3, 8 and 0x12 of 0x4e2b10. GameServer 0.97 has no 3F: the packets come from the client. Names, titles and
+// texts are made up; each case in Lorencia and in Devias.
 namespace
 {
-using Client::Scenes::WorldState;
+using Client::Kernel::WorldState;
 namespace Shop = Client::Protocol::PersonalShop;
 
 constexpr std::int32_t Lorencia = 0;
@@ -112,7 +114,7 @@ protected:
 
     void Place(std::size_t index, std::uint16_t key, std::string_view name, std::uint8_t kind)
     {
-        Client::Scenes::ActorState& actor = m_world->Actors()[index];
+        Client::Kernel::ActorState& actor = m_world->Actors()[index];
         actor.alive = true;
         actor.seen = true;
         actor.word1f2 = 0xffff;
@@ -122,12 +124,12 @@ protected:
             actor.name[at] = static_cast<std::byte>(name[at]);
     }
 
-    Client::Scenes::PersonalShopState& Shops()
+    Client::Social::PersonalShopState& Shops()
     {
         return m_world->Runtime().social.personalShop;
     }
 
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = *m_world,
                 .selection = m_selection,
@@ -143,21 +145,21 @@ protected:
     }
 
     std::unique_ptr<WorldState> m_world = std::make_unique<WorldState>();
-    Client::Scenes::SelectionState m_selection{*m_world};
-    Client::World::GameCamera m_camera;
-    Client::World::GameCameraInput m_input;
-    Client::Render::Models::ClothWorld m_cloth;
-    Client::Scenes::SingleModelLibrary m_models;
+    Client::FrontEnd::SelectionState m_selection{*m_world};
+    Client::Camera::GameCamera m_camera;
+    Client::Camera::GameCameraInput m_input;
+    Client::Models::ClothWorld m_cloth;
+    Client::FrontEnd::SingleModelLibrary m_models;
     Client::Tests::RecordingSink m_sink;
     Client::Core::Log m_log{m_sink, Client::Core::LogLevel::Debug};
-    Client::Data::Tables::ItemTable m_items = Client::Tests::ItemTableOf({});
-    Client::Data::Text::TextTable m_texts =
+    Client::Tables::ItemTable m_items = Client::Tests::ItemTableOf({});
+    Client::Tables::TextTable m_texts =
         Client::Tests::MakeTextTable({{1122, "%s abrio su tienda"}, {1126, "la tienda se cerro"}});
     LetterMeasure m_letters;
 };
 
-// 0x4dae80: el 3F 00 llega en C2 (el subcódigo en pkt[4]); la cuenta en pkt[5] y las entradas de 0x26 bytes, la clave
-// en big-endian y 36 bytes de título. Sin las entradas que dice, TooShort.
+// 0x4dae80: the 3F 00 arrives in C2 (the subcode in pkt[4]); the count in pkt[5] and the 0x26-byte entries, the key in
+// big-endian and 36 bytes of title. Without the entries it states, TooShort.
 TEST_P(PersonalShopsTest, TheTitlesListReadsItsEntries)
 {
     std::vector<std::byte> bytes = Bytes({0xc2, 0x00, 0x00, 0x3f, 0x00, 0x02});
@@ -177,10 +179,10 @@ TEST_P(PersonalShopsTest, TheTitlesListReadsItsEntries)
     EXPECT_FALSE(Shop::ReadShopTitles(PacketOf(bytes)).HasValue());
 }
 
-// Las listas (fase 4): 0x4db890 lee el resultado en pkt[5], la clave en pkt[6..7] (BE), el título en pkt[0x12..0x35],
-// la cuenta en pkt[0x36] y las entradas de 0xc bytes desde pkt[0x37] (el lugar, el ítem y el precio LE con signo); el
-// 0x13 (0x4dbb40) lo mismo sin la clave ni el título. 0x4db120 lee pkt[4] y pkt[5]; 0x4dbcb0, pkt[4] y con 1 el ítem de
-// pkt[7..0xd] y el lugar de pkt[0xe]. Sin el resultado 1, las listas solo leen pkt[5].
+// The lists (phase 4): 0x4db890 reads the result in pkt[5], the key in pkt[6..7] (BE), the title in pkt[0x12..0x35],
+// the count in pkt[0x36] and the 0xc-byte entries from pkt[0x37] (the slot, the item and the signed LE price); the 0x13
+// (0x4dbb40) the same without the key or the title. 0x4db120 reads pkt[4] and pkt[5]; 0x4dbcb0, pkt[4] and with 1 the
+// item from pkt[7..0xd] and the slot from pkt[0xe]. Without result 1, the lists only read pkt[5].
 TEST_P(PersonalShopsTest, TheItemListsReadTheirEntries)
 {
     std::vector<std::byte> bytes = Bytes({0xc2, 0x00, 0x00, 0x3f, 0x05, 0x01, 0x02, 0x34});
@@ -231,13 +233,13 @@ TEST_P(PersonalShopsTest, TheItemListsReadTheirEntries)
     EXPECT_EQ(failed.Value().result, 7);
 }
 
-// 0x4dae80 y 0x4511f0: un cartel por jugador de la clave (el monstruo, +0x88 en 2, solo va al log; una clave sin nadie,
-// nada), con el nombre de +0x1d9; el DC queda en la normal de las líneas (0x4531f7). 0x451810 lo ve; 0x451770 también,
-// a la vista.
+// 0x4dae80 and 0x4511f0: a sign per player of the key (the monster, +0x88 at 2, only goes to the log; a key with
+// nobody, nothing), with the name from +0x1d9; the DC is left on the lines' Normal font (0x4531f7). 0x451810 sees it;
+// so does 0x451770, on view.
 TEST_P(PersonalShopsTest, TheTitlesGoToThePlayersOfTheirKeys)
 {
     m_world->Runtime().hud.dcFont = Client::Render::Text::FontKind::BigBold;
-    Client::Scenes::ApplyShopTitles(
+    Client::Social::ApplyShopTitles(
         Shop::ShopTitles{
             {{SellerKey, "Espadas baratas"}, {MonsterKey, "Pieles"}, {0x0777, "Nadie"}, {BuyerKey, "Compro joyas"}}},
         *m_world);
@@ -247,29 +249,29 @@ TEST_P(PersonalShopsTest, TheTitlesGoToThePlayersOfTheirKeys)
     EXPECT_EQ(Shops().titles.at(Seller).title, "Espadas baratas");
     EXPECT_EQ(Shops().titles.at(Buyer).title, "Compro joyas");
     EXPECT_EQ(m_world->Runtime().hud.dcFont, Client::Render::Text::FontKind::Normal);
-    EXPECT_TRUE(Client::Scenes::HasShopTitle(Shops(), Seller));
-    EXPECT_FALSE(Client::Scenes::HasShopTitle(Shops(), Monster));
-    EXPECT_TRUE(Client::Scenes::ShopTitleShown(Shops(), Seller));
+    EXPECT_TRUE(Client::Social::HasShopTitle(Shops(), Seller));
+    EXPECT_FALSE(Client::Social::HasShopTitle(Shops(), Monster));
+    EXPECT_TRUE(Client::Social::ShopTitleShown(Shops(), Seller));
 
-    // Otro 3F 00 con la misma clave cambia el título; 0x451430 lo saca.
-    Client::Scenes::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Escudos"}}}, *m_world);
+    // Another 3F 00 with the same key changes the title; 0x451430 removes it.
+    Client::Social::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Escudos"}}}, *m_world);
     EXPECT_EQ(Shops().titles.at(Seller).title, "Escudos");
-    Client::Scenes::RemoveShopTitle(Shops(), Seller);
-    EXPECT_FALSE(Client::Scenes::HasShopTitle(Shops(), Seller));
+    Client::Social::RemoveShopTitle(Shops(), Seller);
+    EXPECT_FALSE(Client::Social::HasShopTitle(Shops(), Seller));
 }
 
-// Abrir la propia y ver la de otro. 0x4db700: con 1, 0x78aba50 en 1 y el cartel del héroe con el título propio
-// (0x78aba64); con otro resultado, nada. 0x4dafe0: el cartel de otro solo con su nombre (strncmp de 10). 0x4e4ea5:
-// con 1, la tienda del héroe se apaga y su cartel sale.
+// 0x4db700: with 1, 0x78aba50 at 1 and the hero's sign with the own title (0x78aba64); with another result, nothing.
+// 0x4dafe0: another's sign only with its name (strncmp of 10). 0x4e4ea5: with 1, the hero's shop turns off and its
+// sign goes.
 TEST_P(PersonalShopsTest, TheOwnShopOpensAndAnotherShopShowsItsTitle)
 {
     Shops().ownTitle = "Pociones";
-    Client::Scenes::ApplyShopCreated(Shop::ShopCreated{0}, *m_world);
+    Client::Social::ApplyShopCreated(Shop::ShopCreated{0}, *m_world);
     EXPECT_EQ(Shops().ownOpen, 0);
     EXPECT_TRUE(Shops().titles.empty());
-    Client::Scenes::ApplyShopCreated(Shop::ShopCreated{1}, *m_world);
+    Client::Social::ApplyShopCreated(Shop::ShopCreated{1}, *m_world);
     EXPECT_EQ(Shops().ownOpen, 1);
-    ASSERT_TRUE(Client::Scenes::HasShopTitle(Shops(), Hero));
+    ASSERT_TRUE(Client::Social::HasShopTitle(Shops(), Hero));
     EXPECT_EQ(Shops().titles.at(Hero).title, "Pociones");
     EXPECT_EQ(Shops().titles.at(Hero).key, HeroKey);
 
@@ -277,116 +279,116 @@ TEST_P(PersonalShopsTest, TheOwnShopOpensAndAnotherShopShowsItsTitle)
     const std::string_view wrong = "Brezil";
     for (std::size_t at = 0; at < wrong.size(); ++at)
         other.name[at] = static_cast<std::byte>(wrong[at]);
-    Client::Scenes::ApplyOtherShopTitle(other, *m_world);
-    EXPECT_FALSE(Client::Scenes::HasShopTitle(Shops(), Seller));
+    Client::Social::ApplyOtherShopTitle(other, *m_world);
+    EXPECT_FALSE(Client::Social::HasShopTitle(Shops(), Seller));
     other.name[4] = static_cast<std::byte>('a');
     other.name[5] = static_cast<std::byte>('l');
-    Client::Scenes::ApplyOtherShopTitle(other, *m_world);
-    ASSERT_TRUE(Client::Scenes::HasShopTitle(Shops(), Seller));
+    Client::Social::ApplyOtherShopTitle(other, *m_world);
+    ASSERT_TRUE(Client::Social::HasShopTitle(Shops(), Seller));
     EXPECT_EQ(Shops().titles.at(Seller).title, "Arcos");
 
-    Client::Scenes::ApplyShopClosed(Shop::ShopClosed{.result = 0, .key = HeroKey}, *m_world);
+    Client::Social::ApplyShopClosed(Shop::ShopClosed{.result = 0, .key = HeroKey}, *m_world);
     EXPECT_EQ(Shops().ownOpen, 1);
-    Client::Scenes::ApplyShopClosed(Shop::ShopClosed{.result = 1, .key = HeroKey}, *m_world);
+    Client::Social::ApplyShopClosed(Shop::ShopClosed{.result = 1, .key = HeroKey}, *m_world);
     EXPECT_EQ(Shops().ownOpen, 0);
-    EXPECT_FALSE(Client::Scenes::HasShopTitle(Shops(), Hero));
-    EXPECT_TRUE(Client::Scenes::HasShopTitle(Shops(), Seller));
+    EXPECT_FALSE(Client::Social::HasShopTitle(Shops(), Hero));
+    EXPECT_TRUE(Client::Social::HasShopTitle(Shops(), Seller));
 }
 
-// 0x4511f0 con otra clave para el mismo personaje: solo el log. 0x451fe0: con la clave cambiada o sin ser jugador,
-// el cartel sale. 0x4ca7f0: el que sale del viewport se lleva el suyo.
+// 0x4511f0 with another key for the same character: only the log. 0x451fe0: with the key changed or not a player, the
+// sign goes. 0x4ca7f0: the one leaving the viewport takes its own with it.
 TEST_P(PersonalShopsTest, StaleTitlesLeave)
 {
-    Client::Scenes::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Arcos"}, {BuyerKey, "Joyas"}}}, *m_world);
-    Client::Scenes::AddShopTitle(*m_world, 0x0999, Seller, "Otra");
+    Client::Social::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Arcos"}, {BuyerKey, "Joyas"}}}, *m_world);
+    Client::Social::AddShopTitle(*m_world, 0x0999, Seller, "Otra");
     EXPECT_EQ(Shops().titles.at(Seller).title, "Arcos");
 
-    Client::Scenes::CheckTheShopKeys(*m_world);
+    Client::Social::CheckTheShopKeys(*m_world);
     EXPECT_EQ(Shops().titles.size(), 2u);
     m_world->Actors()[Seller].key = 0x0998;
     m_world->Actors()[Buyer].byte88 = 2;
-    Client::Scenes::CheckTheShopKeys(*m_world);
+    Client::Social::CheckTheShopKeys(*m_world);
     EXPECT_TRUE(Shops().titles.empty());
 
     m_world->Actors()[Buyer].byte88 = 1;
-    Client::Scenes::ApplyShopTitles(Shop::ShopTitles{{{BuyerKey, "Joyas"}}}, *m_world);
-    ASSERT_TRUE(Client::Scenes::HasShopTitle(Shops(), Buyer));
-    Client::Scenes::ApplyViewportLeave(Client::Protocol::Viewport::Leave{{BuyerKey}}, *m_world);
-    EXPECT_FALSE(Client::Scenes::HasShopTitle(Shops(), Buyer));
+    Client::Social::ApplyShopTitles(Shop::ShopTitles{{{BuyerKey, "Joyas"}}}, *m_world);
+    ASSERT_TRUE(Client::Social::HasShopTitle(Shops(), Buyer));
+    Client::Tests::ApplyViewportLeave(Client::Protocol::Actors::Leave{{BuyerKey}}, *m_world);
+    EXPECT_FALSE(Client::Social::HasShopTitle(Shops(), Buyer));
 }
 
-// 0x4524e0: el alta guarda la clave con & 0x7fff y el lugar en (−1, −1); 0x4511f0 con la misma clave también vuelve el
-// lugar a (−1, −1) (0x4527d0). Con una clave desde 0x8000 (MOVSX, 0x8001 es −32.767), la guardada es 1: la
-// actualización no la iguala y solo va al log, y 0x451fe0 saca el cartel (07 Q-C969).
+// 0x4524e0: the creation stores the key with & 0x7fff and the place at (−1, −1); 0x4511f0 with the same key also puts
+// the place back to (−1, −1) (0x4527d0). With a key from 0x8000 (MOVSX, 0x8001 is −32767), the stored one is 1: the
+// update does not match it and only goes to the log, and 0x451fe0 removes the sign (07 Q-C969).
 TEST_P(PersonalShopsTest, TheStoredKeyLosesItsHighBitAndAnUpdateUnplacesTheSign)
 {
-    Client::Scenes::AddShopTitle(*m_world, SellerKey, Seller, "Arcos");
-    Client::Scenes::ShopTitle& sign = Shops().titles.at(Seller);
+    Client::Social::AddShopTitle(*m_world, SellerKey, Seller, "Arcos");
+    Client::Social::ShopTitle& sign = Shops().titles.at(Seller);
     EXPECT_EQ(sign.x, -1);
     EXPECT_EQ(sign.y, -1);
     sign.x = 120;
     sign.y = 80;
-    Client::Scenes::AddShopTitle(*m_world, SellerKey, Seller, "Escudos");
+    Client::Social::AddShopTitle(*m_world, SellerKey, Seller, "Escudos");
     EXPECT_EQ(sign.title, "Escudos");
     EXPECT_EQ(sign.x, -1);
     EXPECT_EQ(sign.y, -1);
 
     m_world->Actors()[Buyer].key = 0x8001;
     const std::int32_t high = static_cast<std::int16_t>(std::uint16_t{0x8001});
-    Client::Scenes::AddShopTitle(*m_world, high, Buyer, "Joyas");
-    ASSERT_TRUE(Client::Scenes::HasShopTitle(Shops(), Buyer));
+    Client::Social::AddShopTitle(*m_world, high, Buyer, "Joyas");
+    ASSERT_TRUE(Client::Social::HasShopTitle(Shops(), Buyer));
     EXPECT_EQ(Shops().titles.at(Buyer).key, 0x0001);
     Shops().titles.at(Buyer).x = 33;
-    Client::Scenes::AddShopTitle(*m_world, high, Buyer, "Otra");
+    Client::Social::AddShopTitle(*m_world, high, Buyer, "Otra");
     EXPECT_EQ(Shops().titles.at(Buyer).title, "Joyas");
     EXPECT_EQ(Shops().titles.at(Buyer).x, 33);
-    Client::Scenes::CheckTheShopKeys(*m_world);
-    EXPECT_FALSE(Client::Scenes::HasShopTitle(Shops(), Buyer));
-    EXPECT_TRUE(Client::Scenes::HasShopTitle(Shops(), Seller));
+    Client::Social::CheckTheShopKeys(*m_world);
+    EXPECT_FALSE(Client::Social::HasShopTitle(Shops(), Buyer));
+    EXPECT_TRUE(Client::Social::HasShopTitle(Shops(), Seller));
 }
 
-// 0x451590, detrás de cada 0x510f70 de la clave del jugador (la carga del mapa, el F3 04 y el 1C): solo queda el cartel
-// con la clave del héroe publicado.
+// 0x451590, after each 0x510f70 of the player's key (the map load, the F3 04 and the 1C): only the sign with the
+// published hero's key stays.
 TEST_P(PersonalShopsTest, ALoadKeepsOnlyTheHeroTitle)
 {
     Shops().ownTitle = "Pociones";
-    Client::Scenes::ApplyShopCreated(Shop::ShopCreated{1}, *m_world);
-    Client::Scenes::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Arcos"}, {BuyerKey, "Joyas"}}}, *m_world);
+    Client::Social::ApplyShopCreated(Shop::ShopCreated{1}, *m_world);
+    Client::Social::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Arcos"}, {BuyerKey, "Joyas"}}}, *m_world);
     ASSERT_EQ(Shops().titles.size(), 3u);
-    Client::Scenes::KeepTheHeroShopTitle(*m_world);
+    Client::Social::KeepTheHeroShopTitle(*m_world);
     ASSERT_EQ(Shops().titles.size(), 1u);
-    EXPECT_TRUE(Client::Scenes::HasShopTitle(Shops(), Hero));
+    EXPECT_TRUE(Client::Social::HasShopTitle(Shops(), Hero));
 }
 
-// 0x5576a0..0x5576c9: con el globo de su dueño a la vista, el cartel se esconde (0x451720) y deja de contar para el
-// nombre bajo el mouse (0x451770); sin el globo, vuelve (0x4516d0).
+// 0x5576a0..0x5576c9: with its owner's bubble on view, the sign hides (0x451720) and stops counting for the name under
+// the mouse (0x451770); without the bubble, it comes back (0x4516d0).
 TEST_P(PersonalShopsTest, ABubbleHidesTheTitle)
 {
-    Client::Scenes::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Arcos"}}}, *m_world);
-    Client::Scenes::ChatBubble& bubble = m_world->Runtime().chat.bubbles[0];
+    Client::Social::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Arcos"}}}, *m_world);
+    Client::Chat::ChatBubble& bubble = m_world->Runtime().chat.bubbles[0];
     bubble.owner = Seller;
     bubble.time1 = 5;
-    const Client::Scenes::ChatBubbleStepInput input{.mouseX = 0, .mouseY = 0, .screen = {640, 480}};
-    ASSERT_TRUE(Client::Scenes::StepTheChatBubbles(*m_world, input).HasValue());
-    EXPECT_FALSE(Client::Scenes::ShopTitleShown(Shops(), Seller));
-    EXPECT_TRUE(Client::Scenes::HasShopTitle(Shops(), Seller));
+    const Client::Chat::ChatBubbleStepInput input{.mouseX = 0, .mouseY = 0, .screen = {640, 480}};
+    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, input).HasValue());
+    EXPECT_FALSE(Client::Social::ShopTitleShown(Shops(), Seller));
+    EXPECT_TRUE(Client::Social::HasShopTitle(Shops(), Seller));
     bubble.time1 = 1;
-    ASSERT_TRUE(Client::Scenes::StepTheChatBubbles(*m_world, input).HasValue());
-    EXPECT_TRUE(Client::Scenes::ShopTitleShown(Shops(), Seller));
+    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, input).HasValue());
+    EXPECT_TRUE(Client::Social::ShopTitleShown(Shops(), Seller));
 }
 
-// 0x556dd0: el globo nuevo de un dueño con cartel (0x451810) lleva su título corto (0x4518b0): con más de 14 bytes,
-// los primeros 12 y ".."; sin cartel, el título del globo queda vacío.
+// 0x556dd0: the new bubble of an owner with a sign (0x451810) carries its short title (0x4518b0): with more than 14
+// bytes, the first 12 and ".."; without a sign, the bubble's title stays empty.
 TEST_P(PersonalShopsTest, TheBubbleOfAShopOwnerTakesTheShortTitle)
 {
-    Client::Scenes::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Arcos y flechas finas"}}}, *m_world);
-    const Client::Scenes::ChatBubbleMeasure measure{.measure = m_letters, .screen = Client::Core::PixelSize{640, 480}};
-    const auto added = Client::Scenes::AddChatBubble(*m_world, measure, "Brezal", "hola", Seller,
-                                                     Client::Scenes::ChatBubbleMode::Chat);
+    Client::Social::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Arcos y flechas finas"}}}, *m_world);
+    const Client::Chat::ChatBubbleMeasure measure{.measure = m_letters, .screen = Client::Core::PixelSize{640, 480}};
+    const auto added =
+        Client::Chat::AddChatBubble(*m_world, measure, "Brezal", "hola", Seller, Client::Chat::ChatBubbleMode::Chat);
     ASSERT_TRUE(added.HasValue()) << added.Error();
-    const auto bubbleOf = [&](std::size_t owner) -> const Client::Scenes::ChatBubble*
+    const auto bubbleOf = [&](std::size_t owner) -> const Client::Chat::ChatBubble*
     {
-        for (const Client::Scenes::ChatBubble& bubble : m_world->Runtime().chat.bubbles)
+        for (const Client::Chat::ChatBubble& bubble : m_world->Runtime().chat.bubbles)
         {
             if (bubble.owner == owner)
                 return &bubble;
@@ -397,34 +399,67 @@ TEST_P(PersonalShopsTest, TheBubbleOfAShopOwnerTakesTheShortTitle)
     EXPECT_EQ(bubbleOf(Seller)->shopTitle, "Arcos y flec..");
 
     const auto other =
-        Client::Scenes::AddChatBubble(*m_world, measure, "Cardo", "hola", Buyer, Client::Scenes::ChatBubbleMode::Chat);
+        Client::Chat::AddChatBubble(*m_world, measure, "Cardo", "hola", Buyer, Client::Chat::ChatBubbleMode::Chat);
     ASSERT_TRUE(other.HasValue()) << other.Error();
     ASSERT_NE(bubbleOf(Buyer), nullptr);
     EXPECT_EQ(bubbleOf(Buyer)->shopTitle, "");
 }
 
-// 0x4e4f5d (3F 08): sprintf(Text[1122], nombre) con el tipo 1. 0x4e4fcc (3F 12): con 0x6c931c en 2, los cierres y el
-// texto 1126 con el tipo 2; si no, nada.
+// 0x4e4f5d (3F 08): sprintf(Text[1122], name) with type 1. 0x4e4fcc (3F 12): with 0x6c931c at 2, the closes and text
+// 1126 with type 2; otherwise, nothing.
 TEST_P(PersonalShopsTest, TheNoticesGoToTheMessages)
 {
     Shop::ShopNotice notice{};
     const std::string_view name = "Brezal";
     for (std::size_t at = 0; at < name.size(); ++at)
         notice.name[at] = static_cast<std::byte>(name[at]);
-    ASSERT_TRUE(Client::Scenes::ApplyShopNotice(notice, Resources()).HasValue());
+    ASSERT_TRUE(Client::Social::ApplyShopNotice(notice, Resources()).HasValue());
     const auto& entries = m_world->Runtime().chat.log.entries;
     ASSERT_FALSE(entries.empty());
     EXPECT_EQ(entries.front().text, "Brezal abrio su tienda");
-    EXPECT_EQ(entries.front().type, Client::UI::SystemMessage);
+    EXPECT_EQ(entries.front().type, Client::Ui::SystemMessage);
 
     const std::size_t before = entries.size();
-    ASSERT_TRUE(Client::Scenes::ApplyShopOwnerLeft(Resources(), {}).HasValue());
+    ASSERT_TRUE(Client::Social::ApplyShopOwnerLeft(Client::Protocol::PersonalShop::ShopOwnerLeft{}, Resources(), {})
+                    .HasValue());
     EXPECT_EQ(entries.size(), before);
     Shops().mode = 2;
-    ASSERT_TRUE(Client::Scenes::ApplyShopOwnerLeft(Resources(), {}).HasValue());
+    ASSERT_TRUE(Client::Social::ApplyShopOwnerLeft(Client::Protocol::PersonalShop::ShopOwnerLeft{}, Resources(), {})
+                    .HasValue());
     EXPECT_EQ(entries.front().text, "la tienda se cerro");
-    EXPECT_EQ(entries.front().type, Client::UI::ErrorMessage);
+    EXPECT_EQ(entries.front().type, Client::Ui::ErrorMessage);
 }
 
 INSTANTIATE_TEST_SUITE_P(TwoMaps, PersonalShopsTest, ::testing::Values(Lorencia, Devias));
+
+// Each case reads its fields at fixed places, up to the last one it reads.
+TEST(PersonalShopsProtocolTest, ReadsEachMinimumSizeAndNotOneByteLess)
+{
+    std::vector<std::byte> titles = Bytes({0xc2, 0x00, 0x2c, 0x3f, 0x00, 0x01});
+    titles.resize(0x2c);
+    std::vector<std::byte> notice = Bytes({0xc1, 0x0f, 0x3f, 0x08});
+    notice.resize(0x0f);
+    std::vector<std::byte> title = Bytes({0xc1, 0x34, 0x3f, 0x10});
+    title.resize(0x34);
+    std::vector<std::byte> list = Bytes({0xc2, 0x00, 0x37, 0x3f, 0x05, 0x01});
+    list.resize(0x37);
+    std::vector<std::byte> refresh = Bytes({0xc2, 0x00, 0x37, 0x3f, 0x13, 0x01});
+    refresh.resize(0x37);
+    std::vector<std::byte> purchase = Bytes({0xc1, 0x0f, 0x3f, 0x06, 0x01});
+    purchase.resize(0x0f);
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopTitles, Bytes({0xc2, 0x00, 0x06, 0x3f, 0x00, 0x00}));
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopTitles, titles);
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopCreated, Bytes({0xc1, 0x05, 0x3f, 0x02, 0x01}));
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopClosed, Bytes({0xc1, 0x05, 0x3f, 0x03, 0x00}));
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopClosed, Bytes({0xc1, 0x07, 0x3f, 0x03, 0x01, 0x00, 0x05}));
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopNotice, notice);
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopTitle, title);
+    Client::Tests::ExpectMinimumSize(Shop::ReadPriceResult, Bytes({0xc1, 0x06, 0x3f, 0x01, 0x00, 0x05}));
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopItemList, Bytes({0xc2, 0x00, 0x06, 0x3f, 0x05, 0x00}));
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopItemList, list);
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopRefresh, Bytes({0xc2, 0x00, 0x06, 0x3f, 0x13, 0x00}));
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopRefresh, refresh);
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopPurchase, Bytes({0xc1, 0x05, 0x3f, 0x06, 0x00}));
+    Client::Tests::ExpectMinimumSize(Shop::ReadShopPurchase, purchase);
+}
 } // namespace

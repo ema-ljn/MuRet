@@ -1,4 +1,4 @@
-#include "Scenes/WorldModels.h"
+#include "Assets/WorldModels.h"
 
 #include "Core/Log.h"
 #include "Core/ILogSink.h"
@@ -9,9 +9,9 @@
 #include "Render/ModelBatch.h"
 #include "Models/Skeleton.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/CharacterDrawing.h"
-#include "Scenes/GameModels.h"
-#include "Scenes/ModelTextureTable.h"
+#include "Actors/Drawing/CharacterDrawing.h"
+#include "Assets/GameModels.h"
+#include "Assets/ModelTextureTable.h"
 
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
@@ -44,7 +44,7 @@ struct Special
     std::string_view textures{};
 };
 
-// 05 § Los especiales de cada mapa. Carpetas, números y orden contrastados con 6176f3..618c45.
+// 05 § Los especiales de cada mapa. Folders, numbers and order checked against 0x6176f3..0x618c45.
 constexpr std::array<Special, 8> Atlans{{{0xb3, "Object8", "Fish02.bmd", 0x69},
                                          {0xb4, "Object8", "Fish03.bmd", 0x6a},
                                          {0xb5, "Object8", "Fish04.bmd", 0x6b},
@@ -96,7 +96,7 @@ constexpr std::array<MapCase, 25> Cases{
 void WriteModel(const std::filesystem::path& root, const Special& special, bool actions = true)
 {
     Client::Data::Models::Model model = Client::Tests::SampleModel();
-    // Los dos arrowstusk cargan el mismo archivo y comparten su textura; el id no es el nombre.
+    // Both arrowstusk load the same file and share its texture; the id is not the name.
     const std::string texture = "group" + std::to_string(special.slot) + ".tga";
     model.meshes.front().textureName = texture;
     if (!actions)
@@ -129,22 +129,22 @@ void WriteMap(const std::filesystem::path& root, const MapCase& probe)
 void WritePlayerSkeleton(const std::filesystem::path& root)
 {
     Client::Data::Models::Model player = Client::Tests::SampleModel();
-    player.meshes.clear(); // Q-C88: Player.bmd es el esqueleto sin mallas.
+    player.meshes.clear(); // Q-C88: Player.bmd is the skeleton without meshes.
     constexpr std::uint8_t ClearVersion = 0x0a;
     Client::Tests::WriteSceneFile(root, "Player/Player.bmd",
                                   Client::Tests::PlainBmd(Client::Tests::BmdContent(player), ClearVersion));
 }
 
-void ExpectOptionalGateBindings(const Client::Scenes::WorldModels& models, const Client::Scenes::GameModels& globals,
+void ExpectOptionalGateBindings(const Client::Assets::WorldModels& models, const Client::Assets::GameModels& globals,
                                 const Client::Tests::FakeTextureStore& store, std::uint16_t available)
 {
     EXPECT_EQ(models.Count(), 2u);
-    ASSERT_NE(models.Find(0xbc), nullptr);
-    ASSERT_NE(models.Find(0), nullptr);
-    ASSERT_EQ(models.MeshTextures(0xbc).size(), 1u);
-    ASSERT_EQ(models.MeshTextures(0).size(), 1u);
-    EXPECT_EQ(models.MeshTextures(0xbc).front(), TextureSlot{0x69});
-    EXPECT_EQ(models.MeshTextures(0).front(), TextureSlot{0x41c});
+    ASSERT_NE(models.Find(Client::Models::ModelId{0xbc}), nullptr);
+    ASSERT_NE(models.Find(Client::Models::ModelId{0}), nullptr);
+    ASSERT_EQ(models.MeshTextures(Client::Models::ModelId{0xbc}).size(), 1u);
+    ASSERT_EQ(models.MeshTextures(Client::Models::ModelId{0}).size(), 1u);
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0xbc}).front(), TextureSlot{0x69});
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0}).front(), TextureSlot{0x41c});
     std::vector<std::uint16_t> expectedUploads{0x69};
     if (available != 0)
         expectedUploads.push_back(0x6a);
@@ -154,8 +154,8 @@ void ExpectOptionalGateBindings(const Client::Scenes::WorldModels& models, const
     EXPECT_EQ(models.TextureSlots()->ToLoad().size(), expectedUploads.size());
     for (const std::uint16_t gate : {std::uint16_t{0x10c}, std::uint16_t{0x10d}})
     {
-        EXPECT_EQ(models.Find(gate), globals.Find(gate));
-        const auto slots = models.MeshTextures(gate);
+        EXPECT_EQ(models.Find(Client::Models::ModelId{gate}), globals.Find(Client::Models::ModelId{gate}));
+        const auto slots = models.MeshTextures(Client::Models::ModelId{gate});
         EXPECT_EQ(slots.size(), gate == available ? 1u : 0u);
         if (gate == available)
         {
@@ -179,7 +179,7 @@ protected:
     Client::Tests::FakeTextureStore m_store;
     Client::Tests::RecordingSink m_sink;
     Client::Core::Log m_log{m_sink, Client::Core::LogLevel::Debug};
-    Client::Scenes::GameModels m_globals;
+    Client::Assets::GameModels m_globals;
 };
 
 TEST_F(WorldModelGroupsTest, EveryRemainingNominalMapLoadsItsSpecialFilesAndTextureFolders)
@@ -189,7 +189,7 @@ TEST_F(WorldModelGroupsTest, EveryRemainingNominalMapLoadsItsSpecialFilesAndText
         SCOPED_TRACE(static_cast<int>(probe.map));
         Client::Tests::TemporaryFolder folder{"world-special-group"};
         WriteMap(folder.Path(), probe);
-        Client::Scenes::WorldModels models;
+        Client::Assets::WorldModels models;
 
         const auto loaded =
             models.Load(folder.Path(), probe.map, m_store, m_log, &m_globals.TextureSlots(), &m_globals);
@@ -199,15 +199,15 @@ TEST_F(WorldModelGroupsTest, EveryRemainingNominalMapLoadsItsSpecialFilesAndText
         for (const Special& special : probe.specials)
         {
             SCOPED_TRACE(special.model);
-            ASSERT_NE(models.Find(special.model), nullptr);
-            ASSERT_NE(models.SkeletonOf(special.model), nullptr);
-            const auto slots = models.MeshTextures(special.model);
+            ASSERT_NE(models.Find(Client::Models::ModelId{special.model}), nullptr);
+            ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{special.model}), nullptr);
+            const auto slots = models.MeshTextures(Client::Models::ModelId{special.model});
             ASSERT_EQ(slots.size(), 1u);
             EXPECT_EQ(slots.front(), TextureSlot{special.slot});
             EXPECT_TRUE(m_store.Find(slots.front()).has_value());
         }
-        ASSERT_EQ(models.MeshTextures(0).size(), 1u);
-        EXPECT_EQ(models.MeshTextures(0).front(), TextureSlot{0x41c});
+        ASSERT_EQ(models.MeshTextures(Client::Models::ModelId{0}).size(), 1u);
+        EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0}).front(), TextureSlot{0x41c});
         models.Release();
     }
 }
@@ -217,7 +217,7 @@ TEST_F(WorldModelGroupsTest, EveryRemainingFamilyFindsItsSpecialModelsInTheRealD
     for (const MapCase& probe : Cases)
     {
         SCOPED_TRACE(static_cast<int>(probe.map));
-        Client::Scenes::WorldModels models;
+        Client::Assets::WorldModels models;
 
         const auto loaded = models.Load(m_dataRoot, probe.map, m_store, m_log, &m_globals.TextureSlots(), &m_globals);
 
@@ -225,9 +225,9 @@ TEST_F(WorldModelGroupsTest, EveryRemainingFamilyFindsItsSpecialModelsInTheRealD
         for (const Special& special : probe.specials)
         {
             SCOPED_TRACE(special.model);
-            ASSERT_NE(models.Find(special.model), nullptr);
-            EXPECT_NE(models.SkeletonOf(special.model), nullptr);
-            EXPECT_FALSE(models.MeshTextures(special.model).empty());
+            ASSERT_NE(models.Find(Client::Models::ModelId{special.model}), nullptr);
+            EXPECT_NE(models.SkeletonOf(Client::Models::ModelId{special.model}), nullptr);
+            EXPECT_FALSE(models.MeshTextures(Client::Models::ModelId{special.model}).empty());
         }
         models.Release();
     }
@@ -237,19 +237,20 @@ TEST_F(WorldModelGroupsTest, BloodCastleBorrowsTheModelsAndOverlaysTheirTextureB
 {
     Client::Tests::TemporaryFolder folder{"world-gate-overlay"};
     WriteMap(folder.Path(), Cases[2]);
-    Client::Scenes::WorldModels models;
+    Client::Assets::WorldModels models;
 
     ASSERT_TRUE(models.Load(folder.Path(), 11, m_store, m_log, &m_globals.TextureSlots(), &m_globals).HasValue());
 
     for (const std::uint16_t gate : {std::uint16_t{0x10c}, std::uint16_t{0x10d}})
     {
-        EXPECT_EQ(models.Find(gate), m_globals.Find(gate));
-        EXPECT_EQ(models.SkeletonOf(gate), m_globals.SkeletonOf(gate));
-        ASSERT_EQ(models.MeshTextures(gate).size(), 1u);
-        EXPECT_EQ(models.MeshTextures(gate).front(), TextureSlot{0x6a});
-        // 0x616370 y el barrido 0x616e46 dejan ambos modelos globales en doorc01.jpg.
-        ASSERT_EQ(m_globals.MeshTextures(gate).size(), 1u);
-        EXPECT_EQ(m_globals.MeshTextures(gate).front(), TextureSlot{0x69});
+        EXPECT_EQ(models.Find(Client::Models::ModelId{gate}), m_globals.Find(Client::Models::ModelId{gate}));
+        EXPECT_EQ(models.SkeletonOf(Client::Models::ModelId{gate}),
+                  m_globals.SkeletonOf(Client::Models::ModelId{gate}));
+        ASSERT_EQ(models.MeshTextures(Client::Models::ModelId{gate}).size(), 1u);
+        EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{gate}).front(), TextureSlot{0x6a});
+        // 0x616370 and the sweep of 0x616e46 leave both global models on doorc01.jpg.
+        ASSERT_EQ(m_globals.MeshTextures(Client::Models::ModelId{gate}).size(), 1u);
+        EXPECT_EQ(m_globals.MeshTextures(Client::Models::ModelId{gate}).front(), TextureSlot{0x69});
     }
     EXPECT_EQ(models.Count(), 2u) << "solo Crow y Object01 son propios del mapa";
     EXPECT_EQ(models.TextureSlotOf(0x69), TextureSlot{0x69});
@@ -263,12 +264,12 @@ TEST_F(WorldModelGroupsTest, BloodCastleBorrowsTheModelsAndOverlaysTheirTextureB
     ASSERT_TRUE(initialGate.has_value());
     EXPECT_EQ(initialGate->components, 3);
     models.Release();
-    EXPECT_EQ(models.Find(0x10c), nullptr);
+    EXPECT_EQ(models.Find(Client::Models::ModelId{0x10c}), nullptr);
     EXPECT_FALSE(models.TextureSlotOf(0x69).has_value());
 }
 
-// 0x6179ce carga las texturas de Crow antes de 0x6179f0. En 0x60d617..0x60d61b un
-// Gate opcional sin mallas no entra al lazo ni reserva un slot; no equivale a no tener biblioteca.
+// 0x6179ce loads Crow's textures before 0x6179f0. At 0x60d617..0x60d61b an optional Gate without meshes does not
+// enter the loop or reserve a slot; that is not the same as having no library.
 TEST(WorldOptionalGateModelsTest, BloodCastleSkipsAbsentGlobalGateFilesAndContinuesItsOwnModels)
 {
     constexpr std::array<std::uint16_t, 3> AvailableGate{0, 0x10c, 0x10d};
@@ -286,11 +287,11 @@ TEST(WorldOptionalGateModelsTest, BloodCastleSkipsAbsentGlobalGateFilesAndContin
         Client::Tests::FakeTextureStore store;
         Client::Tests::RecordingSink sink;
         Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-        Client::Scenes::GameModels globals;
+        Client::Assets::GameModels globals;
         const auto globalsLoaded = globals.Load(folder.Path(), store, log);
         ASSERT_TRUE(globalsLoaded.HasValue()) << globalsLoaded.Error();
         store.loaded.clear();
-        Client::Scenes::WorldModels models;
+        Client::Assets::WorldModels models;
 
         const auto loaded = models.Load(folder.Path(), 11, store, log, &globals.TextureSlots(), &globals);
 
@@ -306,7 +307,7 @@ TEST_F(WorldModelGroupsTest, AFaultedUploadKeepsOnlyTheActualPhysicalTextureMeta
 {
     Client::Tests::TemporaryFolder folder{"world-gate-upload-failure"};
     WriteMap(folder.Path(), Cases[2]);
-    Client::Scenes::WorldModels models;
+    Client::Assets::WorldModels models;
     m_store.failNextLoad = true;
 
     ASSERT_TRUE(models.Load(folder.Path(), 11, m_store, m_log, &m_globals.TextureSlots(), &m_globals).HasValue());
@@ -326,25 +327,25 @@ TEST_F(WorldModelGroupsTest, KalimaAppliesOnlyTheFourConcreteFirstActionStores)
 {
     Client::Tests::TemporaryFolder folder{"world-kalima-actions"};
     WriteMap(folder.Path(), Cases[15]);
-    Client::Scenes::WorldModels models;
+    Client::Assets::WorldModels models;
 
     ASSERT_TRUE(models.Load(folder.Path(), 24, m_store, m_log, nullptr).HasValue());
 
     for (const std::uint16_t model : {std::uint16_t{0x122}, std::uint16_t{0x123}})
     {
-        const auto* skeleton = models.SkeletonOf(model);
+        const auto* skeleton = models.SkeletonOf(Client::Models::ModelId{model});
         ASSERT_NE(skeleton, nullptr);
         ASSERT_GE(skeleton->actions.size(), 2u);
         EXPECT_FLOAT_EQ(skeleton->actions[0].speed, 0.13f);
         EXPECT_TRUE(skeleton->actions[0].repeats);
         EXPECT_FLOAT_EQ(skeleton->actions[1].speed, 0.0f);
     }
-    ASSERT_NE(models.SkeletonOf(0x126), nullptr);
-    EXPECT_FALSE(models.SkeletonOf(0x126)->actions[0].repeats);
-    ASSERT_NE(models.SkeletonOf(0x127), nullptr);
-    EXPECT_TRUE(models.SkeletonOf(0x127)->actions[0].repeats);
-    ASSERT_NE(models.SkeletonOf(0x11d), nullptr);
-    EXPECT_FLOAT_EQ(models.SkeletonOf(0x11d)->actions[0].speed, 0.0f);
+    ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{0x126}), nullptr);
+    EXPECT_FALSE(models.SkeletonOf(Client::Models::ModelId{0x126})->actions[0].repeats);
+    ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{0x127}), nullptr);
+    EXPECT_TRUE(models.SkeletonOf(Client::Models::ModelId{0x127})->actions[0].repeats);
+    ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{0x11d}), nullptr);
+    EXPECT_FLOAT_EQ(models.SkeletonOf(Client::Models::ModelId{0x11d})->actions[0].speed, 0.0f);
     models.Release();
 }
 
@@ -353,12 +354,12 @@ TEST_F(WorldModelGroupsTest, DungeonWritesTheSecondActionSpeedOnlyOnMapOne)
     Client::Tests::TemporaryFolder folder{"world-dungeon-action"};
     WriteModel(folder.Path(), Special{40, "Object2", "Object41.bmd", 0x41c});
     WriteModel(folder.Path(), Special{40, "Object5", "Object41.bmd", 0x41c});
-    Client::Scenes::WorldModels models;
+    Client::Assets::WorldModels models;
     for (const std::uint8_t map : {std::uint8_t{1}, std::uint8_t{4}})
     {
         SCOPED_TRACE(static_cast<int>(map));
         ASSERT_TRUE(models.Load(folder.Path(), map, m_store, m_log, nullptr).HasValue());
-        const auto* skeleton = models.SkeletonOf(40);
+        const auto* skeleton = models.SkeletonOf(Client::Models::ModelId{40});
         ASSERT_NE(skeleton, nullptr);
         ASSERT_EQ(skeleton->actions.size(), 2u);
         EXPECT_FLOAT_EQ(skeleton->actions[0].speed, 0.0f);
@@ -372,17 +373,17 @@ TEST_F(WorldModelGroupsTest, AKalimaActionMissingFromTheBmdStopsAfterTheEarlierS
     Client::Tests::TemporaryFolder folder{"world-kalima-missing-action"};
     WriteMap(folder.Path(), Cases[15]);
     WriteModel(folder.Path(), Kalima.back(), false);
-    Client::Scenes::WorldModels models;
+    Client::Assets::WorldModels models;
     const auto before = m_store.loadCalls;
 
     const auto loaded = models.Load(folder.Path(), 24, m_store, m_log, nullptr);
 
     ASSERT_FALSE(loaded.HasValue());
     EXPECT_NE(loaded.Error().find("0x618ca3"), std::string::npos) << loaded.Error();
-    ASSERT_NE(models.SkeletonOf(0x122), nullptr);
-    EXPECT_FLOAT_EQ(models.SkeletonOf(0x122)->actions[0].speed, 0.13f);
-    ASSERT_NE(models.SkeletonOf(0x126), nullptr);
-    EXPECT_FALSE(models.SkeletonOf(0x126)->actions[0].repeats);
+    ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{0x122}), nullptr);
+    EXPECT_FLOAT_EQ(models.SkeletonOf(Client::Models::ModelId{0x122})->actions[0].speed, 0.13f);
+    ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{0x126}), nullptr);
+    EXPECT_FALSE(models.SkeletonOf(Client::Models::ModelId{0x126})->actions[0].repeats);
     EXPECT_EQ(m_store.loadCalls, before);
     models.Release();
 }
@@ -390,7 +391,7 @@ TEST_F(WorldModelGroupsTest, AKalimaActionMissingFromTheBmdStopsAfterTheEarlierS
 TEST_F(WorldModelGroupsTest, MissingExileSpecialsAreOptionalButTheirInvalidWrapIsExplicit)
 {
     Client::Tests::TemporaryFolder folder{"world-exile-specials"};
-    Client::Scenes::WorldModels models;
+    Client::Assets::WorldModels models;
     const auto before = m_store.loadCalls;
     const auto absent = models.Load(folder.Path(), 5, m_store, m_log, nullptr);
     ASSERT_TRUE(absent.HasValue()) << absent.Error();
@@ -402,11 +403,11 @@ TEST_F(WorldModelGroupsTest, MissingExileSpecialsAreOptionalButTheirInvalidWrapI
 
     ASSERT_FALSE(present.HasValue());
     EXPECT_NE(present.Error().find("0x617699"), std::string::npos) << present.Error();
-    EXPECT_NE(models.Find(0xe7), nullptr);
+    EXPECT_NE(models.Find(Client::Models::ModelId{0xe7}), nullptr);
     EXPECT_EQ(m_store.loadCalls, before);
     models.Release();
 }
-// Una asignación provisional no posee la referencia del modelo que ya dejó la textura residente.
+// A provisional assignment does not own the reference of the model that already left the texture resident.
 TEST(WorldModelOwnershipTest, FailedActionsKeepResidentReferencesAcrossReleaseAndRetry)
 {
     constexpr TextureSlot SharedSlot{0x68};
@@ -420,26 +421,26 @@ TEST(WorldModelOwnershipTest, FailedActionsKeepResidentReferencesAcrossReleaseAn
         WriteModel(folder.Path(), Special{0, "Object31", "Object01.bmd", SharedSlot.value});
         if (map == 30)
             WriteModel(folder.Path(),
-                       Special{Client::Scenes::SpearmanModel, "Monster", "Monster78.bmd", SharedSlot.value});
+                       Special{Client::Assets::SpearmanModel, "Monster", "Monster78.bmd", SharedSlot.value});
         WriteModel(folder.Path(), Special{1, map == 1 ? "Object2" : "Object31", "Object02.bmd", 0x41c});
         const auto decoded = Client::Data::Textures::LoadTextureSet(folder.Path(), SharedTexture);
         ASSERT_TRUE(decoded.HasValue());
         Client::Tests::FakeTextureStore store;
-        Client::Scenes::ModelTextureTable table;
+        Client::Assets::ModelTextureTable table;
         table.Bind(store);
         table.Slots().SetName(SharedSlot, "group104.tga");
         table.Slots().SetNext(TextureSlot{0x700});
         ASSERT_TRUE(table.Upload(decoded.Value().front()).HasValue());
         Client::Tests::RecordingSink sink;
         Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-        Client::Scenes::WorldModels models;
+        Client::Assets::WorldModels models;
 
         const auto failed = models.Load(folder.Path(), map, store, log, nullptr, nullptr, &table);
 
         ASSERT_FALSE(failed.HasValue());
         EXPECT_NE(failed.Error().find(map == 1 ? "0x61a13c" : "0x612e5a"), std::string::npos);
-        ASSERT_EQ(models.MeshTextures(0).size(), 1u);
-        EXPECT_EQ(models.MeshTextures(0).front(), SharedSlot);
+        ASSERT_EQ(models.MeshTextures(Client::Models::ModelId{0}).size(), 1u);
+        EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0}).front(), SharedSlot);
         EXPECT_EQ(store.loadCalls, 1);
         EXPECT_EQ(table.Slots().Next(), TextureSlot{0x700});
         EXPECT_TRUE(table.Slots().ToLoad().empty());
@@ -452,7 +453,7 @@ TEST(WorldModelOwnershipTest, FailedActionsKeepResidentReferencesAcrossReleaseAn
         EXPECT_TRUE(store.Find(SharedSlot).has_value());
         EXPECT_TRUE(store.released.empty());
 
-        // Load también suelta una carga fallida anterior antes de reintentar.
+        // Load also releases an earlier failed load before retrying.
         ASSERT_FALSE(models.Load(folder.Path(), map, store, log, nullptr, nullptr, &table).HasValue());
         std::filesystem::remove(folder.Path() / "Object2/Object02.bmd");
         WriteModel(folder.Path(), Special{40, "Object2", "Object41.bmd", SharedSlot.value});
@@ -482,12 +483,12 @@ TEST(WorldModelOwnershipTest, AFailedEmptySlotDoesNotOwnALaterUpload)
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
-    Client::Scenes::ModelTextureTable table;
-    Client::Scenes::WorldModels models;
+    Client::Assets::ModelTextureTable table;
+    Client::Assets::WorldModels models;
     ASSERT_TRUE(models.Load(folder.Path(), 2, store, log, nullptr, nullptr, &table).HasValue());
     EXPECT_TRUE(table.Slots().NameOf(slot).empty());
     EXPECT_EQ(table.Slots().Next(), TextureSlot{0x41d});
-    EXPECT_EQ(models.MeshTextures(0).front(), Client::Render::UnboundModelTextureSlot);
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0}).front(), Client::Render::UnboundModelTextureSlot);
 
     const Client::Data::Textures::TextureSetEntry entry{"Object3/later.tga", slot.value, {}};
     const auto loaded = Client::Data::Textures::LoadTextureSet(folder.Path(), std::span(&entry, 1));
@@ -538,7 +539,7 @@ TEST(WorldModelOwnershipTest, FailedReplacementPreservesTheResidentAndDoesNotDra
             Client::Tests::WriteSceneFile(folder.Path(), "Object3/new.OZT", Client::Tests::PlainOzt(32, 32));
 
         Client::Tests::FakeTextureStore store;
-        Client::Scenes::ModelTextureTable table;
+        Client::Assets::ModelTextureTable table;
         table.Bind(store);
         table.Slots().SetName(resident, residentName);
         const auto oldPath = "Object2\\" + std::string(residentName);
@@ -549,7 +550,7 @@ TEST(WorldModelOwnershipTest, FailedReplacementPreservesTheResidentAndDoesNotDra
         store.failNextLoad = failUpload;
         Client::Tests::RecordingSink sink;
         Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
-        Client::Scenes::WorldModels models;
+        Client::Assets::WorldModels models;
 
         ASSERT_TRUE(models.Load(folder.Path(), 2, store, log, nullptr, nullptr, &table).HasValue());
         EXPECT_EQ(table.Slots().Next(), TextureSlot{0x41f});
@@ -563,9 +564,9 @@ TEST(WorldModelOwnershipTest, FailedReplacementPreservesTheResidentAndDoesNotDra
         EXPECT_EQ(store.Find(resident)->texture.textureWidth, 8);
 
         Client::Render::ModelBatch batch;
-        Client::Scenes::DrawnObject object;
+        Client::Actors::Drawing::DrawnObject object;
         object.transform.scale = 1;
-        Client::Scenes::DrawObject(batch, models, object, {});
+        Client::Actors::Drawing::DrawObject(batch, models, object, {});
         ASSERT_EQ(batch.Commands().size(), 2u);
         EXPECT_FALSE(batch.Commands().front().state.texture.has_value());
         EXPECT_EQ(batch.Commands().back().state.texture, shared);
@@ -580,7 +581,7 @@ TEST(WorldModelOwnershipTest, FailedReplacementPreservesTheResidentAndDoesNotDra
 
         Client::Tests::WriteSceneFile(folder.Path(), "Object3/new.OZT", Client::Tests::PlainOzt(32, 32));
         ASSERT_TRUE(models.Load(folder.Path(), 2, store, log, nullptr, nullptr, &table).HasValue());
-        EXPECT_EQ(models.MeshTextures(0).front(), resident);
+        EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0}).front(), resident);
         EXPECT_EQ(table.Slots().NameOf(resident), "new.tga");
         ASSERT_TRUE(store.Find(resident).has_value());
         EXPECT_EQ(store.Find(resident)->texture.textureWidth, 32);

@@ -7,33 +7,31 @@
 
 #include <string>
 
-// SwapIntervalFor y ApplySwapInterval.
-namespace Client::Platform
+namespace Client::Platform::Sdl
 {
 namespace
 {
-// Los valores de SDL_GL_SetSwapInterval (SDL_video.h): uno por retrazo, adaptativo y sin espera.
+// SDL_GL_SetSwapInterval's values (SDL_video.h): once per retrace, adaptive and no wait.
 constexpr int IntervalOn = 1;
 constexpr int IntervalAdaptive = -1;
 constexpr int IntervalOff = 0;
 
-// El modo de un intervalo que ya está puesto.
-App::VSyncMode ModeFor(int interval)
+VSyncMode ModeFor(int interval)
 {
     if (interval == IntervalAdaptive)
     {
-        return App::VSyncMode::Adaptive;
+        return VSyncMode::Adaptive;
     }
-    return interval == IntervalOff ? App::VSyncMode::Off : App::VSyncMode::On;
+    return interval == IntervalOff ? VSyncMode::Off : VSyncMode::On;
 }
 
-// Lo que quedó, sin pedir nada: el intervalo según `get`, u Off si no lo sabe.
-App::VSyncMode CurrentMode(GetSwapIntervalFunction get)
+// Requests nothing: the interval `get` reports, or Off if it does not know.
+VSyncMode CurrentMode(GetSwapIntervalFunction get)
 {
     int interval = IntervalOff;
     if (!get(&interval))
     {
-        return App::VSyncMode::Off;
+        return VSyncMode::Off;
     }
     return ModeFor(interval);
 }
@@ -49,48 +47,48 @@ bool SdlGetSwapInterval(int* interval)
     return SDL_GL_GetSwapInterval(interval);
 }
 
-int SwapIntervalFor(App::VSyncMode vsync)
+int SwapIntervalFor(VSyncMode vsync)
 {
     switch (vsync)
     {
-    case App::VSyncMode::On:
+    case VSyncMode::On:
         return IntervalOn;
-    case App::VSyncMode::Adaptive:
+    case VSyncMode::Adaptive:
         return IntervalAdaptive;
-    case App::VSyncMode::Off:
+    case VSyncMode::Off:
         return IntervalOff;
     }
-    // Inalcanzable con los tres modos; GCC lo pide igual (-Wreturn-type), porque un enum class
-    // puede tener otro valor con un cast.
+    // Unreachable with the three modes; GCC still wants it (-Wreturn-type), since an enum class can hold another value
+    // through a cast.
     return IntervalOn;
 }
 
-const char* VSyncModeName(App::VSyncMode vsync)
+const char* VSyncModeName(VSyncMode vsync)
 {
     switch (vsync)
     {
-    case App::VSyncMode::On:
+    case VSyncMode::On:
         return "On";
-    case App::VSyncMode::Adaptive:
+    case VSyncMode::Adaptive:
         return "Adaptive";
-    case App::VSyncMode::Off:
+    case VSyncMode::Off:
         return "Off";
     }
-    // Inalcanzable, como en SwapIntervalFor.
+    // Unreachable, as in SwapIntervalFor.
     return "?";
 }
 
-SwapIntervalResult ApplySwapInterval(App::VSyncMode wanted, SetSwapIntervalFunction set, GetSwapIntervalFunction get)
+SwapIntervalResult ApplySwapInterval(VSyncMode wanted, SetSwapIntervalFunction set, GetSwapIntervalFunction get)
 {
     if (set(SwapIntervalFor(wanted)))
     {
         return SwapIntervalResult{wanted, {}};
     }
-    // El error del pedido, antes de que otra llamada lo pise.
-    SwapIntervalResult result{App::VSyncMode::Off, SDL_GetError()};
-    if (wanted == App::VSyncMode::Adaptive && set(IntervalOn))
+    // The request's error, before another call overwrites it.
+    SwapIntervalResult result{VSyncMode::Off, SDL_GetError()};
+    if (wanted == VSyncMode::Adaptive && set(IntervalOn))
     {
-        result.mode = App::VSyncMode::On;
+        result.mode = VSyncMode::On;
         return result;
     }
     result.mode = CurrentMode(get);
@@ -100,4 +98,4 @@ SwapIntervalResult ApplySwapInterval(App::VSyncMode wanted, SetSwapIntervalFunct
     }
     return result;
 }
-} // namespace Client::Platform
+} // namespace Client::Platform::Sdl

@@ -1,11 +1,12 @@
 #include "Network/Xor32Packet.h"
-#include "Protocol/Quest.h"
+#include "Protocol/Quests/Quest.h"
 
 #include "Network/Delivery.h"
 #include "Network/ProtocolError.h"
 
 #include "support/Bytes.h"
 #include "support/ExpectedError.h"
+#include "support/MinimumSize.h"
 #include "support/Packets.h"
 #include "support/SameBytes.h"
 
@@ -18,13 +19,13 @@
 namespace
 {
 using Client::Network::Delivery;
+using Client::Network::ProtocolError;
 using Client::Network::Xor32Decode;
-using Client::Protocol::ProtocolError;
 using Client::Tests::Bytes;
 using Client::Tests::ErrorOf;
 using Client::Tests::PacketOf;
 using Client::Tests::SameBytes;
-namespace Quest = Client::Protocol::Quest;
+namespace Quest = Client::Protocol::Quests;
 
 // 0x63693a y 0x5676a6: C1 03 A0, con el XOR32 (nada que cifrar después de pkt[2]) y entrega C3.
 TEST(QuestProtocolTest, TheListRequestIsAnEncryptedC1OfThreeBytes)
@@ -106,5 +107,14 @@ TEST(QuestProtocolTest, ReadsTheResultWithTheKeyWithoutItsTopBit)
     EXPECT_EQ(result.Value().value, 0x10);
     EXPECT_EQ(ErrorOf(Quest::ReadQuestResult(PacketOf(Bytes({0xc1, 0x06, 0xa3, 0x81, 0x02, 0xc9})))),
               ProtocolError::TooShort);
+}
+
+TEST(QuestProtocolTest, ReadsEachMinimumSizeAndNotOneByteLess)
+{
+    Client::Tests::ExpectMinimumSize(Quest::ReadQuestFlag, Bytes({0xc1, 0x05, 0x9f, 0x00, 0x01}));
+    Client::Tests::ExpectMinimumSize(Quest::ReadQuestList, Bytes({0xc1, 0x04, 0xa0, 0x00}));
+    Client::Tests::ExpectMinimumSize(Quest::ReadQuestState, Bytes({0xc1, 0x05, 0xa1, 0x00, 0x01}));
+    Client::Tests::ExpectMinimumSize(Quest::ReadSetQuestResult, Bytes({0xc1, 0x06, 0xa2, 0x00, 0x00, 0x01}));
+    Client::Tests::ExpectMinimumSize(Quest::ReadQuestResult, Bytes({0xc1, 0x07, 0xa3, 0x00, 0x05, 0xc8, 0x01}));
 }
 } // namespace

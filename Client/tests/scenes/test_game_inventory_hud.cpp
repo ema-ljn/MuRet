@@ -1,5 +1,5 @@
 #include "Models/IModelLibrary.h"
-#include "Scenes/GameInventoryHud.h"
+#include "Hud/GameInventoryHud.h"
 
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
@@ -9,32 +9,39 @@
 #include "Math/HalfLifeMath.h"
 #include "Models/LogicalAccess.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/Pass3D.h"
 #include "Render/SpriteBatch.h"
 #include "Render/SpriteVertex.h"
 #include "Render/TextureSlot.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/TextStyle.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/CharacterDrawing.h"
-#include "Scenes/EventChipWindow.h"
-#include "Scenes/FaunaDrawing.h"
+#include "Kernel/ActorState.h"
+#include "Actors/Drawing/CharacterDrawing.h"
+#include "Events/EventChipWindow.h"
+#include "Kernel/PoseBuffer.h"
 #include "Tables/GameData.h"
-#include "Scenes/GameHud.h"
-#include "Scenes/GameItemSpecialDrawing.h"
-#include "Scenes/GameProjection.h"
-#include "Scenes/GamePanels.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/OwnInventory.h"
-#include "Scenes/UiItemDrawing.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/GameText.h"
-#include "UI/Widget.h"
-#include "World/ItemState.h"
-#include "World/Sprites.h"
+#include "Hud/GameHud.h"
+#include "Actors/Drawing/GameItemSpecialDrawing.h"
+#include "Kernel/GameProjection.h"
+#include "Ui/GamePanels.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/OwnInventory.h"
+#include "Items/UiItemDrawing.h"
+#include "Kernel/WorldRuntime.h"
+#include "Npc/NpcWindowState.h"
+#include "Kernel/WorldState.h"
+#include "Ui/GameText.h"
+#include "Ui/Widget.h"
+#include "Kernel/ItemState.h"
+#include "Particles/Sprites.h"
+#include "Audio/SoundId.h"
 #include "support/GoldenDir.h"
 #include "support/RecordingTextDrawer.h"
+#include "Kernel/JointRequest.h"
+#include "Social/SocialState.h"
+#include "Ui/GameUiState.h"
+#include "Actors/Drawing/GameItemRenderState.h"
 
 #include <glm/ext/vector_float3.hpp>
 #include <glm/ext/vector_int4.hpp>
@@ -52,29 +59,29 @@
 #include <utility>
 #include <vector>
 
-// El inventario en el HUD (CL8 hito 4): la ventana de 0x5f2340, los ítems de la UI (0x5e1480: sin los modelos, sus
-// rand(); con unos inventados, el pase de 0x5ac120), las cifras de 0x5f7840 y el ítem del cursor de 0x5f7b10. Los
-// ítems y el zen son inventados.
+// The inventory in the HUD (CL8 milestone 4): the window of 0x5f2340, the UI items (0x5e1480: without the models,
+// their rand(); with made-up ones, the pass of 0x5ac120), the numbers of 0x5f7840 and the cursor item of 0x5f7b10. The
+// items and the zen are made up.
 namespace
 {
 using Client::Crt::CrtRandom;
+using Client::Kernel::ItemState;
+using Client::Kernel::WorldState;
+using Client::Models::OwnRecordCloseRandoms;
+using Client::Models::SmallLogicalCloseRandoms;
 using Client::Render::Color;
 using Client::Render::SpriteBatch;
-using Client::Render::Models::OwnRecordCloseRandoms;
-using Client::Render::Models::SmallLogicalCloseRandoms;
-using Client::Scenes::GameHudContext;
-using Client::Scenes::WorldState;
-using Client::World::ItemState;
+using Client::Ui::GameHudContext;
 
 constexpr std::uint32_t Seed = 0x13579bdfu;
 constexpr Client::Core::PixelSize Screen640{640, 480};
 constexpr int Own = OwnRecordCloseRandoms;
-// La ventana: los cierres de los lugares (0x5e2460), del zen y del nivel, la consulta del comercio del botón de
-// cerrar y las del comercio y la tienda de NPC de reparar y de la tienda personal.
+// The window: the closes of the slots (0x5e2460), of the zen and of the level, the close button's trade query and the
+// trade and NPC shop queries of repair and of the personal shop.
 constexpr int WindowDraws = 3 * Own + 5;
-// El HUD sin ventanas, como en GameHudTest.
+// The HUD with no windows, as in GameHudTest.
 constexpr int HudBaseDraws = 19 * Own + 2 * SmallLogicalCloseRandoms + 9;
-// El ancho del mundo (0x5bb8d0) con el inventario abierto: las consultas de la tienda y del comercio.
+// The world's width (0x5bb8d0) with the inventory open: the shop and trade queries.
 constexpr int WorldWidthDraws = 2;
 constexpr std::uint16_t DigitSlot = 1;
 
@@ -98,7 +105,7 @@ std::vector<std::uint16_t> SlotsOf(const SpriteBatch& sprites)
     return slots;
 }
 
-// El vértice 0 (arriba a la izquierda, con la y de GL hacia arriba) y el 2 del quad `index` con la textura `slot`.
+// Vertex 0 (top left, with GL's y going up) and vertex 2 of quad `index` with texture `slot`.
 struct Corners
 {
     Client::Render::SpriteVertex first;
@@ -124,9 +131,8 @@ std::optional<Corners> NthQuadOf(const SpriteBatch& sprites, std::uint16_t slot,
     return std::nullopt;
 }
 
-// Los modelos inventados del pase de la UI: un triángulo con el vértice 0 en el origen de su hueso, que cae en la
-// posición del objeto.
-class UiModels final : public Client::Render::Models::IModelLibrary
+// The UI pass's made-up models: a triangle with vertex 0 at its bone's origin, which falls on the object's position.
+class UiModels final : public Client::Models::IModelLibrary
 {
 public:
     UiModels()
@@ -138,25 +144,25 @@ public:
         mesh.triangles = {{3, {0, 1, 2, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}};
         mesh.textureName = "plain.jpg";
         model.meshes = {mesh};
-        Client::Render::Models::SkeletonBone bone;
-        bone.actions = {{Client::Render::Models::BoneKey{}}};
+        Client::Models::SkeletonBone bone;
+        bone.actions = {{Client::Models::BoneKey{}}};
         skeleton.bones = {bone};
-        skeleton.actions = {Client::Render::Models::ActionInfo{.keyCount = 1}};
+        skeleton.actions = {Client::Models::ActionInfo{.keyCount = 1}};
     }
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return &model;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return &skeleton;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return textures;
     }
     Client::Data::Models::Model model;
-    Client::Render::Models::Skeleton skeleton;
+    Client::Models::Skeleton skeleton;
     std::array<Client::Render::TextureSlot, 1> textures{Client::Render::TextureSlot{0x400}};
 };
 
@@ -167,11 +173,11 @@ protected:
     {
         GoldenDataTest::SetUp();
         ASSERT_FALSE(HasFatalFailure());
-        auto loaded = Client::Scenes::LoadGameData(m_dataRoot);
+        auto loaded = Client::Tables::LoadGameData(m_dataRoot);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         data = std::move(loaded).Value();
-        // Como lo deja la entrada al mundo y un F3 10 sin ítems.
-        Client::Scenes::OwnCharacterRecord& own = world.OwnCharacter();
+        // As world entry and an F3 10 with no items leave it.
+        Client::Kernel::OwnCharacterRecord& own = world.OwnCharacter();
         own.ClearEquipmentForEntry();
         own.life = 100;
         own.maxLife = 100;
@@ -184,8 +190,8 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Scenes::WorldRuntime& runtime = world.Runtime();
-        Client::Scenes::ActorState& hero = world.Actors()[runtime.hero];
+        Client::Kernel::WorldRuntime& runtime = world.Runtime();
+        Client::Kernel::ActorState& hero = world.Hero();
         return GameHudContext{.world = world,
                               .random = random,
                               .ownRecordDepth = runtime.ownRecordDepth,
@@ -205,34 +211,34 @@ protected:
 
     Client::Core::Expected<void, std::string> Window()
     {
-        Client::Scenes::GamePanels panels(world, random);
+        Client::Ui::GamePanels panels(world, random);
         GameHudContext context = Context();
-        return Client::Scenes::DrawTheInventory(context, panels.Registry());
+        return Client::Hud::DrawTheInventory(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> GridItems()
     {
-        Client::Scenes::GamePanels panels(world, random);
+        Client::Ui::GamePanels panels(world, random);
         GameHudContext context = Context();
-        return Client::Scenes::DrawTheGridItems(context, panels.Registry());
+        return Client::Hud::DrawTheGridItems(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> GridNumbers()
     {
-        Client::Scenes::GamePanels panels(world, random);
+        Client::Ui::GamePanels panels(world, random);
         GameHudContext context = Context();
-        return Client::Scenes::DrawTheGridNumbers(context, panels.Registry());
+        return Client::Hud::DrawTheGridNumbers(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> UiItem(std::int32_t type, std::uint32_t level, std::uint8_t excellent,
                                                      std::uint8_t set)
     {
         GameHudContext context = Context();
-        return Client::Scenes::DrawUiItem(context, Client::Scenes::UiItemBox{}, type, level, excellent, set, false);
+        return Client::Items::DrawUiItem(context, Client::Items::UiItemBox{}, type, level, excellent, set, false);
     }
 
-    // Un ítem de `width` × `height` desde la casilla `origin`, como lo deja 0x5bc740: el tipo en todas y +0x3c en 1
-    // solo en la de arriba a la izquierda.
+    // An item of `width` × `height` from cell `origin`, as 0x5bc740 leaves it: the type in all of them and +0x3c at 1
+    // only in the top left one.
     void PutItem(std::size_t origin, std::uint16_t type, std::size_t width = 1, std::size_t height = 1,
                  std::uint8_t durability = 0, std::uint32_t level = 0)
     {
@@ -240,7 +246,7 @@ protected:
         {
             for (std::size_t x = 0; x < width; ++x)
             {
-                ItemState& item = world.Inventory().cells[origin + y * Client::Scenes::InventoryColumns + x];
+                ItemState& item = world.Inventory().cells[origin + y * Client::Kernel::InventoryColumns + x];
                 item.id = type;
                 item.durability = durability;
                 item.scalar1Low = level;
@@ -249,40 +255,40 @@ protected:
         }
     }
 
-    // El pase de la UI de `screen` con los modelos inventados; los dos fines de lote se anotan en `events`.
-    Client::Scenes::UiItemResources UiItems(Client::Core::PixelSize screen)
+    // The UI pass of `screen` with the made-up models; the two batch ends are noted in `events`.
+    Client::Items::UiItemResources UiItems(Client::Core::PixelSize screen)
     {
         special.random = &random;
         special.worldClock = worldClock;
         itemContext.special = &special;
         itemContext.selections = &world.Runtime().itemRender.selections;
-        auto pass = Client::Scenes::MakeUiItemPass(screen);
+        auto pass = Client::Items::MakeUiItemPass(screen);
         EXPECT_TRUE(pass.HasValue());
-        return Client::Scenes::UiItemResources{.batch = models,
-                                               .models = uiModels,
-                                               .poseCarry = poseCarry,
-                                               .itemContext = itemContext,
-                                               .flushSprites = [this] { events.emplace_back("2d"); },
-                                               .flushModels = [this] { events.emplace_back("3d"); },
-                                               .pass = pass.HasValue() ? pass.Value() : Client::Scenes::UiItemPass{}};
+        return Client::Items::UiItemResources{.batch = models,
+                                              .models = uiModels,
+                                              .poseCarry = poseCarry,
+                                              .itemContext = itemContext,
+                                              .flushSprites = [this] { events.emplace_back("2d"); },
+                                              .flushModels = [this] { events.emplace_back("3d"); },
+                                              .pass = pass.HasValue() ? pass.Value() : Client::Items::UiItemPass{}};
     }
 
-    // Dónde posa 0x5e0720 el ítem de la caja `box` en `screen`, con los ángulos de `angles`.
+    // Where 0x5e0720 poses the item of box `box` in `screen`, with the angles of `angles`.
     glm::vec3 PlacedAt(Client::Core::PixelSize screen, std::int32_t type, std::uint32_t level,
-                       const Client::Scenes::UiItemBox& box, bool always, glm::vec3& angles)
+                       const Client::Items::UiItemBox& box, bool always, glm::vec3& angles)
     {
-        const auto pass = Client::Scenes::MakeUiItemPass(screen);
-        const auto anchor = Client::Scenes::UiItemAnchor(type, level, box);
-        const auto call = Client::Scenes::UiItemCallOf(type, level);
+        const auto pass = Client::Items::MakeUiItemPass(screen);
+        const auto anchor = Client::Items::UiItemAnchor(type, level, box);
+        const auto call = Client::Items::UiItemCallOf(type, level);
         if (!pass.HasValue() || !anchor.HasValue() || !call)
         {
             ADD_FAILURE() << "sin el punto del ítem " << type;
             return {};
         }
         const auto point =
-            Client::Scenes::UnprojectGamePoint(pass.Value().projection, anchor.Value().x, anchor.Value().y);
+            Client::Kernel::UnprojectGamePoint(pass.Value().projection, anchor.Value().x, anchor.Value().y);
         const auto placed =
-            Client::Scenes::PlaceUiItem(*call, point, always, always, worldClock, &data.items->table, angles);
+            Client::Items::PlaceUiItem(*call, point, always, always, worldClock, &data.items->table, angles);
         if (!placed.HasValue())
         {
             ADD_FAILURE() << placed.Error();
@@ -291,7 +297,6 @@ protected:
         return placed.Value().position;
     }
 
-    // La posición del vértice 0 de cada triángulo del lote de los modelos.
     std::vector<glm::vec3> TriangleOrigins() const
     {
         std::vector<glm::vec3> origins;
@@ -303,28 +308,28 @@ protected:
 
     std::string TextAt(std::size_t index) const
     {
-        return std::string(Client::UI::TextAt(&*data.text, index).value_or("?"));
+        return std::string(Client::Ui::TextAt(&*data.text, index).value_or("?"));
     }
 
     WorldState world;
     CrtRandom random{Seed};
-    std::optional<std::int32_t> sound;
+    std::optional<Client::Audio::SoundId> sound;
     SpriteBatch sprites;
     Client::Tests::RecordingTextDrawer text{sprites};
     float worldClock = 0.0f;
-    Client::UI::Point mouse{};
-    Client::Scenes::GameData data;
+    Client::Ui::Point mouse{};
+    Client::Tables::GameData data;
     UiModels uiModels;
     Client::Render::ModelBatch models;
-    Client::Scenes::FaunaDrawCarry poseCarry;
-    Client::Scenes::ItemSpecialDrawContext special;
-    Client::Scenes::ItemDrawContext itemContext;
+    Client::Kernel::PoseBuffer poseCarry;
+    Client::Actors::Drawing::ItemSpecialDrawContext special;
+    Client::Actors::Drawing::ItemDrawContext itemContext;
     std::vector<std::string> events;
 };
 
-// 0x5f2340 sin personaje ni party: la ventana en (0x1c2, 0), los doce fondos del equipo (el casco con la clase 0),
-// las 64 casillas vacías, el fondo del zen, cerrar y el cartel del set; reparar y la tienda personal no, con el
-// nivel en 0. Lo mismo en Lorencia y en Devias: la ventana no mira el mapa.
+// 0x5f2340 with no character or party: the window at (0x1c2, 0), the twelve equipment backgrounds (the helm with class
+// 0), the 64 empty cells, the zen background, close and the set banner; not repair or the personal shop, with the
+// level at 0. The same in Lorencia and in Devias: the window does not look at the map.
 TEST_F(GameInventoryHudTest, TheWindowDrawsItsQuadsAndSpendsItsRandomsInLorenciaAndDevias)
 {
     for (const std::int32_t map : {0, 2})
@@ -349,7 +354,7 @@ TEST_F(GameInventoryHudTest, TheWindowDrawsItsQuadsAndSpendsItsRandomsInLorencia
         EXPECT_EQ(world.Runtime().hud.inventoryX, 0x1c2);
         EXPECT_EQ(world.Runtime().hud.inventoryY, 0);
     }
-    // El fondo de arriba: 190 × 256 desde (450, 0); la primera casilla en (465, 200); el zen en (500; 367,7).
+    // The top background: 190 × 256 from (450, 0); the first cell at (465, 200); the zen at (500, 367.7).
     const auto back = NthQuadOf(sprites, 0x104);
     ASSERT_TRUE(back.has_value());
     EXPECT_FLOAT_EQ(back->first.x, 450.0f);
@@ -364,8 +369,8 @@ TEST_F(GameInventoryHudTest, TheWindowDrawsItsQuadsAndSpendsItsRandomsInLorencia
     ASSERT_TRUE(zen.has_value());
     EXPECT_FLOAT_EQ(zen->first.x, 500.0f);
     EXPECT_NEAR(zen->first.y, 480.0f - 367.7f, 1e-4f);
-    // El título (Text 223) en una caja de 120 desde 485, en negrita y en blanco sobre gris; "Zen" (224) en (470, 370)
-    // y la cifra en (510, 370), con su color; el cartel del set (989) dos veces, centrado en 546 y 545.
+    // The title (Text 223) in a box of 120 from 485, bold and white on gray; "Zen" (224) at (470, 370) and the number
+    // at (510, 370), with its color; the set banner (989) twice, centered at 546 and 545.
     ASSERT_EQ(text.texts.size(), 5u);
     const std::string title = TextAt(223);
     EXPECT_EQ(text.texts[0].text, title);
@@ -394,10 +399,10 @@ TEST_F(GameInventoryHudTest, TheWindowDrawsItsQuadsAndSpendsItsRandomsInLorencia
     EXPECT_EQ(text.texts[4].style.colors.text, 0xffffffffu);
 }
 
-// 0x5f240b..0x5f2459: el título va en el modo 2 en una caja de W · 120 / 640 píxeles desde x + 0x23, con el texto en
-// la columna (caja − cx) / 2 y el fondo en toda la caja (P-C70 b): 120 en 640 × 480, 192 en 1.024 × 768 y 300 en
-// 1.600 × 1.200, que TextCache parte en dos cajas (TextCacheTest.AModeTwoBoxPast256ColumnsGoesInBoxesOf256). Con la
-// party abierta, desde 0x104 + 0x23. Lo mismo en Lorencia y en Devias.
+// 0x5f240b..0x5f2459: the title goes in mode 2 in a box of W · 120 / 640 pixels from x + 0x23, with the text in column
+// (box − cx) / 2 and the background over the whole box (P-C70 b): 120 in 640 × 480, 192 in 1024 × 768 and 300 in
+// 1600 × 1200, which TextCache splits into two boxes (TextCacheTest.AModeTwoBoxPast256ColumnsGoesInBoxesOf256). With
+// the party open, from 0x104 + 0x23. The same in Lorencia and in Devias.
 TEST_F(GameInventoryHudTest, TheTitleFillsItsWholeBoxInThreeResolutions)
 {
     struct Case
@@ -437,7 +442,7 @@ TEST_F(GameInventoryHudTest, TheTitleFillsItsWholeBoxInThreeResolutions)
     }
 }
 
-// Con el personaje o la party abiertos, la ventana va en x = 0x104.
+// With the character or the party open, the window goes at x = 0x104.
 TEST_F(GameInventoryHudTest, TheWindowMovesLeftWithThePartyOpen)
 {
     world.Runtime().panels.party = 1;
@@ -450,7 +455,7 @@ TEST_F(GameInventoryHudTest, TheWindowMovesLeftWithThePartyOpen)
     EXPECT_FLOAT_EQ(back->first.x, 260.0f);
 }
 
-// 0x5f26a7..0x5f27ef: el zen con comas y su color por cuánto es.
+// 0x5f26a7..0x5f27ef: the zen's color goes by how much it is.
 TEST_F(GameInventoryHudTest, TheZenGetsItsCommasAndItsColor)
 {
     struct Case
@@ -479,8 +484,8 @@ TEST_F(GameInventoryHudTest, TheZenGetsItsCommasAndItsColor)
     }
 }
 
-// Reparar desde el nivel 50 (con 0x78abb0c, la otra textura) y la tienda personal desde el 6; el casco no tiene fondo
-// con la clase 3.
+// Repair from level 50 (with 0x78abb0c, the other texture) and the personal shop from 6; the helm has no background
+// with class 3.
 TEST_F(GameInventoryHudTest, TheFootButtonsFollowTheLevel)
 {
     struct Case
@@ -512,7 +517,7 @@ TEST_F(GameInventoryHudTest, TheFootButtonsFollowTheLevel)
     EXPECT_FALSE(NthQuadOf(sprites, 0x107).has_value());
 }
 
-// Con el mouse sobre cerrar, su ayuda (Text 225) en (_ftol(x + 20), _ftol(395) − 13).
+// With the mouse over close, its help (Text 225) at (_ftol(x + 20), _ftol(395) − 13).
 TEST_F(GameInventoryHudTest, TheCloseButtonShowsItsHelp)
 {
     mouse = {0x1c2 + 20 + 5, 395 + 5};
@@ -526,7 +531,7 @@ TEST_F(GameInventoryHudTest, TheCloseButtonShowsItsHelp)
     EXPECT_EQ(text.texts[3].style.font, Client::Render::Text::FontKind::Normal);
 }
 
-// Cada lugar del equipo y cada casilla toma el color del aviso de su ítem (0x5e22d0): el 8, roto, en rojo.
+// Each equipment slot and each cell takes the color of its item's warning (0x5e22d0): the 8, broken, in red.
 TEST_F(GameInventoryHudTest, TheSlotsTakeTheColorOfTheirWarning)
 {
     world.OwnCharacter().equipment[8].warning = 8;
@@ -542,10 +547,10 @@ TEST_F(GameInventoryHudTest, TheSlotsTakeTheColorOfTheirWarning)
     EXPECT_EQ(cell->color, (Color{0.6f, 0.7f, 1.0f, 1.0f}));
 }
 
-// 0x5f7610 con el inventario: el registro abierto alrededor del equipo, los rand() de 0x607b60 por el modelo (el 0xe
-// es el 0x220, uno; el 0xa05 y el 0xc0e, el 0xc17 y el 0xe20, dos; el 0xa07, el 0xc19, uno), los dos de 0x609640 del
-// 0xc0f (0xe21) y las consultas del comercio y de la tienda. Las casillas que no son la de arriba a la izquierda no
-// cuentan, y el 0x1a13 con el nivel en 3 no dibuja nada.
+// 0x5f7610 with the inventory: the record opened around the equipment, the rand() of 0x607b60 per model (the 0xe is
+// the 0x220, one; the 0xa05 and the 0xc0e, the 0xc17 and the 0xe20, two; the 0xa07, the 0xc19, one), the two of
+// 0x609640 of the 0xc0f (0xe21) and the trade and shop queries. Cells other than the top left one do not count, and
+// the 0x1a13 with the level at 3 draws nothing.
 TEST_F(GameInventoryHudTest, TheGridItemsSpendTheRandomsOfTheirModels)
 {
     PutItem(0, 0x000e, 1, 3);
@@ -565,8 +570,8 @@ TEST_F(GameInventoryHudTest, TheGridItemsSpendTheRandomsOfTheirModels)
     EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
 }
 
-// El pase del set (0x60cc29): con el set en 1 o 2, sin excelente y con sin(0,001 · T) · 0,5 + 0,4 en 0,01 o menos, un
-// rand() % 100 en el +0xc0 del modelo.
+// The set pass (0x60cc29): with the set at 1 or 2, without excellent and with sin(0.001 · T) · 0.5 + 0.4 at 0.01 or
+// less, one rand() % 100 in the model's +0xc0.
 TEST_F(GameInventoryHudTest, TheSetPassDrawsItsRandomWhenThePulseIsOff)
 {
     worldClock = 4712.0f;
@@ -585,10 +590,9 @@ TEST_F(GameInventoryHudTest, TheSetPassDrawsItsRandomWhenThePulseIsOff)
     EXPECT_EQ(random.State(), before.State());
 }
 
-// Las alas 0x1806 (el modelo 0x1a18) cortan antes de sus uniones, con su dirección. Las grillas de la tienda, del
-// almacén y del entrenador (hito 6) y la del comercio (hito 7) ya no cortan.
-// Sin los modelos MuRet no tiene los huesos de las 20 uniones del 0x1a18 (0x60c3b6), que el paso siguiente usa con
-// sus rand(): sin ellos corta.
+// The wings 0x1806 (the model 0x1a18) stop before their joints, with their address. Without the models MuRet does not
+// have the bones of the 20 joints of the 0x1a18 (0x60c3b6), which the next step uses with their rand(): without them
+// it stops.
 TEST_F(GameInventoryHudTest, WithoutModelsTheWingsOfDarknessStopWithTheirAddress)
 {
     PutItem(0, 0x1806, 2, 2);
@@ -597,23 +601,22 @@ TEST_F(GameInventoryHudTest, WithoutModelsTheWingsOfDarknessStopWithTheirAddress
     EXPECT_NE(wings.Error().find("0x60c3b6"), std::string::npos) << wings.Error();
 }
 
-// 0x60c3b6..0x60c598 con los modelos: el 0x1806 (12,6, Wing of Darkness, el modelo 0x1a18 de la tienda de la Potion
-// Girl) cuelga de su objeto local, el de la pila de 0x5e0720, diez pares de uniones (0x614/0xe y 0x613/4) y diez
-// sprites 0x62b, sin rand() (07 Q-C1821).
+// 0x60c3b6..0x60c598 with the models: the 0x1806 (item (12, 6), Wing of Darkness, the model 0x1a18 of the Potion
+// Girl's shop) hangs from its local object, the one on the stack of 0x5e0720, ten pairs of joints (0x614/0xe and
+// 0x613/4) and ten sprites 0x62b, without rand() (07 Q-C1821).
 TEST_F(GameInventoryHudTest, TheWingsOfDarknessHangTheirJointsFromTheUiLocalObject)
 {
     PutItem(0, 0x1806, 2, 2);
     uiModels.skeleton.bones.resize(31, uiModels.skeleton.bones[0]);
-    auto glow = std::make_unique<Client::World::FrameSprites>();
+    auto glow = std::make_unique<Client::Particles::FrameSprites>();
     special.sprites = glow.get();
-    std::vector<Client::World::FishEffectRequest> requests;
+    std::vector<Client::Kernel::JointRequest> requests;
     models.Begin(Client::Render::Pass3D{});
-    Client::Scenes::UiItemResources resources = UiItems(Screen640);
+    Client::Items::UiItemResources resources = UiItems(Screen640);
     itemContext.originalFrame = true;
-    itemContext.poseBones = [this]()
-    { return std::span<const Client::Render::Models::BoneTransform>(poseCarry.bones); };
+    itemContext.poseBones = [this]() { return std::span<const Client::Math::BoneTransform>(poseCarry.bones); };
     itemContext.createJoint =
-        [&requests](const Client::World::FishEffectRequest& request) -> Client::Core::Expected<void, std::string>
+        [&requests](const Client::Kernel::JointRequest& request) -> Client::Core::Expected<void, std::string>
     {
         requests.push_back(request);
         return {};
@@ -622,25 +625,25 @@ TEST_F(GameInventoryHudTest, TheWingsOfDarknessHangTheirJointsFromTheUiLocalObje
     {
         GameHudContext context = Context();
         context.uiItems = &resources;
-        const auto drawn = Client::Scenes::DrawUiItem(
+        const auto drawn = Client::Items::DrawUiItem(
             context, {.x = 465.0f, .y = 200.0f, .width = 40.0f, .height = 40.0f}, 0x1806, 0, 0, 0, false);
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     }
-    Client::Scenes::CloseUiItemPass(resources);
+    Client::Items::CloseUiItemPass(resources);
     EXPECT_EQ(random.State(), unchanged.State());
     ASSERT_EQ(requests.size(), 20u);
     for (std::size_t index = 0; index < requests.size(); ++index)
     {
         EXPECT_EQ(requests[index].type, index % 2 == 0 ? 0x614 : 0x613) << index;
         EXPECT_EQ(requests[index].subtype, index % 2 == 0 ? 14 : 4) << index;
-        EXPECT_EQ(requests[index].ownerContext, Client::Scenes::UiItemLocalObject()) << index;
+        EXPECT_EQ(requests[index].ownerContext, Client::Items::UiItemLocalObject()) << index;
     }
     EXPECT_EQ(std::ranges::count_if(glow->Sprites(), [](const auto& sprite) { return sprite.alive; }), 10);
 }
 
-// 0x5f769b y 0x5f7756 (CL9 hito 6): la grilla de la tienda y la del almacén (0x78a7070, 8 × 15) van desde la esquina de
-// la ventana del NPC más (15, 50); la tienda con el rand() de su byte protegido. Un 0xc0e saca los dos de su modelo
-// en cualquiera de las dos.
+// 0x5f769b and 0x5f7756 (CL9 milestone 6): the shop grid and the warehouse grid (0x78a7070, 8 × 15) go from the NPC
+// window's corner plus (15, 50); the shop with the rand() of its protected byte. A 0xc0e draws the two of its model in
+// either.
 TEST_F(GameInventoryHudTest, TheShopAndWarehouseGridsSpendTheRandomsOfTheirItems)
 {
     world.Runtime().ui.npcWindowX = 0x104;
@@ -665,8 +668,8 @@ TEST_F(GameInventoryHudTest, TheShopAndWarehouseGridsSpendTheRandomsOfTheirItems
     }
 }
 
-// 0x5f7973 y 0x5f7a2e: las cifras de la tienda y del almacén, en la casilla (columna · 20 + x + 15, fila · 20 + y +
-// 50) de la esquina del NPC.
+// 0x5f7973 and 0x5f7a2e: the numbers of the shop and the warehouse, in the cell (column · 20 + x + 15, row · 20 + y +
+// 50) from the NPC corner.
 TEST_F(GameInventoryHudTest, TheShopAndWarehouseNumbersStartAtTheNpcCorner)
 {
     world.Runtime().panels.inventory = 0;
@@ -693,8 +696,8 @@ TEST_F(GameInventoryHudTest, TheShopAndWarehouseNumbersStartAtTheNpcCorner)
     }
 }
 
-// 0x5f7840: las pociones con 2 o más (9 × 10, 13 a la derecha) y los paquetes de joyas con ((nivel + 1) · 5) · 2
-// (7 × 8, 14 a la derecha), en (1; 0,9; 0,7) y con la mezcla de alfa.
+// 0x5f7840: the potions with 2 or more (9 × 10, 13 to the right) and the jewel bundles with ((level + 1) · 5) · 2
+// (7 × 8, 14 to the right), in (1, 0.9, 0.7) and with alpha blending.
 TEST_F(GameInventoryHudTest, TheNumbersShowThePotionsAndTheJewelBundles)
 {
     world.Runtime().hud.inventoryX = 0x1c2;
@@ -717,9 +720,9 @@ TEST_F(GameInventoryHudTest, TheNumbersShowThePotionsAndTheJewelBundles)
     EXPECT_FLOAT_EQ(thirty->third.y, 480.0f - 208.0f);
 }
 
-// 0x5f77c6 y 0x5f7a9e: con la caja del caos abierta (y el inventario cerrado), su grilla de 8 × 4 desde la esquina
-// de la ventana del NPC más (15, 110): los rand() de los modelos (el 0xe uno, el 0xc0e dos) después de las consultas
-// de la tienda y del comercio, y las cifras de la poción con 3. En Lorencia, Devias y Noria.
+// 0x5f77c6 and 0x5f7a9e: with the chaos box open (and the inventory closed), its 8 × 4 grid from the NPC window's
+// corner plus (15, 110): the models' rand() (the 0xe one, the 0xc0e two) after the shop and trade queries, and the
+// numbers of the potion with 3. In Lorencia, Devias and Noria.
 TEST_F(GameInventoryHudTest, TheChaosBoxGridDrawsFromTheNpcWindowCorner)
 {
     for (const std::int32_t map : {0, 2, 3})
@@ -753,8 +756,8 @@ TEST_F(GameInventoryHudTest, TheChaosBoxGridDrawsFromTheNpcWindowCorner)
     }
 }
 
-// 0x44ad40: con 0x724580 en 3, la caja del entrenador (0x723c80) en (275, 110), sin mirar la ventana del NPC, y sus
-// cifras (el 0x8000 abierto basta para 0x5f7840). En otro modo, nada.
+// 0x44ad40: with 0x724580 at 3, the trainer's box (0x723c80) at (275, 110), without looking at the NPC window, and its
+// numbers (the 0x8000 open is enough for 0x5f7840). In another mode, nothing.
 TEST_F(GameInventoryHudTest, TheTrainerBoxGridDrawsAtItsFixedCorner)
 {
     for (const std::int32_t map : {0, 2})
@@ -786,7 +789,7 @@ TEST_F(GameInventoryHudTest, TheTrainerBoxGridDrawsAtItsFixedCorner)
         EXPECT_FLOAT_EQ(three->third.y, 480.0f - 140.0f);
         EXPECT_FALSE(NthQuadOf(sprites, DigitSlot, 1).has_value());
 
-        // Con el modo 2, solo los rand() de los IsOpen de la tienda y del comercio.
+        // With mode 2, only the rand() of the shop and trade IsOpen.
         runtime.panels.delegated.trainer = 2;
         const CrtRandom protectedOnly = Advanced(random, 2);
         ASSERT_TRUE(GridItems().HasValue());
@@ -794,31 +797,31 @@ TEST_F(GameInventoryHudTest, TheTrainerBoxGridDrawsAtItsFixedCorner)
     }
 }
 
-// 0x5f7b10: el ítem del cursor saca los rand() de su modelo; sin ítem, nada.
+// 0x5f7b10: the cursor item draws the rand() of its model; without an item, nothing.
 TEST_F(GameInventoryHudTest, TheCursorItemSpendsTheRandomsOfItsModel)
 {
     world.Runtime().cursorItem.id = 0x0c0e;
     const CrtRandom unchanged = random;
     {
         GameHudContext context = Context();
-        ASSERT_TRUE(Client::Scenes::DrawTheCursorItem(context).HasValue());
+        ASSERT_TRUE(Client::Hud::DrawTheCursorItem(context).HasValue());
     }
     EXPECT_EQ(random.State(), unchanged.State());
 
     world.Runtime().cursorItemCount = 1;
     const CrtRandom expected = Advanced(random, 2);
     GameHudContext context = Context();
-    ASSERT_TRUE(Client::Scenes::DrawTheCursorItem(context).HasValue());
+    ASSERT_TRUE(Client::Hud::DrawTheCursorItem(context).HasValue());
     EXPECT_EQ(random.State(), expected.State());
 }
 
-// 0x633116..0x63315d y 0x6331fc..0x633220: 0x633110 dibuja el ítem del cursor con el 0x94 o el 0x98 y el aviso 1
-// (vender algo valioso), y el de los diálogos (0x78a59c8) con el 0x96, el 0xa8, el 0x99 y el 0x94 con el aviso 5, que
-// pasa por el 0x96. El 0x98 de la mezcla (aviso 2) y los otros avisos, nada.
+// 0x633116..0x63315d and 0x6331fc..0x633220: 0x633110 draws the cursor item with the 0x94 or the 0x98 and notice 1
+// (selling something valuable), and the dialogs' one (0x78a59c8) with the 0x96, the 0xa8, the 0x99 and the 0x94 with
+// notice 5, which goes through the 0x96. The mix's 0x98 (notice 2) and the other notices, nothing.
 TEST(DialogItemTest, TheDialogAndItsWarningChooseTheItem)
 {
-    using Client::Scenes::DialogItemOf;
-    using Source = Client::Scenes::DialogItemSource;
+    using Client::Hud::DialogItemOf;
+    using Source = Client::Hud::DialogItemSource;
     EXPECT_EQ(DialogItemOf(0x98, 1), Source::Cursor);
     EXPECT_EQ(DialogItemOf(0x94, 1), Source::Cursor);
     for (const std::int32_t warning : {0, 2, 3, 4, 5, 6})
@@ -835,12 +838,12 @@ TEST(DialogItemTest, TheDialogAndItsWarningChooseTheItem)
     EXPECT_EQ(DialogItemOf(0x97, 1), Source::None);
 }
 
-// 0x633110 sin modelos: los rand() de 0x5e0720 del ítem que elige (el 0x0c0e, el modelo 0xe20: dos en 0x607b60). Con
-// el diálogo de vender toma el ítem del cursor sin mirar 0x7879fbc; con el 0x99, el de los diálogos; con la mezcla,
-// nada.
+// 0x633110 without models: the rand() of 0x5e0720 of the item it chooses (the 0x0c0e, the model 0xe20: two in
+// 0x607b60). With the sell dialog it takes the cursor item without looking at 0x7879fbc; with the 0x99, the dialogs'
+// one; with the mix, nothing.
 TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
 {
-    Client::Scenes::WorldRuntime& runtime = world.Runtime();
+    Client::Kernel::WorldRuntime& runtime = world.Runtime();
     runtime.cursorItem.id = 0x0c0e;
     runtime.cursorItemCount = 0;
     runtime.dialogs.current = 0x98;
@@ -848,7 +851,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     const CrtRandom unchanged = random;
     {
         GameHudContext context = Context();
-        ASSERT_TRUE(Client::Scenes::DrawTheDialogItem(context, 2000.0f).HasValue());
+        ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, 2000.0f).HasValue());
     }
     EXPECT_EQ(random.State(), unchanged.State());
 
@@ -856,7 +859,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     const CrtRandom sold = Advanced(random, 2);
     {
         GameHudContext context = Context();
-        ASSERT_TRUE(Client::Scenes::DrawTheDialogItem(context, 2000.0f).HasValue());
+        ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, 2000.0f).HasValue());
     }
     EXPECT_EQ(random.State(), sold.State());
 
@@ -866,16 +869,16 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     runtime.social.trade.warningKind = 0;
     const CrtRandom priced = Advanced(random, 2);
     GameHudContext context = Context();
-    ASSERT_TRUE(Client::Scenes::DrawTheDialogItem(context, 2000.0f).HasValue());
+    ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, 2000.0f).HasValue());
     EXPECT_EQ(random.State(), priced.State());
 }
 
-// 0x633110 con los modelos: su propio pase (la proyección de 1°, W / H, 20 y el far del mundo de 0x6d5d44, que el
-// ancla no usa) y 0x5e1480(245, 115, 40, 60, …, 1). La caja es fija: el 0x000e es de 1 × 3 en Item.bmd y va en la de
-// 40 × 60. El 2D de antes queda debajo y el pase de los ítems de la UI vuelve a su far de 2.000.
+// 0x633110 with the models: its own pass (the projection of 1°, W / H, 20 and the world's far of 0x6d5d44, which the
+// anchor does not use) and 0x5e1480(245, 115, 40, 60, …, 1). The box is fixed: the 0x000e is 1 × 3 in Item.bmd and
+// goes in the 40 × 60 one. The earlier 2D stays below and the UI items pass goes back to its far of 2000.
 TEST_F(GameInventoryHudTest, TheDialogItemDrawsInItsFixedBox)
 {
-    Client::Scenes::WorldRuntime& runtime = world.Runtime();
+    Client::Kernel::WorldRuntime& runtime = world.Runtime();
     runtime.cursorItem.id = 0x000e;
     runtime.dialogs.current = 0x98;
     runtime.social.trade.warningKind = 1;
@@ -886,11 +889,11 @@ TEST_F(GameInventoryHudTest, TheDialogItemDrawsInItsFixedBox)
         SCOPED_TRACE(screen.width);
         models.Begin(Client::Render::Pass3D{});
         events.clear();
-        Client::Scenes::UiItemResources resources = UiItems(screen);
+        Client::Items::UiItemResources resources = UiItems(screen);
         {
             GameHudContext context = Context();
             context.uiItems = &resources;
-            const auto drawn = Client::Scenes::DrawTheDialogItem(context, 3200.0f);
+            const auto drawn = Client::Hud::DrawTheDialogItem(context, 3200.0f);
             ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         }
 
@@ -904,12 +907,12 @@ TEST_F(GameInventoryHudTest, TheDialogItemDrawsInItsFixedBox)
     }
 }
 
-// 0x5ac1e9..0x5ac204: 0x5ac120 dibuja el ítem del cursor solo con 0x78abb14 en 0 y 0x78aba60 distinto de 2. Con el
-// diálogo de vender abierto (el aviso 1) o el del precio de la tienda propia (2), no lo dibuja: el de vender lo dibuja
-// 0x633110 en el diálogo. Con el HUD entero, los rand() del 0x0c0e no salen.
+// 0x5ac1e9..0x5ac204: 0x5ac120 draws the cursor item only with 0x78abb14 at 0 and 0x78aba60 other than 2. With the
+// sell dialog open (notice 1) or the own shop's price dialog (2), it does not draw it: 0x633110 draws the sell one in
+// the dialog. With the whole HUD, the rand() of the 0x0c0e do not come out.
 TEST_F(GameInventoryHudTest, TheCursorItemWaitsWhileItsDialogIsOpen)
 {
-    Client::Scenes::WorldRuntime& runtime = world.Runtime();
+    Client::Kernel::WorldRuntime& runtime = world.Runtime();
     runtime.cursorItem.id = 0x0c0e;
     runtime.cursorItemCount = 1;
     struct Case
@@ -928,16 +931,15 @@ TEST_F(GameInventoryHudTest, TheCursorItemWaitsWhileItsDialogIsOpen)
         const CrtRandom expected =
             Advanced(random, HudBaseDraws + WindowDraws + Own + 2 * WorldWidthDraws + tested.cursorRandoms);
         GameHudContext context = Context();
-        const auto drawn = Client::Scenes::DrawTheHud(context);
+        const auto drawn = Client::Hud::DrawTheHud(context);
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());
     }
 }
 
-// El HUD entero con el inventario abierto, en Lorencia y en Devias: el estado base más la ventana, el cierre del
-// registro alrededor del equipo de 0x5e2fc0 y las dos consultas que el ancho del mundo (0x5bb8d0) hace con el
-// inventario abierto (la tienda y el comercio), en los avisos de durabilidad y en la party cerrada (0x5f0be0, que con
-// su IsOpen(4) en 0 salta a 0x5f12d0 y lo llama).
+// The base state plus the window, the record close around the equipment of 0x5e2fc0 and the two queries the world's
+// width (0x5bb8d0) makes with the inventory open (the shop and the trade), in the durability notices and in the closed
+// party (0x5f0be0, which with its IsOpen(4) at 0 jumps to 0x5f12d0 and calls it).
 TEST_F(GameInventoryHudTest, TheHudWithTheInventoryOpenSpendsItsRandomsInLorenciaAndDevias)
 {
     for (const std::int32_t map : {0, 2})
@@ -949,7 +951,7 @@ TEST_F(GameInventoryHudTest, TheHudWithTheInventoryOpenSpendsItsRandomsInLorenci
         const CrtRandom expected = Advanced(random, HudBaseDraws + WindowDraws + Own + 2 * WorldWidthDraws);
 
         GameHudContext context = Context();
-        const auto drawn = Client::Scenes::DrawTheHud(context);
+        const auto drawn = Client::Hud::DrawTheHud(context);
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());
@@ -957,10 +959,10 @@ TEST_F(GameInventoryHudTest, TheHudWithTheInventoryOpenSpendsItsRandomsInLorenci
     }
 }
 
-// 0x5f7610 con los modelos (P-C70): el equipo y la grilla en sus cajas, en Lorencia y en Devias, en 640 × 480 y en
-// 1.024 × 768. El primer ítem cierra el 2D y abre el pase de la UI, cada ítem va donde lo posa 0x5e0720 desde el
-// punto de su caja (el arma en (0x1c2 + 15, 89), de 40 × 60; la grilla desde (0x1c2 + 15, 200), cada uno del tamaño
-// de Item.bmd: 1 × 3, 2 × 3 y 1 × 4 casillas), y los rand() son los mismos que sin dibujar.
+// 0x5f7610 with the models (P-C70): the equipment and the grid in their boxes, in Lorencia and in Devias, in 640 × 480
+// and in 1024 × 768. The first item closes the 2D and opens the UI pass, each item goes where 0x5e0720 poses it from
+// its box's point (the weapon at (0x1c2 + 15, 89), of 40 × 60; the grid from (0x1c2 + 15, 200), each of Item.bmd's
+// size: 1 × 3, 2 × 3 and 1 × 4 cells), and the rand() are the same as without drawing.
 TEST_F(GameInventoryHudTest, TheGridItemsDrawInTheUiPassInTwoMapsAndTwoResolutions)
 {
     world.Runtime().hud.inventoryX = 0x1c2;
@@ -984,15 +986,15 @@ TEST_F(GameInventoryHudTest, TheGridItemsDrawInTheUiPassInTwoMapsAndTwoResolutio
             world.Runtime().hud.uiItemAngles = {};
             models.Begin(Client::Render::Pass3D{});
             events.clear();
-            Client::Scenes::UiItemResources resources = UiItems(screen);
+            Client::Items::UiItemResources resources = UiItems(screen);
             {
-                Client::Scenes::GamePanels panels(world, random);
+                Client::Ui::GamePanels panels(world, random);
                 GameHudContext context = Context();
                 context.uiItems = &resources;
-                const auto drawn = Client::Scenes::DrawTheGridItems(context, panels.Registry());
+                const auto drawn = Client::Hud::DrawTheGridItems(context, panels.Registry());
                 ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
             }
-            Client::Scenes::CloseUiItemPass(resources);
+            Client::Items::CloseUiItemPass(resources);
 
             EXPECT_EQ(random.State(), withoutModels.State());
             EXPECT_EQ(events, (std::vector<std::string>{"2d", "3d"}));
@@ -1010,8 +1012,8 @@ TEST_F(GameInventoryHudTest, TheGridItemsDrawInTheUiPassInTwoMapsAndTwoResolutio
     }
 }
 
-// 0x5f7b10 con los modelos: el ítem del cursor centrado en el mouse, a 0,07 de la cámara y girando con el reloj
-// (el último argumento de 0x5e1480 en 1).
+// 0x5f7b10 with the models: the cursor item centered on the mouse, at 0.07 from the camera and turning with the clock
+// (the last argument of 0x5e1480 at 1).
 TEST_F(GameInventoryHudTest, TheCursorItemDrawsCenteredOnTheMouse)
 {
     world.Runtime().cursorItem.id = 0x0c0e;
@@ -1023,14 +1025,14 @@ TEST_F(GameInventoryHudTest, TheCursorItemDrawsCenteredOnTheMouse)
         SCOPED_TRACE(screen.width);
         models.Begin(Client::Render::Pass3D{});
         events.clear();
-        Client::Scenes::UiItemResources resources = UiItems(screen);
+        Client::Items::UiItemResources resources = UiItems(screen);
         {
             GameHudContext context = Context();
             context.uiItems = &resources;
-            const auto drawn = Client::Scenes::DrawTheCursorItem(context);
+            const auto drawn = Client::Hud::DrawTheCursorItem(context);
             ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         }
-        Client::Scenes::CloseUiItemPass(resources);
+        Client::Items::CloseUiItemPass(resources);
 
         EXPECT_EQ(events, (std::vector<std::string>{"2d", "3d"}));
         glm::vec3 angles{};
@@ -1040,10 +1042,10 @@ TEST_F(GameInventoryHudTest, TheCursorItemDrawsCenteredOnTheMouse)
     }
 }
 
-// CL9 hito 11, 0x5f70a0: los modelos de la ventana de 0x78abb00 con el tamaño de Item.bmd: el 0x1c15 (de nivel 0, o
-// con +4 en 0xf con 2 y 4; con 5, el tipo 0) en (540, 298) y en (540, 333), y con 4 solo el de abajo. Lo mismo, con
-// los mismos rand(), que esas llamadas a 0x5e1480 una por una. El brillo de la Rena deja publicada su malla sin luz
-// para los dibujos siguientes: cada caso dibuja una vez antes. En Lorencia y en Devias.
+// CL9 milestone 11, 0x5f70a0: the models of the window of 0x78abb00 with Item.bmd's size: the 0x1c15 (level 0, or with
+// +4 at 0xf with 2 and 4; with 5, type 0) at (540, 298) and at (540, 333), and with 4 only the lower one. The same,
+// with the same rand(), as those calls to 0x5e1480 one by one. Rena's glow leaves its unlit mesh published for the
+// following drawings: each case draws once before. In Lorencia and in Devias.
 TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
 {
     struct Case
@@ -1053,19 +1055,19 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
         std::uint32_t level;
         bool upper;
     };
-    // Un pase de la UI con `draw` y lo que dejó en el lote de los modelos.
+    // A UI pass with `draw` and what it left in the models' batch.
     const auto pass = [this](const auto& draw)
     {
-        auto glow = std::make_unique<Client::World::FrameSprites>();
+        auto glow = std::make_unique<Client::Particles::FrameSprites>();
         special.sprites = glow.get();
         world.Runtime().hud.uiItemAngles = {};
         models.Begin(Client::Render::Pass3D{});
-        Client::Scenes::UiItemResources resources = UiItems(Screen640);
+        Client::Items::UiItemResources resources = UiItems(Screen640);
         GameHudContext context = Context();
         context.uiItems = &resources;
         const auto drawn = draw(context);
         EXPECT_TRUE(drawn.HasValue()) << drawn.Error();
-        Client::Scenes::CloseUiItemPass(resources);
+        Client::Items::CloseUiItemPass(resources);
         return TriangleOrigins();
     };
     for (const std::int32_t map : {0, 2})
@@ -1076,7 +1078,7 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
             SCOPED_TRACE(testing::Message() << map << " " << probe.window);
             world.Runtime().map = map;
             world.Runtime().panels.field78abb00 = probe.window;
-            const auto chips = [](GameHudContext& context) { return Client::Scenes::DrawTheEventChipItems(context); };
+            const auto chips = [](GameHudContext& context) { return Client::Events::DrawTheEventChipItems(context); };
             static_cast<void>(pass(chips));
 
             random = CrtRandom{Seed};
@@ -1087,7 +1089,7 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
             const std::vector<glm::vec3> expected = pass(
                 [&probe](GameHudContext& context) -> Client::Core::Expected<void, std::string>
                 {
-                    auto box = Client::Scenes::ItemSizeOf(context, probe.type, "test");
+                    auto box = Client::Items::ItemSizeOf(context, probe.type, "test");
                     if (!box.HasValue())
                         return Client::Core::Unexpected(box.Error());
                     box.Value().x = 540.0f;
@@ -1095,12 +1097,12 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
                     {
                         box.Value().y = 298.0f;
                         if (auto upper =
-                                Client::Scenes::DrawUiItem(context, box.Value(), probe.type, probe.level, 0, 0, false);
+                                Client::Items::DrawUiItem(context, box.Value(), probe.type, probe.level, 0, 0, false);
                             !upper.HasValue())
                             return upper;
                     }
                     box.Value().y = 333.0f;
-                    return Client::Scenes::DrawUiItem(context, box.Value(), probe.type, probe.level, 0, 0, false);
+                    return Client::Items::DrawUiItem(context, box.Value(), probe.type, probe.level, 0, 0, false);
                 });
             EXPECT_EQ(random.State(), afterChips.State());
             ASSERT_FALSE(drawn.empty());
@@ -1109,8 +1111,8 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
     }
 }
 
-// El HUD entero con el inventario abierto y los modelos, en Lorencia y en Devias: los mismos rand() que sin dibujar,
-// y el pase de la UI que abre el arma y cierra el final de 0x5ac120.
+// The whole HUD with the inventory open and the models: the same rand() as without drawing, and the UI pass that the
+// weapon opens and the end of 0x5ac120 closes.
 TEST_F(GameInventoryHudTest, TheHudDrawsTheUiItemsBetweenItsTwoDimensionalParts)
 {
     ItemState& weapon = world.OwnCharacter().equipment[0];
@@ -1125,11 +1127,11 @@ TEST_F(GameInventoryHudTest, TheHudDrawsTheUiItemsBetweenItsTwoDimensionalParts)
         const CrtRandom expected = Advanced(random, HudBaseDraws + WindowDraws + Own + 2 * WorldWidthDraws + 1);
         models.Begin(Client::Render::Pass3D{});
         events.clear();
-        Client::Scenes::UiItemResources resources = UiItems(Screen640);
+        Client::Items::UiItemResources resources = UiItems(Screen640);
 
         GameHudContext context = Context();
         context.uiItems = &resources;
-        const auto drawn = Client::Scenes::DrawTheHud(context);
+        const auto drawn = Client::Hud::DrawTheHud(context);
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());

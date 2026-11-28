@@ -1,4 +1,4 @@
-#include "App/PacingMode.h"
+#include "Kernel/PacingMode.h"
 #include "Core/IClock.h"
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
@@ -13,24 +13,25 @@
 #include "Models/Cloth.h"
 #include "Render/Pass3D.h"
 #include "Scenes/CharacterSelectScene.h"
-#include "Scenes/CharacterSlots.h"
+#include "FrontEnd/CharacterSlots.h"
 #include "Tables/GameData.h"
 #include "Scenes/GameScene.h"
 #include "Scenes/IScene.h"
-#include "Scenes/LoginModels.h"
+#include "FrontEnd/LoginModels.h"
 #include "Scenes/LoginScene.h"
-#include "Scenes/SceneCameras.h"
+#include "Camera/SceneCameras.h"
 #include "Scenes/SceneContext.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/WorldState.h"
-#include "Scenes/TextureSets.h"
-#include "World/GameCamera.h"
-#include "World/Leaves.h"
-#include "World/TerrainCells.h"
-#include "World/TerrainCulling.h"
-#include "World/TerrainHeight.h"
-#include "World/TerrainLighting.h"
-#include "World/WorldTerrain.h"
+#include "FrontEnd/SelectionState.h"
+#include "Kernel/WorldState.h"
+#include "Assets/TextureSets.h"
+#include "Camera/GameCamera.h"
+#include "Weather/Leaves.h"
+#include "Terrain/TerrainCells.h"
+#include "Terrain/TerrainCulling.h"
+#include "Terrain/TerrainHeight.h"
+#include "Terrain/TerrainLighting.h"
+#include "Terrain/WorldTerrain.h"
+#include "Session/ModuleStates.h"
 
 #include "support/FakeTextureStore.h"
 #include "support/FixedRandom.h"
@@ -46,16 +47,16 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <chrono> // IWYU pragma: keep — los literales de chrono_literals no los ve include-cleaner.
+#include <chrono> // IWYU pragma: keep — include-cleaner does not see the chrono_literals literals.
 #include <initializer_list>
 #include <memory>
 #include <utility>
 
 namespace
 {
-using Client::World::GameCamera;
-using Client::World::GameCameraInput;
-using Client::World::StepGameCamera;
+using Client::Camera::GameCamera;
+using Client::Camera::GameCameraInput;
+using Client::Camera::StepGameCamera;
 using namespace std::chrono_literals;
 
 class SharedGameCameraTest : public testing::Test
@@ -63,19 +64,20 @@ class SharedGameCameraTest : public testing::Test
 protected:
     void SetUp() override
     {
-        Client::Tests::WriteTextureSet(m_folder.Path(), Client::Scenes::LoginTextureSet);
-        Client::Tests::WriteTextureSet(m_folder.Path(), Client::Scenes::SelectionTextureSet);
-        Client::Tests::WriteTextureSet(m_folder.Path(), Client::Scenes::WindowTextureSet);
+        Client::Tests::WriteTextureSet(m_folder.Path(), Client::Assets::LoginTextureSet);
+        Client::Tests::WriteTextureSet(m_folder.Path(), Client::Assets::SelectionTextureSet);
+        Client::Tests::WriteTextureSet(m_folder.Path(), Client::Assets::WindowTextureSet);
     }
 
-    Client::Scenes::SceneContext Context(Client::App::PacingMode pacing = Client::App::PacingMode::Decoupled)
+    Client::Scenes::SceneContext Context(Client::Kernel::PacingMode pacing = Client::Kernel::PacingMode::Decoupled)
     {
         return {.dataRoot = m_folder.Path(),
                 .textures = m_store,
                 .log = m_log,
                 .pacing = pacing,
                 .camera = &m_camera,
-                .cameraInput = &m_cameraInput};
+                .cameraInput = &m_cameraInput,
+                .states = &m_states};
     }
 
     Client::Render::Pass3D Frame(Client::Scenes::IScene& scene, Client::Core::Duration clock)
@@ -92,9 +94,9 @@ protected:
         return *models->pass;
     }
 
-    Client::Scenes::SceneContext SelectionContext(Client::Scenes::SelectionState& state)
+    Client::Scenes::SceneContext SelectionContext(Client::FrontEnd::SelectionState& state)
     {
-        auto terrain = Client::World::LoadWorldTerrain(Client::Tests::RepoDataDir(), 55);
+        auto terrain = Client::Terrain::LoadWorldTerrain(Client::Tests::RepoDataDir(), 55);
         EXPECT_TRUE(terrain.HasValue());
         if (terrain.HasValue())
         {
@@ -111,8 +113,9 @@ protected:
     Client::Tests::RecordingSink m_sink;
     Client::Core::Log m_log{m_sink, Client::Core::LogLevel::Debug};
     Client::Tests::RecordingFrameTarget m_target;
-    Client::Scenes::SingleModelLibrary m_models;
-    Client::Scenes::GameData m_data;
+    Client::Session::ModuleStates m_states;
+    Client::FrontEnd::SingleModelLibrary m_models;
+    Client::Tables::GameData m_data;
     GameCamera m_camera;
     GameCameraInput m_cameraInput;
 };
@@ -123,19 +126,19 @@ TEST_F(SharedGameCameraTest, LoginAndSelectionDrawWithTheZoomLeftByTheGame)
     Client::Scenes::LoginScene login(Context(), m_data, m_models, nullptr, "1.0", Client::Tests::FixedSeed);
     ASSERT_TRUE(login.Enter().HasValue());
     EXPECT_EQ(m_camera.zoom, 210.0f);
-    auto expected = Client::Scenes::LoginCamera();
+    auto expected = Client::Camera::LoginCamera();
     expected.position = {12636.5791015625f, 12819.4208984375f, 579.0f};
     EXPECT_EQ(Frame(login, 0ns).view,
-              Client::Render::MakePass3D({640, 480}, Client::Scenes::WorldViewport, expected).view);
+              Client::Render::MakePass3D({640, 480}, Client::Camera::WorldViewport, expected).view);
     EXPECT_EQ(m_camera.zoom, 200.0f);
     login.Leave();
 
     Client::Scenes::CharacterSelectScene selection(Context(), m_data, m_models, nullptr);
     ASSERT_TRUE(selection.Enter().HasValue());
     EXPECT_EQ(m_camera.zoom, 200.0f);
-    auto selected = Client::Scenes::SelectionCamera();
+    auto selected = Client::Camera::SelectionCamera();
     selected.position = {13774.6494140625f, 14616.3505859375f, 543.0f};
-    const auto selectedPass = Client::Render::MakePass3D({640, 480}, Client::Scenes::WorldViewport, selected);
+    const auto selectedPass = Client::Render::MakePass3D({640, 480}, Client::Camera::WorldViewport, selected);
     const auto drawn = Frame(selection, 0ns);
     EXPECT_EQ(drawn.view, selectedPass.view);
     EXPECT_EQ(drawn.projection, selectedPass.projection);
@@ -157,7 +160,7 @@ TEST_F(SharedGameCameraTest, IntermediateDrawsAndLogicStepsDoNotConsumeCameraFra
     EXPECT_EQ(Frame(login, 1ms).view, first.view);
     EXPECT_EQ(Frame(login, 40ms).view, first.view);
     EXPECT_EQ(m_camera.zoom, 200.0f);
-    static_cast<void>(Frame(login, Client::Render::Models::OriginalFrameTime));
+    static_cast<void>(Frame(login, Client::Models::OriginalFrameTime));
     EXPECT_EQ(m_camera.zoom, 190.0f);
     login.Leave();
     Client::Scenes::CharacterSelectScene selection(Context(), m_data, m_models, nullptr);
@@ -169,7 +172,7 @@ TEST_F(SharedGameCameraTest, IntermediateDrawsAndLogicStepsDoNotConsumeCameraFra
     selection.Leave();
 }
 
-// ADR0005: el primer dibujo de cada entrada cuenta un frame; el carry de otra entrada no se recupera.
+// ADR0005: each entry's first draw counts one frame; the carry of another entry is not recovered.
 TEST_F(SharedGameCameraTest, DecoupledReentryStartsOneFrameAndPreservesTheCameraState)
 {
     m_camera.zoom = 210.0f;
@@ -194,7 +197,7 @@ TEST_F(SharedGameCameraTest, FaithfulDrawsAdvanceEvenAtTheSameClockAndReentryKee
 {
     m_camera.zoom = 210.0f;
     m_camera.fixedHeight = 1201.0f;
-    Client::Scenes::LoginScene login(Context(Client::App::PacingMode::Faithful), m_data, m_models, nullptr, "1.0",
+    Client::Scenes::LoginScene login(Context(Client::Kernel::PacingMode::Faithful), m_data, m_models, nullptr, "1.0",
                                      Client::Tests::FixedSeed);
     ASSERT_TRUE(login.Enter().HasValue());
     static_cast<void>(Frame(login, 0ns));
@@ -207,7 +210,7 @@ TEST_F(SharedGameCameraTest, FaithfulDrawsAdvanceEvenAtTheSameClockAndReentryKee
     EXPECT_EQ(m_camera.zoom, 180.0f);
     EXPECT_EQ(m_camera.fixedHeight, 1201.0f);
     login.Leave();
-    Client::Scenes::CharacterSelectScene selection(Context(Client::App::PacingMode::Faithful), m_data, m_models,
+    Client::Scenes::CharacterSelectScene selection(Context(Client::Kernel::PacingMode::Faithful), m_data, m_models,
                                                    nullptr);
     ASSERT_TRUE(selection.Enter().HasValue());
     static_cast<void>(Frame(selection, 0ns));
@@ -223,9 +226,9 @@ TEST_F(SharedGameCameraTest, TheGameOnlyWritesTheYawInItsFirstLogicStep)
     m_camera.distance = 3200.0f;
     m_camera.zoom = 210.0f;
     m_camera.fixedHeight = 1201.0f;
-    // El juego no entra sin la espera (el WorldState) ni el rand() que gastan sus cierres.
-    Client::Render::Models::ClothWorld cloth;
-    Client::Scenes::WorldState world;
+    // The game does not enter without the wait (the WorldState) and the rand() its closures spend.
+    Client::Models::ClothWorld cloth;
+    Client::Kernel::WorldState world;
     auto context = Context();
     context.cloth = &cloth;
     context.world = &world;
@@ -250,7 +253,7 @@ TEST_F(SharedGameCameraTest, SelectionWaitsForTheListThenDrawsEvenWhenTheReceive
     m_cameraInput.hero = {17500.0f, 20000.0f, 165.0f};
     Client::Scenes::CharacterSelectScene selection(Context(), m_data, m_models, &online.session);
     ASSERT_TRUE(selection.Enter().HasValue());
-    // La sesión está esperando F3/00: no hay consumo del carry/cámara todavía.
+    // The session is waiting for F3/00: no carry or camera is consumed yet.
     for (auto clock : {0ns, std::chrono::duration_cast<Client::Core::Duration>(1s)})
     {
         selection.Render(m_target.BeginFrame(clock), 0.0f);
@@ -263,11 +266,11 @@ TEST_F(SharedGameCameraTest, SelectionWaitsForTheListThenDrawsEvenWhenTheReceive
     online.ReceiveTheList({});
     selection.Step(Client::Input::InputState{});
     EXPECT_EQ(m_cameraInput.hero.z, 165.0f);
-    // El primer dibujo llega más tarde que la última espera, sin recuperar ese tiempo.
+    // The first draw comes later than the last wait, without recovering that time.
     EXPECT_EQ(Frame(selection, 2s).farPlane, 3000.0f);
     EXPECT_EQ(m_camera.zoom, 200.0f);
     EXPECT_NE(m_camera.distance, 3200.0f);
-    EXPECT_EQ(m_cameraInput.hero, (glm::vec3{17500.0f, 20000.0f, Client::Scenes::CharacterSlotHeight}));
+    EXPECT_EQ(m_cameraInput.hero, (glm::vec3{17500.0f, 20000.0f, Client::FrontEnd::CharacterSlotHeight}));
     selection.Leave();
 }
 
@@ -276,39 +279,39 @@ TEST_F(SharedGameCameraTest, ReceivingSlotZeroWritesTheSharedHeroXYBeforeTheCame
     Client::Tests::LoggedInSession online;
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
     m_cameraInput.hero = {17500.0f, 20000.0f, 165.0f};
-    Client::Scenes::WorldState world;
-    Client::Scenes::SelectionState state(world);
+    Client::Kernel::WorldState world;
+    Client::FrontEnd::SelectionState state(world);
     Client::Scenes::CharacterSelectScene selection(SelectionContext(state), m_data, m_models, &online.session);
     ASSERT_TRUE(selection.Enter().HasValue());
     online.ReceiveTheList({{0, "char0001"}});
     ASSERT_TRUE(state.Apply(online.eventSink.TakeCharacterEvents(), m_camera, m_cameraInput).HasValue());
     selection.Step(Client::Input::InputState{});
-    // 0x5172c4/0x5172ca: las escrituras de 0x517270 al slot0, al que apunta Hero.
-    EXPECT_EQ(m_cameraInput.hero.x, Client::Scenes::CharacterSlots[0].position.x);
-    EXPECT_EQ(m_cameraInput.hero.y, Client::Scenes::CharacterSlots[0].position.y);
-    EXPECT_EQ(Frame(selection, 0ns).farPlane, Client::Scenes::SelectionCamera().farPlane);
+    // 0x5172c4/0x5172ca: 0x517270's writes to slot0, which Hero points to.
+    EXPECT_EQ(m_cameraInput.hero.x, Client::FrontEnd::CharacterSlots[0].position.x);
+    EXPECT_EQ(m_cameraInput.hero.y, Client::FrontEnd::CharacterSlots[0].position.y);
+    EXPECT_EQ(Frame(selection, 0ns).farPlane, Client::Camera::SelectionCamera().farPlane);
     selection.Leave();
 }
 
 TEST_F(SharedGameCameraTest, TheSlotZeroSelectionPassDoesNotDependOnInitialHeroZ)
 {
     const auto expected =
-        Client::Render::MakePass3D({640, 480}, Client::Scenes::WorldViewport, Client::Scenes::SelectionCamera());
-    // Z sintéticas para aislar el cálculo de cámara; ninguna representa la Z original del actor.
+        Client::Render::MakePass3D({640, 480}, Client::Camera::WorldViewport, Client::Camera::SelectionCamera());
+    // Synthetic Z values to isolate the camera computation; none is the actor's original Z.
     for (float initialZ : {-10000.0f, 1000000.0f})
     {
         m_camera = {};
         m_cameraInput.hero = {17500.0f, 20000.0f, initialZ};
         Client::Tests::LoggedInSession online;
         ASSERT_NO_FATAL_FAILURE(online.LogIn());
-        Client::Scenes::WorldState world;
-        Client::Scenes::SelectionState state(world);
+        Client::Kernel::WorldState world;
+        Client::FrontEnd::SelectionState state(world);
         Client::Scenes::CharacterSelectScene selection(SelectionContext(state), m_data, m_models, &online.session);
         ASSERT_TRUE(selection.Enter().HasValue());
         online.ReceiveTheList({{0, "char0001"}});
         ASSERT_TRUE(state.Apply(online.eventSink.TakeCharacterEvents(), m_camera, m_cameraInput).HasValue());
         selection.Step(Client::Input::InputState{});
-        // Se aísla Z después de la construcción real, que ya escribió el XY de selección.
+        // Z is isolated after the real build, which already wrote the selection's XY.
         m_cameraInput.hero.z = initialZ;
         const auto drawn = Frame(selection, 0ns);
         EXPECT_EQ(drawn.view, expected.view);
@@ -322,8 +325,8 @@ TEST_F(SharedGameCameraTest, ReenteringWithTheSameSlotZeroRefreshesTheSharedHero
 {
     Client::Tests::LoggedInSession online;
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
-    Client::Scenes::WorldState world;
-    Client::Scenes::SelectionState state(world);
+    Client::Kernel::WorldState world;
+    Client::FrontEnd::SelectionState state(world);
     const auto context = SelectionContext(state);
     Client::Scenes::CharacterSelectScene selection(context, m_data, m_models, &online.session);
     ASSERT_TRUE(selection.Enter().HasValue());
@@ -336,10 +339,10 @@ TEST_F(SharedGameCameraTest, ReenteringWithTheSameSlotZeroRefreshesTheSharedHero
     Client::Scenes::LoginScene login(context, m_data, m_models, nullptr, "1.0", Client::Tests::FixedSeed);
     ASSERT_TRUE(login.Enter().HasValue());
     static_cast<void>(Frame(login, 0ns));
-    EXPECT_EQ(m_cameraInput.hero, Client::Scenes::LoginHeroPosition);
+    EXPECT_EQ(m_cameraInput.hero, Client::Camera::LoginHeroPosition);
     login.Leave();
 
-    // La misma lista vuelve a llegar: la igualdad visual no elimina esta construcción real.
+    // The same list arrives again: the visual equality does not skip this real build.
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
     ASSERT_TRUE(selection.Enter().HasValue());
     EXPECT_TRUE(selection.HoldsTheLastFrame());
@@ -348,8 +351,8 @@ TEST_F(SharedGameCameraTest, ReenteringWithTheSameSlotZeroRefreshesTheSharedHero
     EXPECT_TRUE(selection.HoldsTheLastFrame());
     selection.Step(Client::Input::InputState{});
     EXPECT_FALSE(selection.HoldsTheLastFrame());
-    EXPECT_EQ(m_cameraInput.hero.x, Client::Scenes::CharacterSlots[0].position.x);
-    EXPECT_EQ(m_cameraInput.hero.y, Client::Scenes::CharacterSlots[0].position.y);
+    EXPECT_EQ(m_cameraInput.hero.x, Client::FrontEnd::CharacterSlots[0].position.x);
+    EXPECT_EQ(m_cameraInput.hero.y, Client::FrontEnd::CharacterSlots[0].position.y);
     selection.Leave();
 }
 
@@ -368,7 +371,7 @@ TEST_F(SharedGameCameraTest, LoginPreservesTheHeroUntilItsFirstDrawAndOnlyResets
     EXPECT_EQ(m_camera.zoom, 210.0f);
     EXPECT_EQ(m_camera.fixedHeight, 1201.0f);
     EXPECT_EQ(Frame(login, 0ns).farPlane, 20400.0f);
-    EXPECT_EQ(m_cameraInput.hero, Client::Scenes::LoginHeroPosition);
+    EXPECT_EQ(m_cameraInput.hero, Client::Camera::LoginHeroPosition);
     login.Leave();
 }
 
@@ -377,25 +380,25 @@ TEST_F(SharedGameCameraTest, TheFixedHeightIsSharedWithHeightQueriesAndTerrainVe
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     auto attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     auto mapping = std::make_unique<Client::Data::Terrain::TerrainMapping>();
-    auto lighting = std::make_unique<Client::World::TerrainLighting>();
+    auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
     attributes->cells.fill(0x40);
     mapping->layer1.fill(0);
     mapping->layer2.fill(0xff);
-    Client::World::TerrainView view;
+    Client::Terrain::TerrainView view;
     view.heights = heights.get();
     view.attributes = attributes.get();
     view.mapping = mapping.get();
     view.lighting = lighting.get();
     const auto check = [&](float expected)
     {
-        EXPECT_EQ(Client::World::TerrainHeightAt(*heights, *attributes, 100.0f, 100.0f, m_camera.fixedHeight),
+        EXPECT_EQ(Client::Terrain::TerrainHeightAt(*heights, *attributes, 100.0f, 100.0f, m_camera.fixedHeight),
                   expected);
-        EXPECT_EQ(Client::World::TerrainHeightAt(*heights, *attributes, 100.0f, 30000.0f, m_camera.fixedHeight),
+        EXPECT_EQ(Client::Terrain::TerrainHeightAt(*heights, *attributes, 100.0f, 30000.0f, m_camera.fixedHeight),
                   expected);
         view.fixedHeight = m_camera.fixedHeight;
         Client::Render::ModelBatch batch;
         batch.Begin({});
-        Client::World::DrawTerrainCell(batch, view, {}, 10, 10);
+        Client::Terrain::DrawTerrainCell(batch, view, {}, 10, 10);
         ASSERT_FALSE(batch.Vertices().empty());
         for (const auto& vertex : batch.Vertices())
             EXPECT_EQ(vertex.position.z, expected);
@@ -406,24 +409,24 @@ TEST_F(SharedGameCameraTest, TheFixedHeightIsSharedWithHeightQueriesAndTerrainVe
     static_cast<void>(StepGameCamera(m_camera, input));
     check(1201.0f);
     input.cellAttribute = 0;
-    input.scene = Client::World::CullingScene::Login;
+    input.scene = Client::Terrain::CullingScene::Login;
     input.map = 55;
     static_cast<void>(StepGameCamera(m_camera, input));
-    input.scene = Client::World::CullingScene::CharacterSelect;
+    input.scene = Client::Terrain::CullingScene::CharacterSelect;
     input.map = 54;
     static_cast<void>(StepGameCamera(m_camera, input));
     check(1201.0f);
 }
-// D grande permite observar el tope de 64; con D normal ya habría convergido antes.
+// A large D makes the cap of 64 observable; with a normal D it would have converged earlier.
 TEST_F(SharedGameCameraTest, ALongDrawUsesTheExistingOriginalFrameLimit)
 {
     m_camera.distance = 0x1p100f;
     GameCamera expected = m_camera;
     GameCameraInput input;
-    input.scene = Client::World::CullingScene::Login;
+    input.scene = Client::Terrain::CullingScene::Login;
     input.map = 55;
-    input.hero = Client::Scenes::LoginHeroPosition;
-    for (int frame = 0; frame < 1 + Client::Render::Models::MaxOriginalFramesPerDraw; ++frame)
+    input.hero = Client::Camera::LoginHeroPosition;
+    for (int frame = 0; frame < 1 + Client::Models::MaxOriginalFramesPerDraw; ++frame)
         static_cast<void>(StepGameCamera(expected, input));
     Client::Scenes::LoginScene login(Context(), m_data, m_models, nullptr, "1.0", Client::Tests::FixedSeed);
     ASSERT_TRUE(login.Enter().HasValue());
@@ -438,19 +441,19 @@ TEST_F(SharedGameCameraTest, TheEmbersUseTheCurrentSharedGroundHeight)
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     auto attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     attributes->cells.fill(0x40);
-    Client::World::Leaves leaves;
+    Client::Weather::Leaves leaves;
     for (auto& leaf : leaves.All())
     {
         leaf.alive = true;
         leaf.position = {100.0f, 100.0f, 1200.5f};
         leaf.light = {1.0f, 1.0f, 1.0f};
     }
-    Client::World::EmberWorld world;
+    Client::Weather::EmberWorld world;
     world.heights = heights.get();
     world.attributes = attributes.get();
     world.fixedHeight = 1201.0f;
     Client::Crt::CrtRandom random{1};
-    Client::World::StepLoginEmbers(leaves, world, random);
+    Client::Weather::StepLoginEmbers(leaves, world, random);
     EXPECT_EQ(leaves.All()[0].position.z, 1201.0f);
     EXPECT_EQ(leaves.All()[0].light.x, 0.95f);
 }

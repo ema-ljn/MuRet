@@ -64,12 +64,14 @@ seguí el estilo del código que está alrededor.
 | decisiones globales | `docs/adr/` |
 | las reglas de Clean Code, Clean Architecture, refactoring y C++ Core Guidelines, adaptadas a MuRet | [skills del repo](.claude/skills/) |
 | Python in MuRet (design patterns, style, structure, tests, types, errors) and CLIs for agents | the `python-*` and `ai-native-cli` [skills](.claude/skills/) |
-| the `.bmd` editor (`mubmd`, Python): design and plan | [spec](docs/superpowers/specs/2026-11-25-bmd-editor-design.md), [plan](docs/superpowers/plans/2026-11-25-bmd-editor.md) |
-| editing `.bmd` files (texts first) with `mubmd`, in a working copy | [`muret-bmd`](.claude/skills/muret-bmd/SKILL.md) skill, [README](Client/tools/bmd/README.md) |
+| `mutools`, the Python tools for MU's data (the `.bmd` editor and its web studio): design and plans | [spec](docs/superpowers/specs/2026-11-25-bmd-editor-design.md), [plan](docs/superpowers/plans/2026-11-25-bmd-editor.md), [every table](docs/superpowers/plans/2026-11-26-bmd-editor-tables.md), [models](docs/superpowers/plans/2026-11-27-bmd-editor-models.md) |
+| editing `.bmd` files (texts, every table and the 3D models) with `mutools`, in a working copy | [`muret-bmd`](.claude/skills/muret-bmd/SKILL.md) skill, [README](Client/tools/mutools/README.md) |
+| the look and the three.js code of `mutools web` (the studio) | [`frontend-design`](.claude/skills/frontend-design/SKILL.md) and [`threejs`](.claude/skills/threejs/SKILL.md) skills, [plan](docs/superpowers/plans/2026-11-27-mutools-studio.md) |
 | the client's architecture: layers, modules and where each file goes | [spec](docs/superpowers/specs/2026-11-20-client-architecture-design.md), [ADR 0023](docs/adr/0023-client-module-architecture.md), [`Client/modules.tsv`](Client/modules.tsv) and [`module-map.tsv`](Client/docs/research/coverage/module-map.tsv) |
 | the client refactor, epic by epic (AR0 to AR7) | [plan](docs/superpowers/plans/2026-11-20-client-architecture-refactor.md) |
 | where a client file goes and how a module is built | [`muret-module`](.claude/skills/muret-module/SKILL.md) skill |
 | moving client files to their module, and the comments PR after a move | [`muret-move`](.claude/skills/muret-move/SKILL.md) skill |
+| a packet the client reads: its layout, its handler, its row in the opcode table and its tests | [`muret-packet`](.claude/skills/muret-packet/SKILL.md) skill |
 
 El contrato con el GameServer 1.02 es el wire (puerto 55960, C1/C2, 22 heads) y el SQL que
 describe el research. Toda diferencia con el original se documenta en un ADR y se cubre con un
@@ -87,8 +89,10 @@ The client is moving to modules ([ADR 0023](docs/adr/0023-client-module-architec
    its signature), and the same PR adds its row to the map. The move of its module carries it later.
 3. Includes respect the layers. In CI, `check_layers.py` rejects a new include that goes up a layer
    or reaches a module of the same layer that `may_use` does not name, and a file without a module.
-4. A new packet, from AR2 on: its layout in `Protocol/<Module>/`, its handler in `<Module>/In/` and
-   its row in the opcode table, in place of its `Unported{va}` row.
+4. A new packet, from AR2 on: its layout in `Protocol/<Module>/`, its handler and its row in the opcode table, in place
+   of its `Unported{}` row. The handler goes in `<Module>/In/`, one file per packet (`game/Actors/In/` since AR4.1),
+   and is today's applier in a module whose AR4 design has not made that folder yet (the
+   [`muret-packet`](.claude/skills/muret-packet/SKILL.md) skill).
 5. A module that is being moved gets no port work that day; its design and port work on it do not
    run at the same time.
 6. A sine, a cosine or any function the C library rounds comes from `Math/RoundedMath.h`,
@@ -150,6 +154,10 @@ cierran por sí solas toda la CL. Esto responde a huecos que aparecieron recién
     sigue la regla igual.
 - En la descripción del PR, citá la sub-ola y la sección del research que fija el cambio.
 - En el código, un comentario solo si es estrictamente necesario, corto y en inglés (CODING_RULES §9).
+- **Stacked PRs and CI** (Emanuel, 2026-11-28): a PR with another open PR based on its branch skips the build, the
+  tests and clang-tidy (its format and Python checks still run), because the top of the stack builds them all. To
+  build a lower PR anyway, label it `full-ci` and press "Re-run all jobs". After a push to a lower PR, rebase the
+  stack so its top runs again. A `docs(ARn.m)` PR that `check_comments_only.py` passes skips the build too.
 
 ## Fuera de alcance para cambios de IA
 

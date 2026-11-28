@@ -1,5 +1,5 @@
 #include "Models/IModelLibrary.h"
-#include "Scenes/MovementReplies.h"
+#include "Actors/MovementReplies.h"
 
 #include "Crt/CrtRandom.h"
 #include "Models/LogicalAccess.h"
@@ -8,25 +8,27 @@
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
 #include "Data/Models/Model.h"
-#include "Data/Models/PlayerModels.h"
+#include "Tables/PlayerModels.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainGrid.h"
-#include "Protocol/Movement.h"
+#include "Kernel/PlayerKey.h"
+#include "Protocol/Movement/Movement.h"
 #include "Models/Cloth.h"
 #include "Math/OriginalAngles.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/CharacterDrawing.h"
-#include "Scenes/FaunaModels.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/LoginModels.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/WorldEntry.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/GameCamera.h"
-#include "World/ModelEffects.h"
+#include "Kernel/ActorState.h"
+#include "Assets/FaunaModels.h"
+#include "Kernel/DrawTailState.h"
+#include "FrontEnd/LoginModels.h"
+#include "FrontEnd/SelectionState.h"
+#include "Session/ModuleStates.h"
+#include "Kernel/WorldEntryResources.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Camera/GameCamera.h"
+#include "Effects/ModelEffects.h"
 
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
@@ -46,27 +48,27 @@
 
 namespace
 {
-class MovementModels final : public Client::Render::Models::IModelLibrary
+class MovementModels final : public Client::Models::IModelLibrary
 {
 public:
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t model) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId model) const override
     {
-        if (model == 0x186 || model == Client::Data::Models::PlayerSkeletonModel)
+        if (model.Value() == 0x186 || model.Value() == Client::Tables::PlayerSkeletonModel)
             return &skeleton;
-        return model == 0x154 ? &transformed : nullptr;
+        return model.Value() == 0x154 ? &transformed : nullptr;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return {};
     }
-    Client::Render::Models::Skeleton skeleton = Client::Tests::PlayerActionsSkeleton();
-    Client::Render::Models::Skeleton transformed = []
+    Client::Models::Skeleton skeleton = Client::Tests::PlayerActionsSkeleton();
+    Client::Models::Skeleton transformed = []
     {
-        Client::Render::Models::Skeleton value;
+        Client::Models::Skeleton value;
         value.actions.resize(7);
         for (auto& action : value.actions)
             action.keyCount = 10;
@@ -77,18 +79,18 @@ struct Replies
 {
     Replies()
     {
-        models.Set(Client::Data::Models::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
+        models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
         world.Runtime().hero = 7;
         Hero().alive = true;
         Hero().key = PlayerKey;
-        Hero().type = Client::Data::Models::PlayerSkeletonModel;
-        Hero().pet.model = Client::Scenes::NoItemModel;
+        Hero().type = Client::Tables::PlayerSkeletonModel;
+        Hero().pet.model = Client::Kernel::NoItemModel;
     }
-    Client::Scenes::ActorState& Hero()
+    Client::Kernel::ActorState& Hero()
     {
-        return world.Actors()[world.Runtime().hero];
+        return world.Hero();
     }
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = world,
                 .selection = selection,
@@ -97,15 +99,17 @@ struct Replies
                 .camera = camera,
                 .cameraInput = input,
                 .models = models,
-                .log = log};
+                .log = log,
+                .states = &states};
     }
     static constexpr std::uint16_t PlayerKey = 33;
-    Client::Scenes::WorldState world;
-    Client::Scenes::SelectionState selection{world};
-    Client::World::GameCamera camera;
-    Client::World::GameCameraInput input;
-    Client::Render::Models::ClothWorld cloth;
-    Client::Scenes::SingleModelLibrary models;
+    Client::Kernel::WorldState world;
+    Client::FrontEnd::SelectionState selection{world};
+    Client::Session::ModuleStates states;
+    Client::Camera::GameCamera camera;
+    Client::Camera::GameCameraInput input;
+    Client::Models::ClothWorld cloth;
+    Client::FrontEnd::SingleModelLibrary models;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
 };
@@ -119,8 +123,8 @@ TEST(MovementRepliesTest, AnIdleHeroEchoWritesOnlyTheLogicalCellsAndDirection)
     hero.targetX = 24;
     hero.targetY = 25;
     hero.position = {2050.0f, 2150.0f, 33.0f};
-    ASSERT_TRUE(Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{Replies::PlayerKey, {30, 31}, 15},
-                                               Replies::PlayerKey, tested.Resources())
+    ASSERT_TRUE(Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{Replies::PlayerKey, {30, 31}, 15},
+                                               Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                     .HasValue());
     EXPECT_EQ(hero.cellX, 30);
     EXPECT_EQ(hero.cellY, 31);
@@ -136,14 +140,14 @@ TEST(MovementRepliesTest, MovingAndDyingHeroEchoesHaveDistinctPrefixes)
     auto& hero = tested.Hero();
     hero.movement = 1;
     hero.cellX = 20;
-    ASSERT_TRUE(Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{Replies::PlayerKey, {30, 31}, 15},
-                                               Replies::PlayerKey, tested.Resources())
+    ASSERT_TRUE(Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{Replies::PlayerKey, {30, 31}, 15},
+                                               Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                     .HasValue());
     EXPECT_EQ(hero.cellX, 20);
     EXPECT_EQ(hero.direction, 15);
     hero.dying = 1;
-    ASSERT_TRUE(Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{Replies::PlayerKey, {30, 31}, 4},
-                                               Replies::PlayerKey, tested.Resources())
+    ASSERT_TRUE(Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{Replies::PlayerKey, {30, 31}, 4},
+                                               Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                     .HasValue());
     EXPECT_EQ(hero.direction, 15);
     EXPECT_EQ(tested.cloth.random.State(), 1u);
@@ -153,8 +157,8 @@ TEST(MovementRepliesTest, UnknownIdsLeaveTheSentinelUntouched)
     Replies tested;
     auto& sentinel = tested.world.Actors()[400];
     sentinel.direction = 7;
-    ASSERT_TRUE(Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{666, {30, 31}, 15}, Replies::PlayerKey,
-                                               tested.Resources())
+    ASSERT_TRUE(Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{666, {30, 31}, 15},
+                                               Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                     .HasValue());
     EXPECT_EQ(sentinel.direction, 7);
     EXPECT_EQ(tested.cloth.random.State(), 1u);
@@ -168,8 +172,8 @@ TEST(MovementRepliesTest, ShockStopsTheHeroBeforeLifeClosesTheOwnRecord)
     hero.animation.action = 13;
     tested.world.OwnCharacter().life = 40;
     ASSERT_TRUE(
-        Client::Scenes::ApplyDamageReply(Client::Protocol::Movement::Damage{Replies::PlayerKey, true, 50, 0, false},
-                                         Replies::PlayerKey, tested.Resources())
+        Client::Actors::ApplyDamageReply(Client::Protocol::Movement::Damage{Replies::PlayerKey, true, 50, 0, false},
+                                         Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
             .HasValue());
     EXPECT_EQ(hero.movement, 0);
     EXPECT_EQ(hero.animation.action, 0xc2);
@@ -180,7 +184,7 @@ TEST(MovementRepliesTest, ShockStopsTheHeroBeforeLifeClosesTheOwnRecord)
 TEST(MovementRepliesTest, OtherActorUsesTheLiveWallsAndKeepsLogicalPositionUntilTheNextStep)
 {
     Replies tested;
-    tested.world.Map().terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+    tested.states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     auto& other = tested.world.Actors()[8];
     other = Client::Tests::UnarmedPlayer();
     other.alive = true;
@@ -188,9 +192,10 @@ TEST(MovementRepliesTest, OtherActorUsesTheLiveWallsAndKeepsLogicalPositionUntil
     other.cellX = 20;
     other.cellY = 21;
     other.position = {2050.0f, 2150.0f, 33.0f};
-    tested.world.Map().terrain.attributes->cells[Client::Data::Terrain::CellIndex(21, 21)] = 4;
-    const auto applied = Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {23, 21}, 15},
-                                                        Replies::PlayerKey, tested.Resources());
+    tested.states.terrain.current.attributes->cells[Client::Data::Terrain::CellIndex(21, 21)] = 4;
+    const auto applied =
+        Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {23, 21}, 15},
+                                       Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(other.targetX, 23);
     EXPECT_EQ(other.targetY, 21);
@@ -203,19 +208,19 @@ TEST(MovementRepliesTest, OtherActorUsesTheLiveWallsAndKeepsLogicalPositionUntil
         EXPECT_FALSE(other.path.cells[index].x == 21 && other.path.cells[index].y == 21);
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 8).State());
 }
-// 0x4c6b09 → 0x4eac00 (Q-C1351): con la etapa 4 en el 34 y un altar en 0x6c8e54 (el registro 9, aunque esté muerto),
-// el D3 de otro también lleva la bandera: la celda del blanco, con el 0x02 de otro personaje, queda en 0 y el camino
-// llega a ella. En Lorencia y Devias la meta queda y el camino va al más cercano.
+// 0x4c6b09 → 0x4eac00 (Q-C1351): with stage 4 on the 34 and an altar at 0x6c8e54 (record 9, even if dead), another's
+// D3 also carries the flag: the target's cell, with another character's 0x02, ends up at 0 and the path reaches it.
+// In Lorencia and Devias the goal stays and the path goes to the nearest.
 TEST(MovementRepliesTest, AChosenCrywolfAltarAlsoClearsTheGoalOfAnotherWalk)
 {
     for (const std::int32_t map : {0, 2, 34})
     {
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<Replies>();
-        tested->world.Map().terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+        tested->states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         tested->world.Runtime().map = map;
         tested->world.Runtime().crywolf.stage = 4;
-        tested->world.Runtime().movement.chosenNpc = 9;
+        tested->world.Runtime().chosenNpc.index = 9;
         tested->world.Actors()[9].type = 0x206;
         auto& other = tested->world.Actors()[8];
         other = Client::Tests::UnarmedPlayer();
@@ -224,10 +229,11 @@ TEST(MovementRepliesTest, AChosenCrywolfAltarAlsoClearsTheGoalOfAnotherWalk)
         other.cellX = 20;
         other.cellY = 21;
         other.position = {2050.0f, 2150.0f, 33.0f};
-        auto& goal = tested->world.Map().terrain.attributes->cells[Client::Data::Terrain::CellIndex(24, 21)];
+        auto& goal = tested->states.terrain.current.attributes->cells[Client::Data::Terrain::CellIndex(24, 21)];
         goal = 0x02;
-        const auto applied = Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {24, 21}, 15},
-                                                            Replies::PlayerKey, tested->Resources());
+        const auto applied =
+            Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {24, 21}, 15},
+                                           Client::Kernel::PlayerKey{Replies::PlayerKey}, tested->Resources());
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
         EXPECT_EQ(other.movement, 1);
         ASSERT_GT(other.path.count, 1);
@@ -247,8 +253,8 @@ TEST(MovementRepliesTest, CooldownPreservesAnExistingPathButStillUpdatesTheTarge
     other.movementCooldown = 1;
     other.path.count = 4;
     other.movement = 1;
-    ASSERT_TRUE(Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15}, Replies::PlayerKey,
-                                               tested.Resources())
+    ASSERT_TRUE(Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15},
+                                               Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                     .HasValue());
     EXPECT_EQ(other.path.count, 4);
     EXPECT_EQ(other.movement, 1);
@@ -261,8 +267,8 @@ TEST(MovementRepliesTest, NestedLogicalCellsDoNotCloseTheOuterEntries)
     Replies tested;
     tested.Hero().cellXAccesses = 1;
     tested.Hero().cellYAccesses = 1;
-    ASSERT_TRUE(Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{Replies::PlayerKey, {30, 31}, 15},
-                                               Replies::PlayerKey, tested.Resources())
+    ASSERT_TRUE(Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{Replies::PlayerKey, {30, 31}, 15},
+                                               Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                     .HasValue());
     EXPECT_EQ(tested.Hero().cellXAccesses, 1);
     EXPECT_EQ(tested.Hero().cellYAccesses, 1);
@@ -275,8 +281,8 @@ TEST(MovementRepliesTest, OrdinaryHeroDamageNeverShocksAndItsNumberDoesNotReques
     tested.Hero().animation.action = 13;
     tested.world.OwnCharacter().life = 40;
     ASSERT_TRUE(
-        Client::Scenes::ApplyDamageReply(Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 0, false},
-                                         Replies::PlayerKey, tested.Resources())
+        Client::Actors::ApplyDamageReply(Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 0, false},
+                                         Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
             .HasValue());
     EXPECT_EQ(tested.Hero().movement, 1);
     EXPECT_EQ(tested.Hero().animation.action, 13);
@@ -299,14 +305,14 @@ TEST(MovementRepliesTest, OtherDamageConsumesTheCoinEvenWhenShockIsBlockedByTheM
     other.key = 44;
     other.movement = 1;
     other.pet.model = 0x1c15;
-    ASSERT_TRUE(Client::Scenes::ApplyDamageReply(Client::Protocol::Movement::Damage{44, false, 30, 0, false},
-                                                 Replies::PlayerKey, tested.Resources())
+    ASSERT_TRUE(Client::Actors::ApplyDamageReply(Client::Protocol::Movement::Damage{44, false, 30, 0, false},
+                                                 Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                     .HasValue());
     EXPECT_EQ(other.movement, 1);
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 1).State());
     other.word376 = 0x113;
-    ASSERT_TRUE(Client::Scenes::ApplyDamageReply(Client::Protocol::Movement::Damage{44, false, 30, 0, false},
-                                                 Replies::PlayerKey, tested.Resources())
+    ASSERT_TRUE(Client::Actors::ApplyDamageReply(Client::Protocol::Movement::Damage{44, false, 30, 0, false},
+                                                 Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                     .HasValue());
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 1).State());
 }
@@ -314,9 +320,9 @@ TEST(MovementRepliesTest, DamageFlagsCreateCopiesInPhysicalSlotsWithoutAdditiona
 {
     Replies tested;
     tested.world.Runtime().ownRecordDepth = 1;
-    ASSERT_TRUE(Client::Scenes::ApplyDamageReply(
+    ASSERT_TRUE(Client::Actors::ApplyDamageReply(
                     Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 2, true, true},
-                    Replies::PlayerKey, tested.Resources())
+                    Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                     .HasValue());
     const auto& numbers = tested.world.DrawTail().damage;
     ASSERT_TRUE(numbers[0].alive);
@@ -347,18 +353,18 @@ TEST(MovementRepliesTest, ShockSoundClassesPreserveTheirDistinctRandomCounts)
         const auto seed = Client::Tests::FirstSeedWhere([](auto& random) { return random.Next() % 5 == 0; });
         tested.cloth.random = Client::Crt::CrtRandom(seed);
         ASSERT_TRUE(
-            Client::Scenes::ApplyDamageReply(Client::Protocol::Movement::Damage{Replies::PlayerKey, true, 10, 0, false},
-                                             Replies::PlayerKey, tested.Resources())
+            Client::Actors::ApplyDamageReply(Client::Protocol::Movement::Damage{Replies::PlayerKey, true, 10, 0, false},
+                                             Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources())
                 .HasValue());
         EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(seed, characterClass == 4 ? 2 : 1).State());
     }
 }
-// 0x4cb30b..0x4cb3b0: el héroe 0x20a con +0x78 & 0x100 que recibe un golpe sin sacudida, después de restar la vida y
-// antes de los números. El que pega es el personaje del lugar [0x5767964] (WorldRuntime::lastAttacker); 0x4e93f0 da el
-// rumbo desde (1000, 1000) hasta el héroe en (1300, 1400): atan(4/3) · 57,2957763671875f + 90 = 143,1300994…, a menos
-// de 10 de su 140, así que 0x518cf0(0x109, +0x10 del héroe, (0, 0, rumbo + 180), +0xf4, 0, héroe, −1, 0, 0, 0, 0): el
-// escudo 0x109/0 con la z de los ángulos en 0x43a190a7 (calculado aparte del port), la vida 20 (0x51921a) y el héroe de
-// dueño, que su paso sigue en vivo. Sin rand(): sólo los 0xf08 del cierre del registro propio.
+// 0x4cb30b..0x4cb3b0: the 0x20a hero with +0x78 & 0x100 that takes a hit without a shake, after subtracting the life
+// and before the numbers. The striker is the character in slot [0x5767964] (WorldRuntime::lastAttacker); 0x4e93f0
+// gives the heading from (1000, 1000) to the hero at (1300, 1400): atan(4/3) · 57.2957763671875f + 90 =
+// 143.1300994…, less than 10 from its 140, so 0x518cf0(0x109, the hero's +0x10, (0, 0, heading + 180), +0xf4, 0,
+// hero, −1, 0, 0, 0, 0): the shield 0x109/0 with the angles' z at 0x43a190a7 (computed apart from the port), life 20
+// (0x51921a) and the hero as owner, which its step follows live. No rand(): only the own record close's 0xf08.
 namespace
 {
 constexpr std::uint32_t ShieldFlag = 0x100;
@@ -379,9 +385,9 @@ struct ShieldReplies
     }
     Client::Core::Expected<void, std::string> Hit()
     {
-        return Client::Scenes::ApplyDamageReply(
-            Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 0, false}, Replies::PlayerKey,
-            tested.Resources());
+        return Client::Actors::ApplyDamageReply(
+            Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 0, false},
+            Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources());
     }
     std::ptrdiff_t Shields() const
     {
@@ -416,11 +422,11 @@ TEST(MovementRepliesTest, TheHeroShieldFacesTheStrikerAfterLifeAndBeforeNumbers)
     EXPECT_EQ(shield.tested.cloth.random.State(), Client::Tests::AfterDraws(1, 0xf08).State());
 }
 
-// 0x4cb369..0x4cb376: a 10 o más de su rumbo (el 154 queda a 10,87) no sale nada, y sigue igual: los números y el
-// daño. Sin 0x20a, ni lo mira.
+// 0x4cb369..0x4cb376: at 10 or more from its heading (154 is 10.87 off) nothing comes out, and it goes on the same:
+// the numbers and the damage. Without 0x20a, it does not even look.
 TEST(MovementRepliesTest, TheHeroShieldNeedsTheStrikerFacingItAndTheBodyOfAPlayer)
 {
-    // En el heap: dos WorldState no entran en la pila de 1 MB de Windows.
+    // On the heap: two WorldState do not fit in Windows' 1 MB stack.
     const auto away =
         std::make_unique<ShieldReplies>(glm::vec3{1300.0f, 1400.0f, 80.0f}, glm::vec3{1000.0f, 1000.0f, 0.0f}, 154.0f);
     const auto missed = away->Hit();
@@ -436,17 +442,17 @@ TEST(MovementRepliesTest, TheHeroShieldNeedsTheStrikerFacingItAndTheBodyOfAPlaye
     EXPECT_EQ(transformed->Shields(), 0);
 }
 
-// Sin atacante: 0x4cb32f no mira nada, lee el lugar que diga [0x5767964]. El 19, el 69 y el 1A sin la fuente dejan el
-// 400, el lugar que sigue a los 400 de la tabla (el registro 401 que WinMain deja en cero, 0x4bafa6), y antes del
-// primero está el 0 de la .bss. Con el lugar 400 en (0, 0) y rumbo 0, el héroe en (0, −500) queda a rumbo 0 (0x4e93f0
-// sin x y con y negativa) y saca el escudo con la z en 180; en (500, 0) queda a 90 y no. Con la tabla de efectos llena,
-// nada.
+// Without an attacker: 0x4cb32f looks at nothing, it reads the slot [0x5767964] says. The 19, the 69 and the 1A
+// without the source leave 400, the slot that follows the table's 400 (record 401, which WinMain leaves at zero,
+// 0x4bafa6), and before the first there is the .bss 0. With slot 400 at (0, 0) and heading 0, the hero at (0, −500)
+// is at heading 0 (0x4e93f0 without x and with negative y) and brings out the shield with z at 180; at (500, 0) it is
+// at 90 and does not. With the effects table full, nothing.
 TEST(MovementRepliesTest, WithoutAStrikerTheHeroShieldReadsTheSlotLeftInTheGlobal)
 {
     constexpr glm::vec3 Below{0.0f, -500.0f, 0.0f};
     constexpr glm::vec3 Origin{};
     constexpr std::int32_t LooseSlot = 400;
-    // En el heap: cuatro WorldState no entran en la pila de 1 MB de Windows.
+    // On the heap: four WorldState do not fit in Windows' 1 MB stack.
     const auto loose = std::make_unique<ShieldReplies>(Below, Origin, 0.0f, LooseSlot);
     ASSERT_TRUE(loose->Hit().HasValue());
     ASSERT_EQ(loose->Shields(), 1);
@@ -486,23 +492,22 @@ TEST(MovementRepliesTest, JumpingActorAimsAtTheCellCornerWithoutMovingItsVisible
             return (random.Next() & 15) != 0;
         });
     tested.cloth.random = Client::Crt::CrtRandom(seed);
-    const Client::Scenes::WorldEntryResources resources{tested.world,  tested.selection, {},     tested.cloth,
+    const Client::Kernel::WorldEntryResources resources{tested.world,  tested.selection, {},     tested.cloth,
                                                         tested.camera, tested.input,     models, nullptr,
                                                         nullptr,       tested.log};
-    const auto result = Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15},
-                                                       Replies::PlayerKey, resources);
+    const auto result = Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15},
+                                                       Client::Kernel::PlayerKey{Replies::PlayerKey}, resources);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(other.cellX, 30);
     EXPECT_EQ(other.cellY, 31);
     EXPECT_EQ(other.byte399, 1);
     EXPECT_EQ(other.position, glm::vec3(2050.0f, 2150.0f, 33.0f));
-    EXPECT_FLOAT_EQ(other.angles.z,
-                    static_cast<float>(Client::Render::Models::CreateAngle(2050.0f, 2150.0f, 3000.0f, 3100.0f)));
+    EXPECT_FLOAT_EQ(other.angles.z, static_cast<float>(Client::Math::CreateAngle(2050.0f, 2150.0f, 3000.0f, 3100.0f)));
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(seed, 9).State());
 }
-// El 0x186 es el modelo de un monstruo (el tipo 71, Monster53.bmd): su D3 llega desde gObjMonster (CGMoveRecv del GS
-// 0.97) y 0x4f37c0 → 0x4ea030 lee las acciones del modelo que cargó su alta (WorldState::FaunaResources), no las de la
-// biblioteca del mapa, que no lo tiene. En Lorencia y en Devias.
+// The 0x186 is a monster's model (type 71, Monster53.bmd): its D3 comes from gObjMonster (the 0.97 GS's CGMoveRecv)
+// and 0x4f37c0 → 0x4ea030 reads the actions of the model its creation loaded (Assets::AssetsState::fauna), not those
+// of the map's library, which does not have it. In Lorencia and Devias.
 TEST(MovementRepliesTest, TheJumpingMonsterTakesTheActionsOfItsLoadedModel)
 {
     for (const std::int32_t map : {0, 2})
@@ -511,7 +516,7 @@ TEST(MovementRepliesTest, TheJumpingMonsterTakesTheActionsOfItsLoadedModel)
         const auto tested = std::make_unique<Replies>();
         tested->world.Runtime().map = map;
         MovementModels fauna;
-        tested->world.FaunaResources().Bind(&fauna);
+        tested->states.assets.fauna.Bind(&fauna);
         auto& other = tested->world.Actors()[8];
         other = Client::Tests::UnarmedPlayer();
         other.alive = true;
@@ -526,9 +531,10 @@ TEST(MovementRepliesTest, TheJumpingMonsterTakesTheActionsOfItsLoadedModel)
                 return (random.Next() & 15) != 0;
             });
         tested->cloth.random = Client::Crt::CrtRandom(seed);
-        const auto result = Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15},
-                                                           Replies::PlayerKey, tested->Resources());
-        tested->world.FaunaResources().Bind(nullptr);
+        const auto result =
+            Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15},
+                                           Client::Kernel::PlayerKey{Replies::PlayerKey}, tested->Resources());
+        tested->states.assets.fauna.Bind(nullptr);
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(other.cellX, 30);
         EXPECT_EQ(other.cellY, 31);
@@ -540,7 +546,7 @@ TEST(MovementRepliesTest, TheJumpingMonsterTakesTheActionsOfItsLoadedModel)
 TEST(MovementRepliesTest, AFailedOtherPathRunsStopAfterClosingItsLogicalCoordinates)
 {
     Replies tested;
-    tested.world.Map().terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+    tested.states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     auto& other = tested.world.Actors()[8];
     other = Client::Tests::UnarmedPlayer();
     other.alive = true;
@@ -549,8 +555,9 @@ TEST(MovementRepliesTest, AFailedOtherPathRunsStopAfterClosingItsLogicalCoordina
     other.cellY = 21;
     other.movement = 1;
     other.animation.action = 13;
-    const auto result = Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15},
-                                                       Replies::PlayerKey, tested.Resources());
+    const auto result =
+        Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15},
+                                       Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources());
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(other.movement, 0);
     EXPECT_EQ(other.animation.action, 1);
@@ -561,8 +568,8 @@ TEST(MovementRepliesTest, AFailedTransformedPathStopsWithItsLoadedModel)
 {
     Replies tested;
     MovementModels fauna;
-    tested.world.FaunaResources().Bind(&fauna);
-    tested.world.Map().terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+    tested.states.assets.fauna.Bind(&fauna);
+    tested.states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     auto& other = tested.world.Actors()[8];
     other = Client::Tests::UnarmedPlayer();
     other.alive = true;
@@ -573,23 +580,24 @@ TEST(MovementRepliesTest, AFailedTransformedPathStopsWithItsLoadedModel)
     other.movement = 1;
     other.animation.action = 2;
 
-    const auto result = Client::Scenes::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15},
-                                                       Replies::PlayerKey, tested.Resources());
-    tested.world.FaunaResources().Bind(nullptr);
+    const auto result =
+        Client::Actors::ApplyWalkReply(Client::Protocol::Movement::Walk{44, {30, 31}, 15},
+                                       Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources());
+    tested.states.assets.fauna.Bind(nullptr);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(other.movement, 0);
     EXPECT_EQ(other.animation.action, 0);
     EXPECT_EQ(tested.cloth.random.State(),
-              Client::Tests::AfterDraws(1, 4 * Client::Render::Models::SmallLogicalCloseRandoms + 1).State());
+              Client::Tests::AfterDraws(1, 4 * Client::Models::SmallLogicalCloseRandoms + 1).State());
 }
 TEST(MovementRepliesTest, BitSixProducesTwoDimCopiesBeforeTheNormalNumberAtTheOriginalHeight)
 {
     Replies tested;
     tested.world.Runtime().ownRecordDepth = 1;
-    const auto result = Client::Scenes::ApplyDamageReply(
-        Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 0, false, true}, Replies::PlayerKey,
-        tested.Resources());
+    const auto result = Client::Actors::ApplyDamageReply(
+        Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 0, false, true},
+        Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources());
     ASSERT_TRUE(result.HasValue()) << result.Error();
     const auto& numbers = tested.world.DrawTail().damage;
     EXPECT_TRUE(numbers[0].alive);
@@ -608,9 +616,9 @@ TEST(MovementRepliesTest, BitSevenFallsThroughFromItsThirdNumberToTheFourthNorma
 {
     Replies tested;
     tested.world.Runtime().ownRecordDepth = 1;
-    const auto result = Client::Scenes::ApplyDamageReply(
-        Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 5, true, false}, Replies::PlayerKey,
-        tested.Resources());
+    const auto result = Client::Actors::ApplyDamageReply(
+        Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 5, true, false},
+        Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources());
     ASSERT_TRUE(result.HasValue()) << result.Error();
     const auto& numbers = tested.world.DrawTail().damage;
     EXPECT_TRUE(numbers[3].alive);
@@ -630,8 +638,8 @@ TEST(MovementRepliesTest, ShockTreatsAnUnorderedExistingFrameAsEqualForTheHitSou
     tested.Hero().animation.action = 0xc2;
     tested.Hero().animation.frame = std::numeric_limits<float>::quiet_NaN();
     const auto result =
-        Client::Scenes::ApplyDamageReply(Client::Protocol::Movement::Damage{Replies::PlayerKey, true, 30, 0, false},
-                                         Replies::PlayerKey, tested.Resources());
+        Client::Actors::ApplyDamageReply(Client::Protocol::Movement::Damage{Replies::PlayerKey, true, 30, 0, false},
+                                         Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources());
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(tested.world.Runtime().lastSoundId.has_value());
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 1).State());

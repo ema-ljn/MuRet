@@ -1,33 +1,35 @@
-#include "Scenes/PetStats.h"
+#include "Pets/PetStats.h"
 
 #include "Core/Expected.h"
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/JointRequest.h"
 #include "Tables/ItemSetTables.h"
 #include "Tables/ItemTable.h"
-#include "Protocol/Pet/PetInfo.h"
+#include "Protocol/Pets/PetInfo.h"
 #include "Models/Cloth.h"
 #include "Models/LogicalAccess.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/DarkSpirit.h"
-#include "Scenes/FullSetScan.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/LoginModels.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/OwnDerivedStats.h"
-#include "Scenes/OwnStatHelpers.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/WorldEntry.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/GameCamera.h"
-#include "World/ItemState.h"
+#include "Kernel/ActorState.h"
+#include "Pets/DarkSpirit.h"
+#include "Actors/FullSetScan.h"
+#include "Kernel/DrawTailState.h"
+#include "FrontEnd/LoginModels.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Player/OwnDerivedStats.h"
+#include "Player/OwnStatHelpers.h"
+#include "FrontEnd/SelectionState.h"
+#include "Kernel/WorldEntryResources.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Camera/GameCamera.h"
+#include "Kernel/ItemState.h"
 
 #include "support/ItemSetFiles.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
 #include "support/TableFiles.h"
+#include "Ui/PanelRegistry.h"
 
 #include <glm/ext/vector_float3.hpp>
 #include <gtest/gtest.h>
@@ -41,21 +43,21 @@
 #include <utility>
 #include <vector>
 
-// El A9 de las mascotas que llega (0x4e4ca1 → 0x421db0, 0x4221d0, 0x417f30 y 0x420cd0; CL9 hito 4, 06 § El A9 de las
-// mascotas), con niveles y experiencias inventados. Las cuentas de rand() salen del ASM: cada acceso al registro propio
-// que lo cierra en 0 saca 3.848; lo de 0x550d10 se mide aparte sobre el mismo equipo.
+// The incoming pets A9 (0x4e4ca1 → 0x421db0, 0x4221d0, 0x417f30 and 0x420cd0; CL9 milestone 4, 06 § El A9 de las
+// mascotas), with invented levels and experience. The rand() counts come from the ASM: each own record access that
+// closes it at 0 draws 3848; 0x550d10's part is measured separately on the same equipment.
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Protocol::Pet::PetInfoReply;
-using Client::Render::Models::OwnRecordCloseRandoms;
-using Client::Scenes::ActorState;
-using Client::Scenes::DarkSpirit;
-using Client::Scenes::PetStats;
+using Client::Kernel::ActorState;
+using Client::Kernel::PetStats;
+using Client::Models::OwnRecordCloseRandoms;
+using Client::Pets::DarkSpirit;
+using Client::Protocol::Pets::PetInfoReply;
 
 constexpr std::uint32_t Seed = 0x2468ace0u;
 constexpr std::size_t HeroIndex = 6;
-// +0x36 + +0x20 del registro propio: el liderazgo con lo agregado.
+// +0x36 + +0x20 of the own record: the leadership with what is added.
 constexpr std::uint16_t Leadership = 900;
 constexpr std::uint16_t Word36 = 100;
 constexpr std::uint8_t RavenDurability = 200;
@@ -74,36 +76,36 @@ int DrawsBetween(CrtRandom from, std::uint32_t to)
     return -1;
 }
 
-Client::Data::Tables::ItemTable EmptyItems()
+Client::Tables::ItemTable EmptyItems()
 {
     const std::vector<std::byte> encrypted = Client::Tests::EncryptRecords(
-        std::vector<std::byte>(Client::Data::Tables::ItemTableSize), Client::Data::Tables::ItemRecordSize);
-    return Client::Data::Tables::ItemTable(std::span<const std::byte>(encrypted));
+        std::vector<std::byte>(Client::Tables::ItemTableSize), Client::Tables::ItemRecordSize);
+    return Client::Tables::ItemTable(std::span<const std::byte>(encrypted));
 }
 
-Client::Data::Tables::ItemSetTables EmptySets()
+Client::Tables::ItemSetTables EmptySets()
 {
     return Client::Tests::ItemSetTablesFrom(
-        std::vector<std::byte>(Client::Data::Tables::ItemSetTypeTableSize, std::byte{0xff}),
-        std::vector<std::byte>(Client::Data::Tables::ItemSetOptionTableSize, std::byte{0xff}));
+        std::vector<std::byte>(Client::Tables::ItemSetTypeTableSize, std::byte{0xff}),
+        std::vector<std::byte>(Client::Tables::ItemSetOptionTableSize, std::byte{0xff}));
 }
 
-// Un Dark Lord publicado con su cuervo, el equipo vacío con las durabilidades del cuervo y del caballo, nada en el
-// cartel y lo que dejó el último 0x505820.
+// A published Dark Lord with its raven, the empty equipment with the raven's and the horse's durabilities, nothing in
+// the tooltip and what the last 0x505820 left.
 struct Pets
 {
     Pets()
     {
-        Client::Scenes::WorldRuntime& runtime = world.Runtime();
+        Client::Kernel::WorldRuntime& runtime = world.Runtime();
         runtime.hero = HeroIndex;
-        runtime.fullSetScan = Client::Scenes::Scan505820{};
+        runtime.fullSetScan = Client::Actors::Scan505820{};
         runtime.hoveredItemCopy.id = 0xffff;
         ActorState lord = Client::Tests::UnarmedPlayer(4);
         lord.alive = true;
         lord.darkSpirit.emplace();
         world.Actors()[HeroIndex] = lord;
-        Client::Scenes::OwnCharacterRecord& own = world.OwnCharacter();
-        Client::World::ItemState empty;
+        Client::Kernel::OwnCharacterRecord& own = world.OwnCharacter();
+        Client::Kernel::ItemState empty;
         empty.id = 0xffff;
         own.equipment.fill(empty);
         own.equipment[1].id = DarkRavenItem;
@@ -116,7 +118,7 @@ struct Pets
         own.word2a = 20;
         own.agility = 60;
     }
-    Client::Scenes::WorldEntryResources Resources()
+    Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = world,
                 .selection = selection,
@@ -131,7 +133,7 @@ struct Pets
     }
     Client::Core::Expected<void, std::string> Reply(const PetInfoReply& reply)
     {
-        return Client::Scenes::ApplyPetInfo(reply, Resources());
+        return Client::Pets::ApplyPetInfo(reply, Resources());
     }
     DarkSpirit& Raven()
     {
@@ -145,44 +147,43 @@ struct Pets
     {
         return DrawsBetween(CrtRandom(Seed), cloth.random.State());
     }
-    // 0x4e4cbd..0x4e4ce7, lo que no es del A9: el acceso de 0x4e79a0/0x40f370 y 0x550d10 (portado y probado aparte),
-    // medido sobre este mismo equipo.
+    // 0x4e4cbd..0x4e4ce7, what is not the A9's: the access of 0x4e79a0/0x40f370 and 0x550d10 (ported and tested
+    // separately), measured on this same equipment.
     int RecalculationDraws()
     {
-        Client::Scenes::WorldRuntime& runtime = world.Runtime();
+        Client::Kernel::WorldRuntime& runtime = world.Runtime();
         const CrtRandom before = cloth.random;
         {
-            const Client::Render::Models::LogicalAccess access(runtime.ownRecordDepth, cloth.random,
-                                                               OwnRecordCloseRandoms);
-            const auto recalculated = Client::Scenes::RecalculateOwnStats(
-                world.OwnCharacter(), Client::Scenes::OwnStatsContext{.itemSetTables = sets,
+            const Client::Models::LogicalAccess access(runtime.ownRecordDepth, cloth.random, OwnRecordCloseRandoms);
+            const auto recalculated = Client::Player::RecalculateOwnStats(
+                world.OwnCharacter(), Client::Player::OwnStatsContext{.itemSetTables = sets,
                                                                       .itemSets = &world.ItemSets(),
                                                                       .items = &items,
-                                                                      .publishedHero = world.Actors()[runtime.hero],
+                                                                      .publishedHero = world.Hero(),
                                                                       .ownRecordAccesses = runtime.ownRecordDepth,
                                                                       .random = cloth.random,
-                                                                      .held = Client::Scenes::HeldItemOf(runtime),
+                                                                      .held = Client::Player::HeldItemOf(runtime),
                                                                       .scan505820 = runtime.fullSetScan});
             EXPECT_TRUE(recalculated.HasValue()) << recalculated.Error();
         }
         return DrawsBetween(before, cloth.random.State());
     }
 
-    Client::Scenes::WorldState world;
-    Client::Scenes::SelectionState selection{world};
-    Client::World::GameCamera camera;
-    Client::World::GameCameraInput input;
-    Client::Render::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
-    Client::Scenes::SingleModelLibrary models;
-    const Client::Data::Tables::ItemTable items = EmptyItems();
-    const Client::Data::Tables::ItemSetTables setTables = EmptySets();
-    const Client::Data::Tables::ItemSetTables* sets = &setTables;
+    Client::Kernel::WorldState world;
+    Client::FrontEnd::SelectionState selection{world};
+    Client::Camera::GameCamera camera;
+    Client::Camera::GameCameraInput input;
+    Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
+    Client::FrontEnd::SingleModelLibrary models;
+    const Client::Tables::ItemTable items = EmptyItems();
+    const Client::Tables::ItemSetTables setTables = EmptySets();
+    const Client::Tables::ItemSetTables* sets = &setTables;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
 };
 
-// Lo de 0x417f30 con el nivel 7 y el liderazgo en 1.000: (7 + 11) · 8³ · 100, (7 · 3 + 36) · 5 + 1.000 / 8,
-// 1.000 / 4 + 200 + 7 · 15, 20 + 1.000 / 50 + 28 / 5 y 7 · 16 + 1.000.
+// 0x417f30's values with level 7 and leadership 1000: (7 + 11) · 8³ · 100, (7 · 3 + 36) · 5 + 1000 / 8,
+// 1000 / 4 + 200 + 7 · 15, 20 + 1000 / 50 + 28 / 5 and 7 · 16 + 1000.
 void ExpectTheRavenOfLevelSeven(const DarkSpirit& raven, std::uint32_t experience)
 {
     EXPECT_EQ(raven.word1e2, 7);
@@ -196,8 +197,8 @@ void ExpectTheRavenOfLevelSeven(const DarkSpirit& raven, std::uint32_t experienc
     EXPECT_EQ(raven.word45a, 1112);
 }
 
-// 0x421ef2..0x421fa1: con la ventana cerrada y nada en el cartel, la tabla no cambia de nivel y 0x4221d0 la recalcula
-// con el 0; la clase 0 del cuervo en la casilla 1 llena el cuervo del héroe (0x417f30). Tres accesos y 0x550d10.
+// 0x421ef2..0x421fa1: with the window closed and nothing in the tooltip, the table does not change level and 0x4221d0
+// recalculates it with 0; the raven's class 0 in slot 1 fills the hero's raven (0x417f30). Three accesses and 0x550d10.
 TEST(PetStatsTest, TheRavenReplyFillsTheRavenOfTheHero)
 {
     auto tested = std::make_unique<Pets>();
@@ -216,7 +217,7 @@ TEST(PetStatsTest, TheRavenReplyFillsTheRavenOfTheHero)
     EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
 }
 
-// 0x421f62..0x421f6a: el cuervo del héroe solo con la casilla 1, y la clase fuera de 0, 0xfe y 0xff no lo toca.
+// 0x421f62..0x421f6a: the hero's raven only with slot 1, and a class other than 0, 0xfe and 0xff does not touch it.
 TEST(PetStatsTest, TheRavenOfTheHeroNeedsItsSlotAndAPlainKind)
 {
     for (const PetInfoReply reply : {PetInfoReply{.pet = 0, .kind = 0, .slot = 8, .level = 7, .experience = 1},
@@ -229,8 +230,8 @@ TEST(PetStatsTest, TheRavenOfTheHeroNeedsItsSlotAndAPlainKind)
     }
 }
 
-// 0x421ef2..0x421f40: con un ítem en el cartel, la tabla toma el nivel, su durabilidad y la experiencia, salvo con el
-// entrenador abierto y una casilla del equipo (debajo de 12); el tipo 2 escribe la tercera y 0x4221d0 no la calcula.
+// 0x421ef2..0x421f40: with an item in the tooltip, the table takes its level, durability and experience, except with
+// the trainer open and an equipment slot (below 12); type 2 writes the third and 0x4221d0 does not calculate it.
 TEST(PetStatsTest, TheHoveredItemWritesTheTableUnlessTheTrainerHasTheEquipment)
 {
     for (const std::uint8_t slot : {std::uint8_t{1}, std::uint8_t{12}})
@@ -258,9 +259,10 @@ TEST(PetStatsTest, TheHoveredItemWritesTheTableUnlessTheTrainerHasTheEquipment)
     EXPECT_EQ(third->Pet(2).nextExperience, 0u);
 }
 
-// Q-C1208: un tipo de 3 o más que el original escribe fuera de 0x723960 (0x421dfd con la ventana abierta, 0x421f2c con
-// un ítem en el cartel) se descarta entero, sin rand() ni el cuervo ni 0x550d10, y la sesión sigue. Sin escribir (sin
-// nada en el cartel, o con el entrenador y una casilla del equipo), 0x4221d0 hace solo su acceso y sigue 0x550d10.
+// Q-C1208: a type of 3 or more that the original writes outside 0x723960 (0x421dfd with the window open, 0x421f2c with
+// an item in the tooltip) is discarded whole, without rand(), the raven or 0x550d10, and the session goes on. Without
+// writing (nothing in the tooltip, or with the trainer and an equipment slot), 0x4221d0 only does its access and
+// 0x550d10 follows.
 TEST(PetStatsTest, APetBeyondTheThirdIsDiscardedWhenItWrites)
 {
     for (const std::uint8_t pet : {std::uint8_t{3}, std::uint8_t{0xff}})
@@ -292,13 +294,13 @@ TEST(PetStatsTest, APetBeyondTheThirdIsDiscardedWhenItWrites)
     }
 }
 
-// 0x421f8f..0x421fae: con 0xfe, 0x418390 suelta cinco 60f/0 de clave 2 y ancho 40 desde la posición del cuervo, en
-// el lugar y con los ángulos en 0; con 0xff, 0x418400 suelta quince hacia su posición, con sus ángulos. El cuervo es el
-// dueño (su luz, +0xf4). Tres rand() cada uno, entre el 0x417f30 y el 0x4221d0. Antes cortaban por "/2" (0x421f9a,
-// 0x421fae): era la clave, no el subtipo.
+// 0x421f8f..0x421fae: with 0xfe, 0x418390 releases five 0x60f/0 of key 2 and width 40 from the raven's position, in
+// place and with the angles at 0; with 0xff, 0x418400 releases fifteen toward its position, with its angles. The raven
+// is the owner (its light, +0xf4). Three rand() each, between 0x417f30 and 0x4221d0. The "/2" of 0x421f9a and
+// 0x421fae is the key, not the subtype.
 TEST(PetStatsTest, TheRavenSparksItsOrderJointsAfterItsInfo)
 {
-    using Client::Scenes::JointState;
+    using Client::Kernel::JointState;
     for (const auto& [kind, count] :
          {std::pair<std::uint8_t, int>{std::uint8_t{0xfe}, 5}, std::pair<std::uint8_t, int>{std::uint8_t{0xff}, 15}})
     {
@@ -324,7 +326,7 @@ TEST(PetStatsTest, TheRavenSparksItsOrderJointsAfterItsInfo)
             EXPECT_EQ(joint.width, 40.0f);
             EXPECT_EQ(joint.life, 50);
             EXPECT_EQ(joint.ownerContext, &raven);
-            EXPECT_EQ(joint.ownerKind, Client::Scenes::JointOwnerKind::Raven);
+            EXPECT_EQ(joint.ownerKind, Client::Kernel::JointOwnerKind::Raven);
             EXPECT_EQ(joint.light, raven.light);
             EXPECT_EQ(joint.position, raven.position);
             EXPECT_EQ(joint.targetPosition, raven.position);
@@ -337,11 +339,11 @@ TEST(PetStatsTest, TheRavenSparksItsOrderJointsAfterItsInfo)
     }
 }
 
-// Con los 500 joints vivos, ninguno, sin rand(), y el A9 sigue hasta 0x4221d0.
+// With the 500 joints alive, none, without rand(), and the A9 goes on to 0x4221d0.
 TEST(PetStatsTest, TheOrderJointsOfTheRavenWithAFullTableAreNone)
 {
     auto tested = std::make_unique<Pets>();
-    for (Client::Scenes::JointState& joint : tested->world.DrawTail().joints)
+    for (Client::Kernel::JointState& joint : tested->world.DrawTail().joints)
         joint.alive = true;
     const auto applied = tested->Reply({.pet = 0, .kind = 0xff, .slot = 1, .level = 7, .experience = 5000});
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
@@ -350,15 +352,15 @@ TEST(PetStatsTest, TheOrderJointsOfTheRavenWithAFullTableAreNone)
     EXPECT_EQ(tested->Draws(), 3 * OwnRecordCloseRandoms + std::make_unique<Pets>()->RecalculationDraws());
 }
 
-// 0x421fb6..0x422196: el caballo en la casilla 8 toma el nivel, la durabilidad del registro propio y la experiencia;
-// con 0xfe y 0xff, el +8 del héroe en 1 y 2; 0x4221d0(1) con la fuerza y +0x2a, y la opción 0x96 del Dark Horse
-// (0x4225d0) con el registro abierto: 60 / 20 + 2 · 10 + 5.
+// 0x421fb6..0x422196: the horse in slot 8 takes the level, the own record's durability and the experience; with 0xfe
+// and 0xff, the hero's +8 at 1 and 2; 0x4221d0(1) with the strength and +0x2a, and the Dark Horse's 0x96 option
+// (0x4225d0) with the record open: 60 / 20 + 2 · 10 + 5.
 TEST(PetStatsTest, TheHorseReplyWritesItsStatsTheRiderAndTheOption)
 {
     for (const std::uint8_t kind : {std::uint8_t{0}, std::uint8_t{0xfe}, std::uint8_t{0xff}})
     {
         auto tested = std::make_unique<Pets>();
-        Client::World::ItemState& horseItem = tested->world.OwnCharacter().equipment[8];
+        Client::Kernel::ItemState& horseItem = tested->world.OwnCharacter().equipment[8];
         const auto applied = tested->Reply({.pet = 1, .kind = kind, .slot = 8, .level = 10, .experience = 777});
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
         const PetStats& horse = tested->Pet(1);
@@ -373,13 +375,13 @@ TEST(PetStatsTest, TheHorseReplyWritesItsStatsTheRiderAndTheOption)
         EXPECT_EQ(tested->world.Actors()[HeroIndex].byte8, kind == 0 ? 0 : (kind == 0xfe ? 1 : 2));
         ASSERT_EQ(horseItem.optionCount, 1);
         EXPECT_EQ(horseItem.optionBytes[0], 0x96);
-        EXPECT_EQ(horseItem.optionBytes[Client::World::ItemOptionValueOffset], 3 + 20 + 5);
+        EXPECT_EQ(horseItem.optionBytes[Client::Kernel::ItemOptionValueOffset], 3 + 20 + 5);
         EXPECT_EQ(tested->Raven().level, 0);
     }
 }
 
-// 0x421dc7..0x421ead: con la ventana de la mascota abierta (0x420cc0), el cuervo del héroe con el tipo 0, sea cual sea
-// la casilla o la clase, y la tabla con la durabilidad del caballo del registro propio. Cuatro accesos y 0x550d10.
+// 0x421dc7..0x421ead: with the pet window open (0x420cc0), the hero's raven with type 0, whatever the slot or class,
+// and the table with the own record's horse durability. Four accesses and 0x550d10.
 TEST(PetStatsTest, TheOpenWindowFillsTheRavenAndTheTableWithTheHorseDurability)
 {
     auto tested = std::make_unique<Pets>();
@@ -406,7 +408,7 @@ TEST(PetStatsTest, TheOpenWindowFillsTheRavenAndTheTableWithTheHorseDurability)
     EXPECT_EQ(horse->Draws(), 2 * OwnRecordCloseRandoms + std::make_unique<Pets>()->RecalculationDraws());
 }
 
-// 0x4e4cd6: sin los conjuntos, 0x550d10 corta en 0x40e1b0 después de la tabla, con el registro cerrado.
+// 0x4e4cd6: without the set tables, 0x550d10 stops at 0x40e1b0 after the table, with the record closed.
 TEST(PetStatsTest, WithoutTheSetTablesTheRecalculationCuts)
 {
     auto tested = std::make_unique<Pets>();
@@ -419,16 +421,16 @@ TEST(PetStatsTest, WithoutTheSetTablesTheRecalculationCuts)
     EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
 }
 
-// 0x420cd0: la pestaña, 0x723911 y las tres mascotas en 0, sin rand().
+// 0x420cd0: the tab, 0x723911 and the three pets at 0, without rand().
 TEST(PetStatsTest, ResettingThePetsZeroesTheTableTheTabAndTheWindow)
 {
-    const auto owned = std::make_unique<Client::Scenes::WorldRuntime>();
-    Client::Scenes::WorldRuntime& runtime = *owned;
+    const auto owned = std::make_unique<Client::Kernel::WorldRuntime>();
+    Client::Kernel::WorldRuntime& runtime = *owned;
     runtime.petTab = 1;
     runtime.panels.delegated.pet = 2;
     runtime.pets[2].experience = 5;
     runtime.pets[0].word12 = 9;
-    Client::Scenes::ResetThePets(runtime);
+    Client::Pets::ResetThePets(runtime);
     EXPECT_EQ(runtime.petTab, 0);
     EXPECT_EQ(runtime.panels.delegated.pet, 0);
     EXPECT_EQ(runtime.pets[2].experience, 0u);

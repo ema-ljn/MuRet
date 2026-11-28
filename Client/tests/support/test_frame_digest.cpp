@@ -1,9 +1,11 @@
 #include "support/FrameDigest.h"
 
-#include "Scenes/WorldState.h"
-#include "UI/ChatLog.h"
+#include "Kernel/WorldState.h"
+#include "Ui/ChatLog.h"
 #include "support/Fnv1a.h"
 #include "support/RecordingFrameTarget.h"
+#include "Chat/ChatRuntime.h"
+#include "Ui/PanelRegistry.h"
 
 #include <gtest/gtest.h>
 
@@ -36,7 +38,7 @@ protected:
         return DigestOf(RecordedFrame{}, {}, 0, *m_world);
     }
 
-    std::unique_ptr<Client::Scenes::WorldState> m_world = std::make_unique<Client::Scenes::WorldState>();
+    std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
 };
 
 TEST_F(FrameDigestTest, DrawFollowsTheRecordedVertices)
@@ -83,7 +85,7 @@ TEST_F(FrameDigestTest, StateFollowsTheOwnCharacterTheMapThePanelsAndTheChat)
     EXPECT_TRUE(changes(
         [this]
         {
-            Client::UI::ChatEntry entry;
+            Client::Ui::ChatEntry entry;
             entry.text = "hello";
             m_world->Runtime().chat.log.entries.push_front(entry);
         }));

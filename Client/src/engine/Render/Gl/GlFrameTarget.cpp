@@ -21,7 +21,7 @@
 namespace Client::Render::Gl
 {
 Core::Expected<std::unique_ptr<GlFrameTarget>, std::string>
-GlFrameTarget::Create(const Platform::GlFunctions& gl, TextureTable& textures, Scenes::RasterizerFactory fonts,
+GlFrameTarget::Create(const Platform::Sdl::GlFunctions& gl, TextureTable& textures, Frame::RasterizerFactory fonts,
                       std::function<Core::PixelSize()> screen, std::function<void()> present, Core::Log& log)
 {
     auto renderer = GlSpriteRenderer::Create(gl);
@@ -35,11 +35,11 @@ GlFrameTarget::Create(const Platform::GlFunctions& gl, TextureTable& textures, S
         return Core::Unexpected(models.Error());
     }
     const Core::PixelSize first = screen();
-    // El constructor es privado: make_unique no lo ve.
+    // The constructor is private: make_unique cannot reach it.
     std::unique_ptr<GlFrameTarget> target(new GlFrameTarget(gl, textures, std::move(renderer).Value(),
                                                             std::move(models).Value(), std::move(screen),
                                                             std::move(present), log));
-    auto text = Scenes::SceneText::Create(textures, target->m_sprites, std::move(fonts), first.width, log);
+    auto text = Frame::SceneText::Create(textures, target->m_sprites, std::move(fonts), first.width, log);
     if (!text.HasValue())
     {
         return Core::Unexpected(text.Error());
@@ -48,7 +48,7 @@ GlFrameTarget::Create(const Platform::GlFunctions& gl, TextureTable& textures, S
     return target;
 }
 
-GlFrameTarget::GlFrameTarget(const Platform::GlFunctions& gl, TextureTable& textures, GlSpriteRenderer renderer,
+GlFrameTarget::GlFrameTarget(const Platform::Sdl::GlFunctions& gl, TextureTable& textures, GlSpriteRenderer renderer,
                              GlModelRenderer models, std::function<Core::PixelSize()> screen,
                              std::function<void()> present, Core::Log& log)
     : m_gl(&gl), m_textures(textures), m_renderer(std::move(renderer)), m_modelRenderer(std::move(models)),
@@ -56,30 +56,30 @@ GlFrameTarget::GlFrameTarget(const Platform::GlFunctions& gl, TextureTable& text
 {
 }
 
-Scenes::SceneCanvas& GlFrameTarget::BeginFrame(Core::Duration frameClock)
+Frame::SceneCanvas& GlFrameTarget::BeginFrame(Core::Duration frameClock)
 {
     const Core::PixelSize screen = m_screen();
     m_text->FollowScreenWidth(screen.width);
     m_gl->clearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    // El glClear de la profundidad respeta la máscara, y la mezcla aditiva del frame anterior la pudo
-    // dejar apagada. En el original la prende el primer pase de 0x637700, 0x620db0(0, 0, 640, 480),
-    // que va antes del glClear y no dibuja nada (06 § Cámara, las dos trazas).
+    // The depth glClear honors the mask, which the previous frame's additive blend may have left off. In the original
+    // the first pass of 0x637700, 0x620db0(0, 0, 640, 480), turns it on; it runs before the glClear and draws nothing
+    // (06 § Cámara, las dos trazas).
     m_gl->depthMask(GL_TRUE);
     m_gl->clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     m_sprites.Begin(screen);
     m_models.Begin(Render::Pass3D{}, false);
-    m_canvas.emplace(Scenes::SceneCanvas{.sprites = m_sprites,
-                                         .text = m_text->Drawer(),
-                                         .world = m_world,
-                                         .models = m_models,
-                                         .flushSprites = [this] { FlushSprites(); },
-                                         .flushModels = [this] { FlushModels(); },
-                                         .screen = screen,
-                                         .frameClock = frameClock});
+    m_canvas.emplace(Frame::SceneCanvas{.sprites = m_sprites,
+                                        .text = m_text->Drawer(),
+                                        .world = m_world,
+                                        .models = m_models,
+                                        .flushSprites = [this] { FlushSprites(); },
+                                        .flushModels = [this] { FlushModels(); },
+                                        .screen = screen,
+                                        .frameClock = frameClock});
     return *m_canvas;
 }
 
-// Lo que quedó de un pase 3D sin su fin se dibuja antes del 2D, que va encima.
+// Leftovers of a 3D pass without its end are drawn before the 2D, which goes on top.
 void GlFrameTarget::Present()
 {
     FlushModels();

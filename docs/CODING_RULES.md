@@ -76,11 +76,13 @@ namespace:
 
 ### The client's layers (2026-11-21)
 
-The client is split into 58 modules in three roots, `engine/`, `game/` and `app/`
+The client is split into 60 modules in four roots, `engine/`, `game/`, `app/` and `editor/`
 ([spec](superpowers/specs/2026-11-20-client-architecture-design.md),
 [ADR 0023](adr/0023-client-module-architecture.md)). A module uses only modules of a lower layer;
 inside a layer, only the ones its `may_use` names in [`Client/modules.tsv`](../Client/modules.tsv).
-No cycles between modules.
+No cycles between modules. `editor/` is the world editor's
+([spec](superpowers/specs/2026-11-27-world-editor-design.md)): it sits at layer 12 beside `app/`, never includes it
+and is never included by it.
 
 | Layer | Modules | Does | Does not |
 | ---: | --- | --- | --- |
@@ -92,11 +94,12 @@ No cycles between modules.
 | 5 | `engine/Models`, `Render/Gl` | skeleton, pose, animation, skinning, cloth; the OpenGL backend | decide what the game draws |
 | 6 | `game/Protocol`, `Tables`, `Maps` | packet layouts and writers, MU's tables, map ids and their predicates | include each other or hold behavior |
 | 7 | `game/Kernel` | the `GameContext`, the shared state and the ports (send a packet, request a sound, an on-screen message) | hold feature logic |
-| 8 | `game/Assets`, `Terrain`, `Sound`, `Camera`, `Ui` | the game services and the widget kit | know actors or game modules |
+| 8 | `game/Assets`, `Terrain`, `Sound`, `Music`, `Camera`, `Ui` | the game services and the widget kit | know actors or game modules |
 | 9 | the game modules (`Actors` … `FrontEnd`) | one vertical slice per feature: state, handlers, actions, windows | include another module's internals or know the session |
 | 10 | `game/Session` | the connection, keepalive, the opcode table and routing | hold game logic |
 | 11 | `game/Scenes` | the frame scripts (login, selection, loading, game) and the `SceneManager` | do the work: they call the modules in the original's order |
 | 12 | `app` | `main.cpp`, config, command line, the loop, the composition root | |
+| 12 | `editor` | the world editor's models of the server's files (`editor/ServerData`) | include `app/` or Qt |
 
 - **Checked in CI.** `Client/tools/architecture/check_layers.py` reads the includes, takes each
   file's module from [`module-map.tsv`](../Client/docs/research/coverage/module-map.tsv) and fails
@@ -122,8 +125,9 @@ The engine builds as four shared libraries, cut by what the code sees
 ([ADR 0028](adr/0028-shared-library-modules.md)): `Engine` sees neither SDL nor OpenGL, `Platform`
 (`engine/Platform/Sdl/`) sees SDL, `OpenGL` (`engine/Render/Gl/`) sees OpenGL and `Audio`
 (`engine/Audio/Sdl/`) sees SDL3_mixer. An engine module is a folder of its library, and a new file
-joins by its folder. The game and the app are `ClientLib`, static until AR4. The client's binaries
-go to `build/<preset>/bin/`.
+joins by its folder. The game is a fifth library, `Game` (`game/`), which links only `Engine`
+(2026-11-28), and the app is `ClientLib`, static, like the editor's `EditorLib` (`editor/`, which links `Game` and
+`Engine`). The client's binaries go to `build/<preset>/bin/`.
 
 - **The macro.** A class or a free function that a library declares in a header, defines in a
   `.cpp` and another binary uses (the game, the app, another library, a test) carries its library's
@@ -144,7 +148,7 @@ go to `build/<preset>/bin/`.
   state, so it is a shared library on both systems; on Linux the triplet
   `cmake/triplets/x64-linux-shared-sdl.cmake` builds that port alone shared. Who links `Platform`
   sees SDL's headers, and only who calls SDL links it. CI checks who defines each one.
-- **One binary:** `-DMU_MONOLITHIC=ON` builds the four libraries static and the macros expand to
+- **One binary:** `-DMU_MONOLITHIC=ON` builds the five libraries static and the macros expand to
   nothing. CI builds that shape in its Release job.
 
 ## 6. Una clase por archivo
@@ -275,14 +279,14 @@ piecemeal", porque es mucho; acá son dos archivos, y alinearlos al tocarlos no 
 - Un ejecutable por archivo de test, como en MuMain: `mu_add_test` en
   `Client/tests/CMakeLists.txt` lo arma, lo enlaza con GoogleTest, le pone los warnings y registra
   cada `TEST` en CTest. A test links what its includes reach: `Engine` and `EngineTestSupport` (the
-  `.cpp` files of `tests/support/` that are not tests and see only the engine) always, and
-  `ClientLib` and `ClientTestSupport` only when the file, or a header of `tests/` it includes,
-  includes a header of the game or the app. A test of the engine cannot include one: it does not
-  see their folders. Cada `TEST` tiene un tope de tiempo (`MU_TEST_CASE_TIMEOUT`), como el `TIMEOUT` de
+  `.cpp` files of `tests/support/` that are not tests and see only the engine) always, `Game` and
+  `GameTestSupport` when the file, or a header of `tests/` it includes, includes a header of the
+  game, and `ClientLib` too when one of the app. A test of the engine cannot include one: it does
+  not see their folders. Cada `TEST` tiene un tope de tiempo (`MU_TEST_CASE_TIMEOUT`), como el `TIMEOUT` de
   `mu_add_test` en MuMain. Cada módulo de `tests/` tiene su `CMakeLists.txt`.
 - Los fuentes se juntan con un glob y `CONFIGURE_DEPENDS`: each engine library takes its folders of
-  `src/engine/` with `file(GLOB_RECURSE)`, `ClientLib` takes the rest of `src/` except `main.cpp`
-  (`list(FILTER ... EXCLUDE REGEX)`, como hace MuMain), y cada módulo de tests sus `test_*.cpp` con
+  `src/engine/` with `file(GLOB_RECURSE)`, `Game` takes `src/game/`, `EditorLib` `src/editor/`, `ClientLib`
+  `src/app/` except `main.cpp` (`list(FILTER ... EXCLUDE REGEX)`, como hace MuMain), y cada módulo de tests sus `test_*.cpp` con
   `file(GLOB)`. Un archivo nuevo entra al reconfigurar, sin tocar el
   CMake. Es una diferencia elegida: MuMain lista cada `mu_add_test` a mano. El glob de un módulo
   no entra en subcarpetas, y una carpeta de tests nueva necesita su `CMakeLists.txt` y su
@@ -299,6 +303,11 @@ piecemeal", porque es mucho; acá son dos archivos, y alinearlos al tocarlos no 
    `DataServer::Handlers::Guild`, lo arme quien lo arme.
 2. Los helpers privados de un archivo van en un namespace anónimo.
 3. Nada de `using namespace` en un header.
+4. In the client's `engine/`, `game/` and `editor/` roots the namespace is the folder: a file under
+   `engine/Render/Frame/` declares `Client::Render::Frame`, one under `engine/Platform/Sdl/`, `Client::Platform::Sdl`,
+   and one under `editor/ServerData/`, `Client::ServerData`. Two exceptions: a folder that
+   exists only for its build flags keeps its parent's namespace (`engine/Math/RoundedMath/` is `Client::Math`), and a
+   `.cpp` that defines the members of another module's class stays in that class's namespace.
 
 ### Types and aliases (2026-11-23)
 
@@ -366,8 +375,8 @@ client's.
 1. **One home per space, never one home for all.** Opcodes and subcodes in one list per server in `game/Protocol`, as
    TrinityCore and cMaNGOS keep theirs; packet layouts in `game/Protocol/<Module>/`; table rows and their keys (item
    codes and item models, skills, the text lines several modules print) in `game/Tables`; maps in `game/Maps`; sounds
-   in `game/Sound`; the other models and the textures in `game/Assets`; the numbers the x87 code shares in
-   `engine/Math`. No `Constants.h`, `Offsets.h` or `Ids.h` across spaces.
+   in `game/Sound`; the music tracks in `game/Music`; the other models and the textures in `game/Assets`; the numbers
+   the x87 code shares in `engine/Math`. No `Constants.h`, `Offsets.h` or `Ids.h` across spaces.
 2. **Identity once, role anywhere.** The home names what the value is (`Models::HornOfDinorant`). A file names what it
    means there (`HeightOffsetPet`) with its own type and the home's name as its initializer, never the literal again.
    One file may keep an identity private; the second file that needs it moves it home. A closed set, an opcode and a
@@ -454,7 +463,7 @@ scene costs 2.5 to 3.2 ms of CPU of a 40 ms frame at `-O2`, and EASTL ties with 
   `std::span`); a `std::array` with a count, or a small `StaticVector` in `Core`;
   `ankerl::unordered_dense` for one hot hash table; Boost.Container if several special containers
   are needed; `std::flat_map` and `std::inplace_vector` once the CI compilers ship them.
-- **Sorting.** What the original sorts with its `std::sort` goes through `Core::Msvc6Sort`,
+- **Sorting.** What the original sorts with its `std::sort` goes through `Crt::Msvc6Sort`,
   because the order of equal elements reaches the screen. `std::sort` and `std::ranges::sort` only
   when no two elements compare equal or equal ones cannot be told apart (integers, unique slots).
   `std::stable_sort` when the original keeps equal elements in arrival order.
@@ -524,12 +533,13 @@ each frame ([ADR 0026](adr/0026-keep-the-standard-library.md)).
   buffer that outlives the frame (cleared, not freed), or a `std::array` with a count where the
   original has a fixed array; what happens past that array's end follows the research. A callback
   that does not change between frames is built once, or replaced by an interface its caller keeps.
-- **Today's exceptions are scheduled.** With 40 monsters on screen, the skinning
-  (`Models/Skinning.cpp`) and the character drawing (`Scenes/CharacterDrawing.cpp`) create
-  about 2,090 temporary `std::vector` per frame, and `GamePanels` rebuilds about 85
-  `std::function`. The refactor removes them (AR4.1 and AR4.5 of the
-  [plan](superpowers/plans/2026-11-20-client-architecture-refactor.md)) with the behavior golden
-  identical. New code does not add more.
+- **Today's exceptions are scheduled.** Since AR4.1 the character drawing poses and skins into
+  `Models::SkinningBuffers`, which the game scene keeps from frame to frame: with 40 monsters on
+  screen a frame went from about 2,290 allocations to about 210, and with 40 players from about
+  1,545 to about 715. What is left is the lists of meshes each model draws, the `std::function` of
+  each character and item, and the about 85 `std::function` `GamePanels` rebuilds. The refactor
+  removes them (AR4.5 of the [plan](superpowers/plans/2026-11-20-client-architecture-refactor.md)
+  for the panels) with the behavior golden identical. New code does not add more.
 - **Measure an optimized build.** At `-O2`, `malloc` and `free` cost 0.15 ms of that frame. At
   `-O0` the frame is about 15 times slower because nothing is inlined, so a profile of a `-O0`
   build points at the standard library instead of the code: profile `-O2`, or `-Og` to debug.

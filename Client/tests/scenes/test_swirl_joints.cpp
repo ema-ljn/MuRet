@@ -1,11 +1,11 @@
-#include "Scenes/FaunaJointCreation.h"
+#include "Joints/FaunaJointCreation.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Math/X87.h"
 #include "Math/OriginalRotation.h"
-#include "Scenes/GameDrawTail.h"
-#include "World/IFishStepServices.h"
+#include "Kernel/DrawTailState.h"
+#include "Kernel/JointRequest.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -18,12 +18,12 @@
 #include <string>
 #include <vector>
 
-// Los remolinos 0x6e8/0 y /1 que el 0x114/1 suelta de a dos (0x51c25f, sin dueño): el alta de 0x5345bf..0x5346d3 y el
-// paso de 0x53b7f1..0x53b93a, sin el movimiento común ni la cola común.
+// The swirls 0x6e8/0 and /1 that the 0x114/1 drops in pairs (0x51c25f, without an owner): the creation in
+// 0x5345bf..0x5346d3 and the step in 0x53b7f1..0x53b93a, without the common movement or the common tail.
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Scenes::JointState;
+using Client::Kernel::JointState;
 
 constexpr std::uint32_t Seed = 0x6e8u;
 
@@ -36,23 +36,23 @@ struct SwirlWorld
     {
         glm::vec3 from = start;
         glm::vec3 angles{90.0f, 0.0f, 30.0f};
-        const Client::World::FishEffectRequest request{.type = 0x6e8,
-                                                       .firstPosition = from,
-                                                       .secondPosition = from,
-                                                       .angles = angles,
-                                                       .subtype = subtype,
-                                                       .ownerContext = nullptr,
-                                                       .scale = 85.0f,
-                                                       .key = -1,
-                                                       .skill = 0,
-                                                       .skillSerial = 0,
-                                                       .target = -1};
-        return Client::Scenes::CreateFaunaJoint(joints, request, random);
+        const Client::Kernel::JointRequest request{.type = 0x6e8,
+                                                   .firstPosition = from,
+                                                   .secondPosition = from,
+                                                   .angles = angles,
+                                                   .subtype = subtype,
+                                                   .ownerContext = nullptr,
+                                                   .scale = 85.0f,
+                                                   .key = -1,
+                                                   .skill = 0,
+                                                   .skillSerial = 0,
+                                                   .target = -1};
+        return Client::Joints::CreateFaunaJoint(joints, request, random);
     }
 
     Client::Core::Expected<void, std::string> Step()
     {
-        return Client::Scenes::StepJoints(joints, random);
+        return Client::Joints::StepJoints(joints, random);
     }
 
     glm::vec3 start{1000.0f, 2000.0f, 300.0f};
@@ -61,9 +61,9 @@ struct SwirlWorld
 };
 } // namespace
 
-// 0x5345bf..0x5346d3: sin la cola común, el ancho, velocidad 20, los ángulos (−90, 0, z), vida 10 y 30 puntos; la /1
-// con la textura repetida (+0x9f0). La luz en 1 con rand() impar y (1; 0,8f; 0,6f) con par; +0x24 en la posición. Con
-// la tabla llena, nada ni rand().
+// 0x5345bf..0x5346d3: without the common tail, the width, speed 20, the angles (−90, 0, z), life 10 and 30 points; the
+// /1 with the repeated texture (+0x9f0). The light at 1 with an odd rand() and (1; 0.8f; 0.6f) with an even one; +0x24
+// at the position. With the table full, nothing, not even rand().
 TEST(SwirlJointsTest, EachSwirlIsBornUprightWithItsLight)
 {
     for (const std::int32_t subtype : {0, 1})
@@ -99,8 +99,8 @@ TEST(SwirlJointsTest, EachSwirlIsBornUprightWithItsLight)
     EXPECT_EQ(full.random.State(), CrtRandom(Seed).State());
 }
 
-// 0x53b7f1..0x53b8af: con más de 9 de vida, treinta veces la cola con la matriz de los ángulos y la posición más
-// (0, 0, −velocidad) girado; siempre la velocidad 2 menos y la luz por 0,7142857f. Sin el movimiento común ni rand().
+// 0x53b7f1..0x53b8af: with life over 9, thirty times the tail with the angles' matrix and the position plus (0, 0,
+// −speed) turned; always the speed 2 less and the light times 0.7142857f. Without the common movement or rand().
 TEST(SwirlJointsTest, TheSwirlUnwindsOnlyOnItsFirstStep)
 {
     SwirlWorld tested;
@@ -112,15 +112,15 @@ TEST(SwirlJointsTest, TheSwirlUnwindsOnlyOnItsFirstStep)
 
     ASSERT_TRUE(tested.Step().HasValue());
 
-    const auto matrix = Client::Render::Models::OriginalAngleMatrix(expected.angles);
+    const auto matrix = Client::Math::OriginalAngleMatrix(expected.angles);
     for (int turn = 0; turn < 30; ++turn)
     {
-        const glm::vec3 moved = Client::Render::Models::OriginalVectorRotate({0.0f, 0.0f, -20.0f}, matrix);
+        const glm::vec3 moved = Client::Math::OriginalVectorRotate({0.0f, 0.0f, -20.0f}, matrix);
         for (int axis = 0; axis < 3; ++axis)
             expected.position[axis] = F32(D(moved[axis]) + D(expected.position[axis]));
     }
     EXPECT_EQ(joint.position, expected.position);
-    // 0x535520 deja la cuenta en 30 − 1 con la cola llena.
+    // 0x535520 leaves the count at 30 − 1 with the tail full.
     EXPECT_EQ(joint.count, 29);
     EXPECT_EQ(joint.speed, 18.0f);
     for (int channel = 0; channel < 3; ++channel)

@@ -1,12 +1,12 @@
-#include "Scenes/SelectionInventory.h"
+#include "FrontEnd/SelectionInventory.h"
 
 #include "Crt/CrtRandom.h"
 #include "Models/LogicalAccess.h"
-#include "Scenes/NpcWindowState.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/ItemState.h"
+#include "Npc/NpcWindowState.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Kernel/ItemState.h"
 
 #include <gtest/gtest.h>
 
@@ -15,9 +15,9 @@
 
 TEST(SelectionInventoryTest, TheNpcGridsClearOnlyTheirTypeAndOccupation)
 {
-    auto world = std::make_unique<Client::Scenes::WorldState>();
+    auto world = std::make_unique<Client::Kernel::WorldState>();
     auto& npc = world->Runtime().npcWindows;
-    const auto prepare = [](std::span<Client::World::ItemState> cells)
+    const auto prepare = [](std::span<Client::Kernel::ItemState> cells)
     {
         for (auto& cell : cells)
         {
@@ -36,13 +36,13 @@ TEST(SelectionInventoryTest, TheNpcGridsClearOnlyTheirTypeAndOccupation)
     npc.jewels.bundles.rows.push_back({1, 9, 2});
     Client::Crt::CrtRandom random(42);
     auto expected = random;
-    expected.Discard(Client::Render::Models::OwnRecordCloseRandoms);
-    Client::Scenes::ClearSelectionInventory(*world, random);
-    const auto check = [](std::span<const Client::World::ItemState> cells)
+    expected.Discard(Client::Models::OwnRecordCloseRandoms);
+    Client::FrontEnd::ClearSelectionInventory(*world, random);
+    const auto check = [](std::span<const Client::Kernel::ItemState> cells)
     {
         for (const auto& cell : cells)
         {
-            EXPECT_EQ(cell.id, Client::Scenes::EmptyOwnItemId);
+            EXPECT_EQ(cell.id, Client::Kernel::EmptyOwnItemId);
             EXPECT_EQ(cell.occupied, 0);
             EXPECT_EQ(cell.scalar1Low, 0x1234u);
         }

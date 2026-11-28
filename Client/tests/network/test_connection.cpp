@@ -15,7 +15,7 @@
 #include "Network/PacketSerials.h"
 #include "Network/SendQueue.h"
 #include "Network/SocketError.h"
-#include "Protocol/Dispatcher.h"
+#include "Session/Dispatcher.h"
 
 #include "support/Bytes.h"
 #include "support/ClaimsMoreSocket.h"
@@ -56,6 +56,11 @@ using namespace std::chrono_literals;
 using Client::Core::Expected;
 using Client::Core::Log;
 using Client::Core::LogLevel;
+using Client::Crypto::CipherBlockSize;
+using Client::Crypto::CryptoError;
+using Client::Crypto::CryptoErrorText;
+using Client::Crypto::DecryptBlock;
+using Client::Crypto::PlainBlockSize;
 using Client::Network::CloseReason;
 using Client::Network::CloseReasonText;
 using Client::Network::Connection;
@@ -78,11 +83,6 @@ using Client::Network::ReceiveChunkSize;
 using Client::Network::SerialCheck;
 using Client::Network::SlowConnectStart;
 using Client::Network::SocketError;
-using Client::Network::Crypto::CipherBlockSize;
-using Client::Network::Crypto::CryptoError;
-using Client::Network::Crypto::CryptoErrorText;
-using Client::Network::Crypto::DecryptBlock;
-using Client::Network::Crypto::PlainBlockSize;
 using Client::Tests::AsTheGameServerReceives;
 using Client::Tests::Bytes;
 using Client::Tests::ClaimsMoreSocket;
@@ -999,7 +999,7 @@ TEST_F(ConnectionTest, MixedOriginsSurviveEverySplitAndReachTheHandler)
         std::vector<bool> handledOrigins;
         Client::Protocol::Dispatcher dispatcher(m_log);
         // Sólo transporte hasta un handler de la firma existente; no aplica política F3/03.
-        ASSERT_TRUE(dispatcher.On(0xF3, 0x03,
+        ASSERT_TRUE(dispatcher.On(Client::Network::Opcode{0xF3}, Client::Network::Subcode{0x03},
                                   [&](const Packet& packet)
                                   {
                                       handledBytes.emplace_back(packet.Bytes().begin(), packet.Bytes().end());

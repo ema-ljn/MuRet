@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <span>
 
-namespace Client::Data::Tables
+namespace Client::Tables
 {
 namespace
 {
@@ -31,7 +31,7 @@ MonsterSkills MonsterSkillTable::Of(std::uint16_t kind) const
     if (const auto found = records.find(kind); found != records.end())
         return found->second;
     MonsterSkills empty;
-    // 0x54a44f..0x54a461: los seis dwords desde 0x7437670, el tipo 0.
+    // 0x54a44f..0x54a461: the six dwords from 0x7437670, type 0.
     if (kind == 0)
     {
         empty.skills.fill(-1);
@@ -40,26 +40,26 @@ MonsterSkills MonsterSkillTable::Of(std::uint16_t kind) const
     return empty;
 }
 
-Core::Expected<MonsterSkillTable, DataError> LoadMonsterSkillTable(std::span<const std::byte> file)
+Core::Expected<MonsterSkillTable, Data::DataError> LoadMonsterSkillTable(std::span<const std::byte> file)
 {
     if (file.size() < CountSize)
-        return Core::Unexpected(DataError::FileTooShort);
-    // 0x54a490: la cuenta, en claro; 0x54a49b..0x54a4a0 la compara con signo.
+        return Core::Unexpected(Data::DataError::FileTooShort);
+    // 0x54a490: the count, in the clear; 0x54a49b..0x54a4a0 compares it signed.
     const std::int32_t count = Int32At(file, 0);
     MonsterSkillTable table;
     for (std::int32_t i = 0; i < count; ++i)
     {
         const std::size_t offset = CountSize + static_cast<std::size_t>(i) * MonsterSkillRecordSize;
         if (file.size() < offset + MonsterSkillRecordSize)
-            return Core::Unexpected(DataError::FileTooShort);
-        // 0x54a4a8..0x54a4b0: fread de 0x1c en el bloque y 0x5496c0 sobre él.
+            return Core::Unexpected(Data::DataError::FileTooShort);
+        // 0x54a4a8..0x54a4b0: fread of 0x1c into the block and 0x5496c0 over it.
         std::array<std::byte, MonsterSkillRecordSize> block{};
         std::ranges::copy(file.subspan(offset, MonsterSkillRecordSize), block.begin());
-        Core::Xor3(block);
+        Crypto::Xor3(block);
         const std::span<const std::byte> bytes(block);
         const std::int32_t kind = Int32At(bytes, 0);
         if (kind < 0 || kind > LastKind)
-            return Core::Unexpected(DataError::InvalidData);
+            return Core::Unexpected(Data::DataError::InvalidData);
         MonsterSkills& skills = table.records[static_cast<std::uint16_t>(kind)];
         for (std::size_t s = 0; s < MonsterSkillCount; ++s)
             skills.skills[s] = Int32At(bytes, 4 + 4 * s);
@@ -67,4 +67,4 @@ Core::Expected<MonsterSkillTable, DataError> LoadMonsterSkillTable(std::span<con
     }
     return table;
 }
-} // namespace Client::Data::Tables
+} // namespace Client::Tables

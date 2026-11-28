@@ -1,9 +1,9 @@
-#include "World/Particles.h"
+#include "Particles/Particles.h"
 
 #include "Crt/CrtRandom.h"
 #include "Math/X87.h"
 #include "Math/OriginalRotation.h"
-#include "World/PortableParticleTrigonometry.h"
+#include "Particles/PortableParticleTrigonometry.h"
 
 #include "support/ParticleDrawRecorder.h"
 
@@ -18,23 +18,23 @@
 #include <functional>
 #include <optional>
 
-// La sangre 5e4 del golpe con daño (CL9 hito 3, fase 2d): 0x542b3b (la creación), 0x546b04 (el paso) y 0x5487b9 (el
-// dibujo). 06, "El paso del ataque".
+// Blood 5e4 of the damaging hit: 0x542b3b (creation), 0x546b04 (step) and 0x5487b9 (drawing). 06, "El paso del
+// ataque".
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::World::BloodParticle;
-using Client::World::Particle;
-using Client::World::Particles;
+using Client::Particles::BloodParticle;
+using Client::Particles::Particle;
+using Client::Particles::Particles;
 
 constexpr std::uint32_t Seed = 0x2468aceu;
 const float Brake = std::bit_cast<float>(0x3f733333u);
 
 using Client::Math::F32;
 
-// 0x542b3b..0x542bf3: la vida 12, la escala ((rand() & 3) + 8) · 0,05f que pisa la del pedido, el giro x rand() % 360,
-// la velocidad (0; −((rand() & 15) + 8); rand() % 6 − 3) girada por los ángulos del pedido y la luz (0,1f; 0; 0), con
-// cuatro rand() y el prefijo de siempre (la posición en +0x14 y en +0x6c, +0x4c en 1). No lee el subtipo.
+// 0x542b3b..0x542bf3: life 12, scale ((rand() & 3) + 8) · 0.05f overwriting the requested one, turn x rand() % 360,
+// velocity (0; −((rand() & 15) + 8); rand() % 6 − 3) turned by the requested angles and light (0.1f; 0; 0), with four
+// rand() and the usual prefix (position in +0x14 and +0x6c, +0x4c at 1). It does not read the subtype.
 TEST(BloodParticlesTest, TheBloodTakesFourDrawsAndFallsAlongTheStrikersAngles)
 {
     for (const glm::vec3 angles : {glm::vec3(0.0f), glm::vec3(0.0f, 0.0f, 90.0f), glm::vec3(10.0f, 20.0f, 250.0f)})
@@ -61,9 +61,9 @@ TEST(BloodParticlesTest, TheBloodTakesFourDrawsAndFallsAlongTheStrikersAngles)
         EXPECT_EQ(blood.life, 12);
         EXPECT_EQ(blood.scale, F32(size * static_cast<double>(std::bit_cast<float>(0x3d4ccccdu))));
         EXPECT_EQ(blood.angles, (glm::vec3{static_cast<float>(turn), angles.y, angles.z}));
-        EXPECT_EQ(blood.velocity, Client::Render::Models::OriginalVectorRotate(
+        EXPECT_EQ(blood.velocity, Client::Math::OriginalVectorRotate(
                                       glm::vec3(0.0f, -static_cast<float>(fall), static_cast<float>(side)),
-                                      Client::Render::Models::OriginalAngleMatrix(angles)));
+                                      Client::Math::OriginalAngleMatrix(angles)));
         EXPECT_EQ(blood.light, (glm::vec3{std::bit_cast<float>(0x3dcccccdu), 0.0f, 0.0f}));
         EXPECT_EQ(blood.position, point);
         EXPECT_EQ(blood.start, point);
@@ -76,9 +76,9 @@ TEST(BloodParticlesTest, TheBloodTakesFourDrawsAndFallsAlongTheStrikersAngles)
     }
 }
 
-// 0x5446e0 con la 5e4: después de la vida y del movimiento común (la velocidad girada por sus ángulos, 0x4e98d0), la
-// velocidad por 0,95f, el cuadro (12 − vida) / 3 y la posición más la velocidad sin girar; la x con el producto sin
-// redondear. Se apaga en el paso 12, con el cuadro 4. Cada paso saca los dos rand() del viento y nada más.
+// 0x5446e0 with 5e4: after the life and the common movement (the velocity turned by its angles, 0x4e98d0), velocity
+// times 0.95f, frame (12 − life) / 3 and position plus the unturned velocity; the x with the unrounded product. It goes
+// off at step 12, with frame 4. Each step takes the wind's two rand() and nothing else.
 TEST(BloodParticlesTest, TheBloodBrakesCountsItsFramesAndDiesAtTwelve)
 {
     Particles particles;
@@ -88,15 +88,15 @@ TEST(BloodParticlesTest, TheBloodBrakesCountsItsFramesAndDiesAtTwelve)
                                    glm::vec3(1.0f), 0, 1.0f, 0.0f, random)
                     .HasValue());
     Particle& blood = particles.All()[0];
-    Client::World::PortableParticleTrigonometry trigonometry;
+    Client::Particles::PortableParticleTrigonometry trigonometry;
     const float clock = 0.0f;
     const std::int32_t map = 0;
     for (int step = 1; step <= 12; ++step)
     {
         SCOPED_TRACE(step);
         Particle expected = blood;
-        const glm::vec3 turned = Client::Render::Models::OriginalVectorRotate(
-            expected.velocity, Client::Render::Models::OriginalAngleMatrix(expected.angles));
+        const glm::vec3 turned =
+            Client::Math::OriginalVectorRotate(expected.velocity, Client::Math::OriginalAngleMatrix(expected.angles));
         for (int k = 0; k < 3; ++k)
             expected.position[k] = F32(static_cast<double>(turned[k]) + expected.position[k]);
         const double x = static_cast<double>(expected.velocity.x) * static_cast<double>(Brake);
@@ -110,7 +110,7 @@ TEST(BloodParticlesTest, TheBloodBrakesCountsItsFramesAndDiesAtTwelve)
         static_cast<void>(wind.Next());
 
         const auto stepped =
-            Client::World::StepParticlesChecked(particles, random, std::cref(clock), &map, trigonometry);
+            Client::Particles::StepParticlesChecked(particles, random, std::cref(clock), &map, trigonometry);
 
         ASSERT_TRUE(stepped.HasValue());
         EXPECT_EQ(blood.life, 12 - step);
@@ -122,8 +122,8 @@ TEST(BloodParticlesTest, TheBloodBrakesCountsItsFramesAndDiesAtTwelve)
     }
 }
 
-// 0x548644 → 0x5487b9: la 5e4 va con la mezcla de su material, sin giro, con la celda del cuadro en el atlas de 2 × 2
-// (la u de cuadro % 2 y la v de cuadro / 2, cada una · 0,5f) y el tamaño (0,5f; 0,5f).
+// 0x548644 → 0x5487b9: 5e4 goes with its material's blend, without turn, with the frame's cell in the 2 × 2 atlas (u
+// from frame % 2 and v from frame / 2, each · 0.5f) and size (0.5f; 0.5f).
 TEST(BloodParticlesTest, TheBloodDrawsItsFrameFromATwoByTwoAtlas)
 {
     Particle blood;

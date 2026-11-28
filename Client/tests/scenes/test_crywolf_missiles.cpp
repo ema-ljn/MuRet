@@ -1,13 +1,14 @@
 #include "Crt/CrtRandom.h"
-#include "Scenes/EventPackets.h"
-#include "Protocol/Events.h"
-#include "Scenes/WorldState.h"
-#include "Scenes/WorldMap.h"
-#include "World/ModelEffects.h"
-#include "World/GameModelEffects.h"
-#include "World/Particles.h"
-#include "World/ParticleOwner.h"
-#include "World/TerrainLighting.h"
+#include "Events/EventPackets.h"
+#include "Protocol/Events/Events.h"
+#include "Kernel/WorldState.h"
+#include "Kernel/WorldMap.h"
+#include "Effects/ModelEffects.h"
+#include "Effects/GameModelEffects.h"
+#include "Particles/Particles.h"
+#include "Particles/ParticleOwner.h"
+#include "Terrain/TerrainLighting.h"
+#include "Audio/SoundId.h"
 #include "support/Bytes.h"
 #include "support/Packets.h"
 #include "support/PlayerActors.h"
@@ -25,13 +26,13 @@ TEST(CrywolfMissilesTest, TheEffectPacketCreatesAllThreeNativeDirections)
          {std::uint8_t{0x3e}, std::uint8_t{0xb7}, std::uint8_t{0x7a}, std::uint8_t{0x74}})
     {
         SCOPED_TRACE(direction);
-        auto world = std::make_unique<Client::Scenes::WorldState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
         Client::Crt::CrtRandom random(7);
         const auto wire =
             Client::Tests::PacketOf(Client::Tests::Bytes({0xc1, 0x0a, 0xbd, 0x0c, 0, 0, direction, 0xff, 12, 34}));
         const auto read = Client::Protocol::Events::ReadEventPacket(wire);
         ASSERT_TRUE(read.HasValue());
-        const auto applied = Client::Scenes::ApplyEventPacket(read.Value(), {.world = *world, .random = random});
+        const auto applied = Client::Events::ApplyEventPacket(read.Value(), {.world = *world, .random = random});
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
         const auto& effect = world->Map().effects.Effects()[0];
         EXPECT_EQ(effect.type, 0xee);
@@ -54,9 +55,9 @@ TEST(CrywolfMissilesTest, TheEffectPacketCreatesAllThreeNativeDirections)
 
 TEST(CrywolfMissilesTest, TheSeenMissileCreatesThreeOwnedParticlesBeforeTheCommonMotion)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    auto effects = std::make_unique<Client::World::ModelEffects>();
-    auto lighting = std::make_unique<Client::World::TerrainLighting>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    auto effects = std::make_unique<Client::Effects::ModelEffects>();
+    auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
     const auto made =
         effects->CreateCrywolfMissile({.type = 0xee, .position = {1000, 2000, 300}, .angles = {10, 20, 30}});
     ASSERT_TRUE(made);
@@ -64,7 +65,7 @@ TEST(CrywolfMissilesTest, TheSeenMissileCreatesThreeOwnedParticlesBeforeTheCommo
     effect.seen = true;
     effect.transform.angles = {0, 0, 0};
     Client::Crt::CrtRandom random(7);
-    const auto stepped = Client::World::StepGameModelEffect(
+    const auto stepped = Client::Effects::StepGameModelEffect(
         effect, nullptr, *particles, 0, random, nullptr,
         {.terrainHeight = [](float, float) { return 0.0; }, .effects = effects.get(), .lighting = lighting.get()});
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
@@ -80,7 +81,8 @@ TEST(CrywolfMissilesTest, TheSeenMissileCreatesThreeOwnedParticlesBeforeTheCommo
     EXPECT_EQ(pool[2].subtype, 9);
     EXPECT_EQ(pool[1].position, (glm::vec3{1000, 2000, 300}));
     EXPECT_EQ(pool[2].position, pool[1].position);
-    EXPECT_EQ(pool[0].typedOwner, (Client::World::ParticleOwner{Client::World::ParticleOwnerKind::ModelEffect, 0}));
+    EXPECT_EQ(pool[0].typedOwner,
+              (Client::Particles::ParticleOwner{Client::Particles::ParticleOwnerKind::ModelEffect, 0}));
     EXPECT_EQ(pool[1].typedOwner, pool[0].typedOwner);
     EXPECT_EQ(pool[2].typedOwner, pool[0].typedOwner);
     EXPECT_EQ(pool[1].light, glm::vec3(1));
@@ -89,9 +91,9 @@ TEST(CrywolfMissilesTest, TheSeenMissileCreatesThreeOwnedParticlesBeforeTheCommo
 
 TEST(CrywolfMissilesTest, TheImpactKeepsCallerRandomsAndTheCommonTailWithBothPoolsFull)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    auto effects = std::make_unique<Client::World::ModelEffects>();
-    auto lighting = std::make_unique<Client::World::TerrainLighting>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    auto effects = std::make_unique<Client::Effects::ModelEffects>();
+    auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
     const auto made = effects->CreateCrywolfMissile({.type = 0xee, .position = {1000, 2000, 30}});
     ASSERT_TRUE(made);
     auto& effect = effects->Effects()[*made];
@@ -103,11 +105,11 @@ TEST(CrywolfMissilesTest, TheImpactKeepsCallerRandomsAndTheCommonTailWithBothPoo
         e.alive = true;
     float shake = 0;
     Client::Crt::CrtRandom random(7);
-    const auto stepped = Client::World::StepGameModelEffect(effect, nullptr, *particles, 0, random, nullptr,
-                                                            {.terrainHeight = [](float, float) { return 0.0; },
-                                                             .effects = effects.get(),
-                                                             .lighting = lighting.get(),
-                                                             .cameraShake = &shake});
+    const auto stepped = Client::Effects::StepGameModelEffect(effect, nullptr, *particles, 0, random, nullptr,
+                                                              {.terrainHeight = [](float, float) { return 0.0; },
+                                                               .effects = effects.get(),
+                                                               .lighting = lighting.get(),
+                                                               .cameraShake = &shake});
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(7, 341).State());
     EXPECT_EQ(effect.objectState.hiddenMesh, 99);
@@ -118,13 +120,13 @@ TEST(CrywolfMissilesTest, TheImpactKeepsCallerRandomsAndTheCommonTailWithBothPoo
     EXPECT_FLOAT_EQ(effect.alpha, 0.9523810148239136f);
     EXPECT_LT(shake, 0);
 }
-// 0x51fff0(kind1): ocho bursts de20 chispas (cinco sorteos cada una) y dos piedras (cinco cada una).
-// Más6 del fuego6ac/0, cuarenta sorteos caller por grupo, dieciséis selectores y cinco de la cola del misil.
+// 0x51fff0(kind 1): eight bursts of 20 sparks (five draws each) and two stones (five each). Plus 6 from fire
+// 0x6ac/0, forty caller draws per group, sixteen selectors and five from the missile's tail.
 TEST(CrywolfMissilesTest, TheNormalImpactBuildsAllEightBurstsSixteenStonesAndTheCrater)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    auto effects = std::make_unique<Client::World::ModelEffects>();
-    auto lighting = std::make_unique<Client::World::TerrainLighting>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    auto effects = std::make_unique<Client::Effects::ModelEffects>();
+    auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
     const auto made = effects->CreateCrywolfMissile({.type = 0xee, .position = {1000, 2000, 30}});
     ASSERT_TRUE(made);
     auto& effect = effects->Effects()[*made];
@@ -132,12 +134,13 @@ TEST(CrywolfMissilesTest, TheNormalImpactBuildsAllEightBurstsSixteenStonesAndThe
     float shake = 0;
     std::vector<int> sounds;
     Client::Crt::CrtRandom random(7);
-    const auto stepped = Client::World::StepGameModelEffect(effect, nullptr, *particles, 0, random, nullptr,
-                                                            {.terrainHeight = [](float, float) { return 0.0; },
-                                                             .effects = effects.get(),
-                                                             .lighting = lighting.get(),
-                                                             .cameraShake = &shake,
-                                                             .sound = [&](int sound) { sounds.push_back(sound); }});
+    const auto stepped = Client::Effects::StepGameModelEffect(
+        effect, nullptr, *particles, 0, random, nullptr,
+        {.terrainHeight = [](float, float) { return 0.0; },
+         .effects = effects.get(),
+         .lighting = lighting.get(),
+         .cameraShake = &shake,
+         .sound = [&](Client::Audio::SoundId sound) { sounds.push_back(sound.Value()); }});
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(7, 1227).State());
     EXPECT_EQ(std::ranges::count_if(particles->All(), [](const auto& p) { return p.alive; }), 169);

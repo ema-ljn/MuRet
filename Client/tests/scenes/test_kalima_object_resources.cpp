@@ -1,5 +1,5 @@
-#include "Scenes/ModelTextureTable.h"
-#include "Scenes/TerrainTiles.h"
+#include "Assets/ModelTextureTable.h"
+#include "Assets/TerrainTiles.h"
 
 #include "Core/Expected.h"
 #include "Data/Textures/Sampling.h"
@@ -17,8 +17,8 @@
 TEST(KalimaObjectResourcesTest, AllThirtyTwoNativeCausticsAreLoadedFromRealDataIntoTheirSharedSlots)
 {
     Client::Tests::FakeTextureStore store;
-    Client::Scenes::ModelTextureTable table;
-    Client::Scenes::TerrainTiles tiles(store);
+    Client::Assets::ModelTextureTable table;
+    Client::Assets::TerrainTiles tiles(store);
     tiles.BindTextureTable(table);
     std::vector<std::string> skipped;
     const auto result = tiles.Load(Client::Tests::RepoDataDir(), 24, skipped);
@@ -31,7 +31,7 @@ TEST(KalimaObjectResourcesTest, AllThirtyTwoNativeCausticsAreLoadedFromRealDataI
         EXPECT_EQ(loaded->sampling.wrap, Client::Data::Textures::Wrap::Repeat);
         EXPECT_EQ(table.References(Client::Render::TextureSlot{slot}), 1);
     }
-    // Los 2 de Kalima, las 32 cáusticas, la gota 0x607, light01/0x68 del epílogo y 0x122.
+    // Kalima's 2, the 32 caustics, drop 0x607, light01/0x68 of the epilogue and 0x122.
     EXPECT_EQ(store.Size(), 37u);
     tiles.Release();
     EXPECT_EQ(store.Size(), 0u);
@@ -39,21 +39,21 @@ TEST(KalimaObjectResourcesTest, AllThirtyTwoNativeCausticsAreLoadedFromRealDataI
 
 TEST(KalimaObjectResourcesTest, TheSharedBssCycleAdvancesOnceAfterWindWithoutAddingRandomDraws)
 {
-    Client::Render::Models::ClothWorld world;
+    Client::Models::ClothWorld world;
     EXPECT_EQ(world.waterTextureFrame, 0u);
-    Client::Render::Models::ClothWorld expected = world;
+    Client::Models::ClothWorld expected = world;
     for (int step = 1; step <= 33; ++step)
     {
-        Client::Render::Models::StepTheClothWorld(world);
+        Client::Models::StepTheClothWorld(world);
         for (int walk = 0; walk < 5; ++walk)
-            Client::Render::Models::WalkTheWind(expected);
+            Client::Models::WalkTheWind(expected);
         for (int close = 0; close < 4; ++close)
             static_cast<void>(expected.random.Next());
         EXPECT_EQ(world.waterTextureFrame, static_cast<std::uint32_t>(step % 32));
         EXPECT_EQ(world.random.State(), expected.random.State());
     }
     const auto projected = world;
-    Client::Render::Models::StepTheClothWorld(world);
+    Client::Models::StepTheClothWorld(world);
     EXPECT_EQ(projected.waterTextureFrame, 1u);
     EXPECT_EQ(world.waterTextureFrame, 2u);
 }

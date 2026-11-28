@@ -1,9 +1,10 @@
-#include "World/GameModelEffects.h"
+#include "Effects/GameModelEffects.h"
 
 #include "Crt/CrtRandom.h"
-#include "World/ModelEffects.h"
-#include "World/Particles.h"
-#include "World/TerrainLighting.h"
+#include "Effects/ModelEffects.h"
+#include "Particles/Particles.h"
+#include "Terrain/TerrainLighting.h"
+#include "Audio/SoundId.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -17,9 +18,9 @@ namespace
 {
 TEST(CrywolfEffectsTest, TheCraterFadesBeforeItsLastCommonStep)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    auto lighting = std::make_unique<Client::World::TerrainLighting>();
-    Client::World::ModelEffect crater;
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
+    Client::Effects::ModelEffect crater;
     crater.alive = true;
     crater.type = 0x636;
     crater.life = 1;
@@ -28,8 +29,8 @@ TEST(CrywolfEffectsTest, TheCraterFadesBeforeItsLastCommonStep)
     crater.alpha = 0.75f;
     Client::Crt::CrtRandom random(7);
     const auto stepped =
-        Client::World::StepGameModelEffect(crater, nullptr, *particles, 0, random, nullptr,
-                                           Client::World::ModelEffectStepServices{.lighting = lighting.get()});
+        Client::Effects::StepGameModelEffect(crater, nullptr, *particles, 0, random, nullptr,
+                                             Client::Effects::ModelEffectStepServices{.lighting = lighting.get()});
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_FALSE(crater.alive);
     EXPECT_EQ(crater.life, 0);
@@ -40,16 +41,16 @@ TEST(CrywolfEffectsTest, TheCraterFadesBeforeItsLastCommonStep)
 }
 TEST(CrywolfEffectsTest, TheAttackWaveGrowsAndFadesWithoutLosingItsColor)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    Client::World::ModelEffect wave;
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    Client::Effects::ModelEffect wave;
     wave.alive = true;
-    wave.type = Client::World::ShockWaveEffect;
+    wave.type = Client::Effects::ShockWaveEffect;
     wave.subtype = 8;
     wave.life = 5;
     wave.transform.scale = 3;
     wave.light = {1, 0.6f, 0.4f};
     Client::Crt::CrtRandom random(7);
-    const auto stepped = Client::World::StepGameModelEffect(wave, nullptr, *particles, 0, random);
+    const auto stepped = Client::Effects::StepGameModelEffect(wave, nullptr, *particles, 0, random);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(wave.life, 4);
     EXPECT_EQ(wave.transform.scale, 4);
@@ -62,12 +63,12 @@ TEST(CrywolfEffectsTest, TheFireworkEmitterKeepsCallerAndAllocatedChildRandoms)
 {
     for (const bool full : {false, true})
     {
-        auto particles = std::make_unique<Client::World::Particles>();
-        auto effects = std::make_unique<Client::World::ModelEffects>();
+        auto particles = std::make_unique<Client::Particles::Particles>();
+        auto effects = std::make_unique<Client::Effects::ModelEffects>();
         if (full)
             for (auto& effect : effects->Effects())
                 effect.alive = true;
-        Client::World::ModelEffect emitter;
+        Client::Effects::ModelEffect emitter;
         emitter.alive = true;
         emitter.type = 0x60e;
         emitter.life = 75;
@@ -76,11 +77,12 @@ TEST(CrywolfEffectsTest, TheFireworkEmitterKeepsCallerAndAllocatedChildRandoms)
         Client::Crt::CrtRandom random(0);
         std::vector<int> sounds;
         std::vector<std::pair<int, glm::vec3>> soundsAt;
-        const auto stepped = Client::World::StepGameModelEffect(
+        const auto stepped = Client::Effects::StepGameModelEffect(
             emitter, nullptr, *particles, 0, random, nullptr,
             {.effects = effects.get(),
-             .sound = [&sounds](int sound) { sounds.push_back(sound); },
-             .soundAt = [&soundsAt](int sound, const glm::vec3& origin) { soundsAt.emplace_back(sound, origin); }});
+             .sound = [&sounds](Client::Audio::SoundId sound) { sounds.push_back(sound.Value()); },
+             .soundAt = [&soundsAt](Client::Audio::SoundId sound, const glm::vec3& origin)
+             { soundsAt.emplace_back(sound.Value(), origin); }});
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(emitter.life, 74);
         EXPECT_EQ(random.State(), full ? 0x1e278e7au : 0x098520c4u);
@@ -102,11 +104,11 @@ TEST(CrywolfEffectsTest, TheFireworkEmitterKeepsCallerAndAllocatedChildRandoms)
 
 TEST(CrywolfEffectsTest, TheLastFireworkStillSoundsAndDiesWithTheParticlesFull)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    auto lighting = std::make_unique<Client::World::TerrainLighting>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
     for (auto& particle : particles->All())
         particle.alive = true;
-    Client::World::ModelEffect firework;
+    Client::Effects::ModelEffect firework;
     firework.alive = true;
     firework.type = 0x60d;
     firework.life = 1;
@@ -115,29 +117,30 @@ TEST(CrywolfEffectsTest, TheLastFireworkStillSoundsAndDiesWithTheParticlesFull)
     Client::Crt::CrtRandom random(0);
     std::vector<int> sounds;
     std::vector<std::pair<int, glm::vec3>> soundsAt;
-    const auto stepped = Client::World::StepGameModelEffect(
+    const auto stepped = Client::Effects::StepGameModelEffect(
         firework, nullptr, *particles, 0, random, nullptr,
         {.lighting = lighting.get(),
-         .sound = [&sounds](int sound) { sounds.push_back(sound); },
-         .soundAt = [&soundsAt](int sound, const glm::vec3& origin) { soundsAt.emplace_back(sound, origin); }});
+         .sound = [&sounds](Client::Audio::SoundId sound) { sounds.push_back(sound.Value()); },
+         .soundAt = [&soundsAt](Client::Audio::SoundId sound, const glm::vec3& origin)
+         { soundsAt.emplace_back(sound.Value(), origin); }});
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(random.State(), 0x098520c4u);
     EXPECT_FALSE(firework.alive);
     EXPECT_TRUE(sounds.empty());
     EXPECT_EQ(soundsAt, (std::vector<std::pair<int, glm::vec3>>{{0x59, {1000, 2000, 100}}}));
-    auto expectedLighting = std::make_unique<Client::World::TerrainLighting>();
-    Client::World::AddTerrainLight(*expectedLighting, 1000, 2000,
-                                   {0.040000010281801224f, 0.030000008642673492f, 0.020000005140900612f}, 1);
+    auto expectedLighting = std::make_unique<Client::Terrain::TerrainLighting>();
+    Client::Terrain::AddTerrainLight(*expectedLighting, 1000, 2000,
+                                     {0.040000010281801224f, 0.030000008642673492f, 0.020000005140900612f}, 1);
     EXPECT_EQ(lighting->cells, expectedLighting->cells);
 }
 TEST(CrywolfEffectsTest, TheLastFireworkFillsTheOnlyParticleRoomAndKeepsTheRemainingCallerWork)
 {
-    auto particles = std::make_unique<Client::World::Particles>();
-    auto lighting = std::make_unique<Client::World::TerrainLighting>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
+    auto lighting = std::make_unique<Client::Terrain::TerrainLighting>();
     for (auto& particle : particles->All())
         particle.alive = true;
     particles->All()[0].alive = false;
-    Client::World::ModelEffect firework;
+    Client::Effects::ModelEffect firework;
     firework.alive = true;
     firework.type = 0x60d;
     firework.life = 1;
@@ -145,9 +148,10 @@ TEST(CrywolfEffectsTest, TheLastFireworkFillsTheOnlyParticleRoomAndKeepsTheRemai
     firework.transform.position = {1000, 2000, 100};
     Client::Crt::CrtRandom random(0);
     std::vector<int> sounds;
-    const auto stepped = Client::World::StepGameModelEffect(
+    const auto stepped = Client::Effects::StepGameModelEffect(
         firework, nullptr, *particles, 0, random, nullptr,
-        {.lighting = lighting.get(), .sound = [&sounds](int sound) { sounds.push_back(sound); }});
+        {.lighting = lighting.get(),
+         .sound = [&sounds](Client::Audio::SoundId sound) { sounds.push_back(sound.Value()); }});
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(random.State(), 0x7e1dbec8u);
     EXPECT_EQ(sounds, (std::vector<int>{0x59}));

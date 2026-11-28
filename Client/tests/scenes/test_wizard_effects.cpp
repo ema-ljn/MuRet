@@ -1,22 +1,27 @@
 #include "Models/IModelLibrary.h"
-#include "Scenes/WizardEffects.h"
+#include "Effects/WizardEffects.h"
 
 #include "Crt/CrtRandom.h"
 #include "Data/Models/Model.h"
-#include "Data/Models/PlayerModels.h"
+#include "Kernel/ModelEffectArguments.h"
+#include "Tables/PlayerModels.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/CharacterDrawing.h"
-#include "Scenes/FaunaJointCreation.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldMap.h"
-#include "Scenes/WorldState.h"
-#include "World/IFishStepServices.h"
-#include "World/ModelEffects.h"
-#include "World/Sprites.h"
-#include "World/WizardModelEffects.h"
+#include "Kernel/ActorState.h"
+#include "Actors/Drawing/CharacterDrawing.h"
+#include "Joints/FaunaJointCreation.h"
+#include "Kernel/DrawTailState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldMap.h"
+#include "Kernel/GameContext.h"
+#include "Kernel/WorldState.h"
+#include "Kernel/JointRequest.h"
+#include "Effects/ModelEffects.h"
+#include "Particles/Sprites.h"
+#include "Effects/WizardModelEffects.h"
+
+#include "support/LentWorld.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -32,11 +37,11 @@
 
 namespace
 {
-using Client::Scenes::ActorState;
+using Client::Kernel::ActorState;
 
-// Los esqueletos del juego (0x5769ad8 + tipo · 0xe0): Player.bmd con 0xc3 acciones y un monstruo con 6; el resto no
-// está (el registro sin acciones).
-class PushedModels final : public Client::Render::Models::IModelLibrary
+// The game's skeletons (0x5769ad8 + type · 0xe0): Player.bmd with 0xc3 actions and a monster with 6; the rest is
+// missing (the record without actions).
+class PushedModels final : public Client::Models::IModelLibrary
 {
 public:
     static constexpr std::uint16_t Monster = 0x10;
@@ -45,40 +50,40 @@ public:
         player.actions.resize(0xc3);
         monster.actions.resize(6);
     }
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t model) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId model) const override
     {
-        if (model == Client::Data::Models::PlayerSkeletonModel)
+        if (model.Value() == Client::Tables::PlayerSkeletonModel)
             return &player;
-        return model == Monster ? &monster : nullptr;
+        return model.Value() == Monster ? &monster : nullptr;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return {};
     }
-    Client::Render::Models::Skeleton player;
-    Client::Render::Models::Skeleton monster;
+    Client::Models::Skeleton player;
+    Client::Models::Skeleton monster;
 };
 
-// 0x524a8d..0x524b21: el 0xc2/4 que toca el suelo recorre los 400 primeros personajes del pool y empuja a los vivos,
-// vistos (+0x16c), que no son el héroe ([0x743a170]), sin morirse (+0x389) y a 200 o menos en x e y: el 0x20a con
-// Fenrir (+0x318 en 0x1c37) con 0x4e9cd0 (0x68 con sólo la derecha), el 0x20a sin él con 0x4ea030(0xc2) y los demás
-// con 0x4ea030(5), que no pone una acción que el modelo no tiene. Sigue con todos y no saca rand().
+// 0x524a8d..0x524b21: the 0xc2/4 that touches the ground walks the pool's first 400 characters and pushes the live,
+// seen (+0x16c) ones that are not the hero ([0x743a170]), not dying (+0x389) and within 200 in x and y: the 0x20a with
+// Fenrir (+0x318 at 0x1c37) with 0x4e9cd0 (0x68 with only the right), the 0x20a without it with 0x4ea030(0xc2) and the
+// others with 0x4ea030(5), which does not set an action the model lacks. It goes on with all and draws no rand().
 TEST(WizardEffectsTest, TheFallingFirePushesWhoIsClose)
 {
     constexpr std::size_t Hero = 3;
     constexpr std::uint8_t Standing = 1;
     constexpr std::uint16_t Missing = 0x11;
     constexpr std::uint16_t Sword = 0;
-    auto world = std::make_unique<Client::Scenes::WorldState>();
+    auto world = Client::Tests::LentWorld();
     world->Runtime().hero = Hero;
     const PushedModels models;
     Client::Crt::CrtRandom random(1);
-    const Client::World::WizardEffectServices services =
-        Client::Scenes::WizardEffectServicesOf(*world, random, Client::Scenes::WizardSceneParts{.models = &models});
+    const Client::Effects::WizardEffectServices services =
+        Client::Effects::WizardEffectServicesOf(*world, random, Client::Effects::WizardSceneParts{.models = &models});
     ASSERT_TRUE(services.pushAround);
     const auto place = [&world](std::size_t slot, std::uint16_t type, float x, float y) -> ActorState&
     {
@@ -92,12 +97,12 @@ TEST(WizardEffectsTest, TheFallingFirePushesWhoIsClose)
         actor.animation.frame = 2.0f;
         return actor;
     };
-    const std::uint16_t player = Client::Data::Models::PlayerSkeletonModel;
+    const std::uint16_t player = Client::Tables::PlayerSkeletonModel;
     ActorState& justThere = place(7, player, 1000.0f, 1200.0f); // a 200 justo
-    ActorState& rider = place(8, player, 1120.0f, 1160.0f);     // la raíz de 120² + 160²
+    ActorState& rider = place(8, player, 1120.0f, 1160.0f);     // the square root of 120² + 160²
     rider.pet.model = 0x1c37;
     rider.hands[0].model = Sword;
-    rider.hands[1].model = Client::Scenes::NoItemModel;
+    rider.hands[1].model = Client::Kernel::NoItemModel;
     ActorState& monster = place(9, PushedModels::Monster, 900.0f, 900.0f);
     ActorState& unknown = place(10, Missing, 1000.0f, 1000.0f);
     ActorState& far = place(11, player, 1000.0f, 1201.0f);
@@ -108,7 +113,7 @@ TEST(WizardEffectsTest, TheFallingFirePushesWhoIsClose)
     ActorState& dead = place(14, player, 1000.0f, 1000.0f);
     dead.alive = false;
     ActorState& hero = place(Hero, player, 1000.0f, 1000.0f);
-    ActorState& outside = place(Client::Scenes::ActorPoolSize - 1, player, 1000.0f, 1000.0f);
+    ActorState& outside = place(Client::Kernel::ActorPoolSize - 1, player, 1000.0f, 1000.0f);
 
     const auto pushed = services.pushAround(1000.0f, 1000.0f);
     ASSERT_TRUE(pushed.HasValue()) << pushed.Error();
@@ -124,39 +129,39 @@ TEST(WizardEffectsTest, TheFallingFirePushesWhoIsClose)
     }
     EXPECT_EQ(random.State(), Client::Crt::CrtRandom(1).State());
 
-    // Sin los modelos del juego, el 0x20a que empuja no tiene Player.bmd: corta en 0x524afc.
-    const Client::World::WizardEffectServices bare =
-        Client::Scenes::WizardEffectServicesOf(*world, random, Client::Scenes::WizardSceneParts{});
+    // Without the game's models, the pushing 0x20a has no Player.bmd: it stops at 0x524afc.
+    const Client::Effects::WizardEffectServices bare =
+        Client::Effects::WizardEffectServicesOf(*world, random, Client::Effects::WizardSceneParts{});
     const auto cut = bare.pushAround(1000.0f, 1000.0f);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x524afc"), std::string::npos) << cut.Error();
 }
 
-// 0x524d38: el 0xf6/2 del meteoro que cae va por World::CreateBlastModelEffect a la tabla del mundo, con el meteoro de
-// dueño (+0x108, que el paso lee en vivo) y la clave 30 en +0xec y en la escala (30 · 0,01f), vida 12 y sin rand().
-// Un dueño que no es un lugar de la tabla no tiene cómo leerse: corta.
+// 0x524d38: the falling meteor's 0xf6/2 goes through Effects::CreateBlastModelEffect to the world's table, owned by
+// the meteor (+0x108, which the step reads live), with key 30 in +0xec and in the scale (30 · 0.01f), life 12 and no
+// rand(). An owner that is not a slot of the table cannot be read: it stops.
 TEST(WizardEffectsTest, TheFallingMeteorDropsItsBurstIntoTheWorld)
 {
-    auto world = std::make_unique<Client::Scenes::WorldState>();
+    auto world = Client::Tests::LentWorld();
     Client::Crt::CrtRandom random(5);
-    const Client::World::WizardEffectServices services =
-        Client::Scenes::WizardEffectServicesOf(*world, random, Client::Scenes::WizardSceneParts{});
+    const Client::Effects::WizardEffectServices services =
+        Client::Effects::WizardEffectServicesOf(*world, random, Client::Effects::WizardSceneParts{});
     ASSERT_TRUE(services.otherEffect);
-    Client::World::ModelEffect& meteor = world->Map().effects.Effects()[3];
+    Client::Effects::ModelEffect& meteor = world->Map().effects.Effects()[3];
     meteor.alive = true;
-    meteor.type = Client::World::FireEffect;
+    meteor.type = Client::Effects::FireEffect;
     meteor.subtype = 7;
-    const Client::World::ModelEffectArguments burst{.type = 0xf6,
-                                                    .position = {100.0f, 200.0f, 300.0f},
-                                                    .angles = {},
-                                                    .light = {0.0f, 0.5f, 0.0f},
-                                                    .subtype = 2,
-                                                    .owner = &meteor,
-                                                    .key = 30};
+    const Client::Kernel::ModelEffectArguments burst{.type = 0xf6,
+                                                     .position = {100.0f, 200.0f, 300.0f},
+                                                     .angles = {},
+                                                     .light = {0.0f, 0.5f, 0.0f},
+                                                     .subtype = 2,
+                                                     .owner = &meteor,
+                                                     .key = 30};
     const auto created = services.otherEffect(burst);
     ASSERT_TRUE(created.HasValue()) << created.Error();
     EXPECT_EQ(random.State(), 5u);
-    const Client::World::ModelEffect& made = world->Map().effects.Effects()[0];
+    const Client::Effects::ModelEffect& made = world->Map().effects.Effects()[0];
     ASSERT_TRUE(made.alive);
     EXPECT_EQ(made.type, 0xf6);
     EXPECT_EQ(made.subtype, 2);
@@ -168,7 +173,7 @@ TEST(WizardEffectsTest, TheFallingMeteorDropsItsBurstIntoTheWorld)
     EXPECT_EQ(made.transform.position, glm::vec3(100.0f, 200.0f, 300.0f));
     EXPECT_EQ(made.light, glm::vec3(0.0f, 0.5f, 0.0f));
 
-    Client::World::ModelEffect loose = meteor;
+    Client::Effects::ModelEffect loose = meteor;
     auto outside = burst;
     outside.owner = &loose;
     const auto cut = services.otherEffect(outside);
@@ -177,29 +182,30 @@ TEST(WizardEffectsTest, TheFallingMeteorDropsItsBurstIntoTheWorld)
     EXPECT_FALSE(world->Map().effects.Effects()[1].alive);
 }
 
-// 0x5231f6..0x5232f8 con los joints del mundo: el 0xcb/1 en su primer paso (vida 45 con +0x1bc en 0) suelta 36
-// joints 613/6 y 36 613/7 a la tabla de 0x530860 (WorldState::DrawTail), con el efecto de dueño; cada rand() % 10 del
-// abanico va antes del alta de su 613/6, que saca el suyo (la key, rand() % 5). Después el paso de los joints los
-// avanza sin cortar.
+// 0x5231f6..0x5232f8 with the world's joints: the 0xcb/1 on its first step (life 45 with +0x1bc at 0) releases 36
+// 0x613/6 and 36 0x613/7 joints into 0x530860's table (WorldState::DrawTail), owned by the effect; each rand() % 10 of
+// the fan goes before its 0x613/6's creation, which draws its own (the key, rand() % 5). Then the joint step advances
+// them without stopping.
 TEST(WizardEffectsTest, TheHiddenCircleFansItsRaysIntoTheWorld)
 {
-    auto world = std::make_unique<Client::Scenes::WorldState>();
+    auto world = Client::Tests::LentWorld();
     ActorState& caster = world->Actors()[5];
     caster.alive = true;
     caster.byte1bc = 0;
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     Client::Crt::CrtRandom random(21);
-    const Client::World::WizardEffectServices services = Client::Scenes::WizardEffectServicesOf(
+    const Client::Effects::WizardEffectServices services = Client::Effects::WizardEffectServicesOf(
         *world, random,
-        Client::Scenes::WizardSceneParts{.particles = &world->Particles(), .worldClock = 1000.0f, .sprites = &sprites});
-    const Client::World::ModelEffectArguments arguments = Client::Scenes::WizardArguments(
+        Client::Effects::WizardSceneParts{
+            .particles = &world->Particles(), .worldClock = 1000.0f, .sprites = &sprites});
+    const Client::Kernel::ModelEffectArguments arguments = Client::Effects::WizardArguments(
         0xcb, {1000.0f, 2000.0f, 300.0f}, {0.0f, 0.0f, 90.0f}, glm::vec3(1.0f), 1, &caster);
-    const auto created = Client::World::CreateWizardModelEffect(world->Map().effects, arguments, random, services);
+    const auto created = Client::Effects::CreateWizardModelEffect(world->Map().effects, arguments, random, services);
     ASSERT_TRUE(created.HasValue() && created.Value().has_value()) << (created.HasValue() ? "" : created.Error());
-    Client::World::ModelEffect& circle = world->Map().effects.Effects()[*created.Value()];
+    Client::Effects::ModelEffect& circle = world->Map().effects.Effects()[*created.Value()];
     ASSERT_EQ(circle.life, 45);
 
-    auto twin = std::make_unique<std::array<Client::Scenes::JointState, 500>>();
+    auto twin = std::make_unique<std::array<Client::Kernel::JointState, 500>>();
     Client::Crt::CrtRandom oracle = random;
     static_cast<void>(oracle.Next()); // 0x5208c5
     glm::vec3 point{1000.0f, 2000.0f, 400.0f};
@@ -211,29 +217,29 @@ TEST(WizardEffectsTest, TheHiddenCircleFansItsRaysIntoTheWorld)
         {
             if (subtype == 7)
                 angles.z = 10.0f * static_cast<float>(ray);
-            const Client::World::FishEffectRequest request{.type = 0x613,
-                                                           .firstPosition = point,
-                                                           .secondPosition = second,
-                                                           .angles = angles,
-                                                           .subtype = subtype,
-                                                           .ownerContext = &circle,
-                                                           .scale = 60.0f,
-                                                           .key = 0,
-                                                           .skill = 0,
-                                                           .skillSerial = 0,
-                                                           .target = -1};
-            ASSERT_TRUE(Client::Scenes::CreateFaunaJoint(*twin, request, oracle).HasValue());
+            const Client::Kernel::JointRequest request{.type = 0x613,
+                                                       .firstPosition = point,
+                                                       .secondPosition = second,
+                                                       .angles = angles,
+                                                       .subtype = subtype,
+                                                       .ownerContext = &circle,
+                                                       .scale = 60.0f,
+                                                       .key = 0,
+                                                       .skill = 0,
+                                                       .skillSerial = 0,
+                                                       .target = -1};
+            ASSERT_TRUE(Client::Joints::CreateFaunaJoint(*twin, request, oracle).HasValue());
         }
     }
-    const auto stepped = Client::World::StepWizardModelEffect(circle, nullptr, random, services);
+    const auto stepped = Client::Effects::StepWizardModelEffect(circle, nullptr, random, services);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(random.State(), oracle.State());
     const auto& joints = world->DrawTail().joints;
     for (std::size_t slot = 0; slot < joints.size(); ++slot)
     {
         SCOPED_TRACE(slot);
-        const Client::Scenes::JointState& joint = joints[slot];
-        const Client::Scenes::JointState& expected = (*twin)[slot];
+        const Client::Kernel::JointState& joint = joints[slot];
+        const Client::Kernel::JointState& expected = (*twin)[slot];
         ASSERT_EQ(joint.alive, expected.alive);
         if (!joint.alive)
             continue;
@@ -246,10 +252,10 @@ TEST(WizardEffectsTest, TheHiddenCircleFansItsRaysIntoTheWorld)
         EXPECT_EQ(joint.width, 60.0f);
         EXPECT_EQ(joint.ownerContext, &circle);
     }
-    EXPECT_EQ(std::ranges::count_if(joints, [](const Client::Scenes::JointState& joint) { return joint.alive; }), 72);
+    EXPECT_EQ(std::ranges::count_if(joints, [](const Client::Kernel::JointState& joint) { return joint.alive; }), 72);
 
     const auto advanced =
-        Client::Scenes::StepJoints(world->DrawTail().joints, random, nullptr, &world->Particles(), 1000.0f, &sprites);
+        Client::Joints::StepJoints(world->DrawTail().joints, random, nullptr, &world->Particles(), 1000.0f, &sprites);
     ASSERT_TRUE(advanced.HasValue()) << advanced.Error();
 }
 } // namespace

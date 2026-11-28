@@ -1,17 +1,17 @@
-#include "Scenes/LoginActor.h"
+#include "FrontEnd/LoginActor.h"
 
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainHeights.h"
 #include "Models/Cloth.h"
-#include "Scenes/ActorConstruction.h"
-#include "Scenes/ActorCreation.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/MapLoad.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/TerrainCulling.h"
-#include "World/WorldTerrain.h"
+#include "Actors/ActorConstruction.h"
+#include "Actors/ActorCreation.h"
+#include "Kernel/ActorState.h"
+#include "Session/MapLoad.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Terrain/TerrainCulling.h"
+#include "Terrain/WorldTerrain.h"
 #include "support/PlayerActors.h"
 
 #include <glm/ext/vector_float2.hpp>
@@ -28,7 +28,7 @@ constexpr std::uint32_t Seed = 0xc0ffee;
 
 TEST(LoginActorTest, MapCleanupDropsTheRavenEvenOfSurvivingActors)
 {
-    Client::Scenes::WorldState world;
+    Client::Kernel::WorldState world;
     auto& survivor = world.Actors()[0];
     survivor.alive = true;
     survivor.key = 7;
@@ -42,11 +42,11 @@ TEST(LoginActorTest, MapCleanupDropsTheRavenEvenOfSurvivingActors)
     EXPECT_TRUE(world.Actors()[400].darkSpirit);
 }
 
-// 0x510fd2: 0x414340 en los 400, vivos o no: la capa de los GM se suelta y +0x360 vuelve a 0; sin capa,
-// +0x360 queda como estaba.
+// 0x510fd2: 0x414340 on the 400, alive or not: the GM layer is released and +0x360 returns to 0; without a layer,
+// +0x360 stays as it was.
 TEST(LoginActorTest, MapCleanupReleasesTheGameMasterLayers)
 {
-    Client::Scenes::WorldState world;
+    Client::Kernel::WorldState world;
     auto& survivor = world.Actors()[0];
     survivor.alive = true;
     survivor.key = 7;
@@ -63,16 +63,16 @@ TEST(LoginActorTest, MapCleanupReleasesTheGameMasterLayers)
     EXPECT_EQ(world.Actors()[400].byte360, 5);
 }
 
-// 0x510f99 (CL9 hito 2): 0x401040 saca los huesos con nombre de los que mueren; los del que sobrevive quedan.
+// 0x510f99 (CL9 milestone 2): 0x401040 removes the named bones of those that die; the survivor's stay.
 TEST(LoginActorTest, MapCleanupForgetsTheNamedBonesOfTheKilled)
 {
-    const auto world = std::make_unique<Client::Scenes::WorldState>();
+    const auto world = std::make_unique<Client::Kernel::WorldState>();
     world->Actors()[0].alive = true;
     world->Actors()[0].key = 7;
     world->Actors()[1].alive = true;
     world->Actors()[1].key = 8;
-    Client::Scenes::NameABone(world->Runtime(), 0, "Hueso_Uno", 3);
-    Client::Scenes::NameABone(world->Runtime(), 1, "Hueso_Dos", 4);
+    Client::Actors::NameABone(world->Runtime(), 0, "Hueso_Uno", 3);
+    Client::Actors::NameABone(world->Runtime(), 1, "Hueso_Dos", 4);
     Client::Scenes::KillOtherActors(*world, 7);
     ASSERT_EQ(world->Runtime().namedBones.size(), 1u);
     EXPECT_EQ(world->Runtime().namedBones[0].actor, 0u);
@@ -83,17 +83,18 @@ TEST(LoginActorTest, MissingWorldDataCutsAfterThePreviousCellRandoms)
 {
     for (const bool missingAttributes : {true, false})
     {
-        Client::World::WorldTerrain terrain;
+        Client::Terrain::WorldTerrain terrain;
         if (!missingAttributes)
         {
             terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         }
-        Client::Scenes::ActorState actor;
-        Client::Scenes::WorldRuntime runtime;
-        Client::Render::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom(Seed)};
+        Client::Kernel::ActorState actor;
+        Client::Kernel::WorldRuntime runtime;
+        Client::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom(Seed)};
         const auto skeleton = Client::Tests::PlayerActionsSkeleton();
-        const auto built = Client::Scenes::ConstructLoginActor(
-            actor, {.terrain = terrain, .map = 55, .scene = Client::World::CullingScene::Login, .fixedHeight = 450.0f},
+        const auto built = Client::FrontEnd::ConstructLoginActor(
+            actor,
+            {.terrain = terrain, .map = 55, .scene = Client::Terrain::CullingScene::Login, .fixedHeight = 450.0f},
             runtime, cloth, skeleton);
         ASSERT_FALSE(built.HasValue());
         EXPECT_NE(built.Error().find(missingAttributes ? "0x511b9f" : "0x51225f"), std::string::npos);
@@ -103,16 +104,16 @@ TEST(LoginActorTest, MissingWorldDataCutsAfterThePreviousCellRandoms)
 
 TEST(LoginActorTest, TheHorseChoosesItsStandingActionWithoutItemBmd)
 {
-    Client::World::WorldTerrain terrain;
+    Client::Terrain::WorldTerrain terrain;
     terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    Client::Scenes::ActorState actor;
+    Client::Kernel::ActorState actor;
     actor.headTurn.angles = {20.0f, 30.0f};
-    Client::Scenes::WorldRuntime runtime;
-    Client::Render::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom(Seed)};
+    Client::Kernel::WorldRuntime runtime;
+    Client::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom(Seed)};
     const auto skeleton = Client::Tests::PlayerActionsSkeleton();
-    const auto built = Client::Scenes::ConstructLoginActor(
-        actor, {.terrain = terrain, .map = 55, .scene = Client::World::CullingScene::Login, .fixedHeight = 450.0f},
+    const auto built = Client::FrontEnd::ConstructLoginActor(
+        actor, {.terrain = terrain, .map = 55, .scene = Client::Terrain::CullingScene::Login, .fixedHeight = 450.0f},
         runtime, cloth, skeleton);
     ASSERT_TRUE(built.HasValue()) << built.Error();
     EXPECT_EQ(actor.animation.action, 0x4a);
@@ -125,20 +126,20 @@ TEST(LoginActorTest, TheHorseChoosesItsStandingActionWithoutItemBmd)
 
 TEST(LoginActorTest, OpenCellAndCounterAccessesKeepTheirBirthRandoms)
 {
-    Client::World::WorldTerrain terrain;
+    Client::Terrain::WorldTerrain terrain;
     terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    Client::Scenes::ActorState actor;
+    Client::Kernel::ActorState actor;
     actor.cellXAccesses = 1;
     actor.cellYAccesses = 1;
-    Client::Scenes::WorldRuntime runtime;
-    Client::Render::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom(Seed), .openCounterAccesses = 1};
+    Client::Kernel::WorldRuntime runtime;
+    Client::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom(Seed), .openCounterAccesses = 1};
     const auto skeleton = Client::Tests::PlayerActionsSkeleton();
-    const auto built = Client::Scenes::ConstructLoginActor(
-        actor, {.terrain = terrain, .map = 55, .scene = Client::World::CullingScene::Login, .fixedHeight = 450.0f},
+    const auto built = Client::FrontEnd::ConstructLoginActor(
+        actor, {.terrain = terrain, .map = 55, .scene = Client::Terrain::CullingScene::Login, .fixedHeight = 450.0f},
         runtime, cloth, skeleton);
     ASSERT_TRUE(built.HasValue()) << built.Error();
-    // Ni el personaje ni el cuervo cierran estas cuentas en cero: solo el sufijo de parado.
+    // Neither the character nor the raven brings these counts to zero: only the standing suffix.
     EXPECT_EQ(cloth.random.State(), Client::Tests::AfterDraws(Seed, 1).State());
     EXPECT_EQ(actor.cellXAccesses, 1);
     EXPECT_EQ(actor.cellYAccesses, 1);

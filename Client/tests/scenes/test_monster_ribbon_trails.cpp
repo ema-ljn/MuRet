@@ -1,13 +1,14 @@
-#include "Scenes/MonsterRibbonTrails.h"
+#include "Monsters/Drawing/MonsterRibbonTrails.h"
 
 #include "Core/Expected.h"
 
 #include "Crt/CrtRandom.h"
 #include "Models/Skeleton.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/CharacterStep.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/WorldState.h"
+#include "Kernel/ActorState.h"
+#include "Actors/CharacterStep.h"
+#include "Kernel/DrawTailState.h"
+#include "Kernel/WorldState.h"
+#include "Assets/FaunaModels.h"
 
 #include <glm/ext/vector_float3.hpp>
 #include <gtest/gtest.h>
@@ -43,14 +44,14 @@ protected:
 
     Client::Core::Expected<void, std::string> EmitEarly()
     {
-        return Client::Scenes::EmitEarlyMonsterRibbonTrails(m_actor, &m_skeleton,
-                                                            {.world = *m_world, .random = m_random});
+        return Client::Monsters::Drawing::EmitEarlyMonsterRibbonTrails(
+            m_actor, &m_skeleton, {.world = *m_world, .random = m_random, .faunaModels = &m_faunaModels});
     }
 
     Client::Core::Expected<void, std::string> EmitLate()
     {
-        return Client::Scenes::EmitLateMonsterRibbonTrails(m_actor, &m_skeleton,
-                                                           {.world = *m_world, .random = m_random});
+        return Client::Monsters::Drawing::EmitLateMonsterRibbonTrails(
+            m_actor, &m_skeleton, {.world = *m_world, .random = m_random, .faunaModels = &m_faunaModels});
     }
 
     void SetBonePosition(std::size_t boneIndex, std::uint8_t action, const glm::vec3& position)
@@ -59,10 +60,11 @@ protected:
             key.position = position;
     }
 
-    std::unique_ptr<Client::Scenes::WorldState> m_world = std::make_unique<Client::Scenes::WorldState>();
-    Client::Scenes::ActorState m_actor;
-    Client::Render::Models::Skeleton m_skeleton;
+    std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
+    Client::Kernel::ActorState m_actor;
+    Client::Models::Skeleton m_skeleton;
     Client::Crt::CrtRandom m_random{0x12345678u};
+    Client::Assets::FaunaModels m_faunaModels;
 };
 
 TEST_F(MonsterRibbonTrailsTest, Type1a7EmitsTwoTenSampleRibbonsWithLiteralBoneGeometry)

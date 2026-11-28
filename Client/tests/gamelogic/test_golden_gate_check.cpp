@@ -1,9 +1,9 @@
-#include "GameLogic/GateCheck.h"
+#include "Movement/GateCheck.h"
 
 #include "Tables/GateRecord.h"
 #include "Tables/GateTable.h"
-#include "GameLogic/GateCheckState.h"
-#include "GameLogic/GateDecision.h"
+#include "Movement/GateCheckState.h"
+#include "Movement/GateDecision.h"
 #include "support/FileBytes.h"
 #include "support/GoldenDir.h"
 
@@ -16,14 +16,14 @@
 #include <span>
 #include <utility>
 
-// Gate.bmd real, descifrado por el cargador de CL1 igual que scripts/game/maps/gate.py.
+// The real Gate.bmd, decrypted by the CL1 loader like scripts/game/maps/gate.py.
 namespace
 {
-using Client::Data::Tables::GateRecord;
-using Client::Data::Tables::LoadGateTable;
-using Client::Data::Tables::ReadGateRecord;
-using Client::GameLogic::GateCheck;
-using Client::GameLogic::GateCheckState;
+using Client::Movement::GateCheck;
+using Client::Movement::GateCheckState;
+using Client::Tables::GateRecord;
+using Client::Tables::LoadGateTable;
+using Client::Tables::ReadGateRecord;
 using Client::Tests::ReadFileBytes;
 
 using GoldenGateCheck = Client::Tests::GoldenDataTest;

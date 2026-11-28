@@ -1,18 +1,20 @@
 #include "Models/IModelLibrary.h"
-#include "Scenes/CharacterStep.h"
+#include "Actors/CharacterStep.h"
+#include "Session/CharacterStepHooks.h"
 
 #include "Crt/CrtRandom.h"
 #include "Data/Models/Model.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/FaunaModels.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/WorldMap.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/Particles.h"
+#include "Kernel/ActorState.h"
+#include "Assets/FaunaModels.h"
+#include "Kernel/DrawTailState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Particles/Particles.h"
+#include "Terrain/WorldTerrain.h"
 
 #include "support/PlayerActors.h"
 
@@ -28,32 +30,33 @@
 
 namespace
 {
-class RibbonModels final : public Client::Render::Models::IModelLibrary
+const Client::Session::CharacterStepHooks StepHooks{};
+class RibbonModels final : public Client::Models::IModelLibrary
 {
 public:
     RibbonModels()
     {
         skeleton.actions.resize(8, {.repeats = true, .speed = 0.0f, .keyCount = 10});
-        Client::Render::Models::SkeletonBone bone;
-        bone.actions.assign(8, std::vector<Client::Render::Models::BoneKey>(10));
+        Client::Models::SkeletonBone bone;
+        bone.actions.assign(8, std::vector<Client::Models::BoneKey>(10));
         skeleton.bones.assign(90, bone);
     }
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return &skeleton;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return {};
     }
-    Client::Render::Models::Skeleton skeleton;
+    Client::Models::Skeleton skeleton;
 };
 
-// 4fd5c1..4fd5df: 1b1/1b3 pasan por dos productores distintos que apendean las mismas keys.
+// 0x4fd5c1..0x4fd5df: 0x1b1/0x1b3 go through two different producers that append the same keys.
 TEST(WeaponTrailPipelineTest, TheWholeBodyRunsEveryProducerBeforeAndAfterTheUnconditionalRandom)
 {
     struct Case
@@ -69,26 +72,30 @@ TEST(WeaponTrailPipelineTest, TheWholeBodyRunsEveryProducerBeforeAndAfterTheUnco
     for (const auto& probe : cases)
     {
         SCOPED_TRACE(probe.type);
-        auto world = std::make_unique<Client::Scenes::WorldState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
         RibbonModels models;
-        world->FaunaResources().Bind(&models);
+        Client::Assets::FaunaModels faunaModels;
+        faunaModels.Bind(&models);
         world->Runtime().map = 0;
-        world->Map().terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-        Client::Scenes::ActorState actor;
+        Client::Terrain::WorldTerrain terrain;
+        terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+        Client::Kernel::ActorState actor;
         actor.alive = true;
         actor.type = probe.type;
         actor.byte88 = 2;
         actor.scale = 1.0f;
-        actor.position = {10000, 20000, 0}; // Fuera del trapecio: el sufijo no pide efectos del dibujo.
+        actor.position = {10000, 20000, 0}; // Outside the trapezoid: the suffix asks for no draw effects.
         actor.animation.action = probe.action;
         actor.animation.previousAction = probe.action;
         actor.animation.frame = 3.0f;
         actor.hands[0].model = actor.hands[1].model = 0xffff;
         Client::Crt::CrtRandom random{123};
 
-        const auto stepped = Client::Scenes::StepCharacter(actor, {.world = *world, .random = random});
+        const auto stepped = Client::Actors::StepCharacter(
+            actor,
+            {.world = *world, .random = random, .terrain = &terrain, .faunaModels = &faunaModels, .hooks = &StepHooks});
 
-        // 1b1 alcanza después el sprite de un helper CL11; la estela ya tiene ambas tandas.
+        // 0x1b1 then reaches the sprite of a CL11 helper; the trail already has both batches.
         if (probe.type == 0x1b1)
         {
             ASSERT_FALSE(stepped.HasValue());
@@ -110,19 +117,21 @@ TEST(WeaponTrailPipelineTest, TheWholeBodyRunsEveryProducerBeforeAndAfterTheUnco
         }
     }
 }
-// 0x4fd580 antes de 0x4fd5a0: una partícula cada dos muestras y después el rand() común de 0x432bd0.
+// 0x4fd580 before 0x4fd5a0: one particle every two samples and then the common rand() of 0x432bd0.
 TEST(WeaponTrailPipelineTest, TheKalimaWeaponTrailReturnsThroughTheCharacterStep)
 {
     std::uint32_t withoutBirths = 0;
     for (const bool full : {true, false})
     {
         SCOPED_TRACE(full);
-        auto world = std::make_unique<Client::Scenes::WorldState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
         RibbonModels models;
-        world->FaunaResources().Bind(&models);
+        Client::Assets::FaunaModels faunaModels;
+        faunaModels.Bind(&models);
         world->Runtime().map = 0;
-        world->Map().terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-        Client::Scenes::ActorState actor;
+        Client::Terrain::WorldTerrain terrain;
+        terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+        Client::Kernel::ActorState actor;
         actor.alive = true;
         actor.type = 0x194;
         actor.byte88 = 2;
@@ -137,8 +146,12 @@ TEST(WeaponTrailPipelineTest, TheKalimaWeaponTrailReturnsThroughTheCharacterStep
             for (auto& particle : world->Particles().All())
                 particle.alive = true;
 
-        const auto stepped =
-            Client::Scenes::StepCharacter(actor, {.world = *world, .random = random, .particles = &world->Particles()});
+        const auto stepped = Client::Actors::StepCharacter(actor, {.world = *world,
+                                                                   .random = random,
+                                                                   .terrain = &terrain,
+                                                                   .particles = &world->Particles(),
+                                                                   .faunaModels = &faunaModels,
+                                                                   .hooks = &StepHooks});
 
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         const auto& ribbon = world->DrawTail().ribbons[0];
@@ -164,17 +177,19 @@ TEST(WeaponTrailPipelineTest, TheKalimaWeaponTrailReturnsThroughTheCharacterStep
     }
 }
 
-// 4fcbe3 vuelve a 4f9580 sin volver a publicar+a0 después de cambiar la acción del actor.
+// 0x4fcbe3 goes back to 0x4f9580 without publishing +0xa0 again after changing the actor's action.
 TEST(WeaponTrailPipelineTest, AdvancingAgainUsesThePublishedActionForItsSpeed)
 {
-    auto world = std::make_unique<Client::Scenes::WorldState>();
+    auto world = std::make_unique<Client::Kernel::WorldState>();
     RibbonModels models;
     models.skeleton.actions[0].speed = 0.25f;
     models.skeleton.actions[3].speed = 2.0f;
-    world->FaunaResources().Bind(&models);
+    Client::Assets::FaunaModels faunaModels;
+    faunaModels.Bind(&models);
     world->Runtime().map = 30;
-    world->Map().terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-    Client::Scenes::ActorState actor;
+    Client::Terrain::WorldTerrain terrain;
+    terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+    Client::Kernel::ActorState actor;
     actor.alive = true;
     actor.type = 0x153;
     actor.byte88 = 2;
@@ -186,12 +201,14 @@ TEST(WeaponTrailPipelineTest, AdvancingAgainUsesThePublishedActionForItsSpeed)
     actor.hands[0].model = actor.hands[1].model = 0xffff;
     Client::Crt::CrtRandom random{123};
 
-    const auto stepped = Client::Scenes::StepCharacter(actor, {.world = *world, .random = random});
+    const auto stepped = Client::Actors::StepCharacter(
+        actor,
+        {.world = *world, .random = random, .terrain = &terrain, .faunaModels = &faunaModels, .hooks = &StepHooks});
 
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(actor.animation.action, 0);
     EXPECT_EQ(actor.animation.frame, 2.0f);
-    EXPECT_EQ(world->FaunaResources().PoseFrame(actor.type), 2.0f);
+    EXPECT_EQ(faunaModels.PoseFrame(actor.type), 2.0f);
 }
 
 } // namespace

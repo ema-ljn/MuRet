@@ -1,4 +1,4 @@
-#include "Scenes/ModelEffects.h"
+#include "Monsters/ModelEffects.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -7,20 +7,21 @@
 #include "Math/OriginalAngles.h"
 #include "Math/OriginalRetainedMath.h"
 #include "Models/Skeleton.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/DynamicWorldLight.h"
-#include "Scenes/FaunaModels.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldMap.h"
-#include "Scenes/WorldState.h"
+#include "Kernel/ActorState.h"
+#include "Terrain/DynamicWorldLight.h"
+#include "Assets/FaunaModels.h"
+#include "Kernel/DrawTailState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldMap.h"
+#include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
-#include "World/GroundMarks.h"
-#include "World/ModelEffects.h"
-#include "World/Particles.h"
-#include "World/PortableParticleTrigonometry.h"
-#include "World/Sprites.h"
-#include "World/TerrainLighting.h"
+#include "Terrain/GroundMarks.h"
+#include "Effects/ModelEffects.h"
+#include "Particles/Particles.h"
+#include "Particles/PortableParticleTrigonometry.h"
+#include "Particles/Sprites.h"
+#include "Terrain/TerrainLighting.h"
+#include "Audio/SoundId.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -41,12 +42,11 @@
 #include <tuple>
 #include <utility>
 
-// Los casos de 0x505de0 y los helpers de 0x5085db de un personaje que no es el 0x20a (Scenes::StepTheModelEffects):
-// lo que escriben, sus rand() en orden, sus partículas, joints, sprites y luces, y dónde cortan.
+// The 0x505de0 cases and the 0x5085db helpers of a character other than 0x20a (Monsters::StepTheModelEffects).
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Scenes::ActorState;
+using Client::Kernel::ActorState;
 using Client::Tests::AfterDraws;
 using Client::Tests::FirstSeedWhere;
 
@@ -58,9 +58,9 @@ class ModelEffectsTest : public ::testing::Test
 protected:
     void SetUp() override
     {
-        m_skeleton.bones.assign(50, Client::Render::Models::SkeletonBone{.dummy = true, .parent = -1, .actions = {}});
-        m_skeleton.actions.assign(12, Client::Render::Models::ActionInfo{
-                                          .repeats = true, .speed = 0.25f, .keyCount = 10, .lockPositions = false});
+        m_skeleton.bones.assign(50, Client::Models::SkeletonBone{.dummy = true, .parent = -1, .actions = {}});
+        m_skeleton.actions.assign(
+            12, Client::Models::ActionInfo{.repeats = true, .speed = 0.25f, .keyCount = 10, .lockPositions = false});
         m_actor.alive = true;
         m_actor.scale = 1.0f;
         m_actor.position = {1000.0f, 2000.0f, 50.0f};
@@ -70,16 +70,19 @@ protected:
     Client::Core::Expected<void, std::string> Step(std::uint16_t type, std::int32_t map, CrtRandom& random)
     {
         m_actor.type = type;
-        Client::Scenes::ModelEffectsPass pass{.actor = m_actor,
-                                              .slot = 3,
-                                              .world = *m_world,
-                                              .random = random,
-                                              .skeleton = m_skeleton,
-                                              .particles = &m_world->Particles(),
-                                              .sprites = &m_sprites,
-                                              .worldClock = m_clock,
-                                              .map = map};
-        return Client::Scenes::StepTheModelEffects(pass);
+        Client::Monsters::ModelEffectsPass pass{.actor = m_actor,
+                                                .slot = 3,
+                                                .world = *m_world,
+                                                .random = random,
+                                                .skeleton = m_skeleton,
+                                                .particles = &m_world->Particles(),
+                                                .sprites = &m_sprites,
+                                                .worldClock = m_clock,
+                                                .map = map,
+                                                .groundMarks = m_groundMarks,
+                                                .dynamicLighting = &m_light.Lighting(),
+                                                .faunaModels = &m_faunaModels};
+        return Client::Monsters::StepTheModelEffects(pass);
     }
 
     int Alive(std::int32_t type, std::int32_t subtype)
@@ -119,12 +122,12 @@ protected:
         return !result.HasValue() && result.Error().find(address) != std::string::npos;
     }
 
-    // Los 88 huesos de Monster45 (el modelo 0x17e) en la identidad, cada uno corrido a BoneOffset: el punto de
-    // 0x4ec110 sin offset es la posición más eso.
+    // Monster45 (model 0x17e) has 88 bones; each at identity shifted by BoneOffset, so the 0x4ec110 point with no
+    // offset is the position plus that.
     void PoseEveryBone()
     {
         constexpr std::size_t MonsterBones = 88;
-        m_actor.bodyPose.assign(MonsterBones, Client::Render::Models::BoneTransform(1.0f));
+        m_actor.bodyPose.assign(MonsterBones, Client::Math::BoneTransform(1.0f));
         for (std::size_t bone = 0; bone < m_actor.bodyPose.size(); ++bone)
             m_actor.bodyPose[bone][3] = BoneOffset(bone);
     }
@@ -140,35 +143,33 @@ protected:
         return m_actor.position + BoneOffset(bone);
     }
 
-    // El rojo de la luz dinámica en la celda del personaje (x · 0,01; y · 0,01); 0x5f9780 no la deja bajar de 0.
+    // The dynamic light's red at the character's cell; 0x5f9780 keeps it from going below 0.
     float& RedAtTheActor()
     {
         const auto x = static_cast<std::uint8_t>(m_actor.position.x / 100.0f);
         const auto y = static_cast<std::uint8_t>(m_actor.position.y / 100.0f);
-        return m_world->DynamicLighting().Lighting().cells[Client::Data::Terrain::CellIndex(x, y)][0];
+        return m_light.Lighting().cells[Client::Data::Terrain::CellIndex(x, y)][0];
     }
 
-    // 0x53fe70(0x5de, …) en un pool gemelo, con el reloj `clock` y el rand() de `replay`.
-    static void ReferenceFlame(Client::World::Particles& reference, CrtRandom& replay, const float& clock,
+    // 0x53fe70(0x5de, …) in a twin pool.
+    static void ReferenceFlame(Client::Particles::Particles& reference, CrtRandom& replay, const float& clock,
                                std::int32_t subtype, const glm::vec3& point, const glm::vec3& angles,
                                const glm::vec3& light, float scale)
     {
-        Client::World::PortableParticleTrigonometry trigonometry;
+        Client::Particles::PortableParticleTrigonometry trigonometry;
         const auto made = reference.CreateChecked(0x5de, point, angles, light, subtype, scale, std::cref(clock), replay,
                                                   0, trigonometry);
         ASSERT_TRUE(made.HasValue());
     }
 
-    // Deja libres sólo los primeros `free` lugares de `pool`; los demás, ocupados por una partícula sin tipo.
-    static void Crowd(Client::World::Particles& pool, std::size_t free)
+    static void Crowd(Client::Particles::Particles& pool, std::size_t free)
     {
         const auto all = pool.All();
         for (std::size_t index = free; index < all.size(); ++index)
-            all[index] = Client::World::Particle{.alive = true};
+            all[index] = Client::Particles::Particle{.alive = true};
     }
 
-    // Las partículas del mundo, lugar por lugar, contra las del pool gemelo.
-    void ExpectTheSameParticles(const Client::World::Particles& reference)
+    void ExpectTheSameParticles(const Client::Particles::Particles& reference)
     {
         const auto got = m_world->Particles().All();
         const auto want = reference.All();
@@ -192,14 +193,18 @@ protected:
         }
     }
 
-    std::unique_ptr<Client::Scenes::WorldState> m_world = std::make_unique<Client::Scenes::WorldState>();
-    Client::World::FrameSprites m_sprites;
-    Client::Render::Models::Skeleton m_skeleton;
+    std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
+    Client::Particles::FrameSprites m_sprites;
+    Client::Terrain::GroundMarkTable m_marks{};
+    Client::Terrain::GroundMarkTable* m_groundMarks = &m_marks;
+    Client::Terrain::DynamicWorldLight m_light;
+    Client::Assets::FaunaModels m_faunaModels;
+    Client::Models::Skeleton m_skeleton;
     ActorState m_actor;
     float m_clock = Clock;
 };
 
-// 0x506cac: el & 7 sin condición; un modelo sin caso ni helper no saca más.
+// 0x506cac: the unconditional & 7; a model with no case or helper draws nothing more.
 TEST_F(ModelEffectsTest, AModelWithoutEffectsOnlyDrawsTheBrightness)
 {
     for (const std::int32_t map : {0, 2, 30})
@@ -214,10 +219,10 @@ TEST_F(ModelEffectsTest, AModelWithoutEffectsOnlyDrawsTheBrightness)
     }
 }
 
-// 0x5073c6, 0x5073ed, 0x507ab7, 0x507ade y 0x507e63: la U o la V del reloj, sin más rand().
+// 0x5073c6, 0x5073ed, 0x507ab7, 0x507ade and 0x507e63: U or V from the clock, with no more rand().
 TEST_F(ModelEffectsTest, TheScrollingModelsWriteTheirTextureOffsets)
 {
-    const std::int32_t clock = *Client::World::OriginalFtolLow(static_cast<double>(Clock));
+    const std::int32_t clock = *Client::Math::OriginalFtolLow(static_cast<double>(Clock));
     const auto scroll = [clock](std::int32_t modulus, std::uint32_t bits) {
         return static_cast<float>(static_cast<double>(clock % modulus) *
                                   static_cast<double>(std::bit_cast<float>(bits)));
@@ -240,7 +245,7 @@ TEST_F(ModelEffectsTest, TheScrollingModelsWriteTheirTextureOffsets)
     }
 }
 
-// 0x5084b3: el 0x152 (Monster01, de Lorencia) solo en sus ventanas de frame, con rand() % 2 en 0, el 0x5f2/0.
+// 0x5084b3: 0x152 (Monster01, Lorencia) only in its frame windows, with rand() % 2 == 0, the 0x5f2/0.
 TEST_F(ModelEffectsTest, TheBullBreathesOnlyInItsFrameWindows)
 {
     const std::uint32_t breath = FirstSeedWhere(
@@ -263,7 +268,7 @@ TEST_F(ModelEffectsTest, TheBullBreathesOnlyInItsFrameWindows)
             m_actor.animation.frame = frame;
             CrtRandom random(breath);
             ASSERT_TRUE(Step(0x152, map, random).HasValue());
-            EXPECT_EQ(Alive(Client::World::BreathParticle, 0), breathes ? 1 : 0);
+            EXPECT_EQ(Alive(Client::Particles::BreathParticle, 0), breathes ? 1 : 0);
             if (!breathes)
             {
                 EXPECT_EQ(random.State(), AfterDraws(breath, 1).State());
@@ -272,7 +277,7 @@ TEST_F(ModelEffectsTest, TheBullBreathesOnlyInItsFrameWindows)
     }
 }
 
-// 0x5079c0: el 0x177 sube +0x68 en la 3 y la 4 con tope 1 y lo baja en las demás con piso 0.
+// 0x5079c0: 0x177 raises +0x68 in actions 3 and 4 up to 1 and lowers it in the others down to 0.
 TEST_F(ModelEffectsTest, TheGhostFadesInWhileItAttacks)
 {
     for (const std::int32_t map : {0, 2})
@@ -293,7 +298,7 @@ TEST_F(ModelEffectsTest, TheGhostFadesInWhileItAttacks)
     }
 }
 
-// 0x507e8a y 0x507eb7: rand() & 63 o & 255 en 0 pide el sonido (CL10).
+// 0x507e8a and 0x507eb7: rand() & 63 or & 255 == 0 requests the sound (CL10).
 TEST_F(ModelEffectsTest, TheTownSoundsComeFromTheirOwnRandom)
 {
     const std::uint32_t lucky = FirstSeedWhere(
@@ -307,16 +312,16 @@ TEST_F(ModelEffectsTest, TheTownSoundsComeFromTheirOwnRandom)
         Clear();
         CrtRandom random(lucky);
         ASSERT_TRUE(Step(0x1d8, map, random).HasValue());
-        EXPECT_EQ(m_world->Runtime().lastSoundId, std::optional<std::int32_t>{0xa1});
+        EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0xa1});
         Clear();
         CrtRandom other(lucky);
         ASSERT_TRUE(Step(0x1d3, map, other).HasValue());
-        EXPECT_EQ(m_world->Runtime().lastSoundId, std::optional<std::int32_t>{0xa0});
+        EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0xa0});
         EXPECT_EQ(other.State(), AfterDraws(lucky, 2).State());
     }
 }
 
-// 0x507dab: el 0x15d con el nivel 2, diez 0x5d9/0 en huesos de rand(); con otro nivel, solo +0x68.
+// 0x507dab: 0x15d at level 2 makes ten 0x5d9/0 on rand() bones; at any other level, only +0x68.
 TEST_F(ModelEffectsTest, TheSecondLevelBurnsTenTimes)
 {
     for (const std::int32_t map : {0, 2})
@@ -333,11 +338,11 @@ TEST_F(ModelEffectsTest, TheSecondLevelBurnsTenTimes)
         EXPECT_EQ(random.State(), AfterDraws(Seed, 2).State());
         m_actor.level = 2;
         ASSERT_TRUE(Step(0x15d, map, random).HasValue());
-        EXPECT_EQ(Alive(Client::World::FireParticle, 0), 10);
+        EXPECT_EQ(Alive(Client::Particles::FireParticle, 0), 10);
     }
 }
 
-// 0x507b05: el 0x172 en la 3, el 0x5ca/0 y el 0x5d9/0 del hueso 33; en la 6 antes del frame 12, veinte 0x5d9/0.
+// 0x507b05: 0x172 in action 3 makes the 0x5ca/0 and 0x5d9/0 of bone 33; in action 6 before frame 12, twenty 0x5d9/0.
 TEST_F(ModelEffectsTest, TheWizardSparksByItsAction)
 {
     for (const std::int32_t map : {0, 2})
@@ -347,13 +352,13 @@ TEST_F(ModelEffectsTest, TheWizardSparksByItsAction)
         m_actor.animation.action = 3;
         CrtRandom random(Seed);
         ASSERT_TRUE(Step(0x172, map, random).HasValue());
-        EXPECT_EQ(Alive(Client::World::ThunderParticle, 0), 1);
-        EXPECT_EQ(Alive(Client::World::FireParticle, 0), 1);
+        EXPECT_EQ(Alive(Client::Particles::ThunderParticle, 0), 1);
+        EXPECT_EQ(Alive(Client::Particles::FireParticle, 0), 1);
         Clear();
         m_actor.animation.action = 6;
         m_actor.animation.frame = 11.5f;
         ASSERT_TRUE(Step(0x172, map, random).HasValue());
-        EXPECT_EQ(Alive(Client::World::FireParticle, 0), 20);
+        EXPECT_EQ(Alive(Client::Particles::FireParticle, 0), 20);
         Clear();
         m_actor.animation.frame = 12.0f;
         CrtRandom late(Seed);
@@ -362,8 +367,8 @@ TEST_F(ModelEffectsTest, TheWizardSparksByItsAction)
     }
 }
 
-// 0x507ee6: el 0x1ce en la 0 con el frame en 5, el sonido 0xa0, +0x68 en s, +0x64 en 4 y cuatro joints 0x617/0 con su
-// 0x5c5/0; con +0x7c & 0x10000000, nada.
+// 0x507ee6: 0x1ce in action 0 at frame 5: sound 0xa0, +0x68 at s, +0x64 at 4 and four 0x617/0 joints with their
+// 0x5c5/0; with +0x7c & 0x10000000, nothing.
 TEST_F(ModelEffectsTest, TheFountainSparksAtTheStartOfItsRest)
 {
     for (const std::int32_t map : {0, 2})
@@ -375,11 +380,11 @@ TEST_F(ModelEffectsTest, TheFountainSparksAtTheStartOfItsRest)
         m_actor.flags7c = 0;
         CrtRandom random(Seed);
         ASSERT_TRUE(Step(0x1ce, map, random).HasValue());
-        EXPECT_EQ(m_world->Runtime().lastSoundId, std::optional<std::int32_t>{0xa0});
+        EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0xa0});
         EXPECT_EQ(m_actor.blendMeshLight, Brightness(Seed));
         EXPECT_EQ(m_actor.dword64, 4);
         EXPECT_EQ(Joints(0x617), 4);
-        EXPECT_EQ(Alive(Client::World::FairySparkParticle, 0), 4);
+        EXPECT_EQ(Alive(Client::Particles::FairySparkParticle, 0), 4);
         Clear();
         m_actor.flags7c = 0x10000000u;
         m_actor.dword64 = 0;
@@ -390,7 +395,7 @@ TEST_F(ModelEffectsTest, TheFountainSparksAtTheStartOfItsRest)
     }
 }
 
-// 0x508093: el 0x1f5 en la 0, cuatro joints 0x617/0; fuera de la 0, nada.
+// 0x508093: 0x1f5 in action 0 makes four 0x617/0 joints; outside action 0, nothing.
 TEST_F(ModelEffectsTest, TheTraderSparksWhileItRests)
 {
     for (const std::int32_t map : {0, 2})
@@ -410,8 +415,8 @@ TEST_F(ModelEffectsTest, TheTraderSparksWhileItRests)
     }
 }
 
-// 0x50826d: el 0x155 con rand() % 4 en 0, el 0x5f2/0 en Devias y el 0x5f3/0 en los demás; el 0x166 deja además su
-// sprite 0x5ac; muriéndose, nada.
+// 0x50826d: 0x155 with rand() % 4 == 0 makes the 0x5f2/0 in Devias and the 0x5f3/0 elsewhere; 0x166 also leaves its
+// 0x5ac sprite; while dying, nothing.
 TEST_F(ModelEffectsTest, TheWalkersKickDustByTheirMap)
 {
     const std::uint32_t kick = FirstSeedWhere(
@@ -427,8 +432,8 @@ TEST_F(ModelEffectsTest, TheWalkersKickDustByTheirMap)
         m_actor.dying = 0;
         CrtRandom random(kick);
         ASSERT_TRUE(Step(0x155, map, random).HasValue());
-        EXPECT_EQ(Alive(Client::World::BreathParticle, 0), map == 2 ? 1 : 0);
-        EXPECT_EQ(Alive(Client::World::DustParticle, 0), map == 2 ? 0 : 1);
+        EXPECT_EQ(Alive(Client::Particles::BreathParticle, 0), map == 2 ? 1 : 0);
+        EXPECT_EQ(Alive(Client::Particles::DustParticle, 0), map == 2 ? 0 : 1);
         Clear();
         CrtRandom glowing(kick);
         ASSERT_TRUE(Step(0x166, map, glowing).HasValue());
@@ -442,10 +447,10 @@ TEST_F(ModelEffectsTest, TheWalkersKickDustByTheirMap)
     m_actor.dying = 0;
 }
 
-// 0x505c50: el 0x157 en la 6 con el frame en [8, 9), después del rand() & 7, veinte vueltas: la luz propia en 1, tres
-// rand() alrededor de la posición ((& 63) − 32, (& 63) − 32 y (& 31) − 16) y el polvo 0x5f3/1 (0x505d2c, que nace
-// como la 5f6/1: seis rand()) con los ángulos y la luz propios, escala 1 y sin dueño. Las posiciones, escalas y
-// ángulos salen de burst.py (0x505c50 y 0x54271f en una x87 aparte), no de CreateChecked. Con el frame en 9, nada.
+// 0x505c50: 0x157 in action 6 with frame in [8, 9), after the rand() & 7, loops twenty times: own light to 1, three
+// rand() around the position ((& 63) − 32, (& 63) − 32, (& 31) − 16) and the 0x5f3/1 dust (0x505d2c, born like 5f6/1:
+// six rand()). Positions, scales and angles come from burst.py (0x505c50 and 0x54271f on a separate x87), not from
+// CreateChecked.
 TEST_F(ModelEffectsTest, TheDyingBurstLeavesTwentyDusts)
 {
     struct Dust
@@ -477,14 +482,14 @@ TEST_F(ModelEffectsTest, TheDyingBurstLeavesTwentyDusts)
         const auto stepped = Step(0x157, map, random);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(m_actor.light, glm::vec3(1.0f));
-        EXPECT_EQ(Alive(Client::World::DustParticle, 1), 20);
-        // El rand() & 7 y veinte vueltas de nueve: 181.
+        EXPECT_EQ(Alive(Client::Particles::DustParticle, 1), 20);
+        // The rand() & 7 plus twenty loops of nine: 181.
         EXPECT_EQ(random.State(), 0xd8d78c92u);
         for (std::size_t slot = 0; slot < Dusts.size(); ++slot)
         {
-            const Client::World::Particle& made = m_world->Particles().All()[slot];
+            const Client::Particles::Particle& made = m_world->Particles().All()[slot];
             ASSERT_TRUE(made.alive) << slot;
-            EXPECT_EQ(made.type, Client::World::DustParticle);
+            EXPECT_EQ(made.type, Client::Particles::DustParticle);
             EXPECT_EQ(made.subtype, 1);
             EXPECT_EQ(made.life, 40);
             EXPECT_EQ(made.position, Dusts[slot].position) << slot;
@@ -501,8 +506,8 @@ TEST_F(ModelEffectsTest, TheDyingBurstLeavesTwentyDusts)
     }
 }
 
-// 0x505c50 con el pool lleno: 0x53fe70 no saca nada, pero las veinte vueltas siguen con la luz y sus tres rand()
-// (1 + 20 · 3 = 61, burst.py). Con el frame en NaN, el fcomp de 0x505c6d deja C0 en 1 y 0x505c78 sale: nada.
+// 0x505c50 with the pool full: 0x53fe70 draws nothing, but the twenty loops still set the light and draw their three
+// rand() (1 + 20 · 3 = 61, burst.py). With a NaN frame, the fcomp at 0x505c6d sets C0 to 1 and 0x505c78 exits.
 TEST_F(ModelEffectsTest, TheDyingBurstScattersWithAFullPoolAndSkipsANaNFrame)
 {
     Clear();
@@ -516,7 +521,7 @@ TEST_F(ModelEffectsTest, TheDyingBurstScattersWithAFullPoolAndSkipsANaNFrame)
     EXPECT_EQ(m_actor.light, glm::vec3(1.0f));
     EXPECT_EQ(random.State(), 0x90b0001au);
     EXPECT_TRUE(std::ranges::all_of(m_world->Particles().All(),
-                                    [](const Client::World::Particle& particle) { return particle.type == 0; }));
+                                    [](const Client::Particles::Particle& particle) { return particle.type == 0; }));
 
     Clear();
     m_actor.animation.frame = std::numeric_limits<float>::quiet_NaN();
@@ -525,10 +530,10 @@ TEST_F(ModelEffectsTest, TheDyingBurstScattersWithAFullPoolAndSkipsANaNFrame)
     ASSERT_TRUE(Step(0x157, 0, nan).HasValue());
     EXPECT_EQ(nan.State(), AfterDraws(Seed, 1).State());
     EXPECT_EQ(m_actor.light, glm::vec3(0.0f));
-    EXPECT_EQ(Alive(Client::World::DustParticle, 1), 0);
+    EXPECT_EQ(Alive(Client::Particles::DustParticle, 1), 0);
 }
 
-// 0x507006: el 0x185 crea sus catorce joints 0x614/7 (0x5315b7, sin rand()).
+// 0x507006: 0x185 creates its fourteen 0x614/7 joints (0x5315b7, no rand()).
 TEST_F(ModelEffectsTest, TheBoneJointsAreCreated)
 {
     for (const std::int32_t map : {0, 2})
@@ -542,13 +547,12 @@ TEST_F(ModelEffectsTest, TheBoneJointsAreCreated)
     }
 }
 
-// 0x5074bb..0x50775c: el 0x17e con +0x376 en 0x3f, después de 0x505bc0(8, 9). Los 35 puntos de los huesos de
-// 0x6c882c; una 0x5de/2 por par de 0x6c8850 y de 0x6c8870 (escala 1 hasta el byte 0x16 y 0,5 desde ahí) y de 0x6c8890
-// y de 0x6c8898 (0,6f), en el punto del byte par, mirada desde el del impar con los ángulos que dejó la anterior y la
-// distancia de 0x4e9810 en la x de la luz; con ftol(reloj) par, la /2 del punto 30 desde el 0 con 1,3f y la /3 del 1
-// con 0,5f; al final, la luz (−1,3) × 3. Lugar por lugar, lo mismo que un pool gemelo con esos pedidos y el mismo
-// rand(); la y y la z de la luz del pedido (que el original no escribe) no cambian nada. Con cinco lugares libres, las
-// cinco primeras y las demás sin rand().
+// 0x5074bb..0x50775c: 0x17e with +0x376 == 0x3f, after 0x505bc0(8, 9). The 35 bone points of 0x6c882c; one 0x5de/2
+// per pair of 0x6c8850 and 0x6c8870 (scale 1 up to byte 0x16, 0.5 from there) and of 0x6c8890 and 0x6c8898 (0.6f), at
+// the even byte's point, looking from the odd one's with the angles the previous one left and the 0x4e9810 distance in
+// the light's x; with ftol(clock) even, the /2 of point 30 from point 0 with 1.3f and the /3 of point 1 with 0.5f; at
+// the end, the light (−1.3) × 3. The y and z of the requested light (the original does not write them) change nothing.
+// With five free slots, the first five, and the rest with no rand().
 TEST_F(ModelEffectsTest, TheFlamingMonsterBurnsAlongItsLimbs)
 {
     // 0x6c882c..0x6c889f, byte a byte.
@@ -568,12 +572,12 @@ TEST_F(ModelEffectsTest, TheFlamingMonsterBurnsAlongItsLimbs)
     for (const std::int32_t map : {0, 2})
     {
         for (const auto& [clock, free] :
-             {std::pair{12345.0f, Client::World::ParticleCount}, std::pair{12346.0f, Client::World::ParticleCount},
-              std::pair{12346.0f, std::size_t{5}}})
+             {std::pair{12345.0f, Client::Particles::ParticleCount},
+              std::pair{12346.0f, Client::Particles::ParticleCount}, std::pair{12346.0f, std::size_t{5}}})
         {
             SCOPED_TRACE(testing::Message() << map << " " << clock << " " << free);
-            const bool even = *Client::World::OriginalFtolLow(static_cast<double>(clock)) % 2 == 0;
-            const bool crowded = free < Client::World::ParticleCount;
+            const bool even = *Client::Math::OriginalFtolLow(static_cast<double>(clock)) % 2 == 0;
+            const bool crowded = free < Client::Particles::ParticleCount;
             Clear();
             Crowd(m_world->Particles(), free);
             m_clock = clock;
@@ -585,21 +589,20 @@ TEST_F(ModelEffectsTest, TheFlamingMonsterBurnsAlongItsLimbs)
             EXPECT_EQ(m_actor.effectOrigin, BoneAt(9));
             EXPECT_EQ(Alive(0x5de, 2), crowded ? 5 : (even ? 39 : 38));
             EXPECT_EQ(Alive(0x5de, 3), !crowded && even ? 1 : 0);
-            // 0x50772c..0x507754: la celda (10, 20) del personaje con peso 1: 2 − 1,3f = 0x3f333334.
+            // 0x50772c..0x507754: the character's cell (10, 20) with weight 1: 2 − 1.3f = 0x3f333334.
             EXPECT_EQ(std::bit_cast<std::uint32_t>(RedAtTheActor()), 0x3f333334u);
 
             std::array<glm::vec3, Bones.size()> points{};
             for (std::size_t index = 0; index < Bones.size(); ++index)
                 points[index] = BoneAt(Bones[index]);
-            auto reference = std::make_unique<Client::World::Particles>();
+            auto reference = std::make_unique<Client::Particles::Particles>();
             Crowd(*reference, free);
             CrtRandom replay = AfterDraws(Seed, 1);
             glm::vec3 angles(0.0f);
             glm::vec3 light(0.0f, 7.0f, -7.0f);
             const auto flame = [&](std::size_t point, std::size_t from, float scale)
             {
-                light.x =
-                    static_cast<float>(Client::Render::Models::MoveToward(points[from], angles, points[point], 360.0f));
+                light.x = static_cast<float>(Client::Math::MoveToward(points[from], angles, points[point], 360.0f));
                 ReferenceFlame(*reference, replay, clock, 2, points[point], angles, light, scale);
             };
             for (std::size_t byte = 0; byte < First.size(); byte += 2)
@@ -624,22 +627,22 @@ TEST_F(ModelEffectsTest, TheFlamingMonsterBurnsAlongItsLimbs)
     }
 }
 
-// 0x507761..0x507897: el 0x17e sin el 0x3f. La luz (L; L · 0,5; L · 0,5) con L = sen(reloj · 0,002f) · 0,3f + 0,7f, la
-// 0x5de/1 de 0,2f en el hueso 62 mirada desde el 55 y en el 77 desde el 70 (los ángulos siguen de una a la otra) y
-// después 0x505d50 (en la 2, sus dos rand() y el polvo 0x5f3/0) y 0x505c50 (en la 6 con el frame en [8, 9), con sus
-// veinte 0x5f3/1, 0x505d2c).
+// 0x507761..0x507897: 0x17e without the 0x3f. The light (L; L · 0.5; L · 0.5) with L = sin(clock · 0.002f) · 0.3f +
+// 0.7f, the 0x5de/1 of 0.2f at bone 62 looking from 55 and at 77 from 70 (the angles carry from one to the other), then
+// 0x505d50 (in action 2, its two rand() and the 0x5f3/0 dust) and 0x505c50 (in action 6 with frame in [8, 9), its
+// twenty 0x5f3/1, 0x505d2c).
 TEST_F(ModelEffectsTest, TheMonsterWithoutFlamesBurnsItsHands)
 {
     PoseEveryBone();
     m_actor.word376 = 0;
     m_actor.angles = {0.0f, 0.0f, 45.0f};
-    const auto sine = Client::Render::Models::Detail::SineProductPC53(
-        static_cast<double>(Clock) * static_cast<double>(std::bit_cast<float>(0x3b03126fu)),
-        std::bit_cast<float>(0x3e99999au));
+    const auto sine = Client::Math::Detail::SineProductPC53(static_cast<double>(Clock) *
+                                                                static_cast<double>(std::bit_cast<float>(0x3b03126fu)),
+                                                            std::bit_cast<float>(0x3e99999au));
     ASSERT_TRUE(sine.has_value());
     const double glow = *sine + static_cast<double>(std::bit_cast<float>(0x3f333333u));
     const glm::vec3 light{static_cast<float>(glow), static_cast<float>(glow * 0.5), static_cast<float>(glow * 0.5)};
-    // Con el reloj en 12345, los bits que da una emulación x87 aparte (redondeo a 53 bits y seno con 80 dígitos).
+    // With the clock at 12345, the bits from a separate x87 emulation (53-bit rounding and an 80-digit sine).
     EXPECT_EQ(std::bit_cast<std::uint32_t>(light.x), 0x3f124c2eu);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(light.y), 0x3e924c2eu);
     EXPECT_EQ(light.z, light.y);
@@ -655,21 +658,21 @@ TEST_F(ModelEffectsTest, TheMonsterWithoutFlamesBurnsItsHands)
         EXPECT_EQ(m_actor.bonePoint4c, BoneAt(8));
         EXPECT_EQ(m_actor.effectOrigin, BoneAt(9));
         EXPECT_EQ(Alive(0x5de, 1), 2);
-        EXPECT_EQ(Alive(Client::World::DustParticle, 0), 1);
+        EXPECT_EQ(Alive(Client::Particles::DustParticle, 0), 1);
 
-        auto reference = std::make_unique<Client::World::Particles>();
+        auto reference = std::make_unique<Client::Particles::Particles>();
         CrtRandom replay = AfterDraws(Seed, 1);
         glm::vec3 angles(0.0f);
         for (const auto& [from, to] : {std::pair<std::size_t, std::size_t>{55, 62}, {70, 77}})
         {
-            static_cast<void>(Client::Render::Models::MoveToward(BoneAt(from), angles, BoneAt(to), 360.0f));
+            static_cast<void>(Client::Math::MoveToward(BoneAt(from), angles, BoneAt(to), 360.0f));
             ReferenceFlame(*reference, replay, Clock, 1, BoneAt(to), angles, light, std::bit_cast<float>(0x3e4ccccdu));
         }
         const float x = static_cast<float>(static_cast<double>(replay.Next() % 200) +
                                            static_cast<double>(m_actor.position.x) - 100.0);
         const float y = static_cast<float>(static_cast<double>(replay.Next() % 200) +
                                            static_cast<double>(m_actor.position.y) - 100.0);
-        const auto dust = reference->CreateChecked(Client::World::DustParticle, {x, y, m_actor.position.z},
+        const auto dust = reference->CreateChecked(Client::Particles::DustParticle, {x, y, m_actor.position.z},
                                                    m_actor.angles, m_actor.light, 0, 1.0f, Clock, replay, 0);
         ASSERT_TRUE(dust.HasValue());
         EXPECT_EQ(random.State(), replay.State());
@@ -682,12 +685,13 @@ TEST_F(ModelEffectsTest, TheMonsterWithoutFlamesBurnsItsHands)
         const auto burnt = Step(0x17e, map, burst);
         ASSERT_TRUE(burnt.HasValue()) << burnt.Error();
         EXPECT_EQ(Alive(0x5de, 1), 2);
-        EXPECT_EQ(Alive(Client::World::DustParticle, 1), 20);
+        EXPECT_EQ(Alive(Client::Particles::DustParticle, 1), 20);
     }
 }
 
-// Con la tabla de partículas llena, 0x53fe70 no crea nada ni saca rand() y el 0x17e sigue: con el 0x3f, la luz; sin
-// él, los dos rand() de 0x505d50 en la 2 y los sesenta de 0x505c50 en la 6, que ya no corta.
+// With the particle table full, 0x53fe70 creates nothing and draws no rand(), and 0x17e goes on: with the 0x3f, the
+// light; without it, the two rand() of 0x505d50 in action 2 and the sixty of 0x505c50 in action 6, which no longer
+// cuts.
 TEST_F(ModelEffectsTest, TheFlamingMonsterGoesOnWithTheParticlesFull)
 {
     PoseEveryBone();
@@ -707,7 +711,7 @@ TEST_F(ModelEffectsTest, TheFlamingMonsterGoesOnWithTheParticlesFull)
             const auto stepped = Step(0x17e, map, random);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
             EXPECT_EQ(random.State(), AfterDraws(Seed, 1).State());
-            // 1 − 1,3f es negativo: 0x5f9780 deja la celda en 0.
+            // 1 − 1.3f is negative: 0x5f9780 leaves the cell at 0.
             EXPECT_EQ(RedAtTheActor(), 0.0f);
         }
         m_clock = Clock;
@@ -729,7 +733,7 @@ TEST_F(ModelEffectsTest, TheFlamingMonsterGoesOnWithTheParticlesFull)
     }
 }
 
-// 0x507414: el 0x182 con rand() % 5 en 0 deja la marca 0x5e3 del suelo.
+// 0x507414: 0x182 with rand() % 5 == 0 leaves the 0x5e3 ground mark.
 TEST_F(ModelEffectsTest, TheBleedingMonsterMarksTheGround)
 {
     const std::uint32_t mark = FirstSeedWhere(
@@ -741,21 +745,39 @@ TEST_F(ModelEffectsTest, TheBleedingMonsterMarksTheGround)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().groundMarks = {};
+        m_marks = {};
         CrtRandom random(mark);
         ASSERT_TRUE(Step(0x182, map, random).HasValue());
-        EXPECT_TRUE(m_world->Runtime().groundMarks[0].live);
-        EXPECT_EQ(m_world->Runtime().groundMarks[0].type, 0x5e3);
+        EXPECT_TRUE(m_marks[0].live);
+        EXPECT_EQ(m_marks[0].type, 0x5e3);
     }
 }
 
-// 0x43bdd0: el 0x191 y el 0x196 laten +0x68; del 0x193 al 0x195, nada; el 0xc5 fuera de la 0 pone +0x64 en 1; en la
-// 0 completa dos 0x5f3/0 y C8/C9, y ambas ramas alcanzan el pulso.
+// Without the marks table, the 0x182 that marks stops at 0x507486.
+TEST_F(ModelEffectsTest, WithoutTheMarksTableTheBleedingMonsterStops)
+{
+    const std::uint32_t mark = FirstSeedWhere(
+        [](CrtRandom& random)
+        {
+            static_cast<void>(random.Next());
+            return random.Next() % 5 == 0;
+        });
+    m_groundMarks = nullptr;
+    CrtRandom random(mark);
+
+    const auto stepped = Step(0x182, 0, random);
+
+    ASSERT_FALSE(stepped.HasValue());
+    EXPECT_NE(stepped.Error().find("0x507486"), std::string::npos) << stepped.Error();
+}
+
+// 0x43bdd0: 0x191 and 0x196 pulse +0x68; 0x193 to 0x195, nothing; 0xc5 outside action 0 sets +0x64 to 1; in action 0
+// it completes two 0x5f3/0 and C8/C9, and both branches reach the pulse.
 TEST_F(ModelEffectsTest, TheKalimaHelperPulsesAndCompletesItsStoneEffects)
 {
-    const auto pulse = Client::Render::Models::Detail::SineProductPC53(
-        static_cast<double>(Clock) * static_cast<double>(std::bit_cast<float>(0x3a83126fu)),
-        std::bit_cast<float>(0x3f333333u));
+    const auto pulse = Client::Math::Detail::SineProductPC53(static_cast<double>(Clock) *
+                                                                 static_cast<double>(std::bit_cast<float>(0x3a83126fu)),
+                                                             std::bit_cast<float>(0x3f333333u));
     ASSERT_TRUE(pulse.has_value());
     for (const std::int32_t map : {0, 2, 24})
     {
@@ -774,11 +796,11 @@ TEST_F(ModelEffectsTest, TheKalimaHelperPulsesAndCompletesItsStoneEffects)
         m_actor.animation.action = 0;
         CrtRandom gate(Seed);
         ASSERT_TRUE(Step(0xc5, map, gate).HasValue());
-        EXPECT_EQ(Alive(Client::World::DustParticle, 0), 2);
+        EXPECT_EQ(Alive(Client::Particles::DustParticle, 0), 2);
     }
 }
 
-// 0x43be8c..43bed9: los fragmentos usan la posición del actor, no la aleatoria de los dos polvos.
+// 0x43be8c..43bed9: the fragments use the actor's position, not the random one of the two dusts.
 TEST_F(ModelEffectsTest, TheKalimaHelperKeepsItsStoneOrderAndPulseWhenPoolsFill)
 {
     struct Capacity
@@ -805,7 +827,7 @@ TEST_F(ModelEffectsTest, TheKalimaHelperKeepsItsStoneOrderAndPulseWhenPoolsFill)
         const auto stepped = Step(0xc5, 24, random);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(m_actor.dword64, 1);
-        const auto pulse = Client::Render::Models::Detail::SineSumPC53(
+        const auto pulse = Client::Math::Detail::SineSumPC53(
             static_cast<double>(Clock) * static_cast<double>(std::bit_cast<float>(0x3a83126fu)), 1.0);
         ASSERT_TRUE(pulse.has_value());
         EXPECT_EQ(m_actor.blendMeshLight, static_cast<float>(*pulse * 0.5));
@@ -821,13 +843,13 @@ TEST_F(ModelEffectsTest, TheKalimaHelperKeepsItsStoneOrderAndPulseWhenPoolsFill)
     }
 }
 
-// 0x43befb y 0x43bfa8: el 0x192 y el 0x197 (salvo el 0x197 en la 6, que vuelve sin rand(): 0x43bfaf) sacan rand() % 2;
-// en 0, el humo 0x5f2/0x11 en el punto (2, 30, 0) del hueso 6 (+0x120, el 0x192) o 31 (+0x5d0, el 0x197) por 0x4ec110,
-// con los ángulos del objeto (+0x1c), escala 1 y sin dueño (0x43bf75, 0x43c04b). La luz: (1; 0,2f; 0) del 0x192; la
-// del 0x197, (1; 0; 0) con +0x4 en 9 y (0; 0,3f; 1) si no. Con la tabla llena, sin los rand() del humo.
+// 0x43befb and 0x43bfa8: 0x192 and 0x197 (except 0x197 in action 6, which returns with no rand(): 0x43bfaf) draw
+// rand() % 2; at 0, the 0x5f2/0x11 smoke at point (2, 30, 0) of bone 6 (+0x120, 0x192) or 31 (+0x5d0, 0x197) by
+// 0x4ec110, with the object's angles (+0x1c), scale 1 and no owner (0x43bf75, 0x43c04b). The light: (1; 0.2f; 0) for
+// 0x192; for 0x197, (1; 0; 0) with +0x4 at 9 and (0; 0.3f; 1) otherwise. With the table full, no smoke rand().
 TEST_F(ModelEffectsTest, TheKalimaSmokersBreatheFromTheirBone)
 {
-    m_actor.bodyPose.assign(40, Client::Render::Models::BoneTransform(1.0f));
+    m_actor.bodyPose.assign(40, Client::Math::BoneTransform(1.0f));
     for (std::size_t bone = 0; bone < m_actor.bodyPose.size(); ++bone)
         m_actor.bodyPose[bone][3] = glm::vec3(0.0f, 0.0f, static_cast<float>(bone));
     m_actor.angles = {0.0f, 0.0f, 30.0f};
@@ -867,7 +889,7 @@ TEST_F(ModelEffectsTest, TheKalimaSmokersBreatheFromTheirBone)
             CrtRandom random(smoky);
             const auto stepped = Step(value.type, map, random);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-            auto reference = std::make_unique<Client::World::Particles>();
+            auto reference = std::make_unique<Client::Particles::Particles>();
             CrtRandom expected = AfterDraws(smoky, 2);
             const glm::vec3 point = m_actor.position + glm::vec3(2.0f, 30.0f, value.bone);
             const auto made =
@@ -876,10 +898,10 @@ TEST_F(ModelEffectsTest, TheKalimaSmokersBreatheFromTheirBone)
             ASSERT_TRUE(made.Value().has_value());
             EXPECT_EQ(random.State(), expected.State());
             ASSERT_EQ(Alive(0x5f2, 0x11), 1);
-            const Client::World::Particle& want = reference->All()[*made.Value()];
+            const Client::Particles::Particle& want = reference->All()[*made.Value()];
             const auto all = m_world->Particles().All();
             const auto got =
-                std::ranges::find_if(all, [](const Client::World::Particle& particle) { return particle.alive; });
+                std::ranges::find_if(all, [](const Client::Particles::Particle& particle) { return particle.alive; });
             ASSERT_NE(got, all.end());
             EXPECT_EQ(got->position, want.position);
             EXPECT_EQ(got->angles, want.angles);
@@ -903,7 +925,7 @@ TEST_F(ModelEffectsTest, TheKalimaSmokersBreatheFromTheirBone)
             ASSERT_TRUE(Step(value.type, map, crowded).HasValue());
             EXPECT_EQ(crowded.State(), AfterDraws(smoky, 2).State());
         }
-        // El 0x197 en la 6: sólo el rand() de 0x506cac.
+        // 0x197 in action 6: only the rand() of 0x506cac.
         Clear();
         m_actor.animation.action = 6;
         CrtRandom still(smoky);
@@ -913,8 +935,8 @@ TEST_F(ModelEffectsTest, TheKalimaSmokersBreatheFromTheirBone)
     }
 }
 
-// 0x42de90: en el mapa 30 el 0x19b deja el ángulo z en 0, el 0x1a1 en 45 y el 0x1fc +0x58 en −2 (o −1 con el asedio y
-// 0x20000); en los otros mapas, nada.
+// 0x42de90: in map 30, 0x19b sets the z angle to 0, 0x1a1 to 45 and 0x1fc sets +0x58 to −2 (or −1 with the siege and
+// 0x20000); in the other maps, nothing.
 TEST_F(ModelEffectsTest, TheCastleHelperOnlyActsInTheCastle)
 {
     for (const std::int32_t map : {0, 2, 30})
@@ -931,18 +953,18 @@ TEST_F(ModelEffectsTest, TheCastleHelperOnlyActsInTheCastle)
         m_actor.dword58 = 7;
         ASSERT_TRUE(Step(0x1fc, map, random).HasValue());
         EXPECT_EQ(m_actor.dword58, castle ? -2 : 7);
-        m_world->Runtime().siegeActive = true;
-        m_world->Runtime().castleFlags7239e4 = 0x20000;
+        m_world->Runtime().castleFlags.siegeActive = true;
+        m_world->Runtime().castleFlags.castleFlags7239e4 = 0x20000;
         ASSERT_TRUE(Step(0x1fc, map, random).HasValue());
         EXPECT_EQ(m_actor.dword58, castle ? -1 : 7);
-        m_world->Runtime().siegeActive = false;
+        m_world->Runtime().castleFlags.siegeActive = false;
         EXPECT_EQ(random.State(), AfterDraws(Seed, 5).State());
     }
 }
 
-// 0x42f550 y 0x431470: el 0x1b2 saca su rand() % 360 y corta en los huesos por nombre (en el 35, en el primero); el
-// 0x1b1 en la 6 no hace nada; el 0x1ad con rand() % 10 en 0 levanta su polvo; el 0x1b4 quieto pose sin cortar y en la
-// 2 su polvo lee una luz que no escribe.
+// 0x42f550 and 0x431470: 0x1b2 draws its rand() % 360 and cuts at the named bones (in 35, at the first one); 0x1b1 in
+// action 6 does nothing; 0x1ad with rand() % 10 == 0 raises its dust; 0x1b4 at rest poses without cutting, and in
+// action 2 its dust reads a light it does not write.
 TEST_F(ModelEffectsTest, TheCrywolfHelpersCutOnlyAtTheirEffects)
 {
     const std::uint32_t dust = FirstSeedWhere(
@@ -965,15 +987,15 @@ TEST_F(ModelEffectsTest, TheCrywolfHelpersCutOnlyAtTheirEffects)
         m_actor.animation.action = 2;
         CrtRandom kicked(dust);
         ASSERT_TRUE(Step(0x1ad, map, kicked).HasValue());
-        EXPECT_EQ(Alive(Client::World::DustParticle, 0), 1);
+        EXPECT_EQ(Alive(Client::Particles::DustParticle, 0), 1);
         m_actor.animation.action = 0;
         m_actor.animation.frame = 3.0f;
-        m_world->FaunaResources().RecordAnimation(0x1b4, 6.25f, 7);
+        m_faunaModels.RecordAnimation(0x1b4, 6.25f, 7);
         CrtRandom posed(Seed);
         const auto stepped = Step(0x1b4, map, posed);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-        EXPECT_FLOAT_EQ(m_world->FaunaResources().PoseFrame(0x1b4), 2.75f);
-        EXPECT_EQ(m_world->FaunaResources().PoseKey(0x1b4), 2);
+        EXPECT_FLOAT_EQ(m_faunaModels.PoseFrame(0x1b4), 2.75f);
+        EXPECT_EQ(m_faunaModels.PoseKey(0x1b4), 2);
         EXPECT_EQ(posed.State(), AfterDraws(Seed, 1).State());
         m_actor.animation.action = 2;
         CrtRandom undefined(dust);
@@ -981,8 +1003,8 @@ TEST_F(ModelEffectsTest, TheCrywolfHelpersCutOnlyAtTheirEffects)
     }
 }
 
-// 0x431470 con el 0x1b5: con la etapa de Crywolf en 4 y rand() % 100 en 0, la acción 3 y +0x84 en 1; sin la etapa,
-// nada.
+// 0x431470 with 0x1b5: with the Crywolf stage at 4 and rand() % 100 == 0, action 3 and +0x84 to 1; without the stage,
+// nothing.
 TEST_F(ModelEffectsTest, TheCrywolfStageCallsTheBalgass)
 {
     const std::uint32_t call = FirstSeedWhere(
@@ -1009,8 +1031,8 @@ TEST_F(ModelEffectsTest, TheCrywolfStageCallsTheBalgass)
     m_world->Runtime().crywolf.stage = 0;
 }
 
-// 0x53fe83 busca un muerto antes de leer la luz. El polvo de un camino con luz indeterminada no la lee si el pool
-// está realmente lleno; el sorteo del caller ya ocurrió.
+// 0x53fe83 looks for a dead slot before reading the light. The dust of a path with an indeterminate light does not read
+// it if the pool is really full; the caller's draw already happened.
 TEST_F(ModelEffectsTest, TheBarrierDustDoesNotReadItsIndeterminateLightWithAFullPool)
 {
     const std::uint32_t dust = FirstSeedWhere(
@@ -1050,7 +1072,7 @@ TEST_F(ModelEffectsTest, TheBalgassLaunchesTheTourProjectileAtTheFrameGate)
     EXPECT_EQ(m_actor.movementPhase, 0);
 }
 
-// 0x441210 y 0x426ce0: las luces del 0x1a4 y del 0x1bb, sin rand().
+// 0x441210 and 0x426ce0: the lights of 0x1a4 and 0x1bb, with no rand().
 TEST_F(ModelEffectsTest, TheGlowingModelsOnlyLight)
 {
     for (const std::int32_t map : {0, 2})
@@ -1083,6 +1105,6 @@ TEST_F(ModelEffectsTest, TheWarningAltarConsumesTheFlagAndRunsWithPartialPools)
     EXPECT_EQ(crater.start.y, 3);
     EXPECT_EQ(crater.light, glm::vec3(1));
     EXPECT_EQ(m_world->Particles().All()[0].type, 0x640);
-    EXPECT_EQ(random.State(), 0x1b8052fbu); // brillo, tres del único constructor aceptado.
+    EXPECT_EQ(random.State(), 0x1b8052fbu); // brightness, plus three from the only accepted constructor.
 }
 } // namespace

@@ -1,4 +1,4 @@
-#include "Scenes/CharacterDrawing.h"
+#include "Actors/Drawing/CharacterDrawing.h"
 
 #include "Data/Models/Model.h"
 #include "Render/ModelBatch.h"
@@ -6,6 +6,7 @@
 #include "Math/HalfLifeMath.h"
 #include "Models/IModelLibrary.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/Pass3D.h"
 #include "Render/TextureSlot.h"
 
@@ -22,7 +23,7 @@
 
 namespace
 {
-class OneTriangle final : public Client::Render::Models::IModelLibrary
+class OneTriangle final : public Client::Models::IModelLibrary
 {
 public:
     OneTriangle()
@@ -35,15 +36,15 @@ public:
         mesh.textureName = "item.jpg";
         m_model.meshes = {mesh};
     }
-    [[nodiscard]] const Client::Data::Models::Model* Find(std::uint16_t) const override
+    [[nodiscard]] const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return &m_model;
     }
-    [[nodiscard]] const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    [[nodiscard]] const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    [[nodiscard]] std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    [[nodiscard]] std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return m_textures;
     }
@@ -76,18 +77,18 @@ struct Drawn
 Drawn DrawSword(std::uint8_t level, std::uint8_t excellent, std::uint8_t glowDetail)
 {
     const OneTriangle models;
-    Client::Scenes::DrawnObject object;
+    Client::Actors::Drawing::DrawnObject object;
     object.model = 0x212;
     object.color = glm::vec3(1.0f);
-    const std::array<Client::Render::Models::BoneTransform, 1> bones{Client::Render::Models::BoneTransform(1.0f)};
-    const auto meshes = Client::Scenes::SkinObjectMeshes(models, object, bones);
-    Client::Scenes::ItemDrawContext context;
+    const std::array<Client::Math::BoneTransform, 1> bones{Client::Math::BoneTransform(1.0f)};
+    const auto meshes = Client::Actors::Drawing::SkinObjectMeshes(models, object, bones);
+    Client::Actors::Drawing::ItemDrawContext context;
     context.glowDetail = glowDetail;
     Client::Render::ModelBatch batch;
     batch.Begin(Client::Render::Pass3D{});
 
-    const auto drawn = Client::Scenes::DrawItemFromMeshes(batch, models, object, std::chrono::milliseconds(1571),
-                                                          meshes, level, excellent, 0, context);
+    const auto drawn = Client::Actors::Drawing::DrawItemFromMeshes(
+        batch, models, object, std::chrono::milliseconds(1571), meshes, level, excellent, 0, context);
 
     EXPECT_TRUE(drawn.HasValue()) << drawn.Error();
     Drawn result{.vertices = {batch.Vertices().begin(), batch.Vertices().end()}, .states = {}};

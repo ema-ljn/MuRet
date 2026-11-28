@@ -1,10 +1,11 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Math/OriginalRotation.h"
-#include "Scenes/ActorDying.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/SceneId.h"
-#include "World/Particles.h"
+#include "Actors/ActorDying.h"
+#include "Kernel/ActorState.h"
+#include "Kernel/SceneId.h"
+#include "Particles/Particles.h"
+#include "Audio/SoundId.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -16,14 +17,15 @@
 
 #include <gtest/gtest.h>
 
-// Client::Scenes::StepActorDying: 0x4fb9e0, el paso del que se muere (+0x389), con 0x4fb2b0 y 0x51fd20. 06 § Morirse.
+// Client::Actors::StepActorDying: 0x4fb9e0, the step of the one dying (+0x389), with 0x4fb2b0 and 0x51fd20. 06 §
+// Morirse.
 namespace
 {
+using Client::Actors::ActorDyingContext;
+using Client::Actors::StepActorDying;
 using Client::Crt::CrtRandom;
-using Client::Scenes::ActorDyingContext;
-using Client::Scenes::ActorState;
-using Client::Scenes::SceneId;
-using Client::Scenes::StepActorDying;
+using Client::Kernel::ActorState;
+using Client::Kernel::SceneId;
 
 constexpr std::uint32_t Seed = 0x13579bdu;
 constexpr std::size_t Slot = 3;
@@ -51,9 +53,9 @@ bool CutsAt(const Client::Core::Expected<void, std::string>& result, std::string
     return !result.HasValue() && result.Error().starts_with(address);
 }
 
-// 0x4fb9fa..0x4fbb0d: las tres banderas se van, +0x3c8 sube 0,02 y, desde 1, el alpha es 1 − (+0x3c8 − 1): mientras no
-// baje de 0,01 la Z baja 0,4; debajo, el que no es el héroe se borra con +0x391, +0x1a1 y +0x1bc en 0. El héroe no se
-// borra ni se hunde. Sin +0x389, nada.
+// 0x4fb9fa..0x4fbb0d: the three flags go, +0x3c8 rises 0.02 and, from 1, alpha is 1 − (+0x3c8 − 1): while it does not
+// drop below 0.01 the Z drops 0.4; below it, the one who is not the hero is cleared with +0x391, +0x1a1 and +0x1bc at
+// 0. The hero is neither cleared nor sunk. Without +0x389, nothing.
 TEST(ActorDyingTest, TheTimerFadesSinksAndRemovesAllButTheHero)
 {
     CrtRandom random(Seed);
@@ -102,8 +104,8 @@ TEST(ActorDyingTest, TheTimerFadesSinksAndRemovesAllButTheHero)
     EXPECT_EQ(random.State(), Seed);
 }
 
-// 0x4fba46..0x4fba8f: el 0x172 en el mapa 7 sube 0,05; el 0x192 sube 0,01 con +0x60 del objeto en 100 o más (con
-// signo) y 0,02 si no, con las banderas ya fuera.
+// 0x4fba46..0x4fba8f: the 0x172 on map 7 rises 0.05; the 0x192 rises 0.01 with the object's +0x60 at 100 or more
+// (signed) and 0.02 if not, with the flags already gone.
 TEST(ActorDyingTest, TheFastOneAndTheSlowOne)
 {
     CrtRandom random(Seed);
@@ -130,8 +132,8 @@ TEST(ActorDyingTest, TheFastOneAndTheSlowOne)
     EXPECT_EQ(random.State(), Seed);
 }
 
-// 0x4fbb10..0x4fbb45 y 0x4fb2b0: en Blood Castle (11 a 17) con +0x1a1 vuela: (0, +0xd0, 0) girado por +0x1a4 desde
-// +0x1b0, +0xd0 más +0xcc, +0xe4 más +0xd8, +0xd8 menos +0xd4, el ángulo X menos 5 y la Z en +0x1b8 + +0xe4.
+// 0x4fbb10..0x4fbb45 and 0x4fb2b0: in Blood Castle (11 to 17) with +0x1a1 it flies: (0, +0xd0, 0) rotated by +0x1a4
+// from +0x1b0, +0xd0 plus +0xcc, +0xe4 plus +0xd8, +0xd8 minus +0xd4, the X angle minus 5 and the Z at +0x1b8 + +0xe4.
 TEST(ActorDyingTest, TheBloodCastleFlight)
 {
     CrtRandom random(Seed);
@@ -145,8 +147,8 @@ TEST(ActorDyingTest, TheBloodCastleFlight)
     flying.floatD8 = 3.0f;
     flying.floatE4 = 5.0f;
     flying.angles.x = 20.0f;
-    const glm::vec3 turned = Client::Render::Models::OriginalVectorRotate(
-        {0.0f, 10.0f, 0.0f}, Client::Render::Models::OriginalAngleMatrix(flying.push));
+    const glm::vec3 turned =
+        Client::Math::OriginalVectorRotate({0.0f, 10.0f, 0.0f}, Client::Math::OriginalAngleMatrix(flying.push));
     ActorState still = flying;
     still.byte1a1 = 0;
 
@@ -165,8 +167,8 @@ TEST(ActorDyingTest, TheBloodCastleFlight)
     EXPECT_EQ(random.State(), Seed);
 }
 
-// 0x4fbb4a..0x4fbc19: en Chaos Castle (18 a 23) vuela con +0x1a1 y el tope es 15 (25 sin él): de tope − 10 al tope, en
-// los pasos impares, 0x51fe10(position, 1) crea veinte 0x5c5/2 y una 0x5ed/0.
+// 0x4fbb4a..0x4fbc19: in Chaos Castle (18 to 23) it flies with +0x1a1 and the cap is 15 (25 without it): from cap − 10
+// to the cap, on the odd steps, 0x51fe10(position, 1) creates twenty 0x5c5/2 and one 0x5ed/0.
 TEST(ActorDyingTest, ChaosCastleSparksOnTheOddSteps)
 {
     struct Case
@@ -185,12 +187,12 @@ TEST(ActorDyingTest, ChaosCastleSparksOnTheOddSteps)
         actor.dying = probe.dying;
         actor.angles.x = 20.0f;
         CrtRandom random(Seed);
-        Client::World::Particles particles;
+        Client::Particles::Particles particles;
         std::int32_t sound = 0;
         int soundRequests = 0;
-        const auto requestSound = [&](std::int32_t requested)
+        const auto requestSound = [&](Client::Audio::SoundId requested)
         {
-            sound = requested;
+            sound = requested.Value();
             ++soundRequests;
         };
         const auto stepped = StepActorDying(
@@ -200,18 +202,18 @@ TEST(ActorDyingTest, ChaosCastleSparksOnTheOddSteps)
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
             EXPECT_EQ(random.State(), After(Seed, 143).State());
             std::size_t alive = 0;
-            for (const Client::World::Particle& particle : particles.All())
+            for (const Client::Particles::Particle& particle : particles.All())
             {
                 if (!particle.alive)
                     continue;
                 if (alive < 20)
                 {
-                    EXPECT_EQ(particle.type, Client::World::FairySparkParticle);
+                    EXPECT_EQ(particle.type, Client::Particles::FairySparkParticle);
                     EXPECT_EQ(particle.subtype, 2);
                 }
                 else
                 {
-                    EXPECT_EQ(particle.type, Client::World::ExplosionParticle);
+                    EXPECT_EQ(particle.type, Client::Particles::ExplosionParticle);
                     EXPECT_EQ(particle.subtype, 0);
                 }
                 ++alive;
@@ -247,8 +249,8 @@ TEST(ActorDyingTest, AFullChaosCastlePoolSkipsTheExplosionAndItsSound)
 {
     ActorState actor = Dying();
     actor.dying = 15;
-    Client::World::Particles particles;
-    for (Client::World::Particle& particle : particles.All())
+    Client::Particles::Particles particles;
+    for (Client::Particles::Particle& particle : particles.All())
     {
         particle.alive = true;
         particle.type = -1;
@@ -256,23 +258,24 @@ TEST(ActorDyingTest, AFullChaosCastlePoolSkipsTheExplosionAndItsSound)
     CrtRandom random(Seed);
     int soundRequests = 0;
 
-    const auto stepped = StepActorDying(
-        actor, Slot,
-        {.map = 18, .random = random, .particles = &particles, .soundRequest = [&soundRequests](std::int32_t) {
-             ++soundRequests;
-         }});
+    const auto stepped =
+        StepActorDying(actor, Slot,
+                       {.map = 18,
+                        .random = random,
+                        .particles = &particles,
+                        .soundRequest = [&soundRequests](Client::Audio::SoundId) { ++soundRequests; }});
 
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(random.State(), After(Seed, 43).State());
     EXPECT_EQ(soundRequests, 0);
-    for (const Client::World::Particle& particle : particles.All())
+    for (const Client::Particles::Particle& particle : particles.All())
         EXPECT_EQ(particle.type, -1);
 }
 
-// 0x4fbc1e..0x4fbd43 y 0x51fd20: fuera de los castillos, con la skill 0x28 o 0x3b y hasta el paso 14, +0xd0 baja
-// +0xd8 (sin bajar de 0), +0xd8 sube 1 y la posición suma (+0xcc, +0xd0, +0xd4) girado por la cabeza y +0x30. Con la
-// 0x28, hasta el paso 30, diez 0x5ac/5 (vida 25) en un hueso de rand() % 32, con los ángulos del objeto, la luz
-// (0,3f; 0,3f; 1) y la escala (rand() % 100) · 0,02f + 0,5; con el pool lleno, los mismos veinte rand().
+// 0x4fbc1e..0x4fbd43 and 0x51fd20: outside the castles, with skill 0x28 or 0x3b and up to step 14, +0xd0 drops by
+// +0xd8 (not below 0), +0xd8 rises 1 and the position adds (+0xcc, +0xd0, +0xd4) rotated by the head and +0x30. With
+// the 0x28, up to step 30, ten 0x5ac/5 (life 25) at a bone of rand() % 32, with the object's angles, the light (0.3f,
+// 0.3f, 1) and the scale (rand() % 100) · 0.02f + 0.5; with the pool full, the same twenty rand().
 TEST(ActorDyingTest, ThePushedFliesUntilTheFourteenthStep)
 {
     CrtRandom random(Seed);
@@ -285,8 +288,8 @@ TEST(ActorDyingTest, ThePushedFliesUntilTheFourteenthStep)
     pushed.floatD0 = 10.0f;
     pushed.floatD4 = 2.0f;
     pushed.floatD8 = 4.0f;
-    const glm::vec3 moved = Client::Render::Models::OriginalVectorRotate(
-        {1.0f, 6.0f, 2.0f}, Client::Render::Models::OriginalAngleMatrix({10.0f, 0.0f, 45.0f}));
+    const glm::vec3 moved =
+        Client::Math::OriginalVectorRotate({1.0f, 6.0f, 2.0f}, Client::Math::OriginalAngleMatrix({10.0f, 0.0f, 45.0f}));
     ASSERT_TRUE(StepActorDying(pushed, Slot, {.random = random}).HasValue());
     EXPECT_EQ(pushed.floatD0, 6.0f);
     EXPECT_EQ(pushed.floatD8, 5.0f);
@@ -319,9 +322,9 @@ TEST(ActorDyingTest, ThePushedFliesUntilTheFourteenthStep)
             sparks.dying = dying;
             sparks.angles = {0.0f, 0.0f, 30.0f};
             CrtRandom flareRandom(Seed);
-            auto particles = std::make_unique<Client::World::Particles>();
+            auto particles = std::make_unique<Client::Particles::Particles>();
             if (full)
-                for (Client::World::Particle& particle : particles->All())
+                for (Client::Particles::Particle& particle : particles->All())
                     particle.alive = true;
             ASSERT_TRUE(StepActorDying(sparks, Slot, {.random = flareRandom, .particles = particles.get()}).HasValue());
             EXPECT_EQ(flareRandom.State(), After(Seed, 20).State());
@@ -333,7 +336,7 @@ TEST(ActorDyingTest, ThePushedFliesUntilTheFourteenthStep)
                 SCOPED_TRACE(flare);
                 static_cast<void>(expected.Next());
                 const int draw = expected.Next() % 100;
-                const Client::World::Particle& made = particles->All()[flare];
+                const Client::Particles::Particle& made = particles->All()[flare];
                 EXPECT_TRUE(made.alive);
                 EXPECT_EQ(made.type, 0x5ac);
                 EXPECT_EQ(made.subtype, 5);
@@ -352,15 +355,15 @@ TEST(ActorDyingTest, ThePushedFliesUntilTheFourteenthStep)
     EXPECT_EQ(random.State(), Seed);
 }
 
-// 0x4fbd45..0x4fbdf5: en la escena 5 y el mapa 7, cuatro burbujas 0x607/0 (dos rand() cada una al crearse): x e y con
-// rand() % 128 − 64 y z con rand() % 256 sobre la posición, con los ángulos y la luz del que se muere. Sin el pool,
-// corta.
+// 0x4fbd45..0x4fbdf5: in scene 5 and map 7, four bubbles 0x607/0 (two rand() each on creation): x and y with
+// rand() % 128 − 64 and z with rand() % 256 over the position, with the angles and light of the one dying. Without the
+// pool, it stops.
 TEST(ActorDyingTest, AtlansBlowsFourBubbles)
 {
     ActorState actor = Dying();
     actor.angles = {0.0f, 0.0f, 30.0f};
     actor.light = {0.25f, 0.5f, 0.75f};
-    Client::World::Particles particles;
+    Client::Particles::Particles particles;
     CrtRandom random(Seed);
     CrtRandom expected(Seed);
     const auto x = static_cast<float>((expected.Next() & 0x7f) - 0x40);
@@ -373,7 +376,7 @@ TEST(ActorDyingTest, AtlansBlowsFourBubbles)
     for (std::size_t bubble = 0; bubble < 4; ++bubble)
     {
         EXPECT_TRUE(particles.All()[bubble].alive);
-        EXPECT_EQ(particles.All()[bubble].type, Client::World::DropParticle);
+        EXPECT_EQ(particles.All()[bubble].type, Client::Particles::DropParticle);
         EXPECT_EQ(particles.All()[bubble].angles, actor.angles);
     }
     EXPECT_FALSE(particles.All()[4].alive);

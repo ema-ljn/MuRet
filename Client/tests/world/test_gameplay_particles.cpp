@@ -1,10 +1,10 @@
-#include "World/Particles.h"
+#include "Particles/Particles.h"
 
 #include "Crt/CrtRandom.h"
 #include "Math/X87.h"
-#include "World/ParticleDrawing.h"
-#include "World/ParticleOwner.h"
-#include "World/PortableParticleTrigonometry.h"
+#include "Particles/ParticleDrawing.h"
+#include "Particles/ParticleOwner.h"
+#include "Particles/PortableParticleTrigonometry.h"
 
 #include "support/ParticleDrawRecorder.h"
 
@@ -22,16 +22,16 @@
 #include <optional>
 #include <limits>
 
-// Oráculos independientes del contrato final-runtime 53fe70/5446e0/548550, no del port.
+// Independent oracles of the final-runtime contract 0x53fe70/0x5446e0/0x548550, not of the port.
 namespace
 {
 using Client::Crt::CrtRandom;
+using Client::Particles::Particle;
+using Client::Particles::Particles;
 using Client::Tests::DrawOneParticle;
 using Client::Tests::RecordedParticleDraw;
-using Client::World::Particle;
-using Client::World::Particles;
 constexpr std::int32_t Fire = 0x5d9;
-// 0x5dc, la llama azul de la estela de Kalima: su textura es su tipo (Effect\Fire05.jpg, 0x61ddac).
+// 0x5dc, Kalima's trail blue flame: its texture is its type (Effect\Fire05.jpg, 0x61ddac).
 constexpr std::int32_t BlueFire = 0x5dc;
 constexpr std::int32_t Smoke = 0x5f2;
 
@@ -41,7 +41,7 @@ TEST(GameplayParticlesTest, SwellLifeChildRetainsItsBoneAndOwnerWithoutBirthRand
 {
     Particles particles;
     CrtRandom random(7);
-    const Client::World::ParticleOwner owner{Client::World::ParticleOwnerKind::Actor, 17};
+    const Client::Particles::ParticleOwner owner{Client::Particles::ParticleOwnerKind::Actor, 17};
     const auto made =
         particles.CreateOwnedChecked(0x5ac, {100, 200, 300}, {}, {1, 0.5f, 0.1f}, 4, 25, 0, random, 5, owner);
     ASSERT_TRUE(made.HasValue());
@@ -68,16 +68,17 @@ TEST(GameplayParticlesTest, SwellLifeFinishesBothRandomsOnInvalidOwnersAndItsDea
         const bool valid = ownerState == 2;
         Particles particles;
         CrtRandom random(7);
-        const Client::World::ParticleOwner owner{
-            ownerState == 0 ? Client::World::ParticleOwnerKind::None : Client::World::ParticleOwnerKind::Actor, 0};
+        const Client::Particles::ParticleOwner owner{ownerState == 0 ? Client::Particles::ParticleOwnerKind::None
+                                                                     : Client::Particles::ParticleOwnerKind::Actor,
+                                                     0};
         ASSERT_TRUE(
             particles.CreateOwnedChecked(0x5ac, {100, 200, 300}, {}, {1, 0.5f, 0.1f}, 4, 25, 0, random, 5, owner)
                 .HasValue());
         auto& child = particles.All()[0];
         child.velocity = {1, 2, 3};
-        Client::World::PortableParticleTrigonometry trigonometry;
+        Client::Particles::PortableParticleTrigonometry trigonometry;
         const float clock = 0;
-        const Client::World::ParticleOwnerBones bones = [valid](const Particle&) -> std::optional<glm::vec3>
+        const Client::Particles::ParticleOwnerBones bones = [valid](const Particle&) -> std::optional<glm::vec3>
         {
             if (valid)
                 return glm::vec3(10, 20, 30);
@@ -101,8 +102,8 @@ TEST(GameplayParticlesTest, SwellLifeFinishesBothRandomsOnInvalidOwnersAndItsDea
             for (int axis = 0; axis < 3; ++axis)
                 light[axis] = static_cast<float>(static_cast<double>(light[axis]) *
                                                  static_cast<double>(std::bit_cast<float>(0x3f3da12fu)));
-            const auto stepped = Client::World::StepParticlesChecked(particles, random, std::cref(clock), nullptr,
-                                                                     trigonometry, {}, {}, {}, {}, nullptr, {}, bones);
+            const auto stepped = Client::Particles::StepParticlesChecked(
+                particles, random, std::cref(clock), nullptr, trigonometry, {}, {}, {}, {}, nullptr, {}, bones);
             ASSERT_TRUE(stepped.HasValue());
             EXPECT_EQ(child.alive, valid && tick < 10);
             EXPECT_EQ(child.life, 10 - tick);
@@ -117,8 +118,8 @@ TEST(GameplayParticlesTest, SwellLifeFinishesBothRandomsOnInvalidOwnersAndItsDea
         const auto state = child;
         (void)expected.Next();
         (void)expected.Next();
-        ASSERT_TRUE(Client::World::StepParticlesChecked(particles, random, std::cref(clock), nullptr, trigonometry, {},
-                                                        {}, {}, {}, nullptr, {}, bones)
+        ASSERT_TRUE(Client::Particles::StepParticlesChecked(particles, random, std::cref(clock), nullptr, trigonometry,
+                                                            {}, {}, {}, {}, nullptr, {}, bones)
                         .HasValue());
         EXPECT_EQ(random.State(), expected.State());
         EXPECT_EQ(child.life, state.life);
@@ -141,7 +142,7 @@ TEST(GameplayParticlesTest, SwellLifeReusesTheFirstSlotAndFullPoolsConsumeNoBirt
     reused.verticalSpeed = 999;
     reused.velocity = {9, 8, 7};
     reused.rotation = 123;
-    const Client::World::ParticleOwner owner{Client::World::ParticleOwnerKind::Actor, 9};
+    const Client::Particles::ParticleOwner owner{Client::Particles::ParticleOwnerKind::Actor, 9};
     const auto made = particles.CreateOwnedChecked(0x5ac, {1, 2, 3}, {}, {1, 0.5f, 0.1f}, 4, 36, 0, random, 5, owner);
     ASSERT_TRUE(made.HasValue());
     ASSERT_EQ(made.Value(), 0u);
@@ -158,7 +159,7 @@ TEST(GameplayParticlesTest, FireCreationKeepsTheFourDistinctScaleAndRandomPaths)
     for (std::int32_t subtype = 0; subtype < 4; ++subtype)
     {
         Particles particles;
-        CrtRandom random(7); // R: 61,17422,15215; estados c40e66b9/bb6f8e98.
+        CrtRandom random(7); // R: 61,17422,15215; states c40e66b9/bb6f8e98.
         const auto slot = particles.Create(Fire, {100, 200, 300}, {10, 20, 30}, {2, 3, 4}, subtype, 0.75f, 999, random);
         ASSERT_EQ(slot, 0u) << subtype;
         const Particle& particle = particles.All()[0];
@@ -173,7 +174,7 @@ TEST(GameplayParticlesTest, FireCreationKeepsTheFourDistinctScaleAndRandomPaths)
     }
 }
 
-// 0x541197..0x541403: la 5dc/12 con su propia textura (0x53feb3 copia el tipo en +0x8 y el caso no la cambia).
+// 0x541197..0x541403: 5dc/12 with its own texture (0x53feb3 copies the type into +0x8 and the case does not change it).
 TEST(GameplayParticlesTest, BlueTrailFireUsesFourRandomsAndItsOwnTexture)
 {
     Particles particles;
@@ -190,7 +191,7 @@ TEST(GameplayParticlesTest, BlueTrailFireUsesFourRandomsAndItsOwnTexture)
     EXPECT_EQ(particle.angles, glm::vec3(10, 20, 30));
     EXPECT_EQ(particle.light, glm::vec3(2, 3, 4));
     EXPECT_EQ(particle.velocity, glm::vec3(0, -4.5f, 0));
-    // CRT(7): 61,17422,15215,7040; R2 se consume aunque R4 lo pisa.
+    // CRT(7): 61,17422,15215,7040; R2 is consumed although R4 overwrites it.
     EXPECT_EQ(particle.scale, static_cast<float>((165.0 * 0.75) * static_cast<double>(0.012f)));
     EXPECT_EQ(particle.rotation, 200.0f);
     CrtRandom expected(7);
@@ -225,7 +226,7 @@ TEST(GameplayParticlesTest, BlueTrailFireAdvancesItsWholeLifeIncludingTheDeathTi
         expectedVertical = static_cast<float>(static_cast<double>(expectedVertical) + static_cast<double>(0.004f));
         expectedZ = static_cast<float>(static_cast<double>(expectedZ) + static_cast<double>(expectedVertical) * 10.0);
         expectedY = static_cast<float>(static_cast<double>(expectedY) + velocity);
-        const auto stepped = Client::World::StepParticlesChecked(particles, random);
+        const auto stepped = Client::Particles::StepParticlesChecked(particles, random);
         ASSERT_TRUE(stepped.HasValue());
         EXPECT_EQ(particle.alive, tick < 24);
         EXPECT_EQ(particle.life, 24 - tick);
@@ -240,7 +241,7 @@ TEST(GameplayParticlesTest, BlueTrailFireAdvancesItsWholeLifeIncludingTheDeathTi
         EXPECT_EQ(std::bit_cast<std::int32_t>(particle.field48), (tick - 1) / 6);
         EXPECT_EQ(random.State(), expectedRandom.State());
         recorder.draws.clear();
-        const auto drawn = Client::World::DrawParticlesChecked(particles, 0, std::cref(clock), recorder);
+        const auto drawn = Client::Particles::DrawParticlesChecked(particles, 0, std::cref(clock), recorder);
         ASSERT_TRUE(drawn.HasValue());
         EXPECT_EQ(recorder.draws.size(), tick < 24 ? 1u : 0u);
         if (!recorder.draws.empty())
@@ -251,10 +252,10 @@ TEST(GameplayParticlesTest, BlueTrailFireAdvancesItsWholeLifeIncludingTheDeathTi
             EXPECT_EQ(draw.texture, BlueFire);
         }
     }
-    // El lugar muerto ya no consume su tercer rand; el viento continúa.
+    // The dead slot no longer consumes its third rand; the wind goes on.
     (void)expectedRandom.Next();
     (void)expectedRandom.Next();
-    ASSERT_TRUE(Client::World::StepParticlesChecked(particles, random).HasValue());
+    ASSERT_TRUE(Client::Particles::StepParticlesChecked(particles, random).HasValue());
     EXPECT_EQ(random.State(), expectedRandom.State());
     EXPECT_EQ(particle.life, 0);
 }
@@ -275,15 +276,15 @@ TEST(GameplayParticlesTest, BlueTrailFireDrawKeepsItsAtlasRotationAndFailurePhas
                         .field48 = std::bit_cast<float>(3)};
     const float clock = 0;
     Client::Tests::ParticleDrawRecorder recorder;
-    auto drawn = Client::World::DrawParticlesChecked(particles, 0, std::cref(clock), recorder);
+    auto drawn = Client::Particles::DrawParticlesChecked(particles, 0, std::cref(clock), recorder);
     ASSERT_FALSE(drawn.HasValue());
-    EXPECT_EQ(drawn.Error().error.phase, Client::World::ParticleDrawingPhase::Dimensions);
+    EXPECT_EQ(drawn.Error().error.phase, Client::Particles::ParticleDrawingPhase::Dimensions);
     recorder.dimensions[BlueFire] = {128, 64};
-    drawn = Client::World::DrawParticlesChecked(particles, 0, std::cref(clock), recorder);
+    drawn = Client::Particles::DrawParticlesChecked(particles, 0, std::cref(clock), recorder);
     ASSERT_FALSE(drawn.HasValue());
-    EXPECT_EQ(drawn.Error().error.phase, Client::World::ParticleDrawingPhase::MaterialFlag);
+    EXPECT_EQ(drawn.Error().error.phase, Client::Particles::ParticleDrawingPhase::MaterialFlag);
     recorder.materialFlags[BlueFire] = 3;
-    drawn = Client::World::DrawParticlesChecked(particles, 0, std::cref(clock), recorder);
+    drawn = Client::Particles::DrawParticlesChecked(particles, 0, std::cref(clock), recorder);
     ASSERT_TRUE(drawn.HasValue());
     ASSERT_EQ(recorder.draws.size(), 1u);
     const auto& draw = recorder.draws[0];
@@ -322,7 +323,7 @@ TEST(GameplayParticlesTest, ConstructorReadsAliasedAnglesAfterWritingThePrefix)
     particle.light = {2, 3, 4};
     particle.rotationFactor = -7.25f;
     CrtRandom random(7);
-    // A apunta a RGB del slot: su copia observa C ya escrito, no un snapshot de entrada.
+    // A points to the slot's RGB: its copy sees C already written, not an input snapshot.
     ASSERT_EQ(particles.Create(Fire, {100, 200, 300}, particle.light, {8, 9, 10}, 2, 0.75f, 0, random), 0u);
     EXPECT_EQ(particle.angles, glm::vec3(8, 9, 10));
     EXPECT_EQ(particle.rotationFactor, -7.25f);
@@ -342,7 +343,7 @@ TEST(GameplayParticlesTest, ExpiringFireStillMovesShrinksRisesAndWritesAnInteger
                         .moves = true,
                         .velocity = {4, 5, 6}};
     CrtRandom random(7);
-    Client::World::StepParticles(particles, random);
+    Client::Particles::StepParticles(particles, random);
     EXPECT_FALSE(particle.alive);
     EXPECT_EQ(particle.life, 0);
     EXPECT_EQ(particle.position.x, 5);
@@ -351,7 +352,7 @@ TEST(GameplayParticlesTest, ExpiringFireStillMovesShrinksRisesAndWritesAnInteger
     EXPECT_EQ(Bits(particle.scale), 0x3f75c28fu);
     EXPECT_EQ(Bits(particle.field48), 3u); // Palabra int32 cruda, no float(3).
     EXPECT_EQ(particle.light, glm::vec3(2, 3, 4));
-    EXPECT_EQ(random.State(), 0xc40e66b9u); // Sólo los dos draws de viento.
+    EXPECT_EQ(random.State(), 0xc40e66b9u); // Only the two wind draws.
 }
 
 TEST(GameplayParticlesTest, FireDefaultsGrowFromTheRoundedAccumulatorThenDampVelocity)
@@ -368,7 +369,7 @@ TEST(GameplayParticlesTest, FireDefaultsGrowFromTheRoundedAccumulatorThenDampVel
                             .verticalSpeed = 0.25f,
                             .velocity = {1, -2, 3}};
         CrtRandom random(7);
-        Client::World::StepParticles(particles, random);
+        Client::Particles::StepParticles(particles, random);
         EXPECT_EQ(Bits(particle.scale), 0x3f410625u);
         EXPECT_EQ(Bits(particle.velocity.x), 0x3f7ae148u);
         EXPECT_EQ(Bits(particle.velocity.y), 0xbffae148u);
@@ -390,7 +391,7 @@ TEST(GameplayParticlesTest, SmokeTwoUsesTheUnroundedSpeedForBothPositionStores)
                         .life = 50,
                         .verticalSpeed = 7.5f};
     CrtRandom random(7);
-    Client::World::StepParticles(particles, random);
+    Client::Particles::StepParticles(particles, random);
     EXPECT_EQ(Bits(particle.light.x), 0x3f7ae147u);
     EXPECT_EQ(particle.light.y, particle.light.x);
     EXPECT_EQ(particle.light.z, particle.light.x);
@@ -407,7 +408,7 @@ TEST(GameplayParticlesTest, LifeDecrementWrapsBeforeTheSignedExpiryTest)
     Particle& particle = particles.All()[0];
     particle = Particle{.alive = true, .type = Fire, .subtype = 0, .life = std::numeric_limits<std::int32_t>::min()};
     CrtRandom random(7);
-    Client::World::StepParticles(particles, random);
+    Client::Particles::StepParticles(particles, random);
     EXPECT_TRUE(particle.alive);
     EXPECT_EQ(particle.life, std::numeric_limits<std::int32_t>::max());
     // wrap(23-INT_MAX)/6 = -357913937, truncado hacia cero.
@@ -457,7 +458,7 @@ TEST(GameplayParticlesTest, SmokeTwoDrawIsSubtractiveAndUsesTheWholeTexture)
     EXPECT_EQ(draw.uvSize, glm::vec2(1));
     EXPECT_EQ(draw.blend, RecordedParticleDraw::Blend::Subtractive);
 }
-// Debe fallar si se valida el binding antes de la salida nativa sin slot.
+// Must fail if the binding is validated before the native no-slot exit.
 TEST(GameplayParticlesTest, AFullPoolIsSuccessWithoutEmissionEvenBeforeBindingDispatch)
 {
     Particles particles;
@@ -478,11 +479,11 @@ TEST(GameplayParticlesTest, CheckedCreationReportsUnsupportedBindingsWithoutMuta
     CrtRandom random(7);
     const auto type = particles.CreateChecked(std::numeric_limits<std::int32_t>::max(), {}, {}, {}, 0, 1, 0, random);
     ASSERT_FALSE(type.HasValue());
-    EXPECT_EQ(type.Error(), Client::World::ParticleError::UnsupportedType);
-    // El fuego trata cualquier subtipo (0x541172); el 0x5ad sólo la /2, la /3 y la /4.
-    const auto subtype = particles.CreateChecked(Client::World::MagicSparkParticle, {}, {}, {}, 7, 1, 0, random);
+    EXPECT_EQ(type.Error(), Client::Particles::ParticleError::UnsupportedType);
+    // Fire handles any subtype (0x541172); 0x5ad only /2, /3 and /4.
+    const auto subtype = particles.CreateChecked(Client::Particles::MagicSparkParticle, {}, {}, {}, 7, 1, 0, random);
     ASSERT_FALSE(subtype.HasValue());
-    EXPECT_EQ(subtype.Error(), Client::World::ParticleError::UnsupportedSubtype);
+    EXPECT_EQ(subtype.Error(), Client::Particles::ParticleError::UnsupportedSubtype);
     EXPECT_FALSE(particles.Any());
     EXPECT_EQ(random.State(), 7u);
 }
@@ -510,9 +511,9 @@ TEST(GameplayParticlesTest, SmokeTwoRetainsTheX87ValueAfterStoringItsRoundedSpee
     Particle& particle = particles.All()[0];
     particle = Particle{.alive = true, .type = Smoke, .subtype = 2, .life = 1, .verticalSpeed = 1};
     CrtRandom random(7);
-    Client::World::StepParticles(particles, random);
+    Client::Particles::StepParticles(particles, random);
     EXPECT_FALSE(particle.alive);
-    EXPECT_EQ(Bits(particle.position.x), 0xbe3851ecu); // recargar +50 produciría be3851eb.
+    EXPECT_EQ(Bits(particle.position.x), 0xbe3851ecu); // reloading +50 would give be3851eb.
     EXPECT_EQ(particle.light, glm::vec3(0));
 }
 
@@ -520,7 +521,7 @@ TEST(GameplayParticlesTest, EmptyStepStillConsumesTheTwoWindDraws)
 {
     Particles particles;
     CrtRandom random(7);
-    Client::World::StepParticles(particles, random);
+    Client::Particles::StepParticles(particles, random);
     EXPECT_FALSE(particles.Any());
     EXPECT_EQ(random.State(), 0xc40e66b9u);
 }
@@ -530,21 +531,21 @@ TEST(GameplayParticlesTest, CheckedDrawReportsMissingMetadataWithoutPretendingTo
     Particle particle{.alive = true, .type = Fire, .texture = 17, .subtype = 0};
     const auto size = DrawOneParticle(particle, std::nullopt, std::uint8_t{3});
     ASSERT_FALSE(size.HasValue());
-    EXPECT_EQ(size.Error().reason, Client::World::ParticleError::MissingTextureSize);
+    EXPECT_EQ(size.Error().reason, Client::Particles::ParticleError::MissingTextureSize);
     const auto material = DrawOneParticle(particle, glm::vec2(128, 64), std::nullopt);
     ASSERT_FALSE(material.HasValue());
-    EXPECT_EQ(material.Error().reason, Client::World::ParticleError::MissingMaterialFlag);
+    EXPECT_EQ(material.Error().reason, Client::Particles::ParticleError::MissingMaterialFlag);
     const auto draw = DrawOneParticle(particle, glm::vec2(128, 64), std::uint8_t{4});
     ASSERT_TRUE(draw.HasValue());
     ASSERT_TRUE(draw.Value().has_value());
     EXPECT_EQ(draw.Value()->texture, 17);
     EXPECT_EQ(draw.Value()->blend, RecordedParticleDraw::Blend::Alpha);
-    // Un tipo fuera de la tabla de saltos falla en la rama, después del prefijo de dimensiones y material.
+    // A type outside the jump table fails in the branch, after the dimensions and material prefix.
     particle.type = std::numeric_limits<std::int32_t>::max();
     const auto unsupported = DrawOneParticle(particle, glm::vec2(128, 64), std::uint8_t{3});
     ASSERT_FALSE(unsupported.HasValue());
-    EXPECT_EQ(unsupported.Error().reason, Client::World::ParticleError::UnsupportedType);
-    EXPECT_EQ(unsupported.Error().phase, Client::World::ParticleDrawingPhase::Branch);
+    EXPECT_EQ(unsupported.Error().reason, Client::Particles::ParticleError::UnsupportedType);
+    EXPECT_EQ(unsupported.Error().phase, Client::Particles::ParticleDrawingPhase::Branch);
 }
 
 TEST(GameplayParticlesTest, HeightPassesOverlapAndKeepTheNativeUnorderedBehavior)
@@ -581,15 +582,15 @@ TEST(GameplayParticlesTest, HeightPassesOverlapAndKeepTheNativeUnorderedBehavior
 TEST(GameplayParticlesTest, AtlasWidthRoundsTheTextureProductBeforeDividingByFour)
 {
     Particle particle{.alive = true, .type = Fire, .subtype = 2, .scale = 0.5f};
-    // Cinco unidades subnormales: primer store 2,5 -> 2; segundo store 0,5 -> 0.
-    // Fusionar los productos daría 0,625 -> 1 unidad, alterando el ancho.
+    // Five subnormal units: first store 2.5 -> 2; second store 0.5 -> 0.
+    // Merging the products would give 0.625 -> 1 unit, changing the width.
     const auto draw = DrawOneParticle(particle, glm::vec2(std::bit_cast<float>(5u), 64), std::uint8_t{3});
     ASSERT_TRUE(draw.HasValue());
     ASSERT_TRUE(draw.Value().has_value());
     EXPECT_EQ(Bits(draw.Value()->width), 0u);
 }
 
-// 5446e0 fire-smoke: el temporal f32 convierte la suma final en empate RN-even.
+// 0x5446e0 fire-smoke: the f32 temporary turns the final sum into an RN-even tie.
 TEST(GameplayParticlesTest, FireGrowthDiscriminatesTheStoredAccumulatorFromTheWideSum)
 {
     Particles particles;
@@ -601,12 +602,12 @@ TEST(GameplayParticlesTest, FireGrowthDiscriminatesTheStoredAccumulatorFromTheWi
                         .life = 24,
                         .verticalSpeed = 0.25f};
     CrtRandom random(7);
-    const auto stepped = Client::World::StepParticlesChecked(particles, random);
+    const auto stepped = Client::Particles::StepParticlesChecked(particles, random);
     ASSERT_TRUE(stepped.HasValue());
-    EXPECT_EQ(Bits(particle.scale), 0x3fa08314u); // Sin store intermedio: 3fa08313.
+    EXPECT_EQ(Bits(particle.scale), 0x3fa08314u); // Without the intermediate store: 3fa08313.
 }
 
-// 5446e0 fire-smoke: FST +50 conserva el acumulador para el FADD de Z.
+// 0x5446e0 fire-smoke: FST +50 keeps the accumulator for Z's FADD.
 TEST(GameplayParticlesTest, SmokeZDiscriminatesTheRetainedSpeedFromItsFloatReload)
 {
     Particles particles;
@@ -618,7 +619,7 @@ TEST(GameplayParticlesTest, SmokeZDiscriminatesTheRetainedSpeedFromItsFloatReloa
                         .life = 2,
                         .verticalSpeed = 1};
     CrtRandom random(7);
-    const auto stepped = Client::World::StepParticlesChecked(particles, random);
+    const auto stepped = Client::Particles::StepParticlesChecked(particles, random);
     ASSERT_TRUE(stepped.HasValue());
     EXPECT_EQ(Bits(particle.verticalSpeed), 0x3f666666u);
     EXPECT_EQ(Bits(particle.position.z), 0x3fb33335u); // Recargar +50: 3fb33334.

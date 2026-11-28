@@ -3,22 +3,23 @@
 #include "Core/IClock.h"
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
-#include "Data/Models/PlayerModels.h"
+#include "Tables/PlayerModels.h"
 #include "Tables/ItemTable.h"
 #include "Input/InputState.h"
 #include "Input/Key.h"
 #include "Models/Animation.h"
 #include "Models/Cloth.h"
 #include "Models/Pose.h"
-#include "Scenes/ActorState.h"
+#include "Kernel/ActorState.h"
 #include "Tables/GameData.h"
-#include "Scenes/LoginModels.h"
+#include "FrontEnd/LoginModels.h"
 #include "Scenes/SceneContext.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/WorldState.h"
-#include "UI/CreateCharacterWindow.h"
-#include "World/GameCamera.h"
-#include "World/WorldTerrain.h"
+#include "FrontEnd/SelectionState.h"
+#include "Kernel/WorldState.h"
+#include "FrontEnd/CreateCharacterWindow.h"
+#include "Camera/GameCamera.h"
+#include "Terrain/WorldTerrain.h"
+#include "Session/ModuleStates.h"
 
 #include "support/FakeClock.h"
 #include "support/FakeTextureStore.h"
@@ -39,11 +40,11 @@
 #include <string>
 #include <utility>
 
-// 0x63e460: la cámara de 0x6338a0 precede los stores de ElfX+4,8 (0x63e5b7) y MGZ+1,8
-// (0x63e5f7). La ventana cerrada no dibuja la vista previa y no debe recuperar esos dibujos al abrir.
+// 0x63e460: 0x6338a0's camera precedes the stores of ElfX+4.8 (0x63e5b7) and MGZ+1.8 (0x63e5f7). The closed window
+// does not draw the preview and must not recover those draws on opening.
 namespace
 {
-using Client::Render::Models::OriginalFrameTime;
+using Client::Models::OriginalFrameTime;
 
 glm::vec3 ClassOffset(std::uint8_t characterClass)
 {
@@ -57,9 +58,9 @@ protected:
     {
         Client::Tests::GoldenDataTest::SetUp();
         ASSERT_FALSE(HasFatalFailure());
-        m_models.Set(Client::Data::Models::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
+        m_models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
         m_data.items =
-            Client::Data::Tables::LoadedItemTable{.table = Client::Tests::ItemsMarking({}), .checksumMatches = true};
+            Client::Tables::LoadedItemTable{.table = Client::Tests::ItemsMarking({}), .checksumMatches = true};
         const Client::Scenes::SceneContext context{.dataRoot = m_dataRoot,
                                                    .textures = m_store,
                                                    .log = m_log,
@@ -69,11 +70,12 @@ protected:
                                                    .camera = &m_camera,
                                                    .cameraInput = &m_cameraInput,
                                                    .selection = &m_selection,
-                                                   .world = &m_world};
+                                                   .world = &m_world,
+                                                   .states = &m_states};
         m_scene = std::make_unique<Client::Scenes::CharacterSelectScene>(context, m_data, m_models, nullptr);
         const auto entered = m_scene->Enter();
         ASSERT_TRUE(entered.HasValue()) << entered.Error();
-        auto terrain = Client::World::LoadWorldTerrain(m_dataRoot, 54);
+        auto terrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, 54);
         ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
         m_selection.RetainTerrain(54, std::move(terrain).Value());
         ASSERT_NO_FATAL_FAILURE(Step());
@@ -109,7 +111,7 @@ protected:
 
     void ChooseClass(std::uint8_t characterClass)
     {
-        const auto layout = Client::UI::LayoutCreateWindow({640, 480}, characterClass);
+        const auto layout = Client::FrontEnd::LayoutCreateWindow({640, 480}, characterClass);
         Client::Tests::ClickAt(m_input, layout.classes[characterClass].x + 5, layout.classes[characterClass].y + 5);
         ASSERT_NO_FATAL_FAILURE(Step());
         ASSERT_EQ(m_scene->PreviewActor().characterClass, characterClass);
@@ -139,7 +141,7 @@ protected:
         const Client::Tests::FrameEvent* preview = LastPreviewPass();
         ASSERT_NE(preview, nullptr);
         ASSERT_FALSE(preview->modelVertices.empty());
-        // El origen del ojo es la posición anterior del actor + (10,-500,48), no la posición dibujada.
+        // The eye's origin is the actor's previous position + (10, -500, 48), not the drawn position.
         const glm::vec4 eye = preview->pass->view * glm::vec4(position + glm::vec3{10.0f, -500.0f, 48.0f}, 1.0f);
         EXPECT_NEAR(eye.x, 0.0f, 0.001f);
         EXPECT_NEAR(eye.y, 0.0f, 0.001f);
@@ -151,13 +153,14 @@ protected:
     Client::Tests::FakeTextureStore m_store;
     Client::Tests::FakeClock m_clock;
     Client::Input::InputState m_input;
-    Client::Render::Models::ClothWorld m_cloth;
-    Client::Scenes::WorldState m_world;
-    Client::Scenes::SelectionState m_selection{m_world};
-    Client::World::GameCamera m_camera;
-    Client::World::GameCameraInput m_cameraInput;
-    Client::Scenes::SingleModelLibrary m_models;
-    Client::Scenes::GameData m_data;
+    Client::Models::ClothWorld m_cloth;
+    Client::Kernel::WorldState m_world;
+    Client::Session::ModuleStates m_states;
+    Client::FrontEnd::SelectionState m_selection{m_world};
+    Client::Camera::GameCamera m_camera;
+    Client::Camera::GameCameraInput m_cameraInput;
+    Client::FrontEnd::SingleModelLibrary m_models;
+    Client::Tables::GameData m_data;
     Client::Tests::RecordingFrameTarget m_target;
     std::unique_ptr<Client::Scenes::CharacterSelectScene> m_scene;
 };
@@ -178,7 +181,7 @@ TEST_P(CreatePreviewReopenTest, ReopeningCountsOneDrawAndKeepsTheCameraBeforeThe
     const ReopenCase probe = GetParam();
     ASSERT_NO_FATAL_FAILURE(OpenWindow());
     ASSERT_NO_FATAL_FAILURE(ChooseClass(probe.initialClass));
-    const Client::Scenes::ActorState* durable = &m_selection.PreviewActor();
+    const Client::Kernel::ActorState* durable = &m_selection.PreviewActor();
     const glm::vec3 first = durable->position;
     ASSERT_NO_FATAL_FAILURE(DrawAt({}));
     EXPECT_EQ(durable->position, first + ClassOffset(probe.initialClass));

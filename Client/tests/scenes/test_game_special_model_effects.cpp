@@ -4,10 +4,11 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Models/ObjectState.h"
-#include "World/ModelEffects.h"
-#include "Scenes/CharacterDrawing.h"
-#include "Scenes/FaunaDrawing.h"
-#include "Scenes/GameItemSpecialDrawing.h"
+#include "Effects/ModelEffects.h"
+#include "Actors/Drawing/CharacterDrawing.h"
+#include "Actors/Drawing/PosePublishing.h"
+#include "Kernel/PoseBuffer.h"
+#include "Actors/Drawing/GameItemSpecialDrawing.h"
 #include "Math/HalfLifeMath.h"
 #include "Models/Skinning.h"
 #include <vector>
@@ -15,10 +16,11 @@
 #include "Data/Terrain/TerrainHeights.h"
 #include "Render/ModelBatch.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/TextureSlot.h"
-#include "World/TerrainLighting.h"
-#include "World/Sprites.h"
-#include "World/ITerrainAttributeQuerySource.h"
+#include "Terrain/TerrainLighting.h"
+#include "Particles/Sprites.h"
+#include "Terrain/ITerrainAttributeQuerySource.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include <memory>
 #include <gtest/gtest.h>
@@ -35,23 +37,23 @@
 
 namespace
 {
-class NoModels final : public Client::Render::Models::IModelLibrary
+class NoModels final : public Client::Models::IModelLibrary
 {
 public:
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return {};
     }
 };
-class TriangleModels final : public Client::Render::Models::IModelLibrary
+class TriangleModels final : public Client::Models::IModelLibrary
 {
 public:
     TriangleModels()
@@ -63,28 +65,28 @@ public:
         mesh.triangles = {{3, {0, 1, 2, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}};
         mesh.textureName = "plain.jpg";
         model.meshes = {mesh};
-        Client::Render::Models::SkeletonBone bone;
-        bone.actions = {{Client::Render::Models::BoneKey{}}};
+        Client::Models::SkeletonBone bone;
+        bone.actions = {{Client::Models::BoneKey{}}};
         skeleton.bones = {bone};
-        skeleton.actions = {Client::Render::Models::ActionInfo{.keyCount = 1}};
+        skeleton.actions = {Client::Models::ActionInfo{.keyCount = 1}};
     }
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return &model;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return &skeleton;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return textures;
     }
     Client::Data::Models::Model model;
-    Client::Render::Models::Skeleton skeleton;
+    Client::Models::Skeleton skeleton;
     std::array<Client::Render::TextureSlot, 1> textures{Client::Render::TextureSlot{0x400}};
 };
-class AttributeSource final : public Client::World::ITerrainAttributeQuerySource
+class AttributeSource final : public Client::Terrain::ITerrainAttributeQuerySource
 {
 public:
     float ReadScale() override
@@ -101,10 +103,10 @@ public:
     int reads = 0;
 };
 
-// Un triángulo del hueso 0 con vértices que redondean y `bones` huesos sin giro: la raíz en `root` y los demás,
-// hijos de la raíz, en su origen. Con los ángulos del efecto en 0, la pose de 0x4eb860 sin trasladar da la
-// identidad con esa traslación, sin la escala ni el origen del efecto.
-class PosedItemModels final : public Client::Render::Models::IModelLibrary
+// A triangle of bone 0 with vertices that round and `bones` bones without rotation: the root at `root` and the
+// others, children of the root, at their origin. With the effect's angles at 0, the pose of 0x4eb860 without
+// translating gives the identity with that translation, without the effect's scale or origin.
+class PosedItemModels final : public Client::Models::IModelLibrary
 {
 public:
     PosedItemModels(std::size_t bones, const glm::vec3& root)
@@ -118,27 +120,27 @@ public:
         model.meshes = {mesh};
         for (std::size_t bone = 0; bone < bones; ++bone)
         {
-            Client::Render::Models::SkeletonBone posed;
+            Client::Models::SkeletonBone posed;
             posed.parent = bone == 0 ? std::int16_t{-1} : std::int16_t{0};
-            posed.actions = {{Client::Render::Models::BoneKey{.position = bone == 0 ? root : glm::vec3(0)}}};
+            posed.actions = {{Client::Models::BoneKey{.position = bone == 0 ? root : glm::vec3(0)}}};
             skeleton.bones.push_back(posed);
         }
-        skeleton.actions = {Client::Render::Models::ActionInfo{.keyCount = 1}};
+        skeleton.actions = {Client::Models::ActionInfo{.keyCount = 1}};
     }
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return &model;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return &skeleton;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return textures;
     }
     Client::Data::Models::Model model;
-    Client::Render::Models::Skeleton skeleton;
+    Client::Models::Skeleton skeleton;
     std::array<Client::Render::TextureSlot, 1> textures{Client::Render::TextureSlot{0x400}};
 };
 
@@ -147,9 +149,9 @@ glm::vec3 Bits(std::uint32_t x, std::uint32_t y, std::uint32_t z)
     return {std::bit_cast<float>(x), std::bit_cast<float>(y), std::bit_cast<float>(z)};
 }
 
-Client::World::ModelEffect ItemEffect(std::int16_t type, const std::int16_t& itemType, const std::uint8_t& itemLevel)
+Client::Effects::ModelEffect ItemEffect(std::int16_t type, const std::int16_t& itemType, const std::uint8_t& itemLevel)
 {
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = type;
     effect.life = 11;
@@ -168,7 +170,7 @@ Client::World::ModelEffect ItemEffect(std::int16_t type, const std::int16_t& ite
     return effect;
 }
 
-void ExpectItemInitialization(const Client::World::ModelEffect& effect, float scale, float turnDirection)
+void ExpectItemInitialization(const Client::Effects::ModelEffect& effect, float scale, float turnDirection)
 {
     EXPECT_EQ(effect.light, glm::vec3(0.3f));
     EXPECT_TRUE(effect.vertexLight);
@@ -183,7 +185,7 @@ void ExpectItemInitialization(const Client::World::ModelEffect& effect, float sc
     EXPECT_EQ(effect.animation.previousKey, 0);
 }
 
-void ExpectItemPose(const Client::Scenes::DrawnObject& object, float scale)
+void ExpectItemPose(const Client::Actors::Drawing::DrawnObject& object, float scale)
 {
     EXPECT_TRUE(object.vertexLight);
     EXPECT_FLOAT_EQ(object.alpha, 1);
@@ -199,7 +201,7 @@ TEST(GameSpecialModelEffectsTest, MissingSpritesPreservesTheFirstSubtypeOneRotat
 {
     NoModels models;
     Client::Render::ModelBatch batch;
-    std::array<Client::World::ModelEffect, 2> effects{};
+    std::array<Client::Effects::ModelEffect, 2> effects{};
     auto& effect = effects[0];
     effect.alive = true;
     effect.type = 0x5e8;
@@ -222,9 +224,9 @@ TEST(GameSpecialModelEffectsTest, TwentySpriteSamplesAccumulateRealDynamicLightW
     NoModels models;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    auto light = std::make_unique<Client::World::TerrainLighting>();
-    Client::World::FrameSprites sprites;
-    Client::World::ModelEffect effect;
+    auto light = std::make_unique<Client::Terrain::TerrainLighting>();
+    Client::Particles::FrameSprites sprites;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0x5e9;
     effect.transform.position = {1000, 1000, 40};
@@ -254,11 +256,11 @@ TEST(GameSpecialModelEffectsTest, SubtypeOneMutatesTwentyTimesEvenWhenSpritesAre
     NoModels models;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    auto light = std::make_unique<Client::World::TerrainLighting>();
-    Client::World::FrameSprites sprites;
+    auto light = std::make_unique<Client::Terrain::TerrainLighting>();
+    Client::Particles::FrameSprites sprites;
     for (auto& sprite : sprites.Sprites())
         sprite.alive = true;
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0x5ea;
     effect.subtype = 1;
@@ -281,11 +283,11 @@ TEST(GameSpecialModelEffectsTest, SiegeBarrierReturnsTheEntirePassAfterItsFirstS
     NoModels models;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    auto light = std::make_unique<Client::World::TerrainLighting>();
-    Client::World::FrameSprites sprites;
+    auto light = std::make_unique<Client::Terrain::TerrainLighting>();
+    Client::Particles::FrameSprites sprites;
     AttributeSource attributes;
     attributes.table->cells[10 * 256 + 11] = 0x100;
-    std::array<Client::World::ModelEffect, 2> effects{};
+    std::array<Client::Effects::ModelEffect, 2> effects{};
     effects[0].alive = true;
     effects[0].type = 0x5e8;
     effects[0].transform.position = {1050, 1050, 0};
@@ -311,8 +313,8 @@ TEST(GameSpecialModelEffectsTest, MissingDynamicLightPreservesTheSpriteAndStopsB
     NoModels models;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    Client::World::FrameSprites sprites;
-    std::array<Client::World::ModelEffect, 2> effects{};
+    Client::Particles::FrameSprites sprites;
+    std::array<Client::Effects::ModelEffect, 2> effects{};
     for (auto& effect : effects)
     {
         effect.alive = true;
@@ -332,7 +334,7 @@ TEST(GameSpecialModelEffectsTest, FallenItemGuardDoesNotRequireItsOwnerOrResourc
 {
     NoModels models;
     Client::Render::ModelBatch batch;
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0xfa;
     effect.life = 10;
@@ -349,7 +351,7 @@ TEST(GameSpecialModelEffectsTest, TheTrailWithoutAMeshContinuesTheSecondKalimaPa
 {
     NoModels models;
     Client::Render::ModelBatch batch;
-    Client::World::ModelEffect trail;
+    Client::Effects::ModelEffect trail;
     trail.alive = true;
     trail.type = 0x104;
     trail.life = 6;
@@ -367,7 +369,7 @@ TEST(GameSpecialModelEffectsTest, SpinningItemRequiresItsOwnerBeforeStoringAngul
 {
     NoModels models;
     Client::Render::ModelBatch batch;
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0xf4;
     effect.velocity.z = 60;
@@ -380,14 +382,14 @@ TEST(GameSpecialModelEffectsTest, SpinningItemRequiresItsOwnerBeforeStoringAngul
 TEST(GameSpecialModelEffectsTest, SpinningItemPublishesItsTemporaryPoseAndRestoresOnlyTypeAndTransform)
 {
     TriangleModels models;
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     Client::Crt::CrtRandom random(3);
     Client::Crt::CrtRandom expected(3);
     std::int16_t itemType = 0;
     std::uint8_t itemLevel = 0;
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0xf4;
     effect.transform.position = {100, 200, 300};
@@ -397,14 +399,14 @@ TEST(GameSpecialModelEffectsTest, SpinningItemPublishesItsTemporaryPoseAndRestor
     effect.itemLevel = &itemLevel;
     Client::Scenes::ModelEffectDrawResources resources{*heights};
     resources.random = &random;
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
     {
         EXPECT_EQ(object.model, 0x212);
         EXPECT_EQ(object.transform.position, (glm::vec3{100, 200, 400}));
         EXPECT_EQ(object.transform.angles, (glm::vec3{10, 90, 60}));
-        return Client::Scenes::PublishFaunaPose(carry, models, object, false);
+        return Client::Actors::Drawing::PublishPose(carry, models, object, false);
     };
-    resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+    resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
     ASSERT_TRUE(
         Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, nullptr, {}, 0, resources)
             .HasValue());
@@ -419,10 +421,10 @@ TEST(GameSpecialModelEffectsTest, SpinningItemPublishesItsTemporaryPoseAndRestor
 TEST(GameSpecialModelEffectsTest, BloodCastleBodyUsesThePublishedPoseAndAdditiveFlagFortyTwo)
 {
     TriangleModels models;
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0x10f;
     effect.life = 10;
@@ -431,12 +433,12 @@ TEST(GameSpecialModelEffectsTest, BloodCastleBodyUsesThePublishedPoseAndAdditive
     effect.alpha = 0;
     effect.objectState.light = 0.3f;
     Client::Scenes::ModelEffectDrawResources resources{*heights};
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
     {
         EXPECT_FLOAT_EQ(effect.objectState.light, 0.3f);
-        return Client::Scenes::PublishFaunaPose(carry, models, object, false);
+        return Client::Actors::Drawing::PublishPose(carry, models, object, false);
     };
-    resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+    resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
     const auto result =
         Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, nullptr, {}, 0, resources);
     ASSERT_TRUE(result.HasValue()) << result.Error();
@@ -449,13 +451,13 @@ TEST(GameSpecialModelEffectsTest, BloodCastleBodyUsesThePublishedPoseAndAdditive
 TEST(GameSpecialModelEffectsTest, SpinningItemSamplesTerrainAfterPublishingItsPose)
 {
     TriangleModels models;
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    auto light = std::make_unique<Client::World::TerrainLighting>();
+    auto light = std::make_unique<Client::Terrain::TerrainLighting>();
     std::int16_t itemType = 0;
     std::uint8_t itemLevel = 0;
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0xf4;
     models.model.meshes[0].normals[0].normal = {};
@@ -463,12 +465,12 @@ TEST(GameSpecialModelEffectsTest, SpinningItemSamplesTerrainAfterPublishingItsPo
     effect.itemType = &itemType;
     effect.itemLevel = &itemLevel;
     Client::Scenes::ModelEffectDrawResources resources{*heights};
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
     {
         light->cells.fill({1, 1, 1});
-        return Client::Scenes::PublishFaunaPose(carry, models, object, false);
+        return Client::Actors::Drawing::PublishPose(carry, models, object, false);
     };
-    resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+    resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
     ASSERT_TRUE(
         Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, light.get(), {}, 0, resources)
             .HasValue());
@@ -480,23 +482,23 @@ TEST(GameSpecialModelEffectsTest, FallenItemSamplesTerrainBeforePublishingItsIni
 {
     TriangleModels models;
     models.model.meshes[0].normals[0].normal = {};
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    auto light = std::make_unique<Client::World::TerrainLighting>();
+    auto light = std::make_unique<Client::Terrain::TerrainLighting>();
     std::int16_t itemType = 0;
     std::uint8_t itemLevel = 0;
     auto effect = ItemEffect(0xfa, itemType, itemLevel);
     Client::Scenes::ModelEffectDrawResources resources{*heights};
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
     {
         ExpectItemInitialization(effect, 0.8f, -1);
         ExpectItemPose(object, 0.8f);
         EXPECT_EQ(object.color, glm::vec3(0.3f));
         light->cells.fill({1, 1, 1});
-        return Client::Scenes::PublishFaunaPose(carry, models, object, false);
+        return Client::Actors::Drawing::PublishPose(carry, models, object, false);
     };
-    resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+    resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
     const auto result =
         Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, light.get(), {}, 0, resources);
     ASSERT_TRUE(result.HasValue()) << result.Error();
@@ -517,19 +519,19 @@ TEST(GameSpecialModelEffectsTest, TheGlowDetailOfTheOptionsTrimsTheLevelOfAnEffe
     {
         SCOPED_TRACE(static_cast<int>(detail));
         TriangleModels models;
-        Client::Scenes::FaunaDrawCarry carry;
+        Client::Kernel::PoseBuffer carry;
         Client::Render::ModelBatch batch;
         auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
         std::int16_t itemType = 0;
         std::uint8_t itemLevel = 13;
         auto effect = ItemEffect(0xfa, itemType, itemLevel);
-        Client::Scenes::ItemDrawContext items;
+        Client::Actors::Drawing::ItemDrawContext items;
         items.glowDetail = detail;
         Client::Scenes::ModelEffectDrawResources resources{*heights};
         resources.itemContext = &items;
-        resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
-        { return Client::Scenes::PublishFaunaPose(carry, models, object, false); };
-        resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+        resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
+        { return Client::Actors::Drawing::PublishPose(carry, models, object, false); };
+        resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
 
         const auto result =
             Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, nullptr, {}, 0, resources);
@@ -549,7 +551,7 @@ TEST(GameSpecialModelEffectsTest, ItemInitializationIsDurableAndCapturedAlphaCon
             SCOPED_TRACE(alpha);
             TriangleModels models;
             models.model.meshes[0].normals[0].normal = {};
-            Client::Scenes::FaunaDrawCarry carry;
+            Client::Kernel::PoseBuffer carry;
             Client::Render::ModelBatch batch;
             auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
             std::int16_t itemType = 0;
@@ -559,15 +561,15 @@ TEST(GameSpecialModelEffectsTest, ItemInitializationIsDurableAndCapturedAlphaCon
             const float direction = type == 0xfa ? -1.0f : 0.0f;
             int poses = 0;
             Client::Scenes::ModelEffectDrawResources resources{*heights};
-            resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
+            resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
             {
                 ++poses;
                 ExpectItemInitialization(effect, 0.8f, direction);
                 ExpectItemPose(object, 0.8f);
-                EXPECT_EQ(object.state, Client::Render::Models::ObjectState{});
-                return Client::Scenes::PublishFaunaPose(carry, models, object, false);
+                EXPECT_EQ(object.state, Client::Models::ObjectState{});
+                return Client::Actors::Drawing::PublishPose(carry, models, object, false);
             };
-            resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+            resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
             const auto result = Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, nullptr,
                                                                      {}, 0, resources);
             ASSERT_TRUE(result.HasValue()) << result.Error();
@@ -610,7 +612,7 @@ TEST(GameSpecialModelEffectsTest, PoseFailureRetainsInitializationAndCallerSpeci
             const float direction = type == 0xfa ? -1.0f : 0.0f;
             Client::Scenes::ModelEffectDrawResources resources{*heights};
             resources.onUntranslatedPose =
-                [&](const Client::Scenes::DrawnObject& object) -> Client::Core::Expected<void, std::string>
+                [&](const Client::Actors::Drawing::DrawnObject& object) -> Client::Core::Expected<void, std::string>
             {
                 ExpectItemInitialization(effect, Scales[index], direction);
                 ExpectItemPose(object, Scales[index]);
@@ -651,7 +653,7 @@ TEST(GameSpecialModelEffectsTest, MissingCrtRetainsTheCommonInitializationAndPre
             ExpectItemInitialization(effect, model >= 0x812 && model < 0xe12 ? 0.7f : 0.8f, 0);
             EXPECT_EQ(effect.type, model);
             EXPECT_EQ(effect.objectState.blendMesh, model == 0xc17 ? 2 : 1);
-            EXPECT_EQ(effect.objectState.hiddenMesh, Client::Render::Models::NoHiddenMesh);
+            EXPECT_EQ(effect.objectState.hiddenMesh, Client::Models::NoHiddenMesh);
             EXPECT_FLOAT_EQ(effect.objectState.light, 1);
             EXPECT_EQ(effect.objectState.uv, glm::vec2(0));
             EXPECT_FLOAT_EQ(effect.transform.position.z, type == 0xf4 ? 400.0f : 300.0f);
@@ -663,20 +665,20 @@ TEST(GameSpecialModelEffectsTest, MissingCrtRetainsTheCommonInitializationAndPre
 TEST(GameSpecialModelEffectsTest, FallenGlowStoresItsNativeAlphaWhileDrawingWithTheCapturedAlpha)
 {
     TriangleModels models;
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     std::int16_t itemType = 0x1e23 - 0x212;
     std::uint8_t itemLevel = 0;
     auto effect = ItemEffect(0xfa, itemType, itemLevel);
     Client::Scenes::ModelEffectDrawResources resources{*heights};
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
     {
         ExpectItemInitialization(effect, 0.8f, -1);
         ExpectItemPose(object, 0.8f);
-        return Client::Scenes::PublishFaunaPose(carry, models, object, false);
+        return Client::Actors::Drawing::PublishPose(carry, models, object, false);
     };
-    resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+    resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
     const auto result =
         Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, nullptr, {}, 0, resources);
     ASSERT_TRUE(result.HasValue()) << result.Error();
@@ -692,7 +694,7 @@ TEST(GameSpecialModelEffectsTest, FallenGlowRetainsItsNativeAlphaWhenTheSecondMe
 {
     TriangleModels models;
     models.model.meshes.push_back(models.model.meshes[0]);
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     std::int16_t itemType = 0x1e23 - 0x212;
@@ -700,17 +702,17 @@ TEST(GameSpecialModelEffectsTest, FallenGlowRetainsItsNativeAlphaWhenTheSecondMe
     auto effect = ItemEffect(0xfa, itemType, itemLevel);
     effect.alpha = 0.3f;
     Client::Scenes::ModelEffectDrawResources resources{*heights};
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
     {
         ExpectItemInitialization(effect, 0.8f, -1);
         ExpectItemPose(object, 0.8f);
-        return Client::Scenes::PublishFaunaPose(carry, models, object, false);
+        return Client::Actors::Drawing::PublishPose(carry, models, object, false);
     };
     resources.posedMeshes = [&]
     {
         EXPECT_FLOAT_EQ(effect.alpha, 1);
         EXPECT_EQ(effect.light, glm::vec3(0.3f));
-        return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes);
+        return std::span<const Client::Models::SkinnedMesh>(carry.meshes);
     };
     const auto result =
         Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, nullptr, {}, 0, resources);
@@ -729,21 +731,21 @@ TEST(GameSpecialModelEffectsTest, FallenGlowRetainsItsNativeAlphaWhenTheSecondMe
 TEST(GameSpecialModelEffectsTest, FallenWingPublishesItsRenderItemLightBackToTheEffect)
 {
     TriangleModels models;
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
     std::int16_t itemType = 0x1a16 - 0x212;
     std::uint8_t itemLevel = 0;
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0xfa;
     effect.life = 11;
     effect.itemType = &itemType;
     effect.itemLevel = &itemLevel;
     Client::Scenes::ModelEffectDrawResources resources{*heights};
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
-    { return Client::Scenes::PublishFaunaPose(carry, models, object, false); };
-    resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
+    { return Client::Actors::Drawing::PublishPose(carry, models, object, false); };
+    resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
     const auto result =
         Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, nullptr, {}, 0, resources);
     ASSERT_TRUE(result.HasValue()) << result.Error();
@@ -751,34 +753,33 @@ TEST(GameSpecialModelEffectsTest, FallenWingPublishesItsRenderItemLightBackToThe
     EXPECT_EQ(effect.type, 0xfa);
 }
 
-// Q-C411: 0x52d52b posa el ítem del 0xfa en el buffer global con Translate en 0 (`push 0` en 0x52d4f1 y
-// 0x52d4ff): el hueso queda sin la escala (0,8, 0x607beb) ni el origen del efecto. 0x60cf70 los pone en el
-// modelo y 0x4ebc80 traslada cada vértice (Translate en 1, 0x52d53a): el hueso a float, por la escala a float y
-// más el origen a float (0x4ebdf8..0x4ebf02). El 0x2246 suelta su 0x5c6 de 0x4ec110 sin trasladar en (0, 0, 15)
-// del hueso 0 más la posición del efecto, a float (0x60be27..0x60be93). Los bits salen de un cálculo aparte en
-// Python con el redondeo PC53 del ASM; con los huesos trasladados de antes, el sprite caía en (2010,44; 3995,24;
-// 614,68).
+// Q-C411: 0x52d52b poses the 0xfa's item in the global buffer with Translate at 0 (`push 0` at 0x52d4f1 and
+// 0x52d4ff): the bone stays without the scale (0.8, 0x607beb) or the effect's origin. 0x60cf70 puts them on the
+// model and 0x4ebc80 translates each vertex (Translate at 1, 0x52d53a): the bone to float, times the scale to float
+// and plus the origin to float (0x4ebdf8..0x4ebf02). The 0x2246 drops its 0x5c6 from 0x4ec110 untranslated at
+// (0, 0, 15) of bone 0 plus the effect's position, to float (0x60be27..0x60be93). The bits come from a separate
+// Python computation with the ASM's PC53 rounding.
 TEST(GameSpecialModelEffectsTest, FallenItemPublishesItsBonesUntranslatedAndItsReadersTranslateThem)
 {
     const glm::vec3 root{12.3f, -7.7f, 3.1f};
     PosedItemModels models(1, root);
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     std::int16_t itemType = 0x2246 - 0x212;
     std::uint8_t itemLevel = 0;
     auto effect = ItemEffect(0xfa, itemType, itemLevel);
     effect.transform.position = {1000.3f, 2000.7f, 300.1f};
-    Client::Scenes::ItemSpecialDrawContext special;
+    Client::Actors::Drawing::ItemSpecialDrawContext special;
     special.sprites = &sprites;
-    Client::Scenes::ItemDrawContext item;
+    Client::Actors::Drawing::ItemDrawContext item;
     item.special = &special;
-    item.poseBones = [&] { return std::span<const Client::Render::Models::BoneTransform>(carry.bones); };
+    item.poseBones = [&] { return std::span<const Client::Math::BoneTransform>(carry.bones); };
     Client::Scenes::ModelEffectDrawResources resources{*heights};
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
-    { return Client::Scenes::PublishFaunaPose(carry, models, object, false); };
-    resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
+    { return Client::Actors::Drawing::PublishPose(carry, models, object, false); };
+    resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
     resources.itemContext = &item;
 
     const auto result =
@@ -786,52 +787,51 @@ TEST(GameSpecialModelEffectsTest, FallenItemPublishesItsBonesUntranslatedAndItsR
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     ASSERT_EQ(carry.bones.size(), 1u);
-    Client::Render::Models::BoneTransform untranslated(1.0f);
+    Client::Math::BoneTransform untranslated(1.0f);
     untranslated[3] = root;
     EXPECT_EQ(carry.bones[0], untranslated);
     ASSERT_GE(batch.Vertices().size(), 3u);
     EXPECT_EQ(batch.Vertices()[0].position, Bits(0x447c8e14u, 0x44f95666u, 0x439768f6u));
     EXPECT_EQ(batch.Vertices()[1].position, Bits(0x447ce000u, 0x44f8fcccu, 0x43987333u));
     EXPECT_EQ(batch.Vertices()[2].position, Bits(0x447c71ebu, 0x44f9df5cu, 0x4396d47bu));
-    const auto glow = std::ranges::find_if(sprites.Sprites(), [](const Client::World::Sprite& sprite)
+    const auto glow = std::ranges::find_if(sprites.Sprites(), [](const Client::Particles::Sprite& sprite)
                                            { return sprite.alive && sprite.texture == 0x5c6; });
     ASSERT_NE(glow, sprites.Sprites().end());
     EXPECT_EQ(glow->position, Bits(0x447d2666u, 0x44f92000u, 0x439f199au));
 }
 
-// Q-C411: 0x52d35b posa el ítem del 0xf4 sin trasladar (`push 0` en 0x52d33f y 0x52d341), con la raíz girada
-// por (0, 90, 30): ningún hueso lleva el origen (100; 200; 400) ni la escala 0,8. El 0x1e24 suelta los dos 0x5c6
-// de 0x4ec110 sin trasladar en el (0, 0, 0) de los huesos 1 y 2 (0x60c09e y 0x60c12c), que la pose deja en el
-// origen del modelo, más la posición del efecto con los 100 que 0x52d2cf le suma a la z: los dos en
-// (100; 200; 400).
+// Q-C411: 0x52d35b poses the 0xf4's item untranslated (`push 0` at 0x52d33f and 0x52d341), with the root rotated by
+// (0, 90, 30): no bone carries the origin (100, 200, 400) or the 0.8 scale. The 0x1e24 drops the two 0x5c6 of
+// 0x4ec110 untranslated at the (0, 0, 0) of bones 1 and 2 (0x60c09e and 0x60c12c), which the pose leaves at the
+// model's origin, plus the effect's position with the 100 that 0x52d2cf adds to z: both at (100, 200, 400).
 TEST(GameSpecialModelEffectsTest, SpinningItemPublishesItsBonesUntranslatedAndItsGlowAddsThePosition)
 {
     PosedItemModels models(3, glm::vec3(0));
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     std::int16_t itemType = 0x1e24 - 0x212;
     std::uint8_t itemLevel = 0;
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0xf4;
     effect.transform.position = {100, 200, 300};
     effect.velocity.z = 60;
     effect.itemType = &itemType;
     effect.itemLevel = &itemLevel;
-    Client::Scenes::ItemSpecialDrawContext special;
+    Client::Actors::Drawing::ItemSpecialDrawContext special;
     special.sprites = &sprites;
-    Client::Scenes::ItemDrawContext item;
+    Client::Actors::Drawing::ItemDrawContext item;
     item.special = &special;
-    item.poseBones = [&] { return std::span<const Client::Render::Models::BoneTransform>(carry.bones); };
+    item.poseBones = [&] { return std::span<const Client::Math::BoneTransform>(carry.bones); };
     Client::Scenes::ModelEffectDrawResources resources{*heights};
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
     {
         EXPECT_EQ(object.transform.angles, (glm::vec3{0, 90, 30}));
-        return Client::Scenes::PublishFaunaPose(carry, models, object, false);
+        return Client::Actors::Drawing::PublishPose(carry, models, object, false);
     };
-    resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+    resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
     resources.itemContext = &item;
 
     const auto result =
@@ -853,18 +853,18 @@ TEST(GameSpecialModelEffectsTest, SpinningItemPublishesItsBonesUntranslatedAndIt
     EXPECT_EQ(effect.transform.position, (glm::vec3{100, 200, 300}));
 }
 
-// Q-C411: 0x52d7f8 posa el 0x10f de Blood Castle sin trasladar (`push 0` en 0x52d7d2 y 0x52d7d7) y 0x60cf70 lo
-// dibuja con Translate en 1 (0x52d82f): los vértices, con la escala del efecto (1,3) y su origen, a float en
-// cada paso como en 0x4ebc80. 0x60b3d0 no tiene un caso del 0x10f: no suelta sprites. Los bits salen del mismo
-// cálculo aparte en Python.
+// Q-C411: 0x52d7f8 poses Blood Castle's 0x10f untranslated (`push 0` at 0x52d7d2 and 0x52d7d7) and 0x60cf70 draws
+// it with Translate at 1 (0x52d82f): the vertices, with the effect's scale (1.3) and its origin, to float at each
+// step as in 0x4ebc80. 0x60b3d0 has no 0x10f case: it drops no sprites. The bits come from the same separate Python
+// computation.
 TEST(GameSpecialModelEffectsTest, BloodCastleItemPublishesItsBonesUntranslatedAndTranslatesItsVertices)
 {
     const glm::vec3 root{12.3f, -7.7f, 3.1f};
     PosedItemModels models(1, root);
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     Client::Render::ModelBatch batch;
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    Client::World::ModelEffect effect;
+    Client::Effects::ModelEffect effect;
     effect.alive = true;
     effect.type = 0x10f;
     effect.life = 10;
@@ -872,16 +872,16 @@ TEST(GameSpecialModelEffectsTest, BloodCastleItemPublishesItsBonesUntranslatedAn
     effect.transform.scale = 1.3f;
     effect.light = {0.5f, 0.6f, 0.7f};
     Client::Scenes::ModelEffectDrawResources resources{*heights};
-    resources.onUntranslatedPose = [&](const Client::Scenes::DrawnObject& object)
-    { return Client::Scenes::PublishFaunaPose(carry, models, object, false); };
-    resources.posedMeshes = [&] { return std::span<const Client::Render::Models::SkinnedMesh>(carry.meshes); };
+    resources.onUntranslatedPose = [&](const Client::Actors::Drawing::DrawnObject& object)
+    { return Client::Actors::Drawing::PublishPose(carry, models, object, false); };
+    resources.posedMeshes = [&] { return std::span<const Client::Models::SkinnedMesh>(carry.meshes); };
 
     const auto result =
         Client::Scenes::DrawGameModelEffects(batch, models, std::span(&effect, 1), {}, nullptr, {}, 0, resources);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     ASSERT_EQ(carry.bones.size(), 1u);
-    Client::Render::Models::BoneTransform untranslated(1.0f);
+    Client::Math::BoneTransform untranslated(1.0f);
     untranslated[3] = root;
     EXPECT_EQ(carry.bones[0], untranslated);
     ASSERT_EQ(batch.Vertices().size(), 3u);

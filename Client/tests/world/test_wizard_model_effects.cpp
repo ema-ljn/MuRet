@@ -1,20 +1,22 @@
-#include "World/WizardModelEffects.h"
+#include "Effects/WizardModelEffects.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/ModelEffectArguments.h"
 #include "Math/X87.h"
 #include "Models/LogicalAccess.h"
 #include "Math/OriginalRotation.h"
-#include "World/GameModelEffects.h"
-#include "World/IFishStepServices.h"
-#include "World/ModelEffects.h"
-#include "World/ParticleOwner.h"
-#include "World/Particles.h"
-#include "World/PortableParticleTrigonometry.h"
-#include "World/Sprites.h"
-#include "World/TerrainLighting.h"
+#include "Effects/GameModelEffects.h"
+#include "Kernel/JointRequest.h"
+#include "Effects/ModelEffects.h"
+#include "Particles/ParticleOwner.h"
+#include "Particles/Particles.h"
+#include "Particles/PortableParticleTrigonometry.h"
+#include "Particles/Sprites.h"
+#include "Terrain/TerrainLighting.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainLight.h"
+#include "Audio/SoundId.h"
 
 #include "support/PlayerActors.h"
 
@@ -38,11 +40,11 @@
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::World::ModelEffect;
-using Client::World::ModelEffectArguments;
-using Client::World::ModelEffects;
-using Client::World::WizardEffectServices;
-using Client::World::WizardOwnerView;
+using Client::Effects::ModelEffect;
+using Client::Effects::ModelEffects;
+using Client::Effects::WizardEffectServices;
+using Client::Effects::WizardOwnerView;
+using Client::Kernel::ModelEffectArguments;
 
 constexpr double Tenth = static_cast<double>(std::bit_cast<float>(0x3dcccccdu));
 
@@ -61,15 +63,15 @@ struct RecordedJoint
     std::int32_t target = 0;
 };
 
-// Las tablas del mundo en el heap, y los servicios que las prestan.
+// The world's tables on the heap, and the services that lend them.
 struct Harness
 {
     std::unique_ptr<ModelEffects> effects = std::make_unique<ModelEffects>();
-    std::unique_ptr<Client::World::Particles> particles = std::make_unique<Client::World::Particles>();
-    std::unique_ptr<Client::World::TerrainLighting> lighting = std::make_unique<Client::World::TerrainLighting>();
+    std::unique_ptr<Client::Particles::Particles> particles = std::make_unique<Client::Particles::Particles>();
+    std::unique_ptr<Client::Terrain::TerrainLighting> lighting = std::make_unique<Client::Terrain::TerrainLighting>();
     std::unique_ptr<Client::Data::Terrain::TerrainAttributes> attributes =
         std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-    Client::World::FrameSprites sprites;
+    Client::Particles::FrameSprites sprites;
     std::vector<RecordedJoint> joints;
     std::vector<std::int32_t> sounds;
     std::vector<float> hits;
@@ -80,7 +82,7 @@ struct Harness
     double ground = 0.0;
     std::optional<WizardOwnerView> owner;
     int hero = 0;
-    // Lo que devuelve el empujón (0x524a8d): un error del servicio corta el paso ahí.
+    // What the push (0x524a8d) returns: a service error stops the step there.
     std::string pushFailure;
     std::vector<std::pair<float, float>> pushes;
     std::vector<ModelEffectArguments> others;
@@ -98,9 +100,8 @@ struct Harness
             .map = &map,
             .cameraShake = &shake,
             .siegeActive = false,
-            .sound = [this](std::int32_t id) { sounds.push_back(id); },
-            .joint =
-                [this](const Client::World::FishEffectRequest& request) -> Client::Core::Expected<void, std::string>
+            .sound = [this](Client::Audio::SoundId id) { sounds.push_back(id.Value()); },
+            .joint = [this](const Client::Kernel::JointRequest& request) -> Client::Core::Expected<void, std::string>
             {
                 joints.push_back({request.type, request.firstPosition, request.secondPosition, request.angles,
                                   request.subtype, request.ownerContext, request.scale, request.key, request.target});
@@ -164,7 +165,7 @@ std::size_t Create(Harness& world, const ModelEffectArguments& arguments, CrtRan
                    glm::vec3* callerLight = nullptr)
 {
     const auto created =
-        Client::World::CreateWizardModelEffect(*world.effects, arguments, random, world.Services(), callerLight);
+        Client::Effects::CreateWizardModelEffect(*world.effects, arguments, random, world.Services(), callerLight);
     EXPECT_TRUE(created.HasValue()) << (created.HasValue() ? "" : created.Error());
     EXPECT_TRUE(created.HasValue() && created.Value().has_value());
     return created.HasValue() && created.Value() ? *created.Value() : 0;
@@ -174,9 +175,9 @@ TEST(WizardModelEffectsTest, TheLotHasTheWizardTypesAndTheirStones)
 {
     for (const int type :
          {0xbd, 0xc1, 0xc2, 0xc3, 0xc5, 0xc7, 0xcb, 0xcc, 0xcd, 0xce, 0xcf, 0xd0, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9})
-        EXPECT_TRUE(Client::World::IsWizardModelEffect(static_cast<std::int16_t>(type))) << type;
+        EXPECT_TRUE(Client::Effects::IsWizardModelEffect(static_cast<std::int16_t>(type))) << type;
     for (const int type : {0xc0, 0xc4, 0xc8, 0xca, 0xd1, 0xda, 0xf6})
-        EXPECT_FALSE(Client::World::IsWizardModelEffect(static_cast<std::int16_t>(type))) << type;
+        EXPECT_FALSE(Client::Effects::IsWizardModelEffect(static_cast<std::int16_t>(type))) << type;
 }
 
 TEST(WizardModelEffectsTest, AFullTableCreatesNothingAndDrawsNoRandom)
@@ -186,7 +187,7 @@ TEST(WizardModelEffectsTest, AFullTableCreatesNothingAndDrawsNoRandom)
         effect.alive = true;
     CrtRandom random(5);
     const auto created =
-        Client::World::CreateWizardModelEffect(*world.effects, Arguments(0xc2, 0), random, world.Services());
+        Client::Effects::CreateWizardModelEffect(*world.effects, Arguments(0xc2, 0), random, world.Services());
     ASSERT_TRUE(created.HasValue());
     EXPECT_FALSE(created.Value().has_value());
     EXPECT_EQ(random.State(), CrtRandom(5).State());
@@ -268,8 +269,8 @@ TEST(WizardModelEffectsTest, TheSnowballStartsAheadAndAboveItsCaster)
     CrtRandom random(1);
     const std::size_t slot = Create(world, Arguments(0xd7, 0), random);
     const ModelEffect& snow = world.At(slot);
-    const glm::vec3 offset = Client::Render::Models::OriginalVectorRotate(
-        {0.0f, -40.0f, 150.0f}, Client::Render::Models::OriginalAngleMatrix({0.0f, 0.0f, 90.0f}));
+    const glm::vec3 offset = Client::Math::OriginalVectorRotate({0.0f, -40.0f, 150.0f},
+                                                                Client::Math::OriginalAngleMatrix({0.0f, 0.0f, 90.0f}));
     EXPECT_EQ(snow.transform.position.x, F32(static_cast<double>(offset.x) + 1000.0));
     EXPECT_EQ(snow.transform.position.z, F32(static_cast<double>(offset.z) + 300.0));
     EXPECT_EQ(snow.velocity, glm::vec3(0.0f, -40.0f, 10.0f));
@@ -291,7 +292,7 @@ TEST(WizardModelEffectsTest, TheHerosHellfireCountsInTheOwnRecordAndHitsAround)
     ASSERT_EQ(world.hits.size(), 1U);
     EXPECT_EQ(world.hits[0], 300.0f);
     CrtRandom oracle(2);
-    oracle.Discard(Client::Render::Models::OwnRecordCloseRandoms);
+    oracle.Discard(Client::Models::OwnRecordCloseRandoms);
     EXPECT_EQ(random.State(), oracle.State());
 }
 
@@ -360,8 +361,8 @@ TEST(WizardModelEffectsTest, TheShadowRainDropsTenOrbitsFromItsOwner)
     EXPECT_EQ(world.joints[9].scale, 120.0f);
 }
 
-// 0x525438..0x5254f9: con dueño y vida por encima de 10, el paso del 0xbd/0 saca (rand() & 127) − 64 y suelta la
-// 0x5fc/2 a (r − 50; r + 50; 360) del dueño, con la escala (rand() % 30 + 50) · 0,01f.
+// 0x525438..0x5254f9: with an owner and life above 10, the 0xbd/0's step draws (rand() & 127) − 64 and releases the
+// 0x5fc/2 at (r − 50; r + 50; 360) from the owner, with scale (rand() % 30 + 50) · 0.01f.
 TEST(WizardModelEffectsTest, TheShadowRainDropsAFallingShineNearItsOwner)
 {
     Harness world;
@@ -372,21 +373,21 @@ TEST(WizardModelEffectsTest, TheShadowRainDropsAFallingShineNearItsOwner)
     arguments.owner = &owner;
     ModelEffect& rain = world.At(Create(world, arguments, random));
     CrtRandom oracle = random;
-    const auto stepped = Client::World::StepWizardModelEffect(rain, nullptr, random, world.Services());
+    const auto stepped = Client::Effects::StepWizardModelEffect(rain, nullptr, random, world.Services());
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     ASSERT_EQ(world.ParticlesOf(0x5fc, 2), 1U);
-    static_cast<void>(oracle.Next()); // 0x5208c5, la luz del paso.
+    static_cast<void>(oracle.Next()); // 0x5208c5, the step's light.
     const int spread = (oracle.Next() & 127) - 64;
     const float scale = F32(static_cast<double>(oracle.Next() % 30 + 50) * std::bit_cast<float>(0x3c23d70au));
     const glm::vec3 point{static_cast<float>(spread - 50) + 500.0f, static_cast<float>(spread + 50) + 600.0f, 430.0f};
-    auto twin = std::make_unique<Client::World::Particles>();
+    auto twin = std::make_unique<Client::Particles::Particles>();
     ASSERT_TRUE(
         twin->CreateChecked(0x5fc, point, rain.transform.angles, rain.light, 2, scale, 1000.0f, oracle).HasValue());
     EXPECT_EQ(random.State(), oracle.State());
     const auto shine =
-        std::ranges::find_if(std::as_const(*world.particles).All(), [](const Client::World::Particle& particle)
+        std::ranges::find_if(std::as_const(*world.particles).All(), [](const Client::Particles::Particle& particle)
                              { return particle.alive && particle.type == 0x5fc; });
-    const Client::World::Particle& reference = twin->All()[0];
+    const Client::Particles::Particle& reference = twin->All()[0];
     EXPECT_EQ(shine->start, point);
     EXPECT_EQ(shine->scale, scale);
     EXPECT_EQ(shine->light, rain.light);
@@ -402,7 +403,7 @@ TEST(WizardModelEffectsTest, TheSawTurnsAndMovesWithoutRotatingItsVelocity)
     ModelEffect& saw = world.At(slot);
     const glm::vec3 velocity = saw.velocity;
     const glm::vec3 start = saw.transform.position;
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(saw, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(saw, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(saw.transform.angles.z, 60.0f);
     EXPECT_EQ(saw.transform.position.x, F32(static_cast<double>(velocity.x) + static_cast<double>(start.x)));
     EXPECT_EQ(saw.transform.position.y, F32(static_cast<double>(velocity.y) + static_cast<double>(start.y)));
@@ -417,7 +418,7 @@ TEST(WizardModelEffectsTest, ThePoisonFadesWithItsLife)
     CrtRandom random(6);
     const std::size_t slot = Create(world, Arguments(0xc3, 0), random);
     ModelEffect& poison = world.At(slot);
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(poison, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(poison, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(poison.alpha, F32(40.0 * Tenth));
     EXPECT_EQ(poison.objectState.light, F32(40.0 * Tenth));
     EXPECT_EQ(poison.life, 39);
@@ -436,15 +437,15 @@ TEST(WizardModelEffectsTest, TheFollowingMagicAndTheHellGateStayOnTheirOwner)
     gate.owner = &owner;
     ModelEffect& hell = world.At(Create(world, gate, random));
     EXPECT_EQ(hell.objectState.blendMesh, -4);
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(magic, nullptr, random, world.Services()).HasValue());
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(hell, nullptr, random, world.Services()).HasValue());
-    // La cola mueve con la velocidad (cero) girada: se quedan donde los puso el caso.
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(magic, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(hell, nullptr, random, world.Services()).HasValue());
+    // The tail moves with the (zero) speed rotated: they stay where the case put them.
     EXPECT_EQ(magic.transform.position, glm::vec3(50.0f, 60.0f, 170.0f));
     EXPECT_EQ(magic.transform.angles.y, 20.0f);
     EXPECT_EQ(magic.objectState.light, F32(20.0 * Tenth));
     EXPECT_EQ(hell.transform.position, glm::vec3(50.0f, 60.0f, 70.0f));
     world.owner.reset();
-    const auto cut = Client::World::StepWizardModelEffect(hell, nullptr, random, world.Services());
+    const auto cut = Client::Effects::StepWizardModelEffect(hell, nullptr, random, world.Services());
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x5251b6"), std::string::npos);
 }
@@ -460,7 +461,7 @@ TEST(WizardModelEffectsTest, TheSnowballBreaksOnItsTargetIntoTwoStones)
     arguments.angles = {};
     ModelEffect& snow = world.At(Create(world, arguments, random));
     snow.transform.position = {1030.0f, 2040.0f, 100.0f};
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(snow, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(snow, nullptr, random, world.Services()).HasValue());
     EXPECT_FALSE(snow.alive);
     EXPECT_EQ(world.AliveOf(0xd8) + world.AliveOf(0xd9), 2U);
     EXPECT_EQ(world.ParticlesOf(0x5f2, 0), 2U);
@@ -477,7 +478,7 @@ TEST(WizardModelEffectsTest, TheFireballBreaksOnItsTargetIntoTwoChips)
     auto arguments = Arguments(0xc2, 1);
     arguments.owner = &target;
     ModelEffect& fire = world.At(Create(world, arguments, random));
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(fire, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(fire, nullptr, random, world.Services()).HasValue());
     EXPECT_FALSE(fire.alive);
     EXPECT_EQ(world.AliveOf(0xc8) + world.AliveOf(0xc9), 2U);
     EXPECT_EQ(world.ParticlesOf(0x5d9, 5), 1U);
@@ -489,7 +490,7 @@ TEST(WizardModelEffectsTest, TheMeteorExplodesOnTheGround)
     world.ground = 1000.0;
     CrtRandom random(10);
     ModelEffect& meteor = world.At(Create(world, Arguments(0xc2, 0), random));
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(meteor, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(meteor, nullptr, random, world.Services()).HasValue());
     EXPECT_FALSE(meteor.alive);
     EXPECT_EQ(meteor.transform.position.z, 1000.0f);
     EXPECT_EQ(world.AliveOf(0xc8) + world.AliveOf(0xc9), 6U);
@@ -497,8 +498,8 @@ TEST(WizardModelEffectsTest, TheMeteorExplodesOnTheGround)
     EXPECT_EQ(world.ParticlesOf(0x5d9, 5), 1U);
 }
 
-// 0x524959..0x5249a0: el meteoro 0xc2/9 del mapa 55 suelta en cada paso sus dos humos 0x5f2/0x24 y /0x25 con él de
-// dueño (push ebx); la 0x24 lo sigue (ParticleOwnerStatesOf lo busca por su lugar en la tabla), la 0x25 no lo lee.
+// 0x524959..0x5249a0: map 55's meteor 0xc2/9 releases each step its two smokes 0x5f2/0x24 and /0x25 owned by it (push
+// ebx); the 0x24 follows it (ParticleOwnerStatesOf looks it up by its slot in the table), the 0x25 does not read it.
 TEST(WizardModelEffectsTest, TheMapMeteorTrailsTwoSmokesOwnedByItself)
 {
     Harness world;
@@ -506,7 +507,7 @@ TEST(WizardModelEffectsTest, TheMapMeteorTrailsTwoSmokesOwnedByItself)
     CrtRandom random(14);
     const std::size_t slot = Create(world, Arguments(0xc2, 9), random);
     ModelEffect& meteor = world.At(slot);
-    const auto stepped = Client::World::StepWizardModelEffect(meteor, nullptr, random, world.Services());
+    const auto stepped = Client::Effects::StepWizardModelEffect(meteor, nullptr, random, world.Services());
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_TRUE(meteor.alive);
     EXPECT_EQ(world.ParticlesOf(0x5f2, 0x24), 1U);
@@ -516,22 +517,22 @@ TEST(WizardModelEffectsTest, TheMapMeteorTrailsTwoSmokesOwnedByItself)
         if (!particle.alive || particle.type != 0x5f2 || particle.subtype != 0x24)
             continue;
         EXPECT_EQ(particle.typedOwner,
-                  (Client::World::ParticleOwner{Client::World::ParticleOwnerKind::ModelEffect, slot}));
+                  (Client::Particles::ParticleOwner{Client::Particles::ParticleOwnerKind::ModelEffect, slot}));
     }
 
-    // Fuera de la tabla no hay de dónde sacar el dueño: corta en la primera.
+    // Outside the table there is nowhere to get the owner from: it stops at the first.
     Harness other;
     other.ground = -1000.0;
     CrtRandom again(14);
     ModelEffect loose = world.At(slot);
-    const auto cut = Client::World::StepWizardModelEffect(loose, nullptr, again, other.Services());
+    const auto cut = Client::Effects::StepWizardModelEffect(loose, nullptr, again, other.Services());
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x52497d"), std::string::npos) << cut.Error();
 }
 
-// 0x524c64..0x524e95: el 0xc2/6, /7 y /8 que pasa el suelo se apoya en él y suelta el 0xf6/2 (0x524d38: en su punto,
-// ángulos 0, luz (0; 0,5; 0), el meteoro de dueño y la clave 30), los humos de piedra 5f2/11 (15, 7 o 5), las seis
-// piedritas sólo el /6, el sonido 0x8f y la explosión 5ed/0; después, su brillo (0x524e99).
+// 0x524c64..0x524e95: the 0xc2/6, /7 and /8 that pass the ground rest on it and release the 0xf6/2 (0x524d38: at its
+// point, zero angles, light (0; 0.5; 0), the meteor as owner and key 30), the 0x5f2/11 stone smokes (15, 7 or 5), the
+// six small stones only the /6, sound 0x8f and the 0x5ed/0 explosion; then, its shine (0x524e99).
 TEST(WizardModelEffectsTest, TheGreenMeteorDropsItsBurstWhenItLands)
 {
     struct Case
@@ -548,7 +549,7 @@ TEST(WizardModelEffectsTest, TheGreenMeteorDropsItsBurstWhenItLands)
         const std::size_t slot = Create(world, Arguments(0xc2, tested.subtype), random);
         ModelEffect& meteor = world.At(slot);
         world.ground = static_cast<double>(meteor.transform.position.z) + 5000.0;
-        const auto stepped = Client::World::StepWizardModelEffect(meteor, nullptr, random, world.Services());
+        const auto stepped = Client::Effects::StepWizardModelEffect(meteor, nullptr, random, world.Services());
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_FALSE(meteor.alive);
         ASSERT_EQ(world.others.size(), 1U);
@@ -569,9 +570,9 @@ TEST(WizardModelEffectsTest, TheGreenMeteorDropsItsBurstWhenItLands)
     }
 }
 
-// 0x524a5f..0x524b2a: el 0xc2/4 que baja del suelo tiembla la cámara, empuja a los personajes del pool que estén
-// cerca (el servicio, en su punto) y cae en el suelo como el meteoro (0x524b27 → 0x524c64), haya empujado o no: seis
-// piedritas, la explosión y muere. Un error del empujón corta ahí, con el efecto vivo.
+// 0x524a5f..0x524b2a: the 0xc2/4 that goes below the ground shakes the camera, pushes the pool's nearby characters (the
+// service, at its point) and lands like the meteor (0x524b27 → 0x524c64), pushed or not: six small stones, the
+// explosion, and it dies. A push error stops there, with the effect alive.
 TEST(WizardModelEffectsTest, TheFallingFirePushesAndLands)
 {
     for (const bool fails : {false, true})
@@ -583,7 +584,7 @@ TEST(WizardModelEffectsTest, TheFallingFirePushesAndLands)
             world.pushFailure = "0x524afc: prueba";
         CrtRandom random(16);
         ModelEffect& fire = world.At(Create(world, Arguments(0xc2, 4), random));
-        const auto stepped = Client::World::StepWizardModelEffect(fire, nullptr, random, world.Services());
+        const auto stepped = Client::Effects::StepWizardModelEffect(fire, nullptr, random, world.Services());
         ASSERT_EQ(world.pushes.size(), 1U);
         EXPECT_EQ(world.pushes[0].first, fire.transform.position.x);
         EXPECT_EQ(world.pushes[0].second, fire.transform.position.y);
@@ -603,8 +604,9 @@ TEST(WizardModelEffectsTest, TheFallingFirePushesAndLands)
     }
 }
 
-// 0x524f05: con rand() % 5 distinto de 0, el 0xc2/5 suelta la brasa 6ad/0 en su posición y con sus ángulos (la luz
-// la pisa el alta con 0,5) y termina el paso; con las partículas llenas, sin la brasa ni sus tres rand().
+// 0x524f05: with rand() % 5 other than 0, the 0xc2/5 releases the 0x6ad/0 ember at its position with its angles (the
+// creation overwrites the light with 0.5) and ends the step; with the particles full, without the ember or its three
+// rand().
 TEST(WizardModelEffectsTest, TheBouncingFireDropsItsEmber)
 {
     for (const bool full : {false, true})
@@ -620,7 +622,7 @@ TEST(WizardModelEffectsTest, TheBouncingFireDropsItsEmber)
         CrtRandom oracle = random;
         static_cast<void>(oracle.Next());
         ASSERT_NE(oracle.Next() % 5, 0);
-        const auto stepped = Client::World::StepWizardModelEffect(fire, nullptr, random, world.Services());
+        const auto stepped = Client::Effects::StepWizardModelEffect(fire, nullptr, random, world.Services());
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(fire.objectState.hiddenMesh, 0);
         EXPECT_EQ(fire.transform.position.z, 300.0f + 5.0f);
@@ -632,14 +634,14 @@ TEST(WizardModelEffectsTest, TheBouncingFireDropsItsEmber)
         }
         ASSERT_EQ(world.ParticlesOf(0x6ad, 0), 1U);
         const auto it =
-            std::ranges::find_if(std::as_const(*world.particles).All(), [](const Client::World::Particle& particle)
+            std::ranges::find_if(std::as_const(*world.particles).All(), [](const Client::Particles::Particle& particle)
                                  { return particle.alive && particle.type == 0x6ad; });
-        const Client::World::Particle& ember = *it;
-        Client::World::Particles twin;
+        const Client::Particles::Particle& ember = *it;
+        Client::Particles::Particles twin;
         const auto made =
             twin.CreateChecked(0x6ad, ember.start, fire.transform.angles, glm::vec3(1.0f), 0, 1.0f, 1000.0f, oracle);
         ASSERT_TRUE(made.HasValue() && made.Value().has_value());
-        const Client::World::Particle& expected = twin.All()[0];
+        const Client::Particles::Particle& expected = twin.All()[0];
         EXPECT_EQ(random.State(), oracle.State());
         EXPECT_EQ(ember.angles, fire.transform.angles);
         EXPECT_EQ(ember.life, 24);
@@ -651,30 +653,30 @@ TEST(WizardModelEffectsTest, TheBouncingFireDropsItsEmber)
     }
 }
 
-// 0x522dff y 0x522c0e: el 0xcf/0 suelta su humo 5f2/3 antes de sus joints y el 0xce/0 cuatro, antes de su luz; los dos
-// siguen hasta el final del paso.
+// 0x522dff and 0x522c0e: the 0xcf/0 releases its 0x5f2/3 smoke before its joints and the 0xce/0 four, before its
+// light; both go on to the end of the step.
 TEST(WizardModelEffectsTest, TheStormAndTheMagicLeaveTheirSmoke)
 {
     const auto smokes = [](Harness& world)
     {
-        return std::ranges::count_if(world.particles->All(), [](const Client::World::Particle& particle)
+        return std::ranges::count_if(world.particles->All(), [](const Client::Particles::Particle& particle)
                                      { return particle.alive && particle.type == 0x5f2 && particle.subtype == 3; });
     };
     Harness world;
     CrtRandom random(12);
     ModelEffect& storm = world.At(Create(world, Arguments(0xcf, 0), random));
-    const auto stepped = Client::World::StepWizardModelEffect(storm, nullptr, random, world.Services());
+    const auto stepped = Client::Effects::StepWizardModelEffect(storm, nullptr, random, world.Services());
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(smokes(world), 1);
     ModelEffect& magic = world.At(Create(world, Arguments(0xce, 0), random));
-    const auto smoked = Client::World::StepWizardModelEffect(magic, nullptr, random, world.Services());
+    const auto smoked = Client::Effects::StepWizardModelEffect(magic, nullptr, random, world.Services());
     ASSERT_TRUE(smoked.HasValue()) << smoked.Error();
     EXPECT_EQ(smokes(world), 1 + 4);
 }
 
-// 0x52303b..0x5230be: el 0xcf/1 suelta su humo 5f2/3 y su gota 607/3 (con la tabla de partículas llena, 0x53fe70 no
-// hace nada) y suma al terreno su propia luz (+0xf4, esi de 0x523049) con el radio 5; el tono (−0,1L; −0,3L; −L) de
-// [ebp-0x1c] no lo lee nadie.
+// 0x52303b..0x5230be: the 0xcf/1 releases its 0x5f2/3 smoke and its 0x607/3 drop (with the particle table full,
+// 0x53fe70 does nothing) and adds its own light (+0xf4, 0x523049's esi) to the terrain with radius 5; the tone (−0.1L;
+// −0.3L; −L) of [ebp-0x1c] is read by nobody.
 TEST(WizardModelEffectsTest, TheTwistingStormLightsTheGroundWithItsOwnLight)
 {
     Harness world;
@@ -683,21 +685,21 @@ TEST(WizardModelEffectsTest, TheTwistingStormLightsTheGroundWithItsOwnLight)
     for (auto& particle : world.particles->All())
         particle.alive = true;
     const glm::vec3 light = storm.light;
-    const auto stepped = Client::World::StepWizardModelEffect(storm, nullptr, random, world.Services());
+    const auto stepped = Client::Effects::StepWizardModelEffect(storm, nullptr, random, world.Services());
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    const auto reference = std::make_unique<Client::World::TerrainLighting>();
-    Client::World::AddTerrainLight(*reference, storm.transform.position.x, storm.transform.position.y,
-                                   {light.x, light.y, light.z}, 5);
+    const auto reference = std::make_unique<Client::Terrain::TerrainLighting>();
+    Client::Terrain::AddTerrainLight(*reference, storm.transform.position.x, storm.transform.position.y,
+                                     {light.x, light.y, light.z}, 5);
     EXPECT_EQ(light, glm::vec3(0.5f, 0.6f, 0.7f));
     EXPECT_NE(world.lighting->cells[20 * 256 + 10], (Client::Data::Terrain::TerrainLightColor{}));
     for (std::size_t cell = 0; cell < reference->cells.size(); ++cell)
         ASSERT_EQ(world.lighting->cells[cell], reference->cells[cell]) << cell;
 }
 
-// 0x52303b..0x523089: con lugar, el 0xcf/1 suelta en el punto 100 más arriba su humo 5f2/3 y su gota 607/3 de 0,1f
-// (0x523070, 0x523089), con sus ángulos ya girados: la gota vive rand() % 10 + 30, su escala suma (rand() % 6 + 4) ·
-// 0,03f a la del pedido, sortea otra igual para la subida (+0x50) y pisa la luz con 1 (0x542e1a). Su paso suma 1 al
-// cuadro y camina por la subida · 2,5 (0x5470d3).
+// 0x52303b..0x523089: with a slot, the 0xcf/1 releases at the point 100 higher its 0x5f2/3 smoke and its 0x607/3 drop
+// of 0.1f (0x523070, 0x523089), with its already turned angles: the drop lives rand() % 10 + 30, its scale adds
+// (rand() % 6 + 4) · 0.03f to the request's, draws another equal one for the rise (+0x50) and overwrites the light
+// with 1 (0x542e1a). Its step adds 1 to the frame and walks by the rise · 2.5 (0x5470d3).
 TEST(WizardModelEffectsTest, TheTwistingStormDropsARisingDrop)
 {
     Harness world;
@@ -706,13 +708,13 @@ TEST(WizardModelEffectsTest, TheTwistingStormDropsARisingDrop)
     const glm::vec3 at = storm.transform.position;
     const glm::vec3 point{at.x, at.y, F32(static_cast<double>(at.z) + 100.0)};
     CrtRandom oracle = random;
-    const auto stepped = Client::World::StepWizardModelEffect(storm, nullptr, random, world.Services());
+    const auto stepped = Client::Effects::StepWizardModelEffect(storm, nullptr, random, world.Services());
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(world.ParticlesOf(0x5f2, 3), 1U);
     ASSERT_EQ(world.ParticlesOf(0x607, 3), 1U);
-    static_cast<void>(oracle.Next()); // 0x5208c5, la luz del paso.
-    static_cast<void>(oracle.Next()); // rand() % 30 del giro.
-    auto twin = std::make_unique<Client::World::Particles>();
+    static_cast<void>(oracle.Next()); // 0x5208c5, the step's light.
+    static_cast<void>(oracle.Next()); // the turn's rand() % 30.
+    auto twin = std::make_unique<Client::Particles::Particles>();
     ASSERT_TRUE(
         twin->CreateChecked(0x5f2, point, storm.transform.angles, storm.light, 3, 1.0f, 1000.0f, oracle).HasValue());
     ASSERT_TRUE(twin->CreateChecked(0x607, point, storm.transform.angles, storm.light, 3,
@@ -720,9 +722,9 @@ TEST(WizardModelEffectsTest, TheTwistingStormDropsARisingDrop)
                     .HasValue());
     EXPECT_EQ(random.State(), oracle.State());
     const auto drop =
-        std::ranges::find_if(std::as_const(*world.particles).All(), [](const Client::World::Particle& particle)
+        std::ranges::find_if(std::as_const(*world.particles).All(), [](const Client::Particles::Particle& particle)
                              { return particle.alive && particle.type == 0x607; });
-    const Client::World::Particle& reference = twin->All()[1];
+    const Client::Particles::Particle& reference = twin->All()[1];
     EXPECT_EQ(drop->start, point);
     EXPECT_EQ(drop->angles, storm.transform.angles);
     EXPECT_EQ(drop->light, glm::vec3(1.0f));
@@ -735,10 +737,10 @@ TEST(WizardModelEffectsTest, TheTwistingStormDropsARisingDrop)
     EXPECT_GT(drop->verticalSpeed, 0.0f);
 }
 
-// La piedrita /2 de las tormentas (0x5231a9 → 0x52b14d → 0x51b72b), con valores a mano: la semilla 298 da 1011, 32248,
-// 3577, 29880 y 2406. El empuje ((1011 & 255) + 64) · 0,1f = 30,7f (0x41f5999a) en y, girado por los ángulos con la z
-// pisada por 29880 % 360 = 0: sin giro; la vida (32248 & 15) + 32 = 40; la escala ((3577 & 3) + 8) · 0,1f (0x3f666667);
-// la caída (2406 & 15) + 8 = 14. Cinco rand().
+// The storms' small stone /2 (0x5231a9 → 0x52b14d → 0x51b72b), with values by hand: seed 298 gives 1011, 32248, 3577,
+// 29880 and 2406. The push ((1011 & 255) + 64) · 0.1f = 30.7f (0x41f5999a) in y, rotated by the angles with z
+// overwritten by 29880 % 360 = 0: no turn; life (32248 & 15) + 32 = 40; scale ((3577 & 3) + 8) · 0.1f (0x3f666667);
+// the fall (2406 & 15) + 8 = 14. Five rand().
 TEST(WizardModelEffectsTest, TheStormChipIsBornWithItsFiveDrawsByHand)
 {
     for (const std::int16_t type : {std::int16_t{0xc8}, std::int16_t{0xc9}})
@@ -747,7 +749,7 @@ TEST(WizardModelEffectsTest, TheStormChipIsBornWithItsFiveDrawsByHand)
         auto effects = std::make_unique<ModelEffects>();
         CrtRandom random(298);
         const auto slot = effects->CreateStoneChip(type, {10.0f, 20.0f, 30.0f}, {0.0f, 0.0f, 45.0f}, {0.5f, 0.6f, 0.7f},
-                                                   random, Client::World::SpinningStoneChipSubtype);
+                                                   random, Client::Effects::SpinningStoneChipSubtype);
         ASSERT_EQ(slot, std::optional<std::size_t>(0));
         const ModelEffect& chip = effects->Effects()[0];
         EXPECT_EQ(chip.type, type);
@@ -762,11 +764,11 @@ TEST(WizardModelEffectsTest, TheStormChipIsBornWithItsFiveDrawsByHand)
     }
 }
 
-// 0x523101..0x52318f: el 0xcf/3..7 tiembla la cámara ((rand() & 7) − 4) · 0,1f y suelta en su punto la niebla 5f2/28,
-// /29 y /30 (0x523144, 0x52315d, 0x523176), con sus ángulos, su luz y la escala 1, que piden la altura del terreno y,
-// la /30, el seno del reloj. Después, con rand() & 1 en 0, la piedrita 0xc8 + (rand() & 1) con el subtipo 2 (0x5231a9
-// → 0x52b14d), que nace como la /0 (0x51b72b) con sus cinco rand(). Con la tabla de partículas llena, la niebla no saca
-// nada. Réplica en un pool gemelo con el mismo CrtRandom.
+// 0x523101..0x52318f: the 0xcf/3..7 shakes the camera ((rand() & 7) − 4) · 0.1f and releases at its point the
+// 0x5f2/28, /29 and /30 mist (0x523144, 0x52315d, 0x523176), with its angles, its light and scale 1, which ask for the
+// terrain height and, the /30, the clock's sine. Then, with rand() & 1 at 0, the small stone 0xc8 + (rand() & 1) with
+// subtype 2 (0x5231a9 → 0x52b14d), born like the /0 (0x51b72b) with its five rand(). With the particle table full, the
+// mist draws nothing. Replayed in a twin pool with the same CrtRandom.
 TEST(WizardModelEffectsTest, TheLittleStormsLeaveTheirMistOnTheGround)
 {
     bool calm = false, chipped = false;
@@ -786,15 +788,15 @@ TEST(WizardModelEffectsTest, TheLittleStormsLeaveTheirMistOnTheGround)
                 const glm::vec3 angles = storm.transform.angles;
                 const glm::vec3 light = storm.light;
                 CrtRandom oracle = random;
-                static_cast<void>(oracle.Next()); // 0x5208c5, la luz del paso.
+                static_cast<void>(oracle.Next()); // 0x5208c5, the step's light.
                 const float shake = F32(static_cast<double>((oracle.Next() & 7) - 4) * Tenth);
-                auto twin = std::make_unique<Client::World::Particles>();
+                auto twin = std::make_unique<Client::Particles::Particles>();
                 if (full)
                     for (auto& particle : twin->All())
                         particle.alive = true;
-                Client::World::PortableParticleTrigonometry trigonometry;
+                Client::Particles::PortableParticleTrigonometry trigonometry;
                 const float clock = 1000.0f;
-                const Client::World::ParticleTerrainHeight ground = [](float, float) { return 123.25; };
+                const Client::Particles::ParticleTerrainHeight ground = [](float, float) { return 123.25; };
                 for (const std::int32_t mist : {28, 29, 30})
                     ASSERT_TRUE(twin->CreateOnGroundChecked(0x5f2, at, angles, light, mist, 1.0f, std::cref(clock),
                                                             oracle, trigonometry, ground)
@@ -804,12 +806,12 @@ TEST(WizardModelEffectsTest, TheLittleStormsLeaveTheirMistOnTheGround)
                 std::optional<std::size_t> twinChip;
                 if (chip)
                 {
-                    // 0x5231a9, el tipo de la piedrita, y su alta en una tabla gemela.
+                    // 0x5231a9, the small stone's type, and its creation in a twin table.
                     const auto type = static_cast<std::int16_t>(0xc8 + (oracle.Next() & 1));
                     twinChip = twinEffects->CreateStoneChip(type, at, angles, light, oracle, 2);
                     ASSERT_TRUE(twinChip.has_value());
                 }
-                const auto stepped = Client::World::StepWizardModelEffect(storm, nullptr, random, world.Services());
+                const auto stepped = Client::Effects::StepWizardModelEffect(storm, nullptr, random, world.Services());
                 ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
                 EXPECT_EQ(world.shake, shake);
                 const auto chips =
@@ -843,11 +845,11 @@ TEST(WizardModelEffectsTest, TheLittleStormsLeaveTheirMistOnTheGround)
                 {
                     ASSERT_EQ(world.ParticlesOf(0x5f2, mist), 1U) << mist;
                     const auto found = std::ranges::find_if(
-                        std::as_const(*world.particles).All(), [mist](const Client::World::Particle& particle)
+                        std::as_const(*world.particles).All(), [mist](const Client::Particles::Particle& particle)
                         { return particle.alive && particle.type == 0x5f2 && particle.subtype == mist; });
-                    const auto reference =
-                        std::ranges::find_if(std::as_const(*twin).All(), [mist](const Client::World::Particle& particle)
-                                             { return particle.alive && particle.subtype == mist; });
+                    const auto reference = std::ranges::find_if(std::as_const(*twin).All(),
+                                                                [mist](const Client::Particles::Particle& particle)
+                                                                { return particle.alive && particle.subtype == mist; });
                     EXPECT_EQ(found->start, at);
                     EXPECT_EQ(found->angles, angles);
                     EXPECT_EQ(found->position, reference->position);
@@ -863,10 +865,10 @@ TEST(WizardModelEffectsTest, TheLittleStormsLeaveTheirMistOnTheGround)
     EXPECT_TRUE(chipped);
 }
 
-// 0x5231f6..0x5232f8: el 0xcb/1 con la vida por encima de 44 − +0x1bc del dueño suelta 36 joints 613/6 en abanico,
-// cada uno con su rand() % 10 (0x52321f) antes del alta: los ángulos (−10, 0, (r + 10) · i), el punto (x, y, z + 100)
-// en las dos posiciones, el efecto de dueño, ancho 60, la clave 0 y sin blanco. Con la vida justo en 45 − +0x1bc, un
-// 613/7 de ángulo 10 · i detrás de cada uno. Con la vida en 44 − +0x1bc o menos, nada.
+// 0x5231f6..0x5232f8: the 0xcb/1 with life above 44 − the owner's +0x1bc releases 36 0x613/6 joints in a fan, each with
+// its rand() % 10 (0x52321f) before the creation: angles (−10, 0, (r + 10) · i), point (x, y, z + 100) in both
+// positions, the effect as owner, width 60, key 0 and no target. With life exactly at 45 − +0x1bc, a 0x613/7 of angle
+// 10 · i behind each. With life at 44 − +0x1bc or less, nothing.
 TEST(WizardModelEffectsTest, TheHiddenCircleFansItsRays)
 {
     struct Case
@@ -887,8 +889,8 @@ TEST(WizardModelEffectsTest, TheHiddenCircleFansItsRays)
         ModelEffect& circle = world.At(Create(world, arguments, random));
         circle.life = tested.life;
         CrtRandom oracle = random;
-        static_cast<void>(oracle.Next()); // 0x5208c5, la luz del paso.
-        const auto stepped = Client::World::StepWizardModelEffect(circle, nullptr, random, world.Services());
+        static_cast<void>(oracle.Next()); // 0x5208c5, the step's light.
+        const auto stepped = Client::Effects::StepWizardModelEffect(circle, nullptr, random, world.Services());
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         ASSERT_EQ(world.joints.size(), tested.second ? 72U : 36U);
         const glm::vec3 point{1000.0f, 2000.0f, 400.0f};
@@ -930,7 +932,7 @@ TEST(WizardModelEffectsTest, TheHiddenCircleFansItsRays)
     circle.life = 41;
     CrtRandom quiet = random;
     static_cast<void>(quiet.Next());
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
     EXPECT_TRUE(world.joints.empty());
     EXPECT_EQ(random.State(), quiet.State());
 }
@@ -944,19 +946,19 @@ TEST(WizardModelEffectsTest, TheOuterCircleShakesTheCameraAndGlows)
     static_cast<void>(oracle.Next());
     const float shake = F32(static_cast<double>(oracle.Next() % 6 - 6) * Tenth);
     const bool chip = (oracle.Next() & 3) == 0;
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(world.shake, shake);
     EXPECT_EQ(circle.objectState.light, 0.0f);
     EXPECT_EQ(circle.objectState.uv.x, F32(40.0 * static_cast<double>(std::bit_cast<float>(0xbc23d70au))));
     EXPECT_EQ(world.AliveOf(0xc8) + world.AliveOf(0xc9), chip ? 1U : 0U);
 }
 
-// 0x523640..0x52384c: el círculo 0xcc/3 (con más de 30 de vida y rand() & 1 en 0) y el /4 (rand() % 5 en 0 y más de 5
-// de vida) sacan el alcance y el giro y dejan la columna 0x62b/0 de 1 con sus ángulos y su luz (0x523677, 0x52384c;
-// 0x542d01: dos rand() más, vida rand() % 10 + 30, luz 1 y la velocidad (0; 0; (rand() % 100) · 0,02f)); después el
-// joint 0x62b/0x13 600 más arriba. Con las partículas llenas, el alcance y el giro salen igual (son los argumentos) y
-// el joint también; sólo faltan los dos rand() de la alta. Lo esperado sale de column.py (0x523582..0x523898 y
-// 0x542d01 en una x87 aparte), con la semilla 2 para el /3 y la 4 para el /4.
+// 0x523640..0x52384c: circle 0xcc/3 (with life above 30 and rand() & 1 at 0) and the /4 (rand() % 5 at 0 and life
+// above 5) draw the reach and the turn and leave column 0x62b/0 at scale 1 with its angles and light (0x523677,
+// 0x52384c; 0x542d01: two more rand(), life rand() % 10 + 30, light 1 and speed (0; 0; (rand() % 100) · 0.02f)); then
+// joint 0x62b/0x13 600 higher. With the particles full, the reach and the turn come out the same (they are the
+// arguments) and the joint too; only the creation's two rand() are missing. The expected values come from column.py
+// (0x523582..0x523898 and 0x542d01 in a separate x87), with seed 2 for the /3 and 4 for the /4.
 TEST(WizardModelEffectsTest, TheOuterCircleRaisesFlareColumns)
 {
     struct Column
@@ -965,7 +967,7 @@ TEST(WizardModelEffectsTest, TheOuterCircleRaisesFlareColumns)
         std::uint32_t seed;
         std::uint32_t state;
         std::uint32_t fullState;
-        std::array<std::uint32_t, 2> point; // x e y: (0, alcance, 0) girado por (0, 0, giro), más la posición
+        std::array<std::uint32_t, 2> point; // x and y: (0, reach, 0) rotated by (0, 0, turn), plus the position
         std::int32_t life;
         std::uint32_t rise;
     };
@@ -986,7 +988,7 @@ TEST(WizardModelEffectsTest, TheOuterCircleRaisesFlareColumns)
             CrtRandom random(expected.seed);
             ModelEffect& circle = world.At(Create(world, Arguments(0xcc, expected.subtype), random));
             circle.life = 100;
-            ASSERT_TRUE(Client::World::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
+            ASSERT_TRUE(Client::Effects::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
             EXPECT_EQ(random.State(), full ? expected.fullState : expected.state);
             const glm::vec3 point{std::bit_cast<float>(expected.point[0]), std::bit_cast<float>(expected.point[1]),
                                   300.0f};
@@ -1004,7 +1006,7 @@ TEST(WizardModelEffectsTest, TheOuterCircleRaisesFlareColumns)
                 continue;
             }
             EXPECT_EQ(world.ParticlesOf(0x62b, 0), 1U);
-            const Client::World::Particle& flare = world.particles->All()[0];
+            const Client::Particles::Particle& flare = world.particles->All()[0];
             EXPECT_EQ(flare.position, point);
             EXPECT_EQ(flare.angles, (glm::vec3{0.0f, 0.0f, 90.0f}));
             EXPECT_EQ(flare.light, glm::vec3(1.0f));
@@ -1020,10 +1022,10 @@ TEST(WizardModelEffectsTest, TheLightningCircleBrightensAndDims)
     Harness world;
     CrtRandom random(13);
     ModelEffect& circle = world.At(Create(world, Arguments(0xcb, 2), random));
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(circle.objectState.light, F32(0.0 * Tenth));
     circle.life = 100;
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(circle, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(circle.objectState.light, F32(100.0 * Tenth));
 }
 
@@ -1034,7 +1036,7 @@ TEST(WizardModelEffectsTest, TheIceFadesAfterItsFifthFrame)
     ModelEffect& ice = world.At(Create(world, Arguments(0xc1, 0), random));
     ice.animation.action = 0xff;
     ice.animation.frame = 5.0f;
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(ice, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(ice, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(ice.speed, 0.0f);
     EXPECT_EQ(ice.alpha, F32(1.0 - static_cast<double>(std::bit_cast<float>(0x3d4ccccdu))));
     EXPECT_EQ(ice.life, 49);
@@ -1052,15 +1054,15 @@ TEST(WizardModelEffectsTest, TheIceOnAFrozenPlayerHoldsItsFrame)
     ModelEffect& ice = world.At(Create(world, arguments, random));
     ice.animation.action = 0xff;
     ice.animation.frame = 3.0f;
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(ice, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(ice, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(ice.animation.frame, 0.0f);
     EXPECT_EQ(ice.objectState.hiddenMesh, -2);
     EXPECT_EQ(ice.life, 9);
     world.owner->action = 0x30;
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(ice, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(ice, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(ice.objectState.hiddenMesh, -1);
     world.owner->flags78 = 0;
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(ice, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(ice, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(ice.alpha, F32(1.0 - static_cast<double>(std::bit_cast<float>(0x3d4ccccdu))));
 }
 
@@ -1072,16 +1074,16 @@ TEST(WizardModelEffectsTest, TheBoneChipFallsAndDrawsItsTenWithoutFire)
     ModelEffect& bone = world.At(Create(world, Arguments(0xd5, 0), random));
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(15, 5).State());
     EXPECT_EQ(bone.transform.position.z, 450.0f);
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(bone, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(bone, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(random.State(), Client::Tests::AfterDraws(15, 7).State());
     EXPECT_FALSE(world.particles->Any());
 }
 
-// 0x51b432..0x51b4ff, 0x51b509..0x51b5d6 y 0x51b612..0x51b658: las piedritas 0xd8 de subtipo 10 y 0xc nacen con el
-// empuje ((& 255) + 64) girado por el yaw rand() % 360, la vida (& 15) + 32, la escala ((& 3) + 15) y la caída (la /10
-// con 0,2 en double, 0,05f y + 28; la /0xc con 0,1f, 0,1f y + 8); la /0xb, con la vida 40, la escala ((& 3) + 8) ·
-// 0,8f y el yaw. En el paso, después del rand() de la luz, la /10 cae sin otro rand(), la /0xc saca el % 10 (0x523adb)
-// y la /0xb, con la vida en 10 o más, no hace nada.
+// 0x51b432..0x51b4ff, 0x51b509..0x51b5d6 and 0x51b612..0x51b658: small stones 0xd8 of subtype 10 and 0xc are born with
+// the push ((& 255) + 64) rotated by the yaw rand() % 360, life (& 15) + 32, scale ((& 3) + 15) and the fall (the /10
+// with 0.2 in double, 0.05f and + 28; the /0xc with 0.1f, 0.1f and + 8); the /0xb, with life 40, scale ((& 3) + 8) ·
+// 0.8f and the yaw. In the step, after the light's rand(), the /10 falls with no other rand(), the /0xc draws the % 10
+// (0x523adb) and the /0xb, with life 10 or more, does nothing.
 TEST(WizardModelEffectsTest, TheStonesOfSubtypesTenElevenAndTwelveAreBorn)
 {
     for (const std::int32_t subtype : {10, 0xb, 0xc})
@@ -1115,16 +1117,16 @@ TEST(WizardModelEffectsTest, TheStonesOfSubtypesTenElevenAndTwelveAreBorn)
             EXPECT_EQ(stone.life, life);
             EXPECT_EQ(stone.transform.scale, scale);
             EXPECT_EQ(stone.transform.angles, angles);
-            EXPECT_EQ(stone.velocity, Client::Render::Models::OriginalVectorRotate(
-                                          {0.0f, push, 0.0f}, Client::Render::Models::OriginalAngleMatrix(angles)));
+            EXPECT_EQ(stone.velocity, Client::Math::OriginalVectorRotate({0.0f, push, 0.0f},
+                                                                         Client::Math::OriginalAngleMatrix(angles)));
             EXPECT_EQ(stone.turnDirection, fall);
         }
         EXPECT_EQ(random.State(), oracle.State());
         const float alpha = stone.alpha;
-        ASSERT_TRUE(Client::World::StepWizardModelEffect(stone, nullptr, random, world.Services()).HasValue());
-        static_cast<void>(oracle.Next()); // 0x5208c5, la luz del paso.
+        ASSERT_TRUE(Client::Effects::StepWizardModelEffect(stone, nullptr, random, world.Services()).HasValue());
+        static_cast<void>(oracle.Next()); // 0x5208c5, the step's light.
         if (subtype == 0xc)
-            static_cast<void>(oracle.Next()); // 0x523adb, el % 10 sin fuego.
+            static_cast<void>(oracle.Next()); // 0x523adb, the % 10 without fire.
         EXPECT_EQ(random.State(), oracle.State());
         if (subtype == 0xb)
         {
@@ -1139,7 +1141,7 @@ TEST(WizardModelEffectsTest, TheLaserAcceleratesBackwards)
     Harness world;
     CrtRandom random(15);
     ModelEffect& laser = world.At(Create(world, Arguments(0xd0, 2), random));
-    ASSERT_TRUE(Client::World::StepWizardModelEffect(laser, nullptr, random, world.Services()).HasValue());
+    ASSERT_TRUE(Client::Effects::StepWizardModelEffect(laser, nullptr, random, world.Services()).HasValue());
     EXPECT_EQ(laser.velocity.y, -2.0f);
     EXPECT_EQ(laser.speed, 2.0f);
 }

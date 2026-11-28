@@ -1,17 +1,17 @@
-#include "Scenes/KalimaObjectStep.h"
+#include "MapScripts/Kalima/KalimaObjectStep.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Models/Cloth.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/FaunaState.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "Scenes/WorldMap.h"
-#include "World/Particles.h"
-#include "World/ModelEffects.h"
-#include "World/ParticleOwner.h"
+#include "Kernel/ActorState.h"
+#include "Fauna/FaunaState.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Kernel/WorldMap.h"
+#include "Particles/Particles.h"
+#include "Effects/ModelEffects.h"
+#include "Particles/ParticleOwner.h"
 
 #include <gtest/gtest.h>
 #include <glm/ext/vector_float3.hpp>
@@ -22,15 +22,15 @@
 
 TEST(KalimaObjectStepTest, TheNativeOverlappingLevelTableKeepsItsFirstMatchAndUnmatchedSeven)
 {
-    EXPECT_EQ(Client::Scenes::KalimaLevelOf(0, 39), 7);
-    EXPECT_EQ(Client::Scenes::KalimaLevelOf(0, 40), 1);
-    EXPECT_EQ(Client::Scenes::KalimaLevelOf(0, 350), 1);
-    EXPECT_EQ(Client::Scenes::KalimaLevelOf(0, 999), 1);
-    EXPECT_EQ(Client::Scenes::KalimaLevelOf(0, 1000), 7);
+    EXPECT_EQ(Client::MapScripts::Kalima::KalimaLevelOf(0, 39), 7);
+    EXPECT_EQ(Client::MapScripts::Kalima::KalimaLevelOf(0, 40), 1);
+    EXPECT_EQ(Client::MapScripts::Kalima::KalimaLevelOf(0, 350), 1);
+    EXPECT_EQ(Client::MapScripts::Kalima::KalimaLevelOf(0, 999), 1);
+    EXPECT_EQ(Client::MapScripts::Kalima::KalimaLevelOf(0, 1000), 7);
     for (const std::uint8_t characterClass : std::array<std::uint8_t, 4>{3, 4, 11, 12})
     {
-        EXPECT_EQ(Client::Scenes::KalimaLevelOf(characterClass, 19), 7);
-        EXPECT_EQ(Client::Scenes::KalimaLevelOf(characterClass, 20), 1);
+        EXPECT_EQ(Client::MapScripts::Kalima::KalimaLevelOf(characterClass, 19), 7);
+        EXPECT_EQ(Client::MapScripts::Kalima::KalimaLevelOf(characterClass, 20), 1);
     }
 }
 
@@ -40,12 +40,12 @@ TEST(KalimaObjectStepTest, OwnRecordAndSeparateCellsCloseBeforeTheSelectorAndNat
     bool returned = false;
     for (std::uint32_t seed = 1; seed < 20; ++seed)
     {
-        auto world = std::make_unique<Client::Scenes::WorldState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
         auto& hero = world->Actors()[0];
         hero.cellX = 40;
         hero.cellY = 64;
         world->OwnCharacter().level = 0;
-        Client::Render::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom{seed}};
+        Client::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom{seed}};
         auto expected = cloth.random;
         const int ambient = 0x1d4 + expected.Next() % 2;
         for (int cellCloses = 0; cellCloses < 8; ++cellCloses)
@@ -53,7 +53,7 @@ TEST(KalimaObjectStepTest, OwnRecordAndSeparateCellsCloseBeforeTheSelectorAndNat
         const int region = 0x1d9 + expected.Next() % 2;
         for (int close = 0; close < 3848; ++close)
             static_cast<void>(expected.Next());
-        static_cast<void>(expected.Next()); // gate de selección; count0 no consume otro.
+        static_cast<void>(expected.Next()); // selection gate; count 0 does not consume another.
         const bool particle = expected.Next() % 5 == 0;
         if (particle)
         {
@@ -69,7 +69,7 @@ TEST(KalimaObjectStepTest, OwnRecordAndSeparateCellsCloseBeforeTheSelectorAndNat
             if (model)
                 static_cast<void>(expected.Next());
         }
-        const auto result = Client::Scenes::StepKalimaObjectPrelude(*world, cloth);
+        const auto result = Client::MapScripts::Kalima::StepKalimaObjectPrelude(*world, cloth);
         EXPECT_EQ(cloth.random.State(), expected.State());
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(world->Runtime().ownRecordDepth, 0);
@@ -87,7 +87,7 @@ TEST(KalimaObjectStepTest, OwnRecordAndSeparateCellsCloseBeforeTheSelectorAndNat
             EXPECT_TRUE(p.alive);
             EXPECT_EQ(p.type, 0x5ac);
             EXPECT_EQ(p.subtype, 7);
-            EXPECT_EQ(p.typedOwner.kind, Client::World::ParticleOwnerKind::Actor);
+            EXPECT_EQ(p.typedOwner.kind, Client::Particles::ParticleOwnerKind::Actor);
             EXPECT_EQ(p.light, glm::vec3(0.3f, 0.8f, 1));
             if (model)
             {
@@ -106,19 +106,19 @@ TEST(KalimaObjectStepTest, OwnRecordAndSeparateCellsCloseBeforeTheSelectorAndNat
 
 TEST(KalimaObjectStepTest, ASelectedRetainedCountReturnsBeforeTheSpawnGuardAndDoesNotResetItsOwner)
 {
-    auto world = std::make_unique<Client::Scenes::WorldState>();
+    auto world = std::make_unique<Client::Kernel::WorldState>();
     world->OwnCharacter().level = 40;
     world->Runtime().ownRecordDepth = 1;
     world->Runtime().objectSelectionCount = 3;
     bool selected = false;
     for (std::uint32_t seed = 1; seed < 200 && !selected; ++seed)
     {
-        Client::Render::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom{seed}, .logicSteps = 1};
+        Client::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom{seed}, .logicSteps = 1};
         auto expected = cloth.random;
         if (expected.Next() % 10 != 0)
             continue;
         const int selector = expected.Next() % 3;
-        const auto result = Client::Scenes::StepKalimaObjectPrelude(*world, cloth);
+        const auto result = Client::MapScripts::Kalima::StepKalimaObjectPrelude(*world, cloth);
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(result.Value(), selector);
         EXPECT_EQ(cloth.random.State(), expected.State());
@@ -129,7 +129,7 @@ TEST(KalimaObjectStepTest, ASelectedRetainedCountReturnsBeforeTheSpawnGuardAndDo
     EXPECT_TRUE(selected);
 }
 
-// 0x43878a y 0x4387f4: el cierre final deja cuatro bytes de rand() en cada celda; los accesos anidados no escriben.
+// 0x43878a and 0x4387f4: the final close leaves four bytes of rand() in each cell; nested accesses do not write.
 TEST(KalimaObjectStepTest, RegionCellClosesStoreTheNativeRandomBytesOnlyAtDepthZero)
 {
     constexpr std::uint32_t InitialLeft = 0x12345678;
@@ -139,7 +139,7 @@ TEST(KalimaObjectStepTest, RegionCellClosesStoreTheNativeRandomBytesOnlyAtDepthZ
         bool selected = false;
         for (std::uint32_t seed = 1; seed < 200 && !selected; ++seed)
         {
-            Client::Render::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom{seed}, .logicSteps = 1};
+            Client::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom{seed}, .logicSteps = 1};
             auto expected = cloth.random;
             const auto close = [&expected, depth]
             {
@@ -155,7 +155,7 @@ TEST(KalimaObjectStepTest, RegionCellClosesStoreTheNativeRandomBytesOnlyAtDepthZ
             if (expected.Next() % 10 != 0)
                 continue;
             const int selector = expected.Next() % 3;
-            auto world = std::make_unique<Client::Scenes::WorldState>();
+            auto world = std::make_unique<Client::Kernel::WorldState>();
             auto& hero = world->Actors()[0];
             hero.cellX = 40;
             hero.cellY = 64;
@@ -166,7 +166,7 @@ TEST(KalimaObjectStepTest, RegionCellClosesStoreTheNativeRandomBytesOnlyAtDepthZ
             world->OwnCharacter().level = 0;
             world->Runtime().ownRecordDepth = 1;
             world->Runtime().objectSelectionCount = 3;
-            const auto result = Client::Scenes::StepKalimaObjectPrelude(*world, cloth);
+            const auto result = Client::MapScripts::Kalima::StepKalimaObjectPrelude(*world, cloth);
             ASSERT_TRUE(result.HasValue()) << result.Error();
             EXPECT_EQ(result.Value(), selector);
             EXPECT_EQ(hero.cellXLeft, expectedX);

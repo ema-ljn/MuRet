@@ -1,5 +1,9 @@
 # BMD editor Implementation Plan
 
+> **Renamed.** Since 2026-11-27 the tool is `mutools`, in `Client/tools/mutools`, with the package `mutools`. This
+> plan is the record of a finished stage and keeps the names it had: read `mubmd` as `mutools` and `Client/tools/bmd` as
+> `Client/tools/mutools`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -454,7 +458,11 @@ Bindings: `/` search, `enter` edit the selected record, `escape` cancel, `ctrl+z
 - **Stage 3, every table:** a `RecordTableFormat` driven by a schema per table (fields that cover each record with no
   gap, `raw_0xNN` where the research has no name), the per-record and whole-file XOR3 variants, the login XOR3 of
   `credit.bmd`, the counts of `movereq` and `MonsterSkill`, and the checksum (port of `TableChecksum`) recomputed only
-  when records change; the TUI's record table view; the skill's recipes for items, skills and gates.
+  when records change; the TUI's record table view; the skill's recipes for items, skills and gates. Its plan is
+  [`2026-11-26-bmd-editor-tables.md`](2026-11-26-bmd-editor-tables.md).
+  - [x] Item tables: schema, byte-exact roundtrip, checksum on edit, CLI name translation, and TUI name editing.
+  - [x] Every other table, the console UI for any table and the skill's recipes.
 - **Stage 4, models:** the lossless model codec (K16, every raw byte), its view (bytes as hex, floats as numbers or
-  `{"f32"}`), validation, `info` summaries that never print geometry, and the TUI's model tree.
+  `{"f32"}`), validation, `info` summaries that never print geometry, and the TUI's model tree. Its plan is
+  [`2026-11-27-bmd-editor-models.md`](2026-11-27-bmd-editor-models.md).
 - **Stage 5, the preview:** the braille wireframe of a model, posed with the first key of its first action.

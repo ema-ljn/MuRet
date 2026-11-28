@@ -256,7 +256,7 @@ Not part of the refactor tasks. Each needs its own yes.
 
 - **The order between groups.** Leaving Lorencia for the Dungeon stops `Pub` and `main_theme`, then plays `Dungeon`;
   the test of Task 5 pins `stop` before `play` (it exists today:
-  `MusicTest.FollowsNativeMapGroupOrderWhenSwitchingBetweenPubAndDungeon`).
+  `MapMusicTest.FollowsNativeMapGroupOrderWhenSwitchingBetweenPubAndDungeon`).
 - **The church test is lazy.** It runs only in Devias's safe zone, and each run draws `rand()`; a refactor that
   computes it before the call changes the CRT stream everywhere else. Task 5 pins how many times it is called per map.
 - **Map 0 outside the safe zone keeps its track.** The first group neither plays nor stops then.
@@ -270,9 +270,13 @@ Not part of the refactor tasks. Each needs its own yes.
 
 ## Tasks
 
-Task 1 is this document. Tasks 2 and 3 depend on nothing. Task 4 needs Task 3. Task 5 needs Task 4 and PRs 456 and
-457. Tasks 3 to 5 are AR1.1 work and go before AR1.2's move, interleaved with AR1 Tasks 5e and 5c as
-Emanuel says. Task 6 needs Task 5, Task 7 needs Task 6, Task 8 needs Task 6.
+Task 1 is this document. Tasks 2 and 3 depend on nothing. Task 4 needs Task 3. Task 5 needs Task 4 (PRs 456 and
+457 are merged). Task 6 needs Task 5, Task 7 needs Task 6, Task 8 needs Task 6.
+
+AR1.2 moved the engine to `Client/src/engine` (PR 466) before Tasks 3 to 5 began, and AR4.1 has been moving the game
+modules to `Client/src/game` since. The paths in the tasks below are from before those moves: the player is now in
+`engine/Audio`, and each task takes its files from `main` when it starts. Task 5 lands next to AR4.1's work on
+`game/Sound` (layer 8, as `game/Music` will be).
 
 | Task | What | Needs |
 | ---: | --- | --- |
@@ -305,22 +309,23 @@ Title: `test(characterization): let the behavior golden hear the music and the s
 
 **Files:**
 - Modify: `Client/tests/characterization/test_characterization.cpp`, `Client/tests/characterization/README.md`
-- Create: `Client/tests/characterization/golden/<Scene>.audio.tsv` for the four scenes
+- Create: `Client/tests/characterization/golden/<Scene>.audio.tsv` for the five scenes (`IdleKeepalive` came after
+  this plan)
 
 **Interfaces:**
 - A recording device in the harness implements `Audio::IPlayback` and notes one row per call of the interface:
   `frame`, `event` (`play-music`, `stop-music`, `play-sound`, `stop-sound`, `volume`, `listener`, `register`,
   `release`), `value` (the path, or the id in hex with its flags). `runtime.audio` points at it.
-- The four existing goldens must not change: with a device the client takes the branches that call it, and none of
-  them draws, sends, calls `rand()` or changes the world summary. The PR shows the four comparisons passing before the
+- The five existing goldens must not change: with a device the client takes the branches that call it, and none of
+  them draws, sends, calls `rand()` or changes the world summary. The PR shows the five comparisons passing before the
   new files are written; a difference stops the task and is reported.
 - `MU_CHARACTERIZATION_WRITE=1` also writes the audio files; `MU_CHARACTERIZATION_TRACE=1` prints the audio rows.
 
-- [ ] **Step 1:** add the device and the comparison, with the new golden files missing; run and see the test fail
+- [x] **Step 1:** add the device and the comparison, with the new golden files missing; run and see the test fail
   on the missing file.
-- [ ] **Step 2:** write the files with `MU_CHARACTERIZATION_WRITE=1`; check by hand that `LoginToLorencia` has
+- [x] **Step 2:** write the files with `MU_CHARACTERIZATION_WRITE=1`; check by hand that `LoginToLorencia` has
   `main_theme` at the login and that `EventEntry` stops it on map 9 (`map != 0` stops `Pub` and `main_theme`).
-- [ ] **Step 3:** run the whole suite; the four `.tsv` digests unchanged.
+- [x] **Step 3:** run `test_characterization` (CI runs the rest); the five `.tsv` digests unchanged.
 
 ### Task 3: rename the music files to `MusicPlayer`
 
@@ -389,11 +394,12 @@ public:
 - With no stream, `Play` and `Stop` change nothing and `ReachedTheEnd()` is false, as today with a null playback.
 - If thin-main Task 3 (`App::GameClient`) lands first, the attach goes where it composes the audio.
 
-- [ ] **Step 1:** write the failing tests: the player with a recording stream (the cases of today's test, without
+- [x] **Step 1:** write the failing tests: the player with a recording stream (the cases of today's test, without
   `force`), `ReachedTheEnd()` true only at 100, nothing recorded with no stream.
-- [ ] **Step 2:** extract the port, rename the class, drop `force` and `loop`; move each caller.
-- [ ] **Step 3:** the 7 effect-only doubles lose their empty music methods; the 3 music doubles implement the stream.
-- [ ] **Step 4:** the whole suite and the four goldens, and Task 2's audio files, unchanged.
+- [x] **Step 2:** extract the port, rename the class, drop `force` and `loop`; move each caller.
+- [x] **Step 3:** the 7 effect-only doubles lose their empty music methods; the 3 music doubles and the golden's
+  recorder (Task 2) implement the stream.
+- [x] **Step 4:** the five goldens and Task 2's audio files unchanged; CI runs the whole suite.
 
 ### Task 5: MU's music leaves the engine
 
@@ -440,16 +446,20 @@ void StopTheWorldMusic(Audio::MusicPlayer& player);
 - `MusicPlayer` keeps `Attach`, `Play`, `Stop`, `ReachedTheEnd`, `SetEnabled`, `SetBlocked` and `Current`.
 - No CMake target yet (AR4); the files join `ClientLib` by glob.
 
-- [ ] **Step 1:** commit a test that runs `MusicPlayer::StepWorld` and `Music::StepTheMapMusic` over every map 0..255,
+- [x] **Step 1:** commit a test that runs `MusicPlayer::StepWorld` and `Music::StepTheMapMusic` over every map 0..255,
   safe 0 and 1, cell layers 0..255 on map 0 and 0 and 4 on the others, and a church test that answers true or false
   and counts its calls, from every current track of the table and from none, and compares the event lists and the
   counts. CI passes it.
-- [ ] **Step 2:** `Music::StopTheWorldMusic` against `MusicPlayer::StopWorld` from each of the 22 tracks and from
+- [x] **Step 2:** `Music::StopTheWorldMusic` against `MusicPlayer::StopWorld` from each of the 22 tracks and from
   none, in the same commit.
-- [ ] **Step 3:** switch the two callers, delete the engine's copies and the comparison tests; the per-group tests
+- [x] **Step 3:** switch the two callers, delete the engine's copies and the comparison tests; the per-group tests
   move to `tests/music`, with `test_tracks.cpp` pinning the 22 paths in slot order.
-- [ ] **Step 4:** add the module row and its lists; `check_layers.py` prints `0 new`; `--clean-root engine` finds no
+- [x] **Step 4:** add the module row and its lists; `check_layers.py` prints `0 new`; `--clean-root engine` finds no
   music; the whole suite, the goldens and Task 2's audio files unchanged.
+
+After AR1.2 and AR4.1 the files are `Client/src/game/Music/` (namespace `Client::Music`), the player
+`Client/src/engine/Audio/MusicPlayer.{h,cpp}` and the sweep's caller `Client/src/game/Session/ReturnToSelection.cpp`.
+The comparison test ran in the PR's first commit and left with the engine's copies.
 
 ### Task 6: every track named from `game/Music`
 
@@ -460,9 +470,13 @@ Title: `refactor(music): name every track from its home`, branch `refactor/music
   `Client/src/Scenes/LoginScene.cpp` (`0x634c31`, `0x64140d`, `0x64141b`, `0x63fbbd`, `0x63fbca`),
   `Client/src/Scenes/GameScene.cpp` (`castle`, `charge`)
 
-- [ ] **Step 1:** replace each literal by the track, keeping order and citations; add the citations the login and
+- [x] **Step 1:** replace each literal by the track, keeping order and citations; add the citations the login and
   credits sites lack.
-- [ ] **Step 2:** `grep -rn '"Music\\\\' Client/src` finds only `Music/Tracks.h`; tests and goldens unchanged.
+- [x] **Step 2:** `grep -rn '"Music\\\\' Client/src` finds only `Music/Tracks.h`; tests and goldens unchanged.
+
+After AR4 the three files are `Client/src/game/Events/Crywolf/CrywolfMusic.cpp`,
+`Client/src/game/Scenes/LoginScene.cpp` and `Client/src/game/Scenes/GameScene.cpp`, and the branch is the thread's.
+The tests keep their literals: they pin the bytes `0x4acfd0` compares.
 
 ### Task 7: the siege chooses its music in its own step
 
@@ -475,9 +489,13 @@ Skills: `refactoring` (Inline Function, Remove Parameter).
   `Client/src/Scenes/GameScene.cpp` (the lambda goes), `Client/tests/world/test_castle_siege_objects.cpp`,
   `Client/tests/world/test_castle_siege_prelude.cpp`
 
-- [ ] **Step 1:** the tests of the prelude record the player's stream: on the clock's turn, with the siege, `castle`
+- [x] **Step 1:** the tests of the prelude record the player's stream: on the clock's turn, with the siege, `castle`
   stopped and `charge` played, and the reverse without it; nothing between turns.
-- [ ] **Step 2:** move the choice; `siegeMusicTime` stays in `WorldRuntime` until AR3.1.
+- [x] **Step 2:** move the choice; `siegeMusicTime` stays in `WorldRuntime` until AR3.1.
+
+After AR4 the files are `Client/src/game/MapScripts/CastleSiege/CastleSiegeObjectStep.{h,cpp}` and
+`Client/src/game/Scenes/GameScene.cpp`, and the branch is the thread's. Like the prelude's other bindings, a missing
+player stops with an error where the ASM calls it (`0x42b5ac` with the siege, `0x42b5ca` without it).
 
 ### Task 8: the checks see the tracks and the event loops
 
@@ -488,11 +506,16 @@ Title: `build(music): check that each track and event loop is named once`, branc
   `Client/tools/architecture/named-values.tsv`, `Client/tools/architecture/named-values-baseline.tsv`,
   `docs/CODING_RULES.md` §7 "Named values" (the homes list gains `game/Music`)
 
-- [ ] **Step 1:** a space can match string literals (`literal=<regex>` in `match`); the check reads the literals that
+- [x] **Step 1:** a space can match string literals (`literal=<regex>` in `match`); the check reads the literals that
   `code_of` blanks today.
-- [ ] **Step 2:** space `music-track`, home `game/Music`, `literal=^Music\\\\`, policy `home-only`: no baseline row
+- [x] **Step 2:** space `music-track`, home `game/Music`, `literal=^Music\\\\`, policy `home-only`: no baseline row
   after Task 6.
-- [ ] **Step 3:** the `sound` space also matches names ending in `Music`, so `BloodCastleMusic` (`0x8b`),
+- [x] **Step 3:** the `sound` space also matches names ending in `Music`, so `BloodCastleMusic` (`0x8b`),
   `ChaosCastleMusic` (`0x99`) and `ChaosCastleWaitMusic` (`0x9e`) join the baseline beside their `...Sound` twins
   until named-values Task 8 gives them one home in `Sound/SoundIds.h`; the bare `0x99` and `0x9e` of
   `Scenes/WorldTransitions.cpp` are listed in that task.
+
+The branch is the thread's. AR4.1 (#559) had already given the three loops one home: `Sound::BloodCastleSound`,
+`ChaosCastleSound` and `ChaosSound` in `Sound/SoundIds.h`, which the `...Music` names of `Events/EventPackets.cpp`
+alias, and `Session/WorldTransitions.cpp` names `Sound::ChaosSound`. So Step 3 adds no baseline row. A `literal=` space takes no `values=` range, and its baseline rows keep the string as spelled,
+quotes included.

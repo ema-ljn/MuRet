@@ -1,8 +1,10 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainGrid.h"
-#include "World/Particles.h"
-#include "World/TerrainLighting.h"
-#include "World/WorldObjects.h"
+#include "Kernel/WorldObject.h"
+#include "Particles/Particles.h"
+#include "Terrain/TerrainLighting.h"
+#include "WorldObjects/WorldObjects.h"
+#include "Audio/SoundId.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -19,11 +21,11 @@
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::World::ObjectStepGlobals;
-using Client::World::Particles;
-using Client::World::StepWorldObjectChecked;
-using Client::World::TerrainLighting;
-using Client::World::WorldObject;
+using Client::Kernel::ObjectStepGlobals;
+using Client::Kernel::WorldObject;
+using Client::Particles::Particles;
+using Client::Terrain::TerrainLighting;
+using Client::WorldObjects::StepWorldObjectChecked;
 
 WorldObject Object(std::int16_t type)
 {
@@ -77,7 +79,7 @@ TEST(ObjectStepServicesTest, AFireWithoutAParticleStillLightsItsJitteredPosition
     const auto stepped = StepWorldObjectChecked(object, 0, nullptr, random, globals);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(random.State(), 0xbca151d2u);
-    EXPECT_GT(Cell(*lighting, 14, 10)[0], 0.0f); // Centro 10,05: radio 4, no 3.
+    EXPECT_GT(Cell(*lighting, 14, 10)[0], 0.0f); // Center 10.05: radius 4, not 3.
     EXPECT_FLOAT_EQ(Cell(*lighting, 10, 10)[0], 0.784379542f);
     EXPECT_EQ(Cell(*lighting, 15, 10)[0], 0.0f);
 }
@@ -125,9 +127,9 @@ TEST(ObjectStepServicesTest, FullParticlePoolSkipsKernelRandomButKeepsTheFollowi
     CrtRandom random(2);
     const auto stepped = StepWorldObjectChecked(object, 0, nullptr, random, globals);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(object.state.hiddenMesh, Client::World::HiddenObject);
+    EXPECT_EQ(object.state.hiddenMesh, Client::Kernel::HiddenObject);
     EXPECT_GT(Cell(*lighting, 10, 10)[0], 0.0f);
-    EXPECT_EQ(random.State(), 0x4cc2cb10u); // Seis llamadas del emisor; ninguna del pool lleno.
+    EXPECT_EQ(random.State(), 0x4cc2cb10u); // Six calls from the emitter; none from the full pool.
 }
 
 TEST(ObjectStepServicesTest, SmokeMarkersUseTheirOwnLightAndHideOnlyAfterTheEmissionReturns)
@@ -147,7 +149,7 @@ TEST(ObjectStepServicesTest, SmokeMarkersUseTheirOwnLightAndHideOnlyAfterTheEmis
         EXPECT_EQ(particle.subtype, type == 0x83 ? 0 : 2);
         EXPECT_EQ(particle.position, glm::vec3(1005.0f, 1006.0f, 27.0f));
         EXPECT_EQ(particle.light, object.light);
-        EXPECT_EQ(object.state.hiddenMesh, Client::World::HiddenObject);
+        EXPECT_EQ(object.state.hiddenMesh, Client::Kernel::HiddenObject);
         CrtRandom expected(7);
         for (int draw = 0; draw < (type == 0x83 ? 6 : 7); ++draw)
         {
@@ -164,7 +166,7 @@ TEST(ObjectStepServicesTest, MissingParticleBindingKeepsRandomPrefixAndDoesNotHi
     const auto stepped = StepWorldObjectChecked(object, 0, nullptr, random, {});
     ASSERT_FALSE(stepped.HasValue());
     EXPECT_NE(stepped.Error().find("0x53fe70"), std::string::npos);
-    EXPECT_NE(object.state.hiddenMesh, Client::World::HiddenObject);
+    EXPECT_NE(object.state.hiddenMesh, Client::Kernel::HiddenObject);
     CrtRandom expected(2);
     for (int draw = 0; draw < 6; ++draw)
     {
@@ -184,7 +186,7 @@ TEST(ObjectStepServicesTest, MissingLightKeepsTheParticleAlreadyEmittedButNotThe
     ASSERT_FALSE(stepped.HasValue());
     EXPECT_NE(stepped.Error().find("0x52f534"), std::string::npos);
     EXPECT_TRUE(particles->All().front().alive);
-    EXPECT_NE(object.state.hiddenMesh, Client::World::HiddenObject);
+    EXPECT_NE(object.state.hiddenMesh, Client::Kernel::HiddenObject);
     CrtRandom expected(2);
     for (int draw = 0; draw < 8; ++draw)
     {
@@ -232,7 +234,7 @@ TEST(ObjectStepServicesTest, NearSlidingDoorsMoveFromTheCopiedPositionAndSoundEv
     std::vector<std::int32_t> sounds;
     ObjectStepGlobals globals;
     globals.heroPosition = &hero;
-    globals.sound = [&](std::int32_t id) { sounds.push_back(id); };
+    globals.sound = [&](Client::Audio::SoundId id) { sounds.push_back(id.Value()); };
     auto object = Object(0x56);
     object.transform.angles.z = 90.0f;
     CrtRandom random(7);
@@ -256,9 +258,9 @@ TEST(ObjectStepServicesTest, HingedDoorsUseTheirCopiedYawAndSoundAfterTheMutatio
         ObjectStepGlobals globals;
         globals.heroPosition = &hero;
         int calls = 0;
-        globals.sound = [&](std::int32_t id)
+        globals.sound = [&](Client::Audio::SoundId id)
         {
-            EXPECT_EQ(id, 0x11);
+            EXPECT_EQ(id, Client::Audio::SoundId{0x11});
             EXPECT_EQ(object.transform.angles.z, 380.0f);
             ++calls;
         };
@@ -328,11 +330,11 @@ TEST(ObjectStepServicesTest, EveryFireCallerKeepsItsNativeOffsetBeforeJitter)
         EXPECT_EQ(particles->All().front().position, probe.position);
         if (probe.type == 0x37)
         {
-            EXPECT_GT(Cell(*lighting, 12, 8)[0], 0.0f); // Segunda antorcha: x=1150, y=850.
+            EXPECT_GT(Cell(*lighting, 12, 8)[0], 0.0f); // Second torch: x=1150, y=850.
         }
         if (probe.type == 0x50)
         {
-            EXPECT_GT(Cell(*lighting, 11, 14)[0], 0.0f); // Segundo fuego: y=1200, radio 4.
+            EXPECT_GT(Cell(*lighting, 11, 14)[0], 0.0f); // Second fire: y=1200, radius 4.
         }
     }
 }
@@ -369,7 +371,7 @@ TEST(ObjectStepServicesTest, AllDoorOrientationsKeepTheirNativeOpeningFormulas)
         ObjectStepGlobals globals;
         globals.heroPosition = &hero;
         int sounds = 0;
-        globals.sound = [&](std::int32_t) { ++sounds; };
+        globals.sound = [&](Client::Audio::SoundId) { ++sounds; };
         auto sliding = Object(0x56);
         auto hinged = Object(0x14);
         sliding.transform.angles.z = probe.yaw;
@@ -389,12 +391,12 @@ TEST(ObjectStepServicesTest, TheDoorDistanceBranchUsesTheRetainedValueBeforeItsF
     ObjectStepGlobals globals;
     globals.heroPosition = &hero;
     int sounds = 0;
-    globals.sound = [&](std::int32_t) { ++sounds; };
+    globals.sound = [&](Client::Audio::SoundId) { ++sounds; };
     auto object = Object(0x56);
     object.copiedPosition = glm::vec3(0.0f);
     CrtRandom random(7);
     ASSERT_TRUE(StepWorldObjectChecked(object, 2, nullptr, random, globals).HasValue());
-    EXPECT_EQ(sounds, 1); // Distancia retenida <200; el store f32 ya redondeó a200.
+    EXPECT_EQ(sounds, 1); // Retained distance <200; the f32 store already rounded to 200.
     EXPECT_EQ(object.transform.position.x, 0.0f);
 }
 
@@ -403,7 +405,7 @@ TEST(ObjectStepServicesTest, UnorderedDoorComparisonsKeepTheirNativeBranches)
     const glm::vec3 hero{1100.0f, 1000.0f, 0.0f};
     ObjectStepGlobals globals;
     globals.heroPosition = &hero;
-    globals.sound = [](std::int32_t) {};
+    globals.sound = [](Client::Audio::SoundId) {};
     auto object = Object(0x56);
     object.transform.angles.z = std::numeric_limits<float>::quiet_NaN();
     CrtRandom random(7);

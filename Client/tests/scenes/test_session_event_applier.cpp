@@ -1,37 +1,37 @@
+#include "Network/PacketSerials.h"
 #include "Network/Xor32Packet.h"
-#include "Scenes/SessionEventApplier.h"
+#include "Session/SessionEventApplier.h"
 
-#include "App/CharacterEvent.h"
-#include "App/ServerSession.h"
-#include "App/SessionState.h"
-#include "App/WorldEvent.h"
+#include "FrontEnd/CharacterEvent.h"
+#include "Session/ServerSession.h"
+#include "Session/SessionHandlers.h"
+#include "Session/ModuleStates.h"
+#include "Session/SessionState.h"
+#include "Session/WorldEvent.h"
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
 #include "Crt/CrtRandom.h"
-#include "Data/Models/PlayerModels.h"
-#include "Protocol/CastleSiege.h"
-#include "Protocol/Character/CharacterSelectResult.h"
-#include "Protocol/Character/InventoryList.h"
-#include "Protocol/Events.h"
-#include "Protocol/FloorItems.h"
-#include "Protocol/Messages.h"
-#include "Protocol/Movement.h"
-#include "Protocol/Pet/PetOrders.h"
-#include "Protocol/Skill.h"
-#include "Protocol/World.h"
+#include "Tables/PlayerModels.h"
+#include "Protocol/FrontEnd/CharacterSelectResult.h"
+#include "Protocol/Items/InventoryList.h"
+#include "Protocol/Events/Events.h"
+#include "Protocol/Movement/World.h"
 #include "Models/Cloth.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/LoginModels.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/OwnInventory.h"
-#include "Scenes/SceneId.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/ViewportPacketRing.h"
-#include "Scenes/WorldEntry.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/GameCamera.h"
+#include "Kernel/ActorState.h"
+#include "Kernel/DrawTailState.h"
+#include "FrontEnd/LoginModels.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/OwnInventory.h"
+#include "Kernel/SceneId.h"
+#include "FrontEnd/SelectionState.h"
+#include "Actors/ActorsState.h"
+#include "Actors/ViewportPacketRing.h"
+#include "Kernel/WorldEntryResources.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Ui/LetterModel.h"
+#include "Camera/GameCamera.h"
+#include "Audio/SoundId.h"
 
 #include "support/Bytes.h"
 #include "support/FakeClock.h"
@@ -44,6 +44,13 @@
 #include "support/SessionHarness.h"
 #include "support/SessionPackets.h"
 #include "support/TemporaryFolder.h"
+#include "support/TestGameServer.h"
+#include "CastleSiege/CastleSiegeState.h"
+#include "Events/EventGlobals.h"
+#include "Guild/GuildState.h"
+#include "Ui/GameUiState.h"
+#include "Ui/OldWindows.h"
+#include "Ui/PanelRegistry.h"
 
 #include <gtest/gtest.h>
 
@@ -61,11 +68,11 @@
 
 namespace
 {
-// El aplicador con lo suyo: sin datos (dataRoot vacío) y con Player.bmd.
+// The applier with what it needs: no data (empty dataRoot) and Player.bmd.
 struct Applier
 {
     explicit Applier(std::filesystem::path dataRoot = {})
-        : applier(Client::Scenes::WorldEntryResources{.world = world,
+        : applier(Client::Kernel::WorldEntryResources{.world = world,
                                                       .selection = selection,
                                                       .dataRoot = std::move(dataRoot),
                                                       .cloth = cloth,
@@ -73,20 +80,22 @@ struct Applier
                                                       .cameraInput = input,
                                                       .models = models,
                                                       .log = log,
-                                                      .scene = [this] { return scene; }})
+                                                      .scene = [this] { return scene; },
+                                                      .states = &states})
     {
-        models.Set(Client::Data::Models::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
+        models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
     }
 
-    Client::Scenes::WorldState world;
-    Client::Scenes::SelectionState selection{world};
-    Client::World::GameCamera camera;
-    Client::World::GameCameraInput input;
-    Client::Render::Models::ClothWorld cloth;
-    Client::Scenes::SingleModelLibrary models;
+    Client::Kernel::WorldState world;
+    Client::Session::ModuleStates states;
+    Client::FrontEnd::SelectionState selection{world};
+    Client::Camera::GameCamera camera;
+    Client::Camera::GameCameraInput input;
+    Client::Models::ClothWorld cloth;
+    Client::FrontEnd::SingleModelLibrary models;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    std::optional<Client::Scenes::SceneId> scene;
+    std::optional<Client::Kernel::SceneId> scene;
     Client::Scenes::SessionEventApplier applier;
 };
 
@@ -109,9 +118,9 @@ TEST(SessionEventApplierTest, TheLevelUpWireReachesTheWorldThroughTheRealSession
     EXPECT_EQ(own.bp, 81);
     EXPECT_EQ(own.experience, 123u);
     EXPECT_EQ(own.nextExperience, 173680400u);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, 0x98);
+    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x98});
     EXPECT_EQ(tested->world.DrawTail().joints.front().ownerContext, &tested->world.Actors()[7]);
-    EXPECT_EQ(online.session.State(), Client::App::SessionState::LoggedIn);
+    EXPECT_EQ(online.session.State(), Client::Session::SessionState::LoggedIn);
 }
 
 TEST(SessionEventApplierTest, AppliesAnEmptyCharacterListImmediately)
@@ -119,7 +128,7 @@ TEST(SessionEventApplierTest, AppliesAnEmptyCharacterListImmediately)
     auto owned = std::make_unique<Applier>();
     Applier& tested = *owned;
     Client::Tests::LoggedInSession online;
-    const Client::App::CharacterEvent event = Client::App::CharacterListReceived{};
+    const Client::FrontEnd::CharacterEvent event = Client::FrontEnd::CharacterListReceived{};
     ASSERT_TRUE(tested.applier.ApplyCharacter(event, online.session).HasValue());
     EXPECT_TRUE(tested.selection.HasReceivedList());
 }
@@ -129,7 +138,7 @@ TEST(SessionEventApplierTest, PropagatesTheActualSelectionConstructionFailure)
     auto owned = std::make_unique<Applier>();
     Applier& tested = *owned;
     Client::Tests::LoggedInSession online;
-    const Client::App::CharacterEvent event = Client::App::CharacterCreated{};
+    const Client::FrontEnd::CharacterEvent event = Client::FrontEnd::CharacterCreated{};
     const auto result = tested.applier.ApplyCharacter(event, online.session);
     ASSERT_FALSE(result.HasValue());
     ASSERT_TRUE(tested.selection.Failure().has_value());
@@ -137,8 +146,8 @@ TEST(SessionEventApplierTest, PropagatesTheActualSelectionConstructionFailure)
     EXPECT_EQ(tested.selection.Slots()[0].revision, 0u);
 }
 
-// El F3 10 va a 0x4c55a0: con la cantidad en 0, la inicialización común vacía el equipo del registro y las
-// dos grillas y cierra el registro con sus 3.848 rand(), sin tocar la sesión ni la selección.
+// The F3 10 goes to 0x4c55a0: with the count at 0, the common initialization empties the record's equipment and the
+// two grids and closes the record with its 3848 rand(), without touching the session or the selection.
 
 TEST(SessionEventApplierTest, AnEmptyInventoryGoesToTheNativeApplier)
 {
@@ -148,21 +157,21 @@ TEST(SessionEventApplierTest, AnEmptyInventoryGoesToTheNativeApplier)
     tested.world.OwnCharacter().equipment[3].id = 7;
     tested.world.Inventory().cells[5].id = 7;
     tested.world.Inventory().secondCells[2].id = 7;
-    const Client::App::WorldEvent event = Client::Protocol::Character::InventoryList{};
+    const Client::App::WorldEvent event = Client::Protocol::Items::InventoryList{};
 
     const auto result = tested.applier.ApplyWorld(event, online.session);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_EQ(tested.world.OwnCharacter().equipment[3].id, Client::Scenes::EmptyOwnItemId);
-    EXPECT_EQ(tested.world.Inventory().cells[5].id, Client::Scenes::EmptyOwnItemId);
-    EXPECT_EQ(tested.world.Inventory().secondCells[2].id, Client::Scenes::EmptyOwnItemId);
+    EXPECT_EQ(tested.world.OwnCharacter().equipment[3].id, Client::Kernel::EmptyOwnItemId);
+    EXPECT_EQ(tested.world.Inventory().cells[5].id, Client::Kernel::EmptyOwnItemId);
+    EXPECT_EQ(tested.world.Inventory().secondCells[2].id, Client::Kernel::EmptyOwnItemId);
     EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 0xf08).State());
-    EXPECT_EQ(online.session.State(), Client::App::SessionState::Idle);
+    EXPECT_EQ(online.session.State(), Client::Session::SessionState::Idle);
     EXPECT_FALSE(tested.selection.HasReceivedList());
 }
 
-// Sin cifrar, 0x4c55a0 hace lo mismo antes de mirar el flag (0x4c56e2), y nada después en el mundo.
+// Unencrypted, 0x4c55a0 does the same before checking the flag (0x4c56e2), and nothing after it in the world.
 
 TEST(SessionEventApplierTest, AClearInventoryRunsOnlyTheCommonInitialization)
 {
@@ -176,20 +185,20 @@ TEST(SessionEventApplierTest, AClearInventoryRunsOnlyTheCommonInitialization)
     const auto result = tested.applier.ApplyWorld(event, online.session);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_EQ(tested.world.OwnCharacter().equipment[3].id, Client::Scenes::EmptyOwnItemId);
-    EXPECT_EQ(tested.world.Inventory().cells[5].id, Client::Scenes::EmptyOwnItemId);
+    EXPECT_EQ(tested.world.OwnCharacter().equipment[3].id, Client::Kernel::EmptyOwnItemId);
+    EXPECT_EQ(tested.world.Inventory().cells[5].id, Client::Kernel::EmptyOwnItemId);
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 0xf08).State());
 }
 
-// El F3 03 va a 0x4c3940: sin datos, el MAP no abre y la carga alcanza el ATT de World1
-// (Q-C180), después de los stats en el registro propio.
+// The F3 03 goes to 0x4c3940: without data, the MAP does not open and the load reaches World1's ATT (Q-C180), after
+// the stats in the own record.
 
 TEST(SessionEventApplierTest, TheWorldEntryGoesToTheNativeApplier)
 {
     auto owned = std::make_unique<Applier>();
     Applier& tested = *owned;
     Client::Tests::LoggedInSession online;
-    Client::Protocol::Character::CharacterSelectResult reply;
+    Client::Protocol::FrontEnd::CharacterSelectResult reply;
     reply.zen = 1234;
     const Client::App::WorldEvent event = reply;
 
@@ -199,18 +208,18 @@ TEST(SessionEventApplierTest, TheWorldEntryGoesToTheNativeApplier)
     EXPECT_NE(result.Error().find("EncTerrain1.att"), std::string::npos) << result.Error();
     EXPECT_EQ(tested.world.OwnCharacter().zen, 1234u);
     EXPECT_EQ(tested.world.Runtime().map, 0);
-    EXPECT_EQ(online.session.State(), Client::App::SessionState::Idle);
+    EXPECT_EQ(online.session.State(), Client::Session::SessionState::Idle);
 }
 
-// El F1 02 con 1 cifrado va a la vuelta de 0x4c2710: deja la orden de la escena 4 y el mundo en −1, y
-// cierra el registro propio con sus 3.848 rand(), sin tocar la sesión ni la selección.
+// The encrypted F1 02 with 1 goes to 0x4c2710's return: it leaves the scene 4 order and the world at −1, and closes
+// the own record with its 3848 rand(), without touching the session or the selection.
 
 TEST(SessionEventApplierTest, TheReturnToSelectionGoesToTheNativeApplier)
 {
     auto owned = std::make_unique<Applier>();
     Applier& tested = *owned;
     Client::Tests::LoggedInSession online;
-    ASSERT_TRUE(tested.applier.ApplyCharacter(Client::App::CharacterListReceived{}, online.session).HasValue());
+    ASSERT_TRUE(tested.applier.ApplyCharacter(Client::FrontEnd::CharacterListReceived{}, online.session).HasValue());
     ASSERT_TRUE(tested.selection.HasReceivedList());
     tested.world.Runtime().map = 0;
     tested.world.Runtime().drawingEnabled = true;
@@ -219,7 +228,7 @@ TEST(SessionEventApplierTest, TheReturnToSelectionGoesToTheNativeApplier)
     const auto result = tested.applier.ApplyWorld(event, online.session);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_EQ(tested.world.Runtime().orderedScene, Client::Scenes::SceneId::CharacterSelect);
+    EXPECT_EQ(tested.world.Runtime().orderedScene, Client::Kernel::SceneId::CharacterSelect);
     EXPECT_EQ(tested.world.Runtime().map, 0);
     EXPECT_TRUE(tested.world.Runtime().drawingEnabled);
     EXPECT_EQ(tested.cloth.random.State(), 1u);
@@ -229,79 +238,101 @@ TEST(SessionEventApplierTest, TheReturnToSelectionGoesToTheNativeApplier)
     EXPECT_EQ(tested.world.Runtime().map, -1);
     EXPECT_FALSE(tested.world.Runtime().drawingEnabled);
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 0xf08).State());
-    EXPECT_EQ(online.session.State(), Client::App::SessionState::Idle);
+    EXPECT_EQ(online.session.State(), Client::Session::SessionState::Idle);
     EXPECT_FALSE(tested.selection.HasReceivedList());
 }
 
-TEST(SessionEventApplierTest, WalkAndDamageReachTheirAppliersWithoutFallingThroughToF303)
+TEST(SessionEventApplierTest, TheDamageWireReachesItsActorThroughTheRealSession)
 {
-    auto owned = std::make_unique<Applier>();
-    Applier& tested = *owned;
-    Client::Tests::LoggedInSession online;
-    const Client::App::WorldEvent walk = Client::Protocol::Movement::Walk{42, {30, 31}, 15};
-    const Client::App::WorldEvent damage = Client::Protocol::Movement::Damage{42, false, 50, 0, false};
-    EXPECT_TRUE(tested.applier.ApplyWorld(walk, online.session).HasValue());
-    EXPECT_TRUE(tested.applier.ApplyWorld(damage, online.session).HasValue());
+    auto tested = std::make_unique<Applier>();
+    Client::Tests::LoggedInSession online(&tested->applier);
+    ASSERT_NO_FATAL_FAILURE(online.LogIn());
+    auto& other = tested->world.Actors()[3];
+    other.alive = true;
+    other.key = 42;
+    online.socket.reads = {Client::Tests::Bytes({0xc1, 8, 0xd7, 0, 42, 0, 50, 0})};
+    ASSERT_TRUE(online.session.Poll().HasValue());
+    EXPECT_EQ(other.damage, 50);
+    EXPECT_EQ(online.session.State(), Client::Session::SessionState::LoggedIn);
 }
-// 07 Q-C1240: el 22, el 23 y el 2C cortos llegan a lo que sueltan (0x4d10b9, 0x4d13e5 y 0x4deb0e), sin caer en el
-// F3 03.
 
+// The routed rows (Session/Route.h) take their parts from the applier's world: the 14 through the real session lets go
+// of the other player, and the orders the chat windows left go out after it, as after every reception.
+TEST(SessionEventApplierTest, TheLeaveWireLetsGoOfAnotherThroughTheRealSession)
+{
+    auto tested = std::make_unique<Applier>();
+    Client::Tests::LoggedInSession online(&tested->applier);
+    ASSERT_NO_FATAL_FAILURE(online.LogIn());
+    EXPECT_EQ(&tested->applier.RoutedWorld()->world, &tested->world);
+    auto& other = tested->world.Actors()[8];
+    other.alive = true;
+    other.key = 0x45;
+    tested->world.Runtime().oldWindows.chatRooms.orders.push_back(
+        Client::Ui::ChatRoomOrder{.kind = Client::Ui::ChatRoomOrder::Kind::Ping, .room = 0x0304, .text = {}});
+    online.socket.reads = {Client::Tests::Bytes({0xc1, 6, 0x14, 1, 0x80, 0x45})};
+    ASSERT_TRUE(online.session.Poll().HasValue());
+    EXPECT_FALSE(other.alive);
+    EXPECT_TRUE(tested->world.Runtime().oldWindows.chatRooms.orders.empty());
+    EXPECT_NE(online.session.State(), Client::Session::SessionState::Failed);
+}
+// The skills reach their appliers through the real session, in wire order: the F3 11 without Skill.bmd stops at the
+// count and fails the session.
 TEST(SessionEventApplierTest, TheSkillsReachTheirAppliers)
 {
     auto tested = std::make_unique<Applier>();
-    Client::Tests::LoggedInSession online;
-    const Client::App::WorldEvent summon = Client::Protocol::Skill::SummonLife{0x42};
-    const Client::App::WorldEvent cancel = Client::Protocol::Skill::MagicCancel{0x1b, 0x0777};
-    const Client::App::WorldEvent attack = Client::Protocol::Skill::MagicAttack{0x13, 0x0777, 0x0888, false};
-    EXPECT_TRUE(tested->applier.ApplyWorld(summon, online.session).HasValue());
+    Client::Tests::LoggedInSession online(&tested->applier);
+    ASSERT_NO_FATAL_FAILURE(online.LogIn());
+    Client::Network::PacketSerials serverSerials;
+    online.socket.reads = {Client::Tests::Join(
+        {Client::Tests::Bytes({0xc1, 5, 0xf3, 0x20, 0x42}), Client::Tests::Bytes({0xc1, 6, 0x1b, 0x1b, 0x07, 0x77}),
+         Client::Tests::FromTheGameServer(Client::Tests::Bytes({0xc1, 8, 0x19, 0x13, 0x07, 0x77, 0x08, 0x88}),
+                                          serverSerials),
+         // The A8 without the owner's raven does nothing.
+         Client::Tests::Bytes({0xc1, 9, 0xa8, 0, 1, 0x07, 0x77, 0x08, 0x88}),
+         Client::Tests::Bytes({0xc1, 8, 0xf3, 0x11, 0xfe, 0, 0, 0x11})})};
+
+    const auto polled = online.session.Poll();
+
+    ASSERT_FALSE(polled.HasValue());
+    EXPECT_NE(polled.Error().find("0x4c54ed"), std::string::npos) << polled.Error();
     EXPECT_EQ(tested->world.Runtime().hud.summonLife, 0x42);
-    EXPECT_TRUE(tested->applier.ApplyWorld(cancel, online.session).HasValue());
-    EXPECT_TRUE(tested->applier.ApplyWorld(attack, online.session).HasValue());
-    // El A8 sin el cuervo del dueño no hace nada.
-    const Client::App::WorldEvent raven = Client::Protocol::Pet::PetAttack{1, 0x0777, 0x0888};
-    EXPECT_TRUE(tested->applier.ApplyWorld(raven, online.session).HasValue());
-    // F3 11 sin Skill.bmd corta en la cuenta.
-    const Client::App::WorldEvent list =
-        Client::Protocol::Skill::SkillList{.count = 0xfe, .list = 0, .slot = 0, .skill = 0x11, .entries = {}};
-    const auto counted = tested->applier.ApplyWorld(list, online.session);
-    ASSERT_FALSE(counted.HasValue());
-    EXPECT_NE(counted.Error().find("0x4c54ed"), std::string::npos) << counted.Error();
+    EXPECT_TRUE(std::ranges::none_of(online.sink.lines, [](const std::string& line)
+                                     { return line.find("no llegó cifrada") != std::string::npos; }));
 }
 
-// 0x4cb750: el 18 de otro llega a ApplyActionReply, y el C1 18 de sentarse que dispara (0x4f2250) sale por la sesión.
+// 0x4cb750: another's 18 reaches ApplyActionReply, and the sitting C1 18 it triggers (0x4f2250) goes out through the
+// session.
 
 TEST(SessionEventApplierTest, TheActionOfAnotherSitsThroughTheSession)
 {
     auto tested = std::make_unique<Applier>();
-    Client::Tests::LoggedInSession online;
+    Client::Tests::LoggedInSession online(&tested->applier);
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
-    Client::Scenes::ActorState& other = tested->world.Actors()[12];
+    Client::Kernel::ActorState& other = tested->world.Actors()[12];
     other = Client::Tests::UnarmedPlayer();
     other.alive = true;
     other.key = 0x1234;
     other.flags7c = 0x200000;
     const std::size_t sent = online.socket.sent.size();
-    const Client::App::WorldEvent event =
-        Client::Protocol::Movement::Action{.key = 0x1234, .direction = 3, .action = 0x7a};
+    online.socket.reads = {Client::Tests::Bytes({0xc1, 7, 0x18, 0x12, 0x34, 3, 0x7a})};
 
-    ASSERT_TRUE(tested->applier.ApplyWorld(event, online.session).HasValue());
+    ASSERT_TRUE(online.session.Poll().HasValue());
     EXPECT_EQ(other.animation.action, 0xca);
     const std::vector<std::byte> action(online.socket.sent.begin() + static_cast<std::ptrdiff_t>(sent),
                                         online.socket.sent.end());
     const auto plain = Client::Network::Xor32Decode(Client::Tests::PacketOf(action));
     EXPECT_TRUE(Client::Tests::SameBytes(plain.Bytes(), Client::Tests::Bytes({0xc1, 5, 0x18, 3, 0x82})));
 }
-// 0x4dd92c: un 94 de tipo 0 sin los números del Muto (el original los lee del buffer de la recepción) se descarta con
-// un aviso en el log, después de lo que el original hizo antes, y la sesión sigue (CL9 hito 11, como Q-C778).
+// 0x4dd92c: a 94 of type 0 without the Muto numbers (the original reads them from the receive buffer) is dropped with
+// a warning in the log, after what the original did before, and the session goes on (CL9 milestone 11, like Q-C778).
 TEST(SessionEventApplierTest, ADiscardedEventPacketIsLoggedAndTheSessionGoesOn)
 {
     auto tested = std::make_unique<Applier>();
     Client::Tests::LoggedInSession online;
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
-    const Client::App::WorldEvent event =
-        Client::Protocol::Events::EventPacket{Client::Protocol::Events::EventChipInfo{.type = 0, .count = 3}};
+    const Client::Protocol::Events::EventPacket event{Client::Protocol::Events::EventChipInfo{.type = 0, .count = 3}};
 
-    const auto result = tested->applier.ApplyWorld(event, online.session);
+    const auto result = Client::Session::ReceiveEventPacket(event, online.session, *tested->applier.RoutedWorld());
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(tested->world.Runtime().panels.field78abb00, 1);
@@ -310,16 +341,14 @@ TEST(SessionEventApplierTest, ADiscardedEventPacketIsLoggedAndTheSessionGoesOn)
     EXPECT_NE(tested->sink.lines[0].find("0x4dd92c"), std::string::npos) << tested->sink.lines[0];
 }
 
-// 0x4c6098: en la escena 2, el 00 pide la lista por el GameServer sin mirar el paquete (CL8 hito 3).
+// 0x4c6098: in scene 2, the 00 asks for the list through the GameServer without looking at the packet (CL8 milestone
+// 3).
 
 TEST(SessionEventApplierTest, The00InTheLoginAsksForTheListThroughTheGameServer)
 {
     auto owned = std::make_unique<Applier>();
     Applier& tested = *owned;
-    Client::Tests::LoggedInSession online;
-    ASSERT_NO_FATAL_FAILURE(online.LogIn());
-    const std::size_t sent = online.socket.sent.size();
-    Client::Scenes::SessionEventApplier inTheLogin{Client::Scenes::WorldEntryResources{
+    Client::Scenes::SessionEventApplier inTheLogin{Client::Kernel::WorldEntryResources{
         .world = tested.world,
         .selection = tested.selection,
         .dataRoot = {},
@@ -328,32 +357,34 @@ TEST(SessionEventApplierTest, The00InTheLoginAsksForTheListThroughTheGameServer)
         .cameraInput = tested.input,
         .models = tested.models,
         .log = tested.log,
-        .scene = [] { return std::optional<Client::Scenes::SceneId>(Client::Scenes::SceneId::Login); }}};
-    const Client::App::WorldEvent event = Client::Protocol::Messages::Chat{};
+        .scene = [] { return std::optional<Client::Kernel::SceneId>(Client::Kernel::SceneId::Login); }}};
+    Client::Tests::LoggedInSession online(&inTheLogin);
+    ASSERT_NO_FATAL_FAILURE(online.LogIn());
+    const std::size_t sent = online.socket.sent.size();
+    online.socket.reads = {Client::Tests::Bytes({0xc1, 3, 0x00})};
 
-    ASSERT_TRUE(inTheLogin.ApplyWorld(event, online.session).HasValue());
+    ASSERT_TRUE(online.session.Poll().HasValue());
     const std::vector<std::byte> request(online.socket.sent.begin() + static_cast<std::ptrdiff_t>(sent),
                                          online.socket.sent.end());
     EXPECT_EQ(request, Client::Tests::ListRequest());
     EXPECT_EQ(tested.cloth.random.State(), Client::Crt::CrtRandom{}.State());
 }
-// CL9 hito 12: los paquetes del castillo llegan a su aplicador, y lo que manda el B2 02 con 1 sale por el GameServer de
-// la sesión antes del mensaje, que sin medidor corta.
+// CL9 milestone 12: the castle packets reach their applier, and what the B2 02 with 1 sends goes out through the
+// session's GameServer before the message, which stops without a meter.
 TEST(SessionEventApplierTest, TheCastlePacketsReachTheirApplierAndSendThroughTheSession)
 {
-    namespace Castle = Client::Protocol::CastleSiege;
     const auto tested = std::make_unique<Applier>();
-    Client::Tests::LoggedInSession online;
+    Client::Tests::LoggedInSession online(&tested->applier);
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
-    const Client::App::WorldEvent count = Castle::CastleSiegePacket{Castle::KillCount{.value = 6}};
-    ASSERT_TRUE(tested->applier.ApplyWorld(count, online.session).HasValue());
-    EXPECT_EQ(tested->world.Actors()[tested->world.Runtime().hero].byte372, 6);
-
     const std::size_t sent = online.socket.sent.size();
-    const Client::App::WorldEvent giveUp = Castle::CastleSiegePacket{Castle::GiveUpResult{.result = 1}};
-    const auto result = tested->applier.ApplyWorld(giveUp, online.session);
-    ASSERT_FALSE(result.HasValue());
-    EXPECT_NE(result.Error().find("0x555190"), std::string::npos);
+    online.socket.reads = {Client::Tests::Join(
+        {Client::Tests::Bytes({0xc1, 5, 0xb8, 1, 6}), Client::Tests::Bytes({0xc1, 5, 0xb2, 2, 1})})};
+
+    const auto polled = online.session.Poll();
+
+    EXPECT_EQ(tested->world.Hero().byte372, 6);
+    ASSERT_FALSE(polled.HasValue());
+    EXPECT_NE(polled.Error().find("0x555190"), std::string::npos) << polled.Error();
     const std::vector<std::byte> requests(online.socket.sent.begin() + static_cast<std::ptrdiff_t>(sent),
                                           online.socket.sent.end());
     EXPECT_EQ(requests, (std::vector<std::byte>{std::byte{0xc1}, std::byte{4}, std::byte{0xb2}, std::byte{0x38},
@@ -366,15 +397,15 @@ TEST(SessionEventApplierTest, TeleportUsesTheCursorGuardBeforeTouchingTheHero)
     Applier& tested = *owned;
     Client::Tests::LoggedInSession online;
     tested.world.Runtime().cursorItemCount = 1;
-    const Client::App::WorldEvent event = Client::Protocol::World::Teleport{23, 0, 30, 31, 0};
-    const auto result = tested.applier.ApplyWorld(event, online.session);
+    const auto result = Client::Session::ReceiveTeleport(Client::Protocol::Movement::Teleport{23, 0, 30, 31, 0},
+                                                         online.session, *tested.applier.RoutedWorld());
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("0x5be150"), std::string::npos);
 }
 
-// 0x4e3e98..0x4e3f1d: el dispatcher copia el 1C a la cola de 0x77f27b4, la misma de los 12 (Q-C801), antes de mirar el
-// flag de cifrado. Con la sesión de verdad y este aplicador, un 1C sin cifrar, que se rechaza sin leerlo, ocupa una
-// ranura.
+// 0x4e3e98..0x4e3f1d: the dispatcher copies the 1C to the queue at 0x77f27b4, the same as the 12's (Q-C801), before
+// checking the encryption flag. With the real session and this applier, an unencrypted 1C, rejected without reading
+// it, takes a slot.
 
 TEST(SessionEventApplierTest, ATeleportTakesOneSlotOfThePacketRing)
 {
@@ -384,11 +415,22 @@ TEST(SessionEventApplierTest, ATeleportTakesOneSlotOfThePacketRing)
     const auto teleport = Client::Tests::Bytes({0xc1, 8, 0x1c, 23, 0, 30, 31, 0});
     online->socket.reads = {teleport};
     ASSERT_TRUE(online->session.Poll().HasValue());
-    const Client::Scenes::ViewportPacketRing& ring = tested->world.Runtime().viewportPackets;
+    const Client::Actors::ViewportPacketRing& ring = tested->states.actors.viewportPackets;
     ASSERT_EQ(ring.count, 1);
     EXPECT_EQ(ring.sizes[0], 8);
     EXPECT_TRUE(Client::Tests::SameBytes(std::span(ring.slots[0]).first(teleport.size()), teleport));
-    EXPECT_EQ(online->session.State(), Client::App::SessionState::LoggedIn);
+    EXPECT_EQ(online->session.State(), Client::Session::SessionState::LoggedIn);
+}
+
+TEST(SessionEventApplierTest, ThePacketRingNeedsTheModulesStates)
+{
+    const auto tested = std::make_unique<Applier>();
+    Client::Kernel::WorldEntryResources resources = *tested->applier.RoutedWorld();
+    resources.states = nullptr;
+    Client::Scenes::SessionEventApplier stateless(resources);
+    const auto copied = stateless.CopyToPacketRing(Client::Tests::Bytes({0xc1, 8, 0x1c, 23, 0, 30, 31, 0}));
+    ASSERT_FALSE(copied.HasValue());
+    EXPECT_NE(copied.Error().find("0x4e2b10"), std::string::npos) << copied.Error();
 }
 
 TEST(SessionEventApplierTest, ALogoutResponseReleasesOnlyThePendingRequest)
@@ -415,11 +457,11 @@ TEST(SessionEventApplierTest, TheServerListCleanupRunsOnlyInTheGameAndDoesNotRes
     tested->world.Actors()[5].key = 5;
     const auto random = tested->cloth.random.State();
     const Client::App::WorldEvent event = Client::App::ServerListLogoutCleanup{};
-    tested->scene = Client::Scenes::SceneId::CharacterSelect;
+    tested->scene = Client::Kernel::SceneId::CharacterSelect;
     ASSERT_TRUE(tested->applier.ApplyWorld(event, online.session).HasValue());
     EXPECT_TRUE(tested->world.Actors()[5].alive);
 
-    tested->scene = Client::Scenes::SceneId::Game;
+    tested->scene = Client::Kernel::SceneId::Game;
     ASSERT_TRUE(tested->applier.ApplyWorld(event, online.session).HasValue());
 
     EXPECT_FALSE(tested->world.Actors()[5].alive);
@@ -433,7 +475,7 @@ TEST(SessionEventApplierTest, TheServerListReturnResetsTheWorldAndOrdersTheLogin
 {
     auto tested = std::make_unique<Applier>();
     Client::Tests::LoggedInSession online;
-    ASSERT_TRUE(tested->applier.ApplyCharacter(Client::App::CharacterListReceived{}, online.session).HasValue());
+    ASSERT_TRUE(tested->applier.ApplyCharacter(Client::FrontEnd::CharacterListReceived{}, online.session).HasValue());
     tested->world.Runtime().map = 0;
     tested->world.Runtime().drawingEnabled = true;
     tested->world.OwnCharacter().word3e = 9;
@@ -441,7 +483,7 @@ TEST(SessionEventApplierTest, TheServerListReturnResetsTheWorldAndOrdersTheLogin
 
     ASSERT_TRUE(tested->applier.ApplyWorld(event, online.session).HasValue());
 
-    EXPECT_EQ(tested->world.Runtime().orderedScene, Client::Scenes::SceneId::Login);
+    EXPECT_EQ(tested->world.Runtime().orderedScene, Client::Kernel::SceneId::Login);
     EXPECT_EQ(tested->world.Runtime().map, -1);
     EXPECT_FALSE(tested->world.Runtime().drawingEnabled);
     EXPECT_FALSE(tested->selection.HasReceivedList());
@@ -453,7 +495,7 @@ TEST(SessionEventApplierTest, TheServerListReturnAlsoKillsSelectionActorsWithout
 {
     auto tested = std::make_unique<Applier>();
     Client::Tests::LoggedInSession online;
-    tested->scene = Client::Scenes::SceneId::CharacterSelect;
+    tested->scene = Client::Kernel::SceneId::CharacterSelect;
     tested->world.Actors()[3].alive = true;
     tested->world.Actors()[3].key = 3;
     tested->world.Actors()[4].alive = true;
@@ -476,7 +518,7 @@ TEST(SessionEventApplierTest, ALogoutDoesNotSkipACursorReturnFailureBeforeReleas
         SCOPED_TRACE(serverList);
         auto tested = std::make_unique<Applier>();
         Client::Tests::LoggedInSession online;
-        tested->scene = Client::Scenes::SceneId::Game;
+        tested->scene = Client::Kernel::SceneId::Game;
         tested->world.Runtime().map = 2;
         tested->world.Actors()[3].alive = true;
         tested->world.Actors()[3].key = 3;
@@ -496,27 +538,8 @@ TEST(SessionEventApplierTest, ALogoutDoesNotSkipACursorReturnFailureBeforeReleas
     }
 }
 
-TEST(SessionEventApplierTest, TheShortFloorItemRepliesReachTheirReleases)
-{
-    namespace FloorItems = Client::Protocol::FloorItems;
-    const auto tested = std::make_unique<Applier>();
-    Client::Tests::LoggedInSession online;
-    Client::Scenes::WorldRuntime& runtime = tested->world.Runtime();
-    runtime.floor.pendingPickUp = 5;
-    runtime.floor.pendingDrop = 22;
-    runtime.ui.field5767954 = 10;
-    const Client::App::WorldEvent picked = FloorItems::ShortPickUpResult{};
-    const Client::App::WorldEvent dropped = FloorItems::ShortDropResult{.result = std::uint8_t{0}};
-    const Client::App::WorldEvent fruit = FloorItems::ShortStatFruit{};
-    EXPECT_TRUE(tested->applier.ApplyWorld(picked, online.session).HasValue());
-    EXPECT_TRUE(tested->applier.ApplyWorld(dropped, online.session).HasValue());
-    EXPECT_TRUE(tested->applier.ApplyWorld(fruit, online.session).HasValue());
-    EXPECT_EQ(runtime.floor.pendingPickUp, -1);
-    EXPECT_EQ(runtime.floor.pendingDrop, -1);
-    EXPECT_EQ(runtime.ui.field5767954, 0);
-}
-
-// 0x4cb750: el 18 de otro llega a ApplyActionReply, y el C1 18 de sentarse que dispara (0x4f2250) sale por la sesión.
+// 0x4cb750: another's 18 reaches ApplyActionReply, and the sitting C1 18 it triggers (0x4f2250) goes out through the
+// session.
 TEST(SessionEventApplierTest, EveryPostLoginHelloClearsOnlyGuildKeysAndTheCount)
 {
     auto owned = std::make_unique<Applier>();
@@ -560,7 +583,7 @@ TEST(SessionEventApplierTest, TheMapSwitchReconnectsWhenTheMacrosCannotBeSaved)
     online.socket.reads = {std::move(wire)};
     static_cast<void>(online.session.Poll());
 
-    ASSERT_EQ(online.session.State(), Client::App::SessionState::ConnectingGameServer);
+    ASSERT_EQ(online.session.State(), Client::Session::SessionState::ConnectingGameServer);
     ASSERT_EQ(online.socket.connects.size(), previous + 1u);
     EXPECT_EQ(online.socket.connects.back().host, "10.0.0.3");
     EXPECT_EQ(online.socket.connects.back().port, 55919);
@@ -579,9 +602,9 @@ TEST(SessionEventApplierTest, TheMapJoinResetsTheWorldBeforeTheAuthenticationRan
     auto& runtime = tested.world.Runtime();
     runtime.map = 30;
     runtime.events.soccer.active = true;
-    runtime.siegeBattleUi.clock.hours = 3;
-    runtime.siegeBattleUi.clock.minutes = 7;
-    runtime.siegeBattleUi.clock.tick = 99;
+    runtime.castleSiege.siegeBattleUi.clock.hours = 3;
+    runtime.castleSiege.siegeBattleUi.clock.minutes = 7;
+    runtime.castleSiege.siegeBattleUi.clock.tick = 99;
     tested.world.Actors()[1].alive = true;
     tested.world.Actors()[1].key = 123;
     tested.world.Actors()[2].alive = true;
@@ -592,10 +615,10 @@ TEST(SessionEventApplierTest, TheMapJoinResetsTheWorldBeforeTheAuthenticationRan
     EXPECT_TRUE(tested.world.Actors()[2].alive);
     EXPECT_EQ(runtime.map, -1);
     EXPECT_FALSE(runtime.events.soccer.active);
-    EXPECT_EQ(runtime.siegeBattleUi.clock.blink, 1);
-    EXPECT_EQ(runtime.siegeBattleUi.clock.hours, 3u);
-    EXPECT_EQ(runtime.siegeBattleUi.clock.minutes, 7u);
-    EXPECT_EQ(runtime.siegeBattleUi.clock.tick, 99u);
+    EXPECT_EQ(runtime.castleSiege.siegeBattleUi.clock.blink, 1);
+    EXPECT_EQ(runtime.castleSiege.siegeBattleUi.clock.hours, 3u);
+    EXPECT_EQ(runtime.castleSiege.siegeBattleUi.clock.minutes, 7u);
+    EXPECT_EQ(runtime.castleSiege.siegeBattleUi.clock.tick, 99u);
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 0xf08).State());
     applied = tested.applier.ApplyWorld(Client::App::MapServerAuthenticationPrepared{}, online.session);
     ASSERT_TRUE(applied.HasValue()) << applied.Error();

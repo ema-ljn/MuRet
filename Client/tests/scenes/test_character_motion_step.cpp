@@ -1,17 +1,20 @@
-#include "Scenes/CharacterStep.h"
+#include "Actors/CharacterStep.h"
+#include "Session/CharacterStepHooks.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainHeights.h"
 #include "Models/Skeleton.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/PlayerActionSpeeds.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/TerrainCulling.h"
-#include "World/WorldTerrain.h"
+#include "Kernel/ActorState.h"
+#include "Actors/PlayerActionSpeeds.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Terrain/TerrainCulling.h"
+#include "Terrain/WorldTerrain.h"
+#include "Assets/FaunaModels.h"
+#include "Audio/SoundId.h"
 #include "support/PlayerActors.h"
 #include "support/GoldenDir.h"
 
@@ -24,6 +27,7 @@
 
 namespace
 {
+const Client::Session::CharacterStepHooks StepHooks{};
 class CharacterMotionStepTest : public ::testing::Test
 {
 protected:
@@ -31,10 +35,9 @@ protected:
     {
         m_world.Runtime().map = 0;
         m_world.Runtime().hero = 0;
-        m_world.Runtime().terrainPolygon.everything = true;
-        auto& terrain = m_world.Map().terrain;
-        terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-        terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
+        m_trapezoid.everything = true;
+        m_terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
+        m_terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
         m_skeleton = Client::Tests::PlayerActionsSkeleton();
         for (auto& info : m_skeleton.actions)
         {
@@ -48,17 +51,26 @@ protected:
         Actor().cellY = Actor().targetY = 20;
         Actor().position = {1050.0f, 2050.0f, 0.0f};
     }
-    Client::Scenes::ActorState& Actor()
+    Client::Kernel::ActorState& Actor()
     {
         return m_world.Actors()[1];
     }
     auto Step()
     {
-        return Client::Scenes::StepCharacters({.world = m_world, .random = m_random, .playerSkeleton = &m_skeleton});
+        return Client::Actors::StepCharacters({.world = m_world,
+                                               .random = m_random,
+                                               .playerSkeleton = &m_skeleton,
+                                               .terrain = &m_terrain,
+                                               .trapezoid = &m_trapezoid,
+                                               .faunaModels = &m_faunaModels,
+                                               .hooks = &StepHooks});
     }
-    Client::Scenes::WorldState m_world;
+    Client::Kernel::WorldState m_world;
+    Client::Terrain::WorldTerrain m_terrain;
+    Client::Terrain::TerrainPolygon m_trapezoid{};
     Client::Crt::CrtRandom m_random{1};
-    Client::Render::Models::Skeleton m_skeleton;
+    Client::Models::Skeleton m_skeleton;
+    Client::Assets::FaunaModels m_faunaModels;
 };
 
 TEST_F(CharacterMotionStepTest, MovingOtherUsesTheSharedWalkingSpeedInItsSameBodyStep)
@@ -85,12 +97,12 @@ TEST_F(CharacterMotionStepTest, CooldownIsRetainedOffscreenAndDecrementedBeforeI
 {
     auto& actor = Actor();
     actor.movementCooldown = 2;
-    m_world.Runtime().terrainPolygon = {.x = {200.0f, 201.0f, 201.0f, 200.0f}, .y = {200.0f, 200.0f, 201.0f, 201.0f}};
-    ASSERT_FALSE(Client::Scenes::CharacterSeen(m_world.Runtime().terrainPolygon, actor.position));
+    m_trapezoid = {.x = {200.0f, 201.0f, 201.0f, 200.0f}, .y = {200.0f, 200.0f, 201.0f, 201.0f}};
+    ASSERT_FALSE(Client::Actors::CharacterSeen(m_trapezoid, actor.position));
     const auto unseen = Step();
     ASSERT_TRUE(unseen.HasValue()) << (unseen.HasValue() ? "" : unseen.Error());
     EXPECT_EQ(actor.movementCooldown, 2);
-    m_world.Runtime().terrainPolygon.everything = true;
+    m_trapezoid.everything = true;
     const auto seen = Step();
     EXPECT_FALSE(seen.HasValue());
     EXPECT_EQ(actor.movementCooldown, 1);
@@ -116,13 +128,13 @@ TEST_F(GoldenCharacterMotionStep, RealWalkUpdatesSafeZoneFromTheCellAheadInLoren
     for (const Border border : {Border{0, 172, 128, false}, Border{2, 220, 76, true}})
     {
         SCOPED_TRACE(border.map);
-        Client::Scenes::WorldState world;
+        Client::Kernel::WorldState world;
         world.Runtime().map = border.map;
         world.Runtime().hero = 0;
-        world.Runtime().terrainPolygon.everything = true;
-        auto loaded = Client::World::LoadWorldTerrain(m_dataRoot, border.map);
+        const Client::Terrain::TerrainPolygon trapezoid{.everything = true};
+        auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, border.map);
         ASSERT_TRUE(loaded.HasValue()) << (loaded.HasValue() ? "" : loaded.Error());
-        world.Map().terrain = std::move(loaded).Value();
+        const Client::Terrain::WorldTerrain terrain = std::move(loaded).Value();
         auto& actor = world.Actors()[1];
         actor = Client::Tests::UnarmedPlayer();
         actor.alive = true;
@@ -141,8 +153,12 @@ TEST_F(GoldenCharacterMotionStep, RealWalkUpdatesSafeZoneFromTheCellAheadInLoren
         const auto original = actor.position;
         const auto skeleton = Client::Tests::PlayerActionsSkeleton();
         Client::Crt::CrtRandom random(1);
-        const auto stepped =
-            Client::Scenes::StepCharacters({.world = world, .random = random, .playerSkeleton = &skeleton});
+        const auto stepped = Client::Actors::StepCharacters({.world = world,
+                                                             .random = random,
+                                                             .playerSkeleton = &skeleton,
+                                                             .terrain = &terrain,
+                                                             .trapezoid = &trapezoid,
+                                                             .hooks = &StepHooks});
         ASSERT_TRUE(stepped.HasValue()) << (stepped.HasValue() ? "" : stepped.Error());
         EXPECT_EQ(actor.cellX, actor.targetX);
         EXPECT_EQ(actor.cellY, actor.targetY);
@@ -160,10 +176,15 @@ TEST_F(CharacterMotionStepTest, WalkingHeroRequestsItsSoundWithoutStoppingTheWor
     actor.animation.action = 13;
     actor.animation.frame = 1.6f;
     std::vector<std::int32_t> sounds;
-    const auto stepped = Client::Scenes::StepCharacters(
-        {.world = m_world, .random = m_random, .playerSkeleton = &m_skeleton, .soundRequest = [&](std::int32_t sound) {
-             sounds.push_back(sound);
-         }});
+    const auto stepped = Client::Actors::StepCharacters(
+        {.world = m_world,
+         .random = m_random,
+         .playerSkeleton = &m_skeleton,
+         .terrain = &m_terrain,
+         .soundRequest = [&](Client::Audio::SoundId sound) { sounds.push_back(sound.Value()); },
+         .trapezoid = &m_trapezoid,
+         .faunaModels = &m_faunaModels,
+         .hooks = &StepHooks});
     ASSERT_TRUE(stepped.HasValue()) << (stepped.HasValue() ? "" : stepped.Error());
     EXPECT_EQ(sounds, (std::vector<std::int32_t>{9}));
     EXPECT_EQ(actor.firstFootstepSound, 1);

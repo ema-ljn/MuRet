@@ -1,4 +1,4 @@
-#include "Scenes/ActorMotion.h"
+#include "Actors/ActorMotion.h"
 
 #include "Models/LogicalAccess.h"
 
@@ -8,11 +8,11 @@
 #include "Pathfinding/PathFinder.h"
 #include "Data/Terrain/TerrainGrid.h"
 #include "Models/Skeleton.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/ActorWalk.h"
-#include "Scenes/PlayerActionSpeeds.h"
-#include "Scenes/SceneId.h"
-#include "Scenes/WorldRuntime.h"
+#include "Kernel/ActorState.h"
+#include "Actors/ActorWalk.h"
+#include "Actors/PlayerActionSpeeds.h"
+#include "Kernel/SceneId.h"
+#include "Kernel/WorldRuntime.h"
 #include "Pathfinding/TerrainWalls.h"
 #include "support/PlayerActors.h"
 
@@ -27,24 +27,24 @@ namespace
 class ActorMotionTest : public ::testing::Test
 {
 protected:
-    void Step(Client::Scenes::ActorState& actor)
+    void Step(Client::Kernel::ActorState& actor)
     {
-        const Client::Scenes::ActorWalkContext walk{
-            {m_runtime, Client::Scenes::SceneId::Game, m_skeleton, nullptr, m_random}, m_speeds, false};
-        auto result = Client::Scenes::StepOtherActorMotion(
+        const Client::Actors::ActorWalkContext walk{
+            {m_runtime, Client::Kernel::SceneId::Game, m_skeleton, nullptr, m_random}, m_speeds, false};
+        auto result = Client::Actors::StepOtherActorMotion(
             actor, walk, {m_runtime, m_random, [](float, float) { return 7.0; }}, m_walls->cells);
         ASSERT_TRUE(result.HasValue()) << (result.HasValue() ? "" : result.Error());
     }
-    Client::Scenes::WorldRuntime m_runtime = []
+    Client::Kernel::WorldRuntime m_runtime = []
     {
-        Client::Scenes::WorldRuntime value{};
+        Client::Kernel::WorldRuntime value{};
         value.map = 0;
         return value;
     }();
-    Client::Render::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
+    Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
     Client::Crt::CrtRandom m_random{1};
-    Client::Scenes::PlayerActionSpeeds m_speeds;
-    std::unique_ptr<Client::World::TerrainWalls> m_walls = std::make_unique<Client::World::TerrainWalls>();
+    Client::Actors::PlayerActionSpeeds m_speeds;
+    std::unique_ptr<Client::Pathfinding::TerrainWalls> m_walls = std::make_unique<Client::Pathfinding::TerrainWalls>();
 };
 
 TEST_F(ActorMotionTest, BeginningStoresCellAheadAndLeavesTheAuthoritativeTarget)
@@ -59,7 +59,7 @@ TEST_F(ActorMotionTest, BeginningStoresCellAheadAndLeavesTheAuthoritativeTarget)
     actor.path.cells[0] = {10, 20};
     actor.path.cells[1] = {11, 20};
     actor.path.cells[2] = {12, 20};
-    EXPECT_FALSE(Client::Scenes::MoveActorPath(actor, 1, m_random));
+    EXPECT_FALSE(Client::Actors::MoveActorPath(actor, 1, m_random));
     EXPECT_EQ(actor.cellX, 11);
     EXPECT_EQ(actor.cellY, 20);
     EXPECT_EQ(actor.targetX, 12);
@@ -67,7 +67,7 @@ TEST_F(ActorMotionTest, BeginningStoresCellAheadAndLeavesTheAuthoritativeTarget)
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(1, 8).State());
     actor.cellXAccesses = 1;
     actor.cellYAccesses = 1;
-    EXPECT_FALSE(Client::Scenes::MoveActorPath(actor, 1, m_random));
+    EXPECT_FALSE(Client::Actors::MoveActorPath(actor, 1, m_random));
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(1, 8).State());
 }
 
@@ -79,7 +79,7 @@ TEST_F(ActorMotionTest, PositionUsesSharedSpeedAndTheFloatingHeight)
     actor.angles.z = 90.0f;
     actor.pet.model = 0x1c15;
     m_runtime.map = 8;
-    auto moved = Client::Scenes::UpdateActorPosition(actor, {m_runtime, m_random, [](float, float) { return 7.0; }});
+    auto moved = Client::Actors::UpdateActorPosition(actor, {m_runtime, m_random, [](float, float) { return 7.0; }});
     ASSERT_TRUE(moved.HasValue());
     EXPECT_FLOAT_EQ(actor.position.x, 1065.0f);
     EXPECT_FLOAT_EQ(actor.position.z, 97.0f);
@@ -117,7 +117,7 @@ TEST_F(ActorMotionTest, RetryIsRepeatedOnFailureAndSuccessfulSearchWaitsOneStep)
     actor.targetX = 12;
     actor.targetY = 20;
     actor.position = {1050.0f, 2050.0f, 0.0f};
-    m_walls->cells.fill(Client::World::BlockedWallBit);
+    m_walls->cells.fill(Client::Pathfinding::BlockedWallBit);
     Step(actor);
     EXPECT_EQ(actor.movement, 0);
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(1, 12).State());
@@ -152,8 +152,8 @@ TEST(ActorMotionPathFinderTest, RawTerrainGridConstructorClearsTheLiveGoal)
 {
     auto cells = std::make_unique<Client::Data::Terrain::TerrainLayer<std::uint16_t>>();
     const auto goal = Client::Data::Terrain::CellIndex(12, 20);
-    (*cells)[goal] = Client::World::BlockedWallBit;
-    const auto path = Client::GameLogic::PathFinder(*cells).Find({10, 20}, {12, 20}, true);
+    (*cells)[goal] = Client::Pathfinding::BlockedWallBit;
+    const auto path = Client::Pathfinding::PathFinder(*cells).Find({10, 20}, {12, 20}, true);
     ASSERT_TRUE(path.has_value());
     EXPECT_EQ((*cells)[goal], 0);
 }
@@ -165,7 +165,7 @@ TEST_F(ActorMotionTest, MissingHeightRetainsTheSpeedAndPositionPrefix)
     actor.pet.model = 0x1c16;
     actor.position = {100.0f, 200.0f, 3.0f};
     actor.angles.z = 90.0f;
-    const auto moved = Client::Scenes::UpdateActorPosition(actor, {m_runtime, m_random, {}});
+    const auto moved = Client::Actors::UpdateActorPosition(actor, {m_runtime, m_random, {}});
     EXPECT_FALSE(moved.HasValue());
     EXPECT_FLOAT_EQ(actor.position.x, 117.0f);
     EXPECT_FLOAT_EQ(actor.position.y, 200.0f);
@@ -185,25 +185,25 @@ TEST_F(ActorMotionTest, SixStraightCellsUseTwelveUnitsUntilTheFinalSnap)
     {
         actor.path.cells[cell] = {static_cast<std::uint8_t>(10 + cell), 20};
     }
-    const Client::Scenes::ActorWalkContext walk{
-        {m_runtime, Client::Scenes::SceneId::Game, m_skeleton, nullptr, m_random}, m_speeds, true};
+    const Client::Actors::ActorWalkContext walk{
+        {m_runtime, Client::Kernel::SceneId::Game, m_skeleton, nullptr, m_random}, m_speeds, true};
     bool arrived = false;
     int steps = 0;
     while (!arrived && steps < 100)
     {
         ++steps;
-        ASSERT_TRUE(Client::Scenes::SetActorWalk(actor, walk).HasValue());
-        arrived = Client::Scenes::MoveActorPath(actor, 1, m_random);
+        ASSERT_TRUE(Client::Actors::SetActorWalk(actor, walk).HasValue());
+        arrived = Client::Actors::MoveActorPath(actor, 1, m_random);
         if (!arrived)
         {
             ASSERT_TRUE(
-                Client::Scenes::UpdateActorPosition(actor, {m_runtime, m_random, [](float, float) { return 7.0; }})
+                Client::Actors::UpdateActorPosition(actor, {m_runtime, m_random, [](float, float) { return 7.0; }})
                     .HasValue());
         }
     }
     ASSERT_TRUE(arrived);
-    // Desde el centro exacto: 49 avances de12 dejan588/600; la llamada50 hace snap desde12.
-    // El research histórico dice49, pero no proporciona su posición/fase inicial para reproducirla.
+    // From the exact center: 49 advances of 12 leave 588/600; call 50 snaps from 12.
+    // The old research says 49, but gives no starting position or phase to reproduce it.
     EXPECT_EQ(steps, 50);
     EXPECT_FLOAT_EQ(actor.position.x, 1650.0f);
     EXPECT_FLOAT_EQ(actor.position.y, 2050.0f);
@@ -215,7 +215,7 @@ TEST_F(ActorMotionTest, ATransformedActorStopsWithItsOwnSkeletonAtArrival)
 {
     auto actor = Client::Tests::UnarmedPlayer();
     actor.type = 0x154;
-    // 0x511d48: la construcción deja10 en +0x386; el noPlayer usa esa velocidad, no la de Player.
+    // 0x511d48: the construction leaves 10 at +0x386; the noPlayer uses that speed, not Player's.
     constexpr std::uint16_t ConstructedMovementSpeed = 10;
     actor.baseMovementSpeed = ConstructedMovementSpeed;
     actor.movement = 1;
@@ -227,22 +227,22 @@ TEST_F(ActorMotionTest, ATransformedActorStopsWithItsOwnSkeletonAtArrival)
     actor.cellY = 20;
     actor.targetX = 11;
     actor.targetY = 20;
-    Client::Render::Models::Skeleton transformed;
+    Client::Models::Skeleton transformed;
     transformed.actions.resize(7);
     for (auto& action : transformed.actions)
         action.keyCount = 10;
     const std::array<std::int16_t, 10> sounds{};
-    const Client::Scenes::ActorWalkContext walk{
-        {m_runtime, Client::Scenes::SceneId::Game, m_skeleton, nullptr, m_random},
+    const Client::Actors::ActorWalkContext walk{
+        {m_runtime, Client::Kernel::SceneId::Game, m_skeleton, nullptr, m_random},
         m_speeds,
         false,
         &transformed,
         sounds};
-    Client::Scenes::ActorMotionContext motion{m_runtime, m_random, [](float, float) { return 0.0; }};
+    Client::Actors::ActorMotionContext motion{m_runtime, m_random, [](float, float) { return 0.0; }};
 
     for (int frame = 0; frame < 60 && actor.movement != 0; ++frame)
     {
-        const auto stepped = Client::Scenes::StepOtherActorMotion(actor, walk, motion, m_walls->cells);
+        const auto stepped = Client::Actors::StepOtherActorMotion(actor, walk, motion, m_walls->cells);
         ASSERT_TRUE(stepped.HasValue()) << (stepped.HasValue() ? "" : stepped.Error());
     }
 
@@ -257,13 +257,13 @@ TEST_F(ActorMotionTest, AnIdleTransformedActorReadsYAndXAndPreservesTheTwoCloseR
     actor.movement = 0;
     actor.cellX = actor.targetX = 10;
     actor.cellY = actor.targetY = 20;
-    const Client::Scenes::ActorWalkContext walk{
-        {m_runtime, Client::Scenes::SceneId::Game, m_skeleton, nullptr, m_random}, m_speeds, false};
+    const Client::Actors::ActorWalkContext walk{
+        {m_runtime, Client::Kernel::SceneId::Game, m_skeleton, nullptr, m_random}, m_speeds, false};
     Client::Crt::CrtRandom expected = m_random;
-    for (int access = 0; access < 2 * Client::Render::Models::SmallLogicalCloseRandoms; ++access)
+    for (int access = 0; access < 2 * Client::Models::SmallLogicalCloseRandoms; ++access)
         static_cast<void>(expected.Next());
 
-    const auto stepped = Client::Scenes::StepOtherActorMotion(actor, walk, {m_runtime, m_random, {}}, m_walls->cells);
+    const auto stepped = Client::Actors::StepOtherActorMotion(actor, walk, {m_runtime, m_random, {}}, m_walls->cells);
 
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(actor.movement, 0);

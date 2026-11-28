@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Data/Terrain/TerrainObjects.h"
-#include "World/WorldObjectRegistrations.h"
-#include "World/WorldObjects.h"
+#include "Kernel/WorldObject.h"
+#include "WorldObjects/WorldObjects.h"
 
 #include <gtest/gtest.h>
 
@@ -13,14 +13,14 @@
 
 namespace Client::Tests
 {
-// Fixtures de entradas válidas: registrar un failure hace fallar el test antes de devolver el prefijo.
-// Las pruebas del canal de error llaman directamente a la API y observan su resultado completo.
-inline std::vector<World::WorldObject>
+// Fixtures for valid inputs: recording a failure fails the test before returning the prefix. The error channel tests
+// call the API directly and observe their full result.
+inline std::vector<Kernel::WorldObject>
 CheckedWorldObjectProjection(std::span<const Data::Terrain::TerrainObject> records, std::uint8_t map,
-                             World::ObjectScene scene, World::WorldObjectRegistrations* registrations = nullptr)
+                             WorldObjects::ObjectScene scene, Kernel::WorldObjectRegistrations* registrations = nullptr)
 {
-    auto result = registrations == nullptr ? World::CreateWorldObjects(records, map, scene)
-                                           : World::CreateWorldObjects(records, map, scene, *registrations);
+    auto result = registrations == nullptr ? WorldObjects::CreateWorldObjects(records, map, scene)
+                                           : WorldObjects::CreateWorldObjects(records, map, scene, *registrations);
     EXPECT_FALSE(result.failure.has_value());
     return std::move(result.objects);
 }

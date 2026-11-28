@@ -1,11 +1,13 @@
 #include "Network/Xor32Packet.h"
-#include "Protocol/NpcWindows.h"
+#include "Protocol/Npc/NpcWindows.h"
 
 #include "Network/Delivery.h"
 #include "Network/ProtocolError.h"
+#include "Protocol/Opcodes.h"
 
 #include "support/Bytes.h"
 #include "support/ExpectedError.h"
+#include "support/MinimumSize.h"
 #include "support/Packets.h"
 #include "support/SameBytes.h"
 
@@ -14,17 +16,18 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace
 {
 using Client::Network::Delivery;
+using Client::Network::ProtocolError;
 using Client::Network::Xor32Decode;
-using Client::Protocol::ProtocolError;
 using Client::Tests::Bytes;
 using Client::Tests::ErrorOf;
 using Client::Tests::PacketOf;
 using Client::Tests::SameBytes;
-namespace NpcWindows = Client::Protocol::NpcWindows;
+namespace NpcWindows = Client::Protocol::Npc;
 
 // Un ítem inventado: el byte 0, el nivel y las opciones, la durabilidad, los dos de opciones, el grupo y el último.
 constexpr NpcWindows::ItemData InventedItem{std::byte{0x03}, std::byte{0x18}, std::byte{0x20}, std::byte{0x00},
@@ -202,7 +205,7 @@ TEST(NpcWindowsProtocolTest, ReadsTheWarehouseStateTheClosesAndTheMix)
     EXPECT_EQ(state.Value().state, 0x0c);
     const auto closed = NpcWindows::ReadNpcWindowClosed(PacketOf(Bytes({0xc1, 0x03, 0x87})));
     ASSERT_TRUE(closed.HasValue());
-    EXPECT_EQ(closed.Value().opcode, 0x87);
+    EXPECT_EQ(closed.Value().opcode, Client::Protocol::ChaosBoxCloseOpcode);
     EXPECT_EQ(ErrorOf(NpcWindows::ReadNpcWindowClosed(PacketOf(Bytes({0xc1, 0x03, 0x83})))),
               ProtocolError::WrongPacket);
     const auto mixed =
@@ -229,5 +232,33 @@ TEST(NpcWindowsProtocolTest, TheTrainerMixReadsItsItem)
     const auto refused = NpcWindows::ReadChaosMixResult(PacketOf(Bytes({0xc1, 0x05, 0x86, 2, 3})));
     ASSERT_TRUE(refused.HasValue());
     EXPECT_EQ(refused.Value().item, NpcWindows::ItemData{});
+}
+
+// Each reader reads up to its last field; the 30's case 12 reads pkt[4] too (0x4d25bc).
+TEST(NpcWindowsProtocolTest, ReadsEachMinimumSizeAndNotOneByteLess)
+{
+    std::vector<std::byte> listed = Bytes({0xc2, 0x00, 0x0e, 0x31, 0x00, 0x01});
+    listed.resize(0x0e);
+    std::vector<std::byte> bought = Bytes({0xc1, 0x0b, 0x32, 0x0c});
+    bought.resize(0x0b);
+    std::vector<std::byte> mixed = Bytes({0xc1, 0x0b, 0x86, 0x01});
+    mixed.resize(0x0b);
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadTalkResult, Bytes({0xc1, 0x04, 0x30, 0x01}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadTalkResult, Bytes({0xc1, 0x05, 0x30, 0x0c, 0x01}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadItemList, Bytes({0xc2, 0x00, 0x06, 0x31, 0x00, 0x00}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadItemList, listed);
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadBuyResult, Bytes({0xc1, 0x04, 0x32, 0xff}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadBuyResult, bought);
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadSellResult, Bytes({0xc1, 0x04, 0x33, 0x00}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadSellResult,
+                                     Bytes({0xc1, 0x08, 0x33, 0x01, 0x10, 0x27, 0x00, 0x00}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadRepairResult,
+                                     Bytes({0xc1, 0x08, 0x34, 0x00, 0x10, 0x27, 0x00, 0x00}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadWarehouseMoney, Bytes({0xc1, 0x04, 0x81, 0x00}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadWarehouseMoney,
+                                     Bytes({0xc1, 0x0c, 0x81, 0x01, 0, 0, 0, 0, 0, 0, 0, 0}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadWarehouseState, Bytes({0xc1, 0x04, 0x83, 0x01}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadChaosMixResult, Bytes({0xc1, 0x04, 0x86, 0x00}));
+    Client::Tests::ExpectMinimumSize(NpcWindows::ReadChaosMixResult, mixed);
 }
 } // namespace

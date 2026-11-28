@@ -1,4 +1,4 @@
-#include "Scenes/GuildDrawing.h"
+#include "Guild/GuildDrawing.h"
 
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
@@ -8,17 +8,19 @@
 #include "Render/SpriteVertex.h"
 #include "Render/Text/FontSet.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/EventGlobals.h"
-#include "Scenes/GameHud.h"
-#include "Scenes/GamePanels.h"
-#include "Scenes/GuildMarks.h"
-#include "Scenes/GuildState.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/OldWindowDraw.h"
-#include "UI/PanelDialog.h"
-#include "UI/PanelRegistry.h"
+#include "Kernel/ActorState.h"
+#include "Events/EventGlobals.h"
+#include "Ui/GameHudContext.h"
+#include "Ui/GamePanels.h"
+#include "Guild/GuildMarks.h"
+#include "Guild/GuildState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/BattleScores.h"
+#include "Kernel/WorldState.h"
+#include "Ui/OldWindowDraw.h"
+#include "Ui/PanelDialog.h"
+#include "Ui/PanelRegistry.h"
+#include "Audio/SoundId.h"
 
 #include "support/FakeTextureStore.h"
 #include "support/RecordingTextDrawer.h"
@@ -39,18 +41,18 @@
 #include <utility>
 #include <vector>
 
-// Scenes::DrawTheWarScore y DrawThePanelDialog (CL9 hito 8, fase 2): el marcador de la guerra de gremios (0x5a7640) y
-// el diálogo de los paneles (0x660830), contra su ASM, en Lorencia (0), en Devias (2) y en Arena (6, la del fútbol de
-// la guerra). Los nombres y los textos son inventados.
+// Guild::DrawTheWarScore and DrawThePanelDialog (CL9 milestone 8, phase 2): the guild war score (0x5a7640) and the
+// panels' dialog (0x660830), against their ASM, in Lorencia (0), Devias (2) and Arena (6, the war's soccer one). The
+// names and the texts are invented.
 namespace
 {
 using Client::Crt::CrtRandom;
+using Client::Guild::GuildMarkTextures;
+using Client::Kernel::WorldState;
 using Client::Render::BlendMode;
 using Client::Render::SpriteBatch;
 using Client::Render::SpriteVertex;
-using Client::Scenes::GameHudContext;
-using Client::Scenes::GuildMarkTextures;
-using Client::Scenes::WorldState;
+using Client::Ui::GameHudContext;
 
 constexpr std::uint32_t Seed = 7;
 constexpr Client::Core::PixelSize Screen640{640, 480};
@@ -126,13 +128,13 @@ int MarkSlot(std::int32_t index)
     return GuildMarkTextures::SlotOf(index, true).value;
 }
 
-// Los textos de los botones del diálogo (0x65feb0), inventados.
-Client::Data::Text::TextTable ButtonTexts()
+// The dialog buttons' texts (0x65feb0), invented.
+Client::Tables::TextTable ButtonTexts()
 {
     const std::map<std::size_t, std::string> texts{
         {228, "Dale"},     {229, "Nop"},     {1037, "Va"}, {1038, "Ni ahi"}, {1390, "%d:0%d"}, {1391, "%d:%d"},
         {1392, "Wait %d"}, {1393, "Result"}, {1394, "VS"}, {1395, "Tie"},    {1396, "Won"},    {1397, "Lost"}};
-    auto table = Client::Data::Text::LoadTextTable(Client::Tests::TextTableBytes(texts));
+    auto table = Client::Tables::LoadTextTable(Client::Tests::TextTableBytes(texts));
     EXPECT_TRUE(table.HasValue());
     return std::move(table).Value();
 }
@@ -144,7 +146,7 @@ protected:
     {
         m_sprites.Begin(Screen640);
         Runtime().map = GetParam();
-        Client::Scenes::GuildState& guild = Runtime().guild;
+        Client::Guild::GuildState& guild = Runtime().guild;
         guild.tableCount = 6;
         guild.table[HeroGuild].key = 30;
         Fill(guild.table[HeroGuild].guildName, "Horneros");
@@ -153,25 +155,24 @@ protected:
         Fill(guild.table[RivalGuild].guildName, "Teros");
         guild.table[RivalGuild].mark.fill(12);
         Fill(guild.rival, "Teros");
-        guild.ourScore = 3;
-        guild.theirScore = 12;
+        Runtime().battleScores = Client::Kernel::BattleScores{.ours = 3, .theirs = 12};
         Hero().word1f2 = 0xffff;
     }
 
-    Client::Scenes::WorldRuntime& Runtime()
+    Client::Kernel::WorldRuntime& Runtime()
     {
         return m_world->Runtime();
     }
 
-    Client::Scenes::ActorState& Hero()
+    Client::Kernel::ActorState& Hero()
     {
-        return m_world->Actors()[Runtime().hero];
+        return m_world->Hero();
     }
 
     Client::Core::Expected<void, std::string> Score(bool withMarks = true)
     {
-        Client::Scenes::WorldRuntime& runtime = Runtime();
-        Client::Scenes::ActorState& hero = Hero();
+        Client::Kernel::WorldRuntime& runtime = Runtime();
+        Client::Kernel::ActorState& hero = Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
                                .ownRecordDepth = runtime.ownRecordDepth,
@@ -183,8 +184,8 @@ protected:
                                .sprites = m_sprites,
                                .text = m_text,
                                .guildMarks = withMarks ? &m_marks : nullptr};
-        Client::Scenes::GamePanels panels(*m_world, m_random);
-        return Client::Scenes::DrawTheWarScore(context, panels.Registry());
+        Client::Ui::GamePanels panels(*m_world, m_random);
+        return Client::Guild::DrawTheWarScore(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> EventSummary()
@@ -202,10 +203,10 @@ protected:
                                .sprites = m_sprites,
                                .text = m_text,
                                .texts = &m_texts};
-        return Client::Scenes::DrawTheEventTimeAndOutcome(context);
+        return Client::Guild::DrawTheEventTimeAndOutcome(context);
     }
 
-    Client::UI::PanelDialogState& PanelDialog()
+    Client::Ui::PanelDialogState& PanelDialog()
     {
         return Runtime().panels.delegated.panelDialog;
     }
@@ -213,21 +214,21 @@ protected:
     void Open(std::vector<std::string> lines, std::uint32_t flags, std::int32_t placed)
     {
         m_lines = std::move(lines);
-        const auto opened = Client::UI::OpenThePanelDialog(
+        const auto opened = Client::Ui::OpenThePanelDialog(
             PanelDialog(),
-            Client::UI::PanelDialogRequest{.lines = m_lines,
+            Client::Ui::PanelDialogRequest{.lines = m_lines,
                                            .flags = flags,
-                                           .owner = Client::UI::PanelDialogOwner::Relationship,
+                                           .owner = Client::Ui::PanelDialogOwner::Relationship,
                                            .placed = placed},
             m_text, Client::Render::Text::FontKind::Normal, 1000);
-        ASSERT_EQ(opened, Client::UI::PanelDialogOpening::Opened);
+        ASSERT_EQ(opened, Client::Ui::PanelDialogOpening::Opened);
     }
 
     Client::Core::Expected<void, std::string> Dialog(bool withTexts = true, std::uint32_t tick = 0,
                                                      bool projecting = false)
     {
-        Client::Scenes::WorldRuntime& runtime = Runtime();
-        Client::Scenes::ActorState& hero = Hero();
+        Client::Kernel::WorldRuntime& runtime = Runtime();
+        Client::Kernel::ActorState& hero = Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
                                .ownRecordDepth = runtime.ownRecordDepth,
@@ -241,14 +242,14 @@ protected:
                                .text = m_text,
                                .texts = withTexts ? &m_texts : nullptr,
                                .tickCount = tick};
-        return Client::Scenes::DrawThePanelDialog(context, PanelDialog());
+        return Client::Guild::DrawThePanelDialog(context, PanelDialog());
     }
 
     std::unique_ptr<WorldState> m_world = std::make_unique<WorldState>();
     CrtRandom m_random{Seed};
-    Client::Data::Text::TextTable m_texts = ButtonTexts();
+    Client::Tables::TextTable m_texts = ButtonTexts();
     std::vector<std::string> m_lines;
-    std::optional<std::int32_t> m_sound{};
+    std::optional<Client::Audio::SoundId> m_sound{};
     SpriteBatch m_sprites;
     Client::Tests::RecordingTextDrawer m_text;
     Client::Tests::FakeTextureStore m_store;
@@ -311,7 +312,7 @@ TEST_P(GuildDrawingTest, TheOutcomeReadsTenBytesAndTheAdjacentSecondScore)
     ExpectQuadAt(quads.back(), 0xf1, 285, 280, 70, 20);
 }
 
-// 0x5a7649..0x5a7672: sin la guerra, o con el héroe sin gremio, solo la mezcla apagada y el fondo de los textos.
+// 0x5a7649..0x5a7672: without the war, or with the hero without a guild, only blending off and the text background.
 TEST_P(GuildDrawingTest, WithoutAWarOnlyTheStateChanges)
 {
     m_sprites.SetBlend(BlendMode::Additive);
@@ -328,9 +329,9 @@ TEST_P(GuildDrawingTest, WithoutAWarOnlyTheStateChanges)
     EXPECT_EQ(Draws(m_random), 0);
 }
 
-// Con la guerra: x = 640 · 0,5 − 20 = 300; la marca del héroe en (300, 4) y la del rival en (300, 19), de 8 × 8 y
-// mezcladas; los puntajes en 313 y los nombres en 330, en la negrita, rojos los del héroe y naranjas los del rival
-// sin equipo. Sin el inventario, 0x5bb8d0 no consulta nada.
+// With the war: x = 640 · 0.5 − 20 = 300; the hero's mark at (300, 4) and the rival's at (300, 19), 8 × 8 and blended;
+// the scores at 313 and the names at 330, in bold, the hero's red and the rival's orange without a team. Without the
+// inventory, 0x5bb8d0 queries nothing.
 TEST_P(GuildDrawingTest, TheScoreDrawsBothMarksScoresAndNames)
 {
     Runtime().guild.warOn = 1;
@@ -359,7 +360,7 @@ TEST_P(GuildDrawingTest, TheScoreDrawsBothMarksScoresAndNames)
         EXPECT_EQ(texts[at].style.colors.background, 0x80000000u);
         EXPECT_EQ(texts[at].style.font, Client::Render::Text::FontKind::Bold);
     }
-    // Las dos marcas, subidas con el fondo transparente: roja (4) la del héroe y azul (12) la del rival.
+    // Both marks, uploaded with the clear background: the hero's red (4) and the rival's blue (12).
     const auto ours = m_store.Find(Client::Render::TextureSlot{static_cast<std::uint16_t>(MarkSlot(HeroGuild))});
     const auto theirs = m_store.Find(Client::Render::TextureSlot{static_cast<std::uint16_t>(MarkSlot(RivalGuild))});
     ASSERT_TRUE(ours.has_value());
@@ -372,12 +373,12 @@ TEST_P(GuildDrawingTest, TheScoreDrawsBothMarksScoresAndNames)
     EXPECT_EQ(Draws(m_random), 0);
 }
 
-// Con el equipo (0x576796e) los colores se dan vuelta; un rival que no está en la tabla dibuja la marca de la entrada
-// 0 (0x5a78ba); un nombre vacío no se dibuja. Con el inventario abierto, el mundo de 450 deja x en 205 y la única
-// llamada a 0x5bb8d0 consulta la tienda y el comercio: 2 rand().
+// With the team (0x576796e) the colors swap; a rival not in the table draws entry 0's mark (0x5a78ba); an empty name
+// is not drawn. With the inventory open, the 450 world leaves x at 205 and the only call to 0x5bb8d0 queries the shop
+// and the trade: 2 rand().
 TEST_P(GuildDrawingTest, TheTeamSwapsTheColorsAndAnUnknownRivalShowsTheFirstMark)
 {
-    Client::Scenes::GuildState& guild = Runtime().guild;
+    Client::Guild::GuildState& guild = Runtime().guild;
     guild.warOn = 1;
     guild.warTeam = 1;
     Fill(guild.rival, "Benteveo");
@@ -403,7 +404,7 @@ TEST_P(GuildDrawingTest, TheTeamSwapsTheColorsAndAnUnknownRivalShowsTheFirstMark
     EXPECT_EQ(m_text.texts[1].text, "12");
 }
 
-// Sin la tabla de las marcas, la guerra corta; sin la guerra, no hace falta.
+// Without the marks table, the war stops; without the war, it is not needed.
 TEST_P(GuildDrawingTest, WithoutTheMarksTheWarIsCut)
 {
     Hero().word1f2 = HeroGuild;
@@ -414,8 +415,8 @@ TEST_P(GuildDrawingTest, WithoutTheMarksTheWarIsCut)
     EXPECT_NE(cut.Error().find("0x5a76d8"), std::string::npos);
 }
 
-// 0x5a7a01..0x5a7cbd: el F3 23 no pide gremio propio ni la guerra. Los nombres buscan las primeras 1999
-// entradas, aunque tableCount sea menor; el segundo nombre que no existe usa la marca 0.
+// 0x5a7a01..0x5a7cbd: the F3 23 needs neither the own guild nor the war. The names look up the first 1999 entries,
+// even if tableCount is lower; the second name that does not exist uses mark 0.
 TEST_P(GuildDrawingTest, SoccerDrawsTheReceivedTeamsWithoutTheHeroGuild)
 {
     auto& soccer = Runtime().events.soccer;
@@ -423,8 +424,8 @@ TEST_P(GuildDrawingTest, SoccerDrawsTheReceivedTeamsWithoutTheHeroGuild)
     Fill(soccer.firstName, "Teros");
     Fill(soccer.secondName, "Ausente");
     Runtime().guild.tableCount = 0;
-    Runtime().guild.ourScore = 27;
-    Runtime().guild.theirScore = 4;
+    Runtime().battleScores.ours = 27;
+    Runtime().battleScores.theirs = 4;
     Runtime().panels.inventory = 1;
     ASSERT_TRUE(Score().HasValue());
     const auto quads = QuadsOf(m_sprites);
@@ -462,13 +463,13 @@ TEST_P(GuildDrawingTest, SoccerFollowsTheWarAndDoesNotSearchTheLastGuild)
     EXPECT_EQ(Draws(m_random), 4);
 }
 
-// 0x660830 con Confirmar y Cancelar y dos renglones: alto 2 · (13 + 2) + 0x3f = 93 e y = 0x82 − 46 = 84. La caja
-// (0x6576a0) sin alpha test y con el alfa en 0,8: el filo, dos filas de 40, el resto de 83 − 80 = 3 (dv 3 · 0,025 ·
-// 0,625) y el otro filo. Los renglones centrados en 0x140 desde 104, de 15 en 15, en la fuente normal y en blanco; los
-// botones en y = 104 + 30 + 9 = 143, en 0x104 y 0x14a, con sus textos. No saca rand().
+// 0x660830 with Confirm and Cancel and two lines: height 2 · (13 + 2) + 0x3f = 93 and y = 0x82 − 46 = 84. The box
+// (0x6576a0) without alpha test and with alpha 0.8: the edge, two rows of 40, the rest of 83 − 80 = 3 (dv 3 · 0.025 ·
+// 0.625) and the other edge. The lines centered on 0x140 from 104, 15 apart, in the normal font and in white; the
+// buttons at y = 104 + 30 + 9 = 143, at 0x104 and 0x14a, with their texts. No rand().
 TEST_P(GuildDrawingTest, ThePanelDialogDrawsItsBoxLinesAndButtons)
 {
-    Open({"Una alianza", "con Teros"}, Client::UI::PanelDialogConfirm, 0);
+    Open({"Una alianza", "con Teros"}, Client::Ui::PanelDialogConfirm, 0);
     ASSERT_EQ(PanelDialog().height, 93);
     Runtime().hud.dcFont = Client::Render::Text::FontKind::Bold;
     ASSERT_TRUE(Dialog().HasValue());
@@ -492,8 +493,8 @@ TEST_P(GuildDrawingTest, ThePanelDialogDrawsItsBoxLinesAndButtons)
     EXPECT_NEAR(quads[2].third.v, 0.625f, 1e-7f);
     EXPECT_EQ(quads[5].slot, Marker);
     EXPECT_EQ(quads[6].slot, Marker);
-    ExpectQuadAt(quads[7], Client::UI::WindowButtonSlot, 260.0f, 143.0f, 50.0f, 18.0f);
-    ExpectQuadAt(quads[9], Client::UI::WindowButtonSlot, 330.0f, 143.0f, 50.0f, 18.0f);
+    ExpectQuadAt(quads[7], Client::Ui::WindowButtonSlot, 260.0f, 143.0f, 50.0f, 18.0f);
+    ExpectQuadAt(quads[9], Client::Ui::WindowButtonSlot, 330.0f, 143.0f, 50.0f, 18.0f);
     const auto& texts = m_text.texts;
     ASSERT_EQ(texts.size(), 4u);
     EXPECT_EQ(texts[0].text, "Una alianza");
@@ -510,17 +511,17 @@ TEST_P(GuildDrawingTest, ThePanelDialogDrawsItsBoxLinesAndButtons)
     }
     EXPECT_EQ(texts[2].text, "Va");
     EXPECT_EQ(texts[3].text, "Ni ahi");
-    EXPECT_EQ(PanelDialog().buttons[Client::UI::PanelOkButton].label, "Dale");
-    EXPECT_EQ(PanelDialog().buttons[Client::UI::PanelConfirmButton].base.y, 143);
+    EXPECT_EQ(PanelDialog().buttons[Client::Ui::PanelOkButton].label, "Dale");
+    EXPECT_EQ(PanelDialog().buttons[Client::Ui::PanelConfirmButton].base.y, 143);
     EXPECT_EQ(m_sprites.Blend(), BlendMode::Opaque);
     EXPECT_EQ(Draws(m_random), 0);
 }
 
-// Con +0xa24 la caja va en y = 10; un renglón: alto 15 + 0x3f = 78, una fila y el resto de 28 (dv 0,4375). Aceptar
-// solo, en 0x127 e y = 30 + 15 + 9 = 54.
+// With +0xa24 the box goes at y = 10; one line: height 15 + 0x3f = 78, one row and the rest of 28 (dv 0.4375). Accept
+// alone, at 0x127 and y = 30 + 15 + 9 = 54.
 TEST_P(GuildDrawingTest, AtTheTopWithOneButton)
 {
-    Open({"Listo"}, Client::UI::PanelDialogOk, 1);
+    Open({"Listo"}, Client::Ui::PanelDialogOk, 1);
     ASSERT_TRUE(Dialog().HasValue());
     const std::vector<DrawnQuad> quads = QuadsOf(m_sprites);
     ASSERT_EQ(quads.size(), 7u);
@@ -529,18 +530,18 @@ TEST_P(GuildDrawingTest, AtTheTopWithOneButton)
     ExpectQuadAt(quads[2], 0xfb, 214.0f, 55.0f, 213.0f, 28.0f);
     EXPECT_NEAR(quads[2].third.v, 0.4375f, 1e-7f);
     ExpectQuadAt(quads[3], 0xfc, 214.0f, 83.0f, 213.0f, 5.0f);
-    ExpectQuadAt(quads[5], Client::UI::WindowButtonSlot, 295.0f, 54.0f, 50.0f, 18.0f);
+    ExpectQuadAt(quads[5], Client::Ui::WindowButtonSlot, 295.0f, 54.0f, 50.0f, 18.0f);
     ASSERT_EQ(m_text.texts.size(), 2u);
     EXPECT_EQ(m_text.texts[0].y, 30);
     EXPECT_EQ(m_text.texts[1].text, "Dale");
 }
 
-// Cerrado no dibuja; los botones todavía necesitan sus textos cuando se copian por primera vez.
+// Closed, it does not draw; the buttons still need their texts when they are copied for the first time.
 TEST_P(GuildDrawingTest, ThePanelDialogNeedsItsButtonTexts)
 {
     ASSERT_TRUE(Dialog().HasValue());
     EXPECT_TRUE(QuadsOf(m_sprites).empty());
-    Open({"Che"}, Client::UI::PanelDialogConfirm, 0);
+    Open({"Che"}, Client::Ui::PanelDialogConfirm, 0);
     auto cut = Dialog(false);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x65ff12"), std::string::npos);
@@ -548,7 +549,7 @@ TEST_P(GuildDrawingTest, ThePanelDialogNeedsItsButtonTexts)
 
 TEST_P(GuildDrawingTest, ThePanelTimerDrawsItsNativeProgressAndUpdatesElapsedSecondsWithoutClamping)
 {
-    Open({"Uno", "Dos"}, Client::UI::PanelDialogConfirm | Client::UI::PanelDialogTimed, 0);
+    Open({"Uno", "Dos"}, Client::Ui::PanelDialogConfirm | Client::Ui::PanelDialogTimed, 0);
     ASSERT_TRUE(Dialog(true, 3500).HasValue());
     const auto quads = QuadsOf(m_sprites);
     const auto back = std::find_if(quads.begin(), quads.end(), [](const DrawnQuad& q) { return q.slot == 0x667; });
@@ -572,7 +573,7 @@ TEST_P(GuildDrawingTest, ThePanelTimerDrawsItsNativeProgressAndUpdatesElapsedSec
 
 TEST_P(GuildDrawingTest, ProjectingThePanelTimerPreservesItsPublishedElapsedSeconds)
 {
-    Open({}, Client::UI::PanelDialogTimed, 0);
+    Open({}, Client::Ui::PanelDialogTimed, 0);
     PanelDialog().elapsedSeconds = 99;
     ASSERT_TRUE(Dialog(true, 3500, true).HasValue());
     EXPECT_EQ(PanelDialog().elapsedSeconds, 99u);

@@ -1,10 +1,10 @@
-#include "Scenes/CastleFlagUpload.h"
+#include "CastleSiege/CastleFlagUpload.h"
 
 #include "Data/Textures/Sampling.h"
 #include "Data/Textures/Texture.h"
 #include "Data/Textures/TextureSet.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ModelTextureTable.h"
+#include "Assets/ModelTextureTable.h"
 
 #include "support/FakeTextureStore.h"
 
@@ -20,7 +20,7 @@ namespace
 TEST(CastleFlagUploadTest, IdenticalMarksBothReplaceTheRgbImageAndPreserveCpuMetadata)
 {
     Client::Tests::FakeTextureStore store;
-    Client::Scenes::ModelTextureTable table;
+    Client::Assets::ModelTextureTable table;
     table.Bind(store);
     const Client::Data::Textures::LoadedTexture original{
         .slot = 0x69c,
@@ -36,7 +36,7 @@ TEST(CastleFlagUploadTest, IdenticalMarksBothReplaceTheRgbImageAndPreserveCpuMet
     mark[0] = 4;
     for (int repeat = 0; repeat < 2; ++repeat)
     {
-        const auto uploaded = Client::Scenes::UploadTheCastleFlag(mark, table);
+        const auto uploaded = Client::CastleSiege::UploadTheCastleFlag(mark, table);
         ASSERT_TRUE(uploaded.HasValue()) << uploaded.Error();
     }
     EXPECT_EQ(store.loadCalls, 3);

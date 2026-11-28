@@ -1,15 +1,17 @@
-#include "Scenes/DarkSpirit.h"
+#include "Pets/DarkSpirit.h"
+#include "Actors/Drawing/GameCharacterEffects.h"
 
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainHeights.h"
+#include "Kernel/ActorSpirit.h"
 #include "Math/X87.h"
 #include "Math/HalfLifeMath.h"
 #include "Math/OriginalRotation.h"
 #include "Models/Skeleton.h"
-#include "World/Particles.h"
-#include "World/TerrainCulling.h"
-#include "World/TerrainHeight.h"
+#include "Particles/Particles.h"
+#include "Terrain/TerrainCulling.h"
+#include "Terrain/TerrainHeight.h"
 
 #include "support/WorldObjectVectors.h"
 
@@ -28,15 +30,14 @@
 #include <utility>
 #include <vector>
 
-// Client::Scenes::DarkSpirit, el cuervo, contra el código real del main.exe: el constructor 0x4167b0 y el
-// paso 0x416a20 con la chispa de 0x53fe70 (el 0x5c6, subtipo 5) y el grito, en 8 casos (las celdas (0, 0)
-// y (13, 27), naciendo en la celda o junto al dueño, el dueño con 0x4000 y con 0x1000, el contador del
-// grito múltiplo de 60, el rumbo justo en 180 y 300 por debajo del dueño), bit a bit (tests/vectors/world55/raven.txt,
-// make_raven_vectors.py).
+// Client::Kernel::DarkSpirit against the real main.exe code: constructor 0x4167b0 and step 0x416a20 with 0x53fe70's
+// spark (0x5c6, subtype 5) and the cry, in 8 cases (cells (0, 0) and (13, 27), born on the cell or beside the owner,
+// the owner with 0x4000 and with 0x1000, the cry counter a multiple of 60, the heading exactly at 180 and 300 below the
+// owner), bit for bit (tests/vectors/world55/raven.txt, make_raven_vectors.py).
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Scenes::DarkSpirit;
+using Client::Kernel::DarkSpirit;
 
 constexpr std::size_t Bones = 77;
 const glm::vec3 OwnerPosition{10603.0f, 14112.0f, 580.0f};
@@ -48,28 +49,27 @@ std::uint32_t Hex(const std::string& word)
     return static_cast<std::uint32_t>(std::stoul(word, nullptr, 16));
 }
 
-// Las acciones de DarkSpirit.bmd: 6, 4, 4 (con lock_positions) y 4 keys, todas repitiendo.
-Client::Render::Models::Skeleton RavenSkeleton()
+// DarkSpirit.bmd's actions: 6, 4, 4 (with lock_positions) and 4 keys, all repeating.
+Client::Models::Skeleton RavenSkeleton()
 {
     struct Action
     {
         std::int16_t keys = 0;
         bool lock = false;
     };
-    Client::Render::Models::Skeleton skeleton;
+    Client::Models::Skeleton skeleton;
     for (const Action& action : std::array<Action, 4>{{{6, false}, {4, false}, {4, true}, {4, false}}})
     {
-        skeleton.actions.push_back(Client::Render::Models::ActionInfo{
+        skeleton.actions.push_back(Client::Models::ActionInfo{
             .repeats = true, .speed = 0.0f, .keyCount = action.keys, .lockPositions = action.lock});
     }
     return skeleton;
 }
 
-// La pose de mentira del último dibujo de make_raven_vectors.py: sin giro, el hueso i en
-// (1.000 + 7i; 2.000 − 3i; 300 + 5i).
-std::vector<Client::Render::Models::OriginalMatrix> FakePose()
+// The fake pose of make_raven_vectors.py's last draw: no rotation, bone i at (1000 + 7i, 2000 − 3i, 300 + 5i).
+std::vector<Client::Math::OriginalMatrix> FakePose()
 {
-    std::vector<Client::Render::Models::OriginalMatrix> pose(Bones);
+    std::vector<Client::Math::OriginalMatrix> pose(Bones);
     for (std::size_t i = 0; i < Bones; ++i)
     {
         const auto k = static_cast<float>(i);
@@ -79,8 +79,8 @@ std::vector<Client::Render::Models::OriginalMatrix> FakePose()
     return pose;
 }
 
-// Los 0x78 bytes de un lugar de 0x743a198.
-std::array<std::uint32_t, 30> WordsOf(const Client::World::Particle& particle)
+// The 0x78 bytes of a 0x743a198 slot.
+std::array<std::uint32_t, 30> WordsOf(const Client::Particles::Particle& particle)
 {
     std::array<std::uint32_t, 30> words{};
     const auto put = [&words](std::size_t at, const glm::vec3& value)
@@ -109,8 +109,8 @@ std::array<std::uint32_t, 30> WordsOf(const Client::World::Particle& particle)
     return words;
 }
 
-// El mapa de alturas de make_raven_vectors.py (el de make_leaf_vectors.py): 100 + ((i·a + j·b + (i·j)
-// % 97) % 512) · 0,5, sin atributos.
+// make_raven_vectors.py's height map (make_leaf_vectors.py's): 100 + ((i·a + j·b + (i·j) % 97) % 512) · 0.5, without
+// attributes.
 struct Terrain
 {
     std::unique_ptr<Client::Data::Terrain::TerrainHeights> heights =
@@ -140,14 +140,14 @@ TEST(DarkSpiritTest, TheConstructorAndTheStepMatchTheBinary)
     std::string line;
     ASSERT_TRUE(std::getline(file, line));
     ASSERT_EQ(line, "raven 1");
-    const Client::Render::Models::Skeleton skeleton = RavenSkeleton();
+    const Client::Models::Skeleton skeleton = RavenSkeleton();
     Terrain terrain;
     CrtRandom random;
     DarkSpirit spirit;
-    Client::Scenes::DarkSpiritOwner owner;
+    Client::Pets::DarkSpiritOwner owner;
     std::int32_t counter = 0;
     std::string start;
-    auto particles = std::make_unique<Client::World::Particles>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
     std::size_t cases = 0;
     std::size_t steps = 0;
     std::size_t sparks = 0;
@@ -181,11 +181,11 @@ TEST(DarkSpiritTest, TheConstructorAndTheStepMatchTheBinary)
             words >> seed >> cellX >> cellY >> start >> flags >> count >> a >> b >> total;
             terrain.Build(a, b);
             random = CrtRandom(Hex(seed));
-            const double ground = Client::World::TerrainHeightAt(*terrain.heights, *terrain.attributes,
-                                                                 static_cast<float>((cellX * 100) + 50),
-                                                                 static_cast<float>((cellY * 100) + 50));
-            spirit = Client::Scenes::CreateDarkSpirit(cellX, cellY, ground, random);
-            owner = Client::Scenes::DarkSpiritOwner{.position = OwnerPosition, .flags = Hex(flags)};
+            const double ground = Client::Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes,
+                                                                   static_cast<float>((cellX * 100) + 50),
+                                                                   static_cast<float>((cellY * 100) + 50));
+            spirit = Client::Pets::CreateDarkSpirit(cellX, cellY, ground, random);
+            owner = Client::Pets::DarkSpiritOwner{.position = OwnerPosition, .flags = Hex(flags)};
             counter = static_cast<std::int32_t>(Hex(count));
         }
         else if (kind == "ctor")
@@ -239,7 +239,7 @@ TEST(DarkSpiritTest, TheConstructorAndTheStepMatchTheBinary)
             ++steps;
             particles->Clear();
             const bool shout =
-                Client::Scenes::StepDarkSpirit(spirit, skeleton, owner, 0x37, *particles, 0.0f, random, counter).shouts;
+                Client::Pets::StepDarkSpirit(spirit, skeleton, owner, 0x37, *particles, 0.0f, random, counter).shouts;
             sparked = true;
             std::string state;
             words >> state;
@@ -293,12 +293,12 @@ TEST(DarkSpiritTest, TheConstructorAndTheStepMatchTheBinary)
     EXPECT_GE(shouts, 1u);
 }
 
-// Los huesos propios del dueño de make_raven_safe_zone_vectors.py: el giro de 0,6 y 0,8 sobre z y el hueso i en
-// (−40 + 3i; 25 − 2i; 90 + 4i).
-std::vector<Client::Render::Models::BoneTransform> OwnerPose()
+// The owner's own bones of make_raven_safe_zone_vectors.py: a rotation of 0.6 and 0.8 about z and bone i at
+// (−40 + 3i, 25 − 2i, 90 + 4i).
+std::vector<Client::Math::BoneTransform> OwnerPose()
 {
     constexpr std::size_t OwnerBones = 60;
-    std::vector<Client::Render::Models::BoneTransform> pose(OwnerBones);
+    std::vector<Client::Math::BoneTransform> pose(OwnerBones);
     for (std::size_t i = 0; i < OwnerBones; ++i)
     {
         const auto k = static_cast<float>(i);
@@ -315,7 +315,6 @@ std::vector<Client::Render::Models::BoneTransform> OwnerPose()
     return pose;
 }
 
-// Los tramos de la zona segura de un caso: "desde:valor".
 std::uint8_t ZoneAt(const std::vector<std::pair<std::size_t, int>>& zones, std::size_t step)
 {
     int zone = 0;
@@ -329,11 +328,11 @@ std::uint8_t ZoneAt(const std::vector<std::pair<std::size_t, int>>& zones, std::
     return static_cast<std::uint8_t>(zone);
 }
 
-// 0x416a20 en la zona segura (Q-C412 a Q-C414), contra el código real emulado (raven_safe_zone.txt, de
-// make_raven_safe_zone_vectors.py): entra en la zona desde lejos y baja (el estado 4) acelerando hasta que el
-// contador de lejanía lo trae, se posa (el 3) en el hueso 37 del dueño con la escala y la posición del modelo
-// compartido, sale de la zona (el 0) y vuelve; se posa enseguida desde junto al dueño; con la mascota en 0x1a04
-// en el mapa 0 vuela a 350; y +0x3e2 en 2 no es la zona segura. Bit a bit, paso por paso.
+// 0x416a20 in the safe zone (Q-C412 to Q-C414), against the real emulated code (raven_safe_zone.txt, from
+// make_raven_safe_zone_vectors.py): it enters the zone from far and descends (state 4) speeding up until the distance
+// counter brings it, perches (3) on the owner's bone 37 with the shared model's scale and position, leaves the zone
+// (0) and comes back; it perches right away from beside the owner; with pet 0x1a04 on map 0 it flies at 350; and
+// +0x3e2 at 2 is not the safe zone. Bit for bit, step by step.
 TEST(DarkSpiritTest, TheSafeZoneStepMatchesTheBinary)
 {
     std::ifstream file(Client::Tests::World55VectorsDir() / "raven_safe_zone.txt");
@@ -341,17 +340,17 @@ TEST(DarkSpiritTest, TheSafeZoneStepMatchesTheBinary)
     std::string line;
     ASSERT_TRUE(std::getline(file, line));
     ASSERT_EQ(line, "raven-safe-zone 1");
-    const Client::Render::Models::Skeleton skeleton = RavenSkeleton();
-    const std::vector<Client::Render::Models::BoneTransform> ownerPose = OwnerPose();
+    const Client::Models::Skeleton skeleton = RavenSkeleton();
+    const std::vector<Client::Math::BoneTransform> ownerPose = OwnerPose();
     Terrain terrain;
     terrain.Build(3, 5);
     CrtRandom random;
     DarkSpirit spirit;
-    Client::Scenes::DarkSpiritOwner owner;
+    Client::Pets::DarkSpiritOwner owner;
     std::uint8_t map = 0;
     std::string start;
     std::vector<std::pair<std::size_t, int>> zones;
-    auto particles = std::make_unique<Client::World::Particles>();
+    auto particles = std::make_unique<Client::Particles::Particles>();
     std::size_t cases = 0;
     std::size_t steps = 0;
     std::size_t step = 0;
@@ -395,18 +394,18 @@ TEST(DarkSpiritTest, TheSafeZoneStepMatchesTheBinary)
             }
             map = static_cast<std::uint8_t>(Hex(mapWord));
             random = CrtRandom(Hex(seed));
-            const double ground = Client::World::TerrainHeightAt(*terrain.heights, *terrain.attributes,
-                                                                 static_cast<float>((cellX * 100) + 50),
-                                                                 static_cast<float>((cellY * 100) + 50));
-            spirit = Client::Scenes::CreateDarkSpirit(cellX, cellY, ground, random);
-            owner = Client::Scenes::DarkSpiritOwner{.position = OwnerPosition,
-                                                    .flags = 0,
-                                                    .angles = {3.0f, 0.0f, 188.0f},
-                                                    .pet = static_cast<std::uint16_t>(Hex(pet)),
-                                                    .safeZone = 0,
-                                                    .pose = ownerPose,
-                                                    .modelScale = scale,
-                                                    .modelOrigin = origin};
+            const double ground = Client::Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes,
+                                                                   static_cast<float>((cellX * 100) + 50),
+                                                                   static_cast<float>((cellY * 100) + 50));
+            spirit = Client::Pets::CreateDarkSpirit(cellX, cellY, ground, random);
+            owner = Client::Pets::DarkSpiritOwner{.position = OwnerPosition,
+                                                  .flags = 0,
+                                                  .angles = {3.0f, 0.0f, 188.0f},
+                                                  .pet = static_cast<std::uint16_t>(Hex(pet)),
+                                                  .safeZone = 0,
+                                                  .pose = ownerPose,
+                                                  .modelScale = scale,
+                                                  .modelOrigin = origin};
         }
         else if (kind == "ctor")
         {
@@ -436,8 +435,7 @@ TEST(DarkSpiritTest, TheSafeZoneStepMatchesTheBinary)
             ++steps;
             particles->Clear();
             const bool shout =
-                Client::Scenes::StepDarkSpirit(spirit, skeleton, owner, map, *particles, 0.0f, random, 0x12345677)
-                    .shouts;
+                Client::Pets::StepDarkSpirit(spirit, skeleton, owner, map, *particles, 0.0f, random, 0x12345677).shouts;
             std::string state;
             words >> state;
             EXPECT_EQ(random.State(), Hex(state)) << where << ": el rand()";
@@ -481,60 +479,60 @@ TEST(DarkSpiritTest, TheSafeZoneStepMatchesTheBinary)
     EXPECT_GT(seenStates[4], 100u) << "bajando";
 }
 
-// 0x415be0 guarda la altura del terreno en float (0x415ea7) y 0x4169ec le suma 300 desde ahí: f(f(h) +
-// 300), no f(h + 300). Las celdas van con `and 0xff` (0x415c25): la 259 es la 3.
+// 0x415be0 stores the terrain height as a float (0x415ea7) and 0x4169ec adds 300 from there: f(f(h) + 300), not
+// f(h + 300). The cells go through `and 0xff` (0x415c25): 259 is 3.
 TEST(DarkSpiritTest, TheBirthRoundsTheGroundFirstAndWrapsTheCells)
 {
     CrtRandom random(1);
-    const DarkSpirit spirit = Client::Scenes::CreateDarkSpirit(259, 1, 450.00003069877624, random);
+    const DarkSpirit spirit = Client::Pets::CreateDarkSpirit(259, 1, 450.00003069877624, random);
     EXPECT_EQ(spirit.position.x, 350.0f);
     EXPECT_EQ(spirit.position.y, 150.0f);
     EXPECT_EQ(spirit.position.z, 750.0f) << "f(f(h) + 300); con f(h + 300) daría 750,00006";
 }
 
-// 0x418365: el cuervo que no pasa el trapecio va a la velocidad 3 y, salvo en el estado 4, al 0.
+// 0x418365: a raven outside the trapezoid goes at speed 3 and, except in state 4, to state 0.
 TEST(DarkSpiritTest, OutOfTheViewItSlowsDownAndForgetsItsState)
 {
     DarkSpirit spirit;
     spirit.position = {50.0f, 50.0f, 750.0f};
-    EXPECT_TRUE(Client::Scenes::DarkSpiritSeen(spirit, Client::World::TerrainPolygon{.everything = true}));
+    EXPECT_TRUE(Client::Actors::Drawing::DarkSpiritSeen(spirit, Client::Terrain::TerrainPolygon{.everything = true}));
     const auto far =
-        Client::World::TerrainPolygonOf(Client::World::CullingScene::Game, 0, {14350.0f, 12050.0f, 165.0f}, -45.0f);
-    EXPECT_FALSE(Client::Scenes::DarkSpiritSeen(spirit, far));
+        Client::Terrain::TerrainPolygonOf(Client::Terrain::CullingScene::Game, 0, {14350.0f, 12050.0f, 165.0f}, -45.0f);
+    EXPECT_FALSE(Client::Actors::Drawing::DarkSpiritSeen(spirit, far));
     spirit.state = 1;
-    Client::Scenes::MissTheView(spirit);
+    Client::Actors::Drawing::MissTheView(spirit);
     EXPECT_EQ(spirit.speed, 3.0f);
     EXPECT_EQ(spirit.state, 0);
     spirit.state = 4;
-    Client::Scenes::MissTheView(spirit);
+    Client::Actors::Drawing::MissTheView(spirit);
     EXPECT_EQ(spirit.state, 4);
 }
 
-// 0x417791: con el estado más allá de la tabla de 0x417f0c, la acción al dar la vuelta es la 0.
+// 0x417791: with the state past 0x417f0c's table, the action on turning around is 0.
 TEST(DarkSpiritTest, AStateBeyondTheTableTakesActionZero)
 {
-    const Client::Render::Models::Skeleton skeleton = RavenSkeleton();
-    auto particles = std::make_unique<Client::World::Particles>();
+    const Client::Models::Skeleton skeleton = RavenSkeleton();
+    auto particles = std::make_unique<Client::Particles::Particles>();
     DarkSpirit spirit;
     spirit.position = OwnerPosition + glm::vec3(0.0f, 0.0f, 350.0f);
     spirit.state = 6;
     spirit.animation.action = 1;
     spirit.animation.frame = 3.9f;
     CrtRandom random(5);
-    (void)Client::Scenes::StepDarkSpirit(spirit, skeleton,
-                                         Client::Scenes::DarkSpiritOwner{.position = OwnerPosition, .flags = 0}, 0x37,
-                                         *particles, 0.0f, random, 1);
+    (void)Client::Pets::StepDarkSpirit(spirit, skeleton,
+                                       Client::Pets::DarkSpiritOwner{.position = OwnerPosition, .flags = 0}, 0x37,
+                                       *particles, 0.0f, random, 1);
     EXPECT_EQ(spirit.animation.action, 0);
 }
 
-// Q-C131: en el mapa 0x37 ronda a 350 sobre el dueño; en los demás, a 250. La altura media sobre el
-// dueño, desde junto a él y pasada la subida, con la misma semilla.
+// Q-C131: on map 0x37 it circles at 350 above the owner; on the others, at 250. The mean height above the owner, from
+// beside it and past the climb, with the same seed.
 TEST(DarkSpiritTest, ItFliesHigherInTheLoginMap)
 {
-    const Client::Render::Models::Skeleton skeleton = RavenSkeleton();
+    const Client::Models::Skeleton skeleton = RavenSkeleton();
     const auto meanHeight = [&skeleton](std::uint8_t map)
     {
-        auto particles = std::make_unique<Client::World::Particles>();
+        auto particles = std::make_unique<Client::Particles::Particles>();
         DarkSpirit spirit;
         spirit.position = OwnerPosition + glm::vec3(0.0f, 0.0f, 250.0f);
         CrtRandom random(77);
@@ -543,9 +541,9 @@ TEST(DarkSpiritTest, ItFliesHigherInTheLoginMap)
         for (int step = 0; step < 3000; ++step)
         {
             particles->Clear();
-            (void)Client::Scenes::StepDarkSpirit(spirit, skeleton,
-                                                 Client::Scenes::DarkSpiritOwner{.position = OwnerPosition, .flags = 0},
-                                                 map, *particles, 0.0f, random, 1);
+            (void)Client::Pets::StepDarkSpirit(spirit, skeleton,
+                                               Client::Pets::DarkSpiritOwner{.position = OwnerPosition, .flags = 0},
+                                               map, *particles, 0.0f, random, 1);
             if (step >= 500)
             {
                 sum += static_cast<double>(spirit.position.z - OwnerPosition.z);

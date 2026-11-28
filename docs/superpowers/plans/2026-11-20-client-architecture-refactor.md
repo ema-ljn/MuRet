@@ -671,6 +671,8 @@ the `engine` root. AR1.3 does not hold AR2 back: it only has to land before AR5.
 
 ## Epic AR2: protocol and dispatch
 
+Detailed plan: [`2026-11-26-ar2-protocol-and-dispatch.md`](2026-11-26-ar2-protocol-and-dispatch.md).
+
 ### AR2.1 (design): packet layouts
 
 - `engine/Network/Field.h` (`Client::Network`): `Field<T, Offset, Endian>` and a `PacketLayout` with type (C1 to C4),
@@ -727,6 +729,8 @@ the `engine` root. AR1.3 does not hold AR2 back: it only has to land before AR5.
 
 ## Epic AR3: state per module
 
+Detailed plan: [`2026-11-26-ar3-state-per-module.md`](2026-11-26-ar3-state-per-module.md).
+
 ### AR3.1 (design): the globals registry and the `GameContext`
 
 - The reference generates `globals.tsv` from the data citations in `trazas.tsv` (the `datos` section, from
@@ -757,6 +761,9 @@ the `engine` root. AR1.3 does not hold AR2 back: it only has to land before AR5.
 the modules that left.
 
 ## Epic AR4: `Scenes/` into vertical modules
+
+Detailed plan: [`2026-11-27-ar4-scenes-into-modules.md`](2026-11-27-ar4-scenes-into-modules.md). What it left, AR4.6
+before AR5: [`2026-11-28-ar4.6-what-ar4-left.md`](2026-11-28-ar4.6-what-ar4-left.md).
 
 Five milestones, bottom-up in the graph. Each milestone is **a move** (`move.py --modules …`, with what is in `Scenes/`,
 `UI/`, `World/` and `GameLogic/` today for those modules, per the map), **a comments PR** (those of these files and their

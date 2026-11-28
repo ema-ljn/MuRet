@@ -13,23 +13,22 @@
 #include <string>
 #include <vector>
 
-// DisplayModes: lo que dice SDL del monitor principal.
-namespace Client::Platform
+namespace Client::Platform::Sdl
 {
-Core::Expected<std::vector<App::Resolution>, std::string> MonitorResolutions(const SdlContext& /*sdl*/)
+Core::Expected<std::vector<Resolution>, std::string> MonitorResolutions(const SdlContext& /*sdl*/)
 {
     const SDL_DisplayID display = SDL_GetPrimaryDisplay();
     if (display == 0)
     {
         return Core::Unexpected(std::string("no hay monitor principal: ") + SDL_GetError());
     }
-    std::vector<App::Resolution> resolutions;
+    std::vector<Resolution> resolutions;
     if (const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(display); desktop != nullptr)
     {
         resolutions.push_back({desktop->w, desktop->h});
     }
     int count = 0;
-    // Una sola reserva que se libera con SDL_free.
+    // One allocation, freed with SDL_free.
     const std::unique_ptr<SDL_DisplayMode*, decltype(&SDL_free)> modes(SDL_GetFullscreenDisplayModes(display, &count),
                                                                        &SDL_free);
     if (modes)
@@ -50,4 +49,4 @@ Core::Expected<std::vector<App::Resolution>, std::string> MonitorResolutions(con
     }
     return resolutions;
 }
-} // namespace Client::Platform
+} // namespace Client::Platform::Sdl

@@ -1,9 +1,9 @@
 #include "Network/Xor32Packet.h"
-#include "Protocol/Connection/MapServerMove.h"
+#include "Protocol/Session/MapServerMove.h"
 
 #include "Network/Delivery.h"
 #include "Network/Packet.h"
-#include "Protocol/BuildConstants.h"
+#include "Protocol/Session/BuildConstants.h"
 #include "Protocol/Outgoing.h"
 #include "Network/ProtocolError.h"
 
@@ -28,16 +28,16 @@ namespace
 {
 using Client::Network::Delivery;
 using Client::Network::Packet;
+using Client::Network::ProtocolError;
 using Client::Network::Xor32Decode;
-using Client::Protocol::ClientSerial;
-using Client::Protocol::ClientVersion;
 using Client::Protocol::Outgoing;
-using Client::Protocol::ProtocolError;
-using Client::Protocol::Connection::MapServerAuth;
-using Client::Protocol::Connection::MapServerCodes;
-using Client::Protocol::Connection::MapServerMove;
-using Client::Protocol::Connection::ReadMapServerMove;
-using Client::Protocol::Connection::WriteMapServerAuth;
+using Client::Protocol::Session::ClientSerial;
+using Client::Protocol::Session::ClientVersion;
+using Client::Protocol::Session::MapServerAuth;
+using Client::Protocol::Session::MapServerCodes;
+using Client::Protocol::Session::MapServerMove;
+using Client::Protocol::Session::ReadMapServerMove;
+using Client::Protocol::Session::WriteMapServerAuth;
 using Client::Tests::Bytes;
 using Client::Tests::BytesOf;
 using Client::Tests::ErrorOf;

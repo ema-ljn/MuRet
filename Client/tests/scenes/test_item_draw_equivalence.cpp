@@ -1,24 +1,26 @@
-#include "Scenes/CharacterDrawing.h"
+#include "Actors/Drawing/CharacterDrawing.h"
 
+#include "Assets/PlayerSkeleton.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
 #include "Data/Models/Model.h"
 #include "Data/Models/ModelFiles.h"
 #include "Data/Models/ModelTextures.h"
-#include "Data/Models/PlayerModels.h"
-#include "GameLogic/CharacterAppearance.h"
+#include "Tables/PlayerModels.h"
+#include "Kernel/CharacterAppearance.h"
 #include "Render/ModelBatch.h"
 #include "Render/ModelVertex.h"
 #include "Models/IModelLibrary.h"
 #include "Models/Pose.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/Pass3D.h"
 #include "Render/SpriteVertex.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/GameItemRenderState.h"
-#include "Scenes/GameItemSpecialDrawing.h"
-#include "Scenes/ItemDrawing.h"
-#include "Scenes/SceneCameras.h"
+#include "Actors/Drawing/GameItemRenderState.h"
+#include "Actors/Drawing/GameItemSpecialDrawing.h"
+#include "Actors/Drawing/ItemDrawing.h"
+#include "Camera/SceneCameras.h"
 
 #include "support/GoldenDir.h"
 
@@ -48,27 +50,27 @@
 // thing that differs. Each row names the difference of the plan that explains it.
 namespace
 {
+using Client::Actors::Drawing::DrawnCharacter;
+using Client::Actors::Drawing::ItemDrawContext;
+using Client::Actors::Drawing::ItemPart;
+using Client::Actors::Drawing::ItemPartOwner;
+using Client::Actors::Drawing::ItemSpecialDrawContext;
+using Client::Actors::Drawing::ObjectOutlinePass;
+using Client::Actors::Drawing::WornParts;
 using Client::Crt::CrtRandom;
 using Client::Data::Models::LoadModelFile;
 using Client::Data::Models::Model;
 using Client::Data::Models::ModelFile;
-using Client::GameLogic::BodyPart;
-using Client::GameLogic::CharacterAppearance;
-using Client::GameLogic::WornItem;
+using Client::Kernel::BodyPart;
+using Client::Kernel::CharacterAppearance;
+using Client::Kernel::WornItem;
+using Client::Models::IModelLibrary;
+using Client::Models::Skeleton;
 using Client::Render::ModelBatch;
 using Client::Render::ModelDrawCommand;
 using Client::Render::ModelDrawState;
 using Client::Render::ModelVertex;
 using Client::Render::TextureSlot;
-using Client::Render::Models::IModelLibrary;
-using Client::Render::Models::Skeleton;
-using Client::Scenes::DrawnCharacter;
-using Client::Scenes::ItemDrawContext;
-using Client::Scenes::ItemPart;
-using Client::Scenes::ItemPartOwner;
-using Client::Scenes::ItemSpecialDrawContext;
-using Client::Scenes::ObjectOutlinePass;
-using Client::Scenes::WornParts;
 
 constexpr std::uint16_t ArmorMale17 = 0x1212 + 16;
 constexpr std::uint16_t ArmorMale10 = 0x1212 + 9;
@@ -86,24 +88,24 @@ class PartModels final : public IModelLibrary
 public:
     [[nodiscard]] bool Load(const std::filesystem::path& dataRoot, std::uint16_t model)
     {
-        return LoadOne(dataRoot, Client::Data::Models::PlayerSkeletonModel) && LoadOne(dataRoot, model);
+        return LoadOne(dataRoot, Client::Tables::PlayerSkeletonModel) && LoadOne(dataRoot, model);
     }
 
-    [[nodiscard]] const Model* Find(std::uint16_t model) const override
+    [[nodiscard]] const Model* Find(Client::Models::ModelId model) const override
     {
-        const auto found = m_models.find(model);
+        const auto found = m_models.find(model.Value());
         return found == m_models.end() ? nullptr : &found->second;
     }
 
-    [[nodiscard]] const Skeleton* SkeletonOf(std::uint16_t model) const override
+    [[nodiscard]] const Skeleton* SkeletonOf(Client::Models::ModelId model) const override
     {
-        const auto found = m_skeletons.find(model);
+        const auto found = m_skeletons.find(model.Value());
         return found == m_skeletons.end() ? nullptr : &found->second;
     }
 
-    [[nodiscard]] std::span<const TextureSlot> MeshTextures(std::uint16_t model) const override
+    [[nodiscard]] std::span<const TextureSlot> MeshTextures(Client::Models::ModelId model) const override
     {
-        const auto found = m_slots.find(model);
+        const auto found = m_slots.find(model.Value());
         return found == m_slots.end() ? std::span<const TextureSlot>{} : std::span<const TextureSlot>(found->second);
     }
 
@@ -111,7 +113,7 @@ private:
     static std::optional<ModelFile> FileOf(std::uint16_t model)
     {
         for (const std::span<const ModelFile> table :
-             {Client::Data::Models::PlayerModelFiles(), Client::Data::Models::ItemModelFiles()})
+             {Client::Tables::PlayerModelFiles(), Client::Tables::ItemModelFiles()})
         {
             for (const ModelFile& file : table)
             {
@@ -139,9 +141,8 @@ private:
             return false;
         }
         Model read = std::move(loaded).Value();
-        auto skeleton = model == Client::Data::Models::PlayerSkeletonModel
-                            ? Client::Render::Models::MakePlayerSkeleton(read)
-                            : Client::Render::Models::MakeSkeleton(read);
+        auto skeleton = model == Client::Tables::PlayerSkeletonModel ? Client::Assets::MakePlayerSkeleton(read)
+                                                                     : Client::Models::MakeSkeleton(read);
         if (!skeleton.HasValue())
         {
             ADD_FAILURE() << "the skeleton of model " << model;
@@ -283,8 +284,7 @@ DrawnCharacter CharacterOf(const ItemDrawCase& drawn)
     appearance.bodyParts[static_cast<std::size_t>(BodyPart::Armor)] =
         WornItem{drawn.model, drawn.level, drawn.excellent, drawn.ancient};
     character.appearance = appearance;
-    character.object =
-        Client::Render::Models::ObjectTransform{{12880.0f, 15046.0f, 163.0f}, {0.0f, 0.0f, 100.0f}, 0.9f, 0.0f};
+    character.object = Client::Models::ObjectTransform{{12880.0f, 15046.0f, 163.0f}, {0.0f, 0.0f, 100.0f}, 0.9f, 0.0f};
     character.alpha = drawn.alpha;
     character.outlined = drawn.outlined;
     return character;
@@ -292,16 +292,17 @@ DrawnCharacter CharacterOf(const ItemDrawCase& drawn)
 
 Client::Render::Pass3D TestPass()
 {
-    return Client::Render::MakePass3D(Client::Core::PixelSize{1024, 768}, Client::Scenes::WorldViewport,
-                                      Client::Scenes::SelectionCamera());
+    return Client::Render::MakePass3D(Client::Core::PixelSize{1024, 768}, Client::Camera::WorldViewport,
+                                      Client::Camera::SelectionCamera());
 }
 
 Drawn DrawFirst(const PartModels& models, const ItemDrawCase& drawn)
 {
     Drawn result;
     result.batch.Begin(TestPass());
-    Client::Scenes::DrawCharacter(result.batch, models, CharacterOf(drawn), std::chrono::milliseconds{drawn.clock},
-                                  Client::Scenes::CharacterDrawPass::Parts);
+    Client::Actors::Drawing::DrawCharacter(result.batch, models, CharacterOf(drawn),
+                                           std::chrono::milliseconds{drawn.clock},
+                                           Client::Actors::Drawing::CharacterDrawPass::Parts);
     result.random = CrtRandom{}.State();
     return result;
 }
@@ -313,7 +314,7 @@ Drawn DrawFull(const PartModels& models, const ItemDrawCase& drawn)
     Drawn result;
     result.batch.Begin(TestPass());
     const DrawnCharacter character = CharacterOf(drawn);
-    const auto body = Client::Scenes::PoseCharacterBody(models, character);
+    const auto body = Client::Actors::Drawing::PoseCharacterBody(models, character);
     const Client::Core::Duration clock = std::chrono::milliseconds{drawn.clock};
     constexpr float PlayerOutlineScale = 1.2f;
     const auto inner = static_cast<float>(static_cast<double>(PlayerOutlineScale) -
@@ -339,8 +340,8 @@ Drawn DrawFull(const PartModels& models, const ItemDrawCase& drawn)
                                 .ancient = drawn.ancient ? std::uint8_t{1} : std::uint8_t{0}};
     const auto worldClock = static_cast<float>(drawn.clock);
     CrtRandom random;
-    Client::Scenes::GameItemRenderState render;
-    Client::Scenes::UpdateGameItemGlowPulse(render, worldClock);
+    Client::Actors::Drawing::GameItemRenderState render;
+    Client::Actors::Drawing::UpdateGameItemGlowPulse(render, worldClock);
     ItemSpecialDrawContext special;
     special.flags = 2;
     special.worldClock = worldClock;
@@ -351,8 +352,8 @@ Drawn DrawFull(const PartModels& models, const ItemDrawCase& drawn)
     context.glowPulse = render.glowPulse;
     context.selections = &render.selections;
     context.glowDetail = drawn.detail;
-    const auto done =
-        Client::Scenes::DrawWornParts(result.batch, models, owner, parts, drawn.characterClass, clock, context, {});
+    const auto done = Client::Actors::Drawing::DrawWornParts(result.batch, models, owner, parts, drawn.characterClass,
+                                                             clock, context, {});
     EXPECT_TRUE(done.HasValue()) << (done.HasValue() ? std::string{} : done.Error());
     result.random = random.State();
     return result;

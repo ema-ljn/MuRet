@@ -1,25 +1,30 @@
 #include "Network/Xor32Packet.h"
-#include "Scenes/GameGates.h"
+#include "Movement/GameGates.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Tables/GateRecord.h"
 #include "Tables/GateTable.h"
-#include "GameLogic/GateDecision.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "Scenes/GameDialogSteps.h"
-#include "Protocol/OptionData.h"
+#include "Movement/GateDecision.h"
+#include "Kernel/ActorState.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Hud/Dialogs/GameDialogSteps.h"
+#include "Protocol/Player/OptionData.h"
 #include "Protocol/Outgoing.h"
-#include "UI/MacroFile.h"
+#include "Tables/MacroFile.h"
 #include "support/Bytes.h"
 #include "support/SameBytes.h"
 #include "support/GateFiles.h"
 #include "support/GoldenDir.h"
 #include "support/FileBytes.h"
 #include "support/PlayerActors.h"
+#include "Movement/GameMovementState.h"
+#include "Chat/ChatRuntime.h"
+#include "Ui/ChatInput.h"
+#include "Items/HudItems.h"
+#include "Ui/GameUiState.h"
 
 #include <gtest/gtest.h>
 
@@ -36,11 +41,11 @@
 
 namespace
 {
-using Client::Data::Tables::GateRecord;
-using Client::Data::Tables::GateTable;
-using Client::GameLogic::GateWarning;
-using Client::Scenes::CheckGameGates;
-using Client::Scenes::GameGateContext;
+using Client::Movement::CheckGameGates;
+using Client::Movement::GameGateContext;
+using Client::Movement::GateWarning;
+using Client::Tables::GateRecord;
+using Client::Tables::GateTable;
 using Client::Tests::AfterDraws;
 using Client::Tests::GateTableBytes;
 
@@ -59,14 +64,14 @@ struct Harness
         world->OwnCharacter().equipment[8].id = 0xffff;
         context.requestGate = [this](std::uint8_t gate) { sent.push_back(gate); };
     }
-    std::unique_ptr<Client::Scenes::WorldState> world = std::make_unique<Client::Scenes::WorldState>();
+    std::unique_ptr<Client::Kernel::WorldState> world = std::make_unique<Client::Kernel::WorldState>();
     Client::Crt::CrtRandom random{1};
     GateTable gates;
     std::vector<std::uint8_t> sent;
     GameGateContext context{.world = *world, .gates = gates, .random = random, .ticksMs = 3000};
 };
 
-// 0x599f41..0x59a038: X>=min, Y>=min, X<=max, Y<=max, luego contador.
+// 0x599f41..0x59a038: X>=min, Y>=min, X<=max, Y<=max, then the counter.
 TEST(GameGatesTest, RectangleTestsConsumeOnlyTheShortCircuitPrefix)
 {
     struct Case
@@ -108,7 +113,7 @@ TEST(GameGatesTest, ABlockedHeroStillReadsTheRectangleAndCounter)
     EXPECT_EQ(tested.random.State(), AfterDraws(1, 20).State());
 }
 
-// Sigue el barrido aun después de poner la espera: 0x59adcc vuelve hasta el gate 255.
+// The sweep goes on even after setting the wait: 0x59adcc loops up to gate 255.
 TEST(GameGatesTest, ARequestedGatePreservesSendCounterAndOwnRecordOrderAndKeepsScanning)
 {
     Harness tested({{23, Entry}, {24, Entry}});
@@ -263,7 +268,7 @@ TEST(GameGatesTest, SiegeMacroBoundaryOccursAfterSendAndWaitBeforePendingAndTarg
     EXPECT_EQ(tested.world->Runtime().selectedTargets[0], 9);
     EXPECT_EQ(tested.world->Runtime().movement.movementTarget, 8);
 }
-// 0x59ad2a..0x59ad73: el F3 30 y Macro.txt van después del pedido y la espera, antes de pending/objetivos.
+// 0x59ad2a..0x59ad73: the F3 30 and Macro.txt go after the request and the wait, before pending/targets.
 TEST(GameGatesTest, SiegeDestinationsSaveOptionsAndMacrosBeforeCleaningTheTargets)
 {
     for (const std::uint8_t map : {std::uint8_t{30}, std::uint8_t{31}})
@@ -285,7 +290,7 @@ TEST(GameGatesTest, SiegeDestinationsSaveOptionsAndMacrosBeforeCleaningTheTarget
         runtime.ui.chatModes.placement = 1;
         runtime.chat.log.rows = 9;
         runtime.chat.log.alpha = 0.5f;
-        runtime.chat.input.macros[0] = "uno";
+        runtime.chatInput.macros[0] = "uno";
         std::vector<Client::Protocol::Outgoing> options;
         std::string macros;
         tested.context.saveOptionsAndMacros = [&]() -> Client::Core::Expected<void, std::string>
@@ -297,12 +302,12 @@ TEST(GameGatesTest, SiegeDestinationsSaveOptionsAndMacrosBeforeCleaningTheTarget
             EXPECT_EQ(runtime.selectedTargets[0], 9);
             EXPECT_EQ(runtime.movement.movementTarget, 8);
             EXPECT_EQ(tested.random.State(), AfterDraws(1, 28).State());
-            auto body = Client::Scenes::OptionBodyOf(world, tested.random, std::uint8_t{0});
+            auto body = Client::Hud::Dialogs::OptionBodyOf(world, tested.random, std::uint8_t{0});
             if (!body.HasValue())
                 return Client::Core::Unexpected(std::move(body).Error());
-            options.push_back(Client::Protocol::OptionData::WriteOptionData(body.Value()));
-            macros = Client::UI::WrittenMacros(runtime.chat.input.macros);
-            // 61c210 abre/cierra dentro del acceso de599ef0: el cierre interior no consume3.848 rand().
+            options.push_back(Client::Protocol::Player::WriteOptionData(body.Value()));
+            macros = Client::Tables::WrittenMacros(runtime.chatInput.macros);
+            // 0x61c210 opens/closes inside 0x599ef0's access: the inner close does not consume 3848 rand().
             EXPECT_EQ(runtime.ownRecordDepth, 1);
             EXPECT_EQ(tested.random.State(), AfterDraws(1, 28).State());
             return {};
@@ -393,7 +398,7 @@ TEST_F(GoldenGameGates, GateTwentyThreeUsesTheRealLorenciaRectangleAndLevel)
     ASSERT_TRUE(path.has_value());
     const auto file = Client::Tests::ReadFileBytes(*path);
     ASSERT_TRUE(file.has_value());
-    const auto loaded = Client::Data::Tables::LoadGateTable(std::as_bytes(std::span(*file)));
+    const auto loaded = Client::Tables::LoadGateTable(std::as_bytes(std::span(*file)));
     ASSERT_TRUE(loaded.HasValue());
     for (const std::uint16_t level : {std::uint16_t{9}, std::uint16_t{10}})
     {
@@ -425,7 +430,7 @@ TEST_F(GoldenGameGates, TheRealGate102ReportsTheMacroBoundaryAfterSendingItsOwnI
     ASSERT_TRUE(path.has_value());
     const auto file = Client::Tests::ReadFileBytes(*path);
     ASSERT_TRUE(file.has_value());
-    const auto loaded = Client::Data::Tables::LoadGateTable(std::as_bytes(std::span(*file)));
+    const auto loaded = Client::Tables::LoadGateTable(std::as_bytes(std::span(*file)));
     ASSERT_TRUE(loaded.HasValue());
     Harness tested;
     tested.gates = loaded.Value();

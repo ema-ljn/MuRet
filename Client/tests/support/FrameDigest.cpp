@@ -8,15 +8,16 @@
 #include "Render/Text/TextBox.h"
 #include "Render/Text/TextStyle.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/ChatLog.h"
-#include "UI/PanelRegistry.h"
+#include "Kernel/ActorState.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Ui/ChatLog.h"
+#include "Ui/PanelRegistry.h"
 #include "support/Fnv1a.h"
 #include "support/RecordingFrameTarget.h"
 #include "support/RecordingTextDrawer.h"
+#include "Chat/ChatRuntime.h"
 
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/vector_float2.hpp>
@@ -286,15 +287,15 @@ std::uint64_t DrawOf(const RecordedFrame& frame)
     return writer.Hash();
 }
 
-std::uint64_t StateOf(const Scenes::WorldState& world)
+std::uint64_t StateOf(const Kernel::WorldState& world)
 {
     Fnv1aWriter writer;
-    const Scenes::WorldRuntime& runtime = world.Runtime();
+    const Kernel::WorldRuntime& runtime = world.Runtime();
     writer.Add(runtime.map);
     const auto actors = world.Actors();
     for (std::size_t index = 0; index < actors.size(); ++index)
     {
-        const Scenes::ActorState& actor = actors[index];
+        const Kernel::ActorState& actor = actors[index];
         if (!actor.alive)
         {
             continue;
@@ -305,18 +306,18 @@ std::uint64_t StateOf(const Scenes::WorldState& world)
         writer.Add(actor.position);
         writer.Add(actor.animation.action);
     }
-    const Scenes::OwnCharacterRecord& own = world.OwnCharacter();
+    const Kernel::OwnCharacterRecord& own = world.OwnCharacter();
     writer.Add(own.life);
     writer.Add(own.mana);
     writer.Add(own.zen);
-    const UI::PanelState& panels = runtime.panels;
+    const Ui::PanelState& panels = runtime.panels;
     for (const std::uint8_t open : {panels.inventory, panels.character, panels.party, panels.warehouse, panels.chaosBox,
                                     panels.personalShop, panels.npcShop, panels.trade, panels.eventNpc})
     {
         writer.Add(open);
     }
     writer.Add(static_cast<std::uint64_t>(runtime.chat.log.entries.size()));
-    for (const UI::ChatEntry& entry : runtime.chat.log.entries)
+    for (const Ui::ChatEntry& entry : runtime.chat.log.entries)
     {
         writer.Add(std::string_view{entry.name});
         writer.Add(std::string_view{entry.text});
@@ -327,7 +328,7 @@ std::uint64_t StateOf(const Scenes::WorldState& world)
 } // namespace
 
 FrameDigest DigestOf(const RecordedFrame& frame, std::span<const std::byte> sentThisFrame, std::uint32_t randState,
-                     const Scenes::WorldState& world)
+                     const Kernel::WorldState& world)
 {
     return FrameDigest{
         .draw = DrawOf(frame), .sent = Fnv1a64(sentThisFrame), .randState = randState, .state = StateOf(world)};

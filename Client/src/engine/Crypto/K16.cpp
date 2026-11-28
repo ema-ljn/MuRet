@@ -4,10 +4,10 @@
 #include <cstdint>
 #include <span>
 
-namespace Client::Data::Terrain
+namespace Client::Crypto
 {
-// Las cuentas se hacen en int, como todo en C++, y cada resultado vuelve a 8 bits con un cast
-// explícito: eso es lo que hace dar la vuelta (0x10 - 0x20 da 0xF0, 0xF0 + 0x3D da 0x2D).
+// Arithmetic in int, as everything in C++, and each result back to 8 bits with an explicit cast: that is what wraps
+// (0x10 - 0x20 gives 0xF0, 0xF0 + 0x3D gives 0x2D).
 void DecryptK16(std::span<std::byte> bytes)
 {
     std::uint8_t previous = K16Seed;
@@ -19,4 +19,17 @@ void DecryptK16(std::span<std::byte> bytes)
         previous = static_cast<std::uint8_t>(encrypted + K16Step);
     }
 }
-} // namespace Client::Data::Terrain
+
+void EncryptK16(std::span<std::byte> bytes)
+{
+    std::uint8_t previous = K16Seed;
+    for (std::size_t i = 0; i < bytes.size(); ++i)
+    {
+        const auto plain = std::to_integer<std::uint8_t>(bytes[i]);
+        const auto key = std::to_integer<std::uint8_t>(K16Key[i % K16Key.size()]);
+        const auto encrypted = static_cast<std::uint8_t>(static_cast<std::uint8_t>(plain + previous) ^ key);
+        bytes[i] = std::byte{encrypted};
+        previous = static_cast<std::uint8_t>(encrypted + K16Step);
+    }
+}
+} // namespace Client::Crypto

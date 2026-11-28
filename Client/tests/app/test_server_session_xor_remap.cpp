@@ -1,5 +1,5 @@
 #include "App/LabXorRemapTables.h"
-#include "App/SessionState.h"
+#include "Session/SessionState.h"
 #include "Network/XorRemap/XorRemapObfuscation.h"
 
 #include "support/AppPrinters.h"
@@ -18,8 +18,8 @@
 namespace
 {
 using Client::App::LabXorRemapTables;
-using Client::App::SessionState;
-using Client::Network::XorRemapObfuscation;
+using Client::Network::XorRemap::XorRemapObfuscation;
+using Client::Session::SessionState;
 using Client::Tests::Bytes;
 using Client::Tests::Hello;
 using Client::Tests::Join;

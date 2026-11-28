@@ -1,5 +1,7 @@
 #include "Models/IModelLibrary.h"
-#include "Scenes/FaunaDrawing.h"
+#include "Actors/Drawing/PosePublishing.h"
+#include "Kernel/PoseBuffer.h"
+#include "Fauna/FaunaDrawing.h"
 
 #include "Crt/CrtRandom.h"
 #include "Data/Models/Model.h"
@@ -11,15 +13,17 @@
 #include "Models/Cloth.h"
 #include "Math/OriginalRotation.h"
 #include "Models/Skeleton.h"
-#include "Scenes/CharacterDrawing.h"
-#include "Scenes/FaunaObject.h"
-#include "Scenes/FaunaState.h"
-#include "Scenes/WorldObjectsDrawing.h"
-#include "World/WorldObjects.h"
-#include "World/Sprites.h"
-#include "World/TerrainCulling.h"
-#include "World/TerrainLighting.h"
-#include "World/WorldTerrain.h"
+#include "Models/ModelId.h"
+#include "Actors/Drawing/CharacterDrawing.h"
+#include "Fauna/FaunaObject.h"
+#include "Fauna/FaunaState.h"
+#include "Kernel/WorldObject.h"
+#include "Kernel/ObjectPass.h"
+#include "WorldObjects/WorldObjectsDrawing.h"
+#include "Particles/Sprites.h"
+#include "Terrain/TerrainCulling.h"
+#include "Terrain/TerrainLighting.h"
+#include "Terrain/WorldTerrain.h"
 
 #include "support/SyntheticModels.h"
 
@@ -34,26 +38,26 @@
 
 namespace
 {
-class Models : public Client::Render::Models::IModelLibrary
+class Models : public Client::Models::IModelLibrary
 {
 public:
     Client::Data::Models::Model model = Client::Tests::SampleModel();
-    Client::Render::Models::Skeleton skeleton;
+    Client::Models::Skeleton skeleton;
     Models()
     {
-        auto loaded = Client::Render::Models::MakeSkeleton(model);
+        auto loaded = Client::Models::MakeSkeleton(model);
         if (loaded.HasValue())
             skeleton = loaded.Value();
     }
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return &model;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return &skeleton;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return {};
     }
@@ -61,16 +65,16 @@ public:
 class FaunaDrawingTest : public ::testing::Test
 {
 protected:
-    Client::Scenes::FaunaState m_fauna;
+    Client::Fauna::FaunaState m_fauna;
     Models m_models;
-    Client::World::WorldTerrain m_terrain;
-    Client::World::TerrainLighting m_light;
-    Client::World::TerrainPolygon m_polygon{.everything = true};
-    Client::Render::Models::ClothWorld m_cloth;
-    Client::World::FrameSprites m_sprites;
-    Client::Scenes::FaunaDrawCarry m_carry;
+    Client::Terrain::WorldTerrain m_terrain;
+    Client::Terrain::TerrainLighting m_light;
+    Client::Terrain::TerrainPolygon m_polygon{.everything = true};
+    Client::Models::ClothWorld m_cloth;
+    Client::Particles::FrameSprites m_sprites;
+    Client::Kernel::PoseBuffer m_carry;
     Client::Render::ModelBatch m_batch;
-    Client::Scenes::FaunaDrawContext Context()
+    Client::Fauna::FaunaDrawContext Context()
     {
         return {m_fauna, m_models, m_terrain, m_light, m_polygon, m_cloth, m_sprites, m_carry, 0, 0, {}};
     }
@@ -79,7 +83,7 @@ protected:
         m_terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
         m_terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     }
-    void Live(Client::Scenes::FaunaObject& object, std::int16_t model)
+    void Live(Client::Fauna::FaunaObject& object, std::int16_t model)
     {
         object.active = 1;
         object.model = model;
@@ -151,7 +155,7 @@ TEST_F(FaunaDrawingTest, ButterflySpendsOneSharedDrawAndCreatesOneSprite)
 TEST_F(FaunaDrawingTest, ABodyUsesTheRetainedDummyBoneInsteadOfARecreatedIdentity)
 {
     Live(m_fauna.Birds()[0], 0xad);
-    m_carry.bones.resize(3, Client::Render::Models::BoneTransform(0));
+    m_carry.bones.resize(3, Client::Math::BoneTransform(0));
     m_carry.bones[2][3] = {7, 8, 9};
     auto context = Context();
     const auto result = DrawGameBirds(m_batch, context);
@@ -178,41 +182,44 @@ TEST_F(FaunaDrawingTest, AnIntermediateFrameDrawsWithoutRepeatingNativeMutations
 }
 TEST_F(FaunaDrawingTest, ThePrecedingWorldObjectsPublishOnlyActualPoses)
 {
-    std::array<Client::World::WorldObject, 1> objects{};
+    std::array<Client::Kernel::WorldObject, 1> objects{};
     objects[0].type = 0;
     objects[0].transform.position = {1000, 1000, 0};
-    Client::Scenes::GameObjectPass pass;
+    Client::Kernel::GameObjectPass pass;
     pass.map = 0;
     pass.originalFrame = true;
     pass.random = &m_cloth.random;
     int publications = 0;
-    pass.onPose = [&](const Client::Scenes::DrawnObject& drawn)
+    pass.onPose = [&](const Client::Actors::Drawing::DrawnObject& drawn)
     {
         ++publications;
-        return PublishFaunaPose(m_carry, m_models, drawn, true);
+        return Client::Actors::Drawing::PublishPose(m_carry, m_models, drawn, true);
     };
-    const auto result = DrawGameWorldObjects(m_batch, m_models, objects, m_polygon, &m_light, {}, pass);
+    const auto result =
+        Client::WorldObjects::DrawGameWorldObjects(m_batch, m_models, objects, m_polygon, &m_light, {}, pass);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(publications, 1);
     EXPECT_TRUE(m_carry.models.contains(0));
     objects[0].alpha = 0;
-    ASSERT_TRUE(DrawGameWorldObjects(m_batch, m_models, objects, m_polygon, &m_light, {}, pass).HasValue());
+    ASSERT_TRUE(Client::WorldObjects::DrawGameWorldObjects(m_batch, m_models, objects, m_polygon, &m_light, {}, pass)
+                    .HasValue());
     EXPECT_EQ(publications, 1);
 }
 
 TEST_F(FaunaDrawingTest, AnIntermediateWorldDrawDoesNotPublishTheNativeScratchAgain)
 {
-    std::array<Client::World::WorldObject, 1> objects{};
+    std::array<Client::Kernel::WorldObject, 1> objects{};
     objects[0].transform.position = {1000, 1000, 0};
-    Client::Scenes::GameObjectPass pass;
+    Client::Kernel::GameObjectPass pass;
     pass.originalFrame = false;
     int publications = 0;
-    pass.onPose = [&](const Client::Scenes::DrawnObject& drawn)
+    pass.onPose = [&](const Client::Actors::Drawing::DrawnObject& drawn)
     {
         ++publications;
-        return PublishFaunaPose(m_carry, m_models, drawn, true);
+        return Client::Actors::Drawing::PublishPose(m_carry, m_models, drawn, true);
     };
-    const auto result = DrawGameWorldObjects(m_batch, m_models, objects, m_polygon, &m_light, {}, pass);
+    const auto result =
+        Client::WorldObjects::DrawGameWorldObjects(m_batch, m_models, objects, m_polygon, &m_light, {}, pass);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(publications, 0);
     EXPECT_TRUE(m_carry.bones.empty());
@@ -233,9 +240,9 @@ TEST_F(FaunaDrawingTest, AShadowPublishesTheRetainedOriginUsedByTheNextTranspare
     const auto drawn = DrawGameBirds(m_batch, context);
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     ASSERT_TRUE(m_sprites.Sprites()[2].alive);
-    // El primer sprite ya tuvo spillF32 al sumar300; no restarlo para reconstruir su componente local.
-    const auto expected = Client::Render::Models::OriginalTransformPosition(
-        Client::Render::Models::OriginalMatrixOf(m_carry.bones[1]), {-5, 0, 0}, 1, {1000, 1000, 0});
+    // The first sprite already had an F32 spill when adding 300; do not subtract it to rebuild its local component.
+    const auto expected = Client::Math::OriginalTransformPosition(Client::Math::OriginalMatrixOf(m_carry.bones[1]),
+                                                                  {-5, 0, 0}, 1, {1000, 1000, 0});
     EXPECT_EQ(m_sprites.Sprites()[2].position, expected);
     ASSERT_TRUE(m_carry.models.contains(0xbc));
     EXPECT_EQ(m_carry.models.at(0xbc).position, glm::vec3(2000, 2100, 0));
@@ -299,14 +306,14 @@ TEST_F(FaunaDrawingTest, DurableFixedHeightFeedsBirdAndFishShadowsAndTheirModelO
 }
 TEST_F(FaunaDrawingTest, TransparentFloorItemsPublishBonesWithoutReplacingTheMeshScratch)
 {
-    Client::Scenes::DrawnObject item;
+    Client::Actors::Drawing::DrawnObject item;
     item.model = 0xad;
     item.alpha = 0;
     item.transform.position = {1000, 2000, 3000};
     item.transform.scale = 3;
     m_carry.meshes.resize(1);
     m_carry.meshes[0].positions = {{7, 8, 9}};
-    ASSERT_TRUE(Client::Scenes::PublishFaunaFloorPose(m_carry, m_models, item).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::PublishFloorPose(m_carry, m_models, item).HasValue());
     ASSERT_FALSE(m_carry.bones.empty());
     EXPECT_EQ(m_carry.meshes[0].positions.front(), glm::vec3(7, 8, 9));
     EXPECT_EQ(m_carry.models.at(0xad).position, item.transform.position);
@@ -327,20 +334,21 @@ TEST_F(FaunaDrawingTest, AProjectedFrameKeepsItsPosesInTheBorrowedFrameScratch)
     EXPECT_EQ(m_fauna.Birds()[0].seen, 0);
     EXPECT_EQ(m_cloth.random.State(), 1U);
 }
-// 0x5ffdf0 con el segundo argumento en 0: 0x4eb860 (bandera en 1) no toca el hueso dummy del scratch y 0x4ebc80, con
-// Translate en 0, lleva el vértice solo por esa matriz, sin la escala ni el origen del objeto.
+// 0x5ffdf0 with the second argument at 0: 0x4eb860 (flag at 1) does not touch the scratch's dummy bone and 0x4ebc80,
+// with Translate at 0, takes the vertex only through that matrix, without the object's scale or origin.
 TEST_F(FaunaDrawingTest, WorldBodiesDrawThePublishedDummyScratchInsteadOfReposingFromIdentity)
 {
-    std::array<Client::World::WorldObject, 1> objects{};
+    std::array<Client::Kernel::WorldObject, 1> objects{};
     objects[0].transform.position = {1000, 1000, 300};
-    m_carry.bones.resize(3, Client::Render::Models::BoneTransform(0));
+    m_carry.bones.resize(3, Client::Math::BoneTransform(0));
     m_carry.bones[2][3] = {7, 8, 9};
-    Client::Scenes::GameObjectPass pass;
+    Client::Kernel::GameObjectPass pass;
     pass.random = &m_cloth.random;
     pass.retainedPose = &m_carry;
-    pass.onPose = [&](const Client::Scenes::DrawnObject& object)
-    { return PublishFaunaPose(m_carry, m_models, object, true); };
-    ASSERT_TRUE(DrawGameWorldObjects(m_batch, m_models, objects, m_polygon, &m_light, {}, pass).HasValue());
+    pass.onPose = [&](const Client::Actors::Drawing::DrawnObject& object)
+    { return Client::Actors::Drawing::PublishPose(m_carry, m_models, object, true); };
+    ASSERT_TRUE(Client::WorldObjects::DrawGameWorldObjects(m_batch, m_models, objects, m_polygon, &m_light, {}, pass)
+                    .HasValue());
     ASSERT_FALSE(m_batch.Vertices().empty());
     EXPECT_EQ(m_batch.Vertices()[0].position, glm::vec3(7, 8, 9));
 }
@@ -348,37 +356,20 @@ TEST_F(FaunaDrawingTest, WorldBodiesDrawThePublishedDummyScratchInsteadOfReposin
 
 namespace
 {
-// Q-C347: una malla con un vértice en un hueso que no existe (la 1 de Object36.bmd de Crywolf nombra el −8888) no
-// queda posada y se vacía su scratch; las demás se posan y la publicación sigue.
-TEST_F(FaunaDrawingTest, AMeshOnAMissingBoneIsLeftUnposedAndTheOthersPose)
-{
-    auto broken = Client::Tests::SampleMesh();
-    ASSERT_FALSE(broken.vertices.empty());
-    broken.vertices[0].bone = -8888;
-    m_models.model.meshes.push_back(broken);
-    m_carry.meshes.resize(2);
-    m_carry.meshes[1].positions = {glm::vec3(1.0f)};
-    m_carry.meshes[1].normals = {glm::vec3(0.0f, 0.0f, 1.0f)};
-    const std::vector<Client::Render::Models::BoneTransform> bones(3, Client::Render::Models::BoneTransform(1.0f));
-    const Client::Render::Models::ObjectTransform transform{.position = {1000, 1000, 300}};
-    ASSERT_TRUE(PublishFaunaPoseRaw(m_carry, m_models, 0x24, bones, transform, false).HasValue());
-    EXPECT_EQ(m_carry.meshes[0].positions.size(), m_models.model.meshes[0].vertices.size());
-    EXPECT_TRUE(m_carry.meshes[1].positions.empty());
-    EXPECT_TRUE(m_carry.meshes[1].normals.empty());
-}
-
 TEST_F(FaunaDrawingTest, CharacterBodiesInitializeDummyMatricesFromTheSharedScratchBeforePosing)
 {
-    m_carry.bones.resize(3, Client::Render::Models::BoneTransform(0));
+    m_carry.bones.resize(3, Client::Math::BoneTransform(0));
     m_carry.bones[2][3] = {7, 8, 9};
-    Client::Scenes::DrawnCharacter character;
+    Client::Actors::Drawing::DrawnCharacter character;
     character.object.position = {1000, 1000, 300};
     character.castsShadow = false;
-    character.poseBones = [&](std::uint16_t)
-    { return std::span<const Client::Render::Models::BoneTransform>(m_carry.bones); };
-    character.onPose = [&](std::uint16_t model, std::span<const Client::Render::Models::BoneTransform> bones,
-                           const Client::Render::Models::ObjectTransform& transform, bool translated)
-    { EXPECT_TRUE(PublishFaunaPoseRaw(m_carry, m_models, model, bones, transform, translated).HasValue()); };
+    character.poseBones = [&](std::uint16_t) { return std::span<const Client::Math::BoneTransform>(m_carry.bones); };
+    character.onPose = [&](std::uint16_t model, std::span<const Client::Math::BoneTransform> bones,
+                           const Client::Models::ObjectTransform& transform, bool translated)
+    {
+        EXPECT_TRUE(
+            Client::Actors::Drawing::PublishPoseRaw(m_carry, m_models, model, bones, transform, translated).HasValue());
+    };
     DrawCharacter(m_batch, m_models, character, {});
     ASSERT_FALSE(m_batch.Vertices().empty());
     EXPECT_EQ(m_batch.Vertices()[0].position, glm::vec3(1007, 1008, 309));

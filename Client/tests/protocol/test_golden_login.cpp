@@ -5,11 +5,11 @@
 #include "Network/Packet.h"
 #include "Network/PacketSerials.h"
 #include "Network/Xor32Packet.h"
-#include "Protocol/BuildConstants.h"
-#include "Protocol/Connection/Hello.h"
-#include "Protocol/Connection/Keepalive.h"
-#include "Protocol/Connection/Login.h"
-#include "Protocol/Connection/ServerList.h"
+#include "Protocol/Session/BuildConstants.h"
+#include "Protocol/Session/Hello.h"
+#include "Protocol/Session/Keepalive.h"
+#include "Protocol/Session/Login.h"
+#include "Protocol/Session/ServerList.h"
 
 #include "support/Bytes.h"
 #include "support/FileBytes.h"
@@ -43,22 +43,22 @@
 namespace
 {
 using Client::Core::ByteReader;
+using Client::Crypto::DecryptionKey;
+using Client::Crypto::LoadDecryptionKey;
 using Client::Network::DecryptPacket;
 using Client::Network::Packet;
 using Client::Network::PacketSerials;
 using Client::Network::PacketType;
 using Client::Network::Xor32Decode;
-using Client::Network::Crypto::DecryptionKey;
-using Client::Network::Crypto::LoadDecryptionKey;
-using Client::Protocol::VersionSize;
-using Client::Protocol::Connection::HelloAccepted;
-using Client::Protocol::Connection::LoginAccepted;
-using Client::Protocol::Connection::ReadLoginResult;
-using Client::Protocol::Connection::ReadServerAddress;
-using Client::Protocol::Connection::ReadServerHello;
-using Client::Protocol::Connection::WriteKeepalive;
-using Client::Protocol::Connection::WriteServerListRequest;
-using Client::Protocol::Connection::WriteServerSelect;
+using Client::Protocol::Session::HelloAccepted;
+using Client::Protocol::Session::LoginAccepted;
+using Client::Protocol::Session::ReadLoginResult;
+using Client::Protocol::Session::ReadServerAddress;
+using Client::Protocol::Session::ReadServerHello;
+using Client::Protocol::Session::VersionSize;
+using Client::Protocol::Session::WriteKeepalive;
+using Client::Protocol::Session::WriteServerListRequest;
+using Client::Protocol::Session::WriteServerSelect;
 using Client::Tests::Bytes;
 using Client::Tests::BytesOf;
 using Client::Tests::CutPackets;
@@ -83,12 +83,12 @@ constexpr std::uint16_t GameServerPort = 55901;
 constexpr std::byte FoxAntiMask{0xAA};
 
 // Los opcodes y subcódigos que se buscan en el cable (04, "El flujo de conexión").
-constexpr std::uint8_t ConnectOpcode = 0xF1;   // F1: saludo, login, cierre y aviso
-constexpr std::uint8_t HelloSubcode = 0x00;    // F1 00, el saludo
-constexpr std::uint8_t LoginSubcode = 0x01;    // F1 01, el login y su respuesta
-constexpr std::uint8_t CloseSubcode = 0x02;    // F1 02, que el research del servidor llama cierre
-constexpr std::uint8_t KeepaliveOpcode = 0x0E; // 0E, el keepalive
-constexpr std::uint8_t ServerListOpcode = 0xF4;
+constexpr Client::Network::Opcode ConnectOpcode{0xF1};   // F1: saludo, login, cierre y aviso
+constexpr std::uint8_t HelloSubcode = 0x00;              // F1 00, el saludo
+constexpr std::uint8_t LoginSubcode = 0x01;              // F1 01, el login y su respuesta
+constexpr std::uint8_t CloseSubcode = 0x02;              // F1 02, que el research del servidor llama cierre
+constexpr Client::Network::Opcode KeepaliveOpcode{0x0E}; // 0E, el keepalive
+constexpr Client::Network::Opcode ServerListOpcode{0xF4};
 constexpr std::uint8_t ListRequestSubcode = 0x02; // F4 02, pedir la lista, y la del laboratorio
 constexpr std::uint8_t AddressSubcode = 0x03;     // F4 03, elegir y la respuesta
 

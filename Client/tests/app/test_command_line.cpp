@@ -1,7 +1,7 @@
 #include "App/CommandLine.h"
 
-#include "App/PacingMode.h"
-#include "App/ServerAddress.h"
+#include "Kernel/PacingMode.h"
+#include "Session/ServerAddress.h"
 #include "Platform/VSyncMode.h"
 #include "Core/PathText.h"
 #include "support/CommandLineTesting.h"
@@ -19,10 +19,10 @@ namespace
 {
 using Client::App::CommandLine;
 using Client::App::CommandLineExit;
-using Client::App::PacingMode;
-using Client::App::ServerAddress;
 using Client::App::UsageErrorExitCode;
-using Client::App::VSyncMode;
+using Client::Kernel::PacingMode;
+using Client::Platform::VSyncMode;
+using Client::Session::ServerAddress;
 using Client::Tests::Contains;
 using Client::Tests::ExitOf;
 using Client::Tests::Parsed;

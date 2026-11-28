@@ -2,7 +2,8 @@
 #
 # The engine (src/engine/) builds as four libraries, cut by what the code sees (ADR 0028): Engine sees neither SDL
 # nor OpenGL, Platform sees SDL (Platform/Sdl/), OpenGL sees OpenGL (Render/Gl/) and Audio sees SDL3_mixer
-# (Audio/Sdl/). ClientLib is the game and the app, static until AR4 and AR5, and Main is the executable (main.exe).
+# (Audio/Sdl/). Game is the game (src/game/), the fifth library, ClientLib is the app, static until AR5, and Main is
+# the executable (main.exe).
 # The tests are in tests/, one executable per file as in sven-n/MuMain (tests/CMakeLists.txt).
 
 find_package(SDL3 CONFIG REQUIRED)
@@ -103,33 +104,47 @@ mu_add_library(Audio SOURCES ${audio_sources} HEADERS ${audio_headers} LINK Engi
 target_link_libraries(Audio PRIVATE SDL3::SDL3
     $<IF:$<TARGET_EXISTS:SDL3_mixer::SDL3_mixer>,SDL3_mixer::SDL3_mixer,SDL3_mixer::SDL3_mixer-static>)
 
-# ClientLib: the game and the app, everything in src/ outside engine/. main.cpp is Main's.
-file(GLOB_RECURSE client_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
-list(FILTER client_sources EXCLUDE REGEX "/src/main\\.cpp$")
-list(FILTER client_sources EXCLUDE REGEX "/src/engine/")
+# Game: the game, src/game/, linking only Engine (ADR 0028). game/Session/ServerSession.cpp, with the handlers of the
+# NPC windows (CL9 milestone 6) and the siege (milestone 12), passes an MSVC object's section limit.
+file(GLOB_RECURSE game_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/game/*.cpp")
+file(GLOB_RECURSE game_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/game/*.h")
+mu_add_library(Game SOURCES ${game_sources} HEADERS ${game_headers} LINK Engine BASE_DIR src/game BIGOBJ)
+
+# ClientLib: the app, src/app/. main.cpp is Main's.
+file(GLOB_RECURSE client_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/app/*.cpp")
+list(FILTER client_sources EXCLUDE REGEX "/src/app/main\\.cpp$")
 # Each system's command line syntax (App/CommandLineSystem.h).
-list(FILTER client_sources EXCLUDE REGEX "/src/App/CommandLine(Posix|Windows)\\.cpp$")
+list(FILTER client_sources EXCLUDE REGEX "/src/app/App/CommandLine(Posix|Windows)\\.cpp$")
 if(WIN32)
-    list(APPEND client_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/App/CommandLineWindows.cpp")
+    list(APPEND client_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/app/App/CommandLineWindows.cpp")
 else()
-    list(APPEND client_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/App/CommandLinePosix.cpp")
+    list(APPEND client_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/app/App/CommandLinePosix.cpp")
 endif()
 # MU_XOR_REMAP picks Main's MakeObfuscation (below).
-list(FILTER client_sources EXCLUDE REGEX "/src/App/MakeObfuscation[^/]*\\.cpp$")
+list(FILTER client_sources EXCLUDE REGEX "/src/app/App/MakeObfuscation[^/]*\\.cpp$")
 add_library(ClientLib STATIC ${client_sources})
-target_include_directories(ClientLib PUBLIC src src/game)
+target_include_directories(ClientLib PUBLIC src/app)
 target_compile_features(ClientLib PUBLIC cxx_std_20)
-target_link_libraries(ClientLib PUBLIC Engine)
+target_link_libraries(ClientLib PUBLIC Game Engine)
 target_link_libraries(ClientLib PRIVATE CLI11::CLI11)
 mu_set_warnings(ClientLib)
 mu_set_fidelity_flags(ClientLib)
 mu_precompile_headers(ClientLib)
-# MSVC: App/ServerSession.cpp, con los handlers que suman las ventanas de los NPC (hito 6 de la CL9) y el asedio
-# (hito 12), pasa el tope de secciones de un .obj (C1128). /bigobj para toda la biblioteca, así su precompiled header
-# compila con las mismas opciones que sus archivos, como en tests/.
+# MSVC: the app keeps the /bigobj it had with the game, never measured without it.
 if(MSVC)
     target_compile_options(ClientLib PRIVATE /bigobj)
 endif()
+
+# EditorLib: the world editor's modules, src/editor/ (docs/superpowers/specs/2026-11-27-world-editor-design.md), static
+# and without Qt; the editor's executables (stage 4) link it.
+file(GLOB_RECURSE editor_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/editor/*.cpp")
+add_library(EditorLib STATIC ${editor_sources})
+target_include_directories(EditorLib PUBLIC src/editor)
+target_compile_features(EditorLib PUBLIC cxx_std_20)
+target_link_libraries(EditorLib PUBLIC Game Engine)
+mu_set_warnings(EditorLib)
+mu_set_fidelity_flags(EditorLib)
+mu_precompile_headers(EditorLib)
 
 # The XOR and remap layer is not a library of its own (ADR 0028): a static target that only Main,
 # test_make_obfuscation and the layer's tests link. MU_MAKE_OBFUSCATION_SOURCE defines App/MakeObfuscation.h for
@@ -139,18 +154,18 @@ if(MU_XOR_REMAP)
     add_library(XorRemap STATIC src/engine/Network/XorRemap/XorRemapObfuscation.cpp)
     target_link_libraries(XorRemap PUBLIC Engine)
     mu_set_warnings(XorRemap)
-    set(MU_MAKE_OBFUSCATION_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/App/MakeObfuscationXorRemap.cpp")
+    set(MU_MAKE_OBFUSCATION_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/app/App/MakeObfuscationXorRemap.cpp")
 else()
-    set(MU_MAKE_OBFUSCATION_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/App/MakeObfuscationNone.cpp")
+    set(MU_MAKE_OBFUSCATION_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/app/App/MakeObfuscationNone.cpp")
 endif()
 
 add_executable(Main
-    src/main.cpp
+    src/app/main.cpp
     ${MU_MAKE_OBFUSCATION_SOURCE}
 )
 # main.exe, as the original's (ADR 0028).
 set_target_properties(Main PROPERTIES OUTPUT_NAME main)
-target_link_libraries(Main PRIVATE ClientLib OpenGL Platform Audio Engine SDL3::SDL3)
+target_link_libraries(Main PRIVATE ClientLib Game OpenGL Platform Audio Engine SDL3::SDL3)
 if(MU_XOR_REMAP)
     target_link_libraries(Main PRIVATE XorRemap)
 endif()

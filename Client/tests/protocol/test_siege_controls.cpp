@@ -1,5 +1,5 @@
 #include "Network/Xor32Packet.h"
-#include "Protocol/SiegeControls.h"
+#include "Protocol/CastleSiege/SiegeControls.h"
 
 #include "Network/Delivery.h"
 #include "Protocol/Outgoing.h"
@@ -13,7 +13,7 @@
 
 namespace
 {
-namespace Controls = Client::Protocol::SiegeControls;
+namespace Controls = Client::Protocol::CastleSiege;
 using Client::Network::Xor32Decode;
 using Client::Tests::Bytes;
 using Client::Tests::SameBytes;

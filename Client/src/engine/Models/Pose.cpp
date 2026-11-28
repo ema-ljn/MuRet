@@ -15,18 +15,17 @@
 #include <span>
 #include <vector>
 
-namespace Client::Render::Models
+namespace Client::Models
 {
 namespace
 {
-// El float de 0x6ba140, con el que la cabeza pasa sus grados a radianes: los bits 0x3c8efa36, un ulp
-// más que el float más cercano a π/180 (0x3c8efa35, el de 0x6ba360, que usa AngleMatrix).
+// The float at 0x6ba140 the head converts its degrees to radians with: bits 0x3c8efa36, one ulp above the float
+// nearest to π/180 (0x3c8efa35, the one at 0x6ba360 that AngleMatrix uses).
 constexpr float HeadDegreesToRadians = Math::DegreesToRadiansRoundedUp;
 
-// El frame truncado que entra en el short de la key de 0x4eb860; fuera de eso, la 0.
+// The truncated frame that fits in the short of 0x4eb860's key; otherwise, key 0.
 constexpr float ShortLimit = 32768.0f;
 
-// Las dos keys entre las que interpola cada hueso, cuánto, y lo que vale para todos los huesos.
 struct Keys
 {
     std::size_t previousAction = 0;
@@ -47,8 +46,8 @@ std::size_t KeyOrFirst(int key, std::int16_t keyCount)
     return key >= 0 && key < keyCount ? static_cast<std::size_t>(key) : 0;
 }
 
-// Como el principio de 0x4eb860: la parte fraccionaria sale del frame truncado antes de cortarlo, y
-// una acción o una key de más es la 0.
+// Like the start of 0x4eb860: the fractional part comes from the truncated frame before it is cut, and an action or
+// key out of range is 0.
 Keys ChooseKeys(const Skeleton& skeleton, const AnimationState& animation)
 {
     Keys keys;
@@ -63,9 +62,9 @@ Keys ChooseKeys(const Skeleton& skeleton, const AnimationState& animation)
     return keys;
 }
 
-// Si cada hueso que se posa tiene las dos keys que se van a leer, y un padre que es −1 o un hueso de
-// antes, ya calculado: así no se escribe a medias ni se lee fuera de `bones`. Un Skeleton armado a
-// mano no pasó por MakeSkeleton.
+// Whether every posed bone has both keys that will be read, and a parent that is −1 or an earlier, already computed
+// bone: that way nothing is half written and nothing is read outside `bones`. A hand-built Skeleton did not go through
+// MakeSkeleton.
 bool CanPose(const Skeleton& skeleton, const Keys& keys)
 {
     for (std::size_t index = 0; index < skeleton.bones.size(); ++index)
@@ -89,7 +88,7 @@ bool CanPose(const Skeleton& skeleton, const Keys& keys)
     return true;
 }
 
-// El cuaternión de una key; en el hueso de la cabeza, de sus ángulos menos los de la cabeza.
+// A key's quaternion; on the head bone, from its angles minus the head's.
 glm::quat KeyRotation(const BoneKey& key, bool isHead, const glm::vec2& headAngles)
 {
     if (!isHead)
@@ -99,12 +98,11 @@ glm::quat KeyRotation(const BoneKey& key, bool isHead, const glm::vec2& headAngl
     glm::vec3 angles = key.angles;
     angles.x -= headAngles.x * HeadDegreesToRadians;
     angles.z -= headAngles.y * HeadDegreesToRadians;
-    return AngleQuaternion(angles);
+    return Math::AngleQuaternion(angles);
 }
 
-// La matriz de un hueso relativa a su padre, entre las dos keys.
-BoneTransform LocalTransform(const SkeletonBone& bone, std::size_t index, const Keys& keys, const Skeleton& skeleton,
-                             const ObjectTransform& object, const glm::vec2& headAngles)
+Math::BoneTransform LocalTransform(const SkeletonBone& bone, std::size_t index, const Keys& keys,
+                                   const Skeleton& skeleton, const ObjectTransform& object, const glm::vec2& headAngles)
 {
     const std::vector<BoneKey>& current = bone.actions[keys.action];
     const BoneKey& from = bone.actions[keys.previousAction][keys.previousKey];
@@ -113,7 +111,7 @@ BoneTransform LocalTransform(const SkeletonBone& bone, std::size_t index, const 
     const bool isHead = static_cast<int>(index) == skeleton.headBone;
     const glm::quat p = KeyRotation(from, isHead, headAngles);
     const glm::quat q = KeyRotation(to, isHead, headAngles);
-    const glm::quat rotation = QuaternionsAlmostEqual(p, q) ? p : QuaternionSlerp(p, q, keys.t);
+    const glm::quat rotation = Math::QuaternionsAlmostEqual(p, q) ? p : Math::QuaternionSlerp(p, q, keys.t);
 
     glm::vec3 position = (1.0f - keys.t) * from.position + keys.t * to.position;
     if (index == 0 && keys.locked)
@@ -123,14 +121,14 @@ BoneTransform LocalTransform(const SkeletonBone& bone, std::size_t index, const 
         position.z += object.lockedRootHeight;
     }
 
-    BoneTransform local = QuaternionMatrix(rotation);
+    Math::BoneTransform local = Math::QuaternionMatrix(rotation);
     local[3] = position;
     return local;
 }
 
-BoneTransform WorldRoot(const ObjectTransform& object)
+Math::BoneTransform WorldRoot(const ObjectTransform& object)
 {
-    OriginalMatrix root = OriginalAngleMatrix(object.angles);
+    Math::OriginalMatrix root = Math::OriginalAngleMatrix(object.angles);
     for (std::size_t row = 0; row < 3; ++row)
     {
         for (std::size_t column = 0; column < 3; ++column)
@@ -142,12 +140,12 @@ BoneTransform WorldRoot(const ObjectTransform& object)
     root[3] = object.position.x;
     root[7] = object.position.y;
     root[11] = object.position.z;
-    return BoneTransformOf(root);
+    return Math::BoneTransformOf(root);
 }
 
-// La pose con la raíz `root` para los huesos sin padre.
+// The pose with `root` as the root of the parentless bones.
 bool PoseFromRoot(const Skeleton& skeleton, const AnimationState& animation, const ObjectTransform& object,
-                  const BoneTransform& root, const glm::vec2& headAngles, std::span<BoneTransform> bones,
+                  const Math::BoneTransform& root, const glm::vec2& headAngles, std::span<Math::BoneTransform> bones,
                   bool originalConcat = false)
 {
     if (bones.size() != skeleton.bones.size())
@@ -170,32 +168,31 @@ bool PoseFromRoot(const Skeleton& skeleton, const AnimationState& animation, con
         {
             continue;
         }
-        const BoneTransform local = LocalTransform(bone, index, keys, skeleton, object, headAngles);
-        const BoneTransform& parent = bone.parent == -1 ? root : bones[static_cast<std::size_t>(bone.parent)];
-        bones[index] =
-            originalConcat
-                ? BoneTransformOf(OriginalConcatTransforms(OriginalMatrixOf(parent), OriginalMatrixOf(local)))
-                : ConcatTransforms(parent, local);
+        const Math::BoneTransform local = LocalTransform(bone, index, keys, skeleton, object, headAngles);
+        const Math::BoneTransform& parent = bone.parent == -1 ? root : bones[static_cast<std::size_t>(bone.parent)];
+        bones[index] = originalConcat ? Math::BoneTransformOf(Math::OriginalConcatTransforms(
+                                            Math::OriginalMatrixOf(parent), Math::OriginalMatrixOf(local)))
+                                      : Math::ConcatTransforms(parent, local);
     }
     return true;
 }
 } // namespace
 
 bool PoseSkeleton(const Skeleton& skeleton, const AnimationState& animation, const ObjectTransform& object,
-                  const glm::vec2& headAngles, std::span<BoneTransform> bones)
+                  const glm::vec2& headAngles, std::span<Math::BoneTransform> bones)
 {
-    return PoseFromRoot(skeleton, animation, object, AngleMatrix(object.angles), headAngles, bones);
+    return PoseFromRoot(skeleton, animation, object, Math::AngleMatrix(object.angles), headAngles, bones);
 }
 
 bool PoseWorldSkeleton(const Skeleton& skeleton, const AnimationState& animation, const ObjectTransform& object,
-                       const glm::vec2& headAngles, std::span<BoneTransform> bones)
+                       const glm::vec2& headAngles, std::span<Math::BoneTransform> bones)
 {
     return PoseFromRoot(skeleton, animation, object, WorldRoot(object), headAngles, bones, true);
 }
 
-bool PoseAttached(const Skeleton& skeleton, const AnimationState& animation, const BoneTransform& root,
-                  std::span<BoneTransform> bones)
+bool PoseAttached(const Skeleton& skeleton, const AnimationState& animation, const Math::BoneTransform& root,
+                  std::span<Math::BoneTransform> bones)
 {
     return PoseFromRoot(skeleton, animation, ObjectTransform{}, root, glm::vec2(0.0f), bones);
 }
-} // namespace Client::Render::Models
+} // namespace Client::Models

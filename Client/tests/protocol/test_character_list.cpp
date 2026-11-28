@@ -1,5 +1,5 @@
 #include "Network/Xor32Packet.h"
-#include "Protocol/Character/CharacterList.h"
+#include "Protocol/FrontEnd/CharacterList.h"
 
 #include "Network/Delivery.h"
 #include "Protocol/Outgoing.h"
@@ -9,6 +9,7 @@
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
 #include "support/ExpectedError.h"
+#include "support/MinimumSize.h"
 #include "support/NetworkPrinters.h"
 #include "support/Packets.h"
 #include "support/ProtocolPrinters.h"
@@ -21,22 +22,22 @@
 #include <cstdint>
 #include <vector>
 
-// Client::Protocol::Character, la lista de personajes: pedirla (F3 00, C->S) y leerla (F3 00, S->C,
+// Client::Protocol::FrontEnd, la lista de personajes: pedirla (F3 00, C->S) y leerla (F3 00, S->C,
 // 0x4c20a0), con los bytes del 04 (La selección de personaje) escritos a mano y nombres sintéticos
 // (support/CharacterPackets.h).
 namespace
 {
 using Client::Network::Delivery;
+using Client::Network::ProtocolError;
+using Client::Network::TextField;
 using Client::Network::Xor32Decode;
 using Client::Protocol::Outgoing;
-using Client::Protocol::ProtocolError;
-using Client::Protocol::TextField;
-using Client::Protocol::Character::CharacterClassOf;
-using Client::Protocol::Character::CharacterEntry;
-using Client::Protocol::Character::CharacterList;
-using Client::Protocol::Character::IsLocked;
-using Client::Protocol::Character::ReadCharacterList;
-using Client::Protocol::Character::WriteCharacterListRequest;
+using Client::Protocol::FrontEnd::CharacterClassOf;
+using Client::Protocol::FrontEnd::CharacterEntry;
+using Client::Protocol::FrontEnd::CharacterList;
+using Client::Protocol::FrontEnd::IsLocked;
+using Client::Protocol::FrontEnd::ReadCharacterList;
+using Client::Protocol::FrontEnd::WriteCharacterListRequest;
 using Client::Tests::Bytes;
 using Client::Tests::CharacterEntryFields;
 using Client::Tests::CharacterListBytes;
@@ -187,5 +188,14 @@ TEST(CharacterListTest, ASlotAboveFourIsDropped)
     EXPECT_EQ(list.characters[0].slot, 0);
     EXPECT_EQ(list.characters[1].slot, 4);
     EXPECT_EQ(list.characters[1].name, NameBytes("char0003"));
+}
+
+// 0x4c20a0 reads up to the count at pkt[6], then 0x22 bytes per entry.
+TEST(CharacterListTest, ReadsItsMinimumSizeAndNotOneByteLess)
+{
+    Client::Tests::ExpectMinimumSize(ReadCharacterList, Bytes({0xC1, 0x07, 0xF3, 0x00, 0x00, 0x00, 0x00}));
+    std::vector<std::byte> oneEntry = Bytes({0xC1, 0x29, 0xF3, 0x00, 0x00, 0x00, 0x01});
+    oneEntry.resize(0x29);
+    Client::Tests::ExpectMinimumSize(ReadCharacterList, oneEntry);
 }
 } // namespace

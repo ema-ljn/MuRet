@@ -1,7 +1,10 @@
-#include "Scenes/CrywolfMusic.h"
+#include "Events/Crywolf/CrywolfMusic.h"
 
+#include "Audio/IMusicStream.h"
 #include "Audio/Playback.h"
-#include "Scenes/WorldRuntime.h"
+#include "Kernel/WorldRuntime.h"
+#include "Audio/SoundId.h"
+#include "Sound/SoundRequests.h"
 
 #include <glm/ext/vector_float3.hpp>
 #include <gtest/gtest.h>
@@ -15,12 +18,12 @@
 #include <string_view>
 #include <vector>
 
-// Client::Scenes::StepTheCrywolfMusic (0x430250). The stages are the bytes of the BD 00, written as the original
-// compares them.
+// Client::Events::Crywolf::StepTheCrywolfMusic (0x430250). The stages are the bytes of the BD 00, written as the
+// original compares them.
 namespace
 {
-using Client::Scenes::StepTheCrywolfMusic;
-using Client::Scenes::WorldRuntime;
+using Client::Events::Crywolf::StepTheCrywolfMusic;
+using Client::Kernel::WorldRuntime;
 
 constexpr std::int32_t CrywolfMap = 34;
 constexpr std::int32_t AidaMap = 33;
@@ -35,7 +38,7 @@ constexpr std::string_view StartTrack = "Music\\crywolf_back-03.ogg";
 
 using Stages = std::initializer_list<std::uint8_t>;
 
-class RecordingPlayback final : public Client::Audio::IPlayback
+class RecordingPlayback final : public Client::Audio::IPlayback, public Client::Audio::IMusicStream
 {
 public:
     void PlaySound(std::int32_t id, std::optional<glm::vec3>, bool) override
@@ -43,19 +46,19 @@ public:
         events.push_back(std::format("sound:{:#x}", id));
     }
     void StopSound(std::int32_t, bool) override {}
-    void PlayMusic(std::string_view path, bool) override
+    void Play(std::string_view path) override
     {
         events.push_back(std::format("play:{}", path));
         if (progressOfANewTrack.has_value())
             progress = *progressOfANewTrack;
     }
-    void StopMusic() override
+    void Stop() override
     {
         events.emplace_back("stop");
     }
     void SetEffectsVolume(std::uint8_t) override {}
     void SetListener(glm::vec3) override {}
-    [[nodiscard]] int MusicProgressPercent() const override
+    [[nodiscard]] int ProgressPercent() const override
     {
         return progress;
     }
@@ -81,6 +84,8 @@ struct Frame
     explicit Frame(std::int32_t map = CrywolfMap)
     {
         runtime.audio = &playback;
+        runtime.sounds = &sounds;
+        runtime.music.Attach(&playback);
         runtime.map = map;
     }
 
@@ -92,10 +97,11 @@ struct Frame
 
     void StartWith(std::string_view track)
     {
-        runtime.music.Play(&playback, track);
+        runtime.music.Play(track);
     }
 
     RecordingPlayback playback{};
+    Client::Sound::SoundRequests sounds{&playback};
     std::unique_ptr<WorldRuntime> owned = std::make_unique<WorldRuntime>();
     WorldRuntime& runtime = *owned;
 };
@@ -290,12 +296,14 @@ TEST(CrywolfMusicTest, WithoutAPlaybackDeviceTheResultIsStillRecorded)
 {
     Frame frame;
     frame.runtime.audio = nullptr;
+    frame.runtime.sounds = nullptr;
+    frame.runtime.music.Attach(nullptr);
 
     frame.StepAt(3);
     EXPECT_TRUE(frame.runtime.music.Current().empty());
 
     frame.runtime.crywolf.ui.dword6c73dc = SuccessBanner;
     frame.StepAt(5);
-    EXPECT_EQ(frame.runtime.lastSoundId, std::optional<std::int32_t>(0x244));
+    EXPECT_EQ(frame.runtime.lastSoundId, Client::Audio::SoundId{0x244});
 }
 } // namespace

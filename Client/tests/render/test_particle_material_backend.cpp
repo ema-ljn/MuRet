@@ -11,6 +11,7 @@
 #include "Render/TextureEnvMode.h"
 #include "Render/TextureSlot.h"
 #include "Models/TextureMetadata.h"
+#include "Models/ModelId.h"
 
 #include <gtest/gtest.h>
 
@@ -28,18 +29,18 @@
 
 namespace
 {
-class MaterialModels : public Client::Render::Models::IModelLibrary
+class MaterialModels : public Client::Models::IModelLibrary
 {
 public:
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return {};
     }
@@ -53,13 +54,13 @@ public:
         m_slotSelector = selector;
         return Client::Render::TextureSlot{41};
     }
-    std::optional<Client::Scenes::TextureMetadata> TextureMetadataOf(std::uint32_t) const override
+    std::optional<Client::Models::TextureMetadata> TextureMetadataOf(std::uint32_t) const override
     {
         ++m_metadataQueries;
         Client::Data::Textures::Texture texture;
         texture.textureWidth = 32;
         texture.textureHeight = 16;
-        return Client::Scenes::TextureMetadata(texture);
+        return Client::Models::TextureMetadata(texture);
     }
 
     [[nodiscard]] const std::optional<std::uint32_t>& SlotSelector() const
@@ -144,11 +145,11 @@ TEST(ParticleMaterialBackendTest, OnlyTheAdapterThatOpenedAQuadCanWriteOrFinishI
 TEST(ParticleMaterialBackendTest, PhysicalSlotLookupKeepsPublicUnsignedRaw32Api)
 {
     using SlotLookup =
-        std::optional<Client::Render::TextureSlot> (Client::Render::Models::IModelLibrary::*)(std::uint32_t) const;
+        std::optional<Client::Render::TextureSlot> (Client::Models::IModelLibrary::*)(std::uint32_t) const;
     using MetadataLookup =
-        std::optional<Client::Scenes::TextureMetadata> (Client::Render::Models::IModelLibrary::*)(std::uint32_t) const;
-    EXPECT_TRUE((std::is_same_v<decltype(&Client::Render::Models::IModelLibrary::TextureSlotOf), SlotLookup>));
-    EXPECT_TRUE((std::is_same_v<decltype(&Client::Render::Models::IModelLibrary::TextureMetadataOf), MetadataLookup>));
+        std::optional<Client::Models::TextureMetadata> (Client::Models::IModelLibrary::*)(std::uint32_t) const;
+    EXPECT_TRUE((std::is_same_v<decltype(&Client::Models::IModelLibrary::TextureSlotOf), SlotLookup>));
+    EXPECT_TRUE((std::is_same_v<decltype(&Client::Models::IModelLibrary::TextureMetadataOf), MetadataLookup>));
     Client::Render::ModelBatch batch;
     batch.Begin(Client::Render::Pass3D{});
     SlotLookupModels models;
@@ -182,7 +183,7 @@ TEST(ParticleMaterialBackendTest, NegativeHighBitSelectorsKeepRawBindingWithoutP
     Client::Render::ModelBatchParticleBackend backend(std::ref(batch), std::cref(models),
                                                       Client::Render::ModelBatchParticleState::ForModelPass());
     ASSERT_TRUE(backend.SubtractivePrefix().HasValue());
-    // NEG32 no consulta la tabla pública: 0xfedcba98 produce nombre físico0x01234568.
+    // NEG32 does not consult the public table: 0xfedcba98 gives physical name 0x01234568.
     ASSERT_TRUE(backend.BindTexture(-0x01234568).HasValue());
     ASSERT_TRUE(backend.State().textureSelector.has_value());
     EXPECT_EQ(static_cast<std::uint32_t>(*backend.State().textureSelector), 0xfedcba98U);
@@ -201,7 +202,7 @@ TEST(ParticleMaterialBackendTest, NegativeHighBitSelectorsKeepRawBindingWithoutP
     EXPECT_TRUE(batch.Vertices().empty());
 }
 
-// Detecta forzar620890 en raw0 o rechazar depthWrite0: expectativa del contrato620a00.
+// Catches forcing 620890 on raw 0 or rejecting depthWrite 0: the expectation of the 620a00 contract.
 TEST(ParticleMaterialBackendTest, RawZeroInheritsDisabledDepthWrite)
 {
     Client::Render::ModelBatch batch;
@@ -217,7 +218,7 @@ TEST(ParticleMaterialBackendTest, RawZeroInheritsDisabledDepthWrite)
     EXPECT_FALSE(batch.Commands().empty());
 }
 
-// Detecta adelantar f0/b0/tail al prefijo o dejarlo como Unsupported.
+// Catches moving f0/b0/tail into the prefix or leaving it as Unsupported.
 TEST(ParticleMaterialBackendTest, SubtractivePrefixPreservesSuffixState)
 {
     Client::Render::ModelBatch batch;
@@ -375,7 +376,7 @@ TEST(ParticleMaterialBackendTest, MissingTextureKeepsCacheAndDoesNotUndoMaterial
     EXPECT_TRUE(batch.Vertices().empty());
 }
 
-// Cada snapshot representa sólo el prefijo alcanzado; Fog no0 falla incluso si el tail hace hit.
+// Each snapshot represents only the prefix reached; a nonzero Fog fails even if the tail hits.
 TEST(ParticleMaterialBackendTest, SubtractiveFogMissAndHitKeepExactOperationTraceAndSerial)
 {
     using Client::Render::ModelStateOperation;
@@ -449,8 +450,9 @@ TEST(ParticleMaterialBackendTest, KalimaSixEnablesDepthAfterMaterialWithoutChang
     EXPECT_EQ(batch.StateSerial(), serial);
 }
 
-// 0x5489eb: glTexEnvi va fuera del quad y no es del material: publica su eje sin cambiar el serial, y el quad
-// que sigue lleva GL_ADD hasta que vuelve GL_MODULATE. Adentro del quad es un error de GL y no cambia nada.
+// 0x5489eb: glTexEnvi goes outside the quad and is not part of the material: it publishes its axis without changing
+// the serial, and the quad that follows carries GL_ADD until GL_MODULATE comes back. Inside the quad it is a GL error
+// and changes nothing.
 TEST(ParticleMaterialBackendTest, TextureEnvIsOutsideTheQuadAndTravelsWithIt)
 {
     using Client::Render::TextureEnvMode;

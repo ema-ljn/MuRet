@@ -1,22 +1,23 @@
 #include "Network/Xor32Packet.h"
-#include "Protocol/Combat.h"
+#include "Protocol/Combat/Combat.h"
 
 #include "Network/Delivery.h"
+#include "Network/Packet.h"
 #include "Network/ProtocolError.h"
 
 #include "support/Bytes.h"
 #include "support/ExpectedError.h"
+#include "support/MinimumSize.h"
 #include "support/Packets.h"
 #include "support/SameBytes.h"
+#include "Protocol/Opcodes.h"
 
 #include <gtest/gtest.h>
 
-#include <cstdint>
-
 namespace
 {
+using Client::Network::ProtocolError;
 using Client::Network::Xor32Decode;
-using Client::Protocol::ProtocolError;
 using Client::Tests::Bytes;
 using Client::Tests::ErrorOf;
 using Client::Tests::PacketOf;
@@ -51,11 +52,13 @@ TEST(CombatProtocolTest, TheElfCellIsAFiveByteDf)
 // 0x4cf2aa..0x4cf4a5 y 0x4cfd12..0x4cff5c: con el flag de descifrado en 0, C1 06 F1 03 00 y el opcode, en C3.
 TEST(CombatProtocolTest, AClearKillReplyIsReportedWithItsOpcode)
 {
-    for (const std::uint8_t opcode : {Combat::KillExperienceOpcode, Combat::ExtendedKillExperienceOpcode})
+    for (const Client::Network::Opcode opcode :
+         {Client::Protocol::KillExperienceOpcode, Client::Protocol::ExtendedKillExperienceOpcode})
     {
         const auto report = Combat::WriteClearKillReport(opcode);
         EXPECT_EQ(report.delivery, Client::Network::Delivery::Encrypted);
-        EXPECT_TRUE(SameBytes(Xor32Decode(report.packet).Bytes(), Bytes({0xc1, 0x06, 0xf1, 0x03, 0x00, opcode})));
+        EXPECT_TRUE(SameBytes(Xor32Decode(report.packet).Bytes(),
+                              Bytes({0xc1, 0x06, 0xf1, 0x03, 0x00, Client::Network::ByteOf(opcode)})));
     }
 }
 
@@ -111,5 +114,15 @@ TEST(CombatProtocolTest, ReadsTheDeathWithOrWithoutTheKiller)
     EXPECT_EQ(server.Value().skill, 0);
     EXPECT_EQ(server.Value().killer, 0);
     EXPECT_EQ(ErrorOf(Combat::ReadDeath(PacketOf(Bytes({0xc1, 4, 0x17, 0x00})))), ProtocolError::TooShort);
+}
+
+// 0x4d0a30 reads the killer only if it arrived: the key is the death's minimum.
+TEST(CombatProtocolTest, ReadsEachMinimumSizeAndNotOneByteLess)
+{
+    Client::Tests::ExpectMinimumSize(Combat::ReadKillExperience,
+                                     Bytes({0xc1, 0x09, 0x16, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03}));
+    Client::Tests::ExpectMinimumSize(Combat::ReadExtendedKillExperience,
+                                     Bytes({0xc1, 0x0c, 0x9c, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x00, 0x04}));
+    Client::Tests::ExpectMinimumSize(Combat::ReadDeath, Bytes({0xc1, 0x05, 0x17, 0x00, 0x01}));
 }
 } // namespace

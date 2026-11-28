@@ -1,5 +1,5 @@
 #include "Network/Xor32Packet.h"
-#include "Protocol/Character/CharacterDelete.h"
+#include "Protocol/FrontEnd/CharacterDelete.h"
 
 #include "Network/Delivery.h"
 #include "Protocol/Outgoing.h"
@@ -8,6 +8,7 @@
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
 #include "support/ExpectedError.h"
+#include "support/MinimumSize.h"
 #include "support/NetworkPrinters.h"
 #include "support/Packets.h"
 #include "support/ProtocolPrinters.h"
@@ -18,18 +19,18 @@
 #include <array>
 #include <cstddef>
 
-// Client::Protocol::Character, borrar un personaje (F3 02: 0x643740 y 0x4e2b10), con un nombre y un
+// Client::Protocol::FrontEnd, borrar un personaje (F3 02: 0x643740 y 0x4e2b10), con un nombre y un
 // código sintéticos.
 namespace
 {
 using Client::Network::Delivery;
+using Client::Network::ProtocolError;
 using Client::Network::Xor32Decode;
-using Client::Protocol::ProtocolError;
-using Client::Protocol::Character::CharacterDeleted;
-using Client::Protocol::Character::DeleteCodeFromText;
-using Client::Protocol::Character::DeleteCodeSize;
-using Client::Protocol::Character::ReadCharacterDeleteResult;
-using Client::Protocol::Character::WriteCharacterDelete;
+using Client::Protocol::FrontEnd::CharacterDeleted;
+using Client::Protocol::FrontEnd::DeleteCodeFromText;
+using Client::Protocol::FrontEnd::DeleteCodeSize;
+using Client::Protocol::FrontEnd::ReadCharacterDeleteResult;
+using Client::Protocol::FrontEnd::WriteCharacterDelete;
 using Client::Tests::Bytes;
 using Client::Tests::ErrorOf;
 using Client::Tests::NameBytes;
@@ -95,5 +96,10 @@ TEST(CharacterDeleteTest, TheReplyIsItsResult)
     EXPECT_EQ(ErrorOf(ReadCharacterDeleteResult(PacketOf(Bytes({0xC1, 0x04, 0xF3, 0x02})))), ProtocolError::TooShort);
     EXPECT_EQ(ErrorOf(ReadCharacterDeleteResult(PacketOf(Bytes({0xC1, 0x05, 0xF3, 0x01, 0x01})))),
               ProtocolError::WrongPacket);
+}
+
+TEST(CharacterDeleteTest, ReadsItsMinimumSizeAndNotOneByteLess)
+{
+    Client::Tests::ExpectMinimumSize(ReadCharacterDeleteResult, Bytes({0xC1, 0x05, 0xF3, 0x02, 0x01}));
 }
 } // namespace

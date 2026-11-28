@@ -1,14 +1,15 @@
 #pragma once
 
-#include "App/ServerSession.h"
+#include "Session/ModuleStates.h"
+#include "Session/ServerSession.h"
 #include "Network/Xor32Packet.h"
-#include "Scenes/ActorState.h"
+#include "Kernel/ActorState.h"
 #include "Scenes/SceneManager.h"
 #include "Scenes/CharacterSelectScene.h"
 #include "Scenes/WorldLoadingScene.h"
 #include "Scenes/IScene.h"
-#include "Scenes/SceneId.h"
-#include "App/SessionState.h"
+#include "Kernel/SceneId.h"
+#include "Session/SessionState.h"
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
 #include "Input/InputState.h"
@@ -16,26 +17,28 @@
 #include "Models/Cloth.h"
 #include "Tables/GameData.h"
 #include "Scenes/LoadingScene.h"
-#include "Scenes/FaunaModels.h"
-#include "Scenes/GameItemRenderState.h"
-#include "Scenes/GameModels.h"
+#include "Assets/FaunaModels.h"
+#include "Actors/Drawing/GameItemRenderState.h"
+#include "Assets/GameModels.h"
 #include "Scenes/GameScene.h"
 #include "Scenes/SceneContext.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/SessionEventApplier.h"
-#include "Scenes/WorldEntry.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/GameCamera.h"
+#include "FrontEnd/SelectionState.h"
+#include "Session/SessionEventApplier.h"
+#include "Kernel/WorldEntryResources.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Camera/GameCamera.h"
 #include "support/Bytes.h"
 #include "support/FakeClock.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
+#include "support/LentWorld.h"
 #include "support/LetterMeasure.h"
 #include "support/RecordingFrameTarget.h"
 #include "support/RecordingSink.h"
 #include "support/SessionHarness.h"
 #include "support/TestGameServer.h"
+#include "CastleSiege/CastleSiegeState.h"
 
 #include <gtest/gtest.h>
 
@@ -50,22 +53,23 @@
 #include <utility>
 #include <vector>
 
-// Datos, modelos, escena y aplicación reales. Sólo transporte, reloj y GPU son falsos declarados.
-// Todo pool grande vive en heap: también se ejecuta con el stack predeterminado de Windows.
+// Real data, models, scene and application. Only transport, clock and GPU are declared fakes.
+// Every large pool lives on the heap: it also runs with Windows' default stack.
 namespace Client::Tests::T16
 {
 inline constexpr std::uint8_t HomeX = 135;
 inline constexpr std::uint8_t HomeY = 125;
 inline constexpr auto FrameTime = std::chrono::milliseconds{47};
 
-// Fronteras de la transición real, no éxitos de kernels. ASM: 06/08, H2 T12–T16.
+// Boundaries of the real transition, not kernel successes. ASM: 06/08, H2 T12–T16.
 inline std::string_view TeleportBoundary(int map)
 {
     if (map == 5)
         return "Data\\World6\\TerrainHeight.OZB no está";
     if (map == 35)
         return "Data\\World36\\EncTerrain36.att no está";
-    // 4c7b34..4c7b68 ya rearma comandos, viste al héroe y apaga sus ayudantes al entrar/salir de18..23.
+    // 0x4c7b34..0x4c7b68 already rearms the commands, dresses the hero and turns its helpers off on entering/leaving
+    // 18..23.
     return {};
 }
 
@@ -77,11 +81,11 @@ protected:
         GoldenDataTest::SetUp();
         if (HasFatalFailure())
             return;
-        auto data = Scenes::LoadGameData(m_dataRoot);
+        auto data = Tables::LoadGameData(m_dataRoot);
         ASSERT_TRUE(data.HasValue()) << data.Error();
         m_data = std::move(data).Value();
-        // Mismos inicializadores de WinMain y del avance 1, sin inventar el offset BMD.
-        Scenes::InitializeGameItemRenderState(m_world->Runtime().itemRender, m_cloth->random);
+        // The same initializers as WinMain and loading advance 1, without inventing the BMD offset.
+        Actors::Drawing::InitializeGameItemRenderState(m_world->Runtime().itemRender, m_cloth->random);
         Scenes::LoadingScene loading(Context(), m_models.get());
         const auto entered = loading.Enter();
         ASSERT_TRUE(entered.HasValue()) << entered.Error();
@@ -89,25 +93,26 @@ protected:
         ASSERT_FALSE(loading.WantsToQuit());
         ASSERT_EQ(loading.Progress(), 1);
         ASSERT_GT(m_models->Count(), 0u);
-        ASSERT_TRUE(m_world->FaunaResources().PrefixOffset().has_value());
+        ASSERT_TRUE(m_states->assets.fauna.PrefixOffset().has_value());
         loading.Leave();
         m_world->OwnCharacter().ClearEquipmentForEntry();
         m_applier = std::make_unique<Scenes::SessionEventApplier>(Resources());
         m_online = std::make_unique<LoggedInSession>(m_applier.get());
         ASSERT_NO_FATAL_FAILURE(m_online->LogIn());
         ReceiveEntry();
-        ASSERT_EQ(m_online->session.State(), App::SessionState::InWorld);
+        ASSERT_EQ(m_online->session.State(), Session::SessionState::InWorld);
         m_online->socket.sent.clear();
     }
 
-    Scenes::WorldEntryResources Resources()
+    Kernel::WorldEntryResources Resources()
     {
-        Scenes::WorldEntryResources resources{*m_world,           *m_selection,  m_dataRoot, *m_cloth,
+        Kernel::WorldEntryResources resources{*m_world,           *m_selection,  m_dataRoot, *m_cloth,
                                               m_camera,           m_cameraInput, *m_models,  &m_data->items->table,
                                               &*m_data->itemSets, m_log,         &m_clock};
-        // El renglón de bienvenida del F3 03 y del 1C que cambia de mapa (0x4c4b60 y 0x4c7c4e).
+        // The welcome line of the F3 03 and of the map-changing 1C (0x4c4b60 and 0x4c7c4e).
         resources.textMeasure = &m_letters;
         resources.texts = &*m_data->text;
+        resources.states = m_states.get();
         return resources;
     }
 
@@ -170,7 +175,8 @@ protected:
                 .camera = &m_camera,
                 .cameraInput = &m_cameraInput,
                 .selection = m_selection.get(),
-                .world = m_world.get()};
+                .world = m_world.get(),
+                .states = m_states.get()};
     }
 
     std::unique_ptr<Scenes::GameScene> MakeGame()
@@ -179,27 +185,27 @@ protected:
                                                    &m_models->TextureSlots(), &*m_data->gates, &*m_data->skills);
     }
 
-    std::unique_ptr<Scenes::IScene> MakeScene(Scenes::SceneId id)
+    std::unique_ptr<Scenes::IScene> MakeScene(Kernel::SceneId id)
     {
         m_scene = nullptr;
-        if (id == Scenes::SceneId::CharacterSelect)
+        if (id == Kernel::SceneId::CharacterSelect)
             return std::make_unique<Scenes::CharacterSelectScene>(Context(), *m_data, *m_models, &m_online->session,
                                                                   &m_models->TextureSlots());
-        if (id == Scenes::SceneId::WorldLoading)
+        if (id == Kernel::SceneId::WorldLoading)
             return std::make_unique<Scenes::WorldLoadingScene>(Context());
-        if (id != Scenes::SceneId::Game)
+        if (id != Kernel::SceneId::Game)
             return nullptr;
         auto scene = MakeGame();
         m_scene = scene.get();
         return scene;
     }
 
-    // El panel del asedio de la clase 0 que arma el 30 (0x412140), oculto como lo deja Tab (0x40f6d0): a la vista, el
-    // HUD corta en su dibujo (0x40f850, el minimapa con los personajes, de la CL9.5; GameHudTest lo prueba).
+    // Class 0's siege panel that the 30 builds (0x412140), hidden as Tab leaves it (0x40f6d0): visible, the HUD stops
+    // in its draw (0x40f850, the minimap with the characters, from CL9.5; GameHudTest tests it).
     void HideTheSiegePanel()
     {
-        if (m_world->Runtime().siegePanelKind == std::uint8_t{0})
-            m_world->Runtime().siegePanel.visible = 0;
+        if (m_world->Runtime().castleSiege.siegePanelKind == std::uint8_t{0})
+            m_world->Runtime().castleSiege.siegePanel.visible = 0;
     }
 
     void OpenScene()
@@ -212,10 +218,10 @@ protected:
     void OpenManagedScene()
     {
         m_manager = std::make_unique<Scenes::SceneManager>(
-            [this](Scenes::SceneId id) { return MakeScene(id); }, m_target, m_clock,
+            [this](Kernel::SceneId id) { return MakeScene(id); }, m_target, m_clock,
             [this]() { return m_online->session.Poll(); }, m_log,
             [this]() { return std::exchange(m_world->Runtime().orderedScene, std::nullopt); });
-        ASSERT_TRUE(m_manager->Start(Scenes::SceneId::Game).HasValue());
+        ASSERT_TRUE(m_manager->Start(Kernel::SceneId::Game).HasValue());
     }
 
     void Step()
@@ -260,7 +266,7 @@ protected:
         const auto& frame = m_target.frames[before];
         EXPECT_TRUE(frame.presented);
         EXPECT_EQ(frame.clock, m_clock.Now());
-        const bool selection = m_manager && m_manager->Current() == Scenes::SceneId::CharacterSelect;
+        const bool selection = m_manager && m_manager->Current() == Kernel::SceneId::CharacterSelect;
         EXPECT_TRUE(std::ranges::any_of(frame.events,
                                         [selection](const auto& event)
                                         {
@@ -280,9 +286,9 @@ protected:
         }
     }
 
-    Scenes::ActorState& Hero()
+    Kernel::ActorState& Hero()
     {
-        return m_world->Actors()[m_world->Runtime().hero];
+        return m_world->Hero();
     }
 
     GameServerReceived Sent()
@@ -298,14 +304,15 @@ protected:
     Core::Log m_log{m_sink, Core::LogLevel::Debug};
     FakeTextureStore m_textures;
     FakeClock m_clock;
-    std::unique_ptr<Render::Models::ClothWorld> m_cloth = std::make_unique<Render::Models::ClothWorld>();
-    std::unique_ptr<Scenes::WorldState> m_world = std::make_unique<Scenes::WorldState>();
-    std::unique_ptr<Scenes::SelectionState> m_selection = std::make_unique<Scenes::SelectionState>(*m_world);
-    std::unique_ptr<Scenes::GameModels> m_models = std::make_unique<Scenes::GameModels>();
-    World::GameCamera m_camera;
-    World::GameCameraInput m_cameraInput;
+    std::unique_ptr<Models::ClothWorld> m_cloth = std::make_unique<Models::ClothWorld>();
+    std::unique_ptr<Kernel::WorldState> m_world = Client::Tests::LentWorld();
+    std::unique_ptr<Session::ModuleStates> m_states = std::make_unique<Session::ModuleStates>();
+    std::unique_ptr<FrontEnd::SelectionState> m_selection = std::make_unique<FrontEnd::SelectionState>(*m_world);
+    std::unique_ptr<Assets::GameModels> m_models = std::make_unique<Assets::GameModels>();
+    Camera::GameCamera m_camera;
+    Camera::GameCameraInput m_cameraInput;
     Input::InputState m_input;
-    std::optional<Scenes::GameData> m_data;
+    std::optional<Tables::GameData> m_data;
     LetterMeasure m_letters;
     std::optional<std::string> m_pollFailure;
     Network::PacketSerials m_incoming;

@@ -1,7 +1,7 @@
-#include "World/TerrainCells.h"
-#include "World/GameCamera.h"
-#include "World/TerrainCulling.h"
-#include "World/WorldTerrain.h"
+#include "Terrain/TerrainCells.h"
+#include "Camera/GameCamera.h"
+#include "Terrain/TerrainCulling.h"
+#include "Terrain/WorldTerrain.h"
 
 #include "Core/PixelSize.h"
 #include "Data/Terrain/TerrainGrid.h"
@@ -17,12 +17,13 @@
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
 #include "Models/Cloth.h"
-#include "Scenes/ActorState.h"
+#include "Kernel/ActorState.h"
 #include "Scenes/GameScene.h"
-#include "Scenes/SceneCameras.h"
+#include "Camera/SceneCameras.h"
 #include "Scenes/SceneContext.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Session/ModuleStates.h"
 
 #include "support/FakeTextureStore.h"
 #include "support/FileBytes.h"
@@ -51,34 +52,32 @@
 #include <utility>
 #include <vector>
 
-// Client::World::DrawTerrainCell contra el terreno de la traza de Lorencia (MU_CLIENT_GL_TRACE_DIR,
-// 06 § Terreno): cada fan de cuatro vértices del pase del terreno, con su geometría, sus UV, su
-// textura, su alfa y su luz, contra lo que MuRet arma para esa celda con el Data\ de World1.
+// Client::Terrain::DrawTerrainCell against the terrain of the Lorencia trace (MU_CLIENT_GL_TRACE_DIR, 06 § Terreno):
+// each four-vertex fan of the terrain pass, with its geometry, UVs, texture, alpha and light, against what MuRet
+// builds for that cell with the Data\ of World1.
 namespace
 {
 using Client::Render::ModelBatch;
 using Client::Render::ModelBlend;
 using Client::Render::ModelDrawCommand;
+using Client::Terrain::DrawTerrainCell;
+using Client::Terrain::TerrainView;
+using Client::Terrain::TerrainWater;
 using Client::Tests::GlTraceBlock;
-using Client::World::DrawTerrainCell;
-using Client::World::TerrainView;
-using Client::World::TerrainWater;
 
 constexpr std::string_view LorenciaTrace = "lorencia-Frame_016215.txt";
 constexpr std::uint8_t Lorencia = 0;
-// En esa sesión, el tile i es la textura de GL 1351 + i (06 § Terreno); lo que no es un tile, en el
-// pase de alfa, es el slot 0x122 (Q-C19).
+// In that session tile i is GL texture 1351 + i (06 § Terreno); what is not a tile, in the alpha pass, is slot 0x122
+// (Q-C19).
 constexpr std::uint32_t FirstTileName = 1351;
 constexpr std::uint32_t TileCount = 14;
-// La traza escribe seis decimales.
+// The trace writes six decimals.
 constexpr float Tolerance = 0.001f;
-// La luz de un vértice coincide si cada canal está a menos del 1 % (06 § Terreno), donde el rojo pasa
-// de 8 / 255.
+// A vertex's light matches if each channel is within 1 % (06 § Terreno), where red is above 8 / 255.
 constexpr float LightTolerance = 0.01f;
 constexpr float MeasurableRed = 8.0f / 255.0f;
 
-// Un fan del terreno: cuatro vértices en las esquinas de una celda de 100 × 100, con el estado de uno
-// de los dos pases.
+// A terrain fan: four vertices at the corners of a 100 × 100 cell, with the state of one of the two passes.
 bool IsTerrainFan(const GlTraceBlock& block)
 {
     if (block.mode != "GL_TRIANGLE_FAN" || block.vertices.size() != 4 || !block.state.depthTest)
@@ -109,14 +108,14 @@ bool IsTerrainFan(const GlTraceBlock& block)
     return true;
 }
 
-// Los cuatro vértices de un tramo del lote: los del fan (0, 1, 2) y (0, 2, 3).
+// The four vertices of a span of the batch: those of the fan (0, 1, 2) and (0, 2, 3).
 std::array<Client::Render::ModelVertex, 4> FanOf(const ModelBatch& batch, const ModelDrawCommand& command)
 {
     const auto vertices = batch.Vertices().subspan(command.firstVertex, command.vertexCount);
     return {vertices[0], vertices[1], vertices[2], vertices[5]};
 }
 
-// Las celdas opacas de un frame de la traza, en su orden.
+// The opaque cells of a trace frame, in their order.
 std::vector<std::pair<int, int>> TracedCells(const Client::Tests::GlTraceFrame& frame)
 {
     std::vector<std::pair<int, int>> cells;
@@ -131,7 +130,7 @@ std::vector<std::pair<int, int>> TracedCells(const Client::Tests::GlTraceFrame& 
     return cells;
 }
 
-// Las celdas que MuRet dibuja, en su orden: el primer pase de cada una.
+// The cells MuRet draws, in their order: the first pass of each.
 std::vector<std::pair<int, int>> DrawnCells(const ModelBatch& batch)
 {
     std::vector<std::pair<int, int>> cells;
@@ -150,8 +149,8 @@ std::vector<std::pair<int, int>> DrawnCells(const ModelBatch& batch)
     return cells;
 }
 
-// La primera vista de Lorencia usa esta cámara antes de los pases del terreno.
-// Así el golden de cada celda también observa la cámara calculada.
+// The first view of Lorencia uses this camera before the terrain passes, so each cell's golden also checks the
+// computed camera.
 void ExpectCameraInTrace(const Client::Tests::GlTraceFrame& frame, const Client::Render::Camera3D& camera)
 {
     std::array<const Client::Tests::GlTraceMatrixCall*, 4> calls{};
@@ -196,21 +195,21 @@ TEST_F(GoldenTerrainTrace, TheCellsOfLorenciaMatchTheTrace)
     auto trace = Client::Tests::ReadGlTrace(*path);
     ASSERT_TRUE(trace.HasValue()) << trace.Error();
     ASSERT_FALSE(trace.Value().frames.empty());
-    auto terrain = Client::World::LoadWorldTerrain(m_dataRoot, Lorencia);
+    auto terrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, Lorencia);
     ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
 
-    Client::World::GameCamera cameraState;
-    const Client::World::GameCameraInput cameraInput{.hero = {14350.0f, 12050.0f, 165.0f}, .cellAttribute = 0x01};
-    const auto camera = Client::World::StepGameCamera(cameraState, cameraInput);
+    Client::Camera::GameCamera cameraState;
+    const Client::Camera::GameCameraInput cameraInput{.hero = {14350.0f, 12050.0f, 165.0f}, .cellAttribute = 0x01};
+    const auto camera = Client::Camera::StepGameCamera(cameraState, cameraInput);
     ExpectCameraInTrace(trace.Value().frames.front(), camera);
     const auto worldPass = Client::Render::MakePass3D(Client::Core::PixelSize{1024, 768}, {0, 0, 640, 432}, camera);
     TerrainView view{.mapping = terrain.Value().mapping.get(),
                      .heights = terrain.Value().heights.get(),
                      .attributes = terrain.Value().attributes.get(),
                      .lighting = terrain.Value().lighting.get()};
-    std::vector<Client::World::WorldTileTexture> textures = Client::World::WorldTileTextures(Lorencia);
-    textures.push_back(Client::World::AcceptBoxTexture());
-    for (const Client::World::WorldTileTexture& texture : textures)
+    std::vector<Client::Terrain::WorldTileTexture> textures = Client::Terrain::WorldTileTextures(Lorencia);
+    textures.push_back(Client::Terrain::AcceptBoxTexture());
+    for (const Client::Terrain::WorldTileTexture& texture : textures)
     {
         const std::array<Client::Data::Textures::TextureSetEntry, 1> entry{
             {{texture.path, texture.slot, texture.sampling}}};
@@ -218,7 +217,7 @@ TEST_F(GoldenTerrainTrace, TheCellsOfLorenciaMatchTheTrace)
         if (loaded.HasValue())
         {
             const auto& t = loaded.Value().front().texture;
-            view.tiles[static_cast<std::size_t>(texture.slot - Client::World::FirstTileSlot) % 256] = {
+            view.tiles[static_cast<std::size_t>(texture.slot - Client::Terrain::FirstTileSlot) % 256] = {
                 static_cast<float>(t.textureWidth), static_cast<float>(t.textureHeight)};
         }
     }
@@ -236,7 +235,7 @@ TEST_F(GoldenTerrainTrace, TheCellsOfLorenciaMatchTheTrace)
         {
             continue;
         }
-        // Un pase opaco, y el de alfa de su celda si viene enseguida.
+        // An opaque pass, and its cell's alpha pass if it comes right after.
         std::vector<const GlTraceBlock*> traced{&blocks[b]};
         if (b + 1 < blocks.size() && IsTerrainFan(blocks[b + 1]) && blocks[b + 1].state.blend &&
             blocks[b + 1].vertices[0].position == blocks[b].vertices[0].position)
@@ -261,7 +260,8 @@ TEST_F(GoldenTerrainTrace, TheCellsOfLorenciaMatchTheTrace)
             ASSERT_TRUE(command.state.texture.has_value()) << where;
             if (block.texture >= FirstTileName && block.texture < FirstTileName + TileCount)
             {
-                EXPECT_EQ(command.state.texture->value, Client::World::FirstTileSlot + (block.texture - FirstTileName))
+                EXPECT_EQ(command.state.texture->value,
+                          Client::Terrain::FirstTileSlot + (block.texture - FirstTileName))
                     << where;
             }
             else
@@ -302,8 +302,8 @@ TEST_F(GoldenTerrainTrace, TheCellsOfLorenciaMatchTheTrace)
             }
         }
     }
-    // 06 § Terreno: 329 pases opacos y 141 de alfa, 3 con el slot 0x122; la luz coincide en 1.746 de los
-    // 1.875 vértices con el rojo por encima de 8 / 255, y los otros 129 tienen luces dinámicas encima.
+    // 06 § Terreno: 329 opaque passes and 141 alpha passes, 3 with slot 0x122; the light matches on 1746 of the 1875
+    // vertices with red above 8 / 255, and the other 129 have dynamic lights on top.
     EXPECT_EQ(opaque, 329u);
     EXPECT_EQ(alpha, 141u);
     EXPECT_EQ(acceptBox, 3u);
@@ -311,9 +311,8 @@ TEST_F(GoldenTerrainTrace, TheCellsOfLorenciaMatchTheTrace)
     EXPECT_EQ(brighter, 129u);
     EXPECT_EQ(darker, 0u);
 }
-// El recorte (CL7.3 A): con la cámara calculada desde el héroe en (14.350; 12.050;
-// 165), el rango de 0x5fbb00, el trapecio de 0x5fb570 y el bit 0x08 dejan las 329 celdas de la traza,
-// en su orden.
+// The culling: with the camera computed from the hero at (14350, 12050, 165), the range of 0x5fbb00, the trapezoid of
+// 0x5fb570 and bit 0x08 leave the trace's 329 cells, in its order.
 TEST_F(GoldenTerrainTrace, LorenciaDrawsTheCellsOfTheTraceInItsOrder)
 {
     const auto path = TraceFile(LorenciaTrace);
@@ -323,38 +322,38 @@ TEST_F(GoldenTerrainTrace, LorenciaDrawsTheCellsOfTheTraceInItsOrder)
     }
     auto trace = Client::Tests::ReadGlTrace(*path);
     ASSERT_TRUE(trace.HasValue()) << trace.Error();
-    auto terrain = Client::World::LoadWorldTerrain(m_dataRoot, Lorencia);
+    auto terrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, Lorencia);
     ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
-    Client::World::GameCamera cameraState;
-    const Client::World::GameCameraInput cameraInput{.hero = {14350.0f, 12050.0f, 165.0f}, .cellAttribute = 0x01};
-    const auto camera = Client::World::StepGameCamera(cameraState, cameraInput);
+    Client::Camera::GameCamera cameraState;
+    const Client::Camera::GameCameraInput cameraInput{.hero = {14350.0f, 12050.0f, 165.0f}, .cellAttribute = 0x01};
+    const auto camera = Client::Camera::StepGameCamera(cameraState, cameraInput);
     ASSERT_FALSE(trace.Value().frames.empty());
     ExpectCameraInTrace(trace.Value().frames.front(), camera);
     const auto pass = Client::Render::MakePass3D(Client::Core::PixelSize{1024, 768}, {0, 0, 640, 432}, camera);
-    const auto range = Client::World::TerrainRangeOf(pass.view, camera);
-    const auto polygon =
-        Client::World::TerrainPolygonOf(Client::World::CullingScene::Game, Lorencia, cameraInput.hero, camera.angles.z);
+    const auto range = Client::Terrain::TerrainRangeOf(pass.view, camera);
+    const auto polygon = Client::Terrain::TerrainPolygonOf(Client::Terrain::CullingScene::Game, Lorencia,
+                                                           cameraInput.hero, camera.angles.z);
     const TerrainView view{.mapping = terrain.Value().mapping.get(),
                            .heights = terrain.Value().heights.get(),
                            .attributes = terrain.Value().attributes.get(),
                            .lighting = terrain.Value().lighting.get()};
     ModelBatch batch;
     batch.Begin(pass);
-    Client::World::DrawTerrain(batch, view, range, polygon, TerrainWater{});
+    Client::Terrain::DrawTerrain(batch, view, range, polygon, TerrainWater{});
 
     const auto traced = TracedCells(trace.Value().frames[0]);
     ASSERT_EQ(traced.size(), 329u);
     EXPECT_EQ(DrawnCells(batch), traced);
 }
 
-// Una celda del terreno, por su esquina.
+// A terrain cell, by its corner.
 struct TerrainCell
 {
     int x = 0;
     int y = 0;
 };
 
-// Las celdas del pase opaco del fin del pase de los modelos de un frame grabado, en su orden.
+// The cells of the opaque pass at the end of a recorded frame's model pass, in their order.
 std::vector<TerrainCell> OpaqueCellsOf(const Client::Tests::FrameEvent& models)
 {
     std::vector<TerrainCell> cells;
@@ -373,13 +372,12 @@ std::vector<TerrainCell> OpaqueCellsOf(const Client::Tests::FrameEvent& models)
     return cells;
 }
 
-// Lo mismo desde la escena del juego (T8): Lorencia cargado en el WorldState, el héroe publicado en la
-// celda (143, 120) con la posición de la traza y el contador en 30. Su primer frame lee la celda por la
-// tabla de protección, arma la cámara de la traza y dibuja las 329 celdas en su orden y los 25 quads del
-// pasto de la traza (06 § El pasto). Las marcas, los objetos, los efectos y la fauna están vacíos; el héroe,
-// sin un paso que lo vea, no se dibuja (0x510d00). La cola vacía continúa hasta el HUD, con sus tablas reales;
-// el terreno está en el primer lote, antes de los pases de la cola. Los 120 bloques de los objetos de la
-// traza no se comparan todavía (08 P-C53).
+// The same from the game scene: Lorencia loaded in the WorldState, the hero published at cell (143, 120) with the
+// trace's position and the counter at 30. Its first frame reads the cell through the protection table, builds the
+// trace's camera and draws the 329 cells in their order and the trace's 25 grass quads (06 § El pasto). The marks,
+// objects, effects and fauna are empty; the hero, without a step that sees it, is not drawn (0x510d00). The empty tail
+// goes on to the HUD, with its real tables; the terrain is in the first batch, before the tail's passes. The trace's
+// 120 object blocks are not compared yet (08 P-C53).
 TEST_F(GoldenTerrainTrace, TheGameSceneDrawsTheCellsOfLorencia)
 {
     const auto path = TraceFile(LorenciaTrace);
@@ -390,7 +388,7 @@ TEST_F(GoldenTerrainTrace, TheGameSceneDrawsTheCellsOfLorencia)
     auto trace = Client::Tests::ReadGlTrace(*path);
     ASSERT_TRUE(trace.HasValue()) << trace.Error();
     ASSERT_FALSE(trace.Value().frames.empty());
-    auto terrain = Client::World::LoadWorldTerrain(m_dataRoot, Lorencia);
+    auto terrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, Lorencia);
     ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
     const auto itemPath = DataFile("Local\\Item.bmd");
     const auto skillPath = DataFile("Local\\Skill.bmd");
@@ -400,22 +398,23 @@ TEST_F(GoldenTerrainTrace, TheGameSceneDrawsTheCellsOfLorencia)
     const auto skillFile = Client::Tests::ReadFileBytes(*skillPath);
     const auto textFile = Client::Tests::ReadFileBytes(*textPath);
     ASSERT_TRUE(itemFile && skillFile && textFile);
-    const auto items = Client::Data::Tables::LoadItemTable(std::as_bytes(std::span(*itemFile)));
-    const auto skills = Client::Data::Tables::LoadSkillTable(std::as_bytes(std::span(*skillFile)));
-    const auto texts = Client::Data::Text::LoadTextTable(std::as_bytes(std::span(*textFile)));
+    const auto items = Client::Tables::LoadItemTable(std::as_bytes(std::span(*itemFile)));
+    const auto skills = Client::Tables::LoadSkillTable(std::as_bytes(std::span(*skillFile)));
+    const auto texts = Client::Tables::LoadTextTable(std::as_bytes(std::span(*textFile)));
     ASSERT_TRUE(items.HasValue());
     ASSERT_TRUE(skills.HasValue());
     ASSERT_TRUE(texts.HasValue());
     Client::Tests::RecordingSink sink;
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
     Client::Tests::FakeTextureStore store;
-    const auto worldOwner = std::make_unique<Client::Scenes::WorldState>();
-    Client::Scenes::WorldState& world = *worldOwner;
-    world.Map().terrain = std::move(terrain).Value();
-    // El corrimiento del pasto que llena 0x5f8300 al cargar: la u no cambia qué celdas lo llevan.
+    const auto worldOwner = std::make_unique<Client::Kernel::WorldState>();
+    Client::Kernel::WorldState& world = *worldOwner;
+    Client::Session::ModuleStates states;
+    states.terrain.current = std::move(terrain).Value();
+    // The grass offset 0x5f8300 fills on load: the u does not change which cells carry it.
     world.Map().grassOffsets.assign(Client::Data::Terrain::TerrainCellCount, 0.0f);
     constexpr std::size_t HeroSlot = 7;
-    Client::Scenes::ActorState& hero = world.Actors()[HeroSlot];
+    Client::Kernel::ActorState& hero = world.Actors()[HeroSlot];
     hero.alive = true;
     hero.cellX = 143;
     hero.cellY = 120;
@@ -423,17 +422,18 @@ TEST_F(GoldenTerrainTrace, TheGameSceneDrawsTheCellsOfLorencia)
     world.Runtime().map = Lorencia;
     world.Runtime().hero = HeroSlot;
     world.Runtime().drawingEnabled = true;
-    world.Runtime().warpCounter = Client::Scenes::WaitDrawThreshold;
-    Client::Render::Models::ClothWorld cloth;
-    Client::World::GameCamera cameraState;
-    Client::World::GameCameraInput cameraInput;
+    world.Runtime().warpCounter = Client::Kernel::WaitDrawThreshold;
+    Client::Models::ClothWorld cloth;
+    Client::Camera::GameCamera cameraState;
+    Client::Camera::GameCameraInput cameraInput;
     Client::Scenes::GameScene scene(Client::Scenes::SceneContext{.dataRoot = m_dataRoot,
                                                                  .textures = store,
                                                                  .log = log,
                                                                  .cloth = &cloth,
                                                                  .camera = &cameraState,
                                                                  .cameraInput = &cameraInput,
-                                                                 .world = &world},
+                                                                 .world = &world,
+                                                                 .states = &states},
                                     nullptr, nullptr, &items.Value().table, nullptr, nullptr, &skills.Value(),
                                     &texts.Value());
     ASSERT_TRUE(scene.Enter().HasValue());
@@ -455,9 +455,9 @@ TEST_F(GoldenTerrainTrace, TheGameSceneDrawsTheCellsOfLorencia)
     }
     ASSERT_NE(models, nullptr);
     ASSERT_TRUE(models->pass.has_value());
-    Client::World::GameCamera fresh;
-    const auto camera = Client::World::StepGameCamera(
-        fresh, Client::World::GameCameraInput{.hero = hero.position, .cellAttribute = cameraInput.cellAttribute});
+    Client::Camera::GameCamera fresh;
+    const auto camera = Client::Camera::StepGameCamera(
+        fresh, Client::Camera::GameCameraInput{.hero = hero.position, .cellAttribute = cameraInput.cellAttribute});
     ExpectCameraInTrace(trace.Value().frames.front(), camera);
     EXPECT_EQ(models->pass->view,
               Client::Render::MakePass3D(Client::Core::PixelSize{1024, 768}, {0, 0, 640, 432}, camera).view);
@@ -478,8 +478,8 @@ TEST_F(GoldenTerrainTrace, TheGameSceneDrawsTheCellsOfLorencia)
     EXPECT_EQ(grassVertices, 25u * 6u);
 }
 
-// Y la selección (el mapa 54, World55), donde el trapecio sí recorta: con SelectionCamera y el héroe
-// en (12.975; 15.423; 333), las 5.109 celdas de su traza.
+// And the selection (map 54, World55), where the trapezoid does cull: with SelectionCamera and the hero at
+// (12975, 15423, 333), the 5109 cells of its trace.
 TEST_F(GoldenTerrainTrace, TheSelectionDrawsTheCellsOfItsTrace)
 {
     const auto path = TraceFile("character-selection-Frame_003207.txt");
@@ -490,52 +490,51 @@ TEST_F(GoldenTerrainTrace, TheSelectionDrawsTheCellsOfItsTrace)
     auto trace = Client::Tests::ReadGlTrace(*path);
     ASSERT_TRUE(trace.HasValue()) << trace.Error();
     constexpr std::uint8_t Selection = 54;
-    auto terrain = Client::World::LoadWorldTerrain(m_dataRoot, Selection);
+    auto terrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, Selection);
     ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
-    const auto camera = Client::Scenes::SelectionCamera();
+    const auto camera = Client::Camera::SelectionCamera();
     const auto pass =
-        Client::Render::MakePass3D(Client::Core::PixelSize{1024, 768}, Client::Scenes::WorldViewport, camera);
-    const auto range = Client::World::TerrainRangeOf(pass.view, camera);
-    const auto polygon = Client::World::TerrainPolygonOf(Client::World::CullingScene::CharacterSelect, Selection,
-                                                         {12975.0f, 15423.0f, 333.0f}, camera.angles.z);
+        Client::Render::MakePass3D(Client::Core::PixelSize{1024, 768}, Client::Camera::WorldViewport, camera);
+    const auto range = Client::Terrain::TerrainRangeOf(pass.view, camera);
+    const auto polygon = Client::Terrain::TerrainPolygonOf(Client::Terrain::CullingScene::CharacterSelect, Selection,
+                                                           {12975.0f, 15423.0f, 333.0f}, camera.angles.z);
     const TerrainView view{.mapping = terrain.Value().mapping.get(),
                            .heights = terrain.Value().heights.get(),
                            .attributes = terrain.Value().attributes.get(),
                            .lighting = terrain.Value().lighting.get()};
     ModelBatch batch;
     batch.Begin(Client::Render::Pass3D{});
-    Client::World::DrawTerrain(batch, view, range, polygon, TerrainWater{});
+    Client::Terrain::DrawTerrain(batch, view, range, polygon, TerrainWater{});
 
     const auto traced = TracedCells(trace.Value().frames[0]);
     ASSERT_EQ(traced.size(), 5109u);
     EXPECT_EQ(DrawnCells(batch), traced);
 }
 
-// El login no tiene traza: va con los datos solos (los del repo en CI) y no pide la carpeta de las trazas.
+// The login has no trace: it goes with the data alone (the repo's in CI) and does not ask for the traces folder.
 using GoldenTerrainLogin = Client::Tests::GoldenDataTest;
 
-// Y el login (el mapa 55, World56), que no tiene traza: con LoginCamera y el héroe en (11.679;
-// 14.191; 333), los bloques de x 0..128 e y 120..248 pasan todos y dibujan 3.244 celdas sin el bit
-// 0x08, de la (90; 153) a la (104; 251), en el orden del código real emulado (la suma de control es
-// la de scripts/login: s = s · 31 + x · 256 + y, módulo 2³²).
+// And the login (map 55, World56), which has no trace: with LoginCamera and the hero at (11679, 14191, 333), the
+// blocks of x 0..128 and y 120..248 all pass and draw 3244 cells without bit 0x08, from (90, 153) to (104, 251), in
+// the order of the emulated real code (the checksum is that of scripts/login: s = s · 31 + x · 256 + y, modulo 2³²).
 TEST_F(GoldenTerrainLogin, TheLoginDrawsTheCellsOfTheEmulatedCode)
 {
     constexpr std::uint8_t Login = 55;
-    auto terrain = Client::World::LoadWorldTerrain(m_dataRoot, Login);
+    auto terrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, Login);
     ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
-    const auto camera = Client::Scenes::LoginCamera();
+    const auto camera = Client::Camera::LoginCamera();
     const auto pass =
-        Client::Render::MakePass3D(Client::Core::PixelSize{640, 480}, Client::Scenes::WorldViewport, camera);
-    const auto range = Client::World::TerrainRangeOf(pass.view, camera);
-    const auto polygon = Client::World::TerrainPolygonOf(Client::World::CullingScene::Login, Login,
-                                                         Client::Scenes::LoginHeroPosition, camera.angles.z);
+        Client::Render::MakePass3D(Client::Core::PixelSize{640, 480}, Client::Camera::WorldViewport, camera);
+    const auto range = Client::Terrain::TerrainRangeOf(pass.view, camera);
+    const auto polygon = Client::Terrain::TerrainPolygonOf(Client::Terrain::CullingScene::Login, Login,
+                                                           Client::Camera::LoginHeroPosition, camera.angles.z);
     const TerrainView view{.mapping = terrain.Value().mapping.get(),
                            .heights = terrain.Value().heights.get(),
                            .attributes = terrain.Value().attributes.get(),
                            .lighting = terrain.Value().lighting.get()};
     ModelBatch batch;
     batch.Begin(Client::Render::Pass3D{});
-    Client::World::DrawTerrain(batch, view, range, polygon, TerrainWater{});
+    Client::Terrain::DrawTerrain(batch, view, range, polygon, TerrainWater{});
 
     const auto cells = DrawnCells(batch);
     ASSERT_EQ(cells.size(), 3244u);

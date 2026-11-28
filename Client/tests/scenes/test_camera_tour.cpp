@@ -1,27 +1,29 @@
-#include "Scenes/CameraTour.h"
+#include "Events/Crywolf/CameraTour.h"
 
 #include "Core/Expected.h"
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
 #include "Crt/CrtRandom.h"
-#include "Data/Models/PlayerModels.h"
+#include "Tables/PlayerModels.h"
 #include "Models/Cloth.h"
-#include "Scenes/ActorMotion.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/EventGlobals.h"
-#include "Scenes/FaunaModels.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/LoginModels.h"
-#include "Scenes/MonsterCreation.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/WorldEntry.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/GameCamera.h"
-#include "World/Particles.h"
-#include "Scenes/WorldMap.h"
-#include "World/ModelEffects.h"
-#include "World/WorldTerrain.h"
+#include "Actors/ActorMotion.h"
+#include "Kernel/ActorState.h"
+#include "Events/EventGlobals.h"
+#include "Assets/FaunaModels.h"
+#include "Kernel/DrawTailState.h"
+#include "FrontEnd/LoginModels.h"
+#include "Monsters/MonsterCreation.h"
+#include "FrontEnd/SelectionState.h"
+#include "Session/ModuleStates.h"
+#include "Kernel/WorldEntryResources.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Camera/GameCamera.h"
+#include "Particles/Particles.h"
+#include "Kernel/WorldMap.h"
+#include "Effects/ModelEffects.h"
+#include "Terrain/WorldTerrain.h"
+#include "Audio/SoundId.h"
 
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
@@ -43,17 +45,17 @@
 #include <tuple>
 #include <utility>
 
-// CL9 hito 11, fases 3 y 5 (06 § El recorrido de la cámara): CCameraMove contra el ASM de c32bbd5f. El arranque
-// (0x403590, 0x4033f0, 0x4033d0, 0x404c90, 0x403300 y 0x403d60) lo pone solo el BD 00 con la etapa 2; el guion
-// (0x4035f0) mueve la cámara (0x403d90, 0x4034e0, 0x403430, 0x5fc800) y los personajes 10000 en adelante (0x4039f0,
-// 0x403760, 0x4036d0, 0x403900). El mapa no cuenta: Lorencia, Devias y Crywolf dan lo mismo. Las altas usan el Data del
-// repo.
+// CL9 milestone 11, phases 3 and 5 (06 § El recorrido de la cámara): CCameraMove against the ASM of c32bbd5f. Only
+// BD 00 with stage 2 starts it (0x403590, 0x4033f0, 0x4033d0, 0x404c90, 0x403300 and 0x403d60); the script (0x4035f0)
+// moves the camera (0x403d90, 0x4034e0, 0x403430, 0x5fc800) and the characters from 10000 on (0x4039f0, 0x403760,
+// 0x4036d0, 0x403900). The map does not matter: Lorencia, Devias and Crywolf give the same. The spawns use the repo's
+// Data.
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Scenes::ActorState;
-using Client::Scenes::CameraTour;
-using Client::Scenes::CameraTourContext;
+using Client::Events::CameraTour;
+using Client::Events::Crywolf::CameraTourContext;
+using Client::Kernel::ActorState;
 
 constexpr std::uint32_t Seed = 0x7015;
 constexpr std::array<std::int32_t, 3> Maps{0, 2, 34};
@@ -63,13 +65,13 @@ float CellCenter(std::int32_t cell)
     return static_cast<float>(cell * 100 + 50);
 }
 
-// El mundo, la UI que suelta 0x403390 y los recursos de la entrada, en el heap: WorldState pesa unos 350 KB.
+// The world, the UI that 0x403390 releases and the entry's resources, on the heap: WorldState weighs about 350 KB.
 struct Tour
 {
     Tour()
     {
-        world.FaunaResources().TextureTable().Bind(store);
-        models.Set(Client::Data::Models::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
+        states.assets.fauna.TextureTable().Bind(store);
+        models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
         ActorState& hero = world.Actors()[0];
         hero = Client::Tests::UnarmedPlayer();
         hero.alive = true;
@@ -82,7 +84,7 @@ struct Tour
         return world.Runtime().events.cameraTour;
     }
 
-    // El recorrido andando desde la etapa del guion `scriptStage`, con la cámara quieta.
+    // The tour running from script stage `scriptStage`, with the camera still.
     void Running(std::int32_t scriptStage, bool arrived = true, std::int32_t step = 0)
     {
         CameraTour& tour = State();
@@ -93,7 +95,7 @@ struct Tour
         tour.step = step;
     }
 
-    // Un personaje del guion armado a mano en el registro `slot`, con el esqueleto de Player.bmd.
+    // A script character built by hand in record `slot`, with the Player.bmd skeleton.
     ActorState& ScriptActor(std::size_t slot, std::int32_t key, glm::vec3 position, float angle = 0.0f)
     {
         ActorState& actor = world.Actors()[slot];
@@ -105,7 +107,7 @@ struct Tour
         return actor;
     }
 
-    [[nodiscard]] Client::Scenes::WorldEntryResources Resources()
+    [[nodiscard]] Client::Kernel::WorldEntryResources Resources()
     {
         return {.world = world,
                 .selection = selection,
@@ -114,13 +116,14 @@ struct Tour
                 .camera = camera,
                 .cameraInput = input,
                 .models = models,
-                .log = log};
+                .log = log,
+                .states = &states};
     }
 
     [[nodiscard]] Client::Core::Expected<void, std::string> Step(std::uint32_t now = 0)
     {
         resources.emplace(Resources());
-        return Client::Scenes::StepTheCameraTour(
+        return Client::Events::Crywolf::StepTheCameraTour(
             CameraTourContext{.world = world,
                               .random = cloth.random,
                               .now = now,
@@ -134,25 +137,26 @@ struct Tour
                               }});
     }
 
-    // Antes que el mundo: FaunaModels suelta sus texturas al destruirse.
+    // Before the world: FaunaModels releases its textures when destroyed.
     Client::Tests::FakeTextureStore store;
-    Client::Scenes::WorldState world;
+    Client::Kernel::WorldState world;
+    Client::Session::ModuleStates states;
     std::filesystem::path dataRoot;
-    Client::Scenes::SelectionState selection{world};
-    Client::World::GameCamera camera;
-    Client::World::GameCameraInput input;
-    Client::Render::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
-    Client::Scenes::SingleModelLibrary models;
+    Client::FrontEnd::SelectionState selection{world};
+    Client::Camera::GameCamera camera;
+    Client::Camera::GameCameraInput input;
+    Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
+    Client::FrontEnd::SingleModelLibrary models;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    std::optional<Client::Scenes::WorldEntryResources> resources;
+    std::optional<Client::Kernel::WorldEntryResources> resources;
     bool withResources = true;
     int released = 0;
 };
 
-// Con la etapa 2, 0x404c90(5000) arranca su reloj en el primer paso y vence a los 5.000 ms (con signo, <=): la espera
-// se apaga y 0x4033d0 da verdadero. En el mismo paso, 0x403390 y la etapa 0 del guion (0x403e00): el tramo al
-// (0x71, 0xe8) a 300 por paso, con +0x144 de vuelta en 0 y +0x140 en 0 aunque el reloj lo subió.
+// With stage 2, 0x404c90(5000) starts its clock on the first step and fires at 5000 ms (signed, <=): the wait goes off
+// and 0x4033d0 gives true. In the same step, 0x403390 and script stage 0 (0x403e00): the leg to (0x71, 0xe8) at 300
+// per step, with +0x144 back at 0 and +0x140 at 0 although the clock raised it.
 TEST(CameraTourTest, TheSecondStageStartsTheTourFiveSecondsLater)
 {
     for (const std::int32_t map : Maps)
@@ -167,12 +171,12 @@ TEST(CameraTourTest, TheSecondStageStartsTheTourFiveSecondsLater)
         EXPECT_TRUE(tour.waiting);
         ASSERT_TRUE(tested->Step(5999).HasValue());
         EXPECT_TRUE(tour.waiting);
-        EXPECT_FALSE(Client::Scenes::CameraTourRunning(tour));
+        EXPECT_FALSE(Client::Events::Crywolf::CameraTourRunning(tour));
         EXPECT_EQ(tested->released, 0);
         ASSERT_TRUE(tested->Step(6000).HasValue());
         EXPECT_FALSE(tour.waiting);
         EXPECT_TRUE(tour.timerRestart);
-        EXPECT_TRUE(Client::Scenes::CameraTourRunning(tour));
+        EXPECT_TRUE(Client::Events::Crywolf::CameraTourRunning(tour));
         EXPECT_EQ(tested->released, 1);
         EXPECT_EQ(tour.scriptStage, 0);
         EXPECT_EQ(tour.step, 0);
@@ -180,15 +184,15 @@ TEST(CameraTourTest, TheSecondStageStartsTheTourFiveSecondsLater)
         EXPECT_TRUE(tour.begin);
         EXPECT_EQ(tour.speed, 300.0f);
         EXPECT_EQ(tour.target, glm::vec3(CellCenter(0x71), CellCenter(0xe8), 50.0f));
-        // Esc (0x623edc) lo da por cortado: 0x4033d0 vuelve a falso y el paso no hace nada.
+        // Esc (0x623edc) marks it as cut short: 0x4033d0 goes back to false and the step does nothing.
         tour.skipped = true;
         EXPECT_TRUE(tested->Step(7000).HasValue());
         EXPECT_EQ(tested->released, 1);
     }
 }
 
-// Otras etapas no lo empiezan: el reloj no corre y 0x4033d0 pide la 2. La 3 lo deshace: 0x403d60 borra los personajes
-// del guion (0x510ff0) y 0x403300 vuelve todo a sus valores. Sin la UI del juego, 0x403390 corta.
+// Other stages do not start it: the clock does not run and 0x4033d0 asks for 2. Stage 3 undoes it: 0x403d60 deletes
+// the script characters (0x510ff0) and 0x403300 resets everything. Without the game UI, 0x403390 stops.
 TEST(CameraTourTest, OtherStagesDoNotStartItAndTheThirdUndoesIt)
 {
     auto tested = std::make_unique<Tour>();
@@ -228,14 +232,14 @@ TEST(CameraTourTest, OtherStagesDoNotStartItAndTheThirdUndoesIt)
     EXPECT_EQ(tour.speed, 100.0f);
     tested->Running(4);
     CameraTourContext bare{.world = tested->world, .random = tested->cloth.random};
-    const auto cut = Client::Scenes::StepTheCameraTour(bare);
+    const auto cut = Client::Events::Crywolf::StepTheCameraTour(bare);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x4035d3"), std::string::npos) << cut.Error();
 }
 
-// 0x4034e0 con 0x403430: el primer tramo sale del héroe (+0x144 pasa a 1) y la cámara anda lo andado · rumbo desde la
-// salida, 300 por paso; con lo andado en el largo, llega al destino y el guion de la etapa 1 (0x403e30) corre en el
-// paso siguiente: su primer alta (0x4039f0) sin los recursos de la entrada corta.
+// 0x4034e0 with 0x403430: the first leg starts from the hero (+0x144 becomes 1) and the camera moves travelled ·
+// heading from the start, 300 per step; with travelled at the length, it reaches the target and the stage 1 script
+// (0x403e30) runs on the next step: its first spawn (0x4039f0) stops without the entry's resources.
 TEST(CameraTourTest, TheCameraLeavesFromTheHeroAndArrivesAtTheCell)
 {
     for (const std::int32_t map : Maps)
@@ -277,8 +281,8 @@ TEST(CameraTourTest, TheCameraLeavesFromTheHeroAndArrivesAtTheCell)
     }
 }
 
-// Con +0x36 en 0 (el guion de la etapa terminó), cada etapa sale al tramo siguiente con 0x403d90: +0x140 en 0, +0x144
-// uno más y la velocidad del tramo. La 5 no tiene tramo: borra los personajes y da el recorrido por terminado.
+// With +0x36 at 0 (the stage script ended), each stage moves to the next leg with 0x403d90: +0x140 at 0, +0x144 one
+// more and the leg's speed. Stage 5 has no leg: it deletes the characters and marks the tour as finished.
 TEST(CameraTourTest, EachStageHeadsToTheNextCellWhenItsScriptEnds)
 {
     struct Leg
@@ -302,7 +306,7 @@ TEST(CameraTourTest, EachStageHeadsToTheNextCellWhenItsScriptEnds)
         EXPECT_EQ(tour.speed, leg.speed);
         EXPECT_EQ(tour.target, glm::vec3(CellCenter(leg.x), CellCenter(leg.y), 50.0f));
     }
-    // Lo que deja +0x36 en 0: el paso de después del último de cada guion.
+    // What leaves +0x36 at 0: the step after the last of each script.
     for (const auto& [stage, step] :
          {std::pair{1, 0x20}, std::pair{2, 8}, std::pair{3, 2}, std::pair{4, 1}, std::pair{5, 3}})
     {
@@ -321,10 +325,10 @@ TEST(CameraTourTest, EachStageHeadsToTheNextCellWhenItsScriptEnds)
     EXPECT_FALSE(tested->world.Actors()[9].alive);
     EXPECT_TRUE(tested->State().skipped);
     EXPECT_EQ(tested->State().scriptStage, 5);
-    EXPECT_FALSE(Client::Scenes::CameraTourRunning(tested->State()));
+    EXPECT_FALSE(Client::Events::Crywolf::CameraTourRunning(tested->State()));
 }
 
-// 0x404c90 en el guion: la etapa 4 espera 3.000 ms y la 1, en el paso 7, 0x294; al vencer, +0x140 uno más.
+// 0x404c90 in the script: stage 4 waits 3000 ms and stage 1, at step 7, 0x294; when it fires, +0x140 one more.
 TEST(CameraTourTest, TheScriptTimersAdvanceTheStep)
 {
     for (const auto& [stage, step, period] : {std::tuple{4, 0, 3000u}, std::tuple{1, 7, 0x294u}})
@@ -341,9 +345,9 @@ TEST(CameraTourTest, TheScriptTimersAdvanceTheStep)
     }
 }
 
-// 0x403760 en el paso 4 de la etapa 1: en su celda (ftol(ftol(x) · 0,01f)), el centro, la acción 0 y +0x38 en 1; si
-// no, mientras gira (+0x38), de a 3 grados hacia el ángulo de 0x4036d0 (180 al sur de la celda) con la acción 0; ya de
-// frente, deja de girar, +0x386 con la velocidad, la acción 2 y 0x508a80. Con los tres en su celda, +0x140 uno más.
+// 0x403760 at step 4 of stage 1: in its cell (ftol(ftol(x) · 0.01f)), the center, action 0 and +0x38 at 1; otherwise,
+// while it turns (+0x38), by 3 degrees toward the angle of 0x4036d0 (180 south of the cell) with action 0; once facing,
+// it stops turning, +0x386 with the speed, action 2 and 0x508a80. With the three in their cell, +0x140 one more.
 TEST(CameraTourTest, TheScriptActorsTurnThenWalkToTheirCell)
 {
     for (const std::int32_t map : Maps)
@@ -360,7 +364,7 @@ TEST(CameraTourTest, TheScriptActorsTurnThenWalkToTheirCell)
         tour.turning[2] = true;
         ActorState walked = facing;
         walked.baseMovementSpeed = 0xc;
-        ASSERT_TRUE(Client::Scenes::UpdateActorPosition(
+        ASSERT_TRUE(Client::Actors::UpdateActorPosition(
                         walked, {tested->world.Runtime(), tested->cloth.random, [](float, float) { return 0.0; }})
                         .HasValue());
         const auto before = tested->cloth.random.State();
@@ -379,7 +383,7 @@ TEST(CameraTourTest, TheScriptActorsTurnThenWalkToTheirCell)
         EXPECT_EQ(facing.animation.action, 2);
         EXPECT_EQ(facing.position, walked.position);
         EXPECT_EQ(tour.step, 4);
-        // Ya sin girar camina aunque esté de espaldas; con los tres en su celda, el paso 5.
+        // Once it stops turning it walks even with its back turned; with the three in their cell, step 5.
         turning.position = {CellCenter(0x70), CellCenter(0xe8), 0.0f};
         facing.position = {CellCenter(0x74) - 49.0f, CellCenter(0xe8) + 49.0f, 0.0f};
         ASSERT_TRUE(tested->Step().HasValue());
@@ -388,9 +392,9 @@ TEST(CameraTourTest, TheScriptActorsTurnThenWalkToTheirCell)
     }
 }
 
-// 0x403900: la acción cambia una vez por vuelta (+0x111 distinta), con +0x114 en 0, y cuenta en +0x78; con la cuenta
-// pedida y avanza, +0x78 en 0 y +0x140 uno más. Sin la clave entre los vivos usa el registro 399 (Q-C1349). Con el
-// efecto (la etapa 5), el 0xed se crea después de contar.
+// 0x403900: the action changes once per turn (+0x111 different), with +0x114 at 0, and counts in +0x78; with the
+// requested count it advances, +0x78 at 0 and +0x140 one more. Without the key among the live ones it uses record 399
+// (Q-C1349). With the effect (stage 5), the 0xed is created after counting.
 TEST(CameraTourTest, TheScriptActionsCountOnlyWhenTheyChange)
 {
     for (const bool present : {true, false})
@@ -420,26 +424,25 @@ TEST(CameraTourTest, TheScriptActionsCountOnlyWhenTheyChange)
     EXPECT_EQ(tested->State().actionCounts[0x19], 1);
 }
 
-// Las altas del guion con el Data del repo, en Lorencia, Devias y Crywolf.
+// The script spawns with the repo's Data, in Lorencia, Devias and Crywolf.
 class CameraTourActorsTest : public Client::Tests::GoldenDataTest
 {
 protected:
     [[nodiscard]] std::unique_ptr<Tour> Load(std::int32_t map) const
     {
         auto tour = std::make_unique<Tour>();
-        auto loaded = Client::World::LoadWorldTerrain(m_dataRoot, static_cast<std::uint8_t>(map));
+        auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, static_cast<std::uint8_t>(map));
         EXPECT_TRUE(loaded.HasValue()) << loaded.Error();
         if (loaded.HasValue())
-            tour->world.Map().terrain = std::move(loaded).Value();
+            tour->states.terrain.current = std::move(loaded).Value();
         tour->world.Runtime().map = map;
         tour->dataRoot = m_dataRoot;
         return tour;
     }
 };
 
-// 0x404830 en el paso 1: las 27 altas de los altares (0x5141e0 con las claves 10000 en adelante), sin chispas ni
-// velocidad, con los rand() de las altas y nada más; la clave en +0x1f4, las manos en 0xffff y el alpha en 0. Dos
-// avanzan: +0x140 pasa a 3.
+// 0x404830 at step 1: the 27 altar spawns (0x5141e0 with keys from 10000 on), without sparks or speed, with the spawns'
+// rand() and nothing else; the key in +0x1f4, the hands at 0xffff and the alpha at 0. Two advance: +0x140 becomes 3.
 TEST_F(CameraTourActorsTest, TheAltarsComeFromTheMonsterCreation)
 {
     struct Spawn
@@ -462,8 +465,8 @@ TEST_F(CameraTourActorsTest, TheAltarsComeFromTheMonsterCreation)
         for (std::size_t index = 0; index < Spawns.size(); ++index)
         {
             const auto created =
-                Client::Scenes::CreateMonster(Spawns[index].type, Spawns[index].x, Spawns[index].y,
-                                              static_cast<std::int32_t>(10000 + index), twin->Resources());
+                Client::Monsters::CreateMonster(Spawns[index].type, Spawns[index].x, Spawns[index].y,
+                                                static_cast<std::int32_t>(10000 + index), twin->Resources());
             ASSERT_TRUE(created.HasValue()) << created.Error();
         }
         auto tested = Load(map);
@@ -490,7 +493,7 @@ TEST_F(CameraTourActorsTest, TheAltarsComeFromTheMonsterCreation)
     }
 }
 
-// 0x403e30: las altas34 completan sus chispas; fuera del34 sigue faltando el modelo del guion.
+// 0x403e30: the spawns in 34 complete their sparks; outside 34 the script model is still missing.
 TEST_F(CameraTourActorsTest, TheGuardsCompleteTheirArrivalInCrywolf)
 {
     constexpr std::int32_t CrywolfMap = 34;
@@ -506,7 +509,7 @@ TEST_F(CameraTourActorsTest, TheGuardsCompleteTheirArrivalInCrywolf)
             EXPECT_EQ(barrier->State().step, 1);
         }
         auto twin = Load(map);
-        ASSERT_TRUE(Client::Scenes::CreateMonster(0x154, 0x71, 0xee, 10000, twin->Resources()).HasValue());
+        ASSERT_TRUE(Client::Monsters::CreateMonster(0x154, 0x71, 0xee, 10000, twin->Resources()).HasValue());
         auto tested = Load(map);
         tested->Running(1, true, 1);
         const auto cut = tested->Step();
@@ -526,15 +529,15 @@ TEST_F(CameraTourActorsTest, TheGuardsCompleteTheirArrivalInCrywolf)
         EXPECT_EQ(tested->State().step, map == CrywolfMap ? 2 : 1);
         if (map != CrywolfMap)
             continue;
-        EXPECT_EQ(tested->world.Runtime().lastSoundId, 0x243);
-        const auto* skeleton = tested->world.FaunaResources().SkeletonOf(0x1ae);
+        EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x243});
+        const auto* skeleton = tested->states.assets.fauna.SkeletonOf(Client::Models::ModelId{0x1ae});
         ASSERT_NE(skeleton, nullptr);
         ASSERT_GT(skeleton->actions.size(), 2u);
         EXPECT_EQ(skeleton->actions[2].speed, std::bit_cast<float>(0x3e6872b0u));
     }
 }
 
-// 0x43114d/0x43116e y 0x403ad5..0x403cfb: con capacidades parciales el alta omitida no termina el caller.
+// 0x43114d/0x43116e and 0x403ad5..0x403cfb: with partial capacities the skipped spawn does not end the caller.
 TEST_F(CameraTourActorsTest, TheBarrierArrivalContinuesAcrossPartialAndFullPools)
 {
     struct Capacity
@@ -550,8 +553,8 @@ TEST_F(CameraTourActorsTest, TheBarrierArrivalContinuesAcrossPartialAndFullPools
         SCOPED_TRACE(capacity.particles);
         auto tested = Load(34);
         auto twin = Load(34);
-        // La creación del personaje tiene sus propios accesos/RNG; este doble real fija sólo ese prefijo.
-        const auto base = Client::Scenes::CreateMonster(0x15d, 0x72, 0xee, 10000, twin->Resources());
+        // The character creation has its own accesses/RNG; this real twin fixes only that prefix.
+        const auto base = Client::Monsters::CreateMonster(0x15d, 0x72, 0xee, 10000, twin->Resources());
         ASSERT_TRUE(base.HasValue()) << base.Error();
         CrtRandom expected(twin->cloth.random.State());
         for (int draw = 0; draw < capacity.draws; ++draw)
@@ -567,7 +570,7 @@ TEST_F(CameraTourActorsTest, TheBarrierArrivalContinuesAcrossPartialAndFullPools
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(tested->State().step, 1);
         EXPECT_EQ(tested->State().nextActorKey, 10001);
-        EXPECT_EQ(tested->world.Runtime().lastSoundId, 0x243);
+        EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x243});
         EXPECT_EQ(tested->cloth.random.State(), expected.State());
         if (capacity.joints >= 10)
         {

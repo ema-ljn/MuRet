@@ -1,13 +1,14 @@
-#include "World/KalimaSurfaceDecal.h"
+#include "MapScripts/Kalima/KalimaSurfaceDecal.h"
 
 #include "Crt/CrtRandom.h"
 #include "Render/ModelBatch.h"
 #include "Render/Pass3D.h"
 #include "Render/SpriteVertex.h"
 #include "Render/TextureSlot.h"
-#include "World/KalimaWaves.h"
-#include "World/KalimaWorld.h"
-#include "World/TerrainDecal.h"
+#include "MapScripts/Kalima/KalimaWaves.h"
+#include "Kernel/KalimaWater.h"
+#include "MapScripts/Kalima/KalimaWorld.h"
+#include "Terrain/TerrainDecal.h"
 
 #include <gtest/gtest.h>
 
@@ -16,10 +17,10 @@
 
 namespace
 {
+using Client::MapScripts::Kalima::DrawKalimaSurfaceDecal;
+using Client::MapScripts::Kalima::KalimaWorld;
 using Client::Render::ModelBatch;
-using Client::World::DrawKalimaSurfaceDecal;
-using Client::World::KalimaWorld;
-using Client::World::TerrainDecal;
+using Client::Terrain::TerrainDecal;
 
 TerrainDecal Decal()
 {
@@ -139,7 +140,7 @@ TEST(KalimaSurfaceDecalTest, RejectsTheNonProgressingNativeFloatLoopAfterPublish
     KalimaWorld world(24);
     ModelBatch batch;
     auto decal = Decal();
-    decal.width = 16777215.0f; // ftol(side)+1:2^24; sumarfloat1 ya no progresa en el extremo.
+    decal.width = 16777215.0f; // ftol(side)+1: 2^24; adding float 1 no longer progresses at the end.
     batch.Begin(Client::Render::Pass3D{});
     EXPECT_FALSE(DrawKalimaSurfaceDecal(batch, world, decal).HasValue());
     ASSERT_EQ(batch.Commands().size(), 1u);

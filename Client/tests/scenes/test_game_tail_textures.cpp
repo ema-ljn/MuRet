@@ -1,4 +1,4 @@
-#include "Scenes/GameModels.h"
+#include "Assets/GameModels.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -13,12 +13,14 @@
 #include "Render/ITextureStore.h"
 #include "Render/ModelBatch.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/FaunaJointCreation.h"
-#include "Scenes/FaunaObject.h"
+#include "Joints/FaunaJointCreation.h"
+#include "Fauna/FaunaObject.h"
+#include "Kernel/DrawTailState.h"
 #include "Scenes/GameDrawTail.h"
+#include "Joints/JointDrawing.h"
 #include "Models/TextureMetadata.h"
-#include "World/IFishStepServices.h"
-#include "World/Sprites.h"
+#include "Kernel/JointRequest.h"
+#include "Particles/Sprites.h"
 
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
@@ -38,8 +40,8 @@
 #include <span>
 #include <string>
 
-// Bindings acreditados por ASM y sus archivos físicos de Data: un lote con el selector correcto
-// no basta. Cada handle debe resolver a píxeles subidos, metadata y sampling de la llamada nativa.
+// Bindings proven by the ASM and their physical Data files: a batch with the right selector is not enough. Each
+// handle must resolve to uploaded pixels, metadata and the sampling of the native call.
 namespace
 {
 using Client::Data::Textures::Filter;
@@ -57,7 +59,7 @@ struct Resource
     Wrap wrap;
 };
 
-// 61bd9f..61bdb4: FontTest, slot1, NEAREST/CLAMP; 621799 y621889 lo pasan a621610→620780.
+// 0x61bd9f..0x61bdb4: FontTest, slot 1, NEAREST/CLAMP; 0x621799 and 0x621889 pass it to 0x621610 → 0x620780.
 constexpr Resource DamageAtlas{1, "Interface\\FontTest.tga", 256, 32, PixelFormat::Rgba, Filter::Nearest, Wrap::Clamp};
 constexpr std::array<Resource, 5> JointResources{{
     {0x610, "Effect\\Flare02.jpg", 64, 64, PixelFormat::Rgb, Filter::Linear, Wrap::Repeat},
@@ -115,7 +117,7 @@ protected:
         EXPECT_EQ(uploaded->sampling.wrap, expected.wrap);
         EXPECT_EQ(metadata->size, (glm::vec2{static_cast<float>(expected.width), static_cast<float>(expected.height)}));
         EXPECT_EQ(metadata->components, Client::Data::Textures::BytesPerPixel(expected.format));
-        // Referencia independiente de las tablas de producción: la ruta literal del callsite del ASM.
+        // A reference independent of the production tables: the literal path of the ASM's call site.
         const std::array<Client::Data::Textures::TextureSetEntry, 1> native{Client::Data::Textures::TextureSetEntry{
             expected.path, expected.selector, {expected.filter, expected.wrap}}};
         const auto decoded = Client::Data::Textures::LoadTextureSet(m_dataRoot, native);
@@ -128,13 +130,13 @@ protected:
     Client::Tests::RecordingSink m_sink;
     Client::Core::Log m_log{m_sink, Client::Core::LogLevel::Debug};
     Client::Tests::FakeTextureStore m_store;
-    Client::Scenes::GameModels m_models;
+    Client::Assets::GameModels m_models;
 };
 
 TEST_F(GameTailTextureTest, DamageGlyphBindingsResolveToTheUploadedNativeFontTestAtlas)
 {
     ASSERT_NO_FATAL_FAILURE(ExpectResource(DamageAtlas));
-    std::array<Client::Scenes::DamageNumberState, 2> damage{};
+    std::array<Client::Kernel::DamageNumberState, 2> damage{};
     for (auto& number : damage)
     {
         number.alive = true;
@@ -178,8 +180,8 @@ TEST_F(GameTailTextureTest, SupportedFaunaJointBindingsResolveToTheirUploadedNat
     {
         SCOPED_TRACE(probe.type);
         SCOPED_TRACE(probe.subtype);
-        std::array<Client::Scenes::JointState, 1> joints{};
-        Client::Scenes::FaunaObject owner;
+        std::array<Client::Kernel::JointState, 1> joints{};
+        Client::Fauna::FaunaObject owner;
         owner.active = 1;
         owner.position = {100, 200, 100};
         owner.previousPosition = {90, 190, 100};
@@ -188,35 +190,35 @@ TEST_F(GameTailTextureTest, SupportedFaunaJointBindingsResolveToTheirUploadedNat
         glm::vec3 second = owner.previousPosition;
         glm::vec3 angles{};
         Client::Crt::CrtRandom random(1);
-        const Client::World::FishEffectRequest request{.type = probe.type,
-                                                       .firstPosition = first,
-                                                       .secondPosition = second,
-                                                       .angles = angles,
-                                                       .subtype = probe.subtype,
-                                                       .ownerContext = &owner,
-                                                       .scale = 30,
-                                                       .key = -1,
-                                                       .skill = 0,
-                                                       .skillSerial = 0,
-                                                       .target = -1};
-        const auto created = Client::Scenes::CreateFaunaJoint(joints, request, random);
+        const Client::Kernel::JointRequest request{.type = probe.type,
+                                                   .firstPosition = first,
+                                                   .secondPosition = second,
+                                                   .angles = angles,
+                                                   .subtype = probe.subtype,
+                                                   .ownerContext = &owner,
+                                                   .scale = 30,
+                                                   .key = -1,
+                                                   .skill = 0,
+                                                   .skillSerial = 0,
+                                                   .target = -1};
+        const auto created = Client::Joints::CreateFaunaJoint(joints, request, random);
         ASSERT_TRUE(created.HasValue()) << created.Error();
         ASSERT_TRUE(created.Value().has_value());
         auto& joint = joints[*created.Value()];
         ASSERT_EQ(joint.texture, JointResources[probe.resource].selector);
         ASSERT_NO_FATAL_FAILURE(ExpectResource(JointResources[probe.resource]));
-        // Un segmento válido del contrato de dibujo; este test no simula el movimiento de la fauna.
+        // A valid segment of the drawing contract; this test does not simulate the fauna's movement.
         joint.count = 1;
         for (std::size_t point = 0; point < 4; ++point)
         {
             joint.points[0][point] = {static_cast<float>(point & 1u), static_cast<float>(point >> 1u), 0};
             joint.points[1][point] = joint.points[0][point] + glm::vec3{0, 0, 1};
         }
-        Client::World::FrameSprites sprites;
-        const Client::Scenes::JointDrawResources resources{random, sprites};
+        Client::Particles::FrameSprites sprites;
+        const Client::Joints::JointDrawResources resources{random, sprites};
         Client::Render::ModelBatch batch;
 
-        const auto drawn = Client::Scenes::DrawJoints(batch, joints, 0, resources);
+        const auto drawn = Client::Joints::DrawJoints(batch, joints, 0, resources);
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_FALSE(batch.Vertices().empty());
@@ -236,15 +238,15 @@ TEST_F(GameTailTextureTest, SupportedFaunaJointBindingsResolveToTheirUploadedNat
 TEST_F(GameTailTextureTest, ARejectedDamageAtlasNeverPublishesAHandleOrMetadata)
 {
     RejectDamageAtlas store;
-    Client::Scenes::GameModels models;
+    Client::Assets::GameModels models;
 
     const auto loaded = models.Load(m_dataRoot, store, m_log);
 
-    ASSERT_TRUE(loaded.HasValue()) << loaded.Error(); // política previa de GameModels: avisa y sigue
+    ASSERT_TRUE(loaded.HasValue()) << loaded.Error(); // GameModels' earlier policy: warn and go on
     EXPECT_FALSE(models.TextureMetadataOf(1).has_value());
     EXPECT_FALSE(models.TextureSlotOf(1).has_value());
     EXPECT_FALSE(store.physical.Find(Client::Render::TextureSlot{1}).has_value());
-    // Los recursos que sí subieron mantienen su handle y su almacenamiento físico.
+    // The resources that did upload keep their handle and their physical storage.
     const auto spark = models.TextureSlotOf(0x617);
     ASSERT_TRUE(spark.has_value());
     EXPECT_TRUE(store.physical.Find(*spark).has_value());
@@ -253,7 +255,7 @@ TEST_F(GameTailTextureTest, ARejectedDamageAtlasNeverPublishesAHandleOrMetadata)
 
 TEST_F(GameTailTextureTest, ExtendedTailBindingsUseTheNativeFilesAndSampling)
 {
-    // ASM61d511/61d9b4/61d9ef/61da0b/61da2a/61da9d/61dba2/61dcc3.
+    // 0x61d511/0x61d9b4/0x61d9ef/0x61da0b/0x61da2a/0x61da9d/0x61dba2/0x61dcc3.
     constexpr std::array<Resource, 8> resources{{
         {0x5da, "Effect\\Fire02.jpg", 64, 64, PixelFormat::Rgb, Filter::Linear, Wrap::Clamp},
         {0x5bb, "Effect\\blur01.jpg", 32, 64, PixelFormat::Rgb, Filter::Nearest, Wrap::Clamp},
@@ -270,15 +272,15 @@ TEST_F(GameTailTextureTest, ExtendedTailBindingsUseTheNativeFilesAndSampling)
 
 TEST_F(GameTailTextureTest, RidingSpearModelAndMeshTexturesComeFromTheNativeSkillFile)
 {
-    // 6161b5:60da30(10f,"Data\\Skill\\","RidingSpear",1);61619f folderSkill.
+    // 0x6161b5: 0x60da30(0x10f, "Data\\Skill\\", "RidingSpear", 1); 0x61619f, folder Skill.
     const auto expected = Client::Data::Models::LoadModelFile(m_dataRoot, {0x10f, "Skill\\", "RidingSpear", 1});
     ASSERT_TRUE(expected.HasValue());
-    const auto* model = m_models.Find(0x10f);
+    const auto* model = m_models.Find(Client::Models::ModelId{0x10f});
     ASSERT_NE(model, nullptr);
     EXPECT_EQ(model->name, expected.Value().name);
     EXPECT_EQ(model->meshes.size(), expected.Value().meshes.size());
-    ASSERT_NE(m_models.SkeletonOf(0x10f), nullptr);
-    const auto textures = m_models.MeshTextures(0x10f);
+    ASSERT_NE(m_models.SkeletonOf(Client::Models::ModelId{0x10f}), nullptr);
+    const auto textures = m_models.MeshTextures(Client::Models::ModelId{0x10f});
     ASSERT_EQ(textures.size(), model->meshes.size());
     ASSERT_FALSE(textures.empty());
     for (const auto slot : textures)

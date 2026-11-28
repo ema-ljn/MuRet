@@ -1,12 +1,12 @@
-#include "Scenes/TerrainTiles.h"
+#include "Assets/TerrainTiles.h"
 
 #include "Data/Textures/Sampling.h"
 #include "Data/Textures/Texture.h"
 #include "Data/Textures/TextureSet.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ModelTextureTable.h"
+#include "Assets/ModelTextureTable.h"
 #include "Models/TextureMetadata.h"
-#include "World/WorldTerrain.h"
+#include "Terrain/WorldTerrain.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
 #include "support/SceneDataFiles.h"
@@ -24,11 +24,11 @@
 
 namespace
 {
+using Client::Assets::TerrainTiles;
 using Client::Data::Textures::Filter;
 using Client::Data::Textures::PixelFormat;
 using Client::Data::Textures::Wrap;
 using Client::Render::TextureSlot;
-using Client::Scenes::TerrainTiles;
 using Client::Tests::FakeTextureStore;
 
 TEST(WeatherTexturesTest, NativeWeatherTableKeepsTheTwoAlternativesAndGlobalRainSources)
@@ -37,7 +37,7 @@ TEST(WeatherTexturesTest, NativeWeatherTableKeepsTheTwoAlternativesAndGlobalRain
          {std::uint8_t{0}, std::uint8_t{2}, std::uint8_t{3}, std::uint8_t{7}, std::uint8_t{9}, std::uint8_t{10},
           std::uint8_t{18}, std::uint8_t{30}, std::uint8_t{31}, std::uint8_t{33}, std::uint8_t{34}, std::uint8_t{54}})
     {
-        const auto weather = Client::World::WorldWeatherTextures(map);
+        const auto weather = Client::Terrain::WorldWeatherTextures(map);
         ASSERT_EQ(weather.size(), 6u) << static_cast<int>(map);
         const auto folder = "World" + std::to_string(static_cast<int>(map) + 1) + "\\";
         EXPECT_EQ(weather[0].path, folder + "leaf01.tga");
@@ -56,7 +56,7 @@ TEST(WeatherTexturesTest, NativeWeatherTableKeepsTheTwoAlternativesAndGlobalRain
         }
     }
     for (const std::uint8_t map : {std::uint8_t{24}, std::uint8_t{29}, std::uint8_t{36}})
-        EXPECT_TRUE(Client::World::WorldWeatherTextures(map).empty());
+        EXPECT_TRUE(Client::Terrain::WorldWeatherTextures(map).empty());
 }
 
 TEST(WeatherTexturesTest, ReferenceMapsUploadRealDecodedWeatherIntoThePhysicalSlots)
@@ -71,7 +71,7 @@ TEST(WeatherTexturesTest, ReferenceMapsUploadRealDecodedWeatherIntoThePhysicalSl
         const auto loaded = tiles.Load(root, map, skipped);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         const auto leaf = store.Find(TextureSlot{0x64});
-        // World10 no tiene leaf01 en ninguno de los dos formatos: sus200gotas usan66.
+        // World10 has no leaf01 in either format: its 200 drops use 0x66.
         if (map == 9)
             EXPECT_FALSE(leaf.has_value());
         else
@@ -154,7 +154,7 @@ TEST_F(WeatherTextureUploadTest, AMissingOptionalJpegKeepsTheTgaLoaded)
 
 TEST_F(WeatherTextureUploadTest, TheSharedPhysicalRegistryPublishesWeatherMetadataAndOwnsOneReference)
 {
-    Client::Scenes::ModelTextureTable registry;
+    Client::Assets::ModelTextureTable registry;
     registry.Bind(m_store);
     m_tiles.BindTextureTable(registry);
     WriteFiles(true);
@@ -201,7 +201,7 @@ TEST_F(WeatherTextureUploadTest, CrywolfDoesNotSubstituteNormalRainWhenItsOption
 
 TEST_F(WeatherTextureUploadTest, ReloadingAMapWithoutLeafImagesRemovesThePreviousPhysicalLeafAndMetadata)
 {
-    Client::Scenes::ModelTextureTable registry;
+    Client::Assets::ModelTextureTable registry;
     m_tiles.BindTextureTable(registry);
     WriteFiles(true);
     const std::array<Client::Data::Textures::TextureSetEntry, 1> required{{{"World3\\TileGrass01.jpg", 0x23}}};

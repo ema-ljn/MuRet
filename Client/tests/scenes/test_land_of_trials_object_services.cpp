@@ -1,14 +1,14 @@
-#include "Scenes/LandOfTrialsObjectServices.h"
+#include "MapScripts/LandOfTrials/LandOfTrialsObjectServices.h"
 
 #include "Crt/CrtRandom.h"
 #include "Math/HalfLifeMath.h"
 #include "Math/OriginalRetainedMath.h"
 #include "Math/OriginalRotation.h"
-#include "Scenes/FaunaDrawing.h"
-#include "Scenes/WorldObjectsDrawing.h"
-#include "World/Particles.h"
-#include "World/Sprites.h"
-#include "World/WorldObjects.h"
+#include "Kernel/PoseBuffer.h"
+#include "Particles/Particles.h"
+#include "Particles/Sprites.h"
+#include "Kernel/WorldObject.h"
+#include "Kernel/ObjectPass.h"
 
 #include <glm/ext/vector_float3.hpp>
 #include <gtest/gtest.h>
@@ -19,31 +19,30 @@
 #include <string>
 #include <vector>
 
-// 0x4401e0 y 0x4403b0, el frame y el dibujo de los objetos de Land of Trials (el mapa 31): 06 § Los objetos
-// de Land of Trials.
+// 0x4401e0 and 0x4403b0, the frame and the draw of the objects of map 31: 06 § Los objetos de Land of Trials.
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Scenes::GameObjectPass;
-using Client::Scenes::LandOfTrialsBody;
-using Client::Scenes::StepLandOfTrialsObjectFrame;
-using Client::World::Particle;
-using Client::World::WorldObject;
+using Client::Kernel::GameObjectPass;
+using Client::Kernel::WorldObject;
+using Client::MapScripts::LandOfTrials::LandOfTrialsBody;
+using Client::MapScripts::LandOfTrials::StepLandOfTrialsObjectFrame;
+using Client::Particles::Particle;
 
 constexpr std::uint8_t TrialsMap = 31;
 
 struct Fixture
 {
-    std::unique_ptr<Client::World::Particles> particles = std::make_unique<Client::World::Particles>();
-    std::unique_ptr<Client::World::FrameSprites> sprites = std::make_unique<Client::World::FrameSprites>();
-    Client::Scenes::FaunaDrawCarry pose;
+    std::unique_ptr<Client::Particles::Particles> particles = std::make_unique<Client::Particles::Particles>();
+    std::unique_ptr<Client::Particles::FrameSprites> sprites = std::make_unique<Client::Particles::FrameSprites>();
+    Client::Kernel::PoseBuffer pose;
     CrtRandom random{7};
 
     Fixture()
     {
         for (int bone = 0; bone < 6; ++bone)
         {
-            Client::Render::Models::BoneTransform matrix(1.0f);
+            Client::Math::BoneTransform matrix(1.0f);
             matrix[3] = glm::vec3(static_cast<float>(bone) * 10.0f, 1.0f, 2.0f);
             pose.bones.push_back(matrix);
         }
@@ -71,10 +70,10 @@ struct Fixture
         return alive;
     }
 
-    [[nodiscard]] std::vector<const Client::World::Sprite*> Sprites() const
+    [[nodiscard]] std::vector<const Client::Particles::Sprite*> Sprites() const
     {
-        std::vector<const Client::World::Sprite*> alive;
-        for (const Client::World::Sprite& sprite : sprites->Sprites())
+        std::vector<const Client::Particles::Sprite*> alive;
+        for (const Client::Particles::Sprite& sprite : sprites->Sprites())
             if (sprite.alive)
                 alive.push_back(&sprite);
         return alive;
@@ -92,7 +91,7 @@ WorldObject ObjectOf(std::int16_t type)
     return object;
 }
 
-// La semilla cuyo primer rand() % 3 da `remainder`.
+// The seed whose first rand() % 3 gives `remainder`.
 std::uint32_t SeedWith(int remainder)
 {
     for (std::uint32_t seed = 1;; ++seed)
@@ -104,8 +103,8 @@ std::uint32_t SeedWith(int remainder)
 }
 } // namespace
 
-// 0x440355 y 0x440212: con rand() % 3 en 0, el 3 suelta la salpicadura 6f2/3 y el 0x35 el humo 5f2/22, sobre
-// el objeto, con sus ángulos, luz (1, 1, 1) y su escala; con otro resto, nada más que ese rand().
+// 0x440355 and 0x440212: with rand() % 3 at 0, the 3 releases the splash 0x6f2/3 and the 0x35 the smoke 0x5f2/22,
+// on the object, with its angles, light (1, 1, 1) and its scale; with another remainder, nothing but that rand().
 TEST(LandOfTrialsObjectServicesTest, TheEmittersReleaseTheirParticleOnceInThree)
 {
     struct Case
@@ -147,18 +146,18 @@ TEST(LandOfTrialsObjectServicesTest, TheEmittersReleaseTheirParticleOnceInThree)
     EXPECT_TRUE(Fixture().Sprites().empty());
 }
 
-// 0x440263..0x440346: en el hueso 3 de la pose global, 10 más abajo en la y: un 0x5ac rojo de escala
-// ((sin(reloj · 0,002f) · 0,35f + 0,65f) · 1,2f + 0,3f), otro de 0,5 y un 0x5fd gris 0,3 de 1,2 girado
-// rand() % 360, el único rand() del caso.
+// 0x440263..0x440346: on bone 3 of the global pose, 10 lower in y: a red 0x5ac of scale
+// ((sin(clock · 0.002f) · 0.35f + 0.65f) · 1.2f + 0.3f), another of 0.5 and a 0x5fd in grey 0.3 of 1.2 turned
+// rand() % 360, the case's only rand().
 TEST(LandOfTrialsObjectServicesTest, TheBrazierLeavesTwoRedFlaresAndATurnedShineOnItsBone)
 {
     Fixture fixture;
     CrtRandom draws = fixture.random;
     const auto object = ObjectOf(0x31);
     ASSERT_TRUE(StepLandOfTrialsObjectFrame(object, fixture.Pass()).HasValue());
-    const glm::vec3 point = Client::Render::Models::OriginalVectorTransform(
-        glm::vec3(0.0f, -10.0f, 0.0f), Client::Render::Models::OriginalMatrixOf(fixture.pose.bones[3]));
-    const auto pulse = Client::Render::Models::Detail::SineProductPC53(
+    const glm::vec3 point = Client::Math::OriginalVectorTransform(
+        glm::vec3(0.0f, -10.0f, 0.0f), Client::Math::OriginalMatrixOf(fixture.pose.bones[3]));
+    const auto pulse = Client::Math::Detail::SineProductPC53(
         2500.0 * static_cast<double>(std::bit_cast<float>(0x3b03126fu)), std::bit_cast<float>(0x3eb33333u));
     ASSERT_TRUE(pulse.has_value());
     const float scale = static_cast<float>(((*pulse + static_cast<double>(0.65f)) * static_cast<double>(1.2f)) +
@@ -181,7 +180,6 @@ TEST(LandOfTrialsObjectServicesTest, TheBrazierLeavesTwoRedFlaresAndATurnedShine
     EXPECT_TRUE(fixture.Alive().empty());
 }
 
-// Los demás tipos no hacen nada en el frame. Sin pose o sin sprites el 0x31 corta, y sin rand() corta todo.
 TEST(LandOfTrialsObjectServicesTest, TheOtherTypesDoNothingAndMissingServicesCut)
 {
     for (const std::int16_t type : {std::int16_t{1}, std::int16_t{0xa}, std::int16_t{0x1b}, std::int16_t{0x2a}})
@@ -224,9 +222,9 @@ TEST(LandOfTrialsObjectServicesTest, TheOtherTypesDoNothingAndMissingServicesCut
     }
 }
 
-// 0x4404a2..0x4404ec y 0x440432..0x440467: el 0x1b y el 0x36 multiplican el color del modelo por
-// sin(reloj · 0,0012f + fase) · 0,5f + 0,9f; el 0x34 por el mismo pulso con 0,0009f, y se dibuja dos veces
-// (Q-C317). 0x4403e9: el 0xa, (0,56; 0,8; 0,81). Los demás, sin caso.
+// 0x4404a2..0x4404ec and 0x440432..0x440467: the 0x1b and the 0x36 multiply the model's color by
+// sin(clock · 0.0012f + phase) · 0.5f + 0.9f; the 0x34 by the same pulse with 0.0009f, and is drawn twice
+// (Q-C317). 0x4403e9: the 0xa, (0.56; 0.8; 0.81). The others, no case.
 TEST(LandOfTrialsObjectServicesTest, TheBodiesPulseWithTheClockAndTheirPhase)
 {
     const glm::vec3 color{0.7f, 0.45f, 0.3f};
@@ -246,7 +244,7 @@ TEST(LandOfTrialsObjectServicesTest, TheBodiesPulseWithTheClockAndTheirPhase)
         ASSERT_TRUE(body.HasValue());
         ASSERT_TRUE(body.Value().has_value());
         const double argument = static_cast<double>(clock) * static_cast<double>(std::bit_cast<float>(c.rate)) + 4.5;
-        const auto pulse = Client::Render::Models::Detail::SineProductPC53(argument, 0.5f);
+        const auto pulse = Client::Math::Detail::SineProductPC53(argument, 0.5f);
         ASSERT_TRUE(pulse.has_value());
         const double level = *pulse + static_cast<double>(0.9f);
         EXPECT_EQ(body.Value()->color, glm::vec3(static_cast<float>(level * static_cast<double>(color.x)),

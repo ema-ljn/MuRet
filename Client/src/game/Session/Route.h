@@ -1,0 +1,297 @@
+#pragma once
+
+#include "Core/Expected.h"
+#include "Core/Log.h"
+#include "Crt/CrtRandom.h"
+#include "GameApi.h"
+#include "Kernel/IPacketSender.h"
+#include "Kernel/PlayerKey.h"
+#include "Models/Cloth.h"
+#include "Network/Packet.h"
+#include "Protocol/Outgoing.h"
+#include "Actors/ActionSend.h"
+#include "Actors/ViewportHooks.h"
+#include "Combat/ActorCombat.h"
+#include "CastleSiege/CastleSiegeReceive.h"
+#include "Chat/ChatReceive.h"
+#include "Guild/GuildReceive.h"
+#include "Social/SocialEvents.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Session/ServerSession.h"
+#include "Session/SessionPacketSender.h"
+#include "Session/ViewportHooks.h"
+#include "Kernel/WorldEntryResources.h"
+#include "Weather/LeafWeather.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <string>
+#include <string_view>
+#include <type_traits>
+
+// A row's handler that reads its packet with `Read` and calls `Handle` with the value and the parts of the world its
+// other parameters name, by type. `Handle` knows neither the session nor the packet, except the session's own handlers
+// (Session/SessionHandlers.h).
+namespace Client::Session
+{
+// The start of a warning ("se ignora el movimiento (D3)"), as a template argument.
+template <std::size_t Size> struct Ignored
+{
+    // Implicit, so the row writes the literal.
+    constexpr Ignored(const char (&text)[Size])
+    {
+        std::copy_n(text, Size, value.begin());
+    }
+
+    [[nodiscard]] constexpr std::string_view View() const
+    {
+        return {value.data(), Size - 1};
+    }
+
+    std::array<char, Size> value{};
+};
+
+// A case that does not look at the encryption flag.
+struct AnyEncryption
+{
+    static bool Reported(App::ServerSession&, const Network::Packet&)
+    {
+        return false;
+    }
+};
+
+// A case that looks at the flag before reading (0x4c6e32, 0x4cf200, 0x4cfce0): in clear it logs `Warning` and sends
+// Report()'s F1 03, and the packet is not read.
+template <Ignored Warning, auto Report> struct InClear
+{
+    static bool Reported(App::ServerSession& session, const Network::Packet& packet)
+    {
+        if (packet.WasDecrypted())
+            return false;
+        session.ReportInClear(Warning.View(), Report());
+        return true;
+    }
+};
+
+// A case that answers a packet in clear itself (0x4d4af0): it logs `Warning` and sends Answer()'s F1 03, which draws
+// from the world's CRT, and the packet is not read. Without a world, nothing.
+template <Ignored Warning, auto Answer> struct AnsweredInClear
+{
+    static bool Reported(App::ServerSession& session, const Network::Packet& packet)
+    {
+        if (packet.WasDecrypted())
+            return false;
+        const Kernel::WorldEntryResources* const world = session.RoutedWorld();
+        if (world == nullptr)
+            return true;
+        session.ReportInClear(Warning.View(), Answer(world->cloth.random));
+        session.FinishRoutedReception({});
+        return true;
+    }
+};
+
+// The packet Write(Arguments...) builds, as InClear's Report.
+template <auto Write, auto... Arguments> Protocol::Outgoing Written()
+{
+    return Write(Arguments...);
+}
+
+// A case whose packet, when it cannot be read, is only a warning.
+struct Dropped
+{
+    template <typename Error>
+    static void Unreadable(App::ServerSession& session, const Network::Packet&, const Error&, std::string_view what)
+    {
+        session.IgnoreUnreadable(what);
+    }
+};
+
+namespace Detail
+{
+template <typename Part> struct RoutedPart;
+
+// The whole bag, until AR4 splits it into the modules' states.
+template <> struct RoutedPart<const Kernel::WorldEntryResources&>
+{
+    static const Kernel::WorldEntryResources& Of(const Kernel::WorldEntryResources& world, App::ServerSession&)
+    {
+        return world;
+    }
+};
+
+template <> struct RoutedPart<Kernel::WorldState&>
+{
+    static Kernel::WorldState& Of(const Kernel::WorldEntryResources& world, App::ServerSession&)
+    {
+        return world.world;
+    }
+};
+
+template <> struct RoutedPart<Core::Log&>
+{
+    static Core::Log& Of(const Kernel::WorldEntryResources& world, App::ServerSession&)
+    {
+        return world.log;
+    }
+};
+
+template <> struct RoutedPart<Crt::CrtRandom&>
+{
+    static Crt::CrtRandom& Of(const Kernel::WorldEntryResources& world, App::ServerSession&)
+    {
+        return world.cloth.random;
+    }
+};
+
+template <> struct RoutedPart<const Tables::TextTable*>
+{
+    static const Tables::TextTable* Of(const Kernel::WorldEntryResources& world, App::ServerSession&)
+    {
+        return world.texts;
+    }
+};
+
+template <> struct RoutedPart<Weather::LeafWeather&>
+{
+    static Weather::LeafWeather& Of(const Kernel::WorldEntryResources& world, App::ServerSession&)
+    {
+        return world.world.Runtime().leafWeather;
+    }
+};
+
+template <> struct RoutedPart<Kernel::PlayerKey>
+{
+    static Kernel::PlayerKey Of(const Kernel::WorldEntryResources&, const App::ServerSession& session)
+    {
+        return Kernel::PlayerKey{session.PlayerIndex()};
+    }
+};
+
+// The chat's context, with the session's chosen character, chat rooms and GameServer for the guild's window.
+template <> struct GAME_API RoutedPart<const Chat::ChatReceiveContext&>
+{
+    static Chat::ChatReceiveContext Of(const Kernel::WorldEntryResources& world, App::ServerSession& session);
+};
+
+// The guild's context, with the session's player and GameServer.
+template <> struct RoutedPart<const Guild::GuildReceiveContext&>
+{
+    static Guild::GuildReceiveContext Of(const Kernel::WorldEntryResources& world, App::ServerSession& session);
+};
+
+// The castle's context, with the session's GameServer.
+template <> struct RoutedPart<const CastleSiege::CastleReceiveContext&>
+{
+    static CastleSiege::CastleReceiveContext Of(const Kernel::WorldEntryResources& world, App::ServerSession& session);
+};
+
+template <> struct GAME_API RoutedPart<const Combat::ActorCombatContext&>
+{
+    static Combat::ActorCombatContext Of(const Kernel::WorldEntryResources& world, App::ServerSession&);
+};
+
+// The C1 18 through the session's GameServer (App::ServerSession::SendAction).
+template <> struct GAME_API RoutedPart<const Actors::ActionSender&>
+{
+    static Actors::ActionSender Of(const Kernel::WorldEntryResources&, App::ServerSession& session);
+};
+
+// A world packet through the session's GameServer (App::ServerSession::SendGamePacket).
+template <> struct GAME_API RoutedPart<const Social::GamePacketSender&>
+{
+    static Social::GamePacketSender Of(const Kernel::WorldEntryResources&, App::ServerSession& session);
+};
+
+// The kernel's port over the session's GameServer.
+template <> struct RoutedPart<const Kernel::IPacketSender&>
+{
+    static SessionPacketSender Of(const Kernel::WorldEntryResources&, App::ServerSession& session)
+    {
+        return SessionPacketSender(session);
+    }
+};
+
+// The viewport's slots over the world (Session/ViewportHooks.h).
+template <> struct RoutedPart<const Actors::IViewportHooks&>
+{
+    static ViewportHooks Of(const Kernel::WorldEntryResources& world, App::ServerSession&)
+    {
+        return ViewportHooks(world);
+    }
+};
+
+template <> struct RoutedPart<const Actors::IViewportLeaveHooks&>
+{
+    static ViewportLeaveHooks Of(const Kernel::WorldEntryResources& world, App::ServerSession&)
+    {
+        return ViewportLeaveHooks(world.world);
+    }
+};
+
+// Only the session's own handlers name it.
+template <> struct RoutedPart<App::ServerSession&>
+{
+    static App::ServerSession& Of(const Kernel::WorldEntryResources&, App::ServerSession& session)
+    {
+        return session;
+    }
+};
+
+template <typename Handle> struct RoutedHandler;
+
+template <typename Result, typename Received, typename... Parts>
+struct RoutedHandler<Result (*)(const Received&, Parts...)>
+{
+    static_assert(std::is_void_v<Result> || std::is_same_v<Result, Core::Expected<void, std::string>>,
+                  "a routed handler returns nothing or Core::Expected<void, std::string>");
+
+    template <auto Handle>
+    static Core::Expected<void, std::string> Call(const Received& received, const Kernel::WorldEntryResources& world,
+                                                  App::ServerSession& session)
+    {
+        if constexpr (std::is_void_v<Result>)
+        {
+            Handle(received, RoutedPart<Parts>::Of(world, session)...);
+            return {};
+        }
+        else
+        {
+            return Handle(received, RoutedPart<Parts>::Of(world, session)...);
+        }
+    }
+};
+} // namespace Detail
+
+// `Handle` with `received` and the parts of the world it names, and then the end of the reception. Without a world (a
+// session whose sink applies nothing), nothing.
+template <auto Handle, typename Received> void Deliver(App::ServerSession& session, const Received& received)
+{
+    const Kernel::WorldEntryResources* const world = session.RoutedWorld();
+    if (world == nullptr)
+        return;
+    session.FinishRoutedReception(
+        Detail::RoutedHandler<decltype(Handle)>::template Call<Handle>(received, *world, session));
+}
+
+template <Ignored What, auto Read, auto Handle, typename Encryption = AnyEncryption, typename Unread = Dropped>
+void Route(App::ServerSession& session, const Network::Packet& packet)
+{
+    if (Encryption::Reported(session, packet))
+        return;
+    const auto received = Read(packet);
+    if (!received.HasValue())
+    {
+        Unread::Unreadable(session, packet, received.Error(), What.View());
+        return;
+    }
+    Deliver<Handle>(session, received.Value());
+}
+
+// A case that reads nothing: only its encryption's policy.
+template <typename Encryption> void OnlyTheEncryption(App::ServerSession& session, const Network::Packet& packet)
+{
+    static_cast<void>(Encryption::Reported(session, packet));
+}
+} // namespace Client::Session

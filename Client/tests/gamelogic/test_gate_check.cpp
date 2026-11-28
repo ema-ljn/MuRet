@@ -1,9 +1,9 @@
-#include "GameLogic/GateCheck.h"
+#include "Movement/GateCheck.h"
 
 #include "Tables/GateRecord.h"
 #include "Tables/GateTable.h"
-#include "GameLogic/GateCheckState.h"
-#include "GameLogic/GateDecision.h"
+#include "Movement/GateCheckState.h"
+#include "Movement/GateDecision.h"
 #include "support/GateFiles.h"
 
 #include <gtest/gtest.h>
@@ -14,15 +14,15 @@
 #include <optional>
 #include <vector>
 
-// Casos del ASM de 0x599ef0: la decisión no ejecuta el original ni simula sus accesos protegidos.
+// Cases from the ASM of 0x599ef0: the decision neither runs the original nor simulates its protected accesses.
 namespace
 {
-using Client::Data::Tables::GateRecord;
-using Client::Data::Tables::GateTable;
-using Client::GameLogic::GateCheck;
-using Client::GameLogic::GateCheckState;
-using Client::GameLogic::GateDecision;
-using Client::GameLogic::GateWarning;
+using Client::Movement::GateCheck;
+using Client::Movement::GateCheckState;
+using Client::Movement::GateDecision;
+using Client::Movement::GateWarning;
+using Client::Tables::GateRecord;
+using Client::Tables::GateTable;
 using Client::Tests::GateTableBytes;
 
 constexpr GateRecord Entry{1, 0, 10, 20, 12, 22, 2, 7, 20};

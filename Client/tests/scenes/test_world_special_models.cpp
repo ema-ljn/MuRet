@@ -1,4 +1,4 @@
-#include "Scenes/WorldModels.h"
+#include "Assets/WorldModels.h"
 
 #include "Core/Log.h"
 #include "Core/ILogSink.h"
@@ -25,8 +25,8 @@
 
 namespace
 {
+using Client::Assets::WorldModels;
 using Client::Render::TextureSlot;
-using Client::Scenes::WorldModels;
 
 struct Request
 {
@@ -36,8 +36,8 @@ struct Request
     TextureSlot slot;
 };
 
-// 05 § Los especiales de cada mapa; ASM 6173af..617440, 617520..6175e2, 6176ba..6176e6 y
-// 617853..61787f. Dungeon y Lost Tower comparten Object2, no la carpeta de su terreno.
+// 05 § Los especiales de cada mapa; ASM 0x6173af..0x617440, 0x617520..0x6175e2, 0x6176ba..0x6176e6 and
+// 0x617853..0x61787f. Dungeon and Lost Tower share Object2, not their terrain's folder.
 constexpr std::array<Request, 3> Dungeon{{{0xda, "Object2", "DungeonStone01.bmd", TextureSlot{0x69}},
                                           {0xaf, "Object2", "Bat01.bmd", TextureSlot{0x6a}},
                                           {0xb0, "Object2", "Rat01.bmd", TextureSlot{0x6b}}}};
@@ -109,9 +109,9 @@ TEST(WorldSpecialModelsTest, TheFirstFamiliesAssignTheirSpecialsBeforeTheGeneric
         for (const Request& request : probe.specials)
         {
             SCOPED_TRACE(request.model);
-            ASSERT_NE(models.Find(request.model), nullptr);
-            ASSERT_NE(models.SkeletonOf(request.model), nullptr);
-            const auto slots = models.MeshTextures(request.model);
+            ASSERT_NE(models.Find(Client::Models::ModelId{request.model}), nullptr);
+            ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{request.model}), nullptr);
+            const auto slots = models.MeshTextures(Client::Models::ModelId{request.model});
             ASSERT_EQ(slots.size(), 1u);
             EXPECT_EQ(slots.front(), request.slot);
             const auto texture = store.Find(request.slot);
@@ -119,9 +119,9 @@ TEST(WorldSpecialModelsTest, TheFirstFamiliesAssignTheirSpecialsBeforeTheGeneric
             EXPECT_EQ(texture->sampling.filter, Client::Data::Textures::Filter::Nearest);
             EXPECT_EQ(texture->sampling.wrap, Client::Data::Textures::Wrap::Repeat);
         }
-        ASSERT_NE(models.Find(0), nullptr);
-        ASSERT_EQ(models.MeshTextures(0).size(), 1u);
-        EXPECT_EQ(models.MeshTextures(0).front(), TextureSlot{0x41c});
+        ASSERT_NE(models.Find(Client::Models::ModelId{0}), nullptr);
+        ASSERT_EQ(models.MeshTextures(Client::Models::ModelId{0}).size(), 1u);
+        EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0}).front(), TextureSlot{0x41c});
         models.Release();
         EXPECT_EQ(store.Size(), 0u);
     }
@@ -130,31 +130,31 @@ TEST(WorldSpecialModelsTest, TheFirstFamiliesAssignTheirSpecialsBeforeTheGeneric
 TEST(WorldSpecialModelsTest, ReloadingAnotherFamilyReleasesThePreviousSpecials)
 {
     Client::Tests::TemporaryFolder folder{"special-model-reentry"};
-    WriteMap(folder.Path(), Cases[1]); // Lost Tower: los especiales vienen de Object2.
+    WriteMap(folder.Path(), Cases[1]); // Lost Tower: the specials come from Object2.
     WriteMap(folder.Path(), Cases[3]); // Stadium.
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
     WorldModels models;
     ASSERT_TRUE(models.Load(folder.Path(), 4, store, log, nullptr).HasValue());
-    ASSERT_NE(models.Find(0xda), nullptr);
+    ASSERT_NE(models.Find(Client::Models::ModelId{0xda}), nullptr);
 
     ASSERT_TRUE(models.Load(folder.Path(), 6, store, log, nullptr).HasValue());
 
     EXPECT_EQ(models.Count(), 2u);
-    EXPECT_NE(models.Find(0xb1), nullptr);
+    EXPECT_NE(models.Find(Client::Models::ModelId{0xb1}), nullptr);
     for (const Request& previous : Dungeon)
     {
-        EXPECT_EQ(models.Find(previous.model), nullptr);
-        EXPECT_EQ(models.SkeletonOf(previous.model), nullptr);
-        EXPECT_TRUE(models.MeshTextures(previous.model).empty());
+        EXPECT_EQ(models.Find(Client::Models::ModelId{previous.model}), nullptr);
+        EXPECT_EQ(models.SkeletonOf(Client::Models::ModelId{previous.model}), nullptr);
+        EXPECT_TRUE(models.MeshTextures(Client::Models::ModelId{previous.model}).empty());
     }
     EXPECT_EQ(store.Size(), 2u);
     EXPECT_FALSE(store.Find(TextureSlot{0x6a}).has_value());
     EXPECT_FALSE(store.Find(TextureSlot{0x6b}).has_value());
 }
 
-// Q-C23: que falte un especial no reserva una textura ni impide los siguientes.
+// Q-C23: a missing special does not reserve a texture or prevent the next ones.
 TEST(WorldSpecialModelsTest, AMissingSpecialDoesNotConsumeATextureSlot)
 {
     Client::Tests::TemporaryFolder folder{"special-model-missing"};
@@ -168,11 +168,11 @@ TEST(WorldSpecialModelsTest, AMissingSpecialDoesNotConsumeATextureSlot)
 
     ASSERT_TRUE(models.Load(folder.Path(), 1, store, log, nullptr).HasValue());
 
-    EXPECT_EQ(models.Find(0xda), nullptr);
-    ASSERT_EQ(models.MeshTextures(0xaf).size(), 1u);
-    ASSERT_EQ(models.MeshTextures(0xb0).size(), 1u);
-    EXPECT_EQ(models.MeshTextures(0xaf).front(), TextureSlot{0x69});
-    EXPECT_EQ(models.MeshTextures(0xb0).front(), TextureSlot{0x6a});
+    EXPECT_EQ(models.Find(Client::Models::ModelId{0xda}), nullptr);
+    ASSERT_EQ(models.MeshTextures(Client::Models::ModelId{0xaf}).size(), 1u);
+    ASSERT_EQ(models.MeshTextures(Client::Models::ModelId{0xb0}).size(), 1u);
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0xaf}).front(), TextureSlot{0x69});
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0xb0}).front(), TextureSlot{0x6a});
 }
 
 TEST(WorldSpecialModelsTest, BloodCastleNeedsTheGlobalLibraryBeforeItLoadsModels)
@@ -214,9 +214,9 @@ TEST_F(GoldenWorldSpecialModels, TheFirstFamiliesFindTheSpecialsInTheRealData)
         for (const Request& request : probe.specials)
         {
             SCOPED_TRACE(request.model);
-            EXPECT_NE(models.Find(request.model), nullptr);
-            EXPECT_NE(models.SkeletonOf(request.model), nullptr);
-            EXPECT_FALSE(models.MeshTextures(request.model).empty());
+            EXPECT_NE(models.Find(Client::Models::ModelId{request.model}), nullptr);
+            EXPECT_NE(models.SkeletonOf(Client::Models::ModelId{request.model}), nullptr);
+            EXPECT_FALSE(models.MeshTextures(Client::Models::ModelId{request.model}).empty());
         }
         models.Release();
         EXPECT_EQ(store.Size(), 0u);

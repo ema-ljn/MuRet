@@ -1,4 +1,4 @@
-#include "Scenes/GameSocialDrawing.h"
+#include "Social/GameSocialDrawing.h"
 
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
@@ -7,14 +7,15 @@
 #include "Render/SpriteBatch.h"
 #include "Render/SpriteVertex.h"
 #include "Render/Text/FontSet.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/GameHud.h"
-#include "Scenes/GamePanels.h"
-#include "Scenes/SocialState.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/GameUiState.h"
-#include "UI/PanelRegistry.h"
+#include "Kernel/ActorState.h"
+#include "Ui/GameHudContext.h"
+#include "Ui/GamePanels.h"
+#include "Social/SocialState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Ui/GameUiState.h"
+#include "Ui/PanelRegistry.h"
+#include "Audio/SoundId.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 
@@ -29,17 +30,17 @@
 #include <string_view>
 #include <vector>
 
-// Scenes/GameSocialDrawing (CL9 hito 7, fase 2): el marcador del duelo (0x5a6cc0) y la caja del pedido (0x5f37f0),
-// contra su ASM, en Lorencia (0) y en Devias (2). Los nombres y los textos son inventados.
+// Social/GameSocialDrawing (CL9 milestone 7, phase 2): the duel scoreboard (0x5a6cc0) and the request box (0x5f37f0),
+// against their ASM, in Lorencia (0) and in Devias (2). The names and texts are made up.
 namespace
 {
 using Client::Crt::CrtRandom;
+using Client::Kernel::WorldState;
 using Client::Render::BlendMode;
 using Client::Render::Color;
 using Client::Render::SpriteBatch;
 using Client::Render::SpriteVertex;
-using Client::Scenes::GameHudContext;
-using Client::Scenes::WorldState;
+using Client::Ui::GameHudContext;
 
 constexpr std::uint32_t Seed = 7;
 constexpr Client::Core::PixelSize Screen640{640, 480};
@@ -115,19 +116,19 @@ protected:
     {
         m_sprites.Begin(Screen640);
         Runtime().map = GetParam();
-        Write(m_world->Actors()[Runtime().hero].name, "Tejon");
+        Write(m_world->Hero().name, "Tejon");
         Write(Runtime().social.duel.rivalName, "Brezal");
     }
 
-    Client::Scenes::WorldRuntime& Runtime()
+    Client::Kernel::WorldRuntime& Runtime()
     {
         return m_world->Runtime();
     }
 
     GameHudContext Context(std::int32_t x = 0, std::int32_t y = 0)
     {
-        Client::Scenes::WorldRuntime& runtime = Runtime();
-        Client::Scenes::ActorState& hero = m_world->Actors()[runtime.hero];
+        Client::Kernel::WorldRuntime& runtime = Runtime();
+        Client::Kernel::ActorState& hero = m_world->Hero();
         return GameHudContext{.world = *m_world,
                               .random = m_random,
                               .ownRecordDepth = runtime.ownRecordDepth,
@@ -145,26 +146,24 @@ protected:
     void Score()
     {
         GameHudContext context = Context();
-        Client::Scenes::GamePanels panels(*m_world, m_random);
-        Client::Scenes::DrawTheDuelScore(context, panels.Registry());
+        Client::Ui::GamePanels panels(*m_world, m_random);
+        Client::Social::DrawTheDuelScore(context, panels.Registry());
     }
 
     Client::Core::Expected<void, std::string> Request(std::int32_t x, std::int32_t y)
     {
         GameHudContext context = Context(x, y);
-        return Client::Scenes::DrawTheDuelRequest(context);
+        return Client::Social::DrawTheDuelRequest(context);
     }
 
     std::unique_ptr<WorldState> m_world = std::make_unique<WorldState>();
     CrtRandom m_random{Seed};
-    std::optional<std::int32_t> m_sound{};
+    std::optional<Client::Audio::SoundId> m_sound{};
     SpriteBatch m_sprites;
     Client::Tests::RecordingTextDrawer m_text;
-    Client::Data::Text::TextTable m_texts =
-        Client::Tests::MakeTextTable({{910, "quiere un duelo"}, {911, "acepta o no"}});
+    Client::Tables::TextTable m_texts = Client::Tests::MakeTextTable({{910, "quiere un duelo"}, {911, "acepta o no"}});
 };
 
-// Sin el duelo en curso, nada.
 TEST_P(GameSocialDrawingTest, WithoutADuelTheScoreDrawsNothing)
 {
     Runtime().panels.inventory = 1;
@@ -173,11 +172,11 @@ TEST_P(GameSocialDrawingTest, WithoutADuelTheScoreDrawsNothing)
     EXPECT_EQ(Draws(m_random), 0);
 }
 
-// 0x5a6cc0 con el mundo entero (640): la franja y su marco desde 170, los nombres, "vs" y los puntos. Sin el
-// inventario, 0x5bb8d0 no consulta nada.
+// 0x5a6cc0 with the whole world (640): the band and its frame from 170. Without the inventory, 0x5bb8d0 queries
+// nothing.
 TEST_P(GameSocialDrawingTest, TheScoreDrawsTheBandTheNamesAndThePoints)
 {
-    Client::Scenes::DuelState& duel = Runtime().social.duel;
+    Client::Social::DuelState& duel = Runtime().social.duel;
     duel.active = 1;
     duel.ownScore = 3;
     duel.rivalScore = 12;
@@ -193,7 +192,7 @@ TEST_P(GameSocialDrawingTest, TheScoreDrawsTheBandTheNamesAndThePoints)
     EXPECT_EQ(quads[4].color.red, 0.65f);
     const auto& texts = m_text.texts;
     ASSERT_EQ(texts.size(), 7u);
-    // 0x623690: x − ancho / 2 (seis columnas por letra).
+    // 0x623690: x − width / 2 (six columns per letter).
     const std::vector<std::string> expected{"Tejon", "Tejon", "vs", "Brezal", "Brezal", "3", "12"};
     const std::vector<int> xs{241 - 15, 240 - 15, 320 - 6, 401 - 18, 400 - 18, 240 - 3, 400 - 6};
     const std::vector<int> ys{0x1f, 0x1e, 0x1e, 0x1f, 0x1e, 0x30, 0x30};
@@ -216,8 +215,8 @@ TEST_P(GameSocialDrawingTest, TheScoreDrawsTheBandTheNamesAndThePoints)
     EXPECT_EQ(Draws(m_random), 0);
 }
 
-// Con el inventario abierto, el mundo de 450 corre el centro a 225 y cada una de las ocho llamadas a 0x5bb8d0 consulta
-// la tienda de NPC (0x10000) y el comercio (0x20): 16 rand().
+// With the inventory open, the 450 world moves the center to 225 and each of the eight calls to 0x5bb8d0 queries the
+// NPC shop (0x10000) and the trade (0x20): 16 rand().
 TEST_P(GameSocialDrawingTest, EachWorldWidthOfTheScoreDrawsItsQueries)
 {
     Runtime().social.duel.active = 1;
@@ -230,7 +229,7 @@ TEST_P(GameSocialDrawingTest, EachWorldWidthOfTheScoreDrawsItsQueries)
     EXPECT_EQ(Draws(m_random), 8 * 2);
 }
 
-// 0x5f37f0: sin el pedido, nada; con él, la caja, la imagen sumada, los botones y los textos.
+// 0x5f37f0: without the request, nothing; with it, the box, the additive image, the buttons and the texts.
 TEST_P(GameSocialDrawingTest, TheRequestDrawsTheBoxTheImageAndTheButtons)
 {
     ASSERT_TRUE(Request(0, 0).HasValue());
@@ -266,7 +265,7 @@ TEST_P(GameSocialDrawingTest, TheRequestDrawsTheBoxTheImageAndTheButtons)
     EXPECT_EQ(Draws(m_random), 0);
 }
 
-// El no con el mouse encima (0x14c..0x192) y, sin Text.bmd, el corte.
+// The no with the mouse over it (0x14c..0x192) and, without Text.bmd, the cut.
 TEST_P(GameSocialDrawingTest, TheNoButtonLightsAndMissingTextsCut)
 {
     Runtime().ui.field78abad9 = 1;
@@ -277,7 +276,7 @@ TEST_P(GameSocialDrawingTest, TheNoButtonLightsAndMissingTextsCut)
     EXPECT_EQ(quads[8].slot, 0xf4);
     GameHudContext context = Context();
     context.texts = nullptr;
-    const auto cut = Client::Scenes::DrawTheDuelRequest(context);
+    const auto cut = Client::Social::DrawTheDuelRequest(context);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("910"), std::string::npos) << cut.Error();
 }

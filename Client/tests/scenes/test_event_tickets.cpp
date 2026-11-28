@@ -1,18 +1,20 @@
 #include "Network/Xor32Packet.h"
-#include "Scenes/GameUi.h"
+#include "Hud/GameUi.h"
 
 #include "Crt/CrtRandom.h"
 #include "Input/InputState.h"
 #include "Protocol/Outgoing.h"
-#include "Scenes/InventoryMoves.h"
-#include "Scenes/OwnInventory.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "World/ItemState.h"
+#include "Items/InventoryMoves.h"
+#include "Kernel/OwnInventory.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Kernel/ItemState.h"
 
 #include "support/Bytes.h"
 #include "support/ItemFiles.h"
 #include "support/SameBytes.h"
+#include "Ui/GameUiState.h"
+#include "Ui/PanelRegistry.h"
 
 #include <gtest/gtest.h>
 
@@ -36,7 +38,7 @@ TEST(EventTicketsTest, TheRightClickRequestsEachEventAndKeepsOnlyTheChaosTicket)
     for (const auto& [type, kind] : tickets)
     {
         SCOPED_TRACE(type);
-        auto world = std::make_unique<Client::Scenes::WorldState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
         world->Inventory().ClearForInventoryReply();
         auto& runtime = world->Runtime();
         runtime.panels.inventory = 1;
@@ -50,17 +52,17 @@ TEST(EventTicketsTest, TheRightClickRequestsEachEventAndKeepsOnlyTheChaosTicket)
         item.gridRow = 1;
         item.scalar1Low = 0x12345678u;
         std::vector<Client::Protocol::Outgoing> sent;
-        Client::Scenes::InventoryServices services{.items = &items,
-                                                   .sendGamePacket = [&sent](Client::Protocol::Outgoing packet)
-                                                   { sent.push_back(std::move(packet)); }};
+        Client::Items::InventoryServices services{.items = &items,
+                                                  .sendGamePacket = [&sent](Client::Protocol::Outgoing packet)
+                                                  { sent.push_back(std::move(packet)); }};
         Client::Input::InputState input;
         Client::Crt::CrtRandom random(7);
-        const auto stepped = Client::Scenes::StepTheGameUi({.world = *world,
-                                                            .random = random,
-                                                            .input = input,
-                                                            .mouseX = runtime.hud.inventoryX + 15 + 20 + 5,
-                                                            .mouseY = runtime.hud.inventoryY + 200 + 20 + 5,
-                                                            .inventory = &services});
+        const auto stepped = Client::Hud::StepTheGameUi({.world = *world,
+                                                         .random = random,
+                                                         .input = input,
+                                                         .mouseX = runtime.hud.inventoryX + 15 + 20 + 5,
+                                                         .mouseY = runtime.hud.inventoryY + 200 + 20 + 5,
+                                                         .inventory = &services});
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         ASSERT_EQ(sent.size(), 1u);
         const auto decoded = Client::Network::Xor32Decode(sent[0].packet);

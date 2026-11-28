@@ -1,9 +1,9 @@
 #include "Assets/ModelIds.h"
 
 #include "Data/Models/ModelFiles.h"
-#include "Data/Models/PlayerModels.h"
+#include "Tables/PlayerModels.h"
 #include "Maps/MapId.h"
-#include "Scenes/WorldSpecialModels.h"
+#include "Assets/WorldSpecialModels.h"
 
 #include <gtest/gtest.h>
 
@@ -28,7 +28,7 @@ std::string FileIn(std::span<const ModelFile> files, std::uint16_t model)
 
 std::string FileOfMap(std::int32_t map, std::uint16_t model)
 {
-    return FileIn(Client::Scenes::SpecialWorldModelsOf(static_cast<std::uint8_t>(map)).files, model);
+    return FileIn(Client::Assets::SpecialWorldModelsOf(static_cast<std::uint8_t>(map)).files, model);
 }
 
 TEST(ModelIdsTest, EachFaunaModelHasTheSlotOfTheOriginal)
@@ -77,7 +77,7 @@ TEST(ModelIdsTest, TarkanAndAidaLoadTheSecondBugInTheSlotOfTheFirstFish)
 
 TEST(ModelIdsTest, TheRidingSpearIsASkillModel)
 {
-    EXPECT_EQ(FileIn(Client::Data::Models::SkillModelFiles(), Assets::RidingSpearModel), "Skill\\RidingSpear01.bmd");
+    EXPECT_EQ(FileIn(Client::Tables::SkillModelFiles(), Assets::RidingSpearModel), "Skill\\RidingSpear01.bmd");
 }
 
 TEST(ModelIdsTest, AMonsterModelIsNamedByTheNumberOfItsFile)

@@ -1,13 +1,13 @@
-#include "Scenes/WorldState.h"
+#include "Kernel/WorldState.h"
 
 #include "Crt/CrtRandom.h"
-#include "Protocol/Character/CharacterList.h"
+#include "Protocol/FrontEnd/CharacterList.h"
 #include "Models/LogicalAccess.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/ItemSetOptionList.h"
-#include "Scenes/ItemSetState.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "World/ItemState.h"
+#include "Kernel/ActorState.h"
+#include "Player/ItemSetOptionList.h"
+#include "Player/ItemSetState.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/ItemState.h"
 
 #include <gtest/gtest.h>
 
@@ -16,17 +16,17 @@
 #include <cstdint>
 #include <type_traits>
 
-// Client::Scenes::WorldState: lo que WinMain deja en cero y dura de una escena a otra (06, "Los
-// personajes de la lista"; 04, el registro propio).
+// Client::Kernel::WorldState: what WinMain zeroes and lasts from one scene to another (06, "Los personajes de la
+// lista"; 04, the own record).
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Protocol::Character::CharacterEntry;
-using Client::Scenes::WorldState;
+using Client::Kernel::WorldState;
+using Client::Protocol::FrontEnd::CharacterEntry;
 
 constexpr std::uint32_t Seed = 0x0badf00du;
 
-// El estado del rand() de la CRT sembrado con Seed después de `draws` llamadas.
+// The state of the CRT's rand() seeded with Seed after `draws` calls.
 std::uint32_t StateAfter(int draws)
 {
     CrtRandom random(Seed);
@@ -37,14 +37,14 @@ std::uint32_t StateAfter(int draws)
     return random.State();
 }
 
-// Un solo dueño: copiarlo o moverlo daría otra copia de la historia del pool.
+// One owner: copying or moving it would give another copy of the pool's history.
 static_assert(!std::is_copy_constructible_v<WorldState>);
 static_assert(!std::is_copy_assignable_v<WorldState>);
 static_assert(!std::is_move_constructible_v<WorldState>);
 static_assert(!std::is_move_assignable_v<WorldState>);
 
-// El REP STOSD de WinMain (0x4bafa6..0x4bafb3): 401 registros en cero, también el que queda fuera de
-// los 400 que recorren el dibujo y el picking.
+// WinMain's REP STOSD (0x4bafa6..0x4bafb3): 401 zeroed records, including the one outside the 400 that the drawing
+// and the picking walk.
 TEST(WorldStateTest, StartsWith401ZeroedRecords)
 {
     const WorldState world;
@@ -52,7 +52,7 @@ TEST(WorldStateTest, StartsWith401ZeroedRecords)
     for (std::size_t index = 0; index < world.Actors().size(); ++index)
     {
         SCOPED_TRACE(index);
-        const Client::Scenes::ActorState& actor = world.Actors()[index];
+        const Client::Kernel::ActorState& actor = world.Actors()[index];
         EXPECT_EQ(actor.position.x, 0.0f);
         EXPECT_EQ(actor.position.y, 0.0f);
         EXPECT_EQ(actor.position.z, 0.0f);
@@ -61,19 +61,19 @@ TEST(WorldStateTest, StartsWith401ZeroedRecords)
     }
 }
 
-// WinMain llena de ceros el registro propio (04, 0x4bafbc..0x4bafc2): el tipo de los doce lugares
-// arranca en 0, no en −1. El −1 lo pone recién la respuesta del F3 03 (06, fila 7 de 0x4c3940).
+// WinMain zeroes the own record (04, 0x4bafbc..0x4bafc2): the type of the twelve places starts at 0, not at −1. Only
+// the F3 03 reply sets the −1 (06, row 7 of 0x4c3940).
 TEST(WorldStateTest, TheOwnRecordStartsZeroed)
 {
     const WorldState world;
-    const Client::Scenes::OwnCharacterRecord& own = world.OwnCharacter();
+    const Client::Kernel::OwnCharacterRecord& own = world.OwnCharacter();
     EXPECT_EQ(own.name, (std::array<std::byte, 11>{}));
     EXPECT_EQ(own.characterClass, 0);
     EXPECT_EQ(own.skin, 0);
     EXPECT_EQ(own.level, 0);
     EXPECT_EQ(own.zen, 0u);
     ASSERT_EQ(own.equipment.size(), 12u);
-    for (const Client::World::ItemState& item : own.equipment)
+    for (const Client::Kernel::ItemState& item : own.equipment)
     {
         EXPECT_EQ(item.id, 0);
         EXPECT_EQ(item.byte0a, 0);
@@ -81,8 +81,8 @@ TEST(WorldStateTest, TheOwnRecordStartsZeroed)
     }
 }
 
-// El objeto de los conjuntos, [0x6eed3c], es un estático: arranca en cero, y lo que escriben 0x40e1b0 y
-// 0x40da20 queda de una llamada a otra (06, "Los stats del registro propio").
+// The sets' object, [0x6eed3c], is a static: it starts at zero, and what 0x40e1b0 and 0x40da20 write stays from one
+// call to the next (06, "Los stats del registro propio").
 TEST(WorldStateTest, TheItemSetStateStartsZeroedAndStays)
 {
     WorldState world;
@@ -90,7 +90,7 @@ TEST(WorldStateTest, TheItemSetStateStartsZeroedAndStays)
     EXPECT_EQ(shown.ItemSets().byte9307, 0);
     EXPECT_EQ(shown.ItemSets().list.count9348, 0);
     EXPECT_EQ(shown.ItemSets().names[0][0], '\0');
-    EXPECT_EQ(shown.ItemSets().list.used, (std::array<std::uint8_t, Client::Scenes::ItemSetOptionCapacity>{}));
+    EXPECT_EQ(shown.ItemSets().list.used, (std::array<std::uint8_t, Client::Player::ItemSetOptionCapacity>{}));
 
     world.ItemSets().list.count9348 = 2;
     world.ItemSets().list.used[3] = 1;
@@ -99,10 +99,10 @@ TEST(WorldStateTest, TheItemSetStateStartsZeroedAndStays)
     EXPECT_EQ(shown.ItemSets().list.used[3], 1);
 }
 
-// 06, "La entrada al mundo", paso 1: al pasar a la escena 3 la selección abre el registro propio, le
-// copia el nivel, la clase y la piel 0 del elegido y el nombre con un strcpy, que deja lo que sigue al
-// cero (0x634433..0x63444e); el cierre gasta 3.848 rand() si lo deja sin accesos (0x40f370, 0x40b4d0).
-// Después baja la bandera de la carga del mundo (0x633efe, 0x634469, 0x634631).
+// 06, "La entrada al mundo", step 1: on going to scene 3 the selection opens the own record, copies the chosen one's
+// level, class and skin 0 into it and the name with a strcpy, which keeps what follows the zero (0x634433..0x63444e);
+// the closing spends 3,848 rand() calls if it leaves it with no access (0x40f370, 0x40b4d0). Then it clears the world
+// load's flag (0x633efe, 0x634469, 0x634631).
 TEST(WorldStateTest, PreparingTheChosenCopiesItIntoTheOwnRecord)
 {
     struct Case
@@ -110,11 +110,11 @@ TEST(WorldStateTest, PreparingTheChosenCopiesItIntoTheOwnRecord)
         std::uint8_t depth;
         int draws;
     };
-    for (const Case& probe : {Case{0, Client::Render::Models::OwnRecordCloseRandoms}, Case{1, 0}})
+    for (const Case& probe : {Case{0, Client::Models::OwnRecordCloseRandoms}, Case{1, 0}})
     {
         SCOPED_TRACE(static_cast<int>(probe.depth));
         WorldState world;
-        Client::Scenes::OwnCharacterRecord& own = world.OwnCharacter();
+        Client::Kernel::OwnCharacterRecord& own = world.OwnCharacter();
         own.name.fill(std::byte{0x7a});
         own.skin = 5;
         own.characterClass = 9;
@@ -135,7 +135,7 @@ TEST(WorldStateTest, PreparingTheChosenCopiesItIntoTheOwnRecord)
                                              std::byte{0x7a}, std::byte{0x7a}, std::byte{0x7a}, std::byte{0x7a},
                                              std::byte{0x7a}, std::byte{0x7a}, std::byte{0x7a}}));
         EXPECT_EQ(own.level, 0x0123);
-        EXPECT_EQ(own.characterClass, Client::Protocol::Character::CharacterClassOf(0x30));
+        EXPECT_EQ(own.characterClass, Client::Protocol::FrontEnd::CharacterClassOf(0x30));
         EXPECT_EQ(own.skin, 0);
         EXPECT_EQ(world.Runtime().loadingOnceFlag, 0);
         EXPECT_EQ(world.Runtime().ownRecordDepth, probe.depth);
@@ -143,8 +143,8 @@ TEST(WorldStateTest, PreparingTheChosenCopiesItIntoTheOwnRecord)
     }
 }
 
-// Un nombre de diez bytes llega sin cero en la lista: el strcpy lee el cero de +0x1e3 y lo escribe en
-// el último byte del registro.
+// A ten-byte name arrives with no zero in the list: the strcpy reads +0x1e3's zero and writes it in the record's last
+// byte.
 TEST(WorldStateTest, AFullNameIsTerminatedInTheOwnRecord)
 {
     WorldState world;

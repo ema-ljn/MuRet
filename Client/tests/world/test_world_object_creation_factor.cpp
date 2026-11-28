@@ -1,9 +1,9 @@
-#include "World/WorldObjects.h"
+#include "WorldObjects/WorldObjects.h"
 
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainObjects.h"
-#include "World/IWorldObjectCreationServices.h"
-#include "World/WorldObjectRegistrations.h"
+#include "WorldObjects/IWorldObjectCreationServices.h"
+#include "Kernel/WorldObject.h"
 
 #include <gtest/gtest.h>
 
@@ -17,7 +17,7 @@
 
 namespace
 {
-// 41 * binary32(0.02) redondeado una vez a float: bits 0x3f51eb85, no 0x3ed1eb85 del factor inicial.
+// 41 * binary32(0.02) rounded once to float: bits 0x3f51eb85, not the initial factor's 0x3ed1eb85.
 TEST(WorldObjectCreationFactorTest, CastleAndMap31UseTheBorrowedFactorForANonzeroRemainder)
 {
     struct Case
@@ -30,13 +30,13 @@ TEST(WorldObjectCreationFactorTest, CastleAndMap31UseTheBorrowedFactorForANonzer
         SCOPED_TRACE(test.map);
         SCOPED_TRACE(test.type);
         const Client::Data::Terrain::TerrainObject record{.type = test.type};
-        Client::World::WorldObjectRegistrations registrations;
+        Client::Kernel::WorldObjectRegistrations registrations;
         Client::Crt::CrtRandom random(1);
         const std::uint8_t state = 0;
         float factor = 0.02f;
-        Client::World::WorldObjectCreationContext context{
-            test.map, Client::World::ObjectScene::Other, registrations, nullptr, &random, &state, factor};
-        const auto result = Client::World::CreateWorldObjects(std::span(&record, 1), context);
+        Client::WorldObjects::WorldObjectCreationContext context{
+            test.map, Client::WorldObjects::ObjectScene::Other, registrations, nullptr, &random, &state, factor};
+        const auto result = Client::WorldObjects::CreateWorldObjects(std::span(&record, 1), context);
         ASSERT_FALSE(result.failure.has_value());
         ASSERT_EQ(result.objects.size(), 1u);
         EXPECT_EQ(random.State(), 0x0029E2C0u);
@@ -47,34 +47,34 @@ TEST(WorldObjectCreationFactorTest, CastleAndMap31UseTheBorrowedFactorForANonzer
 TEST(WorldObjectCreationFactorTest, ReusingTheContextReadsTheChangedStorageWithoutReseedingTheCrt)
 {
     const Client::Data::Terrain::TerrainObject record{.type = 27};
-    Client::World::WorldObjectRegistrations registrations;
+    Client::Kernel::WorldObjectRegistrations registrations;
     Client::Crt::CrtRandom random(1);
     float factor = 0.01f;
-    Client::World::WorldObjectCreationContext context{
-        31, Client::World::ObjectScene::Other, registrations, nullptr, &random, nullptr, factor};
-    const auto first = Client::World::CreateWorldObjects(std::span(&record, 1), context);
+    Client::WorldObjects::WorldObjectCreationContext context{
+        31, Client::WorldObjects::ObjectScene::Other, registrations, nullptr, &random, nullptr, factor};
+    const auto first = Client::WorldObjects::CreateWorldObjects(std::span(&record, 1), context);
     ASSERT_FALSE(first.failure.has_value());
     ASSERT_EQ(first.objects.size(), 1u);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(first.objects[0].field84), 0x3ED1EB85u);
     factor = 0.02f;
-    const auto second = Client::World::CreateWorldObjects(std::span(&record, 1), context);
+    const auto second = Client::WorldObjects::CreateWorldObjects(std::span(&record, 1), context);
     ASSERT_FALSE(second.failure.has_value());
     ASSERT_EQ(second.objects.size(), 1u);
-    // Segundo rand 18467, resto 467: producto binary32 esperado 9.34, literal independiente del port.
+    // Second rand 18467, remainder 467: expected binary32 product 9.34, a literal independent of the port.
     EXPECT_EQ(random.State(), 0xC823F683u);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(second.objects[0].field84), 0x411570A4u);
 }
 
-class FactorChangingCastleServices final : public Client::World::IWorldObjectCreationServices
+class FactorChangingCastleServices final : public Client::WorldObjects::IWorldObjectCreationServices
 {
 public:
-    FactorChangingCastleServices(Client::World::WorldObjectCreationContext& context, float& factor)
+    FactorChangingCastleServices(Client::WorldObjects::WorldObjectCreationContext& context, float& factor)
         : m_context(context), m_factor(factor)
     {
     }
 
-    bool CreateModelEffect(const Client::World::WorldObjectModelEffectRequest& request,
-                           Client::World::WorldObject& source) noexcept override
+    bool CreateModelEffect(const Client::WorldObjects::WorldObjectModelEffectRequest& request,
+                           Client::Kernel::WorldObject& source) noexcept override
     {
         if (request.type != 309 || request.owner != source.identity)
         {
@@ -87,21 +87,21 @@ public:
     }
 
 private:
-    Client::World::WorldObjectCreationContext& m_context;
+    Client::WorldObjects::WorldObjectCreationContext& m_context;
     float& m_factor;
 };
 
 TEST(WorldObjectCreationFactorTest, Map31ReadsTheFactorChangedByTheEarlier309Emitter)
 {
     const Client::Data::Terrain::TerrainObject record{.type = 79};
-    Client::World::WorldObjectRegistrations registrations;
+    Client::Kernel::WorldObjectRegistrations registrations;
     Client::Crt::CrtRandom random(1);
     float factor = 0.01f;
-    Client::World::WorldObjectCreationContext context{
-        30, Client::World::ObjectScene::Other, registrations, nullptr, &random, nullptr, factor};
+    Client::WorldObjects::WorldObjectCreationContext context{
+        30, Client::WorldObjects::ObjectScene::Other, registrations, nullptr, &random, nullptr, factor};
     FactorChangingCastleServices services(context, factor);
     context.services = &services;
-    const auto result = Client::World::CreateWorldObjects(std::span(&record, 1), context);
+    const auto result = Client::WorldObjects::CreateWorldObjects(std::span(&record, 1), context);
     ASSERT_FALSE(result.failure.has_value());
     ASSERT_EQ(result.objects.size(), 1u);
     EXPECT_EQ(context.map, 31);
@@ -113,10 +113,10 @@ TEST(WorldObjectCreationFactorTest, Map31ReadsTheFactorChangedByTheEarlier309Emi
 
 TEST(WorldObjectCreationFactorTest, BorrowedFactorAcceptsLvaluesRejectsRvaluesAndKeepsDurableDefault)
 {
-    using Context = Client::World::WorldObjectCreationContext;
-    using Scene = Client::World::ObjectScene;
-    using Registry = Client::World::WorldObjectRegistrations;
-    using Services = Client::World::IWorldObjectCreationServices;
+    using Context = Client::WorldObjects::WorldObjectCreationContext;
+    using Scene = Client::WorldObjects::ObjectScene;
+    using Registry = Client::Kernel::WorldObjectRegistrations;
+    using Services = Client::WorldObjects::IWorldObjectCreationServices;
     using Random = Client::Crt::CrtRandom;
     EXPECT_TRUE((std::is_constructible_v<Context, std::int32_t, Scene, Registry&, Services*, Random*,
                                          const std::uint8_t*, float&>));
@@ -140,13 +140,13 @@ TEST(WorldObjectCreationFactorTest, BorrowedFactorAcceptsLvaluesRejectsRvaluesAn
         else
             return &borrowed.randomPhaseFactor;
     }(context);
-    EXPECT_EQ(storage, &Client::World::InitialWorldObjectRandomFactor);
+    EXPECT_EQ(storage, &Client::WorldObjects::InitialWorldObjectRandomFactor);
     EXPECT_EQ(std::bit_cast<std::uint32_t>(*storage), 0x3c23d70au);
 }
 TEST(WorldObjectCreationFactorTest, EmissionProviderContractRequiresNormalReturnWithoutExceptions)
 {
-    EXPECT_TRUE(noexcept(std::declval<Client::World::IWorldObjectCreationServices&>().CreateModelEffect(
-        std::declval<const Client::World::WorldObjectModelEffectRequest&>(),
-        std::declval<Client::World::WorldObject&>())));
+    EXPECT_TRUE(noexcept(std::declval<Client::WorldObjects::IWorldObjectCreationServices&>().CreateModelEffect(
+        std::declval<const Client::WorldObjects::WorldObjectModelEffectRequest&>(),
+        std::declval<Client::Kernel::WorldObject&>())));
 }
 } // namespace

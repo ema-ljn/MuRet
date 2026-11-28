@@ -7,13 +7,15 @@
 #include "Render/ModelBatch.h"
 #include "Render/Pass3D.h"
 #include "Models/Skeleton.h"
+#include "Models/ModelId.h"
 #include "Render/Billboard.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/CharacterDrawing.h"
+#include "Actors/Drawing/CharacterDrawing.h"
+#include "Kernel/DrawTailState.h"
 #include "Scenes/GameDrawTail.h"
 #include "Render/Frame/SceneCanvas.h"
-#include "Scenes/WorldObjectsDrawing.h"
-#include "World/Sprites.h"
+#include "Particles/SpriteDrawing.h"
+#include "Particles/Sprites.h"
 #include "support/RecordingFrameTarget.h"
 
 #include <gtest/gtest.h>
@@ -65,18 +67,18 @@ public:
     GameTailStage failingStage = GameTailStage::KalimaWater;
     std::uint8_t failingMode = 255;
 };
-class SpriteTextures final : public Client::Render::Models::IModelLibrary
+class SpriteTextures final : public Client::Models::IModelLibrary
 {
 public:
-    const Client::Data::Models::Model* Find(std::uint16_t) const override
+    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t) const override
+    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
     {
         return nullptr;
     }
-    std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return {};
     }
@@ -255,8 +257,8 @@ TEST(GameSceneKalimaTailTest, EyeKeepsMaterialAndWorldRestoresItsNativeAxesWithT
 
 TEST(GameSceneKalimaTailTest, RealSpritesOverlapBothBandsWhileDamageOnlyUsesTheSecondBand)
 {
-    Client::World::FrameSprites sprites;
-    std::array<Client::Scenes::DamageNumberState, 3> damage{};
+    Client::Particles::FrameSprites sprites;
+    std::array<Client::Kernel::DamageNumberState, 3> damage{};
     constexpr std::array heights{300.0f, 325.0f, 351.0f};
     for (std::size_t i = 0; i < heights.size(); ++i)
     {
@@ -284,7 +286,7 @@ TEST(GameSceneKalimaTailTest, RealSpritesOverlapBothBandsWhileDamageOnlyUsesTheS
             if (stage == GameTailStage::Sprites)
             {
                 batch.Begin(pass);
-                Client::Scenes::DrawFrameSprites(batch, sprites, textures, view, mode);
+                Client::Particles::DrawFrameSprites(batch, sprites, textures, view, mode);
                 spriteModes.at(spritePass) = mode;
                 spriteVertices.at(spritePass++) = batch.Vertices().size();
             }

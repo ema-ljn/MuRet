@@ -1,54 +1,34 @@
 #include "support/FrameDigest.h"
 
-#include "App/AutoLogin.h"
-#include "App/Credentials.h"
-#include "App/ServerAddress.h"
-#include "App/ServerSession.h"
-#include "App/SessionState.h"
+#include "FrontEnd/Credentials.h"
+#include "App/GameClient.h"
+#include "Scenes/ILoopClient.h"
+#include "Session/ServerAddress.h"
+#include "Audio/IMusicStream.h"
+#include "Audio/Playback.h"
+#include "Session/ServerSession.h"
 #include "Core/Environment.h"
 #include "Core/Expected.h"
-#include "Core/IClock.h"
 #include "Core/ILogSink.h"
+#include "Core/LocalTime.h"
 #include "Core/Log.h"
 #include "Core/PixelSize.h"
-#include "Crt/CrtRandom.h"
 #include "Input/InputEvent.h"
 #include "Input/InputState.h"
 #include "Input/Key.h"
-#include "Network/Connection.h"
 #include "Network/IdentityObfuscation.h"
 #include "Network/Packet.h"
 #include "Network/PacketSerials.h"
-#include "Models/Animation.h"
-#include "Models/Cloth.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/CharacterSelectScene.h"
+#include "Kernel/ActorState.h"
 #include "Tables/GameData.h"
-#include "Scenes/GameItemRenderState.h"
-#include "Scenes/GameMessages.h"
-#include "Scenes/GameModels.h"
-#include "Scenes/GameScene.h"
-#include "Scenes/IScene.h"
-#include "Scenes/LoadingScene.h"
-#include "Scenes/LoginScene.h"
-#include "Scenes/NpcNames.h"
-#include "Scenes/OwnCharacterRecord.h"
-#include "Scenes/SceneContext.h"
-#include "Scenes/SceneId.h"
-#include "Scenes/SceneManager.h"
-#include "Scenes/SceneTransitions.h"
-#include "Scenes/SelectionState.h"
-#include "Scenes/SessionEventApplier.h"
-#include "Scenes/WinMainLoop.h"
-#include "Scenes/WorldEntry.h"
-#include "Scenes/WorldLoadingScene.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/ChatLog.h"
-#include "UI/PanelRegistry.h"
-#include "UI/SlideBanner.h"
-#include "World/GameCamera.h"
+#include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/SceneId.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Ui/ChatLog.h"
+#include "Ui/PanelRegistry.h"
 #include "support/AppPrinters.h"
+#include "support/BlackScreenReader.h"
 #include "support/FakeClock.h"
 #include "support/FakeSocket.h"
 #include "support/FakeTextureStore.h"
@@ -57,9 +37,13 @@
 #include "support/RecordingFrameTarget.h"
 #include "support/RecordingSink.h"
 #include "support/ScenePrinters.h"
+#include "support/TemporaryFolder.h"
 #include "support/TestGameServer.h"
+#include "Chat/ChatRuntime.h"
 
 #include <gtest/gtest.h>
+
+#include <glm/ext/vector_float3.hpp>
 
 #include <algorithm>
 #include <array>
@@ -73,7 +57,6 @@
 #include <ios>
 #include <memory>
 #include <optional>
-#include <ratio>
 #include <span>
 #include <sstream>
 #include <string>
@@ -81,18 +64,19 @@
 #include <utility>
 #include <vector>
 
-// The behavior golden (refactor plan, AR0.3): a scene script drives the whole client frame by frame, composed as
-// main.cpp composes it, and each frame's FrameDigest must match golden/<scene>.tsv. README.md says how to write a
-// scene and when a golden may change.
+// The behavior golden (refactor plan, AR0.3): a scene script drives the whole client, App::GameClient, frame by
+// frame, and each frame's FrameDigest must match golden/<scene>.tsv. README.md says how to write a scene and when a
+// golden may change.
 namespace Client::Tests
 {
 namespace
 {
 constexpr auto FrameTime = std::chrono::milliseconds{40};
-// main.cpp takes these from the time of day and std::random_device.
+// main.cpp takes these from the time of day, std::random_device and the system's local time.
 constexpr std::uint32_t CrtSeed = 1;
 constexpr std::uint32_t LoginSeed = 1;
 constexpr std::uint32_t PaddingSeed = 1;
+constexpr Core::LocalTime FixedLocalTime{.month = 11, .day = 26, .hour = 12, .minute = 0};
 constexpr std::string_view Version = "0.0.0";
 constexpr Core::PixelSize Screen{.width = 640, .height = 480};
 
@@ -204,7 +188,7 @@ std::optional<Input::Key> KeyNamed(std::string_view name)
     {
         return offset(Input::Key::Digit0, name[0] - '0');
     }
-    static constexpr std::array<std::pair<std::string_view, Input::Key>, 22> Named{{
+    static constexpr std::array<std::pair<std::string_view, Input::Key>, 23> Named{{
         {"Escape", Input::Key::Escape},
         {"Enter", Input::Key::Enter},
         {"Space", Input::Key::Space},
@@ -227,6 +211,7 @@ std::optional<Input::Key> KeyNamed(std::string_view name)
         {"F3", Input::Key::F3},
         {"F4", Input::Key::F4},
         {"F5", Input::Key::F5},
+        {"PrintScreen", Input::Key::PrintScreen},
     }};
     for (const auto& [keyName, key] : Named)
     {
@@ -265,62 +250,106 @@ std::string HexOf(std::span<const std::byte> bytes)
     return hex;
 }
 
-// The client as RunScenes in main.cpp composes it, with fakes for what needs a device (the socket, the clock, GL and
-// the fonts), fixed seeds, and AutoLogin choosing the first server and sending the account, as with --auto-login. It
-// leaves out the audio device, the clipboard, the friend chat rooms, the typed-text switch and the screenshots.
+std::string PositionOf(glm::vec3 position)
+{
+    return std::format("{} {} {}", position.x, position.y, position.z);
+}
+
+// The audio devices of the harness: one row per call, with the frame that made it ("start" before the first frame).
+class RecordingPlayback final : public Audio::IPlayback, public Audio::IMusicStream
+{
+public:
+    void PlaySound(std::int32_t id, std::optional<glm::vec3> origin, bool loop) override
+    {
+        Note("play-sound", std::format("{:#04x}{}{}", id, loop ? " loop" : "",
+                                       origin ? " at " + PositionOf(*origin) : std::string()));
+    }
+    void StopSound(std::int32_t id, bool rewind) override
+    {
+        Note("stop-sound", std::format("{:#04x}{}", id, rewind ? " rewind" : ""));
+    }
+    void Play(std::string_view relativePath) override
+    {
+        Note("play-music", relativePath);
+    }
+    void Stop() override
+    {
+        Note("stop-music", "");
+    }
+    [[nodiscard]] int ProgressPercent() const override
+    {
+        return 0;
+    }
+    void SetEffectsVolume(std::uint8_t level) override
+    {
+        Note("volume", std::to_string(level));
+    }
+    void SetListener(glm::vec3 position) override
+    {
+        Note("listener", PositionOf(position));
+    }
+    void RegisterSound(std::int32_t id, std::string_view path) override
+    {
+        Note("register", std::format("{:#04x} {}", id, path));
+    }
+    void ReleaseWorldSounds() override
+    {
+        Note("release", "");
+    }
+
+    void SetFrame(int frame)
+    {
+        m_frame = std::to_string(frame);
+    }
+    [[nodiscard]] const std::vector<std::string>& Rows() const
+    {
+        return m_rows;
+    }
+
+private:
+    void Note(std::string_view event, std::string_view value)
+    {
+        m_rows.push_back(std::format("{}\t{}\t{}", m_frame, event, value));
+    }
+
+    std::string m_frame = "start";
+    std::vector<std::string> m_rows;
+};
+
+// The client of App::GameClient, with doubles for what needs a device (the socket, the clock, GL, the fonts, the
+// screen reader and the audio), fixed seeds and a fixed local time, and AutoLogin choosing the first server and
+// sending the account, as with --auto-login. No clipboard or friend chat rooms.
 class ScriptedClient
 {
 public:
-    ScriptedClient(const std::filesystem::path& dataRoot, const Scenes::GameData& data)
-        : m_dataRoot(dataRoot), m_data(data), m_resources{.world = m_world,
-                                                          .selection = m_selection,
-                                                          .dataRoot = dataRoot,
-                                                          .cloth = m_cloth,
-                                                          .camera = m_camera,
-                                                          .cameraInput = m_cameraInput,
-                                                          .models = m_models,
-                                                          .items = data.items ? &data.items->table : nullptr,
-                                                          .itemSetTables = data.itemSets ? &*data.itemSets : nullptr,
-                                                          .log = m_log,
-                                                          .clock = &m_clock,
-                                                          .textMeasure = &m_measure,
-                                                          .screen = [] { return Screen; },
-                                                          .scene = [this] { return m_manager.Current(); },
-                                                          .texts = data.text ? &*data.text : nullptr,
-                                                          .skills = data.skills ? &*data.skills : nullptr},
-          m_session(m_connection, m_clock, m_log, GameClientKeys(),
-                    App::SessionSettings{.connectServer = App::ServerAddress{"10.0.0.1", 44405}}, m_applier),
-          m_context{.dataRoot = dataRoot,
-                    .textures = m_textures,
-                    .log = m_log,
-                    .clock = &m_clock,
-                    .cloth = &m_cloth,
-                    .input = &m_input,
-                    .camera = &m_camera,
-                    .cameraInput = &m_cameraInput,
-                    .selection = &m_selection,
-                    .world = &m_world,
-                    .textMeasure = &m_measure,
-                    .worldEntry = &m_resources},
-          m_manager([this](Scenes::SceneId id) { return MakeScene(id); }, m_target, m_clock,
-                    [this] { return PollNetwork(); }, m_log,
-                    [this] { return std::exchange(m_world.Runtime().orderedScene, std::nullopt); },
-                    [this](Core::Duration now) { BeforeSceneFrame(now); },
-                    [this](Core::Duration now) { AfterSceneFrame(now); }, [this] { return AfterSceneStep(); })
+    ScriptedClient(const std::filesystem::path& dataRoot, const Tables::GameData& data,
+                   const std::filesystem::path& screenshotFolder = {})
+        : m_client(data,
+                   App::GameClientDevices{.frame = m_target,
+                                          .textures = m_textures,
+                                          .textMeasure = m_measure,
+                                          .screenReader = m_screenReader,
+                                          .clock = m_clock,
+                                          .log = m_log,
+                                          .input = m_input,
+                                          .screen = [] { return Screen; },
+                                          .localTime = []() -> Core::Expected<Core::LocalTime, std::string>
+                                          { return FixedLocalTime; },
+                                          .playback = &m_audio,
+                                          .music = &m_audio},
+                   App::GameClientOptions{.dataRoot = dataRoot,
+                                          .version = std::string(Version),
+                                          .crtSeed = CrtSeed,
+                                          .loginSeed = [] { return LoginSeed; },
+                                          .screenshotFolder = screenshotFolder},
+                   App::GameClientServer{
+                       .socket = m_socket,
+                       .obfuscation = Network::IdentityObfuscation::Shared(),
+                       .keys = GameClientKeys(),
+                       .settings = App::SessionSettings{.connectServer = Session::ServerAddress{"10.0.0.1", 44405}},
+                       .autoLogin = FrontEnd::Credentials{"user0001", "pass0002"},
+                       .paddingSeed = PaddingSeed})
     {
-        Scenes::WorldRuntime& runtime = m_world.Runtime();
-        runtime.music.SetEnabled(true);
-        runtime.chat.input.macros = data.macros;
-        runtime.moves = data.moves;
-        runtime.dialogTable = data.dialogs;
-        runtime.quest.records = data.quests;
-        runtime.monsterSkills = data.monsterSkills;
-        runtime.npcNames = Scenes::NpcNameTableOf(data.npcNames);
-        if (data.slides)
-        {
-            UI::LoadTheSlides(runtime.hud.slides, *data.slides);
-        }
-        Scenes::InitializeGameItemRenderState(runtime.itemRender, m_cloth.random);
     }
 
     ScriptedClient(const ScriptedClient&) = delete;
@@ -329,8 +358,7 @@ public:
 
     Core::Expected<void, std::string> Start()
     {
-        Scenes::StepTheWinMainLoop(m_winMainLoop.counters, m_cloth.random);
-        return m_manager.Start(Scenes::FirstScene);
+        return m_client.Start();
     }
 
     Core::Expected<void, std::string> Apply(const ScriptRow& row)
@@ -396,21 +424,24 @@ public:
     // frame, and the end of the loop. Then the clock moves one step.
     FrameDigest RunFrame()
     {
+        m_audio.SetFrame(m_frame++);
+        m_audioBefore = m_audio.Rows().size();
         const std::size_t sentBefore = m_socket.sent.size();
         m_target.frames.clear();
-        m_manager.Poll();
-        m_manager.Step(m_input);
+        Scenes::ILoopClient& loop = m_client.Loop();
+        loop.Poll();
+        loop.Step(m_input);
         m_input.ConsumeEdges();
-        static_cast<void>(m_manager.TakeTheSceneChange());
-        if (!m_manager.HoldsTheLastFrame())
+        static_cast<void>(loop.TakeTheSceneChange());
+        if (!loop.HoldsTheLastFrame())
         {
-            m_manager.Render(0.0f);
+            loop.Render(0.0f);
         }
-        m_manager.FinishTheLoop();
+        loop.FinishTheLoop();
         static const RecordedFrame NoDraw{};
         const RecordedFrame& drawn = m_target.frames.empty() ? NoDraw : m_target.frames.back();
         m_sentThisFrame = std::span(m_socket.sent).subspan(sentBefore);
-        const FrameDigest digest = DigestOf(drawn, m_sentThisFrame, m_cloth.random.State(), m_world);
+        const FrameDigest digest = DigestOf(drawn, m_sentThisFrame, m_client.RandomState(), m_client.World());
         m_clock.Advance(FrameTime);
         return digest;
     }
@@ -418,35 +449,44 @@ public:
     // What stops main.cpp's loop, as a test failure.
     [[nodiscard]] std::optional<std::string> Failure() const
     {
-        if (m_manager.Failure())
+        const std::optional<App::GameExit> exit = m_client.Exit();
+        if (!exit)
         {
-            return m_manager.Failure();
+            return std::nullopt;
         }
-        if (m_selection.Failure())
-        {
-            return m_selection.Failure();
-        }
-        if (m_world.Runtime().fatalDataMessage)
-        {
-            return m_world.Runtime().fatalDataMessage;
-        }
-        if (m_manager.WantsToQuit() || m_session.State() == App::SessionState::QuitOrdered)
-        {
-            return "the client quit";
-        }
-        return std::nullopt;
+        return exit->message.empty() ? std::string("the client quit") : exit->message;
+    }
+
+    [[nodiscard]] std::optional<Kernel::SceneId> CurrentScene() const
+    {
+        return m_client.CurrentScene();
+    }
+
+    [[nodiscard]] int ScreenReads() const
+    {
+        return m_screenReader.reads;
+    }
+
+    [[nodiscard]] const std::vector<std::string>& AudioRows() const
+    {
+        return m_audio.Rows();
     }
 
     // The last frame's scene, session state and the packets the server read from it, to write a scene.
     std::string Trace()
     {
-        std::string trace = std::format("scene {} session {}", ::testing::PrintToString(m_manager.Current()),
-                                        ::testing::PrintToString(m_session.State()));
+        std::string trace = std::format("scene {} session {}", ::testing::PrintToString(m_client.CurrentScene()),
+                                        ::testing::PrintToString(m_client.Session()->State()));
         for (const Network::Packet& packet : AsTheGameServerReceives(m_sentThisFrame, m_traceSerials).packets)
         {
             trace += "\n  sent " + HexOf(packet.Bytes());
         }
-        if (m_manager.Current() == Scenes::SceneId::Game)
+        for (const std::string& row : std::span(m_audio.Rows()).subspan(m_audioBefore))
+        {
+            const std::vector<std::string> fields = SplitTabs(row);
+            trace += "\n  audio " + fields[1] + (fields.size() > 2 ? " " + fields[2] : "");
+        }
+        if (m_client.CurrentScene() == Kernel::SceneId::Game)
         {
             trace += WorldTrace();
         }
@@ -457,16 +497,17 @@ private:
     // The state that FrameDigest hashes, in words.
     std::string WorldTrace()
     {
-        const Scenes::WorldRuntime& runtime = m_world.Runtime();
-        const Scenes::OwnCharacterRecord& own = m_world.OwnCharacter();
-        const UI::PanelState& panels = runtime.panels;
+        const Kernel::WorldState& world = m_client.World();
+        const Kernel::WorldRuntime& runtime = world.Runtime();
+        const Kernel::OwnCharacterRecord& own = world.OwnCharacter();
+        const Ui::PanelState& panels = runtime.panels;
         std::string trace =
             std::format("\n  map {} life {} mana {} zen {} panels inventory {} npc shop {} event {}", runtime.map,
                         own.life, own.mana, own.zen, panels.inventory, panels.npcShop, panels.eventNpc);
-        const auto actors = m_world.Actors();
+        const auto actors = world.Actors();
         for (std::size_t index = 0; index < actors.size(); ++index)
         {
-            const Scenes::ActorState& actor = actors[index];
+            const Kernel::ActorState& actor = actors[index];
             if (actor.alive)
             {
                 trace += std::format("\n  actor {}{} key {:04x} type {} cell ({}, {}) action {}", index,
@@ -477,113 +518,29 @@ private:
         }
         if (!runtime.chat.log.entries.empty())
         {
-            const UI::ChatEntry& newest = runtime.chat.log.entries.front();
+            const Ui::ChatEntry& newest = runtime.chat.log.entries.front();
             trace += std::format("\n  chat {} lines, the newest {}: {} ({})", runtime.chat.log.entries.size(),
                                  newest.name, newest.text, newest.type);
         }
         return trace;
     }
 
-    std::unique_ptr<Scenes::IScene> MakeScene(Scenes::SceneId id)
-    {
-        switch (id)
-        {
-        case Scenes::SceneId::Loading:
-            return std::make_unique<Scenes::LoadingScene>(m_context, &m_models);
-        case Scenes::SceneId::Login:
-            return std::make_unique<Scenes::LoginScene>(m_context, m_data, m_models, &m_session, Version, LoginSeed,
-                                                        &m_models.TextureSlots());
-        case Scenes::SceneId::CharacterSelect:
-            return std::make_unique<Scenes::CharacterSelectScene>(m_context, m_data, m_models, &m_session);
-        case Scenes::SceneId::WorldLoading:
-            return std::make_unique<Scenes::WorldLoadingScene>(m_context);
-        case Scenes::SceneId::Game:
-            return std::make_unique<Scenes::GameScene>(
-                m_context, &m_session, &m_models, m_data.items ? &m_data.items->table : nullptr,
-                &m_models.TextureSlots(), m_data.gates ? &*m_data.gates : nullptr,
-                m_data.skills ? &*m_data.skills : nullptr, m_data.text ? &*m_data.text : nullptr,
-                Scenes::GameChatTables{.filter = m_data.filter,
-                                       .filterName = m_data.filterName,
-                                       .setOptions = m_data.itemSets ? &m_data.itemSets->options : nullptr,
-                                       .itemSetTables = m_data.itemSets ? &*m_data.itemSets : nullptr});
-        }
-        return nullptr;
-    }
-
-    Core::Expected<void, std::string> PollNetwork()
-    {
-        const Scenes::OwnCharacterRecord& own = m_world.OwnCharacter();
-        m_session.SetKeepaliveSpeeds(App::KeepaliveSpeeds{
-            .attackSpeed = own.attackSpeed, .magicSpeed = own.magicSpeed, .characterFlags = own.speedAdjustBits});
-        const auto polled = m_session.Poll();
-        if (!polled.HasValue())
-        {
-            return polled;
-        }
-        m_autoLogin.Poll();
-        return {};
-    }
-
-    [[nodiscard]] bool Connecting() const
-    {
-        return m_session.State() == App::SessionState::ConnectingConnectServer ||
-               m_session.State() == App::SessionState::ConnectingGameServer;
-    }
-
-    void BeforeSceneFrame(Core::Duration now)
-    {
-        if (m_itemFrameCarry.FramesAt(now, Scenes::OriginalFramePaceOf(m_context.pacing)) == 0)
-        {
-            return;
-        }
-        const float worldClock = static_cast<float>(std::chrono::duration<double, std::milli>(now).count());
-        Scenes::UpdateGameItemGlowPulse(m_world.Runtime().itemRender, worldClock);
-    }
-
-    void AfterSceneFrame(Core::Duration now)
-    {
-        Scenes::FinishTheWinMainLoop(m_winMainLoop, m_world, m_cloth.random, now,
-                                     Scenes::OriginalFramePaceOf(m_context.pacing),
-                                     m_manager.Current() == Scenes::SceneId::Game);
-    }
-
-    Core::Expected<void, std::string> AfterSceneStep()
-    {
-        if (Connecting())
-        {
-            return {};
-        }
-        return Scenes::StepTheMessageClocks(m_world.Runtime(), m_measure, Screen);
-    }
-
-    const std::filesystem::path m_dataRoot;
-    const Scenes::GameData& m_data;
     RecordingSink m_sink;
     Core::Log m_log{m_sink, Core::LogLevel::Info};
     FakeClock m_clock;
     FakeTextureStore m_textures;
     RecordingFrameTarget m_target{Screen};
     LetterMeasure m_measure;
-    Render::Models::ClothWorld m_cloth{.random = Crt::CrtRandom(CrtSeed)};
+    BlackScreenReader m_screenReader;
     Input::InputState m_input;
-    World::GameCamera m_camera;
-    Scenes::WorldState m_world;
-    World::GameCameraInput m_cameraInput;
-    Scenes::SelectionState m_selection{m_world};
-    Scenes::GameModels m_models;
-    Scenes::WorldEntryResources m_resources;
-    Scenes::SessionEventApplier m_applier{m_resources};
     FakeSocket m_socket;
-    Network::Connection m_connection{m_socket, Network::IdentityObfuscation::Shared(), m_clock, m_log, PaddingSeed};
-    App::ServerSession m_session;
-    App::AutoLogin m_autoLogin{m_session, App::Credentials{"user0001", "pass0002"}, m_log};
-    Scenes::SceneContext m_context;
-    Render::Models::OriginalFrameCarry m_itemFrameCarry;
-    Scenes::WinMainLoopState m_winMainLoop;
-    Scenes::SceneManager m_manager;
+    RecordingPlayback m_audio;
+    App::GameClient m_client;
     Network::PacketSerials m_serverSerials;
     Network::PacketSerials m_traceSerials;
     std::span<const std::byte> m_sentThisFrame;
+    std::size_t m_audioBefore = 0;
+    int m_frame = 0;
 };
 
 std::string GoldenText(const std::vector<FrameDigest>& digests)
@@ -624,6 +581,51 @@ Core::Expected<std::vector<FrameDigest>, std::string> ReadGolden(const std::file
     return digests;
 }
 
+std::string AudioText(const std::vector<std::string>& rows)
+{
+    std::string text = "frame\tevent\tvalue\n";
+    for (const std::string& row : rows)
+    {
+        text += row + "\n";
+    }
+    return text;
+}
+
+Core::Expected<std::vector<std::string>, std::string> ReadAudioGolden(const std::filesystem::path& path)
+{
+    std::ifstream file(path);
+    if (!file)
+    {
+        return Core::Unexpected(
+            std::format("{} does not open: write it with MU_CHARACTERIZATION_WRITE=1", path.string()));
+    }
+    std::vector<std::string> rows;
+    std::string line;
+    std::getline(file, line);
+    while (std::getline(file, line))
+    {
+        rows.push_back(line);
+    }
+    return rows;
+}
+
+std::optional<std::string> FirstAudioDifference(const std::vector<std::string>& expected,
+                                                const std::vector<std::string>& actual)
+{
+    for (std::size_t row = 0; row < std::min(expected.size(), actual.size()); ++row)
+    {
+        if (expected[row] != actual[row])
+        {
+            return std::format("audio row {} is \"{}\" instead of \"{}\"", row + 1, actual[row], expected[row]);
+        }
+    }
+    if (expected.size() != actual.size())
+    {
+        return std::format("{} audio rows instead of {}", actual.size(), expected.size());
+    }
+    return std::nullopt;
+}
+
 // The first frame that differs and which of its fields, or nothing if both lists are the same.
 std::optional<std::string> FirstDifference(const std::vector<FrameDigest>& expected,
                                            const std::vector<FrameDigest>& actual)
@@ -656,19 +658,25 @@ std::optional<std::string> FirstDifference(const std::vector<FrameDigest>& expec
     return std::nullopt;
 }
 
+struct SceneRun
+{
+    std::vector<FrameDigest> digests;
+    std::vector<std::string> audio;
+};
+
 class CharacterizationTest : public GoldenDataTest
 {
 protected:
     void SetUp() override
     {
         ASSERT_NO_FATAL_FAILURE(GoldenDataTest::SetUp());
-        auto data = Scenes::LoadGameData(m_dataRoot);
+        auto data = Tables::LoadGameData(m_dataRoot);
         ASSERT_TRUE(data.HasValue()) << data.Error();
-        m_data = std::make_unique<Scenes::GameData>(std::move(data).Value());
+        m_data = std::make_unique<Tables::GameData>(std::move(data).Value());
     }
 
-    // The digest of every frame of `scene`, from 0 to its end row.
-    std::vector<FrameDigest> Run(std::string_view scene)
+    // The digest of every frame of `scene`, from 0 to its end row, and every call to the audio device.
+    SceneRun Run(std::string_view scene)
     {
         const auto script = ReadScript(CharacterizationDir() / "scenes" / std::format("{}.tsv", scene));
         EXPECT_TRUE(script.HasValue()) << script.Error();
@@ -680,7 +688,7 @@ protected:
         auto client = std::make_unique<ScriptedClient>(m_dataRoot, *m_data);
         const auto started = client->Start();
         EXPECT_TRUE(started.HasValue()) << started.Error();
-        std::vector<FrameDigest> digests;
+        SceneRun run;
         auto row = script.Value().rows.begin();
         for (int frame = 0; frame <= script.Value().frames && started.HasValue(); ++frame)
         {
@@ -689,7 +697,7 @@ protected:
                 const auto applied = client->Apply(*row);
                 EXPECT_TRUE(applied.HasValue()) << "frame " << frame << ": " << applied.Error();
             }
-            digests.push_back(client->RunFrame());
+            run.digests.push_back(client->RunFrame());
             if (trace)
             {
                 std::printf("frame %d: %s\n", frame, client->Trace().c_str());
@@ -700,27 +708,34 @@ protected:
                 break;
             }
         }
-        return digests;
+        run.audio = client->AudioRows();
+        return run;
     }
 
-    // Compares `scene` with its golden, or writes it with MU_CHARACTERIZATION_WRITE=1.
+    // Compares `scene` with its goldens, or writes them with MU_CHARACTERIZATION_WRITE=1.
     void ExpectTheGolden(std::string_view scene)
     {
-        const std::vector<FrameDigest> digests = Run(scene);
+        const SceneRun run = Run(scene);
         const std::filesystem::path golden = CharacterizationDir() / "golden" / std::format("{}.tsv", scene);
+        const std::filesystem::path audioGolden = CharacterizationDir() / "golden" / std::format("{}.audio.tsv", scene);
         if (EnvironmentFlag("MU_CHARACTERIZATION_WRITE"))
         {
-            std::ofstream(golden, std::ios::binary) << GoldenText(digests);
-            std::printf("wrote %s\n", golden.string().c_str());
+            std::ofstream(golden, std::ios::binary) << GoldenText(run.digests);
+            std::ofstream(audioGolden, std::ios::binary) << AudioText(run.audio);
+            std::printf("wrote %s and %s\n", golden.string().c_str(), audioGolden.string().c_str());
             return;
         }
         const auto expected = ReadGolden(golden);
         ASSERT_TRUE(expected.HasValue()) << expected.Error();
-        const std::optional<std::string> difference = FirstDifference(expected.Value(), digests);
+        const std::optional<std::string> difference = FirstDifference(expected.Value(), run.digests);
         EXPECT_FALSE(difference.has_value()) << scene << ": " << difference.value_or("");
+        const auto expectedAudio = ReadAudioGolden(audioGolden);
+        ASSERT_TRUE(expectedAudio.HasValue()) << expectedAudio.Error();
+        const std::optional<std::string> audioDifference = FirstAudioDifference(expectedAudio.Value(), run.audio);
+        EXPECT_FALSE(audioDifference.has_value()) << scene << ": " << audioDifference.value_or("");
     }
 
-    std::unique_ptr<Scenes::GameData> m_data;
+    std::unique_ptr<Tables::GameData> m_data;
 };
 
 TEST_F(CharacterizationTest, LoginToLorencia)
@@ -743,13 +758,44 @@ TEST_F(CharacterizationTest, EventEntry)
     ExpectTheGolden("EventEntry");
 }
 
+TEST_F(CharacterizationTest, IdleKeepalive)
+{
+    ExpectTheGolden("IdleKeepalive");
+}
+
+// Not a golden scene: the JPEG goes to a file. The ConnectServer stays silent, so the session waits for its hello.
+TEST_F(CharacterizationTest, PrintScreenReadsTheScreenOnce)
+{
+    const TemporaryFolder folder("print-screen");
+    ScriptedClient client(m_dataRoot, *m_data, folder.Path());
+    const auto started = client.Start();
+    ASSERT_TRUE(started.HasValue()) << started.Error();
+    for (int frame = 0; frame < 12; ++frame)
+    {
+        static_cast<void>(client.RunFrame());
+    }
+    ASSERT_EQ(client.CurrentScene(), Kernel::SceneId::Login);
+    for (const char* event : {"key-down", "key-up", "end", "end"})
+    {
+        const auto applied = client.Apply(ScriptRow{.frame = 0, .event = event, .value = "PrintScreen"});
+        ASSERT_TRUE(applied.HasValue()) << applied.Error();
+        static_cast<void>(client.RunFrame());
+    }
+    EXPECT_EQ(client.Failure(), std::nullopt);
+    EXPECT_EQ(client.ScreenReads(), 1);
+    EXPECT_TRUE(std::filesystem::exists(folder.Path() / "Screen(11_26-12_00)-0000.jpg"));
+}
+
 TEST_F(CharacterizationTest, IsDeterministic)
 {
-    const std::vector<FrameDigest> first = Run("LoginToLorencia");
-    const std::vector<FrameDigest> second = Run("LoginToLorencia");
-    ASSERT_FALSE(first.empty());
-    const std::optional<std::string> difference = FirstDifference(first, second);
+    const SceneRun first = Run("LoginToLorencia");
+    const SceneRun second = Run("LoginToLorencia");
+    ASSERT_FALSE(first.digests.empty());
+    ASSERT_FALSE(first.audio.empty());
+    const std::optional<std::string> difference = FirstDifference(first.digests, second.digests);
     EXPECT_FALSE(difference.has_value()) << difference.value_or("");
+    const std::optional<std::string> audioDifference = FirstAudioDifference(first.audio, second.audio);
+    EXPECT_FALSE(audioDifference.has_value()) << audioDifference.value_or("");
 }
 } // namespace
 } // namespace Client::Tests

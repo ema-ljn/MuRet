@@ -1,12 +1,13 @@
 #include "Network/Xor32Packet.h"
-#include "Protocol/Messages.h"
+#include "Protocol/Chat/Messages.h"
 #include "Network/Delivery.h"
-#include "Protocol/OptionData.h"
+#include "Protocol/Player/OptionData.h"
 
 #include "Network/ProtocolError.h"
 
 #include "support/Bytes.h"
 #include "support/ExpectedError.h"
+#include "support/MinimumSize.h"
 #include "support/Packets.h"
 #include "support/SameBytes.h"
 
@@ -22,15 +23,15 @@
 // 04 § El chat que llega (CL8 hito 3). Los nombres y los textos son inventados.
 namespace
 {
-using Client::Protocol::ProtocolError;
-using Client::Protocol::Messages::ReadChat;
-using Client::Protocol::Messages::ReadKeyChat;
-using Client::Protocol::Messages::ReadNotice;
-using Client::Protocol::Messages::ReadWhisper;
-using Client::Protocol::Messages::ReadWhisperResult;
-using Client::Protocol::OptionData::OptionBody;
-using Client::Protocol::OptionData::ReadOptionData;
-using Client::Protocol::OptionData::WriteOptionData;
+using Client::Network::ProtocolError;
+using Client::Protocol::Chat::ReadChat;
+using Client::Protocol::Chat::ReadKeyChat;
+using Client::Protocol::Chat::ReadNotice;
+using Client::Protocol::Chat::ReadWhisper;
+using Client::Protocol::Chat::ReadWhisperResult;
+using Client::Protocol::Player::OptionBody;
+using Client::Protocol::Player::ReadOptionData;
+using Client::Protocol::Player::WriteOptionData;
 using Client::Tests::Bytes;
 using Client::Tests::ErrorOf;
 using Client::Tests::PacketOf;
@@ -48,7 +49,7 @@ std::vector<std::byte> Spoken(int opcode, std::string_view name, std::string_vie
     return bytes;
 }
 
-std::string NameOf(const Client::Protocol::Messages::SpokenText& spoken)
+std::string NameOf(const Client::Protocol::Chat::SpokenText& spoken)
 {
     std::string name;
     for (const std::byte value : spoken.name)
@@ -161,5 +162,20 @@ TEST(MessagesProtocolTest, WritesTheOptionData)
     for (const std::uint8_t value : body)
         expected.push_back(std::byte{value});
     EXPECT_TRUE(SameBytes(Client::Network::Xor32Decode(outgoing.packet).Bytes(), expected));
+}
+
+// The 00 and the 02 read what arrived of the name (Q-C510): their header is their minimum.
+TEST(MessagesProtocolTest, ReadsEachMinimumSizeAndNotOneByteLess)
+{
+    EXPECT_TRUE(ReadChat(PacketOf(Bytes({0xc1, 0x03, 0x00}))).HasValue());
+    EXPECT_TRUE(ReadWhisper(PacketOf(Bytes({0xc1, 0x03, 0x02}))).HasValue());
+    Client::Tests::ExpectMinimumSize(ReadKeyChat, Bytes({0xc1, 0x05, 0x01, 0x12, 0x34}));
+    Client::Tests::ExpectMinimumSize(ReadWhisperResult, Bytes({0xc1, 0x04, 0x0c, 0x00}));
+    std::vector<std::byte> notice = Bytes({0xc1, 0x0d, 0x0d});
+    notice.resize(0x0d);
+    Client::Tests::ExpectMinimumSize(ReadNotice, notice);
+    std::vector<std::byte> options = Bytes({0xc1, 0x13, 0xf3, 0x30});
+    options.resize(0x13);
+    Client::Tests::ExpectMinimumSize(ReadOptionData, options);
 }
 } // namespace

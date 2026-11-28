@@ -1,10 +1,10 @@
 #include "Network/Xor32Packet.h"
 #include "Scenes/GameScene.h"
 
-#include "App/ServerSession.h"
-#include "App/SessionState.h"
+#include "Session/ServerSession.h"
+#include "Session/SessionState.h"
 #include "Core/Expected.h"
-#include "Data/Models/PlayerModels.h"
+#include "Tables/PlayerModels.h"
 #include "Tables/TextTable.h"
 #include "Input/InputEvent.h"
 #include "Input/InputState.h"
@@ -16,12 +16,13 @@
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/FaunaModels.h"
-#include "Scenes/LoginModels.h"
+#include "Kernel/ActorState.h"
+#include "Assets/FaunaModels.h"
+#include "FrontEnd/LoginModels.h"
 #include "Scenes/SceneContext.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Session/ModuleStates.h"
 
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
@@ -43,8 +44,8 @@
 #include <span>
 #include <string_view>
 
-// El chat atraviesa GameScene antes del primer dibujo: el modelo del transformado vive en fauna y Player en la
-// biblioteca base. Consultar sólo la base cortaría en 0x576abf antes de los dos C1 18 y del chat (06 § El emote).
+// The chat goes through GameScene before the first draw: the transformed one's model lives in fauna and Player in
+// the base library. Querying only the base would stop at 0x576abf before the two C1 18 and the chat (06 § El emote).
 namespace
 {
 constexpr std::uint16_t TransformedModel = 0x171;
@@ -71,38 +72,40 @@ TEST(GameSceneEmoteTest, ATransformedHeroSendsBothActionsAndTheChatBeforeTheFirs
     online.session.ChooseCharacter(std::uint8_t{0});
     ASSERT_NE(online.session.ChosenCharacter(), nullptr);
 
-    // Fauna conserva el backend: store vive más que world, también si un ASSERT termina el test antes.
+    // The fauna models keep the backend: store outlives states, also if an ASSERT ends the test early.
     Client::Tests::FakeTextureStore store;
-    auto world = std::make_unique<Client::Scenes::WorldState>();
-    Client::Render::Models::ClothWorld cloth;
-    Client::Scenes::SingleModelLibrary models;
-    models.Set(Client::Data::Models::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
+    auto world = std::make_unique<Client::Kernel::WorldState>();
+    Client::Session::ModuleStates states;
+    Client::Models::ClothWorld cloth;
+    Client::FrontEnd::SingleModelLibrary models;
+    models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
     const std::filesystem::path dataRoot = Client::Tests::RepoDataDir();
-    const Client::Data::Text::TextTable texts = Client::Tests::MakeTextTable(Client::Tests::ChatTexts());
+    const Client::Tables::TextTable texts = Client::Tests::MakeTextTable(Client::Tests::ChatTexts());
     LetterMeasure letters;
     Client::Scenes::GameScene scene(Client::Scenes::SceneContext{.dataRoot = dataRoot,
                                                                  .textures = store,
                                                                  .log = online.log,
                                                                  .cloth = &cloth,
                                                                  .world = world.get(),
-                                                                 .textMeasure = &letters},
+                                                                 .textMeasure = &letters,
+                                                                 .states = &states},
                                     &online.session, &models, nullptr, nullptr, nullptr, nullptr, &texts);
     const auto entered = scene.Enter();
     ASSERT_TRUE(entered.HasValue()) << entered.Error();
     scene.Step(Client::Input::InputState{});
     ASSERT_FALSE(scene.Failure().has_value()) << *scene.Failure();
-    ASSERT_EQ(online.session.State(), Client::App::SessionState::EnteringWorld);
+    ASSERT_EQ(online.session.State(), Client::Session::SessionState::EnteringWorld);
     ASSERT_FALSE(world->Runtime().drawingEnabled);
 
-    Client::Render::Models::ModelTextureSlots slots{FaunaFirstTexture};
-    Client::Scenes::FaunaModelLoadContext load{dataRoot, store, online.log, slots};
-    const auto loaded = world->FaunaResources().LoadMonster(Monster32Resource, LorenciaMap, load);
+    Client::Models::ModelTextureSlots slots{FaunaFirstTexture};
+    Client::Assets::FaunaModelLoadContext load{dataRoot, store, online.log, slots};
+    const auto loaded = states.assets.fauna.LoadMonster(Monster32Resource, LorenciaMap, load);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
-    ASSERT_EQ(models.SkeletonOf(TransformedModel), nullptr);
-    const auto* skeleton = world->FaunaResources().SkeletonOf(TransformedModel);
+    ASSERT_EQ(models.SkeletonOf(Client::Models::ModelId{TransformedModel}), nullptr);
+    const auto* skeleton = states.assets.fauna.SkeletonOf(Client::Models::ModelId{TransformedModel});
     ASSERT_NE(skeleton, nullptr);
     ASSERT_EQ(skeleton->actions.size(), 8u);
-    auto& hero = world->Actors()[world->Runtime().hero];
+    auto& hero = world->Hero();
     hero = Client::Tests::UnarmedPlayer();
     hero.alive = true;
     hero.type = TransformedModel;
@@ -117,7 +120,7 @@ TEST(GameSceneEmoteTest, ATransformedHeroSendsBothActionsAndTheChatBeforeTheFirs
 
     ASSERT_FALSE(scene.Failure().has_value()) << *scene.Failure();
     EXPECT_FALSE(world->Runtime().drawingEnabled);
-    EXPECT_EQ(hero.animation.action, 1); // 0x4ea030 no cambia a 0xaf: Monster32 sólo tiene ocho acciones.
+    EXPECT_EQ(hero.animation.action, 1); // 0x4ea030 does not change to 0xaf: Monster32 has only eight actions.
     Client::Network::PacketSerials serials;
     const auto received =
         Client::Tests::AsTheGameServerReceives(std::span(online.socket.sent).subspan(sentBefore), serials);

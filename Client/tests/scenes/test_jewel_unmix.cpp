@@ -1,4 +1,5 @@
-#include "Scenes/GameDialogSteps.h"
+#include "Hud/Dialogs/GameDialogSteps.h"
+#include "Kernel/MouseState.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -7,19 +8,21 @@
 #include "Protocol/Outgoing.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
-#include "Scenes/GameMovementState.h"
-#include "Scenes/GameUi.h"
-#include "Scenes/NpcWindowState.h"
-#include "Scenes/OwnInventory.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/GameDialogs.h"
-#include "UI/MessageArea.h"
-#include "World/ItemState.h"
+#include "Tables/TextTable.h"
+#include "Hud/GameUi.h"
+#include "Npc/NpcWindowState.h"
+#include "Kernel/OwnInventory.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Ui/GameDialogs.h"
+#include "Ui/MessageArea.h"
+#include "Kernel/ItemState.h"
 
 #include "support/Bytes.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
+#include "Chat/ChatRuntime.h"
+#include "Ui/GameUiState.h"
 
 #include <array>
 #include <cstddef>
@@ -33,31 +36,31 @@
 
 #include <gtest/gtest.h>
 
-// El paso del 0xa4, deshacer un paquete de joyas (0x625cf4, CL9 hito 6, fases 4a y 5): las dos joyas con la lista de
-// 0x6e5660 (0x402a10 y 0x402a20), el aviso sin paquetes, el cancelar sin joya y, con una, el paso de la lista, su OK
-// con el elegido y su cancelar (0x625dbe..0x625f37). Ninguno saca rand(). Textos inventados; el mundo, en Lorencia
-// (0), Devias (2) y Noria (3).
+// The step of the 0xa4, unmixing a jewel bundle (0x625cf4, CL9 milestone 6, phases 4a and 5): the two jewels with the
+// list of 0x6e5660 (0x402a10 and 0x402a20), the notice with no bundles, the cancel with no jewel and, with one, the
+// list's step, its OK with the chosen one and its cancel (0x625dbe..0x625f37). None draws rand(). Made-up texts; the
+// world in Lorencia (0), Devias (2) and Noria (3).
 namespace
 {
 using Client::Crt::CrtRandom;
-using Client::Scenes::GameUiContext;
-using Client::Scenes::JewelBundleList;
-using Client::Scenes::JewelMixState;
-using Client::Scenes::WorldState;
+using Client::Kernel::ItemState;
+using Client::Kernel::WorldState;
+using Client::Npc::JewelBundleList;
+using Client::Npc::JewelMixState;
 using Client::Tests::Bytes;
 using Client::Tests::SameBytes;
-using Client::World::ItemState;
+using Client::Ui::GameUiContext;
 
 constexpr std::array<std::int32_t, 3> Maps{0, 2, 3};
 constexpr std::uint16_t BlessBundle = 0x181e;
 constexpr std::uint16_t SoulBundle = 0x181f;
 constexpr std::uint16_t EmptyItem = 0xffff;
 constexpr std::int32_t UnmixDialog = 0xa4;
-// 0x625d00..0x625d6f: las joyas en y de 160 a 185, la primera en x de 235 a 315 y la segunda de 315 a 395.
+// 0x625d00..0x625d6f: the jewels at y from 160 to 185, the first at x from 235 to 315 and the second from 315 to 395.
 constexpr std::int32_t KindY = 170;
 constexpr std::int32_t BlessX = 250;
 constexpr std::int32_t SoulX = 330;
-// 0x625dc3..0x625f37: el OK y el cancelar, en y desde 0x6d + 0xf0 + 10 = 359 hasta 384.
+// 0x625dc3..0x625f37: the OK and the cancel, at y from 0x6d + 0xf0 + 10 = 359 to 384.
 constexpr std::int32_t ButtonsY = 370;
 constexpr std::int32_t OkX = 270;
 constexpr std::int32_t CancelX = 360;
@@ -87,28 +90,26 @@ public:
 
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y)
     {
-        return Client::Scenes::StepTheGameDialogs(
-            GameUiContext{.world = *world,
-                          .random = random,
-                          .input = input,
-                          .mouseX = x,
-                          .mouseY = y,
-                          .measure = &measure,
-                          .texts = &texts,
-                          .sendNpcWindow = [this](Client::Protocol::Outgoing packet)
-                          {
-                              sent.push_back(std::move(packet));
-                              return Client::Core::Expected<void, std::string>{};
-                          }});
+        return Client::Hud::StepTheGameDialogs(GameUiContext{.world = *world,
+                                                             .random = random,
+                                                             .input = input,
+                                                             .mouseX = x,
+                                                             .mouseY = y,
+                                                             .measure = &measure,
+                                                             .texts = &texts,
+                                                             .sendNpcWindow = [this](Client::Protocol::Outgoing packet)
+                                                             {
+                                                                 sent.push_back(std::move(packet));
+                                                                 return Client::Core::Expected<void, std::string>{};
+                                                             }});
     }
 
     Client::Core::Expected<void, std::string> Click(std::int32_t x, std::int32_t y)
     {
-        Client::Scenes::LatchTheLeftButton(world->Runtime().movement, true, true);
+        Client::Kernel::LatchTheLeftButton(world->Runtime().mouse, true, true);
         return Step(x, y);
     }
 
-    // Un paquete `id` de nivel `level` en la casilla `cell`.
     void Put(std::uint16_t id, std::size_t cell, std::uint32_t level)
     {
         ItemState& item = world->Inventory().cells[cell];
@@ -119,7 +120,7 @@ public:
     [[nodiscard]] std::vector<std::string> Errors() const
     {
         std::vector<std::string> errors;
-        for (const Client::UI::MessageAreaRow& row : world->Runtime().chat.area.rows)
+        for (const Client::Ui::MessageAreaRow& row : world->Runtime().chat.area.rows)
         {
             if (row.type == 2 && !row.text.empty())
                 errors.push_back(row.text);
@@ -127,7 +128,7 @@ public:
         return errors;
     }
 
-    [[nodiscard]] Client::Scenes::WorldRuntime& Runtime() const
+    [[nodiscard]] Client::Kernel::WorldRuntime& Runtime() const
     {
         return world->Runtime();
     }
@@ -140,11 +141,11 @@ public:
     CrtRandom random{0x2468u};
     Client::Input::InputState input;
     LetterMeasure measure;
-    Client::Data::Text::TextTable texts = Client::Tests::MakeTextTable({{1806, "bendicion"},
-                                                                        {1807, "alma"},
-                                                                        {1813, "deshacer %s %d?"},
-                                                                        {1814, "cuesta %d"},
-                                                                        {1818, "nada para deshacer"}});
+    Client::Tables::TextTable texts = Client::Tests::MakeTextTable({{1806, "bendicion"},
+                                                                    {1807, "alma"},
+                                                                    {1813, "deshacer %s %d?"},
+                                                                    {1814, "cuesta %d"},
+                                                                    {1818, "nada para deshacer"}});
     std::vector<Client::Protocol::Outgoing> sent;
 };
 
@@ -156,8 +157,8 @@ std::vector<std::pair<std::int32_t, std::uint8_t>> RowsOf(const JewelMixState& j
     return rows;
 }
 
-// 0x625d73..0x625db1: sin paquetes de la joya, la lista queda vacía, el aviso 1818 de error y 0x402e50 la deja sin
-// elegir y vuelve a abrir el 0xa4; el clic se apaga. Los paquetes de la otra joya no cuentan.
+// 0x625d73..0x625db1: with no bundles of the jewel, the list stays empty, the error notice 1818 and 0x402e50 leaves it
+// unchosen and opens the 0xa4 again; the click turns off. The other jewel's bundles do not count.
 TEST(JewelUnmixTest, AKindWithoutBundlesSaysWhyAndGoesBack)
 {
     for (const std::int32_t map : Maps)
@@ -173,14 +174,14 @@ TEST(JewelUnmixTest, AKindWithoutBundlesSaysWhyAndGoesBack)
         EXPECT_EQ(tested.Jewels().kind, 0xff);
         EXPECT_EQ(tested.Runtime().dialogs.current, UnmixDialog);
         EXPECT_EQ(tested.Runtime().dialogs.pending, 0);
-        EXPECT_FALSE(tested.Runtime().movement.pendingClick);
+        EXPECT_FALSE(tested.Runtime().mouse.pendingClick);
         EXPECT_TRUE(tested.sent.empty());
         EXPECT_EQ(tested.random.State(), before.State());
     }
 }
 
-// 0x625d73..0x625dbe y 0x402a20: la joya del clic (x = 315 es de la primera) llena la lista con sus paquetes en el
-// orden de las casillas, con el nivel de (+4 >> 3) & 0xf, sin elegido; el clic ya no llega al OK ni al cancelar.
+// 0x625d73..0x625dbe and 0x402a20: the clicked jewel (x = 315 belongs to the first) fills the list with its bundles in
+// cell order, with the level from (+4 >> 3) & 0xf, with none chosen; the click no longer reaches the OK or the cancel.
 TEST(JewelUnmixTest, AKindFillsTheList)
 {
     for (const std::int32_t map : Maps)
@@ -205,16 +206,16 @@ TEST(JewelUnmixTest, AKindFillsTheList)
             EXPECT_EQ(tested.Jewels().bundles.selection, 0);
             EXPECT_EQ(tested.Runtime().dialogs.current, UnmixDialog);
             EXPECT_TRUE(tested.sent.empty());
-            EXPECT_FALSE(tested.Runtime().movement.pendingClick);
+            EXPECT_FALSE(tested.Runtime().mouse.pendingClick);
             EXPECT_TRUE(tested.Errors().empty());
             EXPECT_EQ(tested.random.State(), before.State());
         }
     }
 }
 
-// 0x625d00..0x625d6f, 0x625f4d..0x625f96 y 0x625f1f..0x625f37: sin el clic, ni las joyas ni el cancelar; fuera de
-// ellos, el clic queda. El cancelar (x de 279,5 a 359,5, y de 200 a 225) con el clic cierra todo con 0x402eb0 y el
-// C1 03 31, sin apagarlo (07 Q-C952).
+// 0x625d00..0x625d6f, 0x625f4d..0x625f96 and 0x625f1f..0x625f37: without the click, neither the jewels nor the cancel;
+// outside them, the click stays. The cancel (x from 279.5 to 359.5, y from 200 to 225) with the click closes
+// everything with 0x402eb0 and the C1 03 31, without turning it off (07 Q-C952).
 TEST(JewelUnmixTest, TheCancelClosesAllAndKeepsTheClick)
 {
     for (const std::int32_t map : Maps)
@@ -230,7 +231,7 @@ TEST(JewelUnmixTest, TheCancelClosesAllAndKeepsTheClick)
         ASSERT_TRUE(tested.Click(279, 210).HasValue());
         ASSERT_TRUE(tested.Click(BlessX, 186).HasValue());
         EXPECT_EQ(runtime.dialogs.current, UnmixDialog);
-        EXPECT_TRUE(runtime.movement.pendingClick);
+        EXPECT_TRUE(runtime.mouse.pendingClick);
         EXPECT_TRUE(tested.sent.empty());
 
         tested.Jewels().cell = 3;
@@ -238,15 +239,15 @@ TEST(JewelUnmixTest, TheCancelClosesAllAndKeepsTheClick)
         EXPECT_EQ(runtime.dialogs.current, 0);
         EXPECT_EQ(tested.Jewels().mode, 0);
         EXPECT_EQ(tested.Jewels().cell, -1);
-        EXPECT_TRUE(runtime.movement.pendingClick);
+        EXPECT_TRUE(runtime.mouse.pendingClick);
         ASSERT_EQ(tested.sent.size(), 1u);
         EXPECT_TRUE(SameBytes(tested.sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
     }
 }
 
-// 0x625dc3..0x625eb8 y 0x402a90, en los tres mapas: sin elegido el OK solo apaga el clic. Con uno, pide su paquete
-// con su nivel: 0x402b70 lo encuentra en su casilla y abre el 0xa3 con la pregunta; sin el paquete, el aviso 1818 y la
-// vuelta de 0x402e50.
+// 0x625dc3..0x625eb8 and 0x402a90, in the three maps: with none chosen the OK only turns off the click. With one, it
+// asks for its bundle with its level: 0x402b70 finds it in its cell and opens the 0xa3 with the question; without the
+// bundle, the notice 1818 and the return of 0x402e50.
 TEST(JewelUnmixTest, TheOkAsksForTheChosenBundle)
 {
     for (const std::int32_t map : Maps)
@@ -261,7 +262,7 @@ TEST(JewelUnmixTest, TheOkAsksForTheChosenBundle)
         ASSERT_EQ(tested.Jewels().bundles.rows.size(), 2u);
 
         ASSERT_TRUE(tested.Click(OkX, ButtonsY).HasValue());
-        EXPECT_FALSE(runtime.movement.pendingClick);
+        EXPECT_FALSE(runtime.mouse.pendingClick);
         EXPECT_EQ(runtime.dialogs.current, UnmixDialog);
         EXPECT_EQ(tested.Jewels().cell, -1);
 
@@ -271,10 +272,10 @@ TEST(JewelUnmixTest, TheOkAsksForTheChosenBundle)
         EXPECT_EQ(tested.Jewels().level, 5);
         EXPECT_EQ(tested.Jewels().counted, 1);
         EXPECT_EQ(tested.Jewels().price, 1000000);
-        EXPECT_EQ(runtime.dialogs.current, Client::UI::ServerTimeDialog);
-        EXPECT_EQ(Client::UI::DialogRow(runtime.dialogBox, 0), "deshacer alma 6?");
-        EXPECT_EQ(runtime.movement.mouseUpdateTimeMax, 6);
-        EXPECT_FALSE(runtime.movement.pendingClick);
+        EXPECT_EQ(runtime.dialogs.current, Client::Ui::ServerTimeDialog);
+        EXPECT_EQ(Client::Ui::DialogRow(runtime.dialogBox, 0), "deshacer alma 6?");
+        EXPECT_EQ(runtime.mouse.updateTimeMax, 6);
+        EXPECT_FALSE(runtime.mouse.pendingClick);
         EXPECT_TRUE(tested.sent.empty());
 
         runtime.dialogs.current = UnmixDialog;
@@ -287,8 +288,8 @@ TEST(JewelUnmixTest, TheOkAsksForTheChosenBundle)
     }
 }
 
-// 0x46f1a0 y 0x402a90, en los tres mapas: con la lista en su esquina (0xe4, 0x15d), el doble clic sobre una fila
-// la elige y pide su paquete; el de la casilla 0 solo la elige (07 Q-C1152). El OK lo pide igual.
+// 0x46f1a0 and 0x402a90, in the three maps: with the list at its corner (0xe4, 0x15d), the double click on a row
+// chooses it and asks for its bundle; the one of cell 0 only chooses it (07 Q-C1152). The OK asks for it anyway.
 TEST(JewelUnmixTest, TheDoubleClickOnARowAsksForItsBundle)
 {
     for (const std::int32_t map : Maps)
@@ -302,7 +303,7 @@ TEST(JewelUnmixTest, TheDoubleClickOnARowAsksForItsBundle)
         JewelBundleList& list = tested.Jewels().bundles;
         list.x = 0xe4;
         list.y = 0x6d + 0xf0;
-        // Con 2 filas, la fila i en y = (2 − i) · 13 + 230: la 0 en [253, 266) y la 1 en [240, 253).
+        // With 2 rows, row i at y = (2 − i) · 13 + 230: row 0 in [253, 266) and row 1 in [240, 253).
         runtime.ui.doubleClick = true;
         ASSERT_TRUE(tested.Step(300, 260).HasValue());
         EXPECT_EQ(list.selection, 1);
@@ -317,19 +318,20 @@ TEST(JewelUnmixTest, TheDoubleClickOnARowAsksForItsBundle)
         EXPECT_EQ(list.selection, 2);
         EXPECT_EQ(tested.Jewels().cell, 3);
         EXPECT_EQ(tested.Jewels().level, 4);
-        EXPECT_EQ(runtime.dialogs.current, Client::UI::ServerTimeDialog);
-        EXPECT_EQ(Client::UI::DialogRow(runtime.dialogBox, 0), "deshacer bendicion 5?");
+        EXPECT_EQ(runtime.dialogs.current, Client::Ui::ServerTimeDialog);
+        EXPECT_EQ(Client::Ui::DialogRow(runtime.dialogBox, 0), "deshacer bendicion 5?");
 
         runtime.dialogs.current = UnmixDialog;
         list.selection = 1;
         ASSERT_TRUE(tested.Click(OkX, ButtonsY).HasValue());
         EXPECT_EQ(tested.Jewels().cell, 0);
-        EXPECT_EQ(runtime.dialogs.current, Client::UI::ServerTimeDialog);
+        EXPECT_EQ(runtime.dialogs.current, Client::Ui::ServerTimeDialog);
     }
 }
 
-// 0x625ebe..0x625f37, en los tres mapas: con una joya, el cancelar (x de 324,5 a 404,5) con el clic cierra todo con
-// 0x402eb0 y el C1 03 31, sin apagarlo; el OK apaga el clic antes y el cancelar ya no lo ve.
+// 0x625ebe..0x625f37, in the three maps: with a jewel, the cancel (x from 324.5 to 404.5) with the click closes
+// everything with 0x402eb0 and the C1 03 31, without turning it off; the OK turns off the click before and the cancel
+// no longer sees it.
 TEST(JewelUnmixTest, TheCancelWithAKindClosesAll)
 {
     for (const std::int32_t map : Maps)
@@ -348,7 +350,7 @@ TEST(JewelUnmixTest, TheCancelWithAKindClosesAll)
         ASSERT_TRUE(tested.Click(CancelX, ButtonsY).HasValue());
         EXPECT_EQ(runtime.dialogs.current, 0);
         EXPECT_EQ(tested.Jewels().kind, 0xff);
-        EXPECT_TRUE(runtime.movement.pendingClick);
+        EXPECT_TRUE(runtime.mouse.pendingClick);
         ASSERT_EQ(tested.sent.size(), 1u);
         EXPECT_TRUE(SameBytes(tested.sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
     }

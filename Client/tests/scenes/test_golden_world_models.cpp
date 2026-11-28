@@ -1,4 +1,4 @@
-#include "Scenes/WorldModels.h"
+#include "Assets/WorldModels.h"
 
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
@@ -9,9 +9,9 @@
 #include "Data/Textures/TextureSet.h"
 #include "Models/ModelTextureSlots.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/GameModels.h"
-#include "Scenes/LoginModels.h"
-#include "World/WorldTerrain.h"
+#include "Assets/GameModels.h"
+#include "FrontEnd/LoginModels.h"
+#include "Terrain/WorldTerrain.h"
 
 #include "support/FakeTextureStore.h"
 #include "support/FileBytes.h"
@@ -38,15 +38,14 @@
 #include <string_view>
 #include <vector>
 
-// Client::Scenes::WorldModels con el Data\ del repo: los modelos de Object56\ que carga 0x616ec0 para
-// el mapa 55 (el k de Object<k + 1>.bmd) y sus texturas, que siguen la tabla de la carga desde 0x41c
-// (06 § El mundo del login).
+// Client::Assets::WorldModels with the repo's Data\: the Object56\ models 0x616ec0 loads for map 55 (the k of
+// Object<k + 1>.bmd) and their textures, which follow the load's table from 0x41c (06 § El mundo del login).
 namespace
 {
+using Client::Assets::WorldModels;
 using Client::Core::Log;
 using Client::Core::LogLevel;
 using Client::Render::TextureSlot;
-using Client::Scenes::WorldModels;
 using Client::Tests::FakeTextureStore;
 using Client::Tests::RecordingSink;
 
@@ -56,8 +55,8 @@ constexpr std::uint8_t Devias = 2;
 
 using GoldenWorldModels = Client::Tests::GoldenDataTest;
 
-// 0x616ec0: los 112 pedidos con nombre de 0x619a21..0x619ea1 y los dos especiales.
-// Volver al lazo Object<k+1> deja sin modelo incluso Tree01 y Beer03.
+// 0x616ec0: the 112 named requests of 0x619a21..0x619ea1 and the two specials. Going back to the Object<k+1> loop
+// leaves even Tree01 and Beer03 without a model.
 TEST_F(GoldenWorldModels, LorenciaLoadsTheNamedObjects)
 {
     FakeTextureStore store;
@@ -70,11 +69,11 @@ TEST_F(GoldenWorldModels, LorenciaLoadsTheNamedObjects)
     constexpr std::array<std::uint16_t, 10> Named{0x00, 0x37, 0x5a, 0x5b, 0x5c, 0x5d, 0x5f, 0x60, 0x85, 0x99};
     for (const std::uint16_t model : Named)
     {
-        EXPECT_NE(models.Find(model), nullptr) << std::hex << model;
-        EXPECT_NE(models.SkeletonOf(model), nullptr) << std::hex << model;
+        EXPECT_NE(models.Find(Client::Models::ModelId{model}), nullptr) << std::hex << model;
+        EXPECT_NE(models.SkeletonOf(Client::Models::ModelId{model}), nullptr) << std::hex << model;
     }
-    // Sin GameModels previo: Bird/Fish más 102 texturas de objetos. Las tres globales
-    // que el caso compuesto reutiliza acá reciben sus propios slots de Object1.
+    // Without an earlier GameModels: Bird/Fish plus 102 object textures. The three global ones the composite case
+    // reuses get their own Object1 slots here.
     ASSERT_NE(models.TextureSlots(), nullptr);
     EXPECT_EQ(models.TextureSlots()->ToLoad().size(), 104u);
     EXPECT_EQ(models.TextureSlots()->Next(), TextureSlot{0x482});
@@ -83,10 +82,10 @@ TEST_F(GoldenWorldModels, LorenciaLoadsTheNamedObjects)
     EXPECT_EQ(models.TextureSlots()->NameOf(TextureSlot{0x481}), "apple.jpg");
 }
 
-// El consumidor real de la tabla: los 109 tipos que piden los 2.870 registros de World1.
+// The table's real consumer: the 109 types the 2,870 records of World1 ask for.
 TEST_F(GoldenWorldModels, EveryLorenciaObjectTypeHasItsNamedModelAndSkeleton)
 {
-    const auto objects = Client::World::LoadWorldObjects(m_dataRoot, Lorencia);
+    const auto objects = Client::Terrain::LoadWorldObjects(m_dataRoot, Lorencia);
     ASSERT_TRUE(objects.HasValue()) << objects.Error();
     ASSERT_EQ(objects.Value().size(), 2870u);
     std::set<std::int16_t> types;
@@ -103,40 +102,40 @@ TEST_F(GoldenWorldModels, EveryLorenciaObjectTypeHasItsNamedModelAndSkeleton)
     {
         ASSERT_GE(type, 0);
         const auto model = static_cast<std::uint16_t>(type);
-        ASSERT_NE(models.Find(model), nullptr) << model;
-        EXPECT_NE(models.SkeletonOf(model), nullptr) << model;
+        ASSERT_NE(models.Find(Client::Models::ModelId{model}), nullptr) << model;
+        EXPECT_NE(models.SkeletonOf(Client::Models::ModelId{model}), nullptr) << model;
     }
 }
 
-// Pedidos especiales 0x617356/0x617387, antes de reiniciar el cursor a 0x41c. El volcado
-// lor_slots.bin ya tiene bottle.tga en 0x30f, pot3.tga en 0x2b3 y apple.jpg en 0x2b4:
-// con esa tabla global se piden 99 texturas nuevas, no las 102 de una tabla aislada.
+// Special requests 0x617356/0x617387, before the cursor goes back to 0x41c. The lor_slots.bin dump already has
+// bottle.tga at 0x30f, pot3.tga at 0x2b3 and apple.jpg at 0x2b4: with that global table 99 new textures are asked
+// for, not the 102 of an isolated table.
 TEST_F(GoldenWorldModels, LorenciaAssignsTheBirdAndFishBeforeTheObjectTextures)
 {
     FakeTextureStore store;
     RecordingSink sink;
     Log log(sink, LogLevel::Debug);
-    Client::Scenes::GameModels game;
+    Client::Assets::GameModels game;
     ASSERT_TRUE(game.Load(m_dataRoot, store, log).HasValue());
     ASSERT_EQ(game.TextureSlots().NameOf(TextureSlot{0x30f}), "bottle.tga");
     ASSERT_EQ(game.TextureSlots().NameOf(TextureSlot{0x2b3}), "pot3.tga");
     ASSERT_EQ(game.TextureSlots().NameOf(TextureSlot{0x2b4}), "apple.jpg");
     ASSERT_EQ(game.TextureSlots().NameOf(TextureSlot{0x69}), "doorc01.jpg");
     ASSERT_EQ(game.TextureSlots().NameOf(TextureSlot{0x6a}), "skR.jpg");
-    ASSERT_EQ(game.MeshTextures(0x10a).front(), TextureSlot{0x6a});
-    ASSERT_EQ(game.MeshTextures(0x10b).front(), TextureSlot{0x6a});
+    ASSERT_EQ(game.MeshTextures(Client::Models::ModelId{0x10a}).front(), TextureSlot{0x6a});
+    ASSERT_EQ(game.MeshTextures(Client::Models::ModelId{0x10b}).front(), TextureSlot{0x6a});
     ASSERT_TRUE(store.Find(TextureSlot{0x69}).has_value());
     ASSERT_TRUE(store.Find(TextureSlot{0x6a}).has_value());
     WorldModels models;
     ASSERT_TRUE(models.Load(m_dataRoot, Lorencia, store, log, &game.TextureSlots()).HasValue());
 
-    const auto bird = models.MeshTextures(0xad);
-    const auto fish = models.MeshTextures(0xb2);
+    const auto bird = models.MeshTextures(Client::Models::ModelId{0xad});
+    const auto fish = models.MeshTextures(Client::Models::ModelId{0xb2});
     ASSERT_EQ(bird.size(), 1u);
     ASSERT_EQ(fish.size(), 1u);
     EXPECT_EQ(bird.front(), TextureSlot{0x69});
     EXPECT_EQ(fish.front(), TextureSlot{0x6a});
-    const auto tree = models.MeshTextures(0);
+    const auto tree = models.MeshTextures(Client::Models::ModelId{0});
     ASSERT_FALSE(tree.empty());
     EXPECT_EQ(tree.front(), TextureSlot{0x41c});
     ASSERT_NE(models.TextureSlots(), nullptr);
@@ -160,8 +159,8 @@ TEST_F(GoldenWorldModels, LorenciaAssignsTheBirdAndFishBeforeTheObjectTextures)
         EXPECT_TRUE(store.Find(slot).has_value());
 }
 
-// 0x61744d..0x6174d9: en Devias, el burro (0x201, obj_donkey) y la bandera (0x202, obj_flag) de Npc\, con sus
-// texturas desde 0x69 (0x60d530) y de Npc\, antes de los objetos de Object3\, que van desde 0x41c.
+// 0x61744d..0x6174d9: in Devias, the donkey (0x201, obj_donkey) and the flag (0x202, obj_flag) from Npc\, with their
+// textures from 0x69 (0x60d530) and from Npc\, before the Object3\ objects, which go from 0x41c.
 TEST_F(GoldenWorldModels, DeviasLoadsTheDonkeyAndTheFlagBeforeItsObjects)
 {
     FakeTextureStore store;
@@ -173,9 +172,9 @@ TEST_F(GoldenWorldModels, DeviasLoadsTheDonkeyAndTheFlagBeforeItsObjects)
     for (const std::uint16_t special : {std::uint16_t{0x201}, std::uint16_t{0x202}})
     {
         SCOPED_TRACE(special);
-        ASSERT_NE(models.Find(special), nullptr);
-        ASSERT_NE(models.SkeletonOf(special), nullptr);
-        const auto textures = models.MeshTextures(special);
+        ASSERT_NE(models.Find(Client::Models::ModelId{special}), nullptr);
+        ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{special}), nullptr);
+        const auto textures = models.MeshTextures(Client::Models::ModelId{special});
         ASSERT_FALSE(textures.empty());
         for (const TextureSlot slot : textures)
         {
@@ -183,16 +182,16 @@ TEST_F(GoldenWorldModels, DeviasLoadsTheDonkeyAndTheFlagBeforeItsObjects)
             EXPECT_LT(slot.value, 0x41c);
         }
     }
-    EXPECT_EQ(models.MeshTextures(0x201).front(), TextureSlot{0x69});
-    EXPECT_NE(models.Find(0), nullptr);
-    ASSERT_FALSE(models.MeshTextures(0).empty());
-    EXPECT_EQ(models.MeshTextures(0).front(), TextureSlot{0x41c});
-    EXPECT_EQ(models.Find(0xad), nullptr);
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0x201}).front(), TextureSlot{0x69});
+    EXPECT_NE(models.Find(Client::Models::ModelId{0}), nullptr);
+    ASSERT_FALSE(models.MeshTextures(Client::Models::ModelId{0}).empty());
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0}).front(), TextureSlot{0x41c});
+    EXPECT_EQ(models.Find(Client::Models::ModelId{0xad}), nullptr);
     models.Release();
     EXPECT_EQ(store.Size(), 0u);
 }
 
-// El mapa de selección 54 conserva el lazo genérico: los 77 ObjectNN de Object55.
+// Selection map 54 keeps the generic loop: the 77 ObjectNN of Object55.
 TEST_F(GoldenWorldModels, World55KeepsTheGenericObjects)
 {
     FakeTextureStore store;
@@ -201,16 +200,16 @@ TEST_F(GoldenWorldModels, World55KeepsTheGenericObjects)
     WorldModels models;
     ASSERT_TRUE(models.Load(m_dataRoot, 54, store, log, nullptr).HasValue());
     EXPECT_EQ(models.Count(), 77u);
-    EXPECT_NE(models.Find(0), nullptr);
-    EXPECT_NE(models.Find(1), nullptr);
-    EXPECT_EQ(models.Find(0xad), nullptr);
-    EXPECT_EQ(models.Find(0xb2), nullptr);
-    EXPECT_EQ(models.Find(Client::Scenes::DragonModel), nullptr);
+    EXPECT_NE(models.Find(Client::Models::ModelId{0}), nullptr);
+    EXPECT_NE(models.Find(Client::Models::ModelId{1}), nullptr);
+    EXPECT_EQ(models.Find(Client::Models::ModelId{0xad}), nullptr);
+    EXPECT_EQ(models.Find(Client::Models::ModelId{0xb2}), nullptr);
+    EXPECT_EQ(models.Find(Client::Models::ModelId{Client::Assets::DragonModel}), nullptr);
 }
 
 using GoldenLorenciaModelTextureSlots = Client::Tests::MemoryDumpTest;
 
-// Nombres de textura del original: solo metadata, sin copiar el volcado al repo.
+// The original's texture names: metadata only, without copying the dump into the repo.
 TEST_F(GoldenLorenciaModelTextureSlots, TheWorldNamesMatchTheNativeTable)
 {
     const auto dump = DumpFile(Client::Tests::LorenciaCapture, "lor_slots.bin");
@@ -223,7 +222,7 @@ TEST_F(GoldenLorenciaModelTextureSlots, TheWorldNamesMatchTheNativeTable)
     FakeTextureStore store;
     RecordingSink sink;
     Log log(sink, LogLevel::Debug);
-    Client::Scenes::GameModels game;
+    Client::Assets::GameModels game;
     ASSERT_TRUE(game.Load(m_dataRoot, store, log).HasValue());
     WorldModels models;
     ASSERT_TRUE(models.Load(m_dataRoot, Lorencia, store, log, &game.TextureSlots()).HasValue());
@@ -242,8 +241,8 @@ TEST_F(GoldenLorenciaModelTextureSlots, TheWorldNamesMatchTheNativeTable)
     EXPECT_EQ(compared, 101u);
 }
 
-// El modelo k es Object<k + 1>.bmd: en el Data\ del laboratorio están 79 de los 160 (del Object02 al
-// Object91 con huecos), y en el mapa 55 también el dragón.
+// Model k is Object<k + 1>.bmd: the lab's Data\ has 79 of the 160 (Object02 to Object91 with gaps), and on map 55
+// the dragon too.
 TEST_F(GoldenWorldModels, World56LoadsObjectKPlusOne)
 {
     FakeTextureStore store;
@@ -254,16 +253,16 @@ TEST_F(GoldenWorldModels, World56LoadsObjectKPlusOne)
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
 
     EXPECT_EQ(models.Count(), 80u) << "79 objetos y el dragón";
-    EXPECT_EQ(models.Find(0), nullptr) << "Object01.bmd no está";
-    EXPECT_NE(models.Find(1), nullptr) << "Object02.bmd";
-    EXPECT_NE(models.Find(33), nullptr) << "Object34.bmd, el dragón de piedra";
-    EXPECT_NE(models.Find(90), nullptr) << "Object91.bmd, el remolino 90";
-    EXPECT_EQ(models.Find(91), nullptr) << "Object92.bmd no está";
-    ASSERT_NE(models.SkeletonOf(83), nullptr) << "las hojas, con su acción de 13 keys";
-    EXPECT_EQ(models.SkeletonOf(83)->actions.front().keyCount, 13);
+    EXPECT_EQ(models.Find(Client::Models::ModelId{0}), nullptr) << "Object01.bmd no está";
+    EXPECT_NE(models.Find(Client::Models::ModelId{1}), nullptr) << "Object02.bmd";
+    EXPECT_NE(models.Find(Client::Models::ModelId{33}), nullptr) << "Object34.bmd, el dragón de piedra";
+    EXPECT_NE(models.Find(Client::Models::ModelId{90}), nullptr) << "Object91.bmd, el remolino 90";
+    EXPECT_EQ(models.Find(Client::Models::ModelId{91}), nullptr) << "Object92.bmd no está";
+    ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{83}), nullptr) << "las hojas, con su acción de 13 keys";
+    EXPECT_EQ(models.SkeletonOf(Client::Models::ModelId{83})->actions.front().keyCount, 13);
 }
 
-// Uno que falta se saltea sin avisar (Q-C23): el tipo 82, que pide el .obj, queda sin modelo.
+// A missing one is skipped silently (Q-C23): type 82, which asks for the .obj, stays without a model.
 TEST_F(GoldenWorldModels, AMissingModelIsSkipped)
 {
     FakeTextureStore store;
@@ -271,9 +270,9 @@ TEST_F(GoldenWorldModels, AMissingModelIsSkipped)
     Log log(sink, LogLevel::Debug);
     WorldModels models;
     ASSERT_TRUE(models.Load(m_dataRoot, Login, store, log, nullptr).HasValue());
-    EXPECT_EQ(models.Find(82), nullptr) << "Object83.bmd no está";
-    EXPECT_EQ(models.SkeletonOf(82), nullptr);
-    EXPECT_TRUE(models.MeshTextures(82).empty());
+    EXPECT_EQ(models.Find(Client::Models::ModelId{82}), nullptr) << "Object83.bmd no está";
+    EXPECT_EQ(models.SkeletonOf(Client::Models::ModelId{82}), nullptr);
+    EXPECT_TRUE(models.MeshTextures(Client::Models::ModelId{82}).empty());
     for (std::size_t k = 0; k < sink.lines.size(); ++k)
     {
         if (sink.levels[k] == LogLevel::Warning)
@@ -283,9 +282,8 @@ TEST_F(GoldenWorldModels, AMissingModelIsSkipped)
     }
 }
 
-// 0x616ec0 en el mapa 55 (0x6188ae): el dragón que vuela es el modelo 0xb4, de Object56\Dragon.bmd
-// (dragon.bmd en el Data\, Q-C127), con 3 mallas, 93 huesos y una acción de 41 keys, y sus texturas
-// desde 0x60d530(0x69).
+// 0x616ec0 on map 55 (0x6188ae): the flying dragon is model 0xb4, from Object56\Dragon.bmd (dragon.bmd in the Data\,
+// Q-C127), with 3 meshes, 93 bones and one action of 41 keys, and its textures from 0x60d530(0x69).
 TEST_F(GoldenWorldModels, TheDragonIsModel0xb4)
 {
     FakeTextureStore store;
@@ -293,29 +291,29 @@ TEST_F(GoldenWorldModels, TheDragonIsModel0xb4)
     Log log(sink, LogLevel::Debug);
     WorldModels models;
     ASSERT_TRUE(models.Load(m_dataRoot, Login, store, log, nullptr).HasValue());
-    const auto* dragon = models.Find(Client::Scenes::DragonModel);
+    const auto* dragon = models.Find(Client::Models::ModelId{Client::Assets::DragonModel});
     ASSERT_NE(dragon, nullptr);
     EXPECT_EQ(dragon->meshes.size(), 3u);
     EXPECT_EQ(dragon->bones.size(), 93u);
-    ASSERT_NE(models.SkeletonOf(Client::Scenes::DragonModel), nullptr);
-    ASSERT_EQ(models.SkeletonOf(Client::Scenes::DragonModel)->actions.size(), 1u);
-    EXPECT_EQ(models.SkeletonOf(Client::Scenes::DragonModel)->actions.front().keyCount, 41);
-    const auto slots = models.MeshTextures(Client::Scenes::DragonModel);
+    ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{Client::Assets::DragonModel}), nullptr);
+    ASSERT_EQ(models.SkeletonOf(Client::Models::ModelId{Client::Assets::DragonModel})->actions.size(), 1u);
+    EXPECT_EQ(models.SkeletonOf(Client::Models::ModelId{Client::Assets::DragonModel})->actions.front().keyCount, 41);
+    const auto slots = models.MeshTextures(Client::Models::ModelId{Client::Assets::DragonModel});
     ASSERT_EQ(slots.size(), 3u);
     EXPECT_EQ(slots[0], TextureSlot{0x69});
     EXPECT_EQ(slots[1], TextureSlot{0x6a});
     EXPECT_EQ(slots[2], TextureSlot{0x6b});
-    // Ningún otro mapa lo tiene.
+    // No other map has it.
     WorldModels lorencia;
     ASSERT_TRUE(lorencia.Load(m_dataRoot, 0, store, log, nullptr).HasValue());
-    EXPECT_EQ(lorencia.Find(Client::Scenes::DragonModel), nullptr);
+    EXPECT_EQ(lorencia.Find(Client::Models::ModelId{Client::Assets::DragonModel}), nullptr);
 }
 
-// 0x60d530(0x41c) y las texturas de cada modelo en el orden de k, con GL_NEAREST y repitiendo
-// (0x60d5f0(k, "Object56\\", 0x2901, 0x2600, 1)). Los 65 nombres de Object56\ se buscan primero en la
-// tabla: los tres del dragón están en 0x69..0x6b, y en la del original (lor_slots.bin, las de 0x615700)
-// están castlegate02, cswalltop y castlegatehide en 0x3e5..0x3e7, y fire02 y fire01 en 0x3ef y 0x3f0. Las
-// 57 nuevas van del 0x41c al 0x454 y el logo queda en 0x455 (Q-C92).
+// 0x60d530(0x41c) and each model's textures in k order, with GL_NEAREST and repeating (0x60d5f0(k, "Object56\\",
+// 0x2901, 0x2600, 1)). The 65 names of Object56\ are looked up in the table first: the dragon's three are at
+// 0x69..0x6b, and in the original's (lor_slots.bin, those of 0x615700) castlegate02, cswalltop and castlegatehide
+// are at 0x3e5..0x3e7, and fire02 and fire01 at 0x3ef and 0x3f0. The 57 new ones go from 0x41c to 0x454 and the logo
+// lands at 0x455 (Q-C92).
 TEST_F(GoldenWorldModels, TheLogoTexturesFollowTheWorld)
 {
     FakeTextureStore store;
@@ -332,7 +330,7 @@ TEST_F(GoldenWorldModels, TheLogoTexturesFollowTheWorld)
         }
         return model;
     };
-    Client::Render::Models::ModelTextureSlots table(TextureSlot{0x3e5});
+    Client::Models::ModelTextureSlots table(TextureSlot{0x3e5});
     table.Assign(meshesNamed({"castlegate02.jpg", "cswalltop.JPG", "castlegatehide.jpg"}), "Skill\\", {});
     table.SetNext(TextureSlot{0x3ef});
     table.Assign(meshesNamed({"fire02.jpg", "fire01.jpg"}), "Skill\\", {});
@@ -340,7 +338,7 @@ TEST_F(GoldenWorldModels, TheLogoTexturesFollowTheWorld)
     ASSERT_TRUE(models.Load(m_dataRoot, Login, store, log, &table).HasValue());
 
     ASSERT_NE(models.TextureSlots(), nullptr);
-    EXPECT_EQ(models.TextureSlots()->Next(), Client::Scenes::LoginLogoFirstSlot);
+    EXPECT_EQ(models.TextureSlots()->Next(), Client::FrontEnd::LoginLogoFirstSlot);
     for (std::uint16_t slot = 0x41c; slot < 0x455; ++slot)
     {
         const auto texture = store.Find(TextureSlot{slot});
@@ -349,22 +347,22 @@ TEST_F(GoldenWorldModels, TheLogoTexturesFollowTheWorld)
         EXPECT_EQ(texture->sampling.wrap, Client::Data::Textures::Wrap::Repeat) << std::hex << slot;
     }
     EXPECT_FALSE(store.Find(TextureSlot{0x455}).has_value());
-    // La malla 0 del Object02 es la primera textura nueva.
-    ASSERT_FALSE(models.MeshTextures(1).empty());
-    EXPECT_EQ(models.MeshTextures(1).front(), TextureSlot{0x41c});
+    // Mesh 0 of Object02 is the first new texture.
+    ASSERT_FALSE(models.MeshTextures(Client::Models::ModelId{1}).empty());
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{1}).front(), TextureSlot{0x41c});
 
     models.Release();
     EXPECT_FALSE(store.Find(TextureSlot{0x41c}).has_value());
 }
 
-// 616c95..616ce9 y el barrido 616e46 abastecen los cinco nombres antes de 61a115/61c7c0.
-// No se fuerza un slot global: la caché nativa reutiliza por nombre y deja 57 nombres nuevos, hasta 455.
+// 0x616c95..0x616ce9 and the sweep of 0x616e46 provide the five names before 0x61a115/0x61c7c0. No global slot is
+// forced: the native cache reuses by name and leaves 57 new names, up to 0x455.
 TEST_F(GoldenWorldModels, TheLoginReusesTheFiveNativeGlobalNamesBeforeLoadingTheLogo)
 {
     FakeTextureStore store;
     RecordingSink sink;
     Log log(sink, LogLevel::Debug);
-    Client::Scenes::GameModels game;
+    Client::Assets::GameModels game;
     ASSERT_TRUE(game.Load(m_dataRoot, store, log).HasValue());
     struct Global
     {
@@ -391,10 +389,10 @@ TEST_F(GoldenWorldModels, TheLoginReusesTheFiveNativeGlobalNamesBeforeLoadingThe
         EXPECT_EQ(image->sampling.filter, Client::Data::Textures::Filter::Nearest);
         EXPECT_EQ(image->sampling.wrap, Client::Data::Textures::Wrap::Repeat);
     }
-    // Fire01.bmd trae fire02.jpg en la malla 0 y fire01.jpg en la 1; Object90 reutiliza ese mismo par.
-    ASSERT_EQ(game.MeshTextures(0xc2).size(), 2u);
-    EXPECT_EQ(game.MeshTextures(0xc2)[0], cached[3]);
-    EXPECT_EQ(game.MeshTextures(0xc2)[1], cached[4]);
+    // Fire01.bmd brings fire02.jpg on mesh 0 and fire01.jpg on mesh 1; Object90 reuses that same pair.
+    ASSERT_EQ(game.MeshTextures(Client::Models::ModelId{0xc2}).size(), 2u);
+    EXPECT_EQ(game.MeshTextures(Client::Models::ModelId{0xc2})[0], cached[3]);
+    EXPECT_EQ(game.MeshTextures(Client::Models::ModelId{0xc2})[1], cached[4]);
     const auto prefix = store.loaded.size();
     WorldModels models;
     ASSERT_TRUE(models.Load(m_dataRoot, Login, store, log, &game.TextureSlots()).HasValue());
@@ -405,13 +403,13 @@ TEST_F(GoldenWorldModels, TheLoginReusesTheFiveNativeGlobalNamesBeforeLoadingThe
             EXPECT_NE(entry.path.substr(entry.path.find('\\') + 1), global.path.substr(global.path.find('\\') + 1));
     for (const std::uint16_t id : {std::uint16_t{8}, std::uint16_t{9}, std::uint16_t{21}, std::uint16_t{22}})
     {
-        ASSERT_FALSE(models.MeshTextures(id).empty());
-        EXPECT_EQ(models.MeshTextures(id).front(), cached[0]);
+        ASSERT_FALSE(models.MeshTextures(Client::Models::ModelId{id}).empty());
+        EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{id}).front(), cached[0]);
     }
-    // Object24.bmd: column2.JPG en la malla 0; cswalltop.JPG en la 1.
-    ASSERT_EQ(models.MeshTextures(23).size(), 2u);
-    EXPECT_EQ(models.MeshTextures(23)[1], cached[1]);
-    const auto fire = models.MeshTextures(89);
+    // Object24.bmd: column2.JPG on mesh 0; cswalltop.JPG on mesh 1.
+    ASSERT_EQ(models.MeshTextures(Client::Models::ModelId{23}).size(), 2u);
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{23})[1], cached[1]);
+    const auto fire = models.MeshTextures(Client::Models::ModelId{89});
     ASSERT_EQ(fire.size(), 2u);
     EXPECT_EQ(fire[0], cached[3]);
     EXPECT_EQ(fire[1], cached[4]);
@@ -431,8 +429,8 @@ TEST_F(GoldenWorldModels, TheLoginReusesTheFiveNativeGlobalNamesBeforeLoadingThe
         EXPECT_TRUE(store.Find(slot).has_value());
 }
 
-// 0x619bc2 carga SteelWall después de StoneWall, pero 0x619eb7 asigna texturas por ID.
-// Estos BMD propios distinguen ambos órdenes sin Data original ni volcado de memoria.
+// 0x619bc2 loads SteelWall after StoneWall, but 0x619eb7 assigns textures by ID. These own BMDs tell both orders
+// apart without the original Data or a memory dump.
 TEST(WorldModelsTest, LorenciaAssignsNamedTexturesByIdAfterLoadingTheSpecials)
 {
     Client::Tests::TemporaryFolder folder{"lorencia-texture-id-order"};
@@ -463,7 +461,7 @@ TEST(WorldModelsTest, LorenciaAssignsNamedTexturesByIdAfterLoadingTheSpecials)
     ASSERT_TRUE(models.Load(folder.Path(), Lorencia, store, log, nullptr).HasValue());
     const auto expectSlot = [&](std::uint16_t model, TextureSlot expected)
     {
-        const auto slots = models.MeshTextures(model);
+        const auto slots = models.MeshTextures(Client::Models::ModelId{model});
         ASSERT_EQ(slots.size(), 1u) << model;
         EXPECT_EQ(slots.front(), expected) << model;
     };
@@ -476,8 +474,8 @@ TEST(WorldModelsTest, LorenciaAssignsNamedTexturesByIdAfterLoadingTheSpecials)
     EXPECT_EQ(models.TextureSlots()->ToLoad().size(), 4u);
 }
 
-// Los BMD truncados hacen observable cada pedido mediante su aviso inmediato. Esto no
-// registra la intercalación de Load/Assign cuando los modelos son válidos.
+// The truncated BMDs make each request observable through its immediate warning. This does not record how Load and
+// Assign interleave when the models are valid.
 TEST(WorldModelsTest, LorenciaRequestsTheSpecialsAndNamedModelsInCallOrder)
 {
     Client::Tests::TemporaryFolder folder{"lorencia-model-call-order"};
@@ -513,7 +511,7 @@ TEST(WorldModelsTest, LorenciaRequestsTheSpecialsAndNamedModelsInCallOrder)
     EXPECT_EQ(requests, Expected);
 }
 
-// Sin ningún modelo (sin la carpeta Object56, o vacía) el login va sin objetos, y lo dice en el log.
+// Without any model (no Object56 folder, or an empty one) the login goes without objects, and says so in the log.
 TEST(WorldModelsTest, WithoutAnyModelThereIsAWarning)
 {
     Client::Tests::TemporaryFolder empty{"world-models-empty"};

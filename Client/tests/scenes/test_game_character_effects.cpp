@@ -1,5 +1,5 @@
 #include "Models/IModelLibrary.h"
-#include "Scenes/GameCharacterEffects.h"
+#include "Actors/Drawing/GameCharacterEffects.h"
 
 #include "Core/IClock.h"
 #include "Crt/CrtRandom.h"
@@ -9,33 +9,35 @@
 #include "Render/ModelBatch.h"
 #include "Render/ModelVertex.h"
 #include "Math/HalfLifeMath.h"
-#include "Math/OriginalRetainedMath.h"
 #include "Math/OriginalRotation.h"
 #include "Models/Skeleton.h"
 #include "Models/Skinning.h"
+#include "Models/ModelId.h"
 #include "Render/Pass3D.h"
 #include "Render/TextureSlot.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/CharacterDrawing.h"
-#include "Scenes/DarkSpirit.h"
-#include "Scenes/FaunaDrawing.h"
-#include "Scenes/FaunaJointCreation.h"
-#include "Scenes/FullSetScan.h"
-#include "Scenes/GameDrawTail.h"
-#include "Scenes/GameParticles.h"
-#include "Scenes/WorldState.h"
-#include "Scenes/WorldMap.h"
-#include "Scenes/WorldRuntime.h"
-#include "support/ParticleDrawRecorder.h"
-#include "Scenes/SocialState.h"
-#include "World/IFishStepServices.h"
-#include "World/ModelEffects.h"
-#include "World/ParticleOwner.h"
-#include "World/Particles.h"
-#include "World/Sprites.h"
-#include "World/TerrainCulling.h"
-#include "World/TerrainLighting.h"
-#include "World/WorldTerrain.h"
+#include "Kernel/ActorState.h"
+#include "Actors/Drawing/CharacterDrawing.h"
+#include "Pets/DarkSpirit.h"
+#include "Kernel/PoseBuffer.h"
+#include "Joints/FaunaJointCreation.h"
+#include "Effects/ActorEffectHooks.h"
+#include "Session/CharacterDrawHooks.h"
+#include "Actors/FullSetScan.h"
+#include "Kernel/DrawTailState.h"
+#include "Effects/GameParticles.h"
+#include "Kernel/WorldState.h"
+#include "Kernel/WorldMap.h"
+#include "Kernel/WorldRuntime.h"
+#include "Social/SocialState.h"
+#include "Kernel/JointRequest.h"
+#include "Effects/ModelEffects.h"
+#include "Particles/ParticleOwner.h"
+#include "Particles/Particles.h"
+#include "Particles/Sprites.h"
+#include "Terrain/TerrainCulling.h"
+#include "Terrain/TerrainLighting.h"
+#include "Terrain/WorldTerrain.h"
+#include "Audio/SoundId.h"
 
 #include <gtest/gtest.h>
 
@@ -54,16 +56,19 @@
 #include <string_view>
 #include <vector>
 
-// La cola de 0x50ba30 (0x50ea20..0x510ab6) y el cuervo de 0x420df0, contra el ASM de c32bbd5f. Los floats
-// esperados salen de la aritmética del ASM en double y float (los bits, en hexadecimal); los rand(), del
-// CRT con la semilla 1.
+// The tail of 0x50ba30 (0x50ea20..0x510ab6) and the raven of 0x420df0, against the ASM of c32bbd5f. The expected floats
+// come from the ASM's arithmetic in double and float (the bits, in hexadecimal); the rand() calls, from the CRT with
+// seed 1.
 namespace
 {
+using Client::Actors::Drawing::GameCharacterEffectsPass;
+using Client::Actors::Drawing::GameRavenPass;
 using Client::Crt::CrtRandom;
-using Client::Scenes::ActorState;
-using Client::Scenes::GameCharacterEffectsPass;
-using Client::Scenes::GameRavenPass;
-using Client::Scenes::PartySlot;
+using Client::Kernel::ActorState;
+using Client::Social::PartySlot;
+
+const Client::Session::CharacterDrawHooks JointHooks;
+const Client::Effects::ActorEffectHooks EffectHooks;
 
 float Float(std::uint32_t bits)
 {
@@ -78,7 +83,7 @@ std::uint32_t AfterRandoms(std::size_t count)
     return random.State();
 }
 
-// Cuántos rand() hay que sacar con la semilla 1 para que el siguiente cumpla `wanted`.
+// How many rand() calls must be drawn with seed 1 for the next one to meet `wanted`.
 template <typename Predicate> std::size_t RandomsBefore(Predicate wanted)
 {
     CrtRandom random{1};
@@ -89,7 +94,7 @@ template <typename Predicate> std::size_t RandomsBefore(Predicate wanted)
     }
 }
 
-// Cuántos rand() hay que sacar con la semilla 1 para que los dos siguientes cumplan `first` y `second`.
+// How many rand() calls must be drawn with seed 1 for the next two to meet `first` and `second`.
 template <typename First, typename Second> std::size_t RandomsBeforePair(First first, Second second)
 {
     CrtRandom random{1};
@@ -103,7 +108,7 @@ template <typename First, typename Second> std::size_t RandomsBeforePair(First f
     }
 }
 
-// Los rand() de la semilla 1 desde el que sigue a los primeros `skipped`.
+// The rand() calls of seed 1 from the one after the first `skipped`.
 std::vector<int> RandomsAfter(std::size_t skipped, std::size_t count)
 {
     CrtRandom random{1};
@@ -115,9 +120,9 @@ std::vector<int> RandomsAfter(std::size_t skipped, std::size_t count)
     return values;
 }
 
-std::vector<Client::World::Particle> LiveParticles(Client::World::Particles& pool)
+std::vector<Client::Particles::Particle> LiveParticles(Client::Particles::Particles& pool)
 {
-    std::vector<Client::World::Particle> live;
+    std::vector<Client::Particles::Particle> live;
     for (const auto& particle : pool.All())
     {
         if (particle.alive)
@@ -126,9 +131,9 @@ std::vector<Client::World::Particle> LiveParticles(Client::World::Particles& poo
     return live;
 }
 
-std::vector<Client::Scenes::JointState> LiveJoints(std::span<const Client::Scenes::JointState> joints)
+std::vector<Client::Kernel::JointState> LiveJoints(std::span<const Client::Kernel::JointState> joints)
 {
-    std::vector<Client::Scenes::JointState> live;
+    std::vector<Client::Kernel::JointState> live;
     for (const auto& joint : joints)
     {
         if (joint.alive)
@@ -137,9 +142,9 @@ std::vector<Client::Scenes::JointState> LiveJoints(std::span<const Client::Scene
     return live;
 }
 
-std::vector<Client::World::Sprite> LiveSprites(Client::World::FrameSprites& table)
+std::vector<Client::Particles::Sprite> LiveSprites(Client::Particles::FrameSprites& table)
 {
-    std::vector<Client::World::Sprite> live;
+    std::vector<Client::Particles::Sprite> live;
     for (const auto& sprite : table.Sprites())
     {
         if (sprite.alive)
@@ -162,9 +167,9 @@ protected:
             part.model = 0xffff;
         m_actor.hands[0].bone = 0x21;
         m_actor.hands[1].bone = 0x2a;
-        // El hueso k sin giro y en (0, 0, k): el punto de 0x4ec110 es el corrimiento más (0, 0, k) más la
-        // posición del personaje.
-        m_body.assign(48, Client::Render::Models::BoneTransform(1.0f));
+        // Bone k without a turn and at (0, 0, k): the point of 0x4ec110 is the shift plus (0, 0, k) plus the
+        // character's position.
+        m_body.assign(48, Client::Math::BoneTransform(1.0f));
         for (std::size_t bone = 0; bone < m_body.size(); ++bone)
             m_body[bone][3] = {0.0f, 0.0f, static_cast<float>(bone)};
     }
@@ -176,7 +181,9 @@ protected:
                 .sprites = &m_sprites,
                 .particles = &m_particles,
                 .joints = m_joints,
+                .jointHooks = &JointHooks,
                 .effects = &m_effects,
+                .effectHooks = &EffectHooks,
                 .slot = Slot,
                 .scan = {},
                 .actors = m_actors,
@@ -193,20 +200,20 @@ protected:
 
     static constexpr std::size_t Slot = 3;
     ActorState m_actor;
-    std::vector<Client::Render::Models::BoneTransform> m_body;
+    std::vector<Client::Math::BoneTransform> m_body;
     CrtRandom m_random{1};
-    Client::World::FrameSprites m_sprites;
-    Client::World::Particles m_particles;
-    std::vector<Client::Scenes::JointState> m_joints = std::vector<Client::Scenes::JointState>(16);
+    Client::Particles::FrameSprites m_sprites;
+    Client::Particles::Particles m_particles;
+    std::vector<Client::Kernel::JointState> m_joints = std::vector<Client::Kernel::JointState>(16);
     std::vector<ActorState> m_actors = std::vector<ActorState>(400);
-    Client::World::ModelEffects m_effects;
+    Client::Effects::ModelEffects m_effects;
 };
 
 TEST_F(GameCharacterEffectsTest, TheMageSkinPutsTheSparkAndTheShinyOnBoneNineteenWithoutRandoms)
 {
     m_actor.skin = 8;
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, Pass());
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, Pass());
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     const auto sprites = LiveSprites(m_sprites);
@@ -217,7 +224,7 @@ TEST_F(GameCharacterEffectsTest, TheMageSkinPutsTheSparkAndTheShinyOnBoneNinetee
     EXPECT_EQ(sprites[0].scale, Float(0x3f19999au));
     EXPECT_EQ(sprites[0].light, glm::vec3(1.0f));
     EXPECT_EQ(sprites[0].blend, 0);
-    // sin(1000 · 0,001f) · 0,4f.
+    // sin(1000 · 0.001f) · 0.4f.
     EXPECT_EQ(sprites[1].texture, 0x5fd);
     EXPECT_EQ(sprites[1].position, point);
     EXPECT_EQ(sprites[1].scale, Float(0x3eac5551u));
@@ -241,10 +248,10 @@ TEST_F(GameCharacterEffectsTest, TheMageSkinNeedsClassZeroTheSkinBitsAndTheVisib
         m_actor.skin = probe.skin;
         m_actor.flags78 = probe.flags;
 
-        const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, Pass());
+        const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, Pass());
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
-        // La clase 8 tiene (8 & 7) en 0: también es del mago.
+        // Class 8 has (8 & 7) at 0: it is also the wizard's.
         EXPECT_EQ(LiveSprites(m_sprites).size(), probe.characterClass == 8 ? 2u : 0u);
     }
 }
@@ -257,7 +264,7 @@ TEST_F(GameCharacterEffectsTest, TheLightningActionOutsideTheDarkLordPutsThreeSp
     GameCharacterEffectsPass pass = Pass();
     pass.worldClock = 1234.5f;
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     const auto sprites = LiveSprites(m_sprites);
@@ -268,7 +275,7 @@ TEST_F(GameCharacterEffectsTest, TheLightningActionOutsideTheDarkLordPutsThreeSp
         EXPECT_EQ(sprite.texture, 0x5d5);
         EXPECT_EQ(sprite.position, point);
     }
-    // s = 3 · 0,1f; s · 0,3f, s y s · 2,5, con ∓ftol(1234,5) · 0,1f de giro.
+    // s = 3 · 0.1f; s · 0.3f, s and s · 2.5, with ∓ftol(1234.5) · 0.1f of turn.
     EXPECT_EQ(sprites[0].scale, Float(0x3db851ecu));
     EXPECT_EQ(sprites[0].light, glm::vec3(Float(0x3dcccccdu), Float(0x3dcccccdu), 1.0f));
     EXPECT_EQ(sprites[0].rotation, 0.0f);
@@ -281,9 +288,9 @@ TEST_F(GameCharacterEffectsTest, TheLightningActionOutsideTheDarkLordPutsThreeSp
     EXPECT_EQ(m_random.State(), 1u);
 }
 
-// 0x50f96c..0x50f9c6 y 0x50fac5..0x50fb9c: en [1,2; 1,6) el brillo 0x621/2 con el personaje de dueño y el sonido
-// 0x1cc; en [7, 8) dos 0x117/2 sin dueño en la mano (+0x2bd), con (180, 45, 0) y (0, 0, z) y la luz (0,8f; 0,5f; 1).
-// Fuera de las ventanas o entre frames, nada. Ninguna saca rand(). Sin el mundo, cortan.
+// 0x50f96c..0x50f9c6 and 0x50fac5..0x50fb9c: in [1.2, 1.6) the 0x621/2 glow with the character as owner and the sound
+// 0x1cc; in [7, 8) two 0x117/2 without an owner in the hand (+0x2bd), with (180, 45, 0) and (0, 0, z) and the light
+// (0.8f, 0.5f, 1). Outside the windows or between frames, nothing. None draws rand(). Without the world, they stop.
 TEST_F(GameCharacterEffectsTest, TheActionWindowsCreateTheirEffectsOnlyInsideTheirFramesOfAnOriginalFrame)
 {
     enum class Window : std::uint8_t
@@ -316,12 +323,12 @@ TEST_F(GameCharacterEffectsTest, TheActionWindowsCreateTheirEffectsOnlyInsideThe
         m_actor.characterClass = probe.characterClass;
         m_actor.animation.action = probe.action;
         m_actor.animation.frame = probe.frame;
-        auto world = std::make_unique<Client::Scenes::WorldState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
         GameCharacterEffectsPass pass = Pass();
         pass.originalFrame = probe.originalFrame;
         pass.world = world.get();
 
-        const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+        const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_TRUE(LiveSprites(m_sprites).empty());
@@ -339,7 +346,7 @@ TEST_F(GameCharacterEffectsTest, TheActionWindowsCreateTheirEffectsOnlyInsideThe
             EXPECT_EQ(effects[0].transform.angles, m_actor.angles);
             EXPECT_EQ(effects[0].light, m_actor.light);
             EXPECT_EQ(effects[0].ownerContext, &m_actor);
-            EXPECT_EQ(world->Runtime().lastSoundId, 0x1cc);
+            EXPECT_EQ(world->Runtime().lastSoundId, Client::Audio::SoundId{0x1cc});
         }
         else if (probe.window == Window::Skills)
         {
@@ -365,10 +372,10 @@ TEST_F(GameCharacterEffectsTest, TheActionWindowsCreateTheirEffectsOnlyInsideThe
             EXPECT_FALSE(world->Runtime().lastSoundId.has_value());
         }
 
-        // Sin el mundo, las ventanas cortan con su dirección; fuera de ellas, nada.
+        // Without the world, the windows stop with their address; outside them, nothing.
         pass.world = nullptr;
         m_random = CrtRandom{1};
-        const auto alone = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+        const auto alone = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
         if (probe.window == Window::None)
         {
             EXPECT_TRUE(alone.HasValue()) << alone.Error();
@@ -382,8 +389,8 @@ TEST_F(GameCharacterEffectsTest, TheActionWindowsCreateTheirEffectsOnlyInsideThe
     }
 }
 
-// 0x50fba4..0x50fbcf: con 0x4 o 0x2000000 en +0x78 y sin 0x4000, las manos brillan: un rand() y tres sprites por mano.
-// Entre frames, sin los joints.
+// 0x50fba4..0x50fbcf: with 0x4 or 0x2000000 in +0x78 and without 0x4000, the hands glow: one rand() and three sprites
+// per hand. Between frames, without the joints.
 TEST_F(GameCharacterEffectsTest, TheGlowFlagsLightTheHandsWithTheExactConditionOfTheAssembly)
 {
     struct Case
@@ -401,7 +408,7 @@ TEST_F(GameCharacterEffectsTest, TheGlowFlagsLightTheHandsWithTheExactConditionO
         GameCharacterEffectsPass pass = Pass();
         pass.originalFrame = false;
 
-        const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+        const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(LiveSprites(m_sprites).size(), probe.glows ? 6u : 0u);
@@ -410,17 +417,17 @@ TEST_F(GameCharacterEffectsTest, TheGlowFlagsLightTheHandsWithTheExactConditionO
     }
 }
 
-// 0x50fbe5..0x50fd5c en un frame del original: por mano, k = (rand() % 30 + 70) · 0,01f (con la semilla 1, 41 y
-// 18.467: 81 y 87) y la luz (k; k · 0,3f; k · 0,2f), con k sin guardar en float para los productos; los sprites 0x5fd
-// de escala 1,5 en los huesos mano, mano − 6 y mano − 7 con el corrimiento de [ebp−0x50] (acá 0). Después, sin un
-// 0x10f/4 ni /9 suyo, cinco 0x10f/4 de ancho 20 desde él, con sus ángulos y el +0x3a4 con signo de blanco (+0xa0c).
+// 0x50fbe5..0x50fd5c in an original frame: per hand, k = (rand() % 30 + 70) · 0.01f (with seed 1, 41 and 18,467: 81 and
+// 87) and the light (k, k · 0.3f, k · 0.2f), with k not stored as a float for the products; the 0x5fd sprites of scale
+// 1.5 on bones hand, hand − 6 and hand − 7 with the shift of [ebp−0x50] (here 0). Then, without a 0x10f/4 or /9 of its
+// own, five 0x10f/4 of width 20 from it, with its angles and the signed +0x3a4 as the target (+0xa0c).
 TEST_F(GameCharacterEffectsTest, TheGlowFlagsBindTheCharacterWithFiveAuras)
 {
     m_actor.flags78 = 0x2000000;
     m_actor.angles = {0.0f, 0.0f, 90.0f};
     m_actor.attackTarget = 0xfffe;
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, Pass());
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, Pass());
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     const auto sprites = LiveSprites(m_sprites);
@@ -451,7 +458,7 @@ TEST_F(GameCharacterEffectsTest, TheGlowFlagsBindTheCharacterWithFiveAuras)
     }
     EXPECT_EQ(m_random.State(), AfterRandoms(2));
 
-    // Con un 0x10f/9 suyo vivo, ninguno más; los sprites y los rand() igual.
+    // With a live 0x10f/9 of its own, no more; the sprites and the rand() calls the same.
     for (auto& joint : m_joints)
         joint.alive = false;
     m_joints[7].alive = true;
@@ -460,23 +467,24 @@ TEST_F(GameCharacterEffectsTest, TheGlowFlagsBindTheCharacterWithFiveAuras)
     m_joints[7].ownerContext = &m_actor;
     m_sprites = {};
     m_random = CrtRandom{1};
-    ASSERT_TRUE(Client::Scenes::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
     EXPECT_EQ(LiveJoints(m_joints).size(), 1u);
     EXPECT_EQ(LiveSprites(m_sprites).size(), 6u);
     EXPECT_EQ(m_random.State(), AfterRandoms(2));
 
-    // El de otro dueño o con otro subtipo no cuenta.
+    // One of another owner or with another subtype does not count.
     m_joints[7].subtype = 2;
-    ASSERT_TRUE(Client::Scenes::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
     EXPECT_EQ(LiveJoints(m_joints).size(), 6u);
 }
 
-// 0x50f9c9..0x50fac2: por debajo del frame 2 (0x6b8818) y con party, 0x59e680 sobre el nombre. Fuera de la party salta
-// a 0x510a7a, sin las banderas de 0x50fba4, también entre frames. En la party, los joints 0x618 hacia otro miembro a la
-// vista (+0x1c en 0 o más y no él) nacen en un frame del original (0x50fa74 y 0x50fa97: /0xc y /0xd de ancho 20, desde
-// el miembro 150 más arriba, con él de dueño) y después siguen las banderas (0x4: dos rand(), seis sprites y, en un
-// frame del original, cinco 0x10f/4). Con el frame en 2 o sin party, también las banderas. Cada 0x618/0xc y /0xd saca
-// tres rand() (el sentido en 0x53217c y los dos giros en 0x5321af y 0x5321c5): seis por miembro, y ninguno sin joints.
+// 0x50f9c9..0x50fac2: below frame 2 (0x6b8818) and with a party, 0x59e680 on the name. Outside the party it jumps to
+// 0x510a7a, without the flags of 0x50fba4, also between frames. In the party, the 0x618 joints toward another member in
+// view (+0x1c at 0 or more and not itself) are born in an original frame (0x50fa74 and 0x50fa97: /0xc and /0xd of width
+// 20, from the member 150 higher, with it as owner) and then the flags follow (0x4: two rand() calls, six sprites and,
+// in an original frame, five 0x10f/4). With the frame at 2 or without a party, also the flags. Each 0x618/0xc and /0xd
+// draws three rand() calls (the direction at 0x53217c and the two turns at 0x5321af and 0x5321c5): six per member, and
+// none without joints.
 TEST_F(GameCharacterEffectsTest, BelowFrameTwoTheActionsReadTheParty)
 {
     struct Case
@@ -528,7 +536,7 @@ TEST_F(GameCharacterEffectsTest, BelowFrameTwoTheActionsReadTheParty)
 
         m_sprites = {};
 
-        const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+        const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         const auto joints = LiveJoints(m_joints);
@@ -548,28 +556,28 @@ TEST_F(GameCharacterEffectsTest, BelowFrameTwoTheActionsReadTheParty)
     }
 }
 
-// 0x50fd74..0x50fdd5: con +0x358, cada dibujo cuenta; con 100 o más y la acción por debajo de 0xd, el 5ac/3 en el
-// personaje (0x518cf0 → 0x51e489) y el contador vuelve a 0 antes de contar. Sin rand().
+// 0x50fd74..0x50fdd5: with +0x358, each draw counts; with 100 or more and the action below 0xd, the 0x5ac/3 on the
+// character (0x518cf0 → 0x51e489) and the counter goes back to 0 before counting. No rand().
 TEST_F(GameCharacterEffectsTest, TheSetCounterCreatesTheFullSetFlareAtTheHundredthWithALowAction)
 {
     m_actor.byte358 = 1;
     m_actor.counter35c = 0;
     m_actor.angles = {0.0f, 0.0f, 45.0f};
 
-    ASSERT_TRUE(Client::Scenes::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
     EXPECT_EQ(m_actor.counter35c, 1);
 
     m_actor.counter35c = 100;
     m_actor.animation.action = 0xd;
-    ASSERT_TRUE(Client::Scenes::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
     EXPECT_EQ(m_actor.counter35c, 101);
     EXPECT_FALSE(m_effects.Effects()[0].alive);
 
     m_actor.animation.action = 0xc;
-    const auto created = Client::Scenes::DrawGameCharacterEffects(m_actor, Pass());
+    const auto created = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, Pass());
     ASSERT_TRUE(created.HasValue()) << created.Error();
     EXPECT_EQ(m_actor.counter35c, 1);
-    const Client::World::ModelEffect& flare = m_effects.Effects()[0];
+    const Client::Effects::ModelEffect& flare = m_effects.Effects()[0];
     EXPECT_TRUE(flare.alive);
     EXPECT_EQ(flare.type, 0x5ac);
     EXPECT_EQ(flare.subtype, 3);
@@ -585,457 +593,31 @@ TEST_F(GameCharacterEffectsTest, TheSetCounterCreatesTheFullSetFlareAtTheHundred
     EXPECT_FALSE(m_effects.Effects()[1].alive);
     EXPECT_EQ(m_random.State(), 1u);
 
-    // Entre frames, sobre la copia del caller: vuelve a 0 y cuenta, sin el efecto.
+    // Between frames, on the caller's copy: it goes back to 0 and counts, without the effect.
     m_actor.counter35c = 100;
     GameCharacterEffectsPass projected = Pass();
     projected.originalFrame = false;
-    ASSERT_TRUE(Client::Scenes::DrawGameCharacterEffects(m_actor, projected).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, projected).HasValue());
     EXPECT_EQ(m_actor.counter35c, 1);
     EXPECT_FALSE(m_effects.Effects()[1].alive);
     EXPECT_EQ(m_random.State(), 1u);
 
-    // Sin la tabla de efectos, corta con la dirección de la llamada.
+    // Without the effects table, it stops with the call's address.
     m_actor.counter35c = 100;
     GameCharacterEffectsPass missing = Pass();
     missing.effects = nullptr;
-    const auto cut = Client::Scenes::DrawGameCharacterEffects(m_actor, missing);
+    const auto cut = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, missing);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x50fdc3"), std::string::npos) << cut.Error();
-}
 
-// 0x52a9ad: el rand() de la luz, +0xd8 uno más y, con la vida múltiplo de 15, el giro z 180 más y la posición a 50 del
-// dueño con el seno de la suma sin redondear y el coseno del float guardado, 20 más arriba, con un 619/9 ahí. La cola
-// común descuenta la vida: con 30, dos joints y muere en el paso 30.
-TEST_F(GameCharacterEffectsTest, TheFullSetFlareCirclesItsOwnerEveryFifteenStepsWithAnEnergyJoint)
-{
-    using Client::Render::Models::Detail::CosineProductPC53;
-    using Client::Render::Models::Detail::SineProductPC53;
-    m_actor.angles = {0.0f, 0.0f, 33.3f};
-    ASSERT_TRUE(m_effects.CreateFullSetFlare(m_actor.position, m_actor.angles, glm::vec3(0.5f), &m_actor).has_value());
-    Client::World::ModelEffect& flare = m_effects.Effects()[0];
-    const float tenth = Float(0x3dcccccdu);
-
-    std::vector<glm::vec3> expected;
-    for (int step = 1; step <= 30; ++step)
-    {
-        SCOPED_TRACE(step);
-        const glm::vec3 before = flare.transform.position;
-        const float yaw = flare.transform.angles.z;
-        if (step == 16)
-            m_actor.position = {130.0f, 170.0f, 290.0f};
-        const auto stepped = Client::Scenes::StepFullSetFlare(flare, m_joints, m_random);
-        ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-        EXPECT_EQ(m_random.State(), AfterRandoms(static_cast<std::size_t>(step)));
-        EXPECT_EQ(flare.speed, static_cast<float>(step));
-        if (step == 1 || step == 16)
-        {
-            const double turned = static_cast<double>(yaw) + 180.0;
-            const float storedYaw = static_cast<float>(turned);
-            EXPECT_EQ(flare.transform.angles.z, storedYaw);
-            const glm::vec3 at{
-                static_cast<float>(*SineProductPC53(turned * static_cast<double>(tenth), 50.0f) +
-                                   static_cast<double>(m_actor.position.x)),
-                static_cast<float>(
-                    *CosineProductPC53(static_cast<double>(storedYaw) * static_cast<double>(tenth), 50.0f) +
-                    static_cast<double>(m_actor.position.y)),
-                static_cast<float>(static_cast<double>(m_actor.position.z) + 20.0)};
-            EXPECT_EQ(flare.transform.position, at);
-            expected.push_back(at);
-        }
-        else
-        {
-            EXPECT_EQ(flare.transform.angles.z, yaw);
-            EXPECT_EQ(flare.transform.position, before);
-        }
-        EXPECT_EQ(flare.life, 30 - step);
-        EXPECT_EQ(flare.alive, step < 30);
-    }
-    const auto joints = LiveJoints(m_joints);
-    ASSERT_EQ(joints.size(), 2u);
-    for (std::size_t index = 0; index < joints.size(); ++index)
-    {
-        SCOPED_TRACE(index);
-        EXPECT_EQ(joints[index].type, 0x619);
-        EXPECT_EQ(joints[index].subtype, 9);
-        EXPECT_EQ(joints[index].ownerContext, &m_actor);
-        EXPECT_EQ(joints[index].width, 10.0f);
-        EXPECT_EQ(joints[index].key, -1);
-    }
-    // El primer 619/9 nace en el dueño de entonces; el segundo en la posición nueva.
-    EXPECT_EQ(joints[0].field9ec, 213);
-    EXPECT_EQ(joints[0].position, glm::vec3(100.0f, 200.0f, 300.0f));
-    EXPECT_EQ(joints[1].field9ec, 393);
-    EXPECT_EQ(joints[1].position, m_actor.position);
-}
-
-// Sin dueño, el 5ac/3 no se corre ni suelta joints; otro efecto no es el 5ac/3.
-TEST_F(GameCharacterEffectsTest, TheFullSetFlareWithoutOwnerOnlyCountsAndOtherEffectsAreRefused)
-{
-    ASSERT_TRUE(m_effects.CreateFullSetFlare(m_actor.position, {}, glm::vec3(0.5f), nullptr).has_value());
-    Client::World::ModelEffect& flare = m_effects.Effects()[0];
-    EXPECT_FALSE(flare.hasOwner);
-
-    ASSERT_TRUE(Client::Scenes::StepFullSetFlare(flare, m_joints, m_random).HasValue());
-
-    EXPECT_EQ(flare.transform.position, m_actor.position);
-    EXPECT_EQ(flare.transform.angles.z, 0.0f);
-    EXPECT_TRUE(LiveJoints(m_joints).empty());
-    EXPECT_EQ(m_random.State(), AfterRandoms(1));
-
-    flare.subtype = 0;
-    const auto refused = Client::Scenes::StepFullSetFlare(flare, m_joints, m_random);
-    ASSERT_FALSE(refused.HasValue());
-    EXPECT_NE(refused.Error().find("0x52a9ad"), std::string::npos) << refused.Error();
-}
-
-// 0x52b9a6 → 0x518900: el calco 0x61e/1 de la mascota saca el rand() de la luz y, por cada uno de sus tres 619/1, el
-// giro (rand() % 90, 0, rand() % 360); cada joint nace donde ese giro lleva (0, −200, 0) restado de la posición del
-// calco, 120 más arriba, con ancho 5, key −1 y el héroe de dueño. La cola común descuenta la vida: con 20, muere en el
-// paso 20.
-TEST_F(GameCharacterEffectsTest, ThePetSummonDropsThreeEnergyJointsAroundItsOwnerEachStep)
-{
-    m_actor.position = {1300.0f, 1700.0f, 290.0f};
-    m_actor.angles = {0.0f, 0.0f, 45.0f};
-    ASSERT_TRUE(m_effects.CreatePetSummon(m_actor.position, m_actor.angles, glm::vec3(0.5f), &m_actor).has_value());
-    Client::World::ModelEffect& summon = m_effects.Effects()[0];
-
-    const auto stepped = Client::Scenes::StepPetSummon(summon, m_joints, m_random);
-
-    ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(m_random.State(), AfterRandoms(7));
-    EXPECT_EQ(summon.life, 19);
-    EXPECT_TRUE(summon.alive);
-    EXPECT_EQ(summon.transform.position, m_actor.position);
-    const std::vector<int> draws = RandomsAfter(1, 6);
-    const auto joints = LiveJoints(m_joints);
-    ASSERT_EQ(joints.size(), 3u);
-    for (std::size_t index = 0; index < joints.size(); ++index)
-    {
-        SCOPED_TRACE(index);
-        const glm::vec3 angles{static_cast<float>(draws[index * 2] % 90), 0.0f,
-                               static_cast<float>(draws[(index * 2) + 1] % 360)};
-        const glm::vec3 reach = Client::Render::Models::OriginalVectorRotate(
-            {0.0f, -200.0f, 0.0f}, Client::Render::Models::OriginalAngleMatrix(angles));
-        const glm::vec3 start{
-            static_cast<float>(static_cast<double>(m_actor.position.x) - static_cast<double>(reach.x)),
-            static_cast<float>(static_cast<double>(m_actor.position.y) - static_cast<double>(reach.y)),
-            static_cast<float>(static_cast<double>(m_actor.position.z) - static_cast<double>(reach.z) + 120.0)};
-        EXPECT_EQ(joints[index].type, 0x619);
-        EXPECT_EQ(joints[index].subtype, 1);
-        EXPECT_EQ(joints[index].angles, angles);
-        EXPECT_EQ(joints[index].position, start);
-        EXPECT_EQ(joints[index].ownerContext, &m_actor);
-        EXPECT_EQ(joints[index].width, 5.0f);
-        EXPECT_EQ(joints[index].key, -1);
-        EXPECT_EQ(joints[index].life, 12);
-        EXPECT_EQ(joints[index].maximumCount, 2);
-    }
-
-    for (int step = 2; step <= 20; ++step)
-    {
-        for (auto& joint : m_joints)
-            joint.alive = false;
-        ASSERT_TRUE(Client::Scenes::StepPetSummon(summon, m_joints, m_random).HasValue());
-    }
-    EXPECT_FALSE(summon.alive);
-    EXPECT_EQ(m_random.State(), AfterRandoms(7 * 20));
-}
-
-// 0x52b984..0x52bb2c: el /0 no emite joints y va a la cola común, con un solo rand() por paso.
-TEST_F(GameCharacterEffectsTest, TheLevelUpDecalExpiresWithoutAJointTable)
-{
-    ASSERT_TRUE(m_effects.CreatePetSummon(m_actor.position, {}, glm::vec3(0.5f), &m_actor, 0).has_value());
-    Client::World::ModelEffect& decal = m_effects.Effects()[0];
-    for (int step = 1; step <= 20; ++step)
-    {
-        const auto stepped = Client::Scenes::StepPetSummon(decal, {}, m_random);
-        ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-        EXPECT_EQ(decal.life, 20 - step);
-        EXPECT_EQ(decal.alive, step < 20);
-        EXPECT_EQ(decal.transform.position, m_actor.position);
-        EXPECT_EQ(m_random.State(), AfterRandoms(static_cast<std::size_t>(step)));
-    }
-}
-
-// Otro efecto no es el 0x61e/0, /1 ni /3, y sin la tabla de joints el /1 corta antes de sacar rand().
-TEST_F(GameCharacterEffectsTest, ThePetSummonRefusesOtherEffectsAndAMissingJointTable)
-{
-    ASSERT_TRUE(m_effects.CreatePetSummon(m_actor.position, {}, glm::vec3(0.5f), &m_actor).has_value());
-    Client::World::ModelEffect& summon = m_effects.Effects()[0];
-
-    const auto tableless = Client::Scenes::StepPetSummon(summon, {}, m_random);
-    ASSERT_FALSE(tableless.HasValue());
-    EXPECT_NE(tableless.Error().find("0x5189cc"), std::string::npos) << tableless.Error();
-    EXPECT_EQ(m_random.State(), 1u);
-    EXPECT_EQ(summon.life, 20);
-
-    summon.subtype = 4;
-    const auto refused = Client::Scenes::StepPetSummon(summon, m_joints, m_random);
-    ASSERT_FALSE(refused.HasValue());
-    EXPECT_NE(refused.Error().find("0x52b9a6"), std::string::npos) << refused.Error();
-}
-
-// 0x52b9a6 → 0x518900 con el /3 de la 0x1c y de las invocaciones: el rand() de la luz y, como el /1, tres joints
-// 619/3 (0x5189cc), cada uno con los dos rand() de su giro, con el personaje de dueño. Con la tabla de joints llena,
-// ninguno y sigue: los mismos siete rand() y la cola.
-TEST_F(GameCharacterEffectsTest, TheSummonDecalDropsThreeEnergyJoints)
-{
-    ASSERT_TRUE(
-        m_effects.CreatePetSummon(m_actor.position, {}, glm::vec3(0.5f), &m_actor, Client::World::SummonDecalSubtype)
-            .has_value());
-    Client::World::ModelEffect& summon = m_effects.Effects()[0];
-
-    const auto stepped = Client::Scenes::StepPetSummon(summon, m_joints, m_random);
-
-    ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(m_random.State(), AfterRandoms(7));
-    EXPECT_EQ(summon.life, 19);
-    const std::vector<int> draws = RandomsAfter(1, 6);
-    const auto joints = LiveJoints(m_joints);
-    ASSERT_EQ(joints.size(), 3u);
-    for (std::size_t index = 0; index < joints.size(); ++index)
-    {
-        SCOPED_TRACE(index);
-        EXPECT_EQ(joints[index].type, 0x619);
-        EXPECT_EQ(joints[index].subtype, 3);
-        EXPECT_EQ(joints[index].angles, glm::vec3(static_cast<float>(draws[index * 2] % 90), 0.0f,
-                                                  static_cast<float>(draws[(index * 2) + 1] % 360)));
-        EXPECT_EQ(joints[index].ownerContext, &m_actor);
-        EXPECT_EQ(joints[index].width, 5.0f);
-        EXPECT_EQ(joints[index].life, 12);
-        EXPECT_EQ(joints[index].maximumCount, 2);
-    }
-
-    for (auto& joint : m_joints)
-        joint.alive = true;
-    CrtRandom full{1};
-    ASSERT_TRUE(Client::Scenes::StepPetSummon(summon, m_joints, full).HasValue());
-    EXPECT_EQ(full.State(), AfterRandoms(7));
-    EXPECT_EQ(summon.life, 18);
-}
-
-// 0x52a8a7: el 5ac/2 de la 0x35 saca el rand() de la luz, deja la vida en 10 con el dueño vivo con 0x400 (en 0 si no) y
-// sube +0xd8; cada 50 gira 50 en z, se pone a 80 del dueño (el seno de la suma sin redondear, el coseno del float
-// guardado) y 50 más arriba, y suelta un 619/9 de ancho 15 ahí. La cola descuenta la vida.
-TEST_F(GameCharacterEffectsTest, TheGuardFlareCirclesItsTargetEveryFiftyStepsWithAnEnergyJoint)
-{
-    using Client::Render::Models::Detail::CosineProductPC53;
-    using Client::Render::Models::Detail::SineProductPC53;
-    m_actor.alive = true;
-    m_actor.flags78 = 0x400;
-    m_actor.angles = {0.0f, 0.0f, 33.3f};
-    ASSERT_TRUE(m_effects
-                    .CreateSkillFlare(m_actor.position, m_actor.angles, glm::vec3(0.5f),
-                                      Client::World::GuardFlareSubtype, &m_actor)
-                    .has_value());
-    Client::World::ModelEffect& flare = m_effects.Effects()[0];
-    const float tenth = Float(0x3dcccccdu);
-
-    for (int step = 1; step <= 50; ++step)
-    {
-        SCOPED_TRACE(step);
-        const glm::vec3 before = flare.transform.position;
-        const float yaw = flare.transform.angles.z;
-        const auto stepped = Client::Scenes::StepSkillFlare(flare, m_joints, m_random);
-        ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-        EXPECT_EQ(m_random.State(), AfterRandoms(static_cast<std::size_t>(step)));
-        EXPECT_EQ(flare.speed, static_cast<float>(step));
-        EXPECT_EQ(flare.life, 9);
-        if (step == 50)
-        {
-            const double turned = static_cast<double>(yaw) + 50.0;
-            const float storedYaw = static_cast<float>(turned);
-            EXPECT_EQ(flare.transform.angles.z, storedYaw);
-            const glm::vec3 at{
-                static_cast<float>(*SineProductPC53(turned * static_cast<double>(tenth), 80.0f) +
-                                   static_cast<double>(m_actor.position.x)),
-                static_cast<float>(
-                    *CosineProductPC53(static_cast<double>(storedYaw) * static_cast<double>(tenth), 80.0f) +
-                    static_cast<double>(m_actor.position.y)),
-                static_cast<float>(static_cast<double>(m_actor.position.z) + 50.0)};
-            EXPECT_EQ(flare.transform.position, at);
-        }
-        else
-        {
-            EXPECT_EQ(flare.transform.angles.z, yaw);
-            EXPECT_EQ(flare.transform.position, before);
-        }
-    }
-    const auto joints = LiveJoints(m_joints);
-    ASSERT_EQ(joints.size(), 1u);
-    EXPECT_EQ(joints[0].type, 0x619);
-    EXPECT_EQ(joints[0].subtype, 9);
-    EXPECT_EQ(joints[0].ownerContext, &m_actor);
-    EXPECT_EQ(joints[0].width, 15.0f);
-    EXPECT_EQ(joints[0].key, -1);
-
-    // Sin 0x400 la vida queda en 0 y muere en la cola; con 0x4000 en el dueño, no cuenta ni se corre.
-    m_actor.flags78 = 0x4000;
-    const float counted = flare.speed;
-    ASSERT_TRUE(Client::Scenes::StepSkillFlare(flare, m_joints, m_random).HasValue());
-    EXPECT_EQ(flare.speed, counted);
-    EXPECT_FALSE(flare.alive);
-    EXPECT_EQ(flare.life, -1);
-    EXPECT_EQ(m_random.State(), AfterRandoms(51));
-}
-
-// 0x52a866/0x52a89a: el selector precede las dos altas, aun con la tabla llena o en el paso final.
-TEST_F(GameCharacterEffectsTest, TheSwellFlareEmitsItsMirroredBonePairBeforeTheCommonTail)
-{
-    for (const std::size_t freeSlots : std::array<std::size_t, 3>{0, 1, 2})
-    {
-        SCOPED_TRACE(freeSlots);
-        m_random = CrtRandom(1);
-        for (std::size_t slot = 0; slot < m_particles.All().size(); ++slot)
-            m_particles.All()[slot].alive = slot >= freeSlots;
-        m_effects.Clear();
-        m_actor.alive = true;
-        m_actor.flags78 = 0x10;
-        ASSERT_TRUE(m_effects
-                        .CreateSkillFlare(m_actor.position, m_actor.angles, glm::vec3(0.5f),
-                                          Client::World::SwellFlareSubtype, &m_actor)
-                        .has_value());
-        auto& flare = m_effects.Effects()[0];
-        const Client::World::ParticleOwner owner{Client::World::ParticleOwnerKind::Actor, Slot};
-
-        const auto stepped = Client::Scenes::StepSkillFlare(flare, m_joints, m_random, &m_particles, owner);
-
-        ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-        EXPECT_EQ(m_random.State(), AfterRandoms(2));
-        EXPECT_EQ(flare.life, 9);
-        EXPECT_TRUE(flare.alive);
-        for (std::size_t slot = 0; slot < freeSlots; ++slot)
-        {
-            const auto& child = m_particles.All()[slot];
-            EXPECT_EQ(child.rotation, slot == 0 ? 26.0f : 35.0f); // CRT(1): R2=18467, k=1.
-            EXPECT_EQ(child.typedOwner, owner);
-            EXPECT_EQ(child.life, 10);
-            EXPECT_EQ(child.scale, 2.0f);
-            EXPECT_EQ(child.position, flare.transform.position);
-            EXPECT_EQ(child.angles, glm::vec3(0));
-            EXPECT_EQ(child.light, glm::vec3(1, 0.5f, 0.1f));
-        }
-    }
-    m_particles.Clear();
-    auto& flare = m_effects.Effects()[0];
-    m_actor.flags78 = 0x4010;
-    ASSERT_TRUE(Client::Scenes::StepSkillFlare(flare, m_joints, m_random, &m_particles).HasValue());
-    EXPECT_EQ(flare.life, 9);
-    EXPECT_TRUE(LiveParticles(m_particles).empty());
-    EXPECT_EQ(m_random.State(), AfterRandoms(3));
-    m_actor.flags78 = 0x10;
-    m_actor.alive = false;
-    ASSERT_TRUE(Client::Scenes::StepSkillFlare(flare, m_joints, m_random, &m_particles).HasValue());
-    EXPECT_FALSE(flare.alive);
-    EXPECT_EQ(LiveParticles(m_particles).size(), 2u);
-    EXPECT_EQ(m_random.State(), AfterRandoms(5));
-
-    m_particles.Clear();
-    flare.alive = true;
-    m_actor.alive = true;
-    m_actor.flags78 = 0;
-    ASSERT_TRUE(Client::Scenes::StepSkillFlare(flare, m_joints, m_random, &m_particles).HasValue());
-    EXPECT_FALSE(flare.alive);
-    EXPECT_EQ(LiveParticles(m_particles).size(), 2u);
-    EXPECT_EQ(m_random.State(), AfterRandoms(7));
-
-    flare.alive = true;
-    flare.ownerContext = nullptr;
-    const auto ownerless = Client::Scenes::StepSkillFlare(flare, m_joints, m_random, &m_particles);
-    ASSERT_FALSE(ownerless.HasValue());
-    EXPECT_NE(ownerless.Error().find("0x52a7ec"), std::string::npos);
-    EXPECT_EQ(flare.life, 0);
-}
-
-TEST_F(GameCharacterEffectsTest, TheSwellBoneTableCoversAllSevenMirroredPairs)
-{
-    constexpr std::array<float, 7> Bones{25, 26, 27, 20, 34, 35, 36};
-    m_actor.alive = true;
-    m_actor.flags78 = 0x10;
-    for (std::size_t index = 0; index < Bones.size(); ++index)
-    {
-        m_particles.Clear();
-        m_effects.Clear();
-        m_random = CrtRandom(1);
-        const auto skipped = RandomsBeforePair([](int) { return true; }, [index](int value)
-                                               { return static_cast<std::size_t>(value % 7) == index; });
-        for (std::size_t draw = 0; draw < skipped; ++draw)
-            (void)m_random.Next();
-        ASSERT_TRUE(m_effects.CreateSkillFlare({}, {}, {}, Client::World::SwellFlareSubtype, &m_actor).has_value());
-        const auto stepped = Client::Scenes::StepSkillFlare(m_effects.Effects()[0], m_joints, m_random, &m_particles,
-                                                            {Client::World::ParticleOwnerKind::Actor, Slot});
-        ASSERT_TRUE(stepped.HasValue());
-        ASSERT_EQ(LiveParticles(m_particles).size(), 2u);
-        EXPECT_EQ(m_particles.All()[0].rotation, Bones[index]);
-        EXPECT_EQ(m_particles.All()[1].rotation, Bones[Bones.size() - 1 - index]);
-        EXPECT_EQ(m_random.State(), AfterRandoms(skipped + 2));
-    }
-}
-
-TEST(SwellLifePipelineTest, RunsFromParentToRetainedActorBonesAndExistingFlareDraw)
-{
-    auto world = std::make_unique<Client::Scenes::WorldState>();
-    auto& actor = world->Actors()[3];
-    actor.type = 0x20a;
-    actor.alive = true;
-    actor.byte88 = 1;
-    actor.flags78 = 0x10;
-    actor.scale = 7; // Leído por otros efectos: esta partícula no aplica escala.
-    actor.position = {100, 200, 300};
-    actor.bodyPose.assign(40, Client::Render::Models::BoneTransform(1));
-    actor.bodyPose[36][3] = {11, 22, 33};
-    actor.bodyPose[25][3] = {44, 55, 66};
-    world->PlaceModel(actor);
-    auto& effects = world->Map().effects;
-    ASSERT_TRUE(
-        effects.CreateSkillFlare({1, 2, 3}, {}, glm::vec3(1), Client::World::SwellFlareSubtype, &actor).has_value());
-    CrtRandom random(7);
-    const Client::World::ParticleOwner owner{Client::World::ParticleOwnerKind::Actor, 3};
-    ASSERT_TRUE(Client::Scenes::StepSkillFlare(effects.Effects()[0], world->DrawTail().joints, random,
-                                               &world->Particles(), owner)
-                    .HasValue());
-    const auto resolver = Client::Scenes::ParticleOwnerBonesOf(*world);
-    ASSERT_TRUE(
-        Client::Scenes::StepGameParticles(world->Particles(), random, 0, {}, 0, {}, {}, {}, nullptr, {}, resolver)
-            .HasValue());
-    const auto children = LiveParticles(world->Particles());
-    ASSERT_EQ(children.size(), 2u);
-    EXPECT_EQ(children[0].rotation, 36.0f);
-    EXPECT_EQ(children[1].rotation, 25.0f);
-    constexpr std::array SpeedBits{0x40b970a4u, 0x410bd70au};
-    constexpr std::array ScaleBits{0x3ff9652cu, 0x3ff86595u};
-    for (std::size_t slot = 0; slot < children.size(); ++slot)
-    {
-        auto child = children[slot];
-        EXPECT_EQ(std::bit_cast<std::uint32_t>(child.verticalSpeed), SpeedBits[slot]);
-        EXPECT_EQ(std::bit_cast<std::uint32_t>(child.scale), ScaleBits[slot]);
-        EXPECT_EQ(child.light, (glm::vec3{Float(0x3f3da12fu), Float(0x3ebda12fu), Float(0x3d97b426u)}));
-        const glm::vec3 base = slot == 0 ? glm::vec3(111, 222, 333) : glm::vec3(144, 255, 366);
-        EXPECT_EQ(
-            child.position,
-            (glm::vec3{base.x, base.y, static_cast<float>(static_cast<double>(base.z) + Float(SpeedBits[slot]))}));
-        const auto drawn = Client::Tests::DrawOneParticle(child, glm::vec2(64), std::uint8_t{3});
-        ASSERT_TRUE(drawn.HasValue());
-        ASSERT_TRUE(drawn.Value().has_value());
-        EXPECT_EQ(drawn.Value()->texture, 0x5ac);
-        EXPECT_EQ(drawn.Value()->blend, Client::Tests::RecordedParticleDraw::Blend::Additive);
-        EXPECT_EQ(drawn.Value()->light, child.light);
-        EXPECT_EQ(drawn.Value()->rotation, child.rotation);
-    }
-    EXPECT_EQ(random.State(), 0x2e12d22fu);
-    // Reusar el lugar del actor conserva la dirección nativa: alive/flags no invalidan, tipo/byte88 sí.
-    actor.alive = false;
-    actor.flags78 = 0;
-    actor.position = {500, 600, 700};
-    EXPECT_EQ(resolver(children[0]), std::optional(glm::vec3(511, 622, 733)));
-    actor.type = 0x194;
-    EXPECT_FALSE(resolver(children[0]).has_value());
-    actor.type = 0x20a;
-    actor.byte88 = 0;
-    EXPECT_FALSE(resolver(children[0]).has_value());
-    actor.byte88 = 1;
-    actor.bodyPose.clear();
-    EXPECT_EQ(resolver(children[0]), std::optional(actor.position));
+    // Without the effect hooks, too, and nothing is born.
+    m_actor.counter35c = 100;
+    GameCharacterEffectsPass unhooked = Pass();
+    unhooked.effectHooks = nullptr;
+    const auto unborn = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, unhooked);
+    ASSERT_FALSE(unborn.HasValue());
+    EXPECT_NE(unborn.Error().find("0x50fdc3"), std::string::npos) << unborn.Error();
+    EXPECT_FALSE(m_effects.Effects()[1].alive);
 }
 
 TEST_F(GameCharacterEffectsTest, ChaosCastleSkipsTheCounterAndTheFullSet)
@@ -1046,7 +628,7 @@ TEST_F(GameCharacterEffectsTest, ChaosCastleSkipsTheCounterAndTheFullSet)
     pass.map = 18;
     pass.scan = {.complete = true, .globals = {.dword743a178 = 13}};
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(m_actor.counter35c, 100);
@@ -1061,12 +643,12 @@ TEST_F(GameCharacterEffectsTest, TheFullSetPutsThreeFlaresOnEachHandWithTheShine
     GameCharacterEffectsPass pass = Pass();
     pass.scan = {.complete = true, .globals = {.dword743a178 = 9}};
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     const auto sprites = LiveSprites(m_sprites);
     ASSERT_EQ(sprites.size(), 6u);
-    // 0x608e00(0x1822, 0,8, 0,5): (0,75; 0,65; 0,5) por 0,8 · 0,5.
+    // 0x608e00(0x1822, 0.8, 0.5): (0.75, 0.65, 0.5) times 0.8 · 0.5.
     const glm::vec3 color{Float(0x3e99999au), Float(0x3e851eb8u), Float(0x3e4ccccdu)};
     constexpr std::array<std::int32_t, 6> bones{0x21, 0x21 - 6, 0x21 - 7, 0x2a, 0x2a - 6, 0x2a - 7};
     for (std::size_t index = 0; index < sprites.size(); ++index)
@@ -1077,7 +659,7 @@ TEST_F(GameCharacterEffectsTest, TheFullSetPutsThreeFlaresOnEachHandWithTheShine
         EXPECT_EQ(sprites[index].scale, Float(0x3fa66666u));
         EXPECT_EQ(sprites[index].light, color);
     }
-    // Con el nivel en 9, ni las botas ni el rand() % 20.
+    // With the level at 9, neither the boots nor the rand() % 20.
     EXPECT_EQ(m_random.State(), 1u);
 }
 
@@ -1087,25 +669,25 @@ TEST_F(GameCharacterEffectsTest, TheMageSkinOffsetAlsoMovesTheFullSetFlares)
     GameCharacterEffectsPass pass = Pass();
     pass.scan = {.complete = true, .globals = {.dword743a178 = 9}};
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     const auto sprites = LiveSprites(m_sprites);
     ASSERT_EQ(sprites.size(), 8u);
-    // Q-C350: el corrimiento de la piel queda en [ebp−0x50] para las manos.
+    // Q-C350: the skin's shift stays in [ebp−0x50] for the hands.
     EXPECT_EQ(sprites[2].position, At(0x21, {-4.0f, 11.0f, 0.0f}));
     EXPECT_EQ(sprites[7].position, At(0x2a - 7, {-4.0f, 11.0f, 0.0f}));
 }
 
-// Q-C350 también en las acciones: la piel del mago (0x50ea86) deja (−4, 11, 0) en [ebp−0x50] y 0x4ec110 lo usa en la
-// mano (+0x2bd, 0x21) de los rayos de la 0x94 (0x50f89b) y de los 0x117/2 de la 0x51 y la 0x5b (0x50fb16).
+// Q-C350 in the actions too: the wizard's skin (0x50ea86) leaves (−4, 11, 0) in [ebp−0x50] and 0x4ec110 uses it in the
+// hand (+0x2bd, 0x21) of the lightning of the 0x94 (0x50f89b) and of the 0x117/2 of the 0x51 and the 0x5b (0x50fb16).
 TEST_F(GameCharacterEffectsTest, TheMageSkinOffsetAlsoMovesTheHandOfTheActions)
 {
     m_actor.skin = 8;
     const glm::vec3 hand = At(0x21, {-4.0f, 11.0f, 0.0f});
     m_actor.animation.action = 0x94;
     m_actor.animation.frame = 3.0f;
-    ASSERT_TRUE(Client::Scenes::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, Pass()).HasValue());
     const auto sprites = LiveSprites(m_sprites);
     ASSERT_EQ(sprites.size(), 5u);
     for (std::size_t index = 2; index < sprites.size(); ++index)
@@ -1119,10 +701,10 @@ TEST_F(GameCharacterEffectsTest, TheMageSkinOffsetAlsoMovesTheHandOfTheActions)
         m_sprites = {};
         m_actor.animation.action = action;
         m_actor.animation.frame = 7.5f;
-        auto world = std::make_unique<Client::Scenes::WorldState>();
+        auto world = std::make_unique<Client::Kernel::WorldState>();
         GameCharacterEffectsPass pass = Pass();
         pass.world = world.get();
-        const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+        const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
         ASSERT_TRUE(result.HasValue()) << result.Error();
         const auto& effects = world->Map().effects.Effects();
         for (std::size_t index = 0; index < 2; ++index)
@@ -1140,16 +722,16 @@ TEST_F(GameCharacterEffectsTest, HiddenAttachmentsDropTheFlaresButKeepTheRandomO
     GameCharacterEffectsPass pass = Pass();
     pass.scan = {.complete = true, .globals = {.dword743a178 = 15}};
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(LiveSprites(m_sprites).empty());
     EXPECT_EQ(m_random.State(), AfterRandoms(1));
 }
 
-// La 6f1/3 de 0x53fe70 (0x543f49..0x544153) con los once rand() que siguen a `skipped`: la vida 12, el giro, la escala,
-// vz 2, la textura cra_04, la luz de la bota y dos corrimientos de ±10, ±10 y ±20 desde `point`.
-void ExpectBootsMist(const Client::World::Particle& mist, std::size_t skipped, const glm::vec3& point,
+// The 0x6f1/3 of 0x53fe70 (0x543f49..0x544153) with the eleven rand() calls that follow `skipped`: life 12, the turn,
+// the scale, vz 2, the texture cra_04, the boot's light and two shifts of ±10, ±10 and ±20 from `point`.
+void ExpectBootsMist(const Client::Particles::Particle& mist, std::size_t skipped, const glm::vec3& point,
                      const glm::vec3& light)
 {
     const std::vector<int> r = RandomsAfter(skipped, 11);
@@ -1166,12 +748,12 @@ void ExpectBootsMist(const Client::World::Particle& mist, std::size_t skipped, c
                        point.y + static_cast<float>(r[4] % 20 - 10) + static_cast<float>(r[9] % 20 - 10),
                        point.z + static_cast<float>(r[5] % 40 - 20) + static_cast<float>(r[10] % 40 - 20)};
     EXPECT_EQ(mist.position, at);
-    EXPECT_EQ(mist.typedOwner, Client::World::ParticleOwner{});
+    EXPECT_EQ(mist.typedOwner, Client::Particles::ParticleOwner{});
 }
 
-// 0x50ff37..0x5102bd con la semilla 1 (41, 18467, …): el 10 (41 & 3), el 11 (41 % 3 = 2) y el 12 (41 & 1) no crean y
-// sacan además el rand() % 20; el 13 crea las tres 6f1/3 (33 rand()) y saca el rand() % 20 (11538, que no es 0); el 14
-// sólo el rand() % 20. La luz de la bota vuelve a +0xf4.
+// 0x50ff37..0x5102bd with seed 1 (41, 18467, …): 10 (41 & 3), 11 (41 % 3 = 2) and 12 (41 & 1) do not create and also
+// draw the rand() % 20; 13 creates the three 0x6f1/3 (33 rand() calls) and draws the rand() % 20 (11538, which is not
+// 0); 14 only the rand() % 20. The boot's light goes back to +0xf4.
 TEST_F(GameCharacterEffectsTest, TheGlowingBootsDrawTheirRandomByLevelAndThePlusThirteenMists)
 {
     struct Case
@@ -1191,7 +773,7 @@ TEST_F(GameCharacterEffectsTest, TheGlowingBootsDrawTheirRandomByLevelAndThePlus
         GameCharacterEffectsPass pass = Pass();
         pass.scan = {.complete = true, .globals = {.dword743a178 = probe.level}};
 
-        const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+        const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(m_random.State(), AfterRandoms(probe.draws));
@@ -1200,7 +782,7 @@ TEST_F(GameCharacterEffectsTest, TheGlowingBootsDrawTheirRandomByLevelAndThePlus
         ASSERT_EQ(mists.size(), probe.mists);
         if (probe.mists == 0)
             continue;
-        // La luz de 0x1831 (0x50ffbc): (0; 0,32f; 0,24f).
+        // The light of 0x1831 (0x50ffbc): (0, 0.32f, 0.24f).
         const glm::vec3 bootsLight{0.0f, Float(0x3ea3d70au), Float(0x3e75c28fu)};
         const std::array<glm::vec3, 3> offsets{{{0.0f, -20.0f, 50.0f}, {0.0f, 0.0f, 70.0f}, {0.0f, 20.0f, 50.0f}}};
         for (std::size_t index = 0; index < mists.size(); ++index)
@@ -1211,8 +793,8 @@ TEST_F(GameCharacterEffectsTest, TheGlowingBootsDrawTheirRandomByLevelAndThePlus
     }
 }
 
-// Los del 10 al 12 que sí crean: las tres 6f1/3 a ±18, con el rand() que eligió antes; entre frames sólo el que elige y
-// el rand() % 20, sin partículas.
+// Those from 10 to 12 that do create: the three 0x6f1/3 at ±18, with the rand() that chose before; between frames only
+// the one that chooses and the rand() % 20, without particles.
 TEST_F(GameCharacterEffectsTest, TheBootsMistsOfEachLevelAndTheirProjectedFrame)
 {
     struct Case
@@ -1220,8 +802,8 @@ TEST_F(GameCharacterEffectsTest, TheBootsMistsOfEachLevelAndTheirProjectedFrame)
         std::int32_t level;
         std::size_t skipped;
     };
-    // Con la semilla 1: el primer múltiplo de 4 es el cuarto rand(), el de 3 el séptimo y el primer par el tercero; el
-    // rand() % 20 que sigue a las tres partículas no es 0 en ninguno (19, 3 y 7).
+    // With seed 1: the first multiple of 4 is the fourth rand(), that of 3 the seventh and the first even one the
+    // third; the rand() % 20 that follows the three particles is not 0 in any of them (19, 3 and 7).
     const std::array cases{
         Case{10, RandomsBefore([](int value) { return (value & 3) == 0; })},
         Case{11, RandomsBefore([](int value) { return value % 3 == 0; })},
@@ -1242,7 +824,7 @@ TEST_F(GameCharacterEffectsTest, TheBootsMistsOfEachLevelAndTheirProjectedFrame)
             pass.originalFrame = original;
             pass.scan = {.complete = true, .globals = {.dword743a178 = probe.level}};
 
-            const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+            const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
             ASSERT_TRUE(result.HasValue()) << result.Error();
             const auto mists = LiveParticles(m_particles);
@@ -1254,7 +836,7 @@ TEST_F(GameCharacterEffectsTest, TheBootsMistsOfEachLevelAndTheirProjectedFrame)
             }
             EXPECT_EQ(m_random.State(), AfterRandoms(probe.skipped + 1 + 33 + 1));
             ASSERT_EQ(mists.size(), 3u);
-            // La luz de 0x182f (0x50ff5e): (0,65f; 0,3f; 0,1f).
+            // The light of 0x182f (0x50ff5e): (0.65f, 0.3f, 0.1f).
             const glm::vec3 bootsLight{Float(0x3f266666u), Float(0x3e99999au), Float(0x3dcccccdu)};
             const std::array<glm::vec3, 3> offsets{{{0.0f, -18.0f, 50.0f}, {0.0f, 0.0f, 70.0f}, {0.0f, 18.0f, 50.0f}}};
             for (std::size_t index = 0; index < mists.size(); ++index)
@@ -1266,7 +848,7 @@ TEST_F(GameCharacterEffectsTest, TheBootsMistsOfEachLevelAndTheirProjectedFrame)
     }
 }
 
-// Sin el pool de partículas, la primera 6f1/3 corta con su llamada.
+// Without the particle pool, the first 0x6f1/3 stops with its call.
 TEST_F(GameCharacterEffectsTest, TheBootsMistNeedsTheParticlePool)
 {
     m_actor.body.back().model = 0x1833;
@@ -1274,16 +856,17 @@ TEST_F(GameCharacterEffectsTest, TheBootsMistNeedsTheParticlePool)
     pass.particles = nullptr;
     pass.scan = {.complete = true, .globals = {.dword743a178 = 13}};
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("0x51020c"), std::string::npos) << result.Error();
 }
 
-// 0x5102c3..0x5104cb, después del rand() % 20 en 0 (el cuarto de la semilla 1): por nivel y pasos de lógica, cuántas
-// órbitas 60f/0 y cuántos joints 60f/0, 60f/0x12 y 610/7, y cuántos rand() más. El 11 saca otro rand() & 7 (19169 & 7
-// no es 0: la órbita). La órbita saca cuatro, el 60f/0 de ancho 10 dos, cada 60f/0x12 de ancho 20 tres y el 610/7 dos.
-// Con +13, los dos 60f/0x12 y la órbita con el 610/7 son ramas independientes (Q-C381).
+// 0x5102c3..0x5104cb, after the rand() % 20 at 0 (the fourth of seed 1): by level and logic steps, how many 0x60f/0
+// orbits and how many 0x60f/0, 0x60f/0x12 and 0x610/7 joints, and how many more rand() calls. 11 draws another rand() &
+// 7 (19169 & 7 is not 0: the orbit). The orbit draws four, the 0x60f/0 of width 10 two, each 0x60f/0x12 of width 20
+// three and the 0x610/7 two. With +13, the two 0x60f/0x12 and the orbit with the 0x610/7 are independent branches
+// (Q-C381).
 TEST_F(GameCharacterEffectsTest, TheSparklesOfEachLevelCreateTheirOrbitsAndJoints)
 {
     struct Case
@@ -1306,7 +889,7 @@ TEST_F(GameCharacterEffectsTest, TheSparklesOfEachLevelCreateTheirOrbitsAndJoint
         SCOPED_TRACE(testing::Message() << probe.level << ' ' << probe.steps);
         m_random = CrtRandom{1};
         m_particles.Clear();
-        m_joints.assign(m_joints.size(), Client::Scenes::JointState{});
+        m_joints.assign(m_joints.size(), Client::Kernel::JointState{});
         for (std::size_t skip = 0; skip < skipped; ++skip)
             static_cast<void>(m_random.Next());
         const glm::vec3 light = m_actor.light;
@@ -1314,7 +897,7 @@ TEST_F(GameCharacterEffectsTest, TheSparklesOfEachLevelCreateTheirOrbitsAndJoint
         pass.logicSteps = probe.steps;
         pass.scan = {.complete = true, .globals = {.dword743a178 = probe.level}};
 
-        const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+        const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(m_random.State(), AfterRandoms(skipped + 1 + probe.draws));
@@ -1327,7 +910,8 @@ TEST_F(GameCharacterEffectsTest, TheSparklesOfEachLevelCreateTheirOrbitsAndJoint
             EXPECT_EQ(orbit.subtype, 0);
             EXPECT_EQ(orbit.light, glm::vec3(1.0f));
             EXPECT_EQ(orbit.life, 60);
-            EXPECT_EQ(orbit.typedOwner, (Client::World::ParticleOwner{Client::World::ParticleOwnerKind::Actor, Slot}));
+            EXPECT_EQ(orbit.typedOwner,
+                      (Client::Particles::ParticleOwner{Client::Particles::ParticleOwnerKind::Actor, Slot}));
         }
         const auto joints = LiveJoints(m_joints);
         ASSERT_EQ(joints.size(), probe.wide + probe.trails);
@@ -1356,7 +940,7 @@ TEST_F(GameCharacterEffectsTest, TheSparklesOfEachLevelCreateTheirOrbitsAndJoint
     }
 }
 
-// El 11 con rand() & 7 en 0 (0x51037c): el 60f/0 de ancho 10 con la luz en 1 del personaje, dos rand().
+// 11 with rand() & 7 at 0 (0x51037c): the 0x60f/0 of width 10 with the character's light at 1, two rand() calls.
 TEST_F(GameCharacterEffectsTest, ThePlusElevenSparkleJointTakesTheWhiteLightOfItsOwner)
 {
     const std::size_t skipped =
@@ -1366,7 +950,7 @@ TEST_F(GameCharacterEffectsTest, ThePlusElevenSparkleJointTakesTheWhiteLightOfIt
     GameCharacterEffectsPass pass = Pass();
     pass.scan = {.complete = true, .globals = {.dword743a178 = 11}};
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(LiveParticles(m_particles).empty());
@@ -1386,7 +970,7 @@ TEST_F(GameCharacterEffectsTest, ThePlusElevenSparkleJointTakesTheWhiteLightOfIt
     EXPECT_EQ(m_actor.light, glm::vec3(0.1f, 0.2f, 0.3f));
 }
 
-// Entre frames, sólo los rand() que eligen (el % 20 y, con +11, el & 7): ni órbitas ni joints.
+// Between frames, only the rand() calls that choose (the % 20 and, with +11, the & 7): neither orbits nor joints.
 TEST_F(GameCharacterEffectsTest, BetweenOriginalFramesTheSparklesOnlyDrawTheirChoices)
 {
     const std::size_t skipped = RandomsBefore([](int value) { return value % 20 == 0; });
@@ -1401,7 +985,7 @@ TEST_F(GameCharacterEffectsTest, BetweenOriginalFramesTheSparklesOnlyDrawTheirCh
         pass.logicSteps = 12;
         pass.scan = {.complete = true, .globals = {.dword743a178 = level}};
 
-        const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+        const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(m_random.State(), AfterRandoms(skipped + 1 + (level == 11 ? 1 : 0)));
@@ -1410,7 +994,7 @@ TEST_F(GameCharacterEffectsTest, BetweenOriginalFramesTheSparklesOnlyDrawTheirCh
     }
 }
 
-// Sin joints, el primero de los dos 60f/0x12 corta con su llamada.
+// Without joints, the first of the two 0x60f/0x12 stops with its call.
 TEST_F(GameCharacterEffectsTest, TheWideSparklesNeedTheJoints)
 {
     const std::size_t skipped = RandomsBefore([](int value) { return value % 20 == 0; });
@@ -1421,15 +1005,15 @@ TEST_F(GameCharacterEffectsTest, TheWideSparklesNeedTheJoints)
     pass.logicSteps = 6;
     pass.scan = {.complete = true, .globals = {.dword743a178 = 13}};
 
-    const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+    const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("0x510435"), std::string::npos) << result.Error();
 }
 
-// 0x510a7a y 0x510ef0: con +0x88 en 1 y +0x369 en 1, fuera de los mapas 11 a 23 y 30 y en un frame del original, el
-// efecto 0x140 en el punto del hueso 20 (z 60 más), sus diez chispas 0x5c6/4 (treinta rand()) y +0x36c en el reloj;
-// después, con menos de 5000 de diferencia, nada, y con más, otro.
+// 0x510a7a and 0x510ef0: with +0x88 at 1 and +0x369 at 1, outside maps 11 to 23 and 30 and in an original frame, the
+// effect 0x140 at the point of bone 20 (z 60 higher), its ten 0x5c6/4 sparks (thirty rand() calls) and +0x36c at the
+// clock; then, with less than 5000 of difference, nothing, and with more, another.
 TEST_F(GameCharacterEffectsTest, TheGuildMarkRisesWithPlus369OutsideTheEventMaps)
 {
     struct Case
@@ -1461,10 +1045,10 @@ TEST_F(GameCharacterEffectsTest, TheGuildMarkRisesWithPlus369OutsideTheEventMaps
         pass.map = probe.map;
         pass.originalFrame = probe.originalFrame;
 
-        const auto result = Client::Scenes::DrawGameCharacterEffects(m_actor, pass);
+        const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
-        const Client::World::ModelEffect& mark = m_effects.Effects()[0];
+        const Client::Effects::ModelEffect& mark = m_effects.Effects()[0];
         EXPECT_EQ(mark.alive, probe.rises);
         if (!probe.rises)
         {
@@ -1479,7 +1063,7 @@ TEST_F(GameCharacterEffectsTest, TheGuildMarkRisesWithPlus369OutsideTheEventMaps
         EXPECT_EQ(mark.transform.position.y, point.y);
         EXPECT_EQ(mark.transform.position.z, point.z + 60.0f);
         EXPECT_EQ(m_actor.dword36c, std::bit_cast<std::uint32_t>(1000.0f));
-        EXPECT_EQ(std::ranges::count_if(m_particles.All(), [](const Client::World::Particle& particle)
+        EXPECT_EQ(std::ranges::count_if(m_particles.All(), [](const Client::Particles::Particle& particle)
                                         { return particle.alive && particle.type == 0x5c6 && particle.subtype == 4; }),
                   10);
         CrtRandom expected{1};
@@ -1487,7 +1071,7 @@ TEST_F(GameCharacterEffectsTest, TheGuildMarkRisesWithPlus369OutsideTheEventMaps
             static_cast<void>(expected.Next());
         EXPECT_EQ(m_random.State(), expected.State());
     }
-    // Con 5000 o menos desde +0x36c, nada; con más, otro 0x140.
+    // With 5000 or less since +0x36c, nothing; with more, another 0x140.
     m_actor.byte88 = 1;
     m_actor.byte369 = 1;
     for (auto& effect : m_effects.Effects())
@@ -1495,22 +1079,23 @@ TEST_F(GameCharacterEffectsTest, TheGuildMarkRisesWithPlus369OutsideTheEventMaps
     m_actor.dword36c = std::bit_cast<std::uint32_t>(1000.0f);
     GameCharacterEffectsPass soon = Pass();
     soon.worldClock = 6000.0f;
-    ASSERT_TRUE(Client::Scenes::DrawGameCharacterEffects(m_actor, soon).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, soon).HasValue());
     EXPECT_FALSE(m_effects.Effects()[0].alive);
     GameCharacterEffectsPass later = Pass();
     later.worldClock = 6001.0f;
-    ASSERT_TRUE(Client::Scenes::DrawGameCharacterEffects(m_actor, later).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, later).HasValue());
     EXPECT_TRUE(m_effects.Effects()[0].alive);
     EXPECT_EQ(m_actor.dword36c, std::bit_cast<std::uint32_t>(6001.0f));
 }
 
-// Un cuervo sintético: un hueso y cinco mallas de un triángulo, para ver qué mallas dibuja y la sombra.
-class RavenModels final : public Client::Render::Models::IModelLibrary
+// A synthetic raven: one bone and five meshes of one triangle, to see which meshes it draws and the shadow.
+class RavenModels final : public Client::Models::IModelLibrary
 {
 public:
     RavenModels()
     {
-        using namespace Client::Render::Models;
+        using namespace Client::Math;
+        using namespace Client::Models;
         SkeletonBone bone;
         bone.parent = -1;
         bone.actions = {{BoneKey{}}};
@@ -1526,10 +1111,12 @@ public:
         m_model.meshes.assign(5, mesh);
     }
 
-    // Con `count` huesos, todos raíz; el 6 corrido a (1, 2, 3) y girado 90 en z, para el pico del 0x113 (0x418bc8).
+    // With `count` bones, all roots; bone 6 shifted to (1, 2, 3) and turned 90 in z, for the beak of the 0x113
+    // (0x418bc8).
     void GrowBones(std::size_t count)
     {
-        using namespace Client::Render::Models;
+        using namespace Client::Math;
+        using namespace Client::Models;
         SkeletonBone bone = m_skeleton.bones[0];
         m_skeleton.bones.assign(count, bone);
         if (count > 6)
@@ -1539,21 +1126,21 @@ public:
         }
     }
 
-    [[nodiscard]] const Client::Data::Models::Model* Find(std::uint16_t model) const override
+    [[nodiscard]] const Client::Data::Models::Model* Find(Client::Models::ModelId model) const override
     {
-        return model == Client::Scenes::DarkSpiritModel ? &m_model : nullptr;
+        return model.Value() == Client::Pets::DarkSpiritModel ? &m_model : nullptr;
     }
-    [[nodiscard]] const Client::Render::Models::Skeleton* SkeletonOf(std::uint16_t model) const override
+    [[nodiscard]] const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId model) const override
     {
-        return model == Client::Scenes::DarkSpiritModel ? &m_skeleton : nullptr;
+        return model.Value() == Client::Pets::DarkSpiritModel ? &m_skeleton : nullptr;
     }
-    [[nodiscard]] std::span<const Client::Render::TextureSlot> MeshTextures(std::uint16_t) const override
+    [[nodiscard]] std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
     {
         return m_textures;
     }
 
 private:
-    Client::Render::Models::Skeleton m_skeleton;
+    Client::Models::Skeleton m_skeleton;
     Client::Data::Models::Model m_model;
     std::array<Client::Render::TextureSlot, 5> m_textures{
         Client::Render::TextureSlot{0x300}, Client::Render::TextureSlot{0x301}, Client::Render::TextureSlot{0x302},
@@ -1569,11 +1156,11 @@ protected:
         m_terrain.heights->cells.fill(0.0f);
         m_terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         m_terrain.attributes->cells.fill(0);
-        m_lighting = std::make_unique<Client::World::TerrainLighting>();
+        m_lighting = std::make_unique<Client::Terrain::TerrainLighting>();
         m_lighting->cells.fill({0.2f, 0.4f, 0.6f});
         m_polygon.everything = true;
         m_owner.position = {1000.0f, 1000.0f, 0.0f};
-        Client::Scenes::DarkSpirit& spirit = m_owner.darkSpirit.emplace();
+        Client::Pets::DarkSpirit& spirit = m_owner.darkSpirit.emplace();
         spirit.position = {1050.0f, 1060.0f, 300.0f};
         m_batch.Begin(Client::Render::Pass3D{});
     }
@@ -1592,27 +1179,29 @@ protected:
                 .heroByte1a1 = 0,
                 .originalFrame = true,
                 .random = &m_random,
-                .world = m_world.get()};
+                .world = m_world.get(),
+                .jointHooks = &JointHooks,
+                .effectHooks = &EffectHooks};
     }
 
     ActorState m_owner;
     Client::Crt::CrtRandom m_random;
-    std::unique_ptr<Client::Scenes::WorldState> m_world = std::make_unique<Client::Scenes::WorldState>();
+    std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
     RavenModels m_models;
-    Client::World::WorldTerrain m_terrain;
-    std::unique_ptr<Client::World::TerrainLighting> m_lighting;
-    Client::World::TerrainPolygon m_polygon;
+    Client::Terrain::WorldTerrain m_terrain;
+    std::unique_ptr<Client::Terrain::TerrainLighting> m_lighting;
+    Client::Terrain::TerrainPolygon m_polygon;
     Client::Render::ModelBatch m_batch;
 };
 
 TEST_F(GameRavenTest, OutOfTheTrapeziumTheRavenSlowsDownAndForgetsItsStateWithoutDrawing)
 {
-    // Un trapecio de una celda en (200, 200), lejos del cuervo en (10,5; 10,6).
+    // A trapezoid of one cell at (200, 200), far from the raven at (10.5, 10.6).
     m_polygon = {.x = {200.0f, 201.0f, 201.0f, 200.0f}, .y = {200.0f, 200.0f, 201.0f, 201.0f}, .everything = false};
     m_owner.darkSpirit->state = 1;
     m_owner.darkSpirit->speed = 1.0f;
 
-    const auto result = Client::Scenes::DrawGameRaven(m_owner, Pass());
+    const auto result = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass());
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(m_owner.darkSpirit->speed, 3.0f);
@@ -1622,17 +1211,17 @@ TEST_F(GameRavenTest, OutOfTheTrapeziumTheRavenSlowsDownAndForgetsItsStateWithou
 
 TEST_F(GameRavenTest, ASeenRavenDrawsMeshesThreeAndTwoAndTheShadowOfAllAndKeepsItsPose)
 {
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     GameRavenPass pass = Pass();
     pass.carry = &carry;
 
-    const auto result = Client::Scenes::DrawGameRaven(m_owner, pass);
+    const auto result = Client::Actors::Drawing::DrawGameRaven(m_owner, pass);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(m_batch.Vertices().size(), (2u + 5u) * 3u);
     EXPECT_EQ(m_owner.darkSpirit->pose.size(), 1u);
-    // 0x600a1c: el origen de la sombra en el modelo, a la altura del terreno bajo el cuervo.
-    EXPECT_EQ(carry.models.at(Client::Scenes::DarkSpiritModel).position, glm::vec3(1050.0f, 1060.0f, 0.0f));
+    // 0x600a1c: the shadow's origin in the model, at the terrain height under the raven.
+    EXPECT_EQ(carry.models.at(Client::Pets::DarkSpiritModel).position, glm::vec3(1050.0f, 1060.0f, 0.0f));
 }
 
 TEST_F(GameRavenTest, TheShadowFollowsTheMapRulesOf0x6002e0)
@@ -1649,7 +1238,7 @@ TEST_F(GameRavenTest, TheShadowFollowsTheMapRulesOf0x6002e0)
         SCOPED_TRACE(probe.map);
         m_batch.Begin(Client::Render::Pass3D{});
 
-        const auto result = Client::Scenes::DrawGameRaven(m_owner, Pass(probe.map));
+        const auto result = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass(probe.map));
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         ASSERT_EQ(m_batch.Vertices().size(), probe.vertices);
@@ -1660,8 +1249,8 @@ TEST_F(GameRavenTest, TheShadowFollowsTheMapRulesOf0x6002e0)
     }
 }
 
-// 0x600a24..0x600a2c llama a 0x4eff40, que en el mapa 30 abre la sombra con 2500 y no 2000 (0x4eff8d..0x4eff9f).
-// Los vértices de la sombra son los del pase base aplastados desde el cuervo a la altura del terreno.
+// 0x600a24..0x600a2c calls 0x4eff40, which in map 30 opens the shadow with 2500 and not 2000 (0x4eff8d..0x4eff9f). The
+// shadow's vertices are those of the base pass flattened from the raven to the terrain height.
 TEST_F(GameRavenTest, InCastleSiegeTheShadowFansOutWith2500)
 {
     for (const std::int32_t map : {0, 30})
@@ -1669,7 +1258,7 @@ TEST_F(GameRavenTest, InCastleSiegeTheShadowFansOutWith2500)
         SCOPED_TRACE(map);
         m_batch.Begin(Client::Render::Pass3D{});
 
-        const auto result = Client::Scenes::DrawGameRaven(m_owner, Pass(map));
+        const auto result = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass(map));
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
         const auto& vertices = m_batch.Vertices();
@@ -1680,7 +1269,7 @@ TEST_F(GameRavenTest, InCastleSiegeTheShadowFansOutWith2500)
         {
             const glm::vec3 body = vertices[corner].position;
             const glm::vec3 shadow = vertices[6 + corner].position;
-            EXPECT_EQ(shadow, Client::Render::Models::FlattenOnTheGround(body, ground, spread)) << corner;
+            EXPECT_EQ(shadow, Client::Models::FlattenOnTheGround(body, ground, spread)) << corner;
         }
     }
 }
@@ -1691,7 +1280,7 @@ TEST_F(GameRavenTest, BetweenOriginalFramesTheRavenIsDrawnWithoutTouchingItsStat
     pass.originalFrame = false;
     pass.heroByte1a1 = 1;
 
-    const auto result = Client::Scenes::DrawGameRaven(m_owner, pass);
+    const auto result = Client::Actors::Drawing::DrawGameRaven(m_owner, pass);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(m_batch.Vertices().size(), 21u);
@@ -1705,32 +1294,32 @@ TEST_F(GameRavenTest, InChaosCastleTheHeroByteFadesTheRavenUntilItIsNoLongerDraw
     pass.heroByte1a1 = 1;
     m_owner.darkSpirit->alpha = 0.155f;
 
-    const auto first = Client::Scenes::DrawGameRaven(m_owner, pass);
+    const auto first = Client::Actors::Drawing::DrawGameRaven(m_owner, pass);
 
     ASSERT_TRUE(first.HasValue()) << first.Error();
-    // 0,155f − 0,15f queda por debajo de 0,01f: 0x5ffdf0 sale sin posar.
+    // 0.155f − 0.15f falls below 0.01f: 0x5ffdf0 returns without posing.
     EXPECT_LT(m_owner.darkSpirit->alpha, 0.01f);
     EXPECT_TRUE(m_batch.Vertices().empty());
     EXPECT_TRUE(m_owner.darkSpirit->pose.empty());
 }
 
-// 0x420e00..0x420e11: con +0x78 & 0x4000 del dueño, 0x4182f0(10) y 0x602e90(cuervo, 0, 0, 10). 0x5ffdf0 lo posa igual
-// (la pose de +0x120 y el modelo compartido en su lugar, no en el piso) y 0x6002e0 va por 0x60033c: el +0x108 del
-// cuervo es 0, así que el lazo del asedio no lo encuentra, ni con el asedio; el color del modelo en 1 y las cinco
-// mallas con 0x4ecc30(malla, 0x4040, 0,5, …, 0x620), aditivas con Chrome02, cada una en la mitad del color de la
-// anterior (Q-C95), sin el glColor3f(1, 1, 1) ni las mallas 3 y 2 del caso 0xc0, y sin la sombra ni las alturas del
-// terreno (0x600a0b). Las UV, con la normal (0, 0, 1) por la escala 0,7 y el reloj en 0: u = 0,7f y
-// v = (1 − 0,7f) − 0,7f · 2,5.
+// 0x420e00..0x420e11: with the owner's +0x78 & 0x4000, 0x4182f0(10) and 0x602e90(raven, 0, 0, 10). 0x5ffdf0 poses it
+// the same (the pose of +0x120 and the shared model in its place, not on the floor) and 0x6002e0 goes through 0x60033c:
+// the raven's +0x108 is 0, so the siege loop does not find it, not even with the siege; the model's color at 1 and the
+// five meshes with 0x4ecc30(mesh, 0x4040, 0.5, …, 0x620), additive with Chrome02, each at half the previous one's color
+// (Q-C95), without the glColor3f(1, 1, 1) or meshes 3 and 2 of case 0xc0, and without the shadow or the terrain heights
+// (0x600a0b). The UVs, with the normal (0, 0, 1) times the scale 0.7 and the clock at 0: u = 0.7f and v = (1 − 0.7f) −
+// 0.7f · 2.5.
 TEST_F(GameRavenTest, TheOwnersFlag4000DrawsTheRavenAsAChromeShellWithoutShadow)
 {
     m_owner.flags78 = 0x4000;
     m_terrain.heights.reset();
     m_terrain.attributes.reset();
-    Client::Scenes::FaunaDrawCarry carry;
+    Client::Kernel::PoseBuffer carry;
     GameRavenPass pass = Pass(30);
     pass.carry = &carry;
 
-    const auto result = Client::Scenes::DrawGameRaven(m_owner, pass);
+    const auto result = Client::Actors::Drawing::DrawGameRaven(m_owner, pass);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     ASSERT_EQ(m_batch.Commands().size(), 1u);
@@ -1756,13 +1345,13 @@ TEST_F(GameRavenTest, TheOwnersFlag4000DrawsTheRavenAsAChromeShellWithoutShadow)
         }
     }
     EXPECT_EQ(m_owner.darkSpirit->pose.size(), 1u);
-    EXPECT_EQ(carry.models.at(Client::Scenes::DarkSpiritModel).position, glm::vec3(1050.0f, 1060.0f, 300.0f));
+    EXPECT_EQ(carry.models.at(Client::Pets::DarkSpiritModel).position, glm::vec3(1050.0f, 1060.0f, 300.0f));
 }
 
-// 0x418aab..0x418b71: en el 5, con +0x38d hasta 2, después del dibujo, diez joints 0x5ac/1 desde la posición y los
-// ángulos del cuervo, sin dueño, de ancho rand() % 40 + 20 cada uno (sus rand() antes de cada alta, que saca los
-// suyos), con el 0x4000 o sin él; con +0x38d en 1, después el 0x117/3 con los ángulos (45, rand() % 180 − 90, 0) y la
-// luz (1; 0,8f; 0,6f), sin más rand(). Sin las tablas del mundo, corta en la primera alta.
+// 0x418aab..0x418b71: in state 5, with +0x38d up to 2, after the draw, ten 0x5ac/1 joints from the raven's position and
+// angles, without an owner, each of width rand() % 40 + 20 (its rand() before each addition, which draws its own), with
+// the 0x4000 or without it; with +0x38d at 1, then the 0x117/3 with the angles (45, rand() % 180 − 90, 0) and the light
+// (1, 0.8f, 0.6f), without more rand(). Without the world's tables, it stops at the first addition.
 TEST_F(GameRavenTest, TheAttackDropsItsJointsAndTheDarkLordSkill)
 {
     for (const std::uint32_t flags : {0u, 0x4000u})
@@ -1770,37 +1359,37 @@ TEST_F(GameRavenTest, TheAttackDropsItsJointsAndTheDarkLordSkill)
         {
             SCOPED_TRACE(flags);
             SCOPED_TRACE(counter);
-            m_world = std::make_unique<Client::Scenes::WorldState>();
+            m_world = std::make_unique<Client::Kernel::WorldState>();
             m_owner.flags78 = flags;
-            Client::Scenes::DarkSpirit& spirit = *m_owner.darkSpirit;
+            Client::Pets::DarkSpirit& spirit = *m_owner.darkSpirit;
             spirit.state = 5;
             spirit.byte38d = counter;
             spirit.angles = {10.0f, 0.0f, 30.0f};
             m_batch.Begin(Client::Render::Pass3D{});
             CrtRandom oracle = m_random;
-            auto twin = std::make_unique<std::array<Client::Scenes::JointState, 500>>();
+            auto twin = std::make_unique<std::array<Client::Kernel::JointState, 500>>();
             std::array<float, 10> widths{};
             for (float& width : widths)
             {
                 width = static_cast<float>(oracle.Next() % 40 + 20);
                 glm::vec3 from = spirit.position;
                 glm::vec3 angles = spirit.angles;
-                const Client::World::FishEffectRequest request{.type = 0x5ac,
-                                                               .firstPosition = from,
-                                                               .secondPosition = from,
-                                                               .angles = angles,
-                                                               .subtype = 1,
-                                                               .ownerContext = nullptr,
-                                                               .scale = width,
-                                                               .key = -1,
-                                                               .skill = 0,
-                                                               .skillSerial = 0,
-                                                               .target = -1};
-                ASSERT_TRUE(Client::Scenes::CreateFaunaJoint(*twin, request, oracle).HasValue());
+                const Client::Kernel::JointRequest request{.type = 0x5ac,
+                                                           .firstPosition = from,
+                                                           .secondPosition = from,
+                                                           .angles = angles,
+                                                           .subtype = 1,
+                                                           .ownerContext = nullptr,
+                                                           .scale = width,
+                                                           .key = -1,
+                                                           .skill = 0,
+                                                           .skillSerial = 0,
+                                                           .target = -1};
+                ASSERT_TRUE(Client::Joints::CreateFaunaJoint(*twin, request, oracle).HasValue());
             }
             const auto turn = counter == 1 ? static_cast<std::int32_t>(oracle.Next() % 180) : 0;
 
-            const auto attacked = Client::Scenes::DrawGameRaven(m_owner, Pass());
+            const auto attacked = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass());
 
             ASSERT_TRUE(attacked.HasValue()) << attacked.Error();
             EXPECT_EQ(m_batch.Vertices().size(), flags == 0 ? 21u : 15u);
@@ -1836,21 +1425,22 @@ TEST_F(GameRavenTest, TheAttackDropsItsJointsAndTheDarkLordSkill)
             EXPECT_EQ(skill.ownerContext, nullptr);
         }
 
-    // Sin la tabla de joints corta en la primera 0x530860, después del rand() % 40 de 0x418ad6.
+    // Without the joint table it stops at the first 0x530860, after the rand() % 40 of 0x418ad6.
     GameRavenPass bare = Pass();
     bare.world = nullptr;
     m_owner.darkSpirit->byte38d = 0;
     CrtRandom before = m_random;
-    const auto cut = Client::Scenes::DrawGameRaven(m_owner, bare);
+    const auto cut = Client::Actors::Drawing::DrawGameRaven(m_owner, bare);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x418aff"), std::string::npos) << cut.Error();
     static_cast<void>(before.Next());
     EXPECT_EQ(m_random.State(), before.State());
 }
 
-// 0x418b7c..0x418c0a: en el 5, con +0x38d en 3 nada; impar desde 4 y más de 100 por encima del dueño, el 0x113/0 en el
-// pico (el hueso 6 de la pose de +0x120 con (50, 0, 0), 0x4ec110 sin escala), con los ángulos y la luz del cuervo y el
-// cuervo de dueño (vida 15, escala 0,6f), sin rand(). Con menos de siete huesos en la pose, corta en 0x418be4.
+// 0x418b7c..0x418c0a: in state 5, with +0x38d at 3 nothing; odd from 4 on and more than 100 above the owner, the
+// 0x113/0 at the beak (bone 6 of the pose of +0x120 with (50, 0, 0), 0x4ec110 without scale), with the raven's angles
+// and light and the raven as owner (life 15, scale 0.6f), without rand(). With fewer than seven bones in the pose, it
+// stops at 0x418be4.
 TEST_F(GameRavenTest, TheAttackEffectNeedsAnOddCounterAndHeight)
 {
     m_models.GrowBones(7);
@@ -1860,14 +1450,14 @@ TEST_F(GameRavenTest, TheAttackEffectNeedsAnOddCounterAndHeight)
     for (const std::uint8_t counter : {std::uint8_t{3}, std::uint8_t{4}, std::uint8_t{6}})
     {
         m_owner.darkSpirit->byte38d = counter;
-        const auto quiet = Client::Scenes::DrawGameRaven(m_owner, Pass());
+        const auto quiet = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass());
         ASSERT_TRUE(quiet.HasValue()) << quiet.Error();
     }
     EXPECT_FALSE(m_world->Map().effects.Effects()[0].alive);
     m_owner.darkSpirit->byte38d = 5;
-    const auto high = Client::Scenes::DrawGameRaven(m_owner, Pass());
+    const auto high = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass());
     ASSERT_TRUE(high.HasValue()) << high.Error();
-    const Client::Scenes::DarkSpirit& spirit = *m_owner.darkSpirit;
+    const Client::Pets::DarkSpirit& spirit = *m_owner.darkSpirit;
     ASSERT_EQ(spirit.pose.size(), 7u);
     const auto& air = m_world->Map().effects.Effects()[0];
     ASSERT_TRUE(air.alive);
@@ -1875,32 +1465,31 @@ TEST_F(GameRavenTest, TheAttackEffectNeedsAnOddCounterAndHeight)
     EXPECT_EQ(air.subtype, 0);
     EXPECT_EQ(air.life, 15);
     EXPECT_EQ(air.transform.scale, 0.6f);
-    EXPECT_EQ(air.transform.position,
-              Client::Render::Models::OriginalVectorTransform({50.0f, 0.0f, 0.0f}, spirit.pose[6]));
+    EXPECT_EQ(air.transform.position, Client::Math::OriginalVectorTransform({50.0f, 0.0f, 0.0f}, spirit.pose[6]));
     EXPECT_NE(air.transform.position, spirit.position);
     EXPECT_EQ(air.transform.angles, spirit.angles);
     EXPECT_EQ(air.light, spirit.light);
     EXPECT_EQ(air.ownerContext, &spirit);
     EXPECT_TRUE(air.hasOwner);
     EXPECT_FALSE(m_world->Map().effects.Effects()[1].alive);
-    // 300 no pasa de 200 + 100.
+    // 300 does not exceed 200 + 100.
     m_owner.position.z = 200.0f;
-    const auto low = Client::Scenes::DrawGameRaven(m_owner, Pass());
+    const auto low = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass());
     EXPECT_TRUE(low.HasValue()) << low.Error();
     EXPECT_FALSE(m_world->Map().effects.Effects()[1].alive);
     EXPECT_EQ(m_random.State(), Client::Crt::CrtRandom{}.State());
 
     m_owner.position.z = 0.0f;
     m_models.GrowBones(6);
-    const auto shortPose = Client::Scenes::DrawGameRaven(m_owner, Pass());
+    const auto shortPose = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass());
     ASSERT_FALSE(shortPose.HasValue());
     EXPECT_NE(shortPose.Error().find("0x418be4"), std::string::npos) << shortPose.Error();
 }
 
-// 0x41896d: en el 6, con la pose del dibujo, rand() & 1 elige el primer hueso; el del modelo de prueba (el 0) suelta la
-// partícula 0x5ac/6 en el punto del hueso en el mundo (0x4ec110 de (0; 0; 0) con la pose de +0x120), con los ángulos
-// del cuervo, la luz (1; 0,6f; 0,4f) y la escala 1,3f, con sus rand() (0x53fe70). Desde el 1 no hay más huesos. Con el
-// pool lleno, ninguna y sigue. Sin las partículas, MuRet corta en la primera.
+// 0x41896d: in state 6, with the draw's pose, rand() & 1 chooses the first bone; that of the test model (bone 0)
+// releases the 0x5ac/6 particle at the bone's point in the world (0x4ec110 of (0, 0, 0) with the pose of +0x120), with
+// the raven's angles, the light (1, 0.6f, 0.4f) and the scale 1.3f, with its rand() calls (0x53fe70). From 1 on there
+// are no more bones. With the pool full, none, and it goes on. Without the particles, MuRet stops at the first.
 TEST_F(GameRavenTest, TheShoutSparksFromEveryOtherBone)
 {
     for (const std::uint32_t seed : {1u, 2u, 3u, 4u})
@@ -1910,14 +1499,14 @@ TEST_F(GameRavenTest, TheShoutSparksFromEveryOtherBone)
         m_owner.darkSpirit->state = 6;
         m_owner.darkSpirit->byte38d = 0;
         m_owner.darkSpirit->angles = {0.0f, 0.0f, 120.0f};
-        auto particles = std::make_unique<Client::World::Particles>();
+        auto particles = std::make_unique<Client::Particles::Particles>();
         GameRavenPass pass = Pass();
         pass.particles = particles.get();
         pass.worldClock = 500.0f;
         Client::Crt::CrtRandom expected = m_random;
         const int first = expected.Next() & 1;
 
-        const auto shout = Client::Scenes::DrawGameRaven(m_owner, pass);
+        const auto shout = Client::Actors::Drawing::DrawGameRaven(m_owner, pass);
 
         ASSERT_TRUE(shout.HasValue()) << shout.Error();
         ASSERT_EQ(m_owner.darkSpirit->pose.size(), 1u);
@@ -1926,9 +1515,8 @@ TEST_F(GameRavenTest, TheShoutSparksFromEveryOtherBone)
             live += particle.alive ? 1u : 0u;
         if (first == 0)
         {
-            auto made = std::make_unique<Client::World::Particles>();
-            const glm::vec3 point =
-                Client::Render::Models::OriginalVectorTransform(glm::vec3(0.0f), m_owner.darkSpirit->pose[0]);
+            auto made = std::make_unique<Client::Particles::Particles>();
+            const glm::vec3 point = Client::Math::OriginalVectorTransform(glm::vec3(0.0f), m_owner.darkSpirit->pose[0]);
             ASSERT_TRUE(
                 made->CreateChecked(0x5ac, point, m_owner.darkSpirit->angles,
                                     {1.0f, std::bit_cast<float>(0x3f19999au), std::bit_cast<float>(0x3ecccccdu)}, 6,
@@ -1950,38 +1538,40 @@ TEST_F(GameRavenTest, TheShoutSparksFromEveryOtherBone)
         EXPECT_EQ(m_random.State(), expected.State());
     }
 
-    // Con el pool lleno, ninguna y sin sus rand(); sin las partículas, corta. La semilla 3 empieza por el hueso 0.
+    // With the pool full, none and without their rand() calls; without the particles, it stops. Seed 3 starts with bone
+    // 0.
     constexpr std::uint32_t BoneZero = 3;
     Client::Crt::CrtRandom afterOne(BoneZero);
     ASSERT_EQ(afterOne.Next() & 1, 0);
     m_random = Client::Crt::CrtRandom(BoneZero);
-    auto full = std::make_unique<Client::World::Particles>();
+    auto full = std::make_unique<Client::Particles::Particles>();
     for (auto& particle : full->All())
         particle.alive = true;
     GameRavenPass crowded = Pass();
     crowded.particles = full.get();
-    ASSERT_TRUE(Client::Scenes::DrawGameRaven(m_owner, crowded).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameRaven(m_owner, crowded).HasValue());
     EXPECT_EQ(m_random.State(), afterOne.State());
     m_random = Client::Crt::CrtRandom(BoneZero);
-    const auto missing = Client::Scenes::DrawGameRaven(m_owner, Pass());
+    const auto missing = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass());
     ASSERT_FALSE(missing.HasValue());
     EXPECT_NE(missing.Error().find("0x418a26"), std::string::npos) << missing.Error();
 }
 
-// 0x418a51: con +0x38d en 15, sin personaje en +0x3b0 solo vuelve el contador a 0; con uno, 0x4ee770(1, 0x5ac, 1,
-// cuervo+0x1c, el personaje) sobre la malla 1 del cuervo recién posado (en cada esquina del triángulo 0, rand() % 90 y
-// rand() % 120 y el joint 0x613/0xd hacia el personaje, ancho 20) y 0x4164f0(0). Fuera de los frames del original,
-// 0x418920 no corre. Las esquinas y la normal, del scratch que deja 0x602e90(cuervo, 0, 0, …): el hueso 0 en el origen
-// sin giro, la raíz de 0x4eb860 con la bandera en 1 (0x5fc8f0 con (−10, 0, 30), cada elemento por 0,7f en float y el
-// origen (1050, 1060, 300)), 0x5fca90 con la identidad y 0x4ebc80 con Translate en 0 (0x5fccc0 para (0, 0, 10),
-// (1, 0, 10) y (0, 1, 10); 0x5fcbd0 para la normal (0, 0, 1), con la escala dentro). Los bits salen de una emulación
-// aparte de la x87 (fracciones exactas, PC53, fsin y fcos en 64 bits, cada FSTP en float), no de MuRet.
+// 0x418a51: with +0x38d at 15, without a character in +0x3b0 it only sets the counter back to 0; with one, 0x4ee770(1,
+// 0x5ac, 1, raven+0x1c, the character) on mesh 1 of the raven just posed (at each corner of triangle 0, rand() % 90 and
+// rand() % 120 and the 0x613/0xd joint toward the character, width 20) and 0x4164f0(0). Outside the original's frames,
+// 0x418920 does not run. The corners and the normal come from the scratch 0x602e90(raven, 0, 0, …) leaves: bone 0 at
+// the origin without a turn, the root of 0x4eb860 with the flag at 1 (0x5fc8f0 with (−10, 0, 30), each element times
+// 0.7f in float and the origin (1050, 1060, 300)), 0x5fca90 with the identity and 0x4ebc80 with Translate at 0
+// (0x5fccc0 for (0, 0, 10), (1, 0, 10) and (0, 1, 10); 0x5fcbd0 for the normal (0, 0, 1), with the scale inside). The
+// bits come from a separate emulation of the x87 (exact fractions, PC53, fsin and fcos in 64 bits, each FSTP in float),
+// not from MuRet.
 TEST_F(GameRavenTest, TheEndOfTheShoutLooksAtTheAttackTarget)
 {
     m_owner.darkSpirit->state = 6;
     m_owner.darkSpirit->byte38d = 15;
     m_owner.darkSpirit->target3b0 = 0xffff;
-    ASSERT_TRUE(Client::Scenes::DrawGameRaven(m_owner, Pass()).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameRaven(m_owner, Pass()).HasValue());
     EXPECT_EQ(m_owner.darkSpirit->byte38d, 0);
     EXPECT_EQ(m_owner.darkSpirit->state, 6);
 
@@ -1989,21 +1579,21 @@ TEST_F(GameRavenTest, TheEndOfTheShoutLooksAtTheAttackTarget)
     m_owner.darkSpirit->target3b0 = 3;
     m_owner.darkSpirit->far = 7;
     m_owner.darkSpirit->angles = {-10.0f, 0.0f, 30.0f};
-    m_owner.darkSpirit->scale = std::bit_cast<float>(0x3f333333u); // 0,7f
+    m_owner.darkSpirit->scale = std::bit_cast<float>(0x3f333333u); // 0.7f
     GameRavenPass projected = Pass();
     projected.originalFrame = false;
-    ASSERT_TRUE(Client::Scenes::DrawGameRaven(m_owner, projected).HasValue());
+    ASSERT_TRUE(Client::Actors::Drawing::DrawGameRaven(m_owner, projected).HasValue());
     EXPECT_EQ(m_owner.darkSpirit->byte38d, 15);
 
-    Client::Scenes::FaunaDrawCarry carry;
-    auto world = std::make_unique<Client::Scenes::WorldState>();
+    Client::Kernel::PoseBuffer carry;
+    auto world = std::make_unique<Client::Kernel::WorldState>();
     const auto actors = world->Actors();
     actors[3].position = {1200.0f, 1300.0f, 40.0f};
     const auto& joints = world->DrawTail().joints;
     GameRavenPass pass = Pass();
     pass.carry = &carry;
     pass.world = world.get();
-    const auto end = Client::Scenes::DrawGameRaven(m_owner, pass);
+    const auto end = Client::Actors::Drawing::DrawGameRaven(m_owner, pass);
     ASSERT_TRUE(end.HasValue()) << end.Error();
     EXPECT_EQ(m_owner.darkSpirit->byte38d, 0);
     EXPECT_EQ(m_owner.darkSpirit->state, 0);
@@ -2018,7 +1608,7 @@ TEST_F(GameRavenTest, TheEndOfTheShoutLooksAtTheAttackTarget)
     ASSERT_EQ(carry.meshes[1].normals.size(), 1u);
     EXPECT_EQ(carry.meshes[1].normals[0], bits(0xbd78f129u, 0x3dd79713u, 0x3f307a40u));
     Client::Crt::CrtRandom replay;
-    std::vector<Client::Scenes::JointState> twin(joints.size());
+    std::vector<Client::Kernel::JointState> twin(joints.size());
     for (std::size_t corner = 0; corner < 3; ++corner)
     {
         SCOPED_TRACE(corner);
@@ -2028,7 +1618,7 @@ TEST_F(GameRavenTest, TheEndOfTheShoutLooksAtTheAttackTarget)
         glm::vec3 angles{static_cast<float>(-pitch), 0.0f, static_cast<float>(turn + 30.0)};
         glm::vec3 first = corners[corner];
         glm::vec3 second = actors[3].position;
-        ASSERT_TRUE(Client::Scenes::CreateFaunaJoint(twin,
+        ASSERT_TRUE(Client::Joints::CreateFaunaJoint(twin,
                                                      {.type = 0x613,
                                                       .firstPosition = first,
                                                       .secondPosition = second,
@@ -2040,7 +1630,7 @@ TEST_F(GameRavenTest, TheEndOfTheShoutLooksAtTheAttackTarget)
                                                       .skill = 0,
                                                       .skillSerial = 0,
                                                       .target = -1},
-                                                     replay, Client::Scenes::JointOwnerKind::Actor)
+                                                     replay, Client::Kernel::JointOwnerKind::Actor)
                         .HasValue());
         const auto& joint = joints[corner];
         ASSERT_TRUE(joint.alive);
@@ -2056,11 +1646,11 @@ TEST_F(GameRavenTest, TheEndOfTheShoutLooksAtTheAttackTarget)
     EXPECT_FALSE(joints[3].alive);
     EXPECT_EQ(m_random.State(), replay.State());
 
-    // Sin el cuervo posado en este dibujo (sin el buffer de la pose), el scratch es de otro modelo: corta.
+    // Without the raven posed in this draw (without the pose buffer), the scratch belongs to another model: it stops.
     m_owner.darkSpirit->state = 6;
     m_owner.darkSpirit->byte38d = 15;
     m_owner.darkSpirit->alpha = 0.0f;
-    const auto stale = Client::Scenes::DrawGameRaven(m_owner, pass);
+    const auto stale = Client::Actors::Drawing::DrawGameRaven(m_owner, pass);
     ASSERT_FALSE(stale.HasValue());
     EXPECT_NE(stale.Error().find("0x418a8c"), std::string::npos) << stale.Error();
 }
@@ -2069,7 +1659,7 @@ TEST_F(GameRavenTest, AnOwnerWithoutRavenDrawsNothing)
 {
     m_owner.darkSpirit.reset();
 
-    const auto result = Client::Scenes::DrawGameRaven(m_owner, Pass());
+    const auto result = Client::Actors::Drawing::DrawGameRaven(m_owner, Pass());
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(m_batch.Vertices().empty());

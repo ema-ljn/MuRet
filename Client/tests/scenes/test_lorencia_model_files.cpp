@@ -1,4 +1,4 @@
-#include "Scenes/LorenciaModelFiles.h"
+#include "Assets/LorenciaModelFiles.h"
 
 #include "Data/Models/ModelFiles.h"
 
@@ -11,10 +11,9 @@
 
 namespace
 {
-// Tuplas transcritas del contrato ASM independiente de 0x616ec0, main.exe SHA-256
-// c32bbd5f16ca400c7cfc71fa5f4cd573c57f146dd19a6da52fdd1007abaca26a.
-// Contrato cotejado con ASM: CALL 0x619a21..0x619ea1; research 05, tabla de Lorencia.
-// Orden de CALL, no de ID: SteelWall va después de StoneMuWall y Cannon antes de Bridge.
+// Tuples transcribed from the independent ASM contract of 0x616ec0, main.exe SHA-256
+// c32bbd5f16ca400c7cfc71fa5f4cd573c57f146dd19a6da52fdd1007abaca26a: CALL 0x619a21..0x619ea1; research 05, the
+// Lorencia table. CALL order, not ID order: SteelWall goes after StoneMuWall and Cannon before Bridge.
 TEST(LorenciaModelFilesTest, KeepsTheOriginalCallOrderAndFileNumbers)
 {
     struct Request
@@ -53,7 +52,7 @@ TEST(LorenciaModelFilesTest, KeepsTheOriginalCallOrderAndFileNumbers)
         {0x8f, "Furniture", 4},    {0x90, "Furniture", 5},      {0x91, "Furniture", 6},      {0x92, "Furniture", 7},
         {0x96, "Candle", 1},       {0x97, "Beer", 1},           {0x98, "Beer", 2},           {0x99, "Beer", 3},
     }};
-    const auto files = Client::Scenes::LorenciaModelFiles();
+    const auto files = Client::Assets::LorenciaModelFiles();
     ASSERT_EQ(files.size(), Expected.size());
     for (std::size_t index = 0; index < Expected.size(); ++index)
     {
@@ -64,10 +63,10 @@ TEST(LorenciaModelFilesTest, KeepsTheOriginalCallOrderAndFileNumbers)
     }
 }
 
-// Los huecos no se rellenan con ObjectNN: no hay duplicados ni IDs fuera del bloque 0..159.
+// The gaps are not filled with ObjectNN: no duplicates and no IDs outside block 0..159.
 TEST(LorenciaModelFilesTest, RequestsTheNamedFilesFromObject1WithoutFillingTheHoles)
 {
-    const auto files = Client::Scenes::LorenciaModelFiles();
+    const auto files = Client::Assets::LorenciaModelFiles();
     std::array<bool, 160> requested{};
     for (const Client::Data::Models::ModelFile& file : files)
     {

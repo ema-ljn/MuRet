@@ -10,16 +10,16 @@
 #include <span>
 #include <vector>
 
-// Client::Data::Tables::LoadQuestTable: quest.bmd (0x418d10), 200 registros de 0x2a8 con el XOR3 de 0x418de0 desde el
-// primer byte de cada uno. Las misiones son inventadas.
+// quest.bmd (0x418d10): 200 records of 0x2a8 with 0x418de0's XOR3 from each one's first byte. The quests are made
+// up.
 namespace
 {
 using Client::Data::DataError;
-using Client::Data::Tables::LoadQuestTable;
-using Client::Data::Tables::NameOf;
-using Client::Data::Tables::QuestCount;
-using Client::Data::Tables::QuestRecordSize;
-using Client::Data::Tables::QuestTableSize;
+using Client::Tables::LoadQuestTable;
+using Client::Tables::NameOf;
+using Client::Tables::QuestCount;
+using Client::Tables::QuestRecordSize;
+using Client::Tables::QuestTableSize;
 
 void Put(std::span<std::byte> bytes, std::size_t offset, std::uint32_t value, std::size_t size)
 {
@@ -30,7 +30,7 @@ void Put(std::span<std::byte> bytes, std::size_t offset, std::uint32_t value, st
 std::vector<std::byte> EncryptedFile(std::vector<std::byte> plain)
 {
     for (std::size_t i = 0; i < QuestCount; ++i)
-        Client::Core::Xor3(std::span(plain).subspan(i * QuestRecordSize, QuestRecordSize));
+        Client::Crypto::Xor3(std::span(plain).subspan(i * QuestRecordSize, QuestRecordSize));
     return plain;
 }
 
@@ -44,7 +44,7 @@ TEST(QuestTable, ReadsEachFieldOfARecordAtItsOffset)
     const char name[] = "Una prueba";
     for (std::size_t i = 0; i + 1 < sizeof(name); ++i)
         record[5 + i] = static_cast<std::byte>(name[i]);
-    // El segundo pedido (+0x26 + 0x14): ítems 3/4, nivel 5, 6 de ellos, condición 9, la clase 2 y los diálogos.
+    // The second request (+0x26 + 0x14): items 3/4, level 5, 6 of them, condition 9, class 2 and the dialogs.
     const std::size_t entry = 0x26 + 0x14;
     Put(record, entry + 1, 1, 1);
     Put(record, entry + 2, 3, 1);
@@ -57,7 +57,7 @@ TEST(QuestTable, ReadsEachFieldOfARecordAtItsOffset)
     Put(record, entry + 0xe, 12, 2);
     Put(record, entry + 0x10, 13, 2);
     Put(record, entry + 0x12, 0xfffe, 2);
-    // La última condición (+0x168 + 15 · 0x14).
+    // The last condition (+0x168 + 15 · 0x14).
     const std::size_t condition = 0x168 + 15 * 0x14;
     Put(record, condition + 1, 0xff, 1);
     Put(record, condition + 2, 0xffff, 2);
@@ -92,7 +92,7 @@ TEST(QuestTable, ReadsEachFieldOfARecordAtItsOffset)
     EXPECT_EQ(last.maxLevel, 40);
     EXPECT_EQ(last.zen, 0x89abcdefu);
     EXPECT_EQ(last.failDialog, 77);
-    EXPECT_EQ(loaded.Value()[6], Client::Data::Tables::QuestRecord{});
+    EXPECT_EQ(loaded.Value()[6], Client::Tables::QuestRecord{});
 }
 
 TEST(QuestTable, ANameWithoutZeroKeepsItsThirtyTwoBytes)
@@ -105,9 +105,9 @@ TEST(QuestTable, ANameWithoutZeroKeepsItsThirtyTwoBytes)
     EXPECT_EQ(NameOf(loaded.Value()[0]).size(), 0x20u);
 }
 
-// 0x418d7c..0x418dba con el fread de 0x69fecb: con un registro y 4 bytes, el segundo tiene sus cuentas y el resto del
-// primero, que el XOR3 vuelve a cifrar; el tercero, el bloque descifrado otra vez. Con menos de un registro, el resto
-// del bloque sin iniciar es un error (Q-C1127).
+// 0x418d7c..0x418dba with 0x69fecb's fread: with a record and 4 bytes, the second has its counts and the rest of the
+// first, which the XOR3 encrypts again; the third, the block decrypted again. With less than a record, the rest of the
+// uninitialized block is an error (Q-C1127).
 TEST(QuestTable, AShortFileKeepsWhatItsFreadLeaves)
 {
     const auto tooShort = LoadQuestTable(std::vector<std::byte>(QuestRecordSize - 1));
@@ -122,8 +122,8 @@ TEST(QuestTable, AShortFileKeepsWhatItsFreadLeaves)
     Put(plain, QuestRecordSize, 7, 2);
     Put(plain, QuestRecordSize + 2, 8, 2);
     std::vector<std::byte> file = plain;
-    Client::Core::Xor3(std::span(file).first(QuestRecordSize));
-    Client::Core::Xor3(std::span(file).subspan(QuestRecordSize, QuestRecordSize));
+    Client::Crypto::Xor3(std::span(file).first(QuestRecordSize));
+    Client::Crypto::Xor3(std::span(file).subspan(QuestRecordSize, QuestRecordSize));
     file.resize(QuestRecordSize + 4);
 
     const auto loaded = LoadQuestTable(file);

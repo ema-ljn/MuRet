@@ -1,5 +1,5 @@
 #include "Network/Xor32Packet.h"
-#include "Scenes/GameChat.h"
+#include "Chat/GameChat.h"
 
 #include "Input/Key.h"
 
@@ -8,28 +8,30 @@
 #include "Core/Log.h"
 #include "Crt/CrtRandom.h"
 #include "Data/Models/Model.h"
-#include "Data/Models/PlayerModels.h"
+#include "Tables/PlayerModels.h"
 #include "Tables/TextTable.h"
 #include "Input/TextInputEvent.h"
 #include "Protocol/Outgoing.h"
 #include "Models/ModelTextureSlots.h"
+#include "Models/Skeleton.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
-#include "Scenes/ActorState.h"
-#include "Scenes/EventGlobals.h"
-#include "Scenes/FaunaModels.h"
-#include "Scenes/LoginModels.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
-#include "UI/ChatInput.h"
-#include "UI/ChatLog.h"
+#include "Kernel/ActorState.h"
+#include "Events/EventGlobals.h"
+#include "Assets/FaunaModels.h"
+#include "FrontEnd/LoginModels.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
+#include "Ui/ChatInput.h"
+#include "Tables/MacroFile.h"
+#include "Ui/ChatLog.h"
 #include "Platform/IClipboard.h"
-#include "UI/MessageArea.h"
-#include "UI/OldControls.h"
-#include "UI/OldWindowBase.h"
-#include "UI/OldWindows.h"
-#include "UI/PanelRegistry.h"
-#include "UI/WhisperSenders.h"
+#include "Ui/MessageArea.h"
+#include "Ui/OldControls.h"
+#include "Ui/OldWindowBase.h"
+#include "Ui/OldWindows.h"
+#include "Ui/PanelRegistry.h"
+#include "Chat/WhisperSenders.h"
 
 #include "support/Bytes.h"
 #include "support/ChatTexts.h"
@@ -41,6 +43,9 @@
 #include "support/SyntheticModels.h"
 #include "support/TemporaryFolder.h"
 #include "support/TextureFiles.h"
+#include "Chat/ChatRuntime.h"
+#include "Ui/GameUiState.h"
+#include "Social/SocialState.h"
 
 #include <gtest/gtest.h>
 
@@ -54,18 +59,18 @@
 #include <utility>
 #include <vector>
 
-// La entrada del chat en el juego (CL8 hito 3; 06 § El chat): Enter, lo tecleado, el C1 00 y el C1 02, y las macros.
-// Los textos y los nombres son inventados.
+// The chat input in the game (CL8 milestone 3; 06 § El chat): Enter, what is typed, the C1 00 and the C1 02, and the
+// macros. The texts and the names are made up.
 namespace
 {
+using Client::Chat::GameChatContext;
 using Client::Crt::CrtRandom;
+using Client::Kernel::WorldState;
 using Client::Render::Text::FontKind;
 using Client::Render::Text::ITextMeasure;
 using Client::Render::Text::TextExtent;
-using Client::Scenes::GameChatContext;
-using Client::Scenes::WorldState;
 
-// 0x554a40: el registro propio, abierto y cerrado una vez.
+// 0x554a40: the own record, opened and closed once.
 constexpr int WhisperRandoms = 3848;
 
 class LetterMeasure final : public ITextMeasure
@@ -77,7 +82,7 @@ public:
     }
 };
 
-class FakeClipboard final : public Client::UI::IClipboard
+class FakeClipboard final : public Client::Platform::IClipboard
 {
 public:
     [[nodiscard]] std::optional<std::string> ReadText() override
@@ -109,7 +114,7 @@ CrtRandom Advanced(CrtRandom random, int count)
     return random;
 }
 
-// Un paquete en claro: el tipo, el largo, el código, el nombre de diez bytes hasta su '\0' y el texto hasta el suyo.
+// A packet in the clear: the type, the length, the code, the ten-byte name up to its '\0' and the text up to its own.
 struct Said
 {
     std::uint8_t opcode = 0;
@@ -137,13 +142,13 @@ protected:
     {
         SetTheHeroName("Heroe");
         world.OwnCharacter().level = 10;
-        world.Actors()[world.Runtime().hero].type = Client::Data::Models::PlayerSkeletonModel;
-        models.Set(Client::Data::Models::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
+        world.Hero().type = Client::Tables::PlayerSkeletonModel;
+        models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
     }
 
     void SetTheHeroName(std::string_view name)
     {
-        auto& hero = world.Actors()[world.Runtime().hero];
+        auto& hero = world.Hero();
         hero.name.fill(std::byte{0});
         for (std::size_t i = 0; i < name.size() && i < hero.name.size(); ++i)
             hero.name[i] = static_cast<std::byte>(name[i]);
@@ -161,77 +166,80 @@ protected:
                                .screen = {640, 480},
                                .send = [this](Client::Protocol::Outgoing packet) { sent.push_back(std::move(packet)); },
                                .clipboard = &clipboard,
-                               .models = &models};
+                               .models = &models,
+                               .faunaModels = &faunaModels};
     }
 
     Client::Core::Expected<void, std::string> Type(std::string_view typed)
     {
-        return Client::Scenes::TypeInTheGameChat(Context(), typed);
+        return Client::Chat::TypeInTheGameChat(Context(), typed);
     }
 
-    Client::UI::ChatInputState& Input()
+    Client::Ui::ChatInputState& Input()
     {
-        return world.Runtime().chat.input;
+        return world.Runtime().chatInput;
     }
 
-    Client::UI::OldEdit& FocusAnOldEdit()
+    Client::Ui::OldEdit& FocusAnOldEdit()
     {
         auto& manager = world.Runtime().oldWindows;
-        Client::UI::OldWindow box;
-        box.kind = Client::UI::OldWindowKind::AddFriendBox;
+        Client::Ui::OldWindow box;
+        box.kind = Client::Ui::OldWindowKind::AddFriendBox;
         box.base.id = 10;
         box.add.edit.base.id = 11;
         box.add.edit.base.parent = box.base.id;
         auto [window, inserted] = manager.windows.emplace(box.base.id, std::move(box));
         EXPECT_TRUE(inserted);
         manager.focusedEdit = window->second.add.edit.base.id;
-        Input().focus = Client::UI::ChatFocus::OldWindow;
+        Input().focus = Client::Ui::ChatFocus::OldWindow;
         return window->second.add.edit;
     }
 
-    // Fauna conserva el backend hasta destruirse: debe vivir más que WorldState, incluso si falla un ASSERT.
+    // The fauna models keep the backend until they are destroyed: it must outlive them, even if an ASSERT fails.
     Client::Tests::FakeTextureStore m_faunaStore;
+    Client::Assets::FaunaModels faunaModels;
     WorldState world;
     CrtRandom random;
-    Client::Data::Text::TextTable texts = Client::Tests::MakeTextTable(Client::Tests::ChatTexts());
+    Client::Tables::TextTable texts = Client::Tests::MakeTextTable(Client::Tests::ChatTexts());
     std::vector<std::string> filter;
     LetterMeasure letters;
     std::vector<Client::Protocol::Outgoing> sent;
-    Client::Scenes::SingleModelLibrary models;
+    Client::FrontEnd::SingleModelLibrary models;
     FakeClipboard clipboard;
 };
 
-// Un C1 05 18 [direction] [action] en claro, con el XOR32.
+// A C1 05 18 [direction] [action] in the clear, with the XOR32.
 bool IsTheAction(const Client::Protocol::Outgoing& sent, std::uint8_t direction, std::uint8_t action)
 {
     return Client::Tests::SameBytes(Client::Network::Xor32Decode(sent.packet).Bytes(),
                                     Client::Tests::Bytes({0xc1, 5, 0x18, direction, action}));
 }
 
-// 0x4b5468..0x4b5554: con el campo vacío, Enter lo abre (los EDIT a la vista y el foco en el del mensaje) o lo cierra.
+// 0x4b5468..0x4b5554: with the field empty, Enter opens it (the EDITs in view and the focus on the message one) or
+// closes it.
 TEST_F(GameChat, EnterOpensAndClosesTheEmptyField)
 {
     const auto before = random.State();
     ASSERT_TRUE(Type("abc\r").HasValue());
     EXPECT_TRUE(world.Runtime().ui.chatOpen);
     EXPECT_TRUE(Input().shown);
-    EXPECT_EQ(Input().focus, Client::UI::ChatFocus::Message);
-    EXPECT_EQ(world.Runtime().ui.focusedList, Client::UI::ChatMessageEditId);
-    // Lo de antes de abrir lo descartó la ventana del juego.
+    EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Message);
+    EXPECT_EQ(world.Runtime().ui.focusedList, Client::Ui::ChatMessageEditId);
+    // What was there before opening was dropped by the game window.
     EXPECT_EQ(Input().message.text.Value(), "");
 
     ASSERT_TRUE(Type("\r").HasValue());
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
     EXPECT_FALSE(Input().shown);
-    EXPECT_EQ(Input().focus, Client::UI::ChatFocus::Game);
+    EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Game);
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(random.State(), before);
 }
 
-// Los casos de Enter con los diálogos del zen y de la tienda personal, en Lorencia y en Devias.
+// The Enter cases with the zen and personal shop dialogs, in Lorencia and in Devias.
 constexpr std::int32_t Lorencia = 0;
 constexpr std::int32_t Devias = 2;
-// 0x4b54e1: el diálogo del zen del comercio y del almacén.
+// 0x4b54e1: the zen dialog of the trade and the warehouse.
 constexpr std::int32_t MoneyDialog = 0x73;
 
 class GameChatOnTheMaps : public GameChat, public ::testing::WithParamInterface<std::int32_t>
@@ -243,7 +251,7 @@ protected:
     }
 };
 
-// 0x4b5515..0x4b554d: abrir el chat deja el largo del campo en 0x2a y apaga el modo del zen (0x77f3b6a).
+// 0x4b5515..0x4b554d: opening the chat leaves the field's length at 0x2a and turns off the zen mode (0x77f3b6a).
 TEST_P(GameChatOnTheMaps, OpeningTheChatLeavesTheMoneyMode)
 {
     world.Runtime().social.moneyField = 1;
@@ -254,68 +262,68 @@ TEST_P(GameChatOnTheMaps, OpeningTheChatLeavesTheMoneyMode)
     EXPECT_EQ(world.Runtime().social.dialogFieldLimit, 0x2a);
 }
 
-// 0x4b54e1..0x4b5513: con el campo cerrado, el EDIT de [0x5763504] vacío (lo que se lee) y el diálogo 0x73, Enter no
-// abre el chat: le pone el texto en 0 al EDIT y el foco en la ventana del juego (el dibujo del 0x73 se lo devuelve,
-// 0x6308b8).
+// 0x4b54e1..0x4b5513: with the field closed, the EDIT of [0x5763504] empty (what is read) and the dialog 0x73, Enter
+// does not open the chat: it sets the EDIT's text to 0 and the focus on the game window (the 0x73's draw gives it
+// back, 0x6308b8).
 TEST_P(GameChatOnTheMaps, TheMoneyDialogEmptiesItsEdit)
 {
     world.Runtime().dialogs.current = MoneyDialog;
-    Input().focus = Client::UI::ChatFocus::Dialog;
+    Input().focus = Client::Ui::ChatFocus::Dialog;
     const auto before = random.State();
     ASSERT_TRUE(Type("\r").HasValue());
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
     EXPECT_EQ(Input().dialogEdit.text.Value(), "");
-    EXPECT_EQ(Input().focus, Client::UI::ChatFocus::Game);
+    EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Game);
     EXPECT_EQ(world.Runtime().dialogs.current, MoneyDialog);
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(random.State(), before);
 }
 
-// 0x4b5397..0x4b5435: con el campo cerrado, lo que se lee es el EDIT del diálogo; con el modo del zen va con atoi.
+// 0x4b5397..0x4b5435: with the field closed, what is read is the dialog's EDIT; with the zen mode, through atoi.
 TEST_P(GameChatOnTheMaps, TheDialogEditIsReadWithTheFieldClosed)
 {
     world.Runtime().dialogs.current = MoneyDialog;
     world.Runtime().social.moneyField = 1;
     Input().dialogEdit.text.SetText("250");
-    Input().dialogEdit.base.state = Client::UI::ShownWindow;
-    Input().focus = Client::UI::ChatFocus::Dialog;
+    Input().dialogEdit.base.state = Client::Ui::ShownWindow;
+    Input().focus = Client::Ui::ChatFocus::Dialog;
     ASSERT_TRUE(Type("\r").HasValue());
     EXPECT_EQ(world.Runtime().social.typedMoney, 250);
     EXPECT_EQ(Input().dialogEdit.text.Value(), "");
-    EXPECT_EQ(Input().dialogEdit.base.state, Client::UI::HiddenWindow);
-    EXPECT_EQ(Input().focus, Client::UI::ChatFocus::Game);
+    EXPECT_EQ(Input().dialogEdit.base.state, Client::Ui::HiddenWindow);
+    EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Game);
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
     EXPECT_TRUE(sent.empty());
 }
 
-// 0x4b5563..0x4b55ae: con el modo del zen, lo escrito va con atoi a 0x77f3b6c (los blancos, el signo y las cifras hasta
-// la primera que no lo es) y no se dice; después, el EDIT de [0x5763504] vacío y oculto, y el salto a 0x4b8886, que
-// cierra el campo.
+// 0x4b5563..0x4b55ae: with the zen mode, what was typed goes through atoi to 0x77f3b6c (the blanks, the sign and the
+// digits up to the first one that is not) and is not said; then, the EDIT of [0x5763504] empty and hidden, and the
+// jump to 0x4b8886, which closes the field.
 TEST_P(GameChatOnTheMaps, TheTypedMoneyGoesThroughAtoiAndIsNotSaid)
 {
     for (const auto& [typed, money] : {std::pair<std::string_view, std::int32_t>{" 1234\r", 1234},
                                        std::pair<std::string_view, std::int32_t>{"-12zen\r", -12}})
     {
-        Client::UI::ClearTheChatFields(Input());
-        Client::UI::ResetTheTextBuffers(Input(), false);
+        Client::Ui::ClearTheChatFields(Input());
+        Client::Ui::ResetTheTextBuffers(Input(), false);
         world.Runtime().ui.chatOpen = false;
         ASSERT_TRUE(Type("\r").HasValue());
         world.Runtime().social.moneyField = 1;
         Input().dialogEdit.text.SetText("7");
-        Input().dialogEdit.base.state = Client::UI::ShownWindow;
+        Input().dialogEdit.base.state = Client::Ui::ShownWindow;
         const auto before = random.State();
         ASSERT_TRUE(Type(typed).HasValue());
         EXPECT_EQ(world.Runtime().social.typedMoney, money) << typed;
         EXPECT_EQ(Input().dialogEdit.text.Value(), "") << typed;
-        EXPECT_EQ(Input().dialogEdit.base.state, Client::UI::HiddenWindow) << typed;
+        EXPECT_EQ(Input().dialogEdit.base.state, Client::Ui::HiddenWindow) << typed;
         EXPECT_FALSE(world.Runtime().ui.chatOpen) << typed;
         EXPECT_TRUE(sent.empty());
         EXPECT_EQ(random.State(), before);
     }
 }
 
-// 0x4b55b3..0x4b560f: con 0x78aba60 en 1, lo escrito es el título de la tienda personal y no se dice: si 0x5ebbd0 lo
-// deja va a 0x78aba64; si no, el aviso 1130 del tipo 1 sin nombre.
+// 0x4b55b3..0x4b560f: with 0x78aba60 at 1, what was typed is the personal shop's title and is not said: if 0x5ebbd0
+// allows it, it goes to 0x78aba64; if not, the notice 1130 of type 1 without a name.
 TEST_P(GameChatOnTheMaps, TheShopTitleModeKeepsOrRefusesTheTitle)
 {
     auto& shop = world.Runtime().social.personalShop;
@@ -326,18 +334,18 @@ TEST_P(GameChatOnTheMaps, TheShopTitleModeKeepsOrRefusesTheTitle)
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
     EXPECT_TRUE(sent.empty());
 
-    // Dos blancos seguidos al final: 0x5ebbd0 no lo deja y el título queda.
+    // Two blanks in a row at the end: 0x5ebbd0 does not allow it and the title stays.
     ASSERT_TRUE(Type("\rOtra  \r").HasValue());
     EXPECT_EQ(shop.ownTitle, "Tienda inventada");
     const auto& entries = world.Runtime().chat.log.entries;
     EXPECT_TRUE(
-        std::ranges::any_of(entries, [](const Client::UI::ChatEntry& entry)
-                            { return entry.text == "aviso titulo" && entry.type == Client::UI::SystemMessage; }));
+        std::ranges::any_of(entries, [](const Client::Ui::ChatEntry& entry)
+                            { return entry.text == "aviso titulo" && entry.type == Client::Ui::SystemMessage; }));
     EXPECT_TRUE(sent.empty());
 }
 
-// 0x56d776: "/no ver puestos" apaga los carteles del mapa (+0x14 de 0x7245c8) con el aviso 1139 del tipo 2, y después
-// sale como chat; "/ver puestos" los prende con el 1138 del tipo 1.
+// 0x56d776: "/no ver puestos" turns off the map's signs (+0x14 of 0x7245c8) with the notice 1139 of type 2, and then
+// goes out as chat; "/ver puestos" turns them on with the 1138 of type 1.
 TEST_P(GameChatOnTheMaps, TheSignCommandsReachTheShopSigns)
 {
     auto& shops = world.Runtime().social.personalShop;
@@ -346,8 +354,8 @@ TEST_P(GameChatOnTheMaps, TheSignCommandsReachTheShopSigns)
     EXPECT_EQ(shops.signsShown, 0);
     ASSERT_FALSE(entries.empty());
     EXPECT_TRUE(
-        std::ranges::any_of(entries, [](const Client::UI::ChatEntry& entry)
-                            { return entry.text == "aviso sin carteles" && entry.type == Client::UI::ErrorMessage; }));
+        std::ranges::any_of(entries, [](const Client::Ui::ChatEntry& entry)
+                            { return entry.text == "aviso sin carteles" && entry.type == Client::Ui::ErrorMessage; }));
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Decode(sent[0]).text, "/no ver puestos");
 
@@ -355,14 +363,14 @@ TEST_P(GameChatOnTheMaps, TheSignCommandsReachTheShopSigns)
     ASSERT_TRUE(Type("\r/ver puestos\r").HasValue());
     EXPECT_EQ(shops.signsShown, 1);
     EXPECT_TRUE(
-        std::ranges::any_of(entries, [](const Client::UI::ChatEntry& entry)
-                            { return entry.text == "aviso carteles" && entry.type == Client::UI::SystemMessage; }));
+        std::ranges::any_of(entries, [](const Client::Ui::ChatEntry& entry)
+                            { return entry.text == "aviso carteles" && entry.type == Client::Ui::SystemMessage; }));
 }
 
 INSTANTIATE_TEST_SUITE_P(TwoMaps, GameChatOnTheMaps, ::testing::Values(Lorencia, Devias));
 
-// El chat: el C1 00 con el nombre del héroe, el freno, el historial, el área vieja al final y el campo cerrado. No
-// saca ningún rand().
+// The chat: the C1 00 with the hero's name, the brake, the history, the old area at the end and the field closed. It
+// draws no rand().
 TEST_F(GameChat, EnterSaysWhatWasTyped)
 {
     world.Runtime().chat.area.firstShown = 0;
@@ -379,7 +387,7 @@ TEST_F(GameChat, EnterSaysWhatWasTyped)
     EXPECT_EQ(random.State(), before);
     EXPECT_EQ(Input().brake, 0x46);
     EXPECT_EQ(Input().history.said.front(), "hola");
-    EXPECT_EQ(world.Runtime().chat.area.firstShown, Client::UI::FirstShownRow);
+    EXPECT_EQ(world.Runtime().chat.area.firstShown, Client::Ui::FirstShownRow);
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
     EXPECT_FALSE(Input().shown);
     EXPECT_EQ(Input().message.text.Value(), "");
@@ -409,14 +417,14 @@ TEST_F(GameChat, MessageAndWhisperFieldsUseXpWindows1252BytesOnTheWire)
     EXPECT_TRUE(whisper.text == messageBytes);
 }
 
-// 0x4691e0 → 0x467fe0 → 0x467b10: mensaje y destinatario usan el mismo EDIT; las teclas de navegación
-// pasan al procedimiento anterior del control, no al WndProc del juego que sólo entiende Tab/Enter/Backspace.
+// 0x4691e0 → 0x467fe0 → 0x467b10: the message and the recipient use the same EDIT; the navigation keys go to the
+// control's previous procedure, not to the game's WndProc, which only understands Tab/Enter/Backspace.
 TEST_F(GameChat, OrderedInputEventsMoveAndEditBothChatCarets)
 {
     ASSERT_TRUE(Type("\r").HasValue());
-    for (const auto field : {Client::UI::MessageField, Client::UI::WhisperField})
+    for (const auto field : {Client::Ui::MessageField, Client::Ui::WhisperField})
     {
-        Client::UI::FocusTheChatField(Input(), field);
+        Client::Ui::FocusTheChatField(Input(), field);
         const std::array events{
             Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Text, .text = "abcd"},
             Client::Input::TextInputEvent{
@@ -426,9 +434,9 @@ TEST_F(GameChat, OrderedInputEventsMoveAndEditBothChatCarets)
             Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Text, .text = "x"},
         };
 
-        ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), events).HasValue());
+        ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), events).HasValue());
 
-        const auto* edit = Client::UI::ChatEditWithFocus(Input());
+        const auto* edit = Client::Ui::ChatEditWithFocus(Input());
         ASSERT_NE(edit, nullptr);
         EXPECT_EQ(edit->text.Value(), "axbcd");
         EXPECT_EQ(edit->text.Cursor(), 2u);
@@ -454,7 +462,7 @@ TEST_F(GameChat, OrderedChatClipboardAndDeleteUseTheSharedXpEdit)
         Client::Input::TextInputEvent{
             .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::X, .text = {}, .ctrl = true},
     };
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), select).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), select).HasValue());
     EXPECT_EQ(clipboard.contents, std::optional<std::string>("é"));
     EXPECT_EQ(Input().message.text.Value(), "az");
     EXPECT_EQ(clipboard.writes, 2);
@@ -468,7 +476,7 @@ TEST_F(GameChat, OrderedChatClipboardAndDeleteUseTheSharedXpEdit)
         Client::Input::TextInputEvent{
             .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Enter, .text = {}},
     };
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), paste).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), paste).HasValue());
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Decode(sent.front()).opcode, 0x00);
     EXPECT_EQ(Decode(sent.front()).text, std::string("a\x80", 2));
@@ -480,8 +488,8 @@ TEST_F(GameChat, TabKeepsBothChatTextsAndSelectsTheNewFieldBeforeWhispering)
     ASSERT_TRUE(Type("\rmensaje\tDestino").HasValue());
     const std::array tab{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Tab, .text = {}}};
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), tab).HasValue());
-    EXPECT_EQ(Input().focus, Client::UI::ChatFocus::Message);
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), tab).HasValue());
+    EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Message);
     EXPECT_EQ(Input().message.text.Selected(), "mensaje");
     EXPECT_EQ(Input().whisper.text.Value(), "Destino");
 
@@ -490,10 +498,10 @@ TEST_F(GameChat, TabKeepsBothChatTextsAndSelectsTheNewFieldBeforeWhispering)
         Client::Input::TextInputEvent{
             .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Tab, .text = {}},
     };
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), edited).HasValue());
-    EXPECT_EQ(Input().focus, Client::UI::ChatFocus::Whisper);
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), edited).HasValue());
+    EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Whisper);
     EXPECT_EQ(Input().whisper.text.Selected(), "Destino");
-    EXPECT_EQ(world.Runtime().ui.focusedList, Client::UI::ChatWhisperEditId);
+    EXPECT_EQ(world.Runtime().ui.focusedList, Client::Ui::ChatWhisperEditId);
     EXPECT_EQ(Input().message.text.Value(), "nuevo");
     ASSERT_TRUE(Type("\r").HasValue());
     ASSERT_EQ(sent.size(), 1u);
@@ -515,9 +523,9 @@ TEST_F(GameChat, ChatPreeditCannotSendOrChangeFocusBeforeCommittedText)
         Client::Input::TextInputEvent{
             .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Tab, .text = {}},
     };
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), preedit).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), preedit).HasValue());
     EXPECT_TRUE(sent.empty());
-    EXPECT_EQ(Input().focus, Client::UI::ChatFocus::Message);
+    EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Message);
     EXPECT_EQ(Input().message.text.Value(), "ab");
     EXPECT_EQ(Input().message.compositionText, "preview");
     EXPECT_EQ(Input().message.compositionStart, 1);
@@ -528,7 +536,7 @@ TEST_F(GameChat, ChatPreeditCannotSendOrChangeFocusBeforeCommittedText)
         Client::Input::TextInputEvent{
             .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Enter, .text = {}},
     };
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), commit).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), commit).HasValue());
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Decode(sent.front()).text, std::string("ab\xe9", 3));
     EXPECT_TRUE(Input().message.compositionText.empty());
@@ -536,7 +544,7 @@ TEST_F(GameChat, ChatPreeditCannotSendOrChangeFocusBeforeCommittedText)
 
 TEST_F(GameChat, OrderedInputEventsEditTheFocusedOldWindowField)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     const std::array events{
         Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Text, .text = "ac"},
         Client::Input::TextInputEvent{
@@ -544,7 +552,7 @@ TEST_F(GameChat, OrderedInputEventsEditTheFocusedOldWindowField)
         Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Text, .text = "b"},
     };
 
-    const auto result = Client::Scenes::TypeTheGameInput(Context(), events);
+    const auto result = Client::Chat::TypeTheGameInput(Context(), events);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(edit.text.Value(), "abc");
@@ -554,7 +562,7 @@ TEST_F(GameChat, OrderedInputEventsEditTheFocusedOldWindowField)
 
 TEST_F(GameChat, ShiftMovementSelectsTextThatDeleteRemoves)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abcdef");
     const std::array events{
         Client::Input::TextInputEvent{
@@ -571,7 +579,7 @@ TEST_F(GameChat, ShiftMovementSelectsTextThatDeleteRemoves)
             .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Delete, .text = {}},
     };
 
-    const auto result = Client::Scenes::TypeTheGameInput(Context(), events);
+    const auto result = Client::Chat::TypeTheGameInput(Context(), events);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(edit.text.Value(), "cdef");
@@ -581,11 +589,11 @@ TEST_F(GameChat, ShiftMovementSelectsTextThatDeleteRemoves)
 
 TEST_F(GameChat, OldEditTypingUsesXpWindows1252Bytes)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     const std::array events{
         Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Text, .text = "€Ａ漢"}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), events).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), events).HasValue());
 
     EXPECT_EQ(edit.text.Size(), 3u);
     EXPECT_TRUE(edit.text.Value() == std::string("\x80"
@@ -595,26 +603,26 @@ TEST_F(GameChat, OldEditTypingUsesXpWindows1252Bytes)
 
 TEST_F(GameChat, OldEditClipboardCopiesCutsAndPastesInXpEncoding)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText(std::string("a\xe9z", 3));
     edit.text.Select(1, 2);
     const std::array copy{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::C, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), copy).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), copy).HasValue());
     EXPECT_TRUE(clipboard.contents == std::optional<std::string>("é"));
     EXPECT_TRUE(edit.text.HasSelection());
 
     const std::array cut{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::X, .text = {}, .ctrl = true}};
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), cut).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), cut).HasValue());
     EXPECT_TRUE(edit.text.Value() == "az");
     EXPECT_TRUE(clipboard.contents == std::optional<std::string>("é"));
 
     clipboard.contents = "€";
     const std::array paste{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::V, .text = {}, .ctrl = true}};
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), paste).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), paste).HasValue());
     EXPECT_TRUE(edit.text.Value() == std::string("a\x80"
                                                  "z",
                                                  3));
@@ -624,7 +632,7 @@ TEST_F(GameChat, OldEditClipboardCopiesCutsAndPastesInXpEncoding)
 
 TEST_F(GameChat, OldEditClipboardErrorsKeepSelectionAndEmptyPasteReplacesIt)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abcd");
     edit.text.Select(1, 3);
     edit.draws = 8;
@@ -632,14 +640,14 @@ TEST_F(GameChat, OldEditClipboardErrorsKeepSelectionAndEmptyPasteReplacesIt)
     const std::array paste{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::V, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), paste).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), paste).HasValue());
     EXPECT_TRUE(edit.text.Value() == "abcd");
     EXPECT_TRUE(edit.text.HasSelection());
     EXPECT_EQ(edit.draws, 0);
 
     clipboard.readFails = false;
     clipboard.contents = std::string{};
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), paste).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), paste).HasValue());
     EXPECT_TRUE(edit.text.Value() == "ad");
     EXPECT_FALSE(edit.text.HasSelection());
     EXPECT_EQ(clipboard.reads, 2);
@@ -647,7 +655,7 @@ TEST_F(GameChat, OldEditClipboardErrorsKeepSelectionAndEmptyPasteReplacesIt)
 
 TEST_F(GameChat, OldEditCutKeepsTheSelectionWhenClipboardWriteFails)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abcd");
     edit.text.Select(1, 3);
     edit.draws = 8;
@@ -655,7 +663,7 @@ TEST_F(GameChat, OldEditCutKeepsTheSelectionWhenClipboardWriteFails)
     const std::array cut{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::X, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), cut).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), cut).HasValue());
 
     EXPECT_TRUE(edit.text.Value() == "abcd");
     EXPECT_TRUE(edit.text.HasSelection());
@@ -665,14 +673,14 @@ TEST_F(GameChat, OldEditCutKeepsTheSelectionWhenClipboardWriteFails)
 
 TEST_F(GameChat, OldEditCtrlBackspaceInsertsTheNativeDeleteByte)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("ab");
     const std::array events{Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Key,
                                                           .key = Client::Input::Key::Backspace,
                                                           .text = {},
                                                           .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), events).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), events).HasValue());
 
     EXPECT_EQ(edit.text.Size(), 3u);
     EXPECT_TRUE(edit.text.Value() == std::string("ab\x7f", 3));
@@ -680,7 +688,7 @@ TEST_F(GameChat, OldEditCtrlBackspaceInsertsTheNativeDeleteByte)
 
 TEST_F(GameChat, OldEditCtrlAIsTheNativeNoOp)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abcd");
     edit.text.Select(1, 3);
     edit.compositionText = "preedit";
@@ -688,7 +696,7 @@ TEST_F(GameChat, OldEditCtrlAIsTheNativeNoOp)
     const std::array selectAll{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::A, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), selectAll).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), selectAll).HasValue());
 
     EXPECT_TRUE(edit.text.Value() == "abcd");
     EXPECT_TRUE(edit.text.HasSelection());
@@ -699,13 +707,13 @@ TEST_F(GameChat, OldEditCtrlAIsTheNativeNoOp)
 
 TEST_F(GameChat, OldEditCtrlCWithoutSelectionStillResetsTheCaretBlink)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abc");
     edit.draws = 8;
     const std::array copy{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::C, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), copy).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), copy).HasValue());
 
     EXPECT_EQ(edit.draws, 0);
     EXPECT_FALSE(edit.text.HasSelection());
@@ -714,13 +722,13 @@ TEST_F(GameChat, OldEditCtrlCWithoutSelectionStillResetsTheCaretBlink)
 
 TEST_F(GameChat, OldEditCtrlXWithoutSelectionStillResetsTheCaretBlink)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abc");
     edit.draws = 8;
     const std::array cut{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::X, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), cut).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), cut).HasValue());
 
     EXPECT_EQ(edit.draws, 0);
     EXPECT_EQ(edit.text.Value(), "abc");
@@ -729,7 +737,7 @@ TEST_F(GameChat, OldEditCtrlXWithoutSelectionStillResetsTheCaretBlink)
 
 TEST_F(GameChat, OldEditCtrlVReadFailureStillResetsTheCaretBlink)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abc");
     edit.text.Select(1, 2);
     edit.draws = 8;
@@ -737,7 +745,7 @@ TEST_F(GameChat, OldEditCtrlVReadFailureStillResetsTheCaretBlink)
     const std::array paste{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::V, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), paste).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), paste).HasValue());
 
     EXPECT_EQ(edit.draws, 0);
     EXPECT_EQ(edit.text.Value(), "abc");
@@ -746,7 +754,7 @@ TEST_F(GameChat, OldEditCtrlVReadFailureStillResetsTheCaretBlink)
 
 TEST_F(GameChat, OldEditCtrlCCancelsNothingAndResetsBlinkDuringComposition)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abc");
     edit.text.Select(1, 2);
     edit.compositionText = "preedit";
@@ -754,7 +762,7 @@ TEST_F(GameChat, OldEditCtrlCCancelsNothingAndResetsBlinkDuringComposition)
     const std::array copy{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::C, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), copy).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), copy).HasValue());
 
     EXPECT_EQ(edit.draws, 0);
     EXPECT_TRUE(edit.text.HasSelection());
@@ -763,7 +771,7 @@ TEST_F(GameChat, OldEditCtrlCCancelsNothingAndResetsBlinkDuringComposition)
 
 TEST_F(GameChat, OldEditCtrlXPreservesSelectionAndResetsBlinkDuringComposition)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abc");
     edit.text.Select(1, 2);
     edit.compositionText = "preedit";
@@ -771,7 +779,7 @@ TEST_F(GameChat, OldEditCtrlXPreservesSelectionAndResetsBlinkDuringComposition)
     const std::array cut{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::X, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), cut).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), cut).HasValue());
 
     EXPECT_EQ(edit.draws, 0);
     EXPECT_EQ(edit.text.Value(), "abc");
@@ -781,7 +789,7 @@ TEST_F(GameChat, OldEditCtrlXPreservesSelectionAndResetsBlinkDuringComposition)
 
 TEST_F(GameChat, OldEditCtrlVDoesNotReadAndResetsBlinkDuringComposition)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abc");
     edit.text.Select(1, 2);
     edit.compositionText = "preedit";
@@ -789,7 +797,7 @@ TEST_F(GameChat, OldEditCtrlVDoesNotReadAndResetsBlinkDuringComposition)
     const std::array paste{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::V, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), paste).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), paste).HasValue());
 
     EXPECT_EQ(edit.draws, 0);
     EXPECT_EQ(edit.text.Value(), "abc");
@@ -799,7 +807,7 @@ TEST_F(GameChat, OldEditCtrlVDoesNotReadAndResetsBlinkDuringComposition)
 
 TEST_F(GameChat, OldEditCtrlBackspaceDuringCompositionStillResetsTheCaretBlink)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abc");
     edit.text.SetCursor(2);
     edit.compositionText = "preedit";
@@ -807,7 +815,7 @@ TEST_F(GameChat, OldEditCtrlBackspaceDuringCompositionStillResetsTheCaretBlink)
     const std::array backspace{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Backspace, .text = {}}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), backspace).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), backspace).HasValue());
 
     EXPECT_EQ(edit.draws, 0);
     EXPECT_EQ(edit.text.Value(), "abc");
@@ -817,7 +825,7 @@ TEST_F(GameChat, OldEditCtrlBackspaceDuringCompositionStillResetsTheCaretBlink)
 
 TEST_F(GameChat, LegacyBackspaceDuringCompositionStillResetsTheCaretBlink)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abc");
     edit.text.SetCursor(2);
     edit.compositionText = "preedit";
@@ -833,7 +841,7 @@ TEST_F(GameChat, LegacyBackspaceDuringCompositionStillResetsTheCaretBlink)
 
 TEST_F(GameChat, FocusLossCancellationAllowsBackspaceAndEnterAfterRefocus)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("ab");
     edit.compositionText = "preedit";
     const std::array cancel{Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Composition,
@@ -841,7 +849,7 @@ TEST_F(GameChat, FocusLossCancellationAllowsBackspaceAndEnterAfterRefocus)
                                                           .compositionStart = 0,
                                                           .compositionLength = 0}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), cancel).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), cancel).HasValue());
     ASSERT_TRUE(edit.compositionText.empty());
     const std::array keys{
         Client::Input::TextInputEvent{
@@ -850,17 +858,17 @@ TEST_F(GameChat, FocusLossCancellationAllowsBackspaceAndEnterAfterRefocus)
             .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Enter, .text = {}},
     };
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), keys).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), keys).HasValue());
 
     EXPECT_EQ(edit.text.Value(), "a");
     const auto& parentQueue = world.Runtime().oldWindows.windows.at(10).base.queue;
     ASSERT_EQ(parentQueue.size(), 1u);
-    EXPECT_EQ(parentQueue.front().type, Client::UI::EnterMessage);
+    EXPECT_EQ(parentQueue.front().type, Client::Ui::EnterMessage);
 }
 
 TEST_F(GameChat, CtrlWordMovementUsesTheXpByteBoundaries)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("ab cd ef");
     const std::array keys{
         Client::Input::TextInputEvent{
@@ -879,20 +887,20 @@ TEST_F(GameChat, CtrlWordMovementUsesTheXpByteBoundaries)
                                       .ctrl = true},
     };
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), keys).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), keys).HasValue());
 
     EXPECT_EQ(edit.text.Cursor(), 6u);
 }
 
 TEST_F(GameChat, CtrlDeleteRemovesOnlyToTheEndOfTheXpLine)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("ab cd ef");
     edit.text.SetCursor(3);
     const std::array erase{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Delete, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), erase).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), erase).HasValue());
 
     EXPECT_EQ(edit.text.Value(), "ab ");
     EXPECT_EQ(edit.text.Cursor(), 3u);
@@ -900,7 +908,7 @@ TEST_F(GameChat, CtrlDeleteRemovesOnlyToTheEndOfTheXpLine)
 
 TEST_F(GameChat, ShiftCtrlMovementKeepsTheActiveWordCaretAndAnchor)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("ab cd ef");
     const std::array keys{
         Client::Input::TextInputEvent{
@@ -917,7 +925,7 @@ TEST_F(GameChat, ShiftCtrlMovementKeepsTheActiveWordCaretAndAnchor)
                                       .ctrl = true},
     };
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), keys).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), keys).HasValue());
 
     EXPECT_EQ(edit.text.Cursor(), 3u);
     EXPECT_TRUE(edit.text.HasSelection());
@@ -927,13 +935,13 @@ TEST_F(GameChat, ShiftCtrlMovementKeepsTheActiveWordCaretAndAnchor)
 
 TEST_F(GameChat, CtrlDeleteWithSelectionDeletesOnlyTheSelection)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("ab cd ef");
     edit.text.Select(1, 3);
     const std::array erase{Client::Input::TextInputEvent{
         .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Delete, .text = {}, .ctrl = true}};
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), erase).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), erase).HasValue());
 
     EXPECT_EQ(edit.text.Value(), "acd ef");
     EXPECT_EQ(edit.text.Cursor(), 1u);
@@ -942,7 +950,7 @@ TEST_F(GameChat, CtrlDeleteWithSelectionDeletesOnlyTheSelection)
 
 TEST_F(GameChat, OldEditUpDownTabAndEnterResetBlinkWithoutChangingTextDuringComposition)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("abc");
     edit.text.SetCursor(1);
     edit.compositionText = "preedit";
@@ -958,7 +966,7 @@ TEST_F(GameChat, OldEditUpDownTabAndEnterResetBlinkWithoutChangingTextDuringComp
             .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Enter, .text = {}},
     };
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), events).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), events).HasValue());
 
     EXPECT_TRUE(edit.text.Value() == "abc");
     EXPECT_EQ(edit.text.Cursor(), 1u);
@@ -969,7 +977,7 @@ TEST_F(GameChat, OldEditUpDownTabAndEnterResetBlinkWithoutChangingTextDuringComp
 
 TEST_F(GameChat, CompositionIsSeparateAndTextInputCommitsItOnce)
 {
-    Client::UI::OldEdit& edit = FocusAnOldEdit();
+    Client::Ui::OldEdit& edit = FocusAnOldEdit();
     edit.text.SetText("ab");
     edit.text.SetCursor(1);
     const std::array preedit{
@@ -979,7 +987,7 @@ TEST_F(GameChat, CompositionIsSeparateAndTextInputCommitsItOnce)
                                       .compositionLength = 3},
     };
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), preedit).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), preedit).HasValue());
 
     EXPECT_EQ(edit.text.Value(), "ab");
     EXPECT_EQ(edit.compositionText, "preview");
@@ -989,7 +997,7 @@ TEST_F(GameChat, CompositionIsSeparateAndTextInputCommitsItOnce)
     const std::array cancel{
         Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Composition, .text = {}},
     };
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), cancel).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), cancel).HasValue());
     EXPECT_TRUE(edit.compositionText.empty());
     EXPECT_EQ(edit.text.Value(), "ab");
 
@@ -997,7 +1005,7 @@ TEST_F(GameChat, CompositionIsSeparateAndTextInputCommitsItOnce)
         Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Composition, .text = "preview"},
         Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Text, .text = "é"},
     };
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), commit).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), commit).HasValue());
     EXPECT_EQ(edit.text.Value(), std::string("a\xe9"
                                              "b",
                                              3));
@@ -1012,7 +1020,7 @@ TEST_F(GameChat, OrderedInputEventsSendTheGameChatOnce)
         Client::Input::TextInputEvent{.kind = Client::Input::TextInputEvent::Kind::Text, .text = "\r"},
     };
 
-    const auto result = Client::Scenes::TypeTheGameInput(Context(), events);
+    const auto result = Client::Chat::TypeTheGameInput(Context(), events);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     ASSERT_EQ(sent.size(), 1u);
@@ -1028,18 +1036,18 @@ TEST_F(GameChat, OrderedEnterKeyUsesTheLegacyGameChatExactlyOnce)
             .kind = Client::Input::TextInputEvent::Kind::Key, .key = Client::Input::Key::Enter, .text = {}},
     };
 
-    ASSERT_TRUE(Client::Scenes::TypeTheGameInput(Context(), events).HasValue());
+    ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), events).HasValue());
 
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_TRUE(Decode(sent.front()).text == "hola");
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
 }
 
-// 0x4b56cc y 0x576eb0: un emote en lo dicho, con el héroe parado, lo anima y manda dos C1 05 18 iguales antes del
-// C1 00 (Q-C776), con la dirección de su ángulo. No saca ningún rand().
+// 0x4b56cc and 0x576eb0: an emote in what was said, with the hero standing, animates it and sends two equal C1 05 18
+// before the C1 00 (Q-C776), with its angle's direction. It draws no rand().
 TEST_F(GameChat, AnEmoteSendsItsActionsBeforeTheChat)
 {
-    auto& hero = world.Actors()[world.Runtime().hero];
+    auto& hero = world.Hero();
     hero.animation.action = 1;
     hero.angles.z = 100.0f;
     ASSERT_TRUE(Type("\r").HasValue());
@@ -1056,8 +1064,46 @@ TEST_F(GameChat, AnEmoteSendsItsActionsBeforeTheChat)
     EXPECT_EQ(random.State(), before);
 }
 
-// El modelo del transformado se carga realmente en fauna; el proveedor base sólo tiene Player.
-// 0x576abf→0x4ea030 debe consultar ese modelo incluso antes de que el primer dibujo ligue WorldModels.
+// MuRet's added emote, when none of the 95 is in what was said: its action twice before the C1 00.
+TEST_F(GameChat, AnAddedEmoteSendsItsActionBeforeTheChat)
+{
+    Client::Models::Skeleton player = Client::Tests::PlayerActionsSkeleton();
+    player.actions.resize(210);
+    models.Set(Client::Tables::PlayerSkeletonModel, {}, player, {});
+    world.Runtime().addedEmotes = {
+        {.action = 205, .elfAction = 205, .keysPerStep = 0.32f, .repeats = true, .triggers = {"wave"}}};
+    auto& hero = world.Hero();
+    hero.animation.action = 1;
+    hero.angles.z = 100.0f;
+    ASSERT_TRUE(Type("\r").HasValue());
+
+    const auto said = Type("a big wave\r");
+
+    ASSERT_TRUE(said.HasValue()) << said.Error();
+    ASSERT_EQ(sent.size(), 3u);
+    EXPECT_TRUE(IsTheAction(sent[0], 3, 205));
+    EXPECT_TRUE(IsTheAction(sent[1], 3, 205));
+    EXPECT_EQ(Decode(sent[2]).text, "a big wave");
+    EXPECT_EQ(hero.animation.action, 205);
+}
+
+// The original's 95 come first: an added emote with one of their triggers is not reached.
+TEST_F(GameChat, TheOriginalEmotesComeBeforeTheAddedOnes)
+{
+    world.Runtime().addedEmotes = {
+        {.action = 205, .elfAction = 205, .keysPerStep = 0.32f, .repeats = true, .triggers = {"^^"}}};
+    world.Hero().animation.action = 1;
+    world.Hero().angles.z = 100.0f;
+    ASSERT_TRUE(Type("\r").HasValue());
+
+    ASSERT_TRUE(Type("hola ^^\r").HasValue());
+
+    ASSERT_EQ(sent.size(), 3u);
+    EXPECT_TRUE(IsTheAction(sent[0], 3, 0x8e));
+}
+
+// The transformed one's model is really loaded in fauna; the base provider only has Player.
+// 0x576abf→0x4ea030 must query that model even before the first draw binds WorldModels.
 TEST_F(GameChat, ATransformedHeroUsesItsLoadedFaunaModelBeforeSendingTheChat)
 {
     Client::Tests::TemporaryFolder folder{"emote-fauna"};
@@ -1076,16 +1122,16 @@ TEST_F(GameChat, ATransformedHeroUsesItsLoadedFaunaModelBeforeSendingTheChat)
     Client::Tests::WriteSceneFile(folder.Path(), "Monster/emote.OZT", Client::Tests::PlainOzt(2, 2));
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Render::Models::ModelTextureSlots slots{{0x41c}};
-    Client::Scenes::FaunaModelLoadContext load{folder.Path(), m_faunaStore, log, slots};
-    const auto loaded = world.FaunaResources().LoadMonster(9, 0, load);
+    Client::Models::ModelTextureSlots slots{{0x41c}};
+    Client::Assets::FaunaModelLoadContext load{folder.Path(), m_faunaStore, log, slots};
+    const auto loaded = faunaModels.LoadMonster(9, 0, load);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
-    auto& hero = world.Actors()[world.Runtime().hero];
+    auto& hero = world.Hero();
     hero.type = 0x15b;
     hero.animation.action = 1;
     hero.angles.z = 100.0f;
-    ASSERT_EQ(models.SkeletonOf(hero.type), nullptr);
-    ASSERT_NE(world.FaunaResources().SkeletonOf(hero.type), nullptr);
+    ASSERT_EQ(models.SkeletonOf(Client::Models::ModelId{hero.type}), nullptr);
+    ASSERT_NE(faunaModels.SkeletonOf(Client::Models::ModelId{hero.type}), nullptr);
     const auto before = random.State();
     const auto said = Type("\rhola ^^\r");
     ASSERT_TRUE(said.HasValue()) << said.Error();
@@ -1093,15 +1139,14 @@ TEST_F(GameChat, ATransformedHeroUsesItsLoadedFaunaModelBeforeSendingTheChat)
     EXPECT_TRUE(IsTheAction(sent[0], 3, 0x8e));
     EXPECT_TRUE(IsTheAction(sent[1], 3, 0x8e));
     EXPECT_EQ(Decode(sent[2]).text, "hola ^^");
-    EXPECT_EQ(hero.animation.action, 1); // El modelo de ocho acciones no contiene 0xaf; 0x4ea030 no la cambia.
+    EXPECT_EQ(hero.animation.action, 1); // The eight-action model does not contain 0xaf; 0x4ea030 does not change it.
     EXPECT_EQ(random.State(), before);
 }
 
-// Caminando, solo el C1 18 del caso y el héroe no se anima; montado fuera de la zona segura (la compuerta de la CL8),
-// ninguno.
+// Walking, only the case's C1 18 and the hero is not animated; mounted outside the safe zone (the CL8 gate), none.
 TEST_F(GameChat, AWalkingHeroSendsOnlyTheCaseAndAMountedOneNone)
 {
-    auto& hero = world.Actors()[world.Runtime().hero];
+    auto& hero = world.Hero();
     hero.animation.action = 0x0f;
     ASSERT_TRUE(Type("\rbueno;\r").HasValue());
     ASSERT_EQ(sent.size(), 2u);
@@ -1120,7 +1165,7 @@ TEST_F(GameChat, AWalkingHeroSendsOnlyTheCaseAndAMountedOneNone)
     EXPECT_EQ(hero.animation.action, 1);
 }
 
-// 0x5767940: con el freno arriba de 0x32 no sale nada; con menos, no sale lo mismo que antes.
+// 0x5767940: with the brake above 0x32 nothing goes out; with less, the same as before does not go out.
 TEST_F(GameChat, TheBrakeStopsTheChat)
 {
     ASSERT_TRUE(Type("\runo\r").HasValue());
@@ -1137,8 +1182,8 @@ TEST_F(GameChat, TheBrakeStopsTheChat)
     EXPECT_EQ(sent.size(), 3u);
 }
 
-// El susurro: con el nombre del campo de al lado y el modo de F3, 0x554a40 abre y cierra el registro propio (3.848
-// rand()), y con el nivel manda el C1 02 y lo pone en el registro con el nombre del héroe y el tipo 0.
+// The whisper: with the name of the field next to it and the F3 mode, 0x554a40 opens and closes the own record (3848
+// rand()), and with the level it sends the C1 02 and puts it in the log with the hero's name and type 0.
 TEST_F(GameChat, TheWhisperGoesToTheNameOfTheSecondField)
 {
     ASSERT_TRUE(Type("\rpsst\tAlguien").HasValue());
@@ -1157,12 +1202,11 @@ TEST_F(GameChat, TheWhisperGoesToTheNameOfTheSecondField)
     ASSERT_FALSE(entries.empty());
     EXPECT_EQ(entries.front().name, "Heroe");
     EXPECT_EQ(entries.front().text, "psst");
-    EXPECT_EQ(entries.front().type, Client::UI::WhisperMessage);
-    // El susurro no frena el chat.
+    EXPECT_EQ(entries.front().type, Client::Ui::WhisperMessage);
     EXPECT_EQ(Input().brake, 0);
 }
 
-// Por debajo del nivel 6 y sin el nombre en la lista de 0x77997f8: el aviso 479, sin paquete.
+// Below level 6 and without the name in the list of 0x77997f8: the notice 479, without a packet.
 TEST_F(GameChat, ALowLevelCannotWhisper)
 {
     world.OwnCharacter().level = 5;
@@ -1173,20 +1217,20 @@ TEST_F(GameChat, ALowLevelCannotWhisper)
     EXPECT_TRUE(sent.empty());
     ASSERT_FALSE(world.Runtime().chat.log.entries.empty());
     EXPECT_EQ(world.Runtime().chat.log.entries.front().text, "aviso nivel");
-    EXPECT_EQ(world.Runtime().chat.log.entries.front().type, Client::UI::SystemMessage);
+    EXPECT_EQ(world.Runtime().chat.log.entries.front().type, Client::Ui::SystemMessage);
 }
 
-// Con el nombre entre los que susurraron (0x77997f8, que llena el 02 que llega), el nivel bajo no frena.
+// With the name among those who whispered (0x77997f8, which the incoming 02 fills), the low level does not stop it.
 TEST_F(GameChat, ALowLevelMayAnswerWhoWhispered)
 {
     world.OwnCharacter().level = 5;
-    Client::UI::RememberTheWhisperSender(world.Runtime().chat.whisperSenders, 5, "Alguien");
+    Client::Chat::RememberTheWhisperSender(world.Runtime().chat.whisperSenders, 5, "Alguien");
     ASSERT_TRUE(Type("\rpsst\tAlguien\r").HasValue());
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Decode(sent[0]).opcode, 0x02);
 }
 
-// Sin el modo de F3, o con '/' adelante, va al chat aunque haya un nombre.
+// Without the F3 mode, or with '/' in front, it goes to the chat even if there is a name.
 TEST_F(GameChat, WithoutTheWhisperModeItGoesToTheChat)
 {
     Input().whisperMode = false;
@@ -1195,7 +1239,7 @@ TEST_F(GameChat, WithoutTheWhisperModeItGoesToTheChat)
     EXPECT_EQ(Decode(sent[0]).opcode, 0x00);
 }
 
-// 0x4b5a4f..0x4b5b00: /whisper off y on (los textos 264 y 265) cambian 0x77f3b98 y avisan, sin paquete.
+// 0x4b5a4f..0x4b5b00: /whisper off and on (the texts 264 and 265) change 0x77f3b98 and notify, without a packet.
 TEST_F(GameChat, TheWhisperSwitchesWarnWithoutSending)
 {
     ASSERT_TRUE(Type("\r/callar\r").HasValue());
@@ -1208,16 +1252,16 @@ TEST_F(GameChat, TheWhisperSwitchesWarnWithoutSending)
     EXPECT_TRUE(sent.empty());
 }
 
-// Muriéndose, /move no sale; lo demás sí.
+// Dying, /move does not go out; the rest does.
 TEST_F(GameChat, ADyingHeroDoesNotSayMove)
 {
-    world.Actors()[world.Runtime().hero].dying = 1;
+    world.Hero().dying = 1;
     ASSERT_TRUE(Type("\r/mover\r").HasValue());
     EXPECT_TRUE(sent.empty());
-    EXPECT_EQ(world.Runtime().panels.overlayMode, Client::UI::MoveOverlayMode);
+    EXPECT_EQ(world.Runtime().panels.overlayMode, Client::Ui::MoveOverlayMode);
 }
 
-// 0x622b40 con 1: lo que tiene una palabra de Filter.bmd sale como el texto 570.
+// 0x622b40 with 1: what has a Filter.bmd word goes out as the text 570.
 TEST_F(GameChat, AFilteredWordSaysTheDots)
 {
     filter = {"feo"};
@@ -1226,7 +1270,7 @@ TEST_F(GameChat, AFilteredWordSaysTheDots)
     EXPECT_EQ(Decode(sent[0]).text, "...");
 }
 
-// Con "webzen" en el nombre del héroe solo sale lo que empieza con '/' o con '!'.
+// With "webzen" in the hero's name only what starts with '/' or with '!' goes out.
 TEST_F(GameChat, AWebzenNameOnlySaysCommands)
 {
     SetTheHeroName("webzenA");
@@ -1237,7 +1281,7 @@ TEST_F(GameChat, AWebzenNameOnlySaysCommands)
     EXPECT_EQ(sent.size(), 1u);
 }
 
-// 0x4b5269: en Chaos Castle, fuera de la zona segura, Enter no hace nada; tampoco con el diálogo 0x7d.
+// 0x4b5269: in Chaos Castle, outside the safe zone, Enter does nothing; nor with the dialog 0x7d.
 TEST_F(GameChat, ChaosCastleAndSomeDialogsBlockEnter)
 {
     world.Runtime().map = 18;
@@ -1249,28 +1293,28 @@ TEST_F(GameChat, ChaosCastleAndSomeDialogsBlockEnter)
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
 }
 
-// CL9 hito 11: con el foco en el EDIT de [0x5763504] (la entrada del número de serie), la subclase 0x467b10 filtra lo
-// tecleado con +0x4c en 2 (cifras y letras, las minúsculas en mayúscula), el borrar es del EDIT y el Tab y el Enter van
-// a la ventana del juego: con 0x78abb00 en 3 el Enter solo prende 0x5763588 (0x4b52f6). Nada llega a los campos del
-// chat.
+// CL9 milestone 11: with the focus on the EDIT of [0x5763504] (the serial number input), the subclass 0x467b10
+// filters what is typed with +0x4c at 2 (digits and letters, lowercase to uppercase), the erasing is the EDIT's and
+// the Tab and the Enter go to the game window: with 0x78abb00 at 3 the Enter only sets 0x5763588 (0x4b52f6). Nothing
+// reaches the chat fields.
 TEST_F(GameChat, TheSerialEditFiltersWhatIsTyped)
 {
     world.Runtime().panels.field78abb00 = 3;
     world.Runtime().events.serialEntry = true;
-    Input().focus = Client::UI::ChatFocus::Dialog;
-    Input().dialogEdit.filter = Client::UI::UppercaseLettersAndDigitsEdit;
+    Input().focus = Client::Ui::ChatFocus::Dialog;
+    Input().dialogEdit.filter = Client::Ui::UppercaseLettersAndDigitsEdit;
     Input().dialogEdit.text.SetLimit(12);
     ASSERT_TRUE(Type("ab-1 c\bz9\r\t").HasValue());
     EXPECT_EQ(Input().dialogEdit.text.Value(), "AB1Z9");
     EXPECT_EQ(Input().message.text.Value(), "");
-    EXPECT_EQ(Input().focus, Client::UI::ChatFocus::Dialog);
+    EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Dialog);
     EXPECT_TRUE(world.Runtime().ui.enterPressed);
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
     EXPECT_TRUE(sent.empty());
 }
 
-// 0x4b540a: con el campo cerrado, Enter lee el texto del EDIT de [0x5763504] y, sin el modo del zen ni el del título,
-// lo dice; el salto a 0x4b8886 no vacía el EDIT, y sale otra vez con el Enter siguiente.
+// 0x4b540a: with the field closed, Enter reads the text of the EDIT of [0x5763504] and, without the zen mode or the
+// title one, says it; the jump to 0x4b8886 does not empty the EDIT, and it goes out again with the next Enter.
 TEST_F(GameChat, WithTheFieldClosedEnterSaysTheSerialEdit)
 {
     Input().dialogEdit.text.SetText("AB12");
@@ -1281,8 +1325,9 @@ TEST_F(GameChat, WithTheFieldClosedEnterSaysTheSerialEdit)
     EXPECT_EQ(Input().dialogEdit.text.Value(), "AB12");
 }
 
-// 0x4b5616 y 0x4b8888: con 0x77f3b6b prendido y 0x78abb00 en otro valor (un 94 de otro tipo sobre la entrada, Q-C1346),
-// Enter pone el campo elegido en 0 y nada más: no dice, no vacía el buffer y no cierra el campo.
+// 0x4b5616 and 0x4b8888: with 0x77f3b6b set and 0x78abb00 at another value (a 94 of another type over the input,
+// Q-C1346), Enter sets the chosen field to 0 and nothing more: it does not say, does not empty the buffer and does not
+// close the field.
 TEST_F(GameChat, AStuckSerialEntrySwallowsEnter)
 {
     world.Runtime().panels.field78abb00 = 1;
@@ -1290,18 +1335,18 @@ TEST_F(GameChat, AStuckSerialEntrySwallowsEnter)
     ASSERT_TRUE(Type("\rhola").HasValue());
     ASSERT_TRUE(world.Runtime().ui.chatOpen);
     Input().field = 1;
-    Input().focus = Client::UI::ChatFocus::Message;
+    Input().focus = Client::Ui::ChatFocus::Message;
     const auto before = random.State();
     ASSERT_TRUE(Type("\r").HasValue());
     EXPECT_TRUE(sent.empty());
-    EXPECT_EQ(Input().field, Client::UI::MessageField);
+    EXPECT_EQ(Input().field, Client::Ui::MessageField);
     EXPECT_TRUE(world.Runtime().ui.chatOpen);
     EXPECT_EQ(std::string_view(Input().messageBuffer.data()), "hola");
     EXPECT_EQ(Input().message.text.Value(), "hola");
     EXPECT_EQ(random.State(), before);
 }
 
-// Un comando que se atiende (/1) no manda nada ni vuelve el área vieja, pero cierra el campo.
+// A command that is handled (/1) sends nothing and does not bring back the old area, but closes the field.
 TEST_F(GameChat, AHandledCommandOnlyClosesTheField)
 {
     world.Runtime().chat.area.firstShown = 0;
@@ -1310,11 +1355,11 @@ TEST_F(GameChat, AHandledCommandOnlyClosesTheField)
     EXPECT_EQ(Input().macros[0], "hola");
     EXPECT_EQ(world.Runtime().chat.area.firstShown, 0);
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
-    EXPECT_EQ(world.Runtime().lastSoundId, Client::UI::ChatButtonSound);
+    EXPECT_EQ(world.Runtime().lastSoundId, Client::Ui::ChatButtonSound);
 }
 
-// 0x56c68b..0x56cdfc desde el chat: /trade con el elegido al lado manda el C1 05 36 y el aviso 475 sale armado con su
-// nombre (0x69fd9b) en el registro.
+// 0x56c68b..0x56cdfc from the chat: /trade with the selected one next to it sends the C1 05 36 and the notice 475
+// goes out built with its name (0x69fd9b) in the log.
 TEST_F(GameChat, TradeWithTheChosenSaysWhoWasAsked)
 {
     auto& runtime = world.Runtime();
@@ -1334,34 +1379,34 @@ TEST_F(GameChat, TradeWithTheChosenSaysWhoWasAsked)
     EXPECT_EQ(runtime.chat.log.entries.front().text, "pediste comerciar con Brezal");
 }
 
-// 0x5a119f..0x5a2b47: cada macro apretada sale como chat y deja el freno de las macros en 0x64, aunque el freno del
-// chat la pare.
+// 0x5a119f..0x5a2b47: each pressed macro goes out as chat and leaves the macros' brake at 0x64, even if the chat
+// brake stops it.
 TEST_F(GameChat, TheMacrosSayTheirTextAndLock)
 {
     Input().macros[0] = "uno";
     Input().macros[9] = "diez";
-    std::array<bool, Client::UI::MacroCount> pressed{};
+    std::array<bool, Client::Tables::MacroCount> pressed{};
     pressed[0] = true;
     pressed[9] = true;
     const auto before = random.State();
-    const auto said = Client::Scenes::SayTheMacros(Context(), pressed);
+    const auto said = Client::Chat::SayTheMacros(Context(), pressed);
     ASSERT_TRUE(said.HasValue()) << said.Error();
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Decode(sent[0]).text, "uno");
-    EXPECT_EQ(world.Runtime().hud.macroTime, Client::UI::MacroLockSteps);
+    EXPECT_EQ(world.Runtime().hud.macroTime, Client::Ui::MacroLockSteps);
     EXPECT_EQ(random.State(), before);
 }
 
-// Desde una macro (0x56c440 con 1), "/1 …" no guarda nada: sale como chat y frena.
+// From a macro (0x56c440 with 1), "/1 …" stores nothing: it goes out as chat and brakes.
 TEST_F(GameChat, FromAMacroTheNumbersAreNotCommands)
 {
     Input().macros[0] = "/1x";
-    std::array<bool, Client::UI::MacroCount> pressed{};
+    std::array<bool, Client::Tables::MacroCount> pressed{};
     pressed[0] = true;
-    ASSERT_TRUE(Client::Scenes::SayTheMacros(Context(), pressed).HasValue());
+    ASSERT_TRUE(Client::Chat::SayTheMacros(Context(), pressed).HasValue());
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Decode(sent[0]).text, "/1x");
     EXPECT_EQ(Input().macros[0], "/1x");
-    EXPECT_EQ(world.Runtime().hud.macroTime, Client::UI::MacroLockSteps);
+    EXPECT_EQ(world.Runtime().hud.macroTime, Client::Ui::MacroLockSteps);
 }
 } // namespace

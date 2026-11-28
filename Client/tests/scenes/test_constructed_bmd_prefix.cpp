@@ -1,10 +1,10 @@
-#include "Scenes/ConstructedBmdPrefix.h"
+#include "Assets/ConstructedBmdPrefix.h"
 
 #include "Crt/CrtRandom.h"
 #include "Models/Skeleton.h"
-#include "Scenes/FaunaMotion.h"
-#include "Scenes/FaunaModels.h"
-#include "Scenes/FaunaObject.h"
+#include "Fauna/FaunaMotion.h"
+#include "Assets/FaunaModels.h"
+#include "Fauna/FaunaObject.h"
 
 #include <gtest/gtest.h>
 
@@ -12,7 +12,7 @@
 
 namespace
 {
-using Client::Scenes::ConstructedBmdPrefix;
+using Client::Assets::ConstructedBmdPrefix;
 TEST(ConstructedBmdPrefixTest, UninitializedAndZeroOffsetsDoNotInventAPredecessor)
 {
     ConstructedBmdPrefix prefix;
@@ -34,13 +34,13 @@ TEST(ConstructedBmdPrefixTest, EveryPositiveNativeOffsetProvesTheConstructorActi
         const auto* model = prefix.BorrowForSetAction();
         ASSERT_NE(model, nullptr);
         EXPECT_TRUE(model->actions.empty());
-        Client::Scenes::FaunaObject fish;
+        Client::Fauna::FaunaObject fish;
         fish.model = -1;
         fish.action = 2;
         fish.previousAction = 7;
         fish.frame = 9.25f;
         fish.previousFrame = 8.5f;
-        Client::Scenes::SetFaunaAction(fish, *model, 1);
+        Client::Fauna::SetFaunaAction(fish, *model, 1);
         EXPECT_EQ(fish.action, 2);
         EXPECT_EQ(fish.previousAction, 7);
         EXPECT_EQ(fish.frame, 9.25f);
@@ -63,15 +63,15 @@ TEST(ConstructedBmdPrefixTest, RejectsImpossibleOffsetsWithoutChangingAnExisting
 }
 TEST(ConstructedBmdPrefixTest, TheProductionFaunaOwnerKeepsTheLoanAcrossRebindingAndResourceRelease)
 {
-    Client::Scenes::FaunaModels resources;
+    Client::Assets::FaunaModels resources;
     EXPECT_EQ(resources.PrefixModel(), nullptr);
     EXPECT_FALSE(resources.PrefixOffset());
     ASSERT_TRUE(resources.InitializePrefix(9).HasValue());
     const auto* borrowed = resources.PrefixModel();
     ASSERT_NE(borrowed, nullptr);
     EXPECT_EQ(resources.PrefixOffset(), 9);
-    EXPECT_EQ(resources.SkeletonOf(0xffff), nullptr);
-    EXPECT_EQ(resources.Find(0xffff), nullptr);
+    EXPECT_EQ(resources.SkeletonOf(Client::Models::ModelId{0xffff}), nullptr);
+    EXPECT_EQ(resources.Find(Client::Models::ModelId{0xffff}), nullptr);
     resources.Bind(nullptr);
     resources.Release();
     EXPECT_EQ(resources.PrefixModel(), borrowed);

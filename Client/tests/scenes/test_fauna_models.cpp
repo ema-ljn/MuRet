@@ -1,7 +1,7 @@
-#include "Scenes/FaunaModels.h"
+#include "Assets/FaunaModels.h"
 #include "Audio/Playback.h"
-#include "Scenes/MonsterKinds.h"
-#include "Scenes/MonsterModelTable.h"
+#include "Monsters/MonsterKinds.h"
+#include "Assets/MonsterModelTable.h"
 #include "Sound/MonsterSounds.h"
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
@@ -28,7 +28,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-#include "Scenes/WorldModels.h"
+#include "Assets/WorldModels.h"
 #include "support/GoldenDir.h"
 #include <cstdint>
 
@@ -39,8 +39,6 @@ class SoundRegistrationPlayback final : public Client::Audio::IPlayback
 public:
     void PlaySound(std::int32_t, std::optional<glm::vec3>, bool) override {}
     void StopSound(std::int32_t, bool) override {}
-    void PlayMusic(std::string_view, bool) override {}
-    void StopMusic() override {}
     void SetEffectsVolume(std::uint8_t) override {}
     void SetListener(glm::vec3) override {}
     void RegisterSound(std::int32_t id, std::string_view path) override
@@ -67,6 +65,26 @@ void WriteMonster(const std::filesystem::path& root, int number)
                                   Client::Tests::PlainBmd(Client::Tests::BmdContent(model), 0x0a));
     Client::Tests::WriteSceneFile(root, "Monster/fauna.OZT", Client::Tests::PlainOzt(2, 2));
 }
+TEST(FaunaModelsTest, AReaderWithoutTheModelsSeesNoModelAndTheZeroPose)
+{
+    const Client::Assets::FaunaModels& empty = Client::Assets::FaunaModelsOrEmpty(nullptr);
+
+    EXPECT_EQ(empty.SkeletonOf(Client::Models::ModelId{0x153}), nullptr);
+    EXPECT_EQ(empty.PoseKey(0x153), 0);
+    EXPECT_EQ(empty.PoseFrame(0x153), 0.0f);
+}
+
+TEST(FaunaModelsTest, AReaderWithTheModelsSeesTheirPose)
+{
+    Client::Assets::FaunaModels models;
+    models.RecordAnimation(0x153, 2.5f, 2);
+
+    const Client::Assets::FaunaModels& seen = Client::Assets::FaunaModelsOrEmpty(&models);
+
+    EXPECT_EQ(&seen, &models);
+    EXPECT_EQ(seen.PoseKey(0x153), 2);
+}
+
 TEST(FaunaModelsTest, CachedMonsterSoundsAreRegisteredAgainAfterWorldSoundRelease)
 {
     Client::Tests::TemporaryFolder folder{"fauna-model32-audio"};
@@ -74,11 +92,11 @@ TEST(FaunaModelsTest, CachedMonsterSoundsAreRegisteredAgainAfterWorldSoundReleas
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Render::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
-    Client::Scenes::FaunaModels models;
-    Client::Scenes::ModelSoundTable sounds;
+    Client::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
+    Client::Assets::FaunaModels models;
+    Client::Sound::ModelSoundTable sounds;
     SoundRegistrationPlayback audio;
-    Client::Scenes::FaunaModelLoadContext context{folder.Path(), store, log, slots, nullptr, &sounds, &audio};
+    Client::Assets::FaunaModelLoadContext context{folder.Path(), store, log, slots, nullptr, &sounds, &audio};
 
     ASSERT_TRUE(models.Prepare(0x1f, context).HasValue());
     const auto firstRegistration = audio.registrations;
@@ -100,13 +118,13 @@ TEST(FaunaModelsTest, PrepareLoadsMonster32AndItsExactActionStoresOnce)
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Render::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
-    Client::Scenes::FaunaModels models;
-    Client::Scenes::FaunaModelLoadContext context{folder.Path(), store, log, slots};
+    Client::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
+    Client::Assets::FaunaModels models;
+    Client::Assets::FaunaModelLoadContext context{folder.Path(), store, log, slots};
     const auto result = models.Prepare(0x1f, context);
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    ASSERT_NE(models.Find(0x171), nullptr);
-    const auto* skeleton = models.SkeletonOf(0x171);
+    ASSERT_NE(models.Find(Client::Models::ModelId{0x171}), nullptr);
+    const auto* skeleton = models.SkeletonOf(Client::Models::ModelId{0x171});
     ASSERT_NE(skeleton, nullptr);
     ASSERT_EQ(skeleton->actions.size(), 8U);
     EXPECT_FLOAT_EQ(skeleton->actions[0].speed, .25f);
@@ -119,14 +137,14 @@ TEST(FaunaModelsTest, PrepareLoadsMonster32AndItsExactActionStoresOnce)
     EXPECT_FLOAT_EQ(skeleton->actions[7].speed, .8f);
     EXPECT_FALSE(skeleton->actions[1].repeats);
     EXPECT_FALSE(skeleton->actions[6].repeats);
-    EXPECT_EQ(models.MeshTextures(0x171).front(), Client::Render::TextureSlot{0x500});
+    EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{0x171}).front(), Client::Render::TextureSlot{0x500});
     EXPECT_EQ(store.loadCalls, 1);
     EXPECT_TRUE(models.Prepare(0x1f, context).HasValue());
     EXPECT_EQ(store.loadCalls, 1);
     EXPECT_EQ(models.SoundFiles().size(), 3U);
 }
-// 0x613127: con `sounds`, la carga del 0x1f (con mallas) escribe la tabla de sonidos del 0x171 como el alta de un
-// monstruo (0x612c80); la segunda, que reutiliza el modelo, no la vuelve a escribir.
+// 0x613127: with `sounds`, the load of 0x1f (with meshes) writes the sound table of 0x171 as a monster's creation
+// does (0x612c80); the second, which reuses the model, does not write it again.
 TEST(FaunaModelsTest, PrepareWritesTheSoundTableOfTheLoadedMonster)
 {
     Client::Tests::TemporaryFolder folder{"fauna-model32-sounds"};
@@ -134,15 +152,15 @@ TEST(FaunaModelsTest, PrepareWritesTheSoundTableOfTheLoadedMonster)
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Render::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
-    Client::Scenes::FaunaModels models;
-    Client::Scenes::ModelSoundTable sounds;
-    Client::Scenes::FaunaModelLoadContext context{folder.Path(), store, log, slots, nullptr, &sounds};
+    Client::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
+    Client::Assets::FaunaModels models;
+    Client::Sound::ModelSoundTable sounds;
+    Client::Assets::FaunaModelLoadContext context{folder.Path(), store, log, slots, nullptr, &sounds};
     ASSERT_TRUE(models.Prepare(0x1f, context).HasValue());
-    Client::Scenes::ModelSoundTable expected;
-    Client::Scenes::WriteMonsterSounds(0x1f, expected);
+    Client::Sound::ModelSoundTable expected;
+    Client::Sound::WriteMonsterSounds(0x1f, expected);
     EXPECT_EQ(sounds, expected);
-    ASSERT_TRUE(Client::Scenes::WrittenSounds(sounds, 0x171).has_value());
+    ASSERT_TRUE(Client::Sound::WrittenSounds(sounds, 0x171).has_value());
     sounds.clear();
     ASSERT_TRUE(models.Prepare(0x1f, context).HasValue());
     EXPECT_TRUE(sounds.empty());
@@ -155,12 +173,12 @@ TEST(FaunaModelsTest, PrepareLoadsMonster34AndKeepsTheGenericActionSettings)
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Render::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
-    Client::Scenes::FaunaModels models;
-    Client::Scenes::FaunaModelLoadContext context{folder.Path(), store, log, slots};
+    Client::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
+    Client::Assets::FaunaModels models;
+    Client::Assets::FaunaModelLoadContext context{folder.Path(), store, log, slots};
     const auto result = models.Prepare(0x21, context);
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    const auto* skeleton = models.SkeletonOf(0x173);
+    const auto* skeleton = models.SkeletonOf(Client::Models::ModelId{0x173});
     ASSERT_NE(skeleton, nullptr);
     EXPECT_FLOAT_EQ(skeleton->actions[1].speed, .2f);
     EXPECT_FLOAT_EQ(skeleton->actions[3].speed, .33f);
@@ -174,12 +192,12 @@ TEST(FaunaModelsTest, MissingRequiredMonsterStopsBeforeTexturesOrFalsePreparatio
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Render::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
-    Client::Scenes::FaunaModels models;
-    Client::Scenes::FaunaModelLoadContext context{folder.Path(), store, log, slots};
+    Client::Models::ModelTextureSlots slots{Client::Render::TextureSlot{0x500}};
+    Client::Assets::FaunaModels models;
+    Client::Assets::FaunaModelLoadContext context{folder.Path(), store, log, slots};
     const auto result = models.Prepare(0x1f, context);
     ASSERT_FALSE(result.HasValue());
-    EXPECT_EQ(models.Find(0x171), nullptr);
+    EXPECT_EQ(models.Find(Client::Models::ModelId{0x171}), nullptr);
     EXPECT_EQ(store.loadCalls, 0);
     EXPECT_EQ(slots.Next().value, 0x500);
 }
@@ -195,7 +213,7 @@ TEST(FaunaModelsTest, AFailedTextureReplacementLeavesTheResidentWithItsOwner)
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Scenes::FaunaModels fauna;
+    Client::Assets::FaunaModels fauna;
     auto& table = fauna.TextureTable();
     table.Bind(store);
     const auto slot = table.Slots().Next();
@@ -204,11 +222,11 @@ TEST(FaunaModelsTest, AFailedTextureReplacementLeavesTheResidentWithItsOwner)
     ASSERT_TRUE(loaded.HasValue());
     ASSERT_TRUE(table.Upload(loaded.Value().front()).HasValue());
     table.Slots().SetName(slot, "resident.tga.extra");
-    Client::Scenes::FaunaModelLoadContext context{folder.Path(), store, log, table.Slots(), &table};
+    Client::Assets::FaunaModelLoadContext context{folder.Path(), store, log, table.Slots(), &table};
 
     store.failNextLoad = true;
     ASSERT_TRUE(fauna.Prepare(0x1f, context).HasValue());
-    const auto bindings = fauna.MeshTextures(0x171);
+    const auto bindings = fauna.MeshTextures(Client::Models::ModelId{0x171});
     ASSERT_FALSE(bindings.empty());
     EXPECT_EQ(bindings.front(), Client::Render::UnboundModelTextureSlot);
     EXPECT_EQ(table.Slots().NameOf(slot), "resident.tga.extra");
@@ -221,7 +239,7 @@ TEST(FaunaModelsTest, AFailedTextureReplacementLeavesTheResidentWithItsOwner)
     EXPECT_EQ(table.References(slot), 1);
     table.Slots().SetNext(slot);
     ASSERT_TRUE(fauna.Prepare(0x1f, context).HasValue());
-    EXPECT_EQ(fauna.MeshTextures(0x171).front(), slot);
+    EXPECT_EQ(fauna.MeshTextures(Client::Models::ModelId{0x171}).front(), slot);
     EXPECT_EQ(table.Slots().NameOf(slot), "fauna.tga");
     EXPECT_EQ(table.References(slot), 1);
     ASSERT_TRUE(store.Find(slot));
@@ -235,15 +253,15 @@ TEST(FaunaModelsTest, AFailedEmptySlotDoesNotOwnALaterUpload)
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Scenes::FaunaModels fauna;
+    Client::Assets::FaunaModels fauna;
     auto& table = fauna.TextureTable();
     const auto slot = table.Slots().Next();
-    Client::Scenes::FaunaModelLoadContext context{folder.Path(), store, log, table.Slots(), &table};
+    Client::Assets::FaunaModelLoadContext context{folder.Path(), store, log, table.Slots(), &table};
     store.failNextLoad = true;
     ASSERT_TRUE(fauna.Prepare(0x1f, context).HasValue());
     EXPECT_TRUE(table.Slots().NameOf(slot).empty());
     EXPECT_EQ(table.Slots().Next().value, slot.value + 1);
-    EXPECT_EQ(fauna.MeshTextures(0x171).front(), Client::Render::UnboundModelTextureSlot);
+    EXPECT_EQ(fauna.MeshTextures(Client::Models::ModelId{0x171}).front(), Client::Render::UnboundModelTextureSlot);
 
     const Client::Data::Textures::TextureSetEntry entry{"Monster/fauna.tga", slot.value, {}};
     const auto loaded = Client::Data::Textures::LoadTextureSet(folder.Path(), std::span(&entry, 1));
@@ -269,24 +287,24 @@ TEST(FaunaModelsTest, AMapTransitionSharesMonsterReferencesAndACachedMonsterSees
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Render::Models::ModelTextureSlots initial{{0x69}};
-    Client::Scenes::FaunaModels fauna;
+    Client::Models::ModelTextureSlots initial{{0x69}};
+    Client::Assets::FaunaModels fauna;
     auto& table = fauna.TextureTable();
-    Client::Scenes::WorldModels world;
+    Client::Assets::WorldModels world;
     ASSERT_TRUE(world.Load(folder.Path(), 1, store, log, &initial, nullptr, &table).HasValue());
     fauna.Bind(&world);
-    Client::Scenes::FaunaModelLoadContext context{folder.Path(), store, log, *world.TextureSlots(), &table};
+    Client::Assets::FaunaModelLoadContext context{folder.Path(), store, log, *world.TextureSlots(), &table};
     ASSERT_TRUE(fauna.Prepare(0x1f, context).HasValue());
-    const auto slot = fauna.MeshTextures(0x171).front();
+    const auto slot = fauna.MeshTextures(Client::Models::ModelId{0x171}).front();
     EXPECT_EQ(slot.value, 0x41c);
     EXPECT_EQ(table.References(slot), 2);
     world.Release();
     EXPECT_EQ(table.References(slot), 1);
     EXPECT_TRUE(store.Find(slot));
     ASSERT_TRUE(world.Load(folder.Path(), 1, store, log, &initial, nullptr, &table).HasValue());
-    EXPECT_EQ(world.MeshTextures(40).front(), slot);
-    // 60d550 busca [0,next): el nombre en next=41c queda fuera y se vuelve a subir.
-    // 63bfcf pierde esa referencia vieja antes de sobrescribir, aun con BMD cacheado.
+    EXPECT_EQ(world.MeshTextures(Client::Models::ModelId{40}).front(), slot);
+    // 0x60d550 searches [0, next): the name at next = 0x41c falls outside and is uploaded again. 0x63bfcf drops that
+    // old reference before overwriting, even with the BMD cached.
     EXPECT_EQ(table.References(slot), 1);
     EXPECT_EQ(store.loadCalls, 2);
     ASSERT_TRUE(fauna.TextureMetadataOf(slot.value));
@@ -306,26 +324,27 @@ TEST_F(GoldenFaunaModels, BothRealMonsterResourcesPrepareTheirMeshesTexturesAndA
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Render::Models::ModelTextureSlots slots{{0x41c}};
-    Client::Scenes::FaunaModels fauna;
-    Client::Scenes::FaunaModelLoadContext context{m_dataRoot, store, log, slots};
+    Client::Models::ModelTextureSlots slots{{0x41c}};
+    Client::Assets::FaunaModels fauna;
+    Client::Assets::FaunaModelLoadContext context{m_dataRoot, store, log, slots};
     ASSERT_TRUE(fauna.Prepare(0x1f, context).HasValue());
     ASSERT_TRUE(fauna.Prepare(0x21, context).HasValue());
     for (const std::uint16_t model : {std::uint16_t{0x171}, std::uint16_t{0x173}})
     {
-        ASSERT_NE(fauna.Find(model), nullptr);
-        EXPECT_FALSE(fauna.Find(model)->meshes.empty());
-        ASSERT_NE(fauna.SkeletonOf(model), nullptr);
-        EXPECT_GE(fauna.SkeletonOf(model)->actions.size(), 7U);
-        EXPECT_EQ(fauna.MeshTextures(model).size(), fauna.Find(model)->meshes.size());
+        ASSERT_NE(fauna.Find(Client::Models::ModelId{model}), nullptr);
+        EXPECT_FALSE(fauna.Find(Client::Models::ModelId{model})->meshes.empty());
+        ASSERT_NE(fauna.SkeletonOf(Client::Models::ModelId{model}), nullptr);
+        EXPECT_GE(fauna.SkeletonOf(Client::Models::ModelId{model})->actions.size(), 7U);
+        EXPECT_EQ(fauna.MeshTextures(Client::Models::ModelId{model}).size(),
+                  fauna.Find(Client::Models::ModelId{model})->meshes.size());
     }
     EXPECT_GT(store.Size(), 0U);
 }
 } // namespace
 
-// 0x612d90 y 0x612270 con el Data del laboratorio (CL9 hito 2, P-C176): cada número que piden los casos de 0x5141e0 y
-// sus creadores de evento carga su Monster{n + 1}.bmd con mallas, texturas y las acciones que escriben sus tablas; el
-// 0x31 (Monster50) no está y corta (P-C173). Cada NPC con caso carga, salvo BloodCastle01 (Q-C108, P-C240).
+// 0x612d90 and 0x612270 with the lab's Data (P-C176): each number the cases of 0x5141e0 and their event creators ask
+// for loads its Monster{n + 1}.bmd with meshes, textures and the actions its tables write; 0x31 (Monster50) is
+// missing and fails (P-C173). Each NPC with a case loads, except BloodCastle01 (Q-C108, P-C240).
 namespace
 {
 using GoldenMonsterModels = Client::Tests::GoldenDataTest;
@@ -335,30 +354,30 @@ struct GoldenLoad
     Client::Tests::FakeTextureStore store;
     Client::Tests::RecordingSink sink;
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
-    Client::Render::Models::ModelTextureSlots slots{{0x41c}};
+    Client::Models::ModelTextureSlots slots{{0x41c}};
 };
 
 TEST_F(GoldenMonsterModels, EveryMonsterOfTheCasesLoadsWithItsActionTables)
 {
     auto load = std::make_unique<GoldenLoad>();
-    Client::Scenes::FaunaModels models;
-    Client::Scenes::FaunaModelLoadContext context{m_dataRoot, load->store, load->log, load->slots};
+    Client::Assets::FaunaModels models;
+    Client::Assets::FaunaModelLoadContext context{m_dataRoot, load->store, load->log, load->slots};
     std::set<std::int32_t> numbers;
-    const auto collect = [&numbers](const Client::Scenes::MonsterKind& kind)
+    const auto collect = [&numbers](const Client::Monsters::MonsterKind& kind)
     {
-        for (const Client::Scenes::MonsterStep& step : kind.steps)
-            if (step.kind == Client::Scenes::MonsterStepKind::LoadMonster)
+        for (const Client::Monsters::MonsterStep& step : kind.steps)
+            if (step.kind == Client::Monsters::MonsterStepKind::LoadMonster)
             {
                 numbers.insert(static_cast<std::int32_t>(step.value));
-                // El 51443f suma rand() % 2.
+                // 0x51443f adds rand() % 2.
                 if (step.plusRandom)
                     numbers.insert(static_cast<std::int32_t>(step.value) + 1);
             }
     };
-    for (const auto& kind : Client::Scenes::MainMonsterKinds())
+    for (const auto& kind : Client::Monsters::MainMonsterKinds())
         collect(kind);
-    collect(Client::Scenes::DefaultMonsterKind());
-    for (const auto& event : Client::Scenes::EventMonsterKinds())
+    collect(Client::Monsters::DefaultMonsterKind());
+    for (const auto& event : Client::Monsters::EventMonsterKinds())
         collect(event.kind);
     ASSERT_FALSE(numbers.empty());
     for (const std::int32_t number : numbers)
@@ -372,36 +391,37 @@ TEST_F(GoldenMonsterModels, EveryMonsterOfTheCasesLoadsWithItsActionTables)
             continue;
         }
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
-        const auto model = static_cast<std::uint16_t>(Client::Scenes::FirstMonsterModel + number);
-        ASSERT_NE(models.Find(model), nullptr);
-        ASSERT_NE(models.SkeletonOf(model), nullptr);
-        if (models.Find(model)->meshes.empty())
+        const auto model = static_cast<std::uint16_t>(Client::Assets::FirstMonsterModel + number);
+        ASSERT_NE(models.Find(Client::Models::ModelId{model}), nullptr);
+        ASSERT_NE(models.SkeletonOf(Client::Models::ModelId{model}), nullptr);
+        if (models.Find(Client::Models::ModelId{model})->meshes.empty())
             continue;
-        EXPECT_EQ(models.MeshTextures(model).size(), models.Find(model)->meshes.size());
-        EXPECT_FALSE(models.SkeletonOf(model)->actions[6].repeats);
+        EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{model}).size(),
+                  models.Find(Client::Models::ModelId{model})->meshes.size());
+        EXPECT_FALSE(models.SkeletonOf(Client::Models::ModelId{model})->actions[6].repeats);
     }
-    // 0x613137: Monster01 con los cinco .wav del toro, sus sonidos y el hueso de la cabeza en 0x14.
-    EXPECT_EQ(models.SkeletonOf(0x152)->headBone, 0x14);
+    // 0x613137: Monster01 with the bull's five .wav files, its sounds and the head bone at 0x14.
+    EXPECT_EQ(models.SkeletonOf(Client::Models::ModelId{0x152})->headBone, 0x14);
     EXPECT_EQ(models.SoundActions(0x152)[4], 4);
-    // 0x612ea3: el 3 multiplica por 1,2 las acciones 0 a 5 (0,25 · 1,2).
-    EXPECT_EQ(models.SkeletonOf(0x155)->actions[0].speed, 0.25f * 1.2f);
-    EXPECT_EQ(models.SkeletonOf(0x155)->actions[6].speed, 0.55f);
-    EXPECT_EQ(models.SkeletonOf(0x155)->headBone, 0x10);
-    // 0x613f97: el 0x1b deja +0x88 en 1.
+    // 0x612ea3: 3 multiplies actions 0 to 5 by 1.2 (0.25 · 1.2).
+    EXPECT_EQ(models.SkeletonOf(Client::Models::ModelId{0x155})->actions[0].speed, 0.25f * 1.2f);
+    EXPECT_EQ(models.SkeletonOf(Client::Models::ModelId{0x155})->actions[6].speed, 0.55f);
+    EXPECT_EQ(models.SkeletonOf(Client::Models::ModelId{0x155})->headBone, 0x10);
+    // 0x613f97: 0x1b leaves +0x88 at 1.
     EXPECT_EQ(models.ModelByte(0x16d, 0x88), std::optional<std::uint8_t>{std::uint8_t{1}});
-    // 0x50c21c..0x50c281: el +0x376 0x4d copia el hueso 24 de Monster56 (0x189) y el 23 y el 14 de Monster57 (0x18a).
-    EXPECT_GT(models.SkeletonOf(0x189)->bones.size(), 24u);
-    EXPECT_GT(models.SkeletonOf(0x18a)->bones.size(), 23u);
-    // 0x50c762 y 0x50c83b: el 0x2a (Monster32, 0x171) cuelga del hueso 0x3d y las estatuas (Monster61, 0x18e), del 1.
-    EXPECT_GT(models.SkeletonOf(0x171)->bones.size(), 0x3du);
-    EXPECT_GT(models.SkeletonOf(0x18e)->bones.size(), 1u);
+    // 0x50c21c..0x50c281: +0x376 0x4d copies bone 24 of Monster56 (0x189) and bones 23 and 14 of Monster57 (0x18a).
+    EXPECT_GT(models.SkeletonOf(Client::Models::ModelId{0x189})->bones.size(), 24u);
+    EXPECT_GT(models.SkeletonOf(Client::Models::ModelId{0x18a})->bones.size(), 23u);
+    // 0x50c762 and 0x50c83b: 0x2a (Monster32, 0x171) hangs from bone 0x3d and the statues (Monster61, 0x18e) from 1.
+    EXPECT_GT(models.SkeletonOf(Client::Models::ModelId{0x171})->bones.size(), 0x3du);
+    EXPECT_GT(models.SkeletonOf(Client::Models::ModelId{0x18e})->bones.size(), 1u);
 }
 
 TEST_F(GoldenMonsterModels, EveryNpcOfTheCasesLoadsButBloodCastle01)
 {
     auto load = std::make_unique<GoldenLoad>();
-    Client::Scenes::FaunaModels models;
-    Client::Scenes::FaunaModelLoadContext context{m_dataRoot, load->store, load->log, load->slots};
+    Client::Assets::FaunaModels models;
+    Client::Assets::FaunaModelLoadContext context{m_dataRoot, load->store, load->log, load->slots};
     for (std::uint16_t model = 0x1cb; model <= 0x208; model = static_cast<std::uint16_t>(model + 1))
     {
         SCOPED_TRACE(model);
@@ -413,43 +433,44 @@ TEST_F(GoldenMonsterModels, EveryNpcOfTheCasesLoadsButBloodCastle01)
             continue;
         }
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
-        if (Client::Scenes::NpcModelCaseOf(model).ops.empty())
+        if (Client::Assets::NpcModelCaseOf(model).ops.empty())
             continue;
-        const auto* skeleton = models.SkeletonOf(model);
+        const auto* skeleton = models.SkeletonOf(Client::Models::ModelId{model});
         ASSERT_NE(skeleton, nullptr);
         for (const auto& action : skeleton->actions)
-            EXPECT_EQ(action.speed, Client::Scenes::NpcActionSpeed);
+            EXPECT_EQ(action.speed, Client::Assets::NpcActionSpeed);
     }
-    // 0x6122c4: Female01 y sus partes de 0x1da a 0x1e3, cada una con sus texturas.
+    // 0x6122c4: Female01 and its parts from 0x1da to 0x1e3, each with its textures.
     for (const int part : {0x1da, 0x1db, 0x1dc, 0x1dd, 0x1de, 0x1df, 0x1e2, 0x1e3})
     {
         const auto model = static_cast<std::uint16_t>(part);
-        ASSERT_NE(models.Find(model), nullptr) << part;
-        EXPECT_EQ(models.MeshTextures(model).size(), models.Find(model)->meshes.size());
+        ASSERT_NE(models.Find(Client::Models::ModelId{model}), nullptr) << part;
+        EXPECT_EQ(models.MeshTextures(Client::Models::ModelId{model}).size(),
+                  models.Find(Client::Models::ModelId{model})->meshes.size());
     }
-    // 0x612590: el herrero pide nBlackSmith.wav con un búfer y sin banderas.
+    // 0x612590: the blacksmith asks for nBlackSmith.wav with one buffer and no flags.
     const auto sounds = models.SoundFiles();
     EXPECT_TRUE(
-        std::any_of(sounds.begin(), sounds.end(), [](const Client::Scenes::FaunaResourceSound& sound)
+        std::any_of(sounds.begin(), sounds.end(), [](const Client::Assets::FaunaResourceSound& sound)
                     { return sound.id == 0xa0 && sound.path == "Sound\\nBlackSmith.wav" && sound.buffers == 1; }));
 }
 
-// Q-C857: el Breeder (0x1f6) llama a 0x60d5f0 en su caso (0x612b47) y otra vez en la cola (0x612b8b), que encuentra
-// cada nombre y le suma una referencia; el herrero (0x1ce) solo pasa por la cola.
+// Q-C857: the Breeder (0x1f6) calls 0x60d5f0 in its case (0x612b47) and again in the tail (0x612b8b), which finds
+// each name and adds a reference to it; the blacksmith (0x1ce) only goes through the tail.
 TEST_F(GoldenMonsterModels, TheNpcTailAddsASecondReferenceToTheTexturesOfItsCase)
 {
     auto load = std::make_unique<GoldenLoad>();
-    Client::Scenes::FaunaModels models;
+    Client::Assets::FaunaModels models;
     models.TextureTable().Bind(load->store);
     auto context = models.LoadContextOf(m_dataRoot, load->log);
     ASSERT_TRUE(context.has_value());
     ASSERT_TRUE(models.LoadNpc(0x1f6, *context).HasValue());
     ASSERT_TRUE(models.LoadNpc(0x1ce, *context).HasValue());
-    ASSERT_FALSE(models.MeshTextures(0x1f6).empty());
-    for (const auto slot : models.MeshTextures(0x1f6))
+    ASSERT_FALSE(models.MeshTextures(Client::Models::ModelId{0x1f6}).empty());
+    for (const auto slot : models.MeshTextures(Client::Models::ModelId{0x1f6}))
         EXPECT_EQ(models.TextureTable().References(slot), 2) << slot.value;
-    ASSERT_FALSE(models.MeshTextures(0x1ce).empty());
-    for (const auto slot : models.MeshTextures(0x1ce))
+    ASSERT_FALSE(models.MeshTextures(Client::Models::ModelId{0x1ce}).empty());
+    for (const auto slot : models.MeshTextures(Client::Models::ModelId{0x1ce}))
         EXPECT_EQ(models.TextureTable().References(slot), 1) << slot.value;
 }
 } // namespace

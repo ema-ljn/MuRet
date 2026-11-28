@@ -1,6 +1,6 @@
 #pragma once
-// Lo que trae se usa sin nombrarlo: GoogleTest busca PrintTo por ADL, e include-cleaner no lo
-// ve. Por eso cada include de este header se queda.
+// What it brings in is used without naming it: GoogleTest finds PrintTo by ADL,
+// and include-cleaner does not see it. So every include of this header stays.
 // IWYU pragma: always_keep
 
 #include "Network/CloseReason.h"
@@ -11,15 +11,15 @@
 #include "Network/ObfuscationError.h"
 #include "Network/PacketError.h"
 #include "Network/PacketSerials.h"
+#include "Network/ProtocolError.h"
 #include "Network/SendQueue.h"
 #include "Network/SocketApi.h"
 #include "Network/SocketError.h"
 
 #include <ostream>
 
-// Cómo imprime GoogleTest los enums de Client::Network en un mensaje: sin esto, un
-// std::optional<PacketError> sale como "(1-byte object <01>)". GoogleTest busca PrintTo en el
-// namespace del tipo, así que cada uno va en el suyo.
+// How GoogleTest prints Client::Network's enums in a message: without this, a std::optional<PacketError> comes out as
+// "(1-byte object <01>)". GoogleTest looks for PrintTo in the type's namespace, so each one goes in its own.
 namespace Client::Network
 {
 inline void PrintTo(PacketError error, std::ostream* out)
@@ -161,6 +161,23 @@ inline void PrintTo(CloseReason reason, std::ostream* out)
     *out << "CloseReason fuera del enum";
 }
 
+inline void PrintTo(ProtocolError error, std::ostream* out)
+{
+    switch (error)
+    {
+    case ProtocolError::WrongPacket:
+        *out << "WrongPacket";
+        return;
+    case ProtocolError::TooShort:
+        *out << "TooShort";
+        return;
+    case ProtocolError::FieldTooLong:
+        *out << "FieldTooLong";
+        return;
+    }
+    *out << "ProtocolError fuera del enum";
+}
+
 inline void PrintTo(LinkState state, std::ostream* out)
 {
     switch (state)
@@ -208,7 +225,7 @@ inline void PrintTo(Status status, std::ostream* out)
 }
 } // namespace Client::Network::SocketApi
 
-namespace Client::Network::Crypto
+namespace Client::Crypto
 {
 inline void PrintTo(CryptoError error, std::ostream* out)
 {
@@ -241,4 +258,4 @@ inline void PrintTo(CryptoError error, std::ostream* out)
     }
     *out << "CryptoError fuera del enum";
 }
-} // namespace Client::Network::Crypto
+} // namespace Client::Crypto

@@ -1,5 +1,5 @@
 #include "Network/Xor32Packet.h"
-#include "Scenes/GameUi.h"
+#include "Hud/GameUi.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -8,11 +8,14 @@
 #include "Input/Key.h"
 #include "Network/Packet.h"
 #include "Protocol/Outgoing.h"
-#include "Scenes/InventoryMoves.h"
-#include "Scenes/WorldRuntime.h"
-#include "Scenes/WorldState.h"
+#include "Items/InventoryMoves.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 #include "support/Bytes.h"
 #include "support/SameBytes.h"
+#include "Ui/Dialogs.h"
+#include "Ui/PanelRegistry.h"
+#include "Ui/GameUiContext.h"
 
 #include <gtest/gtest.h>
 
@@ -28,10 +31,10 @@ class GameDialogClosuresTest : public ::testing::TestWithParam<std::uint8_t>
 {
 };
 
-// 623f17→657880: Esc usa su propio registro; los servicios de otro GamePanels del paso no llegan aquí.
+// 0x623f17→0x657880: Esc uses its own record; the services of another GamePanels of the step do not reach here.
 TEST_P(GameDialogClosuresTest, EscapeClosesTheNpcThroughTheTransportBorrowedByTheDialogStep)
 {
-    const auto world = std::make_unique<Client::Scenes::WorldState>();
+    const auto world = std::make_unique<Client::Kernel::WorldState>();
     auto& runtime = world->Runtime();
     const auto kind = GetParam();
     if (kind == 0)
@@ -43,15 +46,15 @@ TEST_P(GameDialogClosuresTest, EscapeClosesTheNpcThroughTheTransportBorrowedByTh
     Client::Crt::CrtRandom random(4242);
     Client::Input::InputState input;
     input.Apply({.kind = Client::Input::InputEvent::Kind::KeyDown, .key = Client::Input::Key::Escape});
-    const Client::Scenes::InventoryServices inventory;
+    const Client::Items::InventoryServices inventory;
     std::vector<Client::Protocol::Outgoing> sent;
-    Client::Scenes::GameUiContext context{.world = *world, .random = random, .input = input, .inventory = &inventory};
+    Client::Ui::GameUiContext context{.world = *world, .random = random, .input = input, .inventory = &inventory};
     context.sendNpcWindow = [&](Client::Protocol::Outgoing packet)
     {
         sent.push_back(std::move(packet));
         return Client::Core::Expected<void, std::string>{};
     };
-    const auto stepped = Client::Scenes::StepTheGameDialogs(context);
+    const auto stepped = Client::Hud::StepTheGameDialogs(context);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     ASSERT_EQ(sent.size(), 1u);
     const std::uint8_t opcode = kind == 0 ? 0x82 : kind == 1 ? 0x87 : 0x31;

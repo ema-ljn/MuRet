@@ -1,11 +1,11 @@
-#include "Scenes/ActorConstruction.h"
+#include "Actors/ActorConstruction.h"
 
 #include "Core/Expected.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Models/Cloth.h"
-#include "Scenes/ActorState.h"
-#include "World/TerrainCulling.h"
-#include "World/WorldTerrain.h"
+#include "Kernel/ActorState.h"
+#include "Terrain/TerrainCulling.h"
+#include "Terrain/WorldTerrain.h"
 
 #include <gtest/gtest.h>
 
@@ -13,7 +13,7 @@
 
 TEST(ActorMotionConstructionTest, ResetsWrittenFieldsAndRetainsUnwrittenMotionHistory)
 {
-    Client::Scenes::ActorState actor;
+    Client::Kernel::ActorState actor;
     actor.path.current = 4;
     actor.path.count = 8;
     actor.path.progress = 3;
@@ -36,11 +36,11 @@ TEST(ActorMotionConstructionTest, ResetsWrittenFieldsAndRetainsUnwrittenMotionHi
     actor.skillIndex = 5;
     actor.firstFootstepSound = 7;
     actor.secondFootstepSound = 9;
-    Client::World::WorldTerrain terrain;
+    Client::Terrain::WorldTerrain terrain;
     terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-    Client::Render::Models::ClothWorld cloth;
-    const auto built = Client::Scenes::ConstructActor(actor, 0x20a, {10, 20, 0.0f},
-                                                      {terrain, 0, Client::World::CullingScene::Other, 1200.0f}, cloth);
+    Client::Models::ClothWorld cloth;
+    const auto built = Client::Actors::ConstructActor(
+        actor, 0x20a, {10, 20, 0.0f}, {terrain, 0, Client::Terrain::CullingScene::Other, 1200.0f}, cloth);
     ASSERT_TRUE(built.HasValue()) << (built.HasValue() ? "" : built.Error());
     EXPECT_EQ(actor.path.current, 0);
     EXPECT_EQ(actor.path.count, 0);
@@ -55,7 +55,7 @@ TEST(ActorMotionConstructionTest, ResetsWrittenFieldsAndRetainsUnwrittenMotionHi
     EXPECT_EQ(actor.damage, 123);
     EXPECT_EQ(actor.byte369, 0);
     EXPECT_EQ(actor.byte370, 0);
-    // 0x511ccf y 0x511cc8 (CL9 hito 12): la cuenta del B8 en 0 y la habilidad guardada en 0xff.
+    // 0x511ccf and 0x511cc8: the B8's count at 0 and the stored skill at 0xff.
     EXPECT_EQ(actor.byte372, 0);
     EXPECT_EQ(actor.byte373, 0xff);
     EXPECT_EQ(actor.byte374, 0);

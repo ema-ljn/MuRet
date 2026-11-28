@@ -15,6 +15,7 @@
 #include "Npc/NpcWindowState.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameUiState.h"
 #include "Ui/PanelRegistry.h"
@@ -285,7 +286,7 @@ TEST_P(NpcWindowDrawingTest, TheClosedShopOnlySpendsItsQuery)
 TEST_P(NpcWindowDrawingTest, TheShopDrawsItsBackGridTitleTaxAndTwoButtons)
 {
     Open();
-    Runtime().npcWindows.taxRate = 3;
+    Runtime().castleTaxes.shop = 3;
     Runtime().npcWindows.grid[8 + 3].id = 0x0c0e;
     const CrtRandom expected = Advanced(m_random, 1);
 

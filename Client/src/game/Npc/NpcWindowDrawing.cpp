@@ -13,6 +13,7 @@
 #include "Npc/NpcWindowState.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ZenText.h"
 #include "Ui/GameText.h"
@@ -269,7 +270,7 @@ Core::Expected<void, std::string> DrawTheNpcShop(Ui::GameHudContext& context, Ui
     auto taxFormat = TextOf(context, ShopTaxText, "0x5f4823");
     if (!taxFormat.HasValue())
         return Core::Unexpected(taxFormat.Error());
-    const std::string tax = Crt::Sprintf(taxFormat.Value(), runtime.npcWindows.taxRate);
+    const std::string tax = Crt::Sprintf(taxFormat.Value(), runtime.castleTaxes.shop);
     DrawTitle(context, x + TitleLeft, y + TaxTop, tax);
 
     // 0x5f486a..0x5f4a37: buy and sell, pressed with the shop mode (0x78abb27) at 0 and at 1.

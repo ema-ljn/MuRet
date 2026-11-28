@@ -29,6 +29,7 @@
 #include "Kernel/OwnInventory.h"
 #include "Items/UiItemDrawing.h"
 #include "Kernel/WorldRuntime.h"
+#include "Npc/NpcWindowState.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/Widget.h"

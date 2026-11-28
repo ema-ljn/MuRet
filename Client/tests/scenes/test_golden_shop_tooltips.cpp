@@ -36,6 +36,7 @@
 #include "Items/UiItemDrawing.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameUiState.h"
 #include "Ui/Widget.h"
@@ -596,7 +597,7 @@ protected:
         own.level = 150;
         own.strength = 200;
         own.agility = 100;
-        m_world.Runtime().npcWindows.taxRate = LorenciaTax;
+        m_world.Runtime().castleTaxes.shop = LorenciaTax;
         m_sprites.Begin(Screen640);
     }
 

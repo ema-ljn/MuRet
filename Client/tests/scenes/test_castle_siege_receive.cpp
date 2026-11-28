@@ -14,6 +14,8 @@
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/WorldRuntime.h"
+#include "Npc/NpcWindowState.h"
+#include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "Ui/MessageArea.h"
@@ -498,14 +500,14 @@ TEST_P(CastleSiegeReceiveTest, MoneyOutWritesTheMoney)
 // B2 1A (0x4e54f6): pkt[4] at 1 to 0x78aba34, at 2 to 0x78aba30.
 TEST_P(CastleSiegeReceiveTest, SiegeFlagsUpdateTheCanonicalNpcTaxesWithoutChangingTheOtherRate)
 {
-    Runtime().npcWindows.taxRate = 0x1234;
-    Runtime().npcWindows.chaosTaxRate = 0x5678;
+    Runtime().castleTaxes.shop = 0x1234;
+    Runtime().castleTaxes.chaosBox = 0x5678;
     Apply(Castle::SiegeFlags{.which = 1, .value = 0x81});
-    EXPECT_EQ(Runtime().npcWindows.taxRate, 0x1234);
+    EXPECT_EQ(Runtime().castleTaxes.shop, 0x1234);
     Apply(Castle::SiegeFlags{.which = 2, .value = 4});
     Apply(Castle::SiegeFlags{.which = 3, .value = 9});
-    EXPECT_EQ(Runtime().npcWindows.chaosTaxRate, 0x81);
-    EXPECT_EQ(Runtime().npcWindows.taxRate, 4);
+    EXPECT_EQ(Runtime().castleTaxes.chaosBox, 0x81);
+    EXPECT_EQ(Runtime().castleTaxes.shop, 4);
     ExpectNoRandom();
 }
 

@@ -18,6 +18,7 @@
 #include "Guild/GuildState.h"
 #include "Guild/GuildWindow.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/BattleScores.h"
 #include "Kernel/WorldState.h"
 #include "Ui/Dialogs.h"
 #include "Ui/GameText.h"
@@ -564,8 +565,7 @@ Core::Expected<void, std::string> ApplyWarScore(const WarScore& score, const Gui
 {
     GuildState& guild = context.world.Runtime().guild;
     guild.warOn = 1;
-    guild.ourScore = score.ours;
-    guild.theirScore = score.theirs;
+    context.world.Runtime().battleScores = Kernel::BattleScores{.ours = score.ours, .theirs = score.theirs};
     return {};
 }
 

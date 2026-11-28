@@ -11,6 +11,7 @@
 #include "CastleSiege/CastleWindowSupport.h"
 #include "CastleSiege/CastleWindows.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "Ui/GameText.h"
@@ -438,11 +439,11 @@ void ApplySiegeFlags(const Castle::SiegeFlags& flags, Kernel::WorldRuntime& runt
 {
     if (flags.which == 1)
     {
-        runtime.npcWindows.chaosTaxRate = flags.value;
+        runtime.castleTaxes.chaosBox = flags.value;
     }
     else if (flags.which == 2)
     {
-        runtime.npcWindows.taxRate = flags.value;
+        runtime.castleTaxes.shop = flags.value;
     }
 }
 

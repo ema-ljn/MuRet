@@ -24,6 +24,7 @@
 #include "Social/SocialState.h"
 #include "Tooltips/TooltipLines.h"
 #include "Kernel/WorldRuntime.h"
+#include "Npc/NpcWindowState.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/GameUiState.h"

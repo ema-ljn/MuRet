@@ -13,6 +13,7 @@
 #include "Hud/GamePanels.h"
 #include "Npc/NpcWindowState.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
@@ -208,7 +209,7 @@ TEST_F(ChaosBoxDrawingTest, TheUpgradeShowsItsNameRateAndTaxedPrice)
         Npc().mixKind = 3;
         Npc().mixLuck = 1;
         Npc().chaosMixMode = 0;
-        Npc().chaosTaxRate = 3;
+        Runtime().castleTaxes.chaosBox = 3;
 
         const auto drawn = Draw();
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();

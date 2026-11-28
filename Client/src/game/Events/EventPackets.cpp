@@ -35,6 +35,7 @@
 #include "Terrain/TerrainMarks.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/BattleScores.h"
 #include "Kernel/WorldState.h"
 #include "Chat/ChatInput.h"
 #include "Ui/Dialogs.h"
@@ -1492,8 +1493,8 @@ private:
             soccer.secondName[index] = packet.secondName[index];
         }
         soccer.active = packet.firstScore != NoSoccerScore;
-        m_runtime.guild.ourScore = packet.firstScore;
-        m_runtime.guild.theirScore = packet.secondScore;
+        m_runtime.battleScores.ours = packet.firstScore;
+        m_runtime.battleScores.theirs = packet.secondScore;
         const Kernel::ActorState& hero = m_world.Hero();
         // 0x4d9f78/94: FILD directly, without opening the two protected entries.
         return FireworkAt(std::bit_cast<std::int32_t>(hero.cellXLeft), std::bit_cast<std::int32_t>(hero.cellYLeft));

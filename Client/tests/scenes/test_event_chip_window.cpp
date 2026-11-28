@@ -22,6 +22,7 @@
 #include "Kernel/OwnInventory.h"
 #include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
+#include "Npc/NpcWindowState.h"
 #include "Kernel/WorldState.h"
 #include "FrontEnd/SelectionInventory.h"
 #include "Chat/ChatInput.h"

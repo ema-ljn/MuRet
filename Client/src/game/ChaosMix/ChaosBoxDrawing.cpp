@@ -12,6 +12,7 @@
 #include "Hud/GameWindowDrawing.h"
 #include "Npc/NpcWindowState.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/HudPrimitives.h"
@@ -158,7 +159,7 @@ Core::Expected<void, std::string> DrawTheTitle(Ui::GameHudContext& context, cons
     auto format = TextOf(context, TaxText, "0x5fed54");
     if (!format.HasValue())
         return Core::Unexpected(format.Error());
-    auto tax = Fits(Crt::Sprintf(format.Value(), npc.chaosTaxRate), RoomOfTheFrame, "0x5fed54");
+    auto tax = Fits(Crt::Sprintf(format.Value(), context.world.Runtime().castleTaxes.chaosBox), RoomOfTheFrame, "0x5fed54");
     if (!tax.HasValue())
         return Core::Unexpected(tax.Error());
     DrawTitle(context, x + TitleLeft, y + TaxTop, tax.Value());
@@ -282,7 +283,7 @@ Core::Expected<void, std::string> DrawTheRate(Ui::GameHudContext& context, const
 Core::Expected<void, std::string> DrawThePrice(Ui::GameHudContext& context, const Npc::NpcWindowState& npc,
                                                std::string_view priceText, std::int32_t x, std::int32_t y)
 {
-    const std::string taxed = TaxedPriceText(npc.mixPrice, npc.chaosTaxRate);
+    const std::string taxed = TaxedPriceText(npc.mixPrice, context.world.Runtime().castleTaxes.chaosBox);
     const bool potion = npc.mixKind == 0xf || npc.mixKind == 0x10;
     auto format = TextOf(context, potion ? PotionPriceText : PriceText, potion ? "0x5ff444" : "0x5ff423");
     if (!format.HasValue())

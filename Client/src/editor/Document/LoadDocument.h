@@ -45,6 +45,10 @@ struct LoadError
 // The first file that does not read, in the order of InstallBytes.
 Core::Expected<DocumentState, LoadError> LoadDocumentState(const InstallBytes& bytes);
 
+// Every file the state holds but Monster.txt, which is read only: each world's present layers, then the spawns and
+// both gate files.
+[[nodiscard]] std::vector<DocumentFile> PresentFiles(const DocumentState& state);
+
 // A present file other than Monster.txt, which is read only. The .obj's int16 count is its DataError.
 Core::Expected<std::vector<std::byte>, Data::DataError> WriteDocumentFile(const DocumentState& state,
                                                                           DocumentFile file);

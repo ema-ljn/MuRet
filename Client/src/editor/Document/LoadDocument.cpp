@@ -130,6 +130,30 @@ Core::Expected<DocumentState, LoadError> LoadDocumentState(const InstallBytes& b
                          std::move(clientGates).Value(), std::move(monsterTypes).Value()};
 }
 
+std::vector<DocumentFile> PresentFiles(const DocumentState& state)
+{
+    std::vector<DocumentFile> files;
+    for (const auto& [number, world] : state.worlds)
+    {
+        const auto add = [&files, number](bool present, FileKind kind)
+        {
+            if (present)
+            {
+                files.push_back({kind, number});
+            }
+        };
+        add(world.mapping != nullptr, FileKind::Mapping);
+        add(world.attributes != nullptr, FileKind::Attributes);
+        add(world.objects.has_value(), FileKind::Objects);
+        add(world.heights != nullptr, FileKind::Heights);
+        add(world.serverAttributes != nullptr, FileKind::ServerAttributes);
+    }
+    files.push_back({FileKind::Spawns, 0});
+    files.push_back({FileKind::ServerGates, 0});
+    files.push_back({FileKind::ClientGates, 0});
+    return files;
+}
+
 Core::Expected<std::vector<std::byte>, Data::DataError> WriteDocumentFile(const DocumentState& state, DocumentFile file)
 {
     switch (file.kind)

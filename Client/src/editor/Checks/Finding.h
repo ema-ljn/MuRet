@@ -66,7 +66,8 @@ struct Finding
     Severity severity = Severity::Error;
     Place place;
     std::string message;
-    // The thing's own values as text, never its row: a finding of the originals is the same finding after rows move.
+    // The values its rule read, as text, never its row: a finding of the originals stays the same finding after rows
+    // move or after an edit to a value the rule does not read.
     std::string identity;
 };
 } // namespace Client::Checks

@@ -13,17 +13,17 @@ std::string BitsOf(float value)
     return std::format("{:08x}", std::bit_cast<std::uint32_t>(value));
 }
 
-std::string Joined(std::span<const int> values)
+std::string Listed(std::span<const NamedValue> values)
 {
-    std::string joined;
-    for (const int value : values)
+    std::string listed;
+    for (const NamedValue& value : values)
     {
-        if (!joined.empty())
+        if (!listed.empty())
         {
-            joined += ' ';
+            listed += ", ";
         }
-        joined += std::to_string(value);
+        listed += std::string(value.name) + " " + std::to_string(value.value);
     }
-    return joined;
+    return listed;
 }
 } // namespace Client::Checks

@@ -21,8 +21,11 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <ios>
+#include <iterator>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -213,6 +216,31 @@ Core::Expected<std::optional<std::string>, ProjectError> FindOriginal(const Orig
         relative += (relative.empty() ? "" : "/") + Core::PathText(part);
     }
     return std::optional<std::string>(relative);
+}
+
+Core::Expected<void, ProjectError> CheckOutsideTheOriginals(const Origins& origins, const std::filesystem::path& folder)
+{
+    const auto partsOf = [](const std::filesystem::path& path)
+    {
+        std::error_code error;
+        const std::filesystem::path canonical = std::filesystem::weakly_canonical(path, error);
+        std::vector<std::filesystem::path> parts;
+        std::ranges::copy_if(error ? path.lexically_normal() : canonical, std::back_inserter(parts),
+                             [](const std::filesystem::path& part) { return !part.empty(); });
+        return parts;
+    };
+    const std::vector<std::filesystem::path> inner = partsOf(folder);
+    for (const std::filesystem::path& side : {origins.clientData, origins.serverData})
+    {
+        const std::vector<std::filesystem::path> outer = partsOf(side);
+        if (outer.size() <= inner.size() && std::ranges::equal(outer, inner | std::views::take(outer.size())))
+        {
+            return Core::Unexpected(
+                MakeError(ProjectErrorKind::InsideTheOriginals, folder,
+                          Core::PathText(folder) + " is in the originals' folder " + Core::PathText(side)));
+        }
+    }
+    return {};
 }
 
 Core::Expected<std::vector<std::byte>, ProjectError> ReadBytes(const std::filesystem::path& file)

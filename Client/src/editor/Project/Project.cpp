@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <string>
@@ -200,7 +201,21 @@ Core::Expected<Project, ProjectError> Project::Prepare(const std::filesystem::pa
         return Core::Unexpected(!client.HasValue() ? client.Error()
                                                    : (!server.HasValue() ? server.Error() : absolute.Error()));
     }
+    for (const std::filesystem::path& side : {client.Value(), server.Value()})
+    {
+        std::error_code error;
+        if (!std::filesystem::is_directory(side, error))
+        {
+            return Core::Unexpected(
+                MakeError(ProjectErrorKind::NotFound, side, Core::PathText(side) + " is not a folder"));
+        }
+    }
     ProjectManifest manifest{{std::move(client).Value(), std::move(server).Value()}, {}};
+    auto outside = CheckOutsideTheOriginals(manifest.origins, absolute.Value());
+    if (!outside.HasValue())
+    {
+        return Core::Unexpected(outside.Error());
+    }
     auto loaded = LoadFrom(absolute.Value(), manifest, {});
     if (!loaded.HasValue())
     {
@@ -234,6 +249,11 @@ Core::Expected<Project, ProjectError> Project::Open(const std::filesystem::path&
         ProjectError corrupt = manifest.Error();
         corrupt.path = manifestPath;
         return Core::Unexpected(std::move(corrupt));
+    }
+    auto outside = CheckOutsideTheOriginals(manifest.Value().origins, absolute.Value());
+    if (!outside.HasValue())
+    {
+        return Core::Unexpected(outside.Error());
     }
     return Project(std::move(absolute).Value(), std::move(manifest).Value());
 }

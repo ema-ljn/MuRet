@@ -96,6 +96,8 @@ Commands Build(CLI::App& app, Options& options)
     commands.check = app.add_subcommand("check", "The findings the originals do not have; exit 1 when there is one");
     AddProject(*commands.check, options);
     commands.check->add_flag("--all", options.all, "Also the originals' own findings, marked \"original\": true");
+    commands.check->add_option("--limit", options.limit, "Findings, 1 to 1000 (100)")->type_name("integer");
+    commands.check->add_option("--offset", options.offset, "The first finding (0)")->type_name("integer");
 
     commands.apply = app.add_subcommand(
         "apply", "Change the objects, spawns and gates with a JSON Patch (test, replace, add, remove), all or nothing");
@@ -197,7 +199,7 @@ CommandOutcome Dispatch(const Commands& commands, const Options& options, std::i
     }
     if (commands.check->parsed())
     {
-        return Check(options.project, options.all);
+        return Check(options.project, options.all, options.limit, options.offset);
     }
     if (commands.apply->parsed())
     {

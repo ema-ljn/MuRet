@@ -196,6 +196,17 @@ TEST_F(ExportTest, RefusesAFolderItDidNotCreate)
     EXPECT_EQ(FilesUnder(out), std::set<std::string>{"notes.txt"});
 }
 
+TEST_F(ExportTest, RefusesAFolderInsideTheOriginals)
+{
+    const Project project = Saved(MoveFirstSpawn);
+
+    const auto exported = Export(project, origins.serverData / "out", false);
+
+    ASSERT_FALSE(exported.HasValue());
+    EXPECT_EQ(exported.Error().kind, ProjectErrorKind::InsideTheOriginals);
+    EXPECT_FALSE(std::filesystem::exists(origins.serverData / "out"));
+}
+
 TEST_F(ExportTest, ReplacesItsOwnPreviousExport)
 {
     const Project project = Saved(MoveFirstSpawn);

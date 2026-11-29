@@ -31,7 +31,8 @@ muworld project create --data ~/mu/Data --server ~/mu/server/Data ~/mu/lorencia-
 
 `--data` is the client's `Data` folder and `--server` the GameServer's data folder (the one with `Terrain1.att`,
 `MonsterSetBase.txt`, `gate.txt` and `Monster.txt`); the repo has both, `Client/assets/Data` and
-`Client/assets/ServerData`. The project folder must not exist or be empty, and it holds only `project.json` until an
+`Client/assets/ServerData`. The project folder must not exist or be empty, and never be inside `--data` or `--server`
+(`INVALID_VALUE`); it holds only `project.json` until an
 `apply` saves: then the changed files appear under `client/` and `server/` with the originals' own names (`world1/`
 stays `world1/`). The originals are never written. If a project already exists, use it: `muworld info <project>`
 lists its held files, and `original_changed: true` means an original changed after the project copied it
@@ -58,11 +59,11 @@ default, and `--offset`) and says its `total`.
   `type` picks the object's model (outside Lorencia, `Object<N>/Object<type + 1>.bmd`).
 - **Spawns:** `map` is the server's map number (Lorencia 0, Dungeon 1, Devias 2), not the world folder's. Arrangements
   1 and 3 place `count` monsters inside the rectangle (`x`, `y`) to (`x2`, `y2`); 0, 2 and 4 place one at (`x`, `y`),
-  `distance` cells around it. The server keeps the low byte of `type`, `map`, `x`, `y`, `x2` and `y2`. A section's
-  arrangement and the sections themselves are not editable.
+  `distance` cells around it. The server keeps `type` in two bytes, 0 to 65,535, and the low byte of `map`,
+  `distance`, `x`, `y`, `x2` and `y2`. A section's arrangement and the sections themselves are not editable.
 - **Gates:** a gate is a number on both sides, the server's `gate.txt` and the client's `Gate.bmd`; either side may be
   missing. An entrance (`flag` 1) moves the player to its `target` gate; a landing (`flag` 2, `target` 0) is where they
-  arrive. The client's side holds bytes, 0 to 255.
+  arrive. Both sides hold bytes, 0 to 255: the server keeps the low byte of each `gate.txt` field and checks it so.
 
 ## Changing things: apply
 
@@ -87,10 +88,13 @@ from a file or from stdin (`-`), and saves the project. It answers `{"changed", 
 
 `check <project>` runs the GameServer's and the client's rules and lists only the findings the originals do not have,
 the new ones; it exits 1 when there is one. `check --all` lists the originals' own findings too, marked
-`"original": true` (the repo's install has about a hundred thousand, most of them cells whose two sides differ). `export <project> <out>`
+`"original": true` (the repo's install has about a hundred thousand, most of them cells whose two sides differ). The
+list is paged like `get` (`--limit`, `--offset`, `total`); `errors` and `warnings` count the new findings.
+`export <project> <out>`
 writes the project's files to `out/client` and `out/server` with `muworld-export.json`, but only when there is no new
 error: a new error is `CHECKS_FAILED` (exit 30) with the first ones in the message, and the new warnings travel in the
-envelope's `warnings`. `out` must not exist, be empty, or hold this project's earlier export. `--dry-run` lists what
+envelope's `warnings`. `out` must not exist, be empty, or hold this project's earlier export, and never be inside the
+originals' folders. `--dry-run` lists what
 it would write.
 
 | Finding | Severity | Means |
@@ -100,13 +104,14 @@ it would write.
 | `TOO_MANY_OBJECTS` | error | more objects than the .obj can count |
 | `SPAWN_TYPE_UNKNOWN` | error | the type is not in `Monster.txt` |
 | `SPAWN_MAP_NOT_LOADED` | error | the server loads no `Terrain<N>.att` for that map |
-| `SPAWN_VALUE_TRUNCATED` | error | a value does not fit the server's table |
+| `SPAWN_VALUE_TRUNCATED` | error | a value does not fit the server's table; the message names it |
 | `SPAWN_AREA_BLOCKED` | error | no free cell where the server places the monster |
 | `TOO_MANY_SPAWNS` | error | more monsters than the server's table holds |
 | `GATE_TARGET_MISSING` | error | no gate with the entrance's target number |
 | `GATE_MAP_NOT_LOADED` | error | the gate's map, or its target's, has no attributes the server loads |
 | `GATE_TARGET_BLOCKED` | error | every cell where the player lands is blocked |
 | `GATE_ONE_SIDE` | warning | the other side has no gate with that number |
+| `GATE_VALUE_TRUNCATED` | error | a `gate.txt` value does not fit the server's byte; the message names it |
 | `ATTRIBUTE_SIDES_DIFFER` | warning | a cell's client and server attributes differ |
 | `DATA_ERROR_CELL` | error | a cell the client checks at load lost its value: the game stops with "Data error" |
 | `FILE_NOT_WRITTEN_AS_READ` | error | the file gives other rows when the GameServer reads it back |
@@ -116,7 +121,7 @@ it would write.
 | Code | Exit | Means |
 | --- | --- | --- |
 | `USAGE` | 2 | an unknown command or option; `muworld --help` describes them |
-| `INVALID_VALUE` | 2 | a value, a patch or a row that is not what the field takes |
+| `INVALID_VALUE` | 2 | a value, a patch or a row that is not what the field takes, or a folder inside the originals |
 | `NOT_EDITABLE` | 2 | the place is read-only here |
 | `FILE_NOT_FOUND` | 20 | a required file or folder is not there |
 | `POINTER_NOT_FOUND` | 20 | nothing at that pointer |

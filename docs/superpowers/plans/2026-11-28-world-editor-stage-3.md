@@ -74,7 +74,8 @@ Emanuel reads these before any code.
 4. **Checks compare with the originals.** The originals already break several rules (see Findings: 45 objects of
    World9 with no model, 40,057 cells of World31 whose two copies differ, a gate to map 36). Export would never run if those blocked
    it, so `Checks` runs on the project and on the originals and a finding is new when the originals have none with
-   the same code and identity (what it is about, by value, never by row number). Only new errors stop export; `muworld
+   the same code and identity (the values its rule reads, never the row number, so an edit to another field of a row
+   that breaks a rule in the originals adds nothing). Only new errors stop export; `muworld
    check` lists the new ones, and `--all` adds the old ones marked `"original": true`. This also covers the spec's
    "a cell the editor changed where the copies now differ": untouched cells differ in the originals already.
 5. **What the checks read from the server.** Fixed spawns (arrangements 0 and 4) are not checked for walkability:
@@ -86,6 +87,8 @@ Emanuel reads these before any code.
    square. A gate's target is checked on the target's map, where the player lands, with `0x04` and `0x08`; the GameServer's
    `GetGate` (`0x491500`) tests the map the player leaves, a bug the check does not copy. The monster table is the
    repack's: `0x2000` records of 10 bytes, type a WORD, the rest bytes, stopping at `0x1fff` (`CARGA_MYDLL_EN_GS.md`).
+   `CGateC` keeps every `gate.txt` field in a BYTE (`gs_classes.h`), so the gate checks read the low bytes and a
+   value over 255 is `GATE_VALUE_TRUNCATED` (gate 87's level 280 in the originals).
 6. **The brushes' formulas** (the spec leaves the falloff to the builder). Positions are world units, 100 per cell.
    Heights and the alpha are per vertex, at `(100x, 100y)`; tiles and attributes per cell, at its center
    `(100x + 50, 100y + 50)`. A dab at point `p` weighs a vertex `w = (1 − d²/r²)²` when `d² < r²`, else 0, and takes
@@ -556,7 +559,8 @@ the final word.
     each world its `/worlds/<N>` view with `"world": N`.
   - `get <project> <pointer> [--limit N] [--offset K]` → `{"pointer", "value"}`, and for an array also `"total",
     "offset", "limit"` (limit 100 by default, at most 1,000).
-  - `check <project> [--all]` → `{"findings": [{"code", "severity", "pointer", "message", "original"}], "errors", "warnings"}`;
+  - `check <project> [--all] [--limit N] [--offset K]` → `{"findings": [{"code", "severity", "pointer", "message",
+    "original"}], "total", "offset", "limit", "errors", "warnings"}`, paged as `get` (added by the final review);
     exit 1 when there is a new finding. A `Place` becomes the view's pointer (`/worlds/1/objects/17`,
     `/spawns/2/spawns/40`, `/gates/18/server`, `/worlds/31/cells/120/45`, `/files/gate.txt`).
   - `export <project> <out> [--dry-run]` → `{"out", "written": [{"side", "path"}], "dry_run"}`, the new warnings in

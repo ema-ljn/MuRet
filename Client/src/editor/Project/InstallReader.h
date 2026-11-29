@@ -39,6 +39,10 @@ namespace Client::Project
 Core::Expected<std::optional<std::string>, ProjectError> FindOriginal(const Origins& origins,
                                                                       Document::DocumentFile file);
 
+// InsideTheOriginals when `folder` is a side's folder or inside one, after symlinks: the originals are never written.
+Core::Expected<void, ProjectError> CheckOutsideTheOriginals(const Origins& origins,
+                                                            const std::filesystem::path& folder);
+
 // Up to 64 MiB, more than any file of the install. NotFound when it is not a regular file.
 Core::Expected<std::vector<std::byte>, ProjectError> ReadBytes(const std::filesystem::path& file);
 

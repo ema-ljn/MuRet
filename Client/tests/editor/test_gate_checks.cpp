@@ -92,6 +92,32 @@ TEST(GateChecksTest, ATargetOfZeroIsTheGateItself)
     EXPECT_EQ(findings[0].place, Place(GatePlace{1, Side::Server}));
 }
 
+TEST(GateChecksTest, AGateValueTheTableTruncatesIsReported)
+{
+    auto state = SmallInstall();
+    ServerGate gate = state.serverGates.Gates()[1];
+    gate.level = 280;
+    state.serverGates.SetGate(1, gate);
+
+    const auto findings = RunChecks(state);
+
+    ASSERT_EQ(CodesOf(findings), std::vector<std::string_view>{Codes::GateValueTruncated});
+    EXPECT_EQ(findings[0].place, Place(GatePlace{2, Side::Server}));
+}
+
+TEST(GateChecksTest, AFarLandingIsReadAsTheServerStoresIt)
+{
+    auto state = SmallInstall();
+    ServerGate gate = state.serverGates.Gates()[1];
+    gate.x1 = 300;
+    gate.y1 = 300;
+    gate.x2 = 2'000'000'000;
+    gate.y2 = 2'000'000'000;
+    state.serverGates.SetGate(1, gate);
+
+    EXPECT_EQ(CodesOf(RunChecks(state)), std::vector<std::string_view>{Codes::GateValueTruncated});
+}
+
 TEST(GateChecksTest, AGateOnOneSideIsReported)
 {
     auto state = SmallInstall();

@@ -12,10 +12,12 @@
 #include "ServerData/ServerMaps.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -40,12 +42,29 @@ bool FitsAByte(int value)
     return value >= 0 && value <= LargestByte;
 }
 
-bool IsTruncated(const MonsterSpawn& spawn, int arrangement)
+// MonsterSetBase keeps the type in a WORD and the rest in BYTEs; the direction is -1 for a random one.
+std::vector<NamedValue> Truncated(const MonsterSpawn& spawn, int arrangement)
 {
-    const bool area = ServerData::HasArea(arrangement);
-    return !FitsAByte(spawn.map) || !FitsAByte(spawn.distance) || !FitsAByte(spawn.x) || !FitsAByte(spawn.y) ||
-           (area && (!FitsAByte(spawn.x2) || !FitsAByte(spawn.y2))) || spawn.type < 0 || spawn.type > LargestWord ||
-           spawn.direction < RandomDirection || spawn.direction > LargestByte;
+    std::vector<NamedValue> truncated;
+    const auto keep = [&](std::string_view name, int value, bool fits)
+    {
+        if (!fits)
+        {
+            truncated.push_back({name, value});
+        }
+    };
+    keep("type", spawn.type, spawn.type >= 0 && spawn.type <= LargestWord);
+    keep("map", spawn.map, FitsAByte(spawn.map));
+    keep("distance", spawn.distance, FitsAByte(spawn.distance));
+    keep("x", spawn.x, FitsAByte(spawn.x));
+    keep("y", spawn.y, FitsAByte(spawn.y));
+    if (ServerData::HasArea(arrangement))
+    {
+        keep("x2", spawn.x2, FitsAByte(spawn.x2));
+        keep("y2", spawn.y2, FitsAByte(spawn.y2));
+    }
+    keep("direction", spawn.direction, spawn.direction >= RandomDirection && spawn.direction <= LargestByte);
+    return truncated;
 }
 
 // What the table keeps of a value: its low byte.
@@ -93,11 +112,19 @@ bool HasAFreeCell(const ServerData::ServerAttributesFile& attributes, Area area)
     return false;
 }
 
-std::string SpawnIdentity(const MonsterSpawn& spawn, int arrangement)
+std::string SpawnIdentity(int arrangement, std::span<const NamedValue> values)
 {
-    const std::vector<int> values{arrangement, spawn.type, spawn.map, spawn.distance,  spawn.x,
-                                  spawn.y,     spawn.x2,   spawn.y2,  spawn.direction, spawn.count};
-    return "spawn " + Joined(values);
+    return "spawn of arrangement " + std::to_string(arrangement) + ": " + Listed(values);
+}
+
+std::vector<NamedValue> AreaValues(const MonsterSpawn& spawn, int arrangement)
+{
+    std::vector<NamedValue> values{{"map", spawn.map}, {"x", spawn.x}, {"y", spawn.y}};
+    if (ServerData::HasArea(arrangement))
+    {
+        values.insert(values.end(), {{"x2", spawn.x2}, {"y2", spawn.y2}});
+    }
+    return values;
 }
 
 std::string Named(std::size_t section, std::size_t index, const MonsterSpawn& spawn)
@@ -123,29 +150,33 @@ void CheckSpawns(const Document::DocumentState& state, std::vector<Finding>& fin
         {
             const MonsterSpawn& spawn = sections[section].spawns[index];
             monsters += ServerData::HasArea(arrangement) ? std::max(spawn.count, 1) : 1;
-            const auto add = [&](std::string_view code, const std::string& what)
+            const auto add = [&](std::string_view code, const std::string& what, std::span<const NamedValue> read)
             {
                 findings.push_back({code, Severity::Error, SpawnPlace{section, index},
-                                    Named(section, index, spawn) + what, SpawnIdentity(spawn, arrangement)});
+                                    Named(section, index, spawn) + what, SpawnIdentity(arrangement, read)});
             };
             if (!types.contains(spawn.type))
             {
-                add(Codes::SpawnTypeUnknown, ": the type is not in Monster.txt");
+                add(Codes::SpawnTypeUnknown, ": the type is not in Monster.txt",
+                    std::array{NamedValue{"type", spawn.type}});
             }
             if (!ServerData::ServerAttributesNumber(Stored(spawn.map)))
             {
                 add(Codes::SpawnMapNotLoaded,
-                    ": the server loads no attributes for map " + std::to_string(Stored(spawn.map)));
+                    ": the server loads no attributes for map " + std::to_string(Stored(spawn.map)),
+                    std::array{NamedValue{"map", spawn.map}});
             }
-            if (IsTruncated(spawn, arrangement))
+            const std::vector<NamedValue> truncated = Truncated(spawn, arrangement);
+            if (!truncated.empty())
             {
-                add(Codes::SpawnValueTruncated, ": a value does not fit the server's table");
+                add(Codes::SpawnValueTruncated, ": the server's table does not hold " + Listed(truncated), truncated);
             }
             const std::optional<Area> area = AreaOf(spawn, arrangement);
             const ServerData::ServerAttributesFile* attributes = ServerAttributesOf(state, Stored(spawn.map));
             if (area && attributes != nullptr && !HasAFreeCell(*attributes, *area))
             {
-                add(Codes::SpawnAreaBlocked, ": no free cell where the server places it");
+                add(Codes::SpawnAreaBlocked, ": no free cell where the server places it",
+                    AreaValues(spawn, arrangement));
             }
         }
     }

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -260,16 +261,51 @@ TEST_F(MuWorldTest, CheckAllMarksTheOriginals)
 {
     ASSERT_EQ(Create().exit, 0);
 
-    const Outcome checked = Execute({"check", Text(project), "--all"});
-
-    ASSERT_EQ(checked.exit, 0) << checked.err;
-    const json findings = checked.Out()["data"]["findings"];
+    json findings = json::array();
+    std::size_t total = 1;
+    while (findings.size() < total)
+    {
+        const Outcome checked =
+            Execute({"check", Text(project), "--all", "--limit", "1000", "--offset", std::to_string(findings.size())});
+        ASSERT_EQ(checked.exit, 0) << checked.err;
+        const json data = checked.Out()["data"];
+        ASSERT_FALSE(data["findings"].empty());
+        findings.insert(findings.end(), data["findings"].begin(), data["findings"].end());
+        total = data["total"].get<std::size_t>();
+    }
     const auto gate =
         std::ranges::find_if(findings, [](const json& finding) { return finding["pointer"] == "/gates/116/server"; });
     ASSERT_NE(gate, findings.end());
     EXPECT_EQ((*gate)["code"], "GATE_MAP_NOT_LOADED");
     EXPECT_EQ((*gate)["severity"], "error");
     EXPECT_EQ((*gate)["original"], true);
+}
+
+TEST_F(MuWorldTest, CheckPagesItsFindings)
+{
+    ASSERT_EQ(Create().exit, 0);
+    const json every = Execute({"check", Text(project), "--all", "--limit", "1000"}).Out()["data"];
+
+    const Outcome checked = Execute({"check", Text(project), "--all", "--limit", "1", "--offset", "1"});
+
+    ASSERT_EQ(checked.exit, 0) << checked.err;
+    const json data = checked.Out()["data"];
+    ASSERT_GT(every["total"], 1);
+    EXPECT_EQ(data["total"], every["total"]);
+    EXPECT_EQ(data["offset"], 1);
+    EXPECT_EQ(data["limit"], 1);
+    ASSERT_EQ(data["findings"].size(), 1U);
+    EXPECT_EQ(data["findings"][0], every["findings"][1]);
+}
+
+TEST_F(MuWorldTest, CheckRefusesALimitOverTheLargest)
+{
+    ASSERT_EQ(Create().exit, 0);
+
+    const Outcome checked = Execute({"check", Text(project), "--limit", "1001"});
+
+    EXPECT_EQ(checked.exit, 2);
+    EXPECT_EQ(checked.Err()["error"]["code"], "INVALID_VALUE");
 }
 
 TEST_F(MuWorldTest, ExportWritesNothingWithoutChanges)

@@ -21,10 +21,15 @@ namespace
 constexpr int OutsideTheGrid = -1;
 constexpr std::size_t LargestCount = std::numeric_limits<std::int16_t>::max();
 
-std::string ObjectIdentity(std::uint8_t world, const Data::Terrain::TerrainObject& object)
+std::string ModelIdentity(std::uint8_t world, const Data::Terrain::TerrainObject& object)
 {
-    return "World" + std::to_string(world) + " type " + std::to_string(object.type) + " at " +
-           BitsOf(object.position[0]) + " " + BitsOf(object.position[1]) + " " + BitsOf(object.position[2]);
+    return "World" + std::to_string(world) + " type " + std::to_string(object.type);
+}
+
+// SectorOf reads x and y only.
+std::string GridIdentity(std::uint8_t world, const Data::Terrain::TerrainObject& object)
+{
+    return "World" + std::to_string(world) + " at " + BitsOf(object.position[0]) + " " + BitsOf(object.position[1]);
 }
 
 bool HasAModel(const Document::World& world, std::int16_t type)
@@ -64,14 +69,14 @@ void CheckObjects(const Document::DocumentState& state, std::vector<Finding>& fi
                 findings.push_back({Codes::ObjectModelMissing, Severity::Warning, ObjectPlace{number, index},
                                     Named(number, index) + ": type " + std::to_string(object.type) +
                                         " has no model file, the game skips it",
-                                    ObjectIdentity(number, object)});
+                                    ModelIdentity(number, object)});
             }
             if (WorldObjects::SectorOf(object.position[0]) == OutsideTheGrid ||
                 WorldObjects::SectorOf(object.position[1]) == OutsideTheGrid)
             {
                 findings.push_back({Codes::ObjectOutsideGrid, Severity::Warning, ObjectPlace{number, index},
                                     Named(number, index) + " is outside the grid, the game does not create it",
-                                    ObjectIdentity(number, object)});
+                                    GridIdentity(number, object)});
             }
         }
     }

@@ -97,6 +97,31 @@ Core::Expected<Document::Document, CliError> Loaded(Core::Expected<Document::Doc
     return std::move(loaded).Value();
 }
 
+bool IsAPage(int limit, int offset)
+{
+    return limit >= 1 && limit <= LargestLimit && offset >= 0;
+}
+
+CliError PageError()
+{
+    return {ErrorCode::InvalidValue,
+            "--limit goes from 1 to " + std::to_string(LargestLimit) + " and --offset from 0",
+            {},
+            {}};
+}
+
+json PageOf(const json& all, int limit, int offset)
+{
+    const auto first = std::min(all.size(), static_cast<std::size_t>(offset));
+    const auto last = std::min(all.size(), first + static_cast<std::size_t>(limit));
+    json page = json::array();
+    for (std::size_t index = first; index < last; ++index)
+    {
+        page.push_back(all[index]);
+    }
+    return page;
+}
+
 std::string_view SuggestionOf(Project::ProjectErrorKind kind)
 {
     switch (kind)
@@ -113,6 +138,8 @@ std::string_view SuggestionOf(Project::ProjectErrorKind kind)
         return "an original changed after the project copied it: create the project again over the new originals";
     case Project::ProjectErrorKind::ChecksFailed:
         return "muworld check lists the new findings; fix them and export again";
+    case Project::ProjectErrorKind::InsideTheOriginals:
+        return "put the project and the export outside the --data and --server folders";
     case Project::ProjectErrorKind::Io:
         break;
     }
@@ -286,13 +313,9 @@ CommandOutcome Info(const std::string& project)
 
 CommandOutcome Get(const std::string& project, const std::string& pointer, int limit, int offset)
 {
-    if (limit < 1 || limit > LargestLimit || offset < 0)
+    if (!IsAPage(limit, offset))
     {
-        return Core::Unexpected(
-            CliError{ErrorCode::InvalidValue,
-                     "--limit goes from 1 to " + std::to_string(LargestLimit) + " and --offset from 0",
-                     {},
-                     {}});
+        return Core::Unexpected(PageError());
     }
     auto opened = OpenProject(project);
     if (!opened.HasValue())
@@ -315,22 +338,19 @@ CommandOutcome Get(const std::string& project, const std::string& pointer, int l
         return CommandResult{{{"pointer", pointer}, {"value", std::move(value).Value()}}};
     }
     const json& all = value.Value();
-    const auto first = std::min(all.size(), static_cast<std::size_t>(offset));
-    const auto last = std::min(all.size(), first + static_cast<std::size_t>(limit));
-    json page = json::array();
-    for (std::size_t index = first; index < last; ++index)
-    {
-        page.push_back(all[index]);
-    }
     return CommandResult{{{"pointer", pointer},
-                          {"value", std::move(page)},
+                          {"value", PageOf(all, limit, offset)},
                           {"total", all.size()},
                           {"offset", offset},
                           {"limit", limit}}};
 }
 
-CommandOutcome Check(const std::string& project, bool all)
+CommandOutcome Check(const std::string& project, bool all, int limit, int offset)
 {
+    if (!IsAPage(limit, offset))
+    {
+        return Core::Unexpected(PageError());
+    }
     auto opened = OpenProject(project);
     if (!opened.HasValue())
     {
@@ -359,8 +379,14 @@ CommandOutcome Check(const std::string& project, bool all)
         }
     }
     const int exit = errors + warnings > 0 ? ExitFindings : ExitDone;
-    return CommandResult{
-        {{"findings", std::move(findings)}, {"errors", errors}, {"warnings", warnings}}, json::array(), exit};
+    return CommandResult{{{"findings", PageOf(findings, limit, offset)},
+                          {"total", findings.size()},
+                          {"offset", offset},
+                          {"limit", limit},
+                          {"errors", errors},
+                          {"warnings", warnings}},
+                         json::array(),
+                         exit};
 }
 
 CommandOutcome Apply(const std::string& project, const std::string& patch, std::istream& in, bool dryRun)

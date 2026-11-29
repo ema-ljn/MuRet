@@ -137,6 +137,43 @@ TEST_F(ProjectTest, CreateNamesAMissingRequiredFile)
     EXPECT_FALSE(std::filesystem::exists(folder));
 }
 
+TEST_F(ProjectTest, CreateNamesAMissingDataFolder)
+{
+    origins.clientData = temporary.Path() / "no-such-Data";
+
+    const auto project = Project::Create(folder, origins);
+
+    ASSERT_FALSE(project.HasValue());
+    EXPECT_EQ(project.Error().kind, ProjectErrorKind::NotFound);
+    EXPECT_EQ(project.Error().path.filename(), "no-such-Data");
+}
+
+TEST_F(ProjectTest, CreateRefusesAFolderInsideTheOriginals)
+{
+    const std::filesystem::path inside = origins.clientData / "world1" / "edit";
+    const auto before = HashesUnder(origins.clientData);
+
+    const auto project = Project::Create(inside, origins);
+
+    ASSERT_FALSE(project.HasValue());
+    EXPECT_EQ(project.Error().kind, ProjectErrorKind::InsideTheOriginals);
+    EXPECT_EQ(HashesUnder(origins.clientData), before);
+    EXPECT_FALSE(std::filesystem::exists(inside));
+}
+
+TEST_F(ProjectTest, OpenRefusesAProjectInsideTheOriginals)
+{
+    Created();
+    const std::filesystem::path inside = origins.serverData / "edit";
+    std::filesystem::create_directories(inside);
+    std::filesystem::copy_file(folder / "project.json", inside / "project.json");
+
+    const auto project = Project::Open(inside);
+
+    ASSERT_FALSE(project.HasValue());
+    EXPECT_EQ(project.Error().kind, ProjectErrorKind::InsideTheOriginals);
+}
+
 TEST_F(ProjectTest, LoadReadsTheOriginalsUntilAnEdit)
 {
     Project project = Created();

@@ -32,7 +32,8 @@ TEST(FileChecksTest, ANumberThatDoesNotComeBackIsReported)
 
     const auto findings = RunChecks(state);
 
-    ASSERT_EQ(CodesOf(findings), std::vector<std::string_view>{Codes::FileNotWrittenAsRead});
-    EXPECT_EQ(findings[0].place, Place(FilePlace{{FileKind::ServerGates, 0}}));
+    ASSERT_EQ(CodesOf(findings),
+              (std::vector<std::string_view>{Codes::GateValueTruncated, Codes::FileNotWrittenAsRead}));
+    EXPECT_EQ(findings[1].place, Place(FilePlace{{FileKind::ServerGates, 0}}));
 }
 } // namespace

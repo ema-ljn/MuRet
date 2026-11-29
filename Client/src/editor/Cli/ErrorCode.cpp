@@ -81,6 +81,8 @@ ErrorCode ErrorCodeOf(Project::ProjectErrorKind kind) noexcept
         return ErrorCode::StaleFile;
     case Project::ProjectErrorKind::ChecksFailed:
         return ErrorCode::ChecksFailed;
+    case Project::ProjectErrorKind::InsideTheOriginals:
+        return ErrorCode::InvalidValue;
     case Project::ProjectErrorKind::Io:
         break;
     }

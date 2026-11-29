@@ -155,6 +155,11 @@ Core::Expected<ExportResult, ProjectError> Export(const Project& project, const 
         return Core::Unexpected(MakeError(ProjectErrorKind::StaleOriginal, path,
                                           Core::PathText(path) + " changed since the project copied it"));
     }
+    auto outside = CheckOutsideTheOriginals(project.GetOrigins(), out);
+    if (!outside.HasValue())
+    {
+        return Core::Unexpected(outside.Error());
+    }
     auto usable = CheckOut(out, project.Folder());
     if (!usable.HasValue())
     {

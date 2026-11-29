@@ -21,6 +21,8 @@ enum class ProjectErrorKind : std::uint8_t
     StaleOriginal,
     ChecksFailed,
     Io,
+    // A project or an export folder in, or over, --data or --server: the originals are never written.
+    InsideTheOriginals,
 };
 
 struct ProjectError

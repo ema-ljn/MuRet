@@ -17,6 +17,7 @@ inline constexpr std::string_view GateTargetMissing = "GATE_TARGET_MISSING";
 inline constexpr std::string_view GateMapNotLoaded = "GATE_MAP_NOT_LOADED";
 inline constexpr std::string_view GateTargetBlocked = "GATE_TARGET_BLOCKED";
 inline constexpr std::string_view GateOneSide = "GATE_ONE_SIDE";
+inline constexpr std::string_view GateValueTruncated = "GATE_VALUE_TRUNCATED";
 inline constexpr std::string_view AttributeSidesDiffer = "ATTRIBUTE_SIDES_DIFFER";
 inline constexpr std::string_view DataErrorCell = "DATA_ERROR_CELL";
 inline constexpr std::string_view FileNotWrittenAsRead = "FILE_NOT_WRITTEN_AS_READ";

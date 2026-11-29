@@ -9,6 +9,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
 #include <set>
 #include <string>
@@ -47,7 +48,7 @@ TEST(DocumentTest, ExecuteAppliesAndUndoReverts)
     Document document(SmallInstall());
     const auto before = WrittenFiles(document.State());
 
-    const auto change = document.Execute(std::make_unique<SetObject>(1, 0, Moved(document, 1234.0f)));
+    const auto change = document.Execute(std::make_unique<SetObject>(std::uint8_t{1}, 0, Moved(document, 1234.0f)));
 
     EXPECT_EQ(change.files, std::vector<DocumentFile>{Objects});
     EXPECT_EQ(FirstX(document), 1234.0f);
@@ -58,7 +59,7 @@ TEST(DocumentTest, ExecuteAppliesAndUndoReverts)
 TEST(DocumentTest, RedoAppliesAgain)
 {
     Document document(SmallInstall());
-    document.Execute(std::make_unique<SetObject>(1, 0, Moved(document, 1234.0f)));
+    document.Execute(std::make_unique<SetObject>(std::uint8_t{1}, 0, Moved(document, 1234.0f)));
     document.Undo();
 
     const auto redone = document.Redo();
@@ -72,10 +73,10 @@ TEST(DocumentTest, RedoAppliesAgain)
 TEST(DocumentTest, ExecuteDropsTheRedoTail)
 {
     Document document(SmallInstall());
-    document.Execute(std::make_unique<SetObject>(1, 0, Moved(document, 1234.0f)));
+    document.Execute(std::make_unique<SetObject>(std::uint8_t{1}, 0, Moved(document, 1234.0f)));
     document.Undo();
 
-    document.Execute(std::make_unique<SetObject>(1, 0, Moved(document, 99.0f)));
+    document.Execute(std::make_unique<SetObject>(std::uint8_t{1}, 0, Moved(document, 99.0f)));
 
     EXPECT_FALSE(document.Redo().has_value());
     EXPECT_EQ(document.History().size(), 1U);
@@ -93,7 +94,7 @@ TEST(DocumentTest, UndoWithNothingToUndoIsEmpty)
 TEST(DocumentTest, ChangedNamesTheFilesUntilMarkSaved)
 {
     Document document(SmallInstall());
-    document.Execute(std::make_unique<SetObject>(1, 0, Moved(document, 1234.0f)));
+    document.Execute(std::make_unique<SetObject>(std::uint8_t{1}, 0, Moved(document, 1234.0f)));
 
     EXPECT_EQ(document.Changed(), std::set<DocumentFile>{Objects});
     document.MarkSaved();
@@ -105,8 +106,8 @@ TEST(DocumentTest, ChangedNamesTheFilesUntilMarkSaved)
 TEST(DocumentTest, HistoryDescribesEachCommand)
 {
     Document document(SmallInstall());
-    document.Execute(std::make_unique<SetObject>(1, 0, Moved(document, 1234.0f)));
-    document.Execute(std::make_unique<InsertObject>(1, 2, Moved(document, 5.0f)));
+    document.Execute(std::make_unique<SetObject>(std::uint8_t{1}, 0, Moved(document, 1234.0f)));
+    document.Execute(std::make_unique<InsertObject>(std::uint8_t{1}, 2, Moved(document, 5.0f)));
     document.Undo();
 
     EXPECT_EQ(document.History(), (std::vector<std::string>{"Change object 0 of World1", "Add object 2 to World1"}));
@@ -118,8 +119,8 @@ TEST(CommandListTest, RevertsInReverse)
     Document document(SmallInstall());
     const auto before = WrittenFiles(document.State());
     std::vector<std::unique_ptr<Command>> commands;
-    commands.push_back(std::make_unique<InsertObject>(1, 0, Moved(document, 5.0f)));
-    commands.push_back(std::make_unique<SetObject>(1, 0, Moved(document, 6.0f)));
+    commands.push_back(std::make_unique<InsertObject>(std::uint8_t{1}, 0, Moved(document, 5.0f)));
+    commands.push_back(std::make_unique<SetObject>(std::uint8_t{1}, 0, Moved(document, 6.0f)));
 
     const auto change = document.Execute(std::make_unique<CommandList>(std::move(commands), "Two edits"));
     document.Undo();

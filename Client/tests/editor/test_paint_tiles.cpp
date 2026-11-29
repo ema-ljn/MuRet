@@ -8,6 +8,7 @@
 
 #include <glm/ext/vector_float2.hpp>
 
+#include <array>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -54,7 +55,7 @@ TEST(PaintTilesTest, PaintsTheOverlayAndRaisesTheAlpha)
     const Document document =
         Painted(Document(SmallInstall()), {TileLayer::Overlay, 7, 100.0f, 1.0f}, {{1000.0f, 1000.0f}});
 
-    for (const auto& [x, y] : std::vector<std::pair<std::uint8_t, std::uint8_t>>{{9, 9}, {10, 9}, {9, 10}, {10, 10}})
+    for (const auto& [x, y] : std::array<std::array<std::uint8_t, 2>, 4>{{{9, 9}, {10, 9}, {9, 10}, {10, 10}}})
     {
         EXPECT_EQ(Mapping(document).layer2[CellIndex(x, y)], 7);
     }

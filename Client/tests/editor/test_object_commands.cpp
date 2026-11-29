@@ -40,7 +40,7 @@ TEST(ObjectCommandsTest, InsertRevertsToTheSameBytes)
     Document document(SmallInstall());
     const auto before = WrittenFiles(document.State());
 
-    document.Execute(std::make_unique<InsertObject>(1, 1, Rock()));
+    document.Execute(std::make_unique<InsertObject>(std::uint8_t{1}, 1, Rock()));
 
     ASSERT_EQ(Objects(document).size(), 3U);
     EXPECT_EQ(Objects(document)[1].type, 7);
@@ -53,7 +53,7 @@ TEST(ObjectCommandsTest, EraseRevertsToTheSameBytes)
     Document document(SmallInstall());
     const auto before = WrittenFiles(document.State());
 
-    document.Execute(std::make_unique<EraseObject>(1, 0));
+    document.Execute(std::make_unique<EraseObject>(std::uint8_t{1}, 0));
 
     ASSERT_EQ(Objects(document).size(), 1U);
     EXPECT_EQ(Objects(document)[0].type, 5);
@@ -66,7 +66,7 @@ TEST(ObjectCommandsTest, SetRevertsToTheSameBytes)
     Document document(SmallInstall());
     const auto before = WrittenFiles(document.State());
 
-    document.Execute(std::make_unique<SetObject>(1, 1, Rock()));
+    document.Execute(std::make_unique<SetObject>(std::uint8_t{1}, 1, Rock()));
 
     EXPECT_EQ(Objects(document)[1].scale, 2.0f);
     document.Undo();
@@ -79,7 +79,7 @@ TEST(ObjectCommandsTest, SetKeepsTheBitsOfANan)
     state.worlds.at(1).objects->objects[0].position[1] = std::bit_cast<float>(NanBits);
     Document document(std::move(state));
 
-    document.Execute(std::make_unique<SetObject>(1, 0, Rock()));
+    document.Execute(std::make_unique<SetObject>(std::uint8_t{1}, 0, Rock()));
     document.Undo();
 
     EXPECT_EQ(std::bit_cast<std::uint32_t>(Objects(document)[0].position[1]), NanBits);

@@ -148,7 +148,7 @@ std::optional<json> DescribeCommand(const CLI::App& app, std::string_view comman
     {
         if (name == command)
         {
-            return std::move(entry);
+            return std::optional<json>(std::in_place, std::move(entry));
         }
     }
     return std::nullopt;

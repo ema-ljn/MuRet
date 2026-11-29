@@ -44,7 +44,8 @@ CellPatch Patch(const Document& document, CellLayer layer, std::uint8_t value)
 
 std::unique_ptr<CellsCommand> Paint(const Document& document, CellLayer layer, std::uint8_t value)
 {
-    return std::make_unique<CellsCommand>(1, std::vector<CellPatch>{Patch(document, layer, value)}, "Paint");
+    return std::make_unique<CellsCommand>(std::uint8_t{1}, std::vector<CellPatch>{Patch(document, layer, value)},
+                                          "Paint");
 }
 
 void ExpectRevertsToTheSameBytes(CellLayer layer, DocumentFile file)
@@ -124,7 +125,7 @@ TEST(CellCommandsTest, TwoLayersInOneCommandNameTwoFiles)
     std::vector<CellPatch> patches{Patch(document, CellLayer::ClientAttributes, 0x04),
                                    Patch(document, CellLayer::ServerAttributes, 0x04)};
 
-    const auto change = document.Execute(std::make_unique<CellsCommand>(1, std::move(patches), "Wall"));
+    const auto change = document.Execute(std::make_unique<CellsCommand>(std::uint8_t{1}, std::move(patches), "Wall"));
 
     EXPECT_EQ(change.files, (std::vector<DocumentFile>{{FileKind::Attributes, 1}, {FileKind::ServerAttributes, 1}}));
 }

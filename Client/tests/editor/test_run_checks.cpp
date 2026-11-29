@@ -62,7 +62,7 @@ TEST(RunChecksTest, AWallUnderAnAreaSpawnIsNew)
         patch.after.assign(patch.before.size(), std::uint8_t{0x04});
         patches.push_back(std::move(patch));
     }
-    document.Execute(std::make_unique<CellsCommand>(1, std::move(patches), "Wall"));
+    document.Execute(std::make_unique<CellsCommand>(std::uint8_t{1}, std::move(patches), "Wall"));
 
     const auto added = NewFindings(RunChecks(document.State()), original);
 

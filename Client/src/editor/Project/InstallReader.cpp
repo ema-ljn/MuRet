@@ -62,6 +62,35 @@ std::optional<std::filesystem::path> Resolve(const std::filesystem::path& folder
     return Data::ResolveDataPath(folder, name, error);
 }
 
+// Of the entries named `part` ignoring ASCII case, the one spelled the same, else the lowest in bytes. On Windows
+// ResolveDataPath may keep the requested case, and the project and its export keep the install's.
+std::optional<std::filesystem::path> OnDiskEntry(const std::filesystem::path& directory,
+                                                 const std::filesystem::path& part, std::error_code& error)
+{
+    const std::string name = Core::PathText(part);
+    std::optional<std::filesystem::path> found;
+    std::string foundName;
+    std::filesystem::directory_iterator entries(directory, error);
+    for (const std::filesystem::directory_iterator end; !error && entries != end; entries.increment(error))
+    {
+        const std::string entryName = Core::PathText(entries->path().filename());
+        if (entryName == name)
+        {
+            return entries->path();
+        }
+        if (Core::EqualsIgnoringAsciiCase(entryName, name) && (!found || entryName < foundName))
+        {
+            found = entries->path();
+            foundName = entryName;
+        }
+    }
+    if (error)
+    {
+        return std::nullopt;
+    }
+    return found;
+}
+
 // Whether the original's model file for slot `k` of `world` is there (WorldModels.h: 0x616ec0's names).
 std::bitset<Assets::WorldModelCount> ModelsOf(const std::filesystem::path& clientData, std::uint8_t world)
 {
@@ -211,9 +240,21 @@ Core::Expected<std::optional<std::string>, ProjectError> FindOriginal(const Orig
         return std::optional<std::string>();
     }
     std::string relative;
+    std::filesystem::path current = folder;
     for (const std::filesystem::path& part : found->lexically_relative(folder))
     {
-        relative += (relative.empty() ? "" : "/") + Core::PathText(part);
+        const std::optional<std::filesystem::path> entry = OnDiskEntry(current, part, error);
+        if (error)
+        {
+            return Core::Unexpected(
+                MakeError(ProjectErrorKind::Io, current, "cannot read the folder: " + error.message()));
+        }
+        if (!entry)
+        {
+            return std::optional<std::string>();
+        }
+        current = *entry;
+        relative += (relative.empty() ? "" : "/") + Core::PathText(entry->filename());
     }
     return std::optional<std::string>(relative);
 }

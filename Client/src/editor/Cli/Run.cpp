@@ -218,6 +218,8 @@ int Run(std::span<const std::string> arguments, std::istream& in, std::ostream& 
     try
     {
         CLI::App app("Edit MU Online 1.02 worlds byte-exact, from a CLI built for agents", "muworld");
+        // On Windows CLI11 reads "/x" as an option, and JSON Pointers start with '/'. Subcommands copy it when added.
+        app.allow_windows_style_options(false);
         Options options;
         const Commands commands = Build(app, options);
         if (const std::optional<int> described = RunDescription(app, arguments, out, err))

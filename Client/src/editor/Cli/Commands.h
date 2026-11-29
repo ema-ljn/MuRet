@@ -8,6 +8,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <istream>
 #include <optional>
 #include <string>
 
@@ -32,6 +33,8 @@ CommandOutcome CreateProject(const std::string& data, const std::string& server,
 CommandOutcome Info(const std::string& project);
 CommandOutcome Get(const std::string& project, const std::string& pointer, int limit, int offset);
 CommandOutcome Check(const std::string& project, bool all);
+// `patch` is a file, or "-" for `in`.
+CommandOutcome Apply(const std::string& project, const std::string& patch, std::istream& in, bool dryRun);
 CommandOutcome ExportProject(const std::string& project, const std::string& out, bool dryRun);
 CommandOutcome RoundTrip(const std::string& data, const std::optional<std::string>& server);
 

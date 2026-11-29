@@ -21,13 +21,15 @@ namespace
 using nlohmann::json;
 
 constexpr std::string_view BriefText =
-    "muworld edits MU Online 1.02 worlds (terrain, objects, spawns and gates) byte-exact, from a CLI built for "
-    "agents. Every command prints one JSON object on stdout, {ok: true, schema, command, data, warnings}, or one on "
+    "muworld reads MU Online 1.02 worlds (terrain, objects, spawns and gates) and edits their objects, spawns and "
+    "gates byte-exact, from a CLI built for agents. Every command prints one JSON object on stdout, {ok: true, schema, "
+    "command, data, warnings}, or one on "
     "stderr when it fails, {ok: false, schema, error: {code, message, suggestion, input, pointer}}, and exits 0, 1 "
     "(new findings or differences), 2 (usage), 20 (not found), 30 (precondition) or 70 (a bug in the tool). The "
     "originals are read-only: `muworld project create --data <Data> --server <server data> <project>` makes a "
     "working copy, `info`, `get` and `check` read it, `apply` changes it with a JSON Patch (test, replace, add, "
-    "remove) read from stdin, and `export` writes the changed files to a new folder once the checks find no new "
+    "remove) from a file or from stdin (`-`), and `export` writes the changed files to a new folder once the checks "
+    "find no new "
     "error. Places are JSON Pointers (/worlds/1/objects/17, /spawns/2/spawns/40, /gates/18/server, "
     "/worlds/1/cells/120/45). `muworld <command> --help` describes one command as JSON.";
 
@@ -42,14 +44,14 @@ constexpr std::array<Example, 7> Examples{{
     {"info", "muworld info ~/mu/lorencia-edit"},
     {"get", "muworld get ~/mu/lorencia-edit /worlds/1/objects --limit 20 --offset 40"},
     {"check", "muworld check ~/mu/lorencia-edit --all"},
-    {"apply", "muworld apply ~/mu/lorencia-edit < patch.json"},
+    {"apply", "muworld apply ~/mu/lorencia-edit - < patch.json"},
     {"export", "muworld export ~/mu/lorencia-edit ~/mu/export --dry-run"},
     {"roundtrip", "muworld roundtrip ~/mu/Data --server ~/mu/server/Data"},
 }};
 
 std::string TypeOf(const CLI::Option& option)
 {
-    if (option.get_type_size() == 0)
+    if (option.get_expected_max() == 0)
     {
         return "boolean";
     }

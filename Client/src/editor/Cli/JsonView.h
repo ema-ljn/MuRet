@@ -9,10 +9,14 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // The document as JSON, as muworld shows it and apply patches it (decision 8 of
 // docs/superpowers/plans/2026-11-28-world-editor-stage-3.md). A finite float is a number, any other the string "0x"
@@ -44,6 +48,15 @@ Core::Expected<Document::GateSides, std::string> GateFromView(const nlohmann::js
 [[nodiscard]] nlohmann::json WorldView(const Document::World& world);
 // {"height", "tile1", "tile2", "alpha", "client", "server"}, null for an absent layer.
 [[nodiscard]] nlohmann::json CellView(const Document::World& world, std::uint8_t x, std::uint8_t y);
+
+// RFC 6901's tokens, "~1" read as '/' and "~0" as '~'; std::nullopt for "", the whole document, and for what is not a
+// pointer.
+[[nodiscard]] std::optional<std::vector<std::string>> PointerTokens(std::string_view pointer);
+// An array index as RFC 6901 writes it: digits, no leading zero.
+[[nodiscard]] std::optional<std::size_t> ArrayIndex(std::string_view token);
+
+// The value at `tokens` below `root`, PointerNotFound when there is none.
+Core::Expected<nlohmann::json, ErrorCode> Follow(const nlohmann::json& root, std::span<const std::string> tokens);
 
 // Builds only the root the pointer names: /worlds, /worlds/<N>, /worlds/<N>/objects, /worlds/<N>/cells/<x>/<y>,
 // /spawns or /gates, then follows the rest. PointerNotFound for anything else.

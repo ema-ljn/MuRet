@@ -41,6 +41,7 @@ struct Options
     std::string project;
     std::string pointer;
     std::string out;
+    std::string patch;
     int limit = DefaultLimit;
     int offset = 0;
     bool dryRun = false;
@@ -53,6 +54,7 @@ struct Commands
     CLI::App* info = nullptr;
     CLI::App* get = nullptr;
     CLI::App* check = nullptr;
+    CLI::App* apply = nullptr;
     CLI::App* exportCommand = nullptr;
     CLI::App* roundTrip = nullptr;
 };
@@ -94,6 +96,14 @@ Commands Build(CLI::App& app, Options& options)
     commands.check = app.add_subcommand("check", "The findings the originals do not have; exit 1 when there is one");
     AddProject(*commands.check, options);
     commands.check->add_flag("--all", options.all, "Also the originals' own findings, marked \"original\": true");
+
+    commands.apply = app.add_subcommand(
+        "apply", "Change the objects, spawns and gates with a JSON Patch (test, replace, add, remove), all or nothing");
+    AddProject(*commands.apply, options);
+    commands.apply->add_option("patch", options.patch, "A patch file, or - to read it from stdin")
+        ->required()
+        ->type_name("path");
+    commands.apply->add_flag("--dry-run", options.dryRun, "Apply it and list the changes, save nothing");
 
     commands.exportCommand = app.add_subcommand(
         "export", "Write the project's files to a new folder, out/client and out/server, unless a new error stops it");
@@ -171,7 +181,7 @@ std::optional<int> RunDescription(const CLI::App& app, std::span<const std::stri
     return std::nullopt;
 }
 
-CommandOutcome Dispatch(const Commands& commands, const Options& options)
+CommandOutcome Dispatch(const Commands& commands, const Options& options, std::istream& in)
 {
     if (commands.create->parsed())
     {
@@ -189,6 +199,10 @@ CommandOutcome Dispatch(const Commands& commands, const Options& options)
     {
         return Check(options.project, options.all);
     }
+    if (commands.apply->parsed())
+    {
+        return Apply(options.project, options.patch, in, options.dryRun);
+    }
     if (commands.exportCommand->parsed())
     {
         return ExportProject(options.project, options.out, options.dryRun);
@@ -197,7 +211,7 @@ CommandOutcome Dispatch(const Commands& commands, const Options& options)
 }
 } // namespace
 
-int Run(std::span<const std::string> arguments, [[maybe_unused]] std::istream& in, std::ostream& out, std::ostream& err)
+int Run(std::span<const std::string> arguments, std::istream& in, std::ostream& out, std::ostream& err)
 {
     try
     {
@@ -217,7 +231,7 @@ int Run(std::span<const std::string> arguments, [[maybe_unused]] std::istream& i
             return Fail({ErrorCode::Usage, error.what(), "muworld --help describes every command as JSON", {}},
                         arguments, err);
         }
-        CommandOutcome outcome = Dispatch(commands, options);
+        CommandOutcome outcome = Dispatch(commands, options, in);
         if (!outcome.HasValue())
         {
             return Fail(outcome.Error(), arguments, err);

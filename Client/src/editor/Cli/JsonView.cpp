@@ -170,9 +170,9 @@ std::string Slashed(std::string name)
     std::ranges::replace(name, '\\', '/');
     return name;
 }
+} // namespace
 
-// RFC 6901: "" or "/" and tokens, "~1" for '/' and "~0" for '~'.
-std::optional<std::vector<std::string>> TokensOf(std::string_view pointer)
+std::optional<std::vector<std::string>> PointerTokens(std::string_view pointer)
 {
     if (pointer.empty() || pointer.front() != '/')
     {
@@ -203,8 +203,7 @@ std::optional<std::vector<std::string>> TokensOf(std::string_view pointer)
     return tokens;
 }
 
-// An array index as RFC 6901 writes it: digits, no leading zero.
-std::optional<std::size_t> IndexOf(std::string_view token)
+std::optional<std::size_t> ArrayIndex(std::string_view token)
 {
     if (token.empty() || (token.size() > 1 && token.front() == '0'))
     {
@@ -219,17 +218,7 @@ std::optional<std::size_t> IndexOf(std::string_view token)
     return index;
 }
 
-std::optional<std::uint8_t> ByteOf(std::string_view token)
-{
-    const std::optional<std::size_t> index = IndexOf(token);
-    if (!index || *index > LargestByte)
-    {
-        return std::nullopt;
-    }
-    return static_cast<std::uint8_t>(*index);
-}
-
-Core::Expected<json, ErrorCode> Follow(json root, std::span<const std::string> tokens)
+Core::Expected<json, ErrorCode> Follow(const json& root, std::span<const std::string> tokens)
 {
     const json* value = &root;
     for (const std::string& token : tokens)
@@ -239,7 +228,7 @@ Core::Expected<json, ErrorCode> Follow(json root, std::span<const std::string> t
             value = &(*value)[token];
             continue;
         }
-        const std::optional<std::size_t> index = value->is_array() ? IndexOf(token) : std::nullopt;
+        const std::optional<std::size_t> index = value->is_array() ? ArrayIndex(token) : std::nullopt;
         if (!index || *index >= value->size())
         {
             return Core::Unexpected(ErrorCode::PointerNotFound);
@@ -247,6 +236,18 @@ Core::Expected<json, ErrorCode> Follow(json root, std::span<const std::string> t
         value = &(*value)[*index];
     }
     return json(*value);
+}
+
+namespace
+{
+std::optional<std::uint8_t> ByteOf(std::string_view token)
+{
+    const std::optional<std::size_t> index = ArrayIndex(token);
+    if (!index || *index > LargestByte)
+    {
+        return std::nullopt;
+    }
+    return static_cast<std::uint8_t>(*index);
 }
 
 json WorldsView(const Document::DocumentState& state)
@@ -561,7 +562,7 @@ json CellView(const Document::World& world, std::uint8_t x, std::uint8_t y)
 
 Core::Expected<json, ErrorCode> Resolve(const Document::DocumentState& state, std::string_view pointer)
 {
-    const std::optional<std::vector<std::string>> tokens = TokensOf(pointer);
+    const std::optional<std::vector<std::string>> tokens = PointerTokens(pointer);
     if (!tokens || tokens->empty())
     {
         return Core::Unexpected(ErrorCode::PointerNotFound);

@@ -13,9 +13,11 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -47,9 +49,9 @@ struct Outcome
     }
 };
 
-Outcome Execute(const std::vector<std::string>& arguments)
+Outcome Execute(const std::vector<std::string>& arguments, const std::string& input = {})
 {
-    std::istringstream in;
+    std::istringstream in(input);
     std::ostringstream out;
     std::ostringstream err;
     const int exit = Run(arguments, in, out, err);
@@ -87,7 +89,7 @@ TEST_F(MuWorldTest, TheDescriptionListsEveryCommand)
     {
         names.insert(command["name"].get<std::string>());
     }
-    EXPECT_EQ(names, (std::set<std::string>{"check", "export", "get", "info", "project create", "roundtrip"}));
+    EXPECT_EQ(names, (std::set<std::string>{"apply", "check", "export", "get", "info", "project create", "roundtrip"}));
     EXPECT_EQ(help.Out()["data"], description);
     EXPECT_EQ(description["error_codes"].size(), 13U);
 }
@@ -106,6 +108,18 @@ TEST_F(MuWorldTest, ACommandsHelpIsItsEntry)
     }
     EXPECT_EQ(parameters, (std::set<std::string>{"project", "pointer", "--limit", "--offset"}));
     EXPECT_FALSE(entry["examples"].empty());
+}
+
+TEST_F(MuWorldTest, AFlagIsABoolean)
+{
+    const Outcome help = Execute({"check", "--help"});
+
+    ASSERT_EQ(help.exit, 0) << help.err;
+    const json parameters = help.Out()["data"]["parameters"];
+    const auto all =
+        std::ranges::find_if(parameters, [](const json& parameter) { return parameter["name"] == "--all"; });
+    ASSERT_NE(all, parameters.end());
+    EXPECT_EQ((*all)["type"], "boolean");
 }
 
 TEST_F(MuWorldTest, VersionIsJson)
@@ -276,6 +290,73 @@ TEST_F(MuWorldTest, RoundtripOfTheCopiedOriginsIsTheSame)
     EXPECT_EQ(checked.Out()["data"]["same"], 13);
     EXPECT_TRUE(checked.Out()["data"]["different"].empty());
     EXPECT_TRUE(checked.Out()["data"]["unreadable"].empty());
+}
+
+constexpr std::string_view AddObject = R"([{"op": "add", "path": "/worlds/7/objects/-", "value":
+    {"type": 1, "position": [1000, 2000, 0], "angle": [0, 0, 0], "scale": 1}}])";
+
+TEST_F(MuWorldTest, ApplyReadsThePatchFromStdin)
+{
+    ASSERT_EQ(Create().exit, 0);
+
+    const Outcome applied = Execute({"apply", Text(project), "-"}, std::string(AddObject));
+
+    ASSERT_EQ(applied.exit, 0) << applied.err;
+    const json data = applied.Out()["data"];
+    EXPECT_EQ(data["changed"], true);
+    EXPECT_EQ(data["dry_run"], false);
+    ASSERT_EQ(data["changes"].size(), 1U);
+    EXPECT_EQ(data["changes"][0]["op"], "add");
+    EXPECT_EQ(data["changes"][0]["pointer"], "/worlds/7/objects/1489");
+    EXPECT_TRUE(data["changes"][0]["old"].is_null());
+    EXPECT_EQ(data["changes"][0]["new"]["type"], 1);
+}
+
+TEST_F(MuWorldTest, ApplyDryRunSavesNothing)
+{
+    ASSERT_EQ(Create().exit, 0);
+
+    const Outcome applied = Execute({"apply", Text(project), "-", "--dry-run"}, std::string(AddObject));
+
+    ASSERT_EQ(applied.exit, 0) << applied.err;
+    EXPECT_EQ(applied.Out()["data"]["dry_run"], true);
+    EXPECT_EQ(std::distance(std::filesystem::directory_iterator(project), std::filesystem::directory_iterator()), 1);
+}
+
+TEST_F(MuWorldTest, ApplySavesTheProject)
+{
+    ASSERT_EQ(Create().exit, 0);
+    const std::filesystem::path patch = temporary.Path() / "patch.json";
+    std::ofstream(patch) << AddObject;
+
+    const Outcome applied = Execute({"apply", Text(project), Text(patch)});
+
+    ASSERT_EQ(applied.exit, 0) << applied.err;
+    EXPECT_TRUE(std::filesystem::exists(project / "client" / "World7" / "EncTerrain7.obj"));
+}
+
+TEST_F(MuWorldTest, AnApplyThatFailsHalfwaySavesNothing)
+{
+    ASSERT_EQ(Create().exit, 0);
+    std::string patch(AddObject);
+    patch.insert(patch.rfind(']'), R"(, {"op": "test", "path": "/worlds/7/objects/0/type", "value": -1})");
+
+    const Outcome applied = Execute({"apply", Text(project), "-"}, patch);
+
+    EXPECT_EQ(applied.exit, 30);
+    EXPECT_EQ(applied.Err()["error"]["code"], "TEST_FAILED");
+    EXPECT_EQ(applied.Err()["error"]["pointer"], "/1");
+    EXPECT_EQ(std::distance(std::filesystem::directory_iterator(project), std::filesystem::directory_iterator()), 1);
+}
+
+TEST_F(MuWorldTest, ApplyOfAPatchThatIsNotJsonIsInvalidValue)
+{
+    ASSERT_EQ(Create().exit, 0);
+
+    const Outcome applied = Execute({"apply", Text(project), "-"}, "[{\"op\": ");
+
+    EXPECT_EQ(applied.exit, 2);
+    EXPECT_EQ(applied.Err()["error"]["code"], "INVALID_VALUE");
 }
 
 TEST(MuWorldCodesTest, EveryErrorCodeHasItsExitCode)

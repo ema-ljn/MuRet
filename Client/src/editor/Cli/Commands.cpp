@@ -5,11 +5,13 @@
 #include "Cli/Envelope.h"
 #include "Cli/ErrorCode.h"
 #include "Cli/JsonView.h"
+#include "Cli/PatchApply.h"
 #include "Core/Expected.h"
 #include "Core/PathText.h"
 #include "Document/Document.h"
 #include "Document/DocumentFile.h"
 #include "Project/Export.h"
+#include "Project/InstallReader.h"
 #include "Project/Project.h"
 #include "Project/ProjectError.h"
 #include "Project/ProjectManifest.h"
@@ -20,6 +22,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <istream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -113,6 +117,46 @@ std::string_view SuggestionOf(Project::ProjectErrorKind kind)
         break;
     }
     return "check the disk and the folder's permissions";
+}
+
+Core::Expected<std::string, CliError> PatchText(const std::string& patch, std::istream& in)
+{
+    if (patch == "-")
+    {
+        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    auto file = PathArgument(patch, "the patch");
+    if (!file.HasValue())
+    {
+        return Core::Unexpected(file.Error());
+    }
+    auto bytes = Project::ReadBytes(file.Value());
+    if (!bytes.HasValue())
+    {
+        return Core::Unexpected(ErrorOf(bytes.Error()));
+    }
+    return std::string(reinterpret_cast<const char*>(bytes.Value().data()), bytes.Value().size());
+}
+
+std::string_view SuggestionOf(ErrorCode code)
+{
+    if (code == ErrorCode::TestFailed)
+    {
+        return "muworld get <project> <pointer> shows the value now";
+    }
+    if (code == ErrorCode::PointerNotFound)
+    {
+        return "muworld get <project> /worlds lists the worlds, /spawns and /gates the rest";
+    }
+    if (code == ErrorCode::NotEditable)
+    {
+        return "a patch changes /worlds/<N>/objects, /spawns/<s>/spawns and /gates";
+    }
+    if (code == ErrorCode::InternalError)
+    {
+        return "report the patch";
+    }
+    return "muworld get shows a row with the fields apply takes";
 }
 } // namespace
 
@@ -317,6 +361,56 @@ CommandOutcome Check(const std::string& project, bool all)
     const int exit = errors + warnings > 0 ? ExitFindings : ExitDone;
     return CommandResult{
         {{"findings", std::move(findings)}, {"errors", errors}, {"warnings", warnings}}, json::array(), exit};
+}
+
+CommandOutcome Apply(const std::string& project, const std::string& patch, std::istream& in, bool dryRun)
+{
+    auto opened = OpenProject(project);
+    if (!opened.HasValue())
+    {
+        return Core::Unexpected(opened.Error());
+    }
+    auto text = PatchText(patch, in);
+    if (!text.HasValue())
+    {
+        return Core::Unexpected(text.Error());
+    }
+    const json parsed = json::parse(text.Value(), nullptr, false);
+    if (parsed.is_discarded())
+    {
+        return Core::Unexpected(
+            CliError{ErrorCode::InvalidValue,
+                     "the patch is not JSON",
+                     R"(a patch is [{"op": "replace", "path": "/spawns/0/spawns/3/x", "value": 130}])",
+                     {}});
+    }
+    auto document = Loaded(opened.Value().Load());
+    if (!document.HasValue())
+    {
+        return Core::Unexpected(document.Error());
+    }
+    auto changes = ApplyPatch(document.Value(), parsed);
+    if (!changes.HasValue())
+    {
+        const PatchError& error = changes.Error();
+        return Core::Unexpected(
+            CliError{error.code, error.message, std::string(SuggestionOf(error.code)), error.pointer});
+    }
+    if (!dryRun && !changes.Value().empty())
+    {
+        auto saved = opened.Value().Save(document.Value());
+        if (!saved.HasValue())
+        {
+            return Core::Unexpected(ErrorOf(saved.Error()));
+        }
+    }
+    json listed = json::array();
+    for (const PatchChange& change : changes.Value())
+    {
+        listed.push_back(
+            {{"op", change.op}, {"pointer", change.pointer}, {"old", change.before}, {"new", change.after}});
+    }
+    return CommandResult{{{"changed", !changes.Value().empty()}, {"changes", std::move(listed)}, {"dry_run", dryRun}}};
 }
 
 CommandOutcome ExportProject(const std::string& project, const std::string& out, bool dryRun)

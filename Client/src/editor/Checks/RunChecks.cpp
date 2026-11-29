@@ -28,23 +28,38 @@ std::vector<Finding> RunChecks(const Document::DocumentState& state)
     return findings;
 }
 
-std::vector<Finding> NewFindings(std::span<const Finding> current, std::span<const Finding> original)
+std::vector<bool> NewMarks(std::span<const Finding> current, std::span<const Finding> original)
 {
     std::map<std::pair<std::string_view, std::string_view>, std::size_t> originals;
     for (const Finding& finding : original)
     {
         ++originals[{finding.code, finding.identity}];
     }
-    std::vector<Finding> added;
+    std::vector<bool> marks;
+    marks.reserve(current.size());
     for (const Finding& finding : current)
     {
         const auto old = originals.find({finding.code, finding.identity});
-        if (old != originals.end() && old->second > 0)
+        const bool isNew = old == originals.end() || old->second == 0;
+        if (!isNew)
         {
             --old->second;
-            continue;
         }
-        added.push_back(finding);
+        marks.push_back(isNew);
+    }
+    return marks;
+}
+
+std::vector<Finding> NewFindings(std::span<const Finding> current, std::span<const Finding> original)
+{
+    const std::vector<bool> marks = NewMarks(current, original);
+    std::vector<Finding> added;
+    for (std::size_t index = 0; index < current.size(); ++index)
+    {
+        if (marks[index])
+        {
+            added.push_back(current[index]);
+        }
     }
     return added;
 }

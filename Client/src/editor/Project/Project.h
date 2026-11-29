@@ -19,6 +19,8 @@ public:
     // `folder` is absent or empty, else NotEmpty. The originals must load whole: NotFound for a required file, Corrupt
     // for one that does not read. Writes project.json and nothing else.
     static Core::Expected<Project, ProjectError> Create(const std::filesystem::path& folder, const Origins& origins);
+    // What Create checks, without writing.
+    static Core::Expected<void, ProjectError> CanCreate(const std::filesystem::path& folder, const Origins& origins);
     // NotAProject without project.json, Corrupt when it does not read.
     static Core::Expected<Project, ProjectError> Open(const std::filesystem::path& folder);
 
@@ -39,6 +41,9 @@ public:
 
 private:
     Project(std::filesystem::path folder, ProjectManifest manifest);
+
+    // The project Create writes, checked and not written.
+    static Core::Expected<Project, ProjectError> Prepare(const std::filesystem::path& folder, const Origins& origins);
 
     std::filesystem::path m_folder;
     ProjectManifest m_manifest;

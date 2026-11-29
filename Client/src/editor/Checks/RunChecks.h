@@ -12,6 +12,9 @@ namespace Client::Checks
 {
 [[nodiscard]] std::vector<Finding> RunChecks(const Document::DocumentState& state);
 
-// The findings of `current` beyond those of `original` with the same code and identity, counted one for one.
+// Whether each finding of `current` is beyond those of `original` with the same code and identity, counted one for
+// one.
+[[nodiscard]] std::vector<bool> NewMarks(std::span<const Finding> current, std::span<const Finding> original);
+// The findings NewMarks marks.
 [[nodiscard]] std::vector<Finding> NewFindings(std::span<const Finding> current, std::span<const Finding> original);
 } // namespace Client::Checks

@@ -159,7 +159,33 @@ Project::Project(std::filesystem::path folder, ProjectManifest manifest)
 {
 }
 
+Core::Expected<void, ProjectError> Project::CanCreate(const std::filesystem::path& folder, const Origins& origins)
+{
+    auto created = Prepare(folder, origins);
+    if (!created.HasValue())
+    {
+        return Core::Unexpected(created.Error());
+    }
+    return {};
+}
+
 Core::Expected<Project, ProjectError> Project::Create(const std::filesystem::path& folder, const Origins& origins)
+{
+    auto prepared = Prepare(folder, origins);
+    if (!prepared.HasValue())
+    {
+        return Core::Unexpected(prepared.Error());
+    }
+    Project project = std::move(prepared).Value();
+    auto written = WriteManifestFile(project.m_folder, project.m_manifest);
+    if (!written.HasValue())
+    {
+        return Core::Unexpected(written.Error());
+    }
+    return project;
+}
+
+Core::Expected<Project, ProjectError> Project::Prepare(const std::filesystem::path& folder, const Origins& origins)
 {
     if (!IsAbsentOrEmpty(folder))
     {
@@ -179,11 +205,6 @@ Core::Expected<Project, ProjectError> Project::Create(const std::filesystem::pat
     if (!loaded.HasValue())
     {
         return Core::Unexpected(loaded.Error());
-    }
-    auto written = WriteManifestFile(absolute.Value(), manifest);
-    if (!written.HasValue())
-    {
-        return Core::Unexpected(written.Error());
     }
     return Project(std::move(absolute).Value(), std::move(manifest));
 }

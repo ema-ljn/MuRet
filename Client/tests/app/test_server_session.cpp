@@ -64,7 +64,7 @@
 #include "support/TestGameServer.h"
 #include "test_server_session_support.h"
 #include "Protocol/Opcodes.h"
-#include "Events/EventGlobals.h"
+#include "Kernel/GuildBattle.h"
 #include "Quests/QuestState.h"
 #include "Social/SocialState.h"
 #include "Ui/GameUiState.h"
@@ -5056,11 +5056,11 @@ TEST(ServerSessionTest, GuildWarOutcomeIsReadByItsRowWithItsRawPresentByte)
     ASSERT_NO_FATAL_FAILURE(tested.ReachLoggedIn());
     const auto world = std::make_unique<BareWorld>();
     tested.eventSink.routedWorld = &world->resources;
-    const auto before = world->world.Runtime().events.guildWarOutcome.present;
+    const auto before = world->world.Runtime().guildBattle.guildWarOutcome.present;
     tested.socket.reads = {Bytes({0xc1, 5, 0xf3, 0x24, 255})};
     const auto polled = tested.session.Poll();
     ASSERT_TRUE(polled.HasValue()) << polled.Error();
     EXPECT_EQ(tested.eventSink.routedAfter.size(), 1u);
     EXPECT_FALSE(tested.Logged(LogLevel::Warning, "no tiene handler"));
-    EXPECT_EQ(world->world.Runtime().events.guildWarOutcome.present, before);
+    EXPECT_EQ(world->world.Runtime().guildBattle.guildWarOutcome.present, before);
 }

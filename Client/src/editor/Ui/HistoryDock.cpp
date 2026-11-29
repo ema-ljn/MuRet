@@ -9,7 +9,6 @@
 #include <QListWidgetItem>
 #include <QPalette>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 
 #include <cstddef>
 

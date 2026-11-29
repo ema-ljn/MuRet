@@ -42,7 +42,6 @@
 #include <QVariant>
 #include <QVBoxLayout>
 #include <QWidget>
-#include <QtCore/qstringliteral.h>
 
 #include <algorithm>
 #include <array>

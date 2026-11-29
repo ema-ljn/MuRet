@@ -36,7 +36,6 @@
 #include <QSignalBlocker>
 #include <QStatusBar>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 #include <QToolBar>
 #include <QVariant>
 #include <QWidget>

@@ -6,7 +6,6 @@
 #include <QCommandLineParser>
 #include <QCoreApplication>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 #include <QStringList>
 #include <QtCore/qcontainerfwd.h>
 #include <QWidget>

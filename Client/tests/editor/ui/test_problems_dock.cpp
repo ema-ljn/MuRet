@@ -12,7 +12,6 @@
 #include <QCheckBox>
 #include <QSignalSpy>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QtCore/qtestsupport_core.h>

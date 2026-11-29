@@ -15,7 +15,6 @@
 #include <QMetaObject>
 #include <QSpinBox>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 #include <gtest/gtest.h>
 
 namespace

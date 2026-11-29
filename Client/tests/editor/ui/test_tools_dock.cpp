@@ -7,7 +7,6 @@
 #include <QAction>
 #include <QKeySequence>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 #include <gtest/gtest.h>
 
 namespace

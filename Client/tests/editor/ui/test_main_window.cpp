@@ -23,7 +23,6 @@
 #include <QDoubleSpinBox>
 #include <QObject>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 #include <QtTest/qtestkeyboard.h>
 #include <QWidget>
 #include <Qt>

@@ -12,7 +12,6 @@
 #include <QObject>
 #include <QPushButton>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 #include <QWidget>
 
 #include <filesystem>

@@ -14,7 +14,6 @@
 #include <QHeaderView>
 #include <QPointF>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 #include <QtCore/qtmetamacros.h>
 #include <QTableWidget>
 #include <QTableWidgetItem>

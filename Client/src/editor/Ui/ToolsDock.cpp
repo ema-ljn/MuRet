@@ -9,7 +9,6 @@
 #include <QKeySequence>
 #include <QString>
 #include <QtCore/qnamespace.h>
-#include <QtCore/qstringliteral.h>
 #include <QtCore/qtmetamacros.h>
 #include <QToolBar>
 

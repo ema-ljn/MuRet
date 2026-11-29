@@ -3,7 +3,6 @@
 #include <QApplication>
 #include <QProcessEnvironment>
 #include <QString>
-#include <QtCore/qstringliteral.h>
 #include <gtest/gtest.h>
 
 #include <array>

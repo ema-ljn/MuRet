@@ -113,6 +113,9 @@ Emanuel reads these before any code.
   (maps 11 to 17) and World19 (maps 18 to 23); each other world holds one.
 - Lorencia's folder has 9 of the 14 tiles `WorldTileTextures(0)` names: TileGrass01 and 02, TileGround01 to 03,
   TileWater01, TileWood01, TileRock01 and 02 (no TileRock03 to 07). A tile value `v` is texture slot `0x23 + v`.
+- Lorencia's `MonsterSetBase.txt` areas reach 231 × 231 cells. With a rectangle at distance 0 beating points (this
+  plan's first rule), a click on 2592 of Lorencia's 2870 objects picked a spawn (PR #612's review); points first, it
+  picks the object for 2869.
 - `muworld check` on a project over `Client/assets/Data` and `Client/assets/ServerData` takes 0.84 s, `info` 0.22 s,
   `project create` 0.63 s, in the container's Debug build (`-Og`).
 - `.github/workflows/ci.yml`'s include check reads every `Client/src/*.h` and `Client/tests/*.h` with the client's
@@ -232,9 +235,10 @@ final word.
     `struct PickedGate { int number = 0; };` (each with `operator==`),
     `using Pick = std::variant<std::monostate, PickedObject, PickedSpawn, PickedGate>;`
   - `[[nodiscard]] Pick PickAt(const Document::DocumentState& state, std::uint8_t world, glm::vec2 point, float reach);`
-    (world units; the nearest thing within `reach`: an object at its x and y, a fixed spawn at its cell's center, a
-    point inside a gate's rectangle or an area spawn's at distance 0; ties go to the spawn, then the gate, then the
-    lowest object index; only spawns and gates of `ServerMapsOfWorld(world)`).
+    (world units; first the nearest point within `reach`, an object at its x and y or a fixed spawn at its cell's
+    center, ties to the spawn, then the lowest object index; with no point in reach, the smallest rectangle, a gate's
+    or an area spawn's, with `point` inside, by cells; only spawns and gates of `ServerMapsOfWorld(world)`. A
+    rectangle never beats a point: Lorencia has area spawns of 231 × 231 cells, see Findings).
   - `[[nodiscard]] std::vector<std::size_t> ObjectsIn(const Document::World& world, glm::vec2 a, glm::vec2 b);` (the
     objects whose x and y lie in the rectangle of corners `a` and `b`, ascending; a NaN position is never inside).
   - `ToolResult PlaceSpawn(const Document::DocumentState& state, std::size_t section, ServerData::MonsterSpawn spawn);`
@@ -259,7 +263,9 @@ final word.
   - `WorldMapsTest`: `BloodCastleIsSevenMaps` (World12 → 11 to 17), `LorenciaIsMapZero`, `AWorldTheServerLacksHasNone`
     (World26).
   - `PickingTest`: `PicksTheNearestObjectWithinReach`, `PicksNothingOutOfReach`, `ASpawnWinsATie`,
-    `APointInAGateIsAtDistanceZero`, `IgnoresSpawnsOfAnotherWorld`, `ObjectsInARectangle`, `ANaNObjectIsNeverPicked`.
+    `APointInAGateIsAtDistanceZero`, `AnObjectInsideAGateWinsOverTheGate`,
+    `AnObjectInsideAnAreaSpawnWinsOverTheArea`, `TheSmallestRectangleAroundThePointWins` (a gate inside an area of the
+    whole grid), `IgnoresSpawnsOfAnotherWorld`, `ObjectsInARectangle`, `ANaNObjectIsNeverPicked`.
   - `SpawnPlacementTest`: `PlacesAtTheEndOfItsSection`, `AnUnknownSectionIsIndexOutOfRange`,
     `ACellOutsideTheGridIsRefused`, `MovingAnAreaMovesItsRectangle`, `AMoveOffTheGridIsRefused`,
     `DeleteRevertsToTheSameBytes`.

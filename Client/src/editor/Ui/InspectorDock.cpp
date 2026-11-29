@@ -166,7 +166,10 @@ template <typename Number> Number DisplayedValue(Number value)
     {
         return std::isfinite(value) ? value : Number{};
     }
-    return value;
+    else
+    {
+        return value;
+    }
 }
 
 template <typename Spin, typename Number, typename Read, typename Write, typename Field>

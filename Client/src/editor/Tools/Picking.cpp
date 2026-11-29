@@ -48,6 +48,32 @@ private:
     Pick m_pick;
 };
 
+class SmallestRectangle
+{
+public:
+    void Consider(Pick pick, int x1, int y1, int x2, int y2)
+    {
+        const auto columns = static_cast<std::uint64_t>(std::abs(static_cast<std::int64_t>(x2) - x1));
+        const auto rows = static_cast<std::uint64_t>(std::abs(static_cast<std::int64_t>(y2) - y1));
+        // Area minus one fits even when both spans cover the full range of int coordinates.
+        const std::uint64_t areaMinusOne = columns * (rows + 1) + rows;
+        if (std::holds_alternative<std::monostate>(m_pick) || areaMinusOne < m_areaMinusOne)
+        {
+            m_pick = pick;
+            m_areaMinusOne = areaMinusOne;
+        }
+    }
+
+    [[nodiscard]] Pick Get() const
+    {
+        return m_pick;
+    }
+
+private:
+    std::uint64_t m_areaMinusOne = 0;
+    Pick m_pick;
+};
+
 bool Contains(glm::vec2 point, glm::vec2 min, glm::vec2 max)
 {
     return min.x <= point.x && point.x <= max.x && min.y <= point.y && point.y <= max.y;
@@ -66,7 +92,7 @@ glm::vec2 ObjectPosition(const Data::Terrain::TerrainObject& object)
 }
 
 void PickSpawns(const ServerData::MonsterSetBaseFile& spawns, std::span<const int> maps, glm::vec2 point,
-                NearestPick& nearest)
+                NearestPick& nearest, SmallestRectangle& smallest)
 {
     const auto& sections = spawns.Sections();
     for (std::size_t section = 0; section < sections.size(); ++section)
@@ -86,28 +112,34 @@ void PickSpawns(const ServerData::MonsterSetBaseFile& spawns, std::span<const in
             }
             else if (ContainsCellRectangle(point, spawn.x, spawn.y, spawn.x2, spawn.y2))
             {
-                nearest.Consider(PickedSpawn{section, index}, 0.0f);
+                smallest.Consider(PickedSpawn{section, index}, spawn.x, spawn.y, spawn.x2, spawn.y2);
             }
         }
     }
 }
 
-template <typename Gate> bool ContainsGate(const Gate& gate, std::span<const int> maps, glm::vec2 point)
+template <typename Gate>
+void PickGateSide(const Gate& gate, int number, std::span<const int> maps, glm::vec2 point, SmallestRectangle& smallest)
 {
-    return std::ranges::binary_search(maps, gate.map) &&
-           ContainsCellRectangle(point, gate.x1, gate.y1, gate.x2, gate.y2);
+    if (std::ranges::binary_search(maps, gate.map) && ContainsCellRectangle(point, gate.x1, gate.y1, gate.x2, gate.y2))
+    {
+        smallest.Consider(PickedGate{number}, gate.x1, gate.y1, gate.x2, gate.y2);
+    }
 }
 
-void PickGates(const Document::DocumentState& state, std::span<const int> maps, glm::vec2 point, NearestPick& nearest)
+void PickGates(const Document::DocumentState& state, std::span<const int> maps, glm::vec2 point,
+               SmallestRectangle& smallest)
 {
     for (int number = 0; number < static_cast<int>(Tables::GateCount); ++number)
     {
         const Document::GateSides sides = Document::GateOf(state, number);
-        if ((sides.server && ContainsGate(*sides.server, maps, point)) ||
-            (sides.client && ContainsGate(*sides.client, maps, point)))
+        if (sides.server)
         {
-            nearest.Consider(PickedGate{number}, 0.0f);
-            return;
+            PickGateSide(*sides.server, number, maps, point, smallest);
+        }
+        if (sides.client)
+        {
+            PickGateSide(*sides.client, number, maps, point, smallest);
         }
     }
 }
@@ -133,18 +165,24 @@ Pick PickAt(const Document::DocumentState& state, std::uint8_t world, glm::vec2 
         return {};
     }
     NearestPick nearest(reach);
+    SmallestRectangle smallest;
     const std::vector<int> maps = ServerMapsOfWorld(world);
     if (!maps.empty())
     {
-        PickSpawns(state.spawns, maps, point, nearest);
-        PickGates(state, maps, point, nearest);
+        PickSpawns(state.spawns, maps, point, nearest, smallest);
     }
     const auto shown = state.worlds.find(world);
     if (shown != state.worlds.end())
     {
         PickObjects(shown->second, point, nearest);
     }
-    return nearest.Get();
+    const Pick nearestPoint = nearest.Get();
+    if (maps.empty() || !std::holds_alternative<std::monostate>(nearestPoint))
+    {
+        return nearestPoint;
+    }
+    PickGates(state, maps, point, smallest);
+    return smallest.Get();
 }
 
 std::vector<std::size_t> ObjectsIn(const Document::World& world, glm::vec2 a, glm::vec2 b)

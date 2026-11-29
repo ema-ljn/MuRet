@@ -56,15 +56,58 @@ TEST(PickingTest, ASpawnWinsATie)
     EXPECT_EQ(PickAt(state, 1, {12050.0f, 12050.0f}, 0.0f), Pick(PickedSpawn{0, 0}));
 }
 
-TEST(PickingTest, AGateWinsAnObjectTie)
+TEST(PickingTest, AnObjectInsideAGateWinsOverTheGate)
 {
     auto state = SmallInstall();
     state.worlds.at(1).objects->objects[0].position = {14050.0f, 14050.0f, 0.0f};
 
-    EXPECT_EQ(PickAt(state, 1, {14050.0f, 14050.0f}, 0.0f), Pick(PickedGate{2}));
+    EXPECT_EQ(PickAt(state, 1, {14050.0f, 14050.0f}, 0.0f), Pick(PickedObject{0}));
 }
 
-TEST(PickingTest, APointInAGateIsAtDistanceZero)
+TEST(PickingTest, AnObjectInsideAnAreaSpawnWinsOverTheArea)
+{
+    auto state = SmallInstall();
+    state.worlds.at(1).objects->objects[0].position = {10550.0f, 10050.0f, 0.0f};
+
+    EXPECT_EQ(PickAt(state, 1, {10560.0f, 10050.0f}, 150.0f), Pick(PickedObject{0}));
+}
+
+TEST(PickingTest, TheSmallestRectangleAroundThePointWins)
+{
+    auto state = SmallInstall();
+    MonsterSpawn area = state.spawns.Sections()[1].spawns[0];
+    area.x = 0;
+    area.y = 0;
+    area.x2 = 255;
+    area.y2 = 255;
+    state.spawns.SetSpawn(1, 0, area);
+
+    EXPECT_EQ(PickAt(state, 1, {12299.0f, 12001.0f}, 0.0f), Pick(PickedGate{1}));
+    EXPECT_EQ(PickAt(state, 1, {20000.0f, 20000.0f}, 0.0f), Pick(PickedSpawn{1, 0}));
+}
+
+TEST(PickingTest, TheSmallestGateSideWinsOverAnEarlierGate)
+{
+    auto state = SmallInstall();
+    state.clientGates.gates[2] = GateRecord{2, 0, 122, 121, 121, 121, 0, 1, 0};
+
+    EXPECT_EQ(PickAt(state, 1, {12150.0f, 12150.0f}, 0.0f), Pick(PickedGate{2}));
+}
+
+TEST(PickingTest, FullRangeAreaDoesNotOutrankASmallGate)
+{
+    auto state = SmallInstall();
+    MonsterSpawn area = state.spawns.Sections()[1].spawns[0];
+    area.x = std::numeric_limits<int>::min();
+    area.y = std::numeric_limits<int>::min();
+    area.x2 = std::numeric_limits<int>::max();
+    area.y2 = std::numeric_limits<int>::max();
+    state.spawns.SetSpawn(1, 0, area);
+
+    EXPECT_EQ(PickAt(state, 1, {12299.0f, 12001.0f}, 0.0f), Pick(PickedGate{1}));
+}
+
+TEST(PickingTest, AGateCanBePickedWithZeroReach)
 {
     const auto state = SmallInstall();
 

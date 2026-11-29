@@ -94,7 +94,9 @@ jobs:
         if: runner.os == 'Windows'
         run: '& (Join-Path $env:VCPKG_ROOT "bootstrap-vcpkg.bat") -disableMetrics'
 
-      - uses: actions/cache@v6
+      - name: Restore vcpkg's binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/vcpkg-editor-cache
           key: vcpkg-editor-${{ env.RUNNER_IMAGE }}-${{ hashFiles('vcpkg.json', 'cmake/triplets/*.cmake') }}
@@ -149,6 +151,13 @@ jobs:
           } >> "$GITHUB_ENV"
           cmake --preset ${{ matrix.preset }} -DMU_WARNINGS_AS_ERRORS=ON -DMU_PRECOMPILED_HEADERS=OFF \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ${{ matrix.debug-flags }}
+
+      - name: Save vcpkg's binary cache
+        if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/vcpkg-editor-cache
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
 
       - name: Build and test the editor
         shell: bash

@@ -12,7 +12,7 @@
 #include <CLI/Config.hpp>    // IWYU pragma: keep
 #include <CLI/Formatter.hpp> // IWYU pragma: keep
 
-#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 #include <algorithm>
 #include <exception>

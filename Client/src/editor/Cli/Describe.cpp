@@ -6,6 +6,7 @@
 #include <CLI/Option.hpp>
 
 #include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 #include <array>
 #include <optional>

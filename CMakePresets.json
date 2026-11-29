@@ -29,7 +29,11 @@
       "name": "linux-x64-editor-debug",
       "displayName": "Linux x64 World Editor Debug",
       "inherits": "linux-x64-debug",
-      "cacheVariables": { "MU_BUILD_EDITOR": "ON", "VCPKG_MANIFEST_FEATURES": "editor" }
+      "cacheVariables": {
+        "MU_BUILD_EDITOR": "ON",
+        "VCPKG_MANIFEST_FEATURES": "editor",
+        "VCPKG_HOST_TRIPLET": "x64-linux-shared-sdl"
+      }
     },
     {
       "name": "linux-x64-release",

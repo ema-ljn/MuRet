@@ -4,7 +4,8 @@
 #include "Core/Expected.h"
 #include "Document/Document.h"
 
-#include <nlohmann/json.hpp>
+#include <nlohmann/json.hpp> // IWYU pragma: keep
+#include <nlohmann/json_fwd.hpp>
 
 #include <string>
 #include <vector>

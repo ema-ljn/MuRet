@@ -6,7 +6,8 @@
 #include "Core/Expected.h"
 #include "Project/ProjectError.h"
 
-#include <nlohmann/json.hpp>
+#include <nlohmann/json.hpp> // IWYU pragma: keep
+#include <nlohmann/json_fwd.hpp>
 
 #include <istream>
 #include <optional>

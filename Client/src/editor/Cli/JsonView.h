@@ -7,7 +7,7 @@
 #include "Document/GateCommands.h"
 #include "ServerData/MonsterSetBaseFile.h"
 
-#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 #include <cstddef>
 #include <cstdint>

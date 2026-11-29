@@ -7,3 +7,7 @@ mu_set_warnings(EditorTestSupport)
 mu_reuse_precompiled_headers(EditorTestSupport EngineTestSupport)
 
 mu_add_module_tests(LINK_LIBS EditorTestSupport EditorLib)
+
+# The muret-world skill: its recipes run as tests.
+cmake_path(SET mu_skill_file NORMALIZE "${CMAKE_CURRENT_SOURCE_DIR}/../../../.claude/skills/muret-world/SKILL.md")
+target_compile_definitions(test_muworld_recipes PRIVATE MU_CLIENT_SKILL_FILE="${mu_skill_file}")

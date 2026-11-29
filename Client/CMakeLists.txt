@@ -21,6 +21,9 @@ find_package(glm CONFIG REQUIRED)
 find_package(Freetype REQUIRED)
 # CLI11 (vcpkg.json, AR1.3): the command line's options, header only, used only by App/CommandLine.cpp.
 find_package(CLI11 CONFIG REQUIRED)
+# nlohmann-json and picosha2 (vcpkg.json, world editor stage 3): the editor's JSON and its SHA-256, header only.
+find_package(nlohmann_json CONFIG REQUIRED)
+find_path(PICOSHA2_INCLUDE_DIR picosha2.h REQUIRED)
 
 mu_add_std_pch()
 
@@ -141,7 +144,8 @@ file(GLOB_RECURSE editor_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/
 add_library(EditorLib STATIC ${editor_sources})
 target_include_directories(EditorLib PUBLIC src/editor)
 target_compile_features(EditorLib PUBLIC cxx_std_20)
-target_link_libraries(EditorLib PUBLIC Game Engine)
+target_link_libraries(EditorLib PUBLIC Game Engine nlohmann_json::nlohmann_json)
+target_include_directories(EditorLib SYSTEM PRIVATE ${PICOSHA2_INCLUDE_DIR})
 mu_set_warnings(EditorLib)
 mu_set_fidelity_flags(EditorLib)
 mu_precompile_headers(EditorLib)

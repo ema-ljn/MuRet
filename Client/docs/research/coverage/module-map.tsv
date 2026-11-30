@@ -1255,6 +1255,7 @@ game/Session/WorldTransitionSupport.cpp	223	game/Session	game/Session	medium	top
 game/Session/WorldTransitionSupport.h	51	game/Session	game/Session	medium	top-level packet/transition application that reaches every feature: durable globals, map load, world entry F3 03, map tr
 game/Session/WorldTransitions.cpp	274	game/Session	game/Session	high	top-level packet/transition application that reaches every feature: durable globals, map load, world entry F3 03, map tr
 game/Session/WorldTransitions.h	29	game/Session	game/Session	high	top-level packet/transition application that reaches every feature: durable globals, map load, world entry F3 03, map tr
+game/Ui/KitMetrics.h	9	game/Ui	game/Ui	high	the widget kit's shared metrics (the item grids' cell), below every window that draws a grid (AR4.6)
 game/Ui/ZenText.cpp	33	game/Ui	game/Ui	high	zen text and color shared by windows; no game state, below every user (AR0.1 review)
 game/Ui/ZenText.h	18	game/Ui	game/Ui	high	zen text and color shared by windows; no game state, below every user (AR0.1 review)
 game/Ui/Button.cpp	189	game/Ui	game/Ui	medium	rule ^(Button|Slider|TextField|Widget|OldCont

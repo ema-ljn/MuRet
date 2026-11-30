@@ -69,6 +69,7 @@
 #include "Ui/GameDialogs.h"
 #include "Ui/GameKeys.h"
 #include "Ui/GameUiState.h"
+#include "Ui/KitMetrics.h"
 #include "Ui/OldWindowRuntime.h"
 #include "Ui/MessageArea.h"
 #include "Ui/NameChecks.h"
@@ -484,7 +485,6 @@ constexpr std::array<char, 3> CtrlQuickSlotLetters{'Q', 'W', 'E'};
 constexpr GameKey CtrlKey{Key::Ctrl, 0x11};
 constexpr std::uint32_t LevelShift = 3;
 constexpr std::uint32_t LevelMask = 0xf;
-constexpr std::int32_t CellSize = 20;
 // 0x5e58f0..0x5e58fe: the personal shops' 8 × 4 grid (0x78ab0b8), from (x + 15, y + 0x6e).
 constexpr std::int32_t ShopGridLeft = 15;
 constexpr std::int32_t ShopGridTop = 0x6e;
@@ -886,8 +886,8 @@ Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext&
     ui.hoveredItem = Ui::HoveredItem{.place = grid.place, .index = index};
     runtime.hoveredItemCopy = hovered;
     ui.field78abb2c = cell + FirstGridSlot;
-    ui.skillTooltipX = left + footprint.Value().width * CellSize / 2 + column * CellSize;
-    ui.skillTooltipY = top + row * CellSize;
+    ui.skillTooltipX = left + footprint.Value().width * Ui::ItemCellPixels / 2 + column * Ui::ItemCellPixels;
+    ui.skillTooltipY = top + row * Ui::ItemCellPixels;
     // 0x5c42fd..0x5c4308 → 0x5c4b2b: the trade's other grid, 0x5aed40 with 3 and the cell, and the next cell.
     if (otherTrade)
     {
@@ -1011,13 +1011,14 @@ Core::Expected<void, std::string> StepTheGrid(const Ui::GameUiContext& context, 
     runtime.ui.shopGridHovered = 0;
     for (std::int32_t row = 0; row < grid.rows; ++row)
     {
-        const std::int32_t cellTop = top + row * CellSize;
+        const std::int32_t cellTop = top + row * Ui::ItemCellPixels;
         for (std::int32_t column = 0; column < Kernel::NpcGridColumns; ++column)
         {
-            const std::int32_t cellLeft = left + column * CellSize;
+            const std::int32_t cellLeft = left + column * Ui::ItemCellPixels;
             const auto index = static_cast<std::size_t>(row * Kernel::NpcGridColumns + column);
-            if (context.mouseX < cellLeft || context.mouseX >= cellLeft + CellSize || context.mouseY < cellTop ||
-                context.mouseY >= cellTop + CellSize || grid.cells[index].id == Kernel::EmptyOwnItemId)
+            if (context.mouseX < cellLeft || context.mouseX >= cellLeft + Ui::ItemCellPixels ||
+                context.mouseY < cellTop || context.mouseY >= cellTop + Ui::ItemCellPixels ||
+                grid.cells[index].id == Kernel::EmptyOwnItemId)
                 continue;
             const auto hovered = HoverTheGridItem(context, panels, grid, index, left, top);
             if (!hovered.HasValue())
@@ -1042,13 +1043,13 @@ Core::Expected<void, std::string> StepTheInventoryGrid(const Ui::GameUiContext& 
     const std::int32_t top = runtime.hud.inventoryY + 200;
     for (std::size_t row = 0; row < Kernel::InventoryColumns; ++row)
     {
-        const std::int32_t cellTop = top + static_cast<std::int32_t>(row) * CellSize;
+        const std::int32_t cellTop = top + static_cast<std::int32_t>(row) * Ui::ItemCellPixels;
         for (std::size_t column = 0; column < Kernel::InventoryColumns; ++column)
         {
-            const std::int32_t cellLeft = left + static_cast<std::int32_t>(column) * CellSize;
+            const std::int32_t cellLeft = left + static_cast<std::int32_t>(column) * Ui::ItemCellPixels;
             const std::size_t index = row * Kernel::InventoryColumns + column;
-            if (context.mouseX < cellLeft || context.mouseX >= cellLeft + CellSize || context.mouseY < cellTop ||
-                context.mouseY >= cellTop + CellSize ||
+            if (context.mouseX < cellLeft || context.mouseX >= cellLeft + Ui::ItemCellPixels ||
+                context.mouseY < cellTop || context.mouseY >= cellTop + Ui::ItemCellPixels ||
                 context.world.Inventory().cells[index].id == Kernel::EmptyOwnItemId)
                 continue;
             const auto hovered = HoverTheGridItem(
@@ -1282,11 +1283,12 @@ Core::Expected<void, std::string> StepTheTradeGrids(const Ui::GameUiContext& con
         {
             for (std::int32_t column = 0; column < Social::TradeGridColumns; ++column)
             {
-                const std::int32_t cellLeft = left + column * CellSize;
-                const std::int32_t cellTop = top + row * CellSize;
+                const std::int32_t cellLeft = left + column * Ui::ItemCellPixels;
+                const std::int32_t cellTop = top + row * Ui::ItemCellPixels;
                 const auto index = static_cast<std::size_t>(row * Social::TradeGridColumns + column);
-                if (context.mouseX < cellLeft || context.mouseX >= cellLeft + CellSize || context.mouseY < cellTop ||
-                    context.mouseY >= cellTop + CellSize || grid.cells[index].id == Kernel::EmptyOwnItemId)
+                if (context.mouseX < cellLeft || context.mouseX >= cellLeft + Ui::ItemCellPixels ||
+                    context.mouseY < cellTop || context.mouseY >= cellTop + Ui::ItemCellPixels ||
+                    grid.cells[index].id == Kernel::EmptyOwnItemId)
                     continue;
                 const auto hovered = HoverTheGridItem(context, panels, grid, index, left, top);
                 if (!hovered.HasValue())
@@ -1322,11 +1324,12 @@ Core::Expected<void, std::string> StepTheShopGrid(const Ui::GameUiContext& conte
     {
         for (std::int32_t column = 0; column < ShopGridColumns; ++column)
         {
-            const std::int32_t cellLeft = left + column * CellSize;
-            const std::int32_t cellTop = top + row * CellSize;
+            const std::int32_t cellLeft = left + column * Ui::ItemCellPixels;
+            const std::int32_t cellTop = top + row * Ui::ItemCellPixels;
             const auto index = static_cast<std::size_t>(row * ShopGridColumns + column);
-            if (context.mouseX < cellLeft || context.mouseX >= cellLeft + CellSize || context.mouseY < cellTop ||
-                context.mouseY >= cellTop + CellSize || cells[index].id == Kernel::EmptyOwnItemId)
+            if (context.mouseX < cellLeft || context.mouseX >= cellLeft + Ui::ItemCellPixels ||
+                context.mouseY < cellTop || context.mouseY >= cellTop + Ui::ItemCellPixels ||
+                cells[index].id == Kernel::EmptyOwnItemId)
                 continue;
             const auto hovered =
                 HoverTheGridItem(context, panels, HoverGrid{.cells = cells, .place = Ui::HoveredItem::Place::ShopCell},

@@ -18,6 +18,7 @@
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/CastleTaxes.h"
+#include "Ui/KitMetrics.h"
 #include "Ui/ZenText.h"
 #include "Ui/PanelRegistry.h"
 #include "Math/Ftol.h"
@@ -68,7 +69,6 @@ constexpr std::int32_t LastFreeTicketLevel = 5;
 
 // 0x5b8080..0x5b8088: with no room above, the box goes below the item, at its height (Item.bmd+0x25) times 20.
 constexpr std::size_t HeightByte = 0x25;
-constexpr std::int32_t CellPixels = 20;
 // 0x5b808b: the centered mode of 0x467060 and the frame.
 constexpr std::int32_t CenteredMode = 2;
 
@@ -239,7 +239,7 @@ Core::Expected<void, std::string> DrawTheRepairBox(const ItemTooltipContext& con
     const std::uint32_t height = static_cast<std::uint32_t>(sum) * DesignHeight / screenHeight;
     auto top = static_cast<std::int32_t>(static_cast<std::uint32_t>(context.y) - height);
     if (top < 0)
-        top = context.y + std::to_integer<std::int32_t>(record[HeightByte]) * CellPixels;
+        top = context.y + std::to_integer<std::int32_t>(record[HeightByte]) * Ui::ItemCellPixels;
     return DrawTheTooltipBox(hud, context.x, top, lines.next, 0, CenteredMode, 1);
 }
 
@@ -260,7 +260,7 @@ Core::Expected<void, std::string> DrawTheItemBox(const ItemTooltipContext& conte
         return Core::Unexpected(std::format("0x5b806f: el alto del tooltip ({} / {}) no entra en _ftol", sum, ry));
     auto top = static_cast<std::int32_t>(static_cast<std::uint32_t>(context.y) - static_cast<std::uint32_t>(*height));
     if (top < 0)
-        top = context.y + std::to_integer<std::int32_t>(record[HeightByte]) * CellPixels;
+        top = context.y + std::to_integer<std::int32_t>(record[HeightByte]) * Ui::ItemCellPixels;
     return DrawTheTooltipBox(hud, context.x, top, lines.next, 0, CenteredMode, 1);
 }
 } // namespace

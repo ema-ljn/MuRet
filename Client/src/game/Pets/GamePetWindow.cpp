@@ -25,6 +25,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Crt/SprintfFormat.h"
 #include "Ui/Widget.h"
+#include "Ui/KitColors.h"
 #include "Kernel/ItemState.h"
 #include "Tables/SkillId.h"
 #include "Protocol/Outgoing.h"
@@ -236,7 +237,7 @@ constexpr Render::Text::TextColors HelpColors{.text = 0xffffffffu, .background =
 constexpr Render::Text::TextColors NameColors{.text = 0xffdcdcdcu, .background = 0};
 constexpr Render::Text::TextColors MissingShadowColors{.text = 0xff000000u, .background = 0};
 constexpr std::uint32_t MissingColor = 0xff3c3cdcu;
-constexpr std::uint32_t LevelColor = 0xff67bfdfu;
+constexpr std::uint32_t LevelColor = Ui::KitColors::PaleGold;
 constexpr Render::Text::TextColors LineColors{.text = 0xffe6e6e6u, .background = 0x80000000u};
 constexpr std::uint32_t LackingColor = 0xff3c3cdcu;
 constexpr Render::Text::TextColors CommandsTitleColors{.text = 0xff67bfdfu, .background = 0x0000000fu};

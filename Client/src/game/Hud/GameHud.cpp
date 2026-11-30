@@ -79,6 +79,7 @@
 #include "CastleSiege/CastleSiegeState.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/GameUiState.h"
+#include "Ui/KitColors.h"
 #include "Movement/GameMovementState.h"
 #include "Events/EventsState.h"
 
@@ -850,7 +851,7 @@ Core::Expected<void, std::string> DrawTheDurability(Frame& frame, std::int32_t t
 
 // 0x40bafe and 0x40bb08: the countdown's colors (0x6c8e5c and 0x6c8e64), and 0x40bbd1: where 0x554180 writes it.
 constexpr std::uint32_t EventCountdownTextColor = 0xffff8080u;
-constexpr std::uint32_t EventCountdownBackground = 0x80000000u;
+constexpr std::uint32_t EventCountdownBackground = Ui::KitColors::HalfBlack;
 constexpr int EventCountdownLeft = 10;
 constexpr int EventCountdownTop = 0x174;
 

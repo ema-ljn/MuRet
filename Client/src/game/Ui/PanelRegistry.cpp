@@ -84,7 +84,7 @@ constexpr std::array<PanelId, 3> RightPanelsAfterTheChips{QuestPanel, Panel2000,
 
 PanelId KeptBy(PanelId id)
 {
-    const auto* rule = std::ranges::find(KeptByOpening, id, &KeptOpen::id);
+    const auto rule = std::ranges::find(KeptByOpening, id, &KeptOpen::id);
     return rule != KeptByOpening.end() ? rule->kept : 0;
 }
 
@@ -421,7 +421,7 @@ bool PanelRegistry::CanOpen(PanelId id)
     const bool busy = CastleSeniorBusy(m_world);
     if (IsOpen(CastleSiegeListPanel) && busy)
         return false;
-    if (const auto* beside = std::ranges::find(OpensOnlyBeside, id, &KeptOpen::id); beside != OpensOnlyBeside.end())
+    if (const auto beside = std::ranges::find(OpensOnlyBeside, id, &KeptOpen::id); beside != OpensOnlyBeside.end())
         return IsOpen(beside->kept);
     const std::int32_t map = m_world.Runtime().map;
     return (id != FriendsPanel && id != CommandsPanel) || map < FirstChaosCastleMap || map > LastChaosCastleMap;

@@ -11,7 +11,7 @@ namespace Client::Render::Text
 {
 struct TextColors
 {
-    PackedColor text{0xffffffff};
+    PackedColor text = PackedColor{0xffffffff};
     PackedColor background{};
 
     friend bool operator==(const TextColors&, const TextColors&) = default;

@@ -7,6 +7,7 @@
 #include "Render/TextureSlot.h"
 #include "Render/UiImage.h"
 #include "Render/Frame/ITextDrawer.h"
+#include "Ui/KitColors.h"
 #include "Ui/Widget.h"
 
 #include <functional>
@@ -28,14 +29,14 @@ namespace Client::Ui
 // and [4] to [7] checked.
 struct ButtonColors
 {
-    Render::PackedColor normal{0xffffffff};
-    Render::PackedColor pressed{0xffffffff};
-    Render::PackedColor hover{0xffffffff};
-    Render::PackedColor checkedNormal{0xffffffff};
-    Render::PackedColor checkedPressed{0xffffffff};
-    Render::PackedColor checkedHover{0xffffffff};
-    Render::PackedColor disabled{0xffffffff};
-    Render::PackedColor checkedDisabled{0xffffffff};
+    Render::PackedColor normal = KitColors::White;
+    Render::PackedColor pressed = KitColors::White;
+    Render::PackedColor hover = KitColors::White;
+    Render::PackedColor checkedNormal = KitColors::White;
+    Render::PackedColor checkedPressed = KitColors::White;
+    Render::PackedColor checkedHover = KitColors::White;
+    Render::PackedColor disabled = KitColors::White;
+    Render::PackedColor checkedDisabled = KitColors::White;
 };
 
 class GAME_API Button

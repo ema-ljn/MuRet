@@ -563,9 +563,9 @@ TEST(LoginSceneTest, StartsTheSessionOnEnter)
 
 TEST(LoginSceneTest, TheFirstStepRequestsTheLoginThemeOnce)
 {
-    Harness tested;
-    Client::Kernel::WorldState world;
     RecordingPlayback playback;
+    Client::Kernel::WorldState world;
+    Harness tested;
     world.Runtime().audio = &playback;
     world.Runtime().music.Attach(&playback);
     LoginScene& scene = tested.MakeWithWorld(world);
@@ -588,12 +588,12 @@ TEST(LoginSceneTest, TheFirstStepRequestsTheLoginThemeOnce)
 // loading frame.
 TEST(LoginSceneTest, TheLoginThemeWaitsForTheConnect)
 {
-    Harness tested;
-    Client::Kernel::WorldState world;
     RecordingPlayback playback;
+    Client::Kernel::WorldState world;
+    Session online;
+    Harness tested;
     world.Runtime().audio = &playback;
     world.Runtime().music.Attach(&playback);
-    Session online;
     online.socket.pollsUntilConnected = 1;
     LoginScene& scene = tested.MakeWithWorld(world, &online.session);
     ASSERT_TRUE(scene.Enter().HasValue());
@@ -612,12 +612,12 @@ TEST(LoginSceneTest, TheLoginThemeWaitsForTheConnect)
 // 0x4c1340 returns even when the connect fails, and 0x6349a0 goes on to the music.
 TEST(LoginSceneTest, AFailedConnectStillStartsTheLoginTheme)
 {
-    Harness tested;
-    Client::Kernel::WorldState world;
     RecordingPlayback playback;
+    Client::Kernel::WorldState world;
+    Session online;
+    Harness tested;
     world.Runtime().audio = &playback;
     world.Runtime().music.Attach(&playback);
-    Session online;
     online.socket.connectResult = SocketError::Refused;
     LoginScene& scene = tested.MakeWithWorld(world, &online.session);
     ASSERT_TRUE(scene.Enter().HasValue());

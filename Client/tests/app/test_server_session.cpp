@@ -776,8 +776,8 @@ TEST(ServerSessionTest, TheGuildNoticeReachesTheGuildWindow)
     ASSERT_TRUE(texts.HasValue());
     world->resources.texts = &texts.Value();
     tested.eventSink.routedWorld = &world->resources;
-    tested.socket.reads = {Bytes({0xC1, 0x10, 0x0D, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 'h',
-                                  'o', 'y'})};
+    tested.socket.reads = {
+        Bytes({0xC1, 0x10, 0x0D, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 'h', 'o', 'y'})};
     const auto polled = tested.session.Poll();
     ASSERT_TRUE(polled.HasValue()) << polled.Error();
     EXPECT_EQ(tested.eventSink.routedAfter.size(), 1u);

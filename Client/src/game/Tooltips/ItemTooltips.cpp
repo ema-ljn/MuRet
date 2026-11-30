@@ -6,7 +6,6 @@
 #include "Render/SpriteBatch.h"
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Ui/GameHudContext.h"
-#include "Ui/GamePanels.h"
 #include "Tooltips/GameTooltips.h"
 #include "Items/HudItems.h"
 #include "Render/Frame/ITextDrawer.h"
@@ -140,8 +139,7 @@ Core::Expected<void, std::string> WriteTheShopPrice(Ui::GameHudContext& context,
     if (id == Scroll || (id >= FirstQuestScroll && id <= LastQuestScroll) ||
         (id == WarriorRing && level >= 1 && level <= 2))
         return {};
-    Ui::GamePanels panels(context.world, context.random);
-    Ui::PanelRegistry& registry = panels.Registry();
+    Ui::PanelRegistry registry(context.world, context.random);
     if (registry.IsOpen(Ui::NpcShopPanel) && id != LuckyBox &&
         !(id == EventTicket && level >= 1 && level <= LastFreeTicketLevel))
     {

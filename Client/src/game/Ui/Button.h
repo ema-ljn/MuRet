@@ -3,12 +3,12 @@
 #include "Core/PixelSize.h"
 #include "GameApi.h"
 #include "Input/InputState.h"
+#include "Render/PackedColor.h"
 #include "Render/TextureSlot.h"
 #include "Render/UiImage.h"
 #include "Render/Frame/ITextDrawer.h"
 #include "Ui/Widget.h"
 
-#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -28,14 +28,14 @@ namespace Client::Ui
 // and [4] to [7] checked.
 struct ButtonColors
 {
-    std::uint32_t normal = 0xffffffff;
-    std::uint32_t pressed = 0xffffffff;
-    std::uint32_t hover = 0xffffffff;
-    std::uint32_t checkedNormal = 0xffffffff;
-    std::uint32_t checkedPressed = 0xffffffff;
-    std::uint32_t checkedHover = 0xffffffff;
-    std::uint32_t disabled = 0xffffffff;
-    std::uint32_t checkedDisabled = 0xffffffff;
+    Render::PackedColor normal{0xffffffff};
+    Render::PackedColor pressed{0xffffffff};
+    Render::PackedColor hover{0xffffffff};
+    Render::PackedColor checkedNormal{0xffffffff};
+    Render::PackedColor checkedPressed{0xffffffff};
+    Render::PackedColor checkedHover{0xffffffff};
+    Render::PackedColor disabled{0xffffffff};
+    Render::PackedColor checkedDisabled{0xffffffff};
 };
 
 class GAME_API Button
@@ -83,10 +83,10 @@ public:
     // background 0 does not show. Without a screen (a side at 0), nothing. Returns the color it drew with, or none if
     // it did not draw: 0x63c710 leaves it as the text color (DAT_006c8e5c), and what is drawn next without setting
     // another comes out with it (Q-C83).
-    std::optional<std::uint32_t> DrawLabel(Render::Frame::ITextDrawer& text, Core::PixelSize screen) const;
+    std::optional<Render::PackedColor> DrawLabel(Render::Frame::ITextDrawer& text, Core::PixelSize screen) const;
 
 private:
-    [[nodiscard]] std::uint32_t LabelColor() const;
+    [[nodiscard]] Render::PackedColor LabelColor() const;
 
     Render::TextureSlot m_slot;
     Rect m_area;

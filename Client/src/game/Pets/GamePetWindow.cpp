@@ -724,4 +724,11 @@ Core::Expected<void, std::string> PetPanels::Opened(Ui::PanelId /*id*/, std::uin
     return {};
 }
 
+Core::Expected<void, std::string> PetPanels::Draw(Ui::PanelId /*window*/, Ui::GameHudContext& context,
+                                                  Ui::PanelRegistry& panels)
+{
+    // 0x5f75e7: 0x424160 with the hero, always: the pet's button and window and the raven's sign.
+    return DrawThePetWindow(context, panels);
+}
+
 } // namespace Client::Pets

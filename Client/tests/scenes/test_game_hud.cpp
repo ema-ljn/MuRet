@@ -38,10 +38,12 @@
 #include "support/GoldenDir.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/TableFiles.h"
+#include "support/WindowPanels.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/Dialogs.h"
 #include "Ui/GameUiState.h"
+#include "Ui/PanelDialog.h"
 #include "Ui/PanelRegistry.h"
 #include "Ui/GameHudContext.h"
 #include "Events/EventsState.h"
@@ -565,6 +567,7 @@ protected:
 
     WorldState world;
     CrtRandom random{Seed};
+    Client::Tests::WindowPanels windowPanels{world, random};
     std::optional<Client::Audio::SoundId> sound;
     SpriteBatch sprites;
     Client::Tests::RecordingTextDrawer text{sprites};
@@ -1685,6 +1688,75 @@ TEST_F(GameHudTest, TheSwitchHoldersAreFreedOutsideTheZone)
         EXPECT_FALSE(world.Runtime().castleSiege.castleSiegeInfo.has_value());
         EXPECT_TRUE(text.texts.empty());
     }
+}
+
+// A panel that draws every window and the panels' dialog by writing down which one it was asked for.
+class RecordingWindows final : public Client::Ui::IPanel, public Client::Ui::IPanelDialog
+{
+public:
+    [[nodiscard]] Client::Core::Expected<void, std::string>
+    Draw(Client::Ui::PanelId window, GameHudContext& /*context*/, Client::Ui::PanelRegistry& /*panels*/) override
+    {
+        drawn.push_back(window);
+        return {};
+    }
+    [[nodiscard]] Client::Core::Expected<bool, std::string> Answer(Client::Ui::PanelDialogOwner /*owner*/,
+                                                                   std::uint32_t /*reason*/) override
+    {
+        return false;
+    }
+    [[nodiscard]] Client::Core::Expected<void, std::string>
+    StepTheDialog(const Client::Ui::GameUiContext& /*frame*/) override
+    {
+        return {};
+    }
+    [[nodiscard]] Client::Core::Expected<void, std::string> DrawTheDialog(GameHudContext& /*context*/) override
+    {
+        drawn.push_back(DialogMark);
+        return {};
+    }
+
+    static constexpr Client::Ui::PanelId DialogMark = 0;
+    std::vector<Client::Ui::PanelId> drawn;
+};
+
+// 18. 0x5f7440 and 0x6579e0 ask each window's panel in their order, closed or open (each one checks its own), and the
+// panels' dialog last.
+TEST_F(GameHudTest, TheEighteenthChildAsksTheWindowsInTheirOrderAndTheDialogLast)
+{
+    using namespace Client::Ui;
+    RecordingWindows recorder;
+    PanelTable& table = world.Runtime().panelTable;
+    table.RegisterTheWindows(AllPanels, recorder);
+    table.RegisterTheDialog(&recorder);
+    const auto drawn = Hud();
+    table.Unregister(recorder);
+    table.RegisterTheDialog(nullptr);
+    ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
+    EXPECT_EQ(recorder.drawn,
+              (std::vector<PanelId>{PartyPanel, CharacterPanel, InventoryPanel, TradePanel, PersonalShopPanel,
+                                    NpcShopPanel, ChaosBoxPanel, TrainerPanel, SiegeWeaponPanel, WarehousePanel,
+                                    EventNpcPanel, QuestPanel, PetPanel, Panel2000, CommandsPanel, SecondGuildPanel,
+                                    GuildPanel, CastleSiegePanel, RecordingWindows::DialogMark}));
+}
+
+// 18. A window without the panel that draws it stops the drawing, before the windows after it.
+TEST_F(GameHudTest, AWindowWithoutItsPanelStopsTheWindows)
+{
+    using namespace Client::Ui;
+    RecordingWindows recorder;
+    PanelTable& table = world.Runtime().panelTable;
+    RecordingWindows gone;
+    table.RegisterTheWindows(AllPanels, recorder);
+    table.RegisterTheWindows(QuestPanel, gone);
+    table.Unregister(gone);
+    const auto drawn = Hud();
+    table.Unregister(recorder);
+    ASSERT_FALSE(drawn.HasValue());
+    EXPECT_EQ(drawn.Error(), "0x5f7440(0x8): la ventana sin el panel que la dibuja");
+    EXPECT_EQ(recorder.drawn, (std::vector<PanelId>{PartyPanel, CharacterPanel, InventoryPanel, TradePanel,
+                                                    PersonalShopPanel, NpcShopPanel, ChaosBoxPanel, TrainerPanel,
+                                                    SiegeWeaponPanel, WarehousePanel, EventNpcPanel}));
 }
 
 // What the batch and the text drawer recorded, in order, and the rand() state, as the bytes of an FNV-1a.

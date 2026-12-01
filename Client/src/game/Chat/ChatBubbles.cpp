@@ -6,9 +6,7 @@
 #include "Kernel/ActorState.h"
 #include "Chat/GameMessages.h"
 #include "Kernel/GuildDirectory.h"
-#include "Social/PersonalShopTitles.h"
-#include "PersonalShop/ShopSigns.h"
-#include "Social/SocialState.h"
+#include "Kernel/ShopTitles.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
@@ -126,7 +124,7 @@ Core::Expected<void, std::string> FillTheGuild(ChatBubble& bubble, const Kernel:
                                                const Kernel::GuildDirectory& guild, const Tables::TextTable* texts,
                                                const Kernel::PersonalShopState& shops, std::size_t ownerIndex)
 {
-    bubble.shopTitle = PersonalShop::ShortShopTitle(shops, ownerIndex);
+    bubble.shopTitle = Kernel::ShortShopTitle(shops, ownerIndex);
     GuildBytes bytes{};
     if (auto title = PutAt(bytes, ShopTitleAt, bubble.shopTitle, "0x556e60"); !title.HasValue())
         return title;
@@ -328,9 +326,9 @@ Core::Expected<void, std::string> StepTheChatBubbles(Kernel::WorldState& world, 
         // the owner at NULL finds nothing); with an owner and +time1 at 0, it shows (0x4516d0).
         Kernel::PersonalShopState& shops = runtime.personalShop;
         if (bubble.time1 > 0 && bubble.owner)
-            Social::HideShopTitle(shops, *bubble.owner);
+            Kernel::HideShopTitle(shops, *bubble.owner);
         if (bubble.owner && bubble.time1 == 0)
-            Social::ShowShopTitle(shops, *bubble.owner);
+            Kernel::ShowShopTitle(shops, *bubble.owner);
         if (input.screen.width <= 0 || input.screen.height <= 0)
             continue;
         // 0x557722..0x557738: the width and the height go to 640 × 480 with an unsigned division.

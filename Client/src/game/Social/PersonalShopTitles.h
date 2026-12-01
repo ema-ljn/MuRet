@@ -30,13 +30,6 @@ GAME_API void AddShopTitle(Kernel::WorldState& world, std::int32_t key, std::siz
 // 0x451430
 GAME_API void RemoveShopTitle(Kernel::PersonalShopState& shops, std::size_t index);
 
-// 0x451810
-[[nodiscard]] GAME_API bool HasShopTitle(const Kernel::PersonalShopState& shops, std::size_t index);
-
-// 0x451720 and 0x4516d0 (+0x44)
-void HideShopTitle(Kernel::PersonalShopState& shops, std::size_t index);
-void ShowShopTitle(Kernel::PersonalShopState& shops, std::size_t index);
-
 // 0x451770 (+0x44)
 [[nodiscard]] GAME_API bool ShopTitleShown(const Kernel::PersonalShopState& shops, std::size_t index);
 

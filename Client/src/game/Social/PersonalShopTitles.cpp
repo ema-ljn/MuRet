@@ -73,23 +73,6 @@ void RemoveShopTitle(Kernel::PersonalShopState& shops, std::size_t index)
     shops.titles.erase(index);
 }
 
-bool HasShopTitle(const Kernel::PersonalShopState& shops, std::size_t index)
-{
-    return shops.titles.contains(index);
-}
-
-void HideShopTitle(Kernel::PersonalShopState& shops, std::size_t index)
-{
-    if (const auto found = shops.titles.find(index); found != shops.titles.end())
-        found->second.visible = false;
-}
-
-void ShowShopTitle(Kernel::PersonalShopState& shops, std::size_t index)
-{
-    if (const auto found = shops.titles.find(index); found != shops.titles.end())
-        found->second.visible = true;
-}
-
 bool ShopTitleShown(const Kernel::PersonalShopState& shops, std::size_t index)
 {
     const auto found = shops.titles.find(index);

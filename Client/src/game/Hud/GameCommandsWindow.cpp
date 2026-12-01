@@ -47,6 +47,7 @@
 #include "Kernel/DuelState.h"
 #include "Kernel/PersonalShopState.h"
 #include "Kernel/GuildDirectory.h"
+#include "Kernel/ShopTitles.h"
 
 #include <array>
 #include <cstddef>
@@ -379,7 +380,7 @@ Core::Expected<void, std::string> CommandATrade(const Ui::GameUiContext& context
     }
     if (level < Chat::DefaultTradeLevel)
         return Refuse(chat, delegated.commandsWindow, Chat::TradeLevelText, Ui::SystemMessage, "0x406476");
-    if (Social::HasShopTitle(runtime.personalShop, index))
+    if (Kernel::HasShopTitle(runtime.personalShop, index))
         return Refuse(chat, delegated.commandsWindow, PersonalShopText, Ui::ErrorMessage, "0x4064b6");
     const Social::SocialRequestContext requests{
         .world = world, .random = context.random, .texts = *chat.texts, .send = chat.send};

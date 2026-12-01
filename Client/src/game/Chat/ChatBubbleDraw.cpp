@@ -204,8 +204,8 @@ Core::Expected<void, std::string> DrawTheBubble(ChatBubbleDrawContext& context, 
         if (!header.HasValue())
             return Core::Unexpected(header.Error());
         // 0x5563bc..0x556405: 0x6c8e5c, 0x6c8e60 and 0x6c8e64 with the sign's +0x60 (0x4517c0).
-        const Kernel::ShopSignColors colors = Kernel::ShopBubbleColorsOf(
-            owner, Kernel::ShopSignHovered(runtime.personalShop, ownerSlot));
+        const Kernel::ShopSignColors colors =
+            Kernel::ShopBubbleColorsOf(owner, Kernel::ShopSignHovered(runtime.personalShop, ownerSlot));
         const Render::Text::TextStyle style{.font = FontKind::Bold,
                                             .colors = {.text = colors.name, .background = colors.background}};
         context.dcFont = FontKind::Bold;

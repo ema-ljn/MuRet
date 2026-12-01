@@ -26,7 +26,6 @@
 #include "Kernel/DrawTailState.h"
 #include "Party/PartyActors.h"
 #include "Kernel/SceneId.h"
-#include "Social/SocialState.h"
 #include "Actors/Drawing/VertexEffects.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldState.h"

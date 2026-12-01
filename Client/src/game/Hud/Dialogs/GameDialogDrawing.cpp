@@ -1751,8 +1751,7 @@ Core::Expected<void, std::string> DrawTheInvitation(Frame& frame, std::int32_t i
         return {};
     }
     frame.context.hud.dcFont = Render::Text::FontKind::BigBold;
-    DrawCentered(frame, InvitationRowY - TradeRowStep,
-                 Crt::Sprintf(format.Value(), TradeNameOf(frame.runtime.trade)));
+    DrawCentered(frame, InvitationRowY - TradeRowStep, Crt::Sprintf(format.Value(), TradeNameOf(frame.runtime.trade)));
     frame.context.hud.dcFont = Render::Text::FontKind::Normal;
     auto question = TextOf(frame, TradeQuestionText);
     if (!question.HasValue())

@@ -99,8 +99,8 @@ Render::TextureSlot GuildMarkTextures::SlotOf(std::int32_t index, bool clearBack
         static_cast<std::uint16_t>(Render::FirstGuildMarkTextureSlot.value + index * 2 + (clearBackground ? 1 : 0))};
 }
 
-Core::Expected<Render::TextureSlot, std::string> GuildMarkTextures::Upload(const Kernel::GuildDirectory& guild, std::int32_t index,
-                                                                           bool clearBackground)
+Core::Expected<Render::TextureSlot, std::string> GuildMarkTextures::Upload(const Kernel::GuildDirectory& guild,
+                                                                           std::int32_t index, bool clearBackground)
 {
     auto painted = PaintTheGuildMark(guild, index, clearBackground);
     if (!painted.HasValue())
@@ -122,10 +122,9 @@ Core::Expected<Render::TextureSlot, std::string> GuildMarkTextures::UploadSwatch
     return slot;
 }
 
-Core::Expected<Render::TextureSlot, std::string> GuildMarkTextures::UploadToTheUnionRow(const Kernel::GuildDirectory& guild,
-                                                                                        std::int32_t index,
-                                                                                        bool clearBackground,
-                                                                                        std::int32_t row)
+Core::Expected<Render::TextureSlot, std::string>
+GuildMarkTextures::UploadToTheUnionRow(const Kernel::GuildDirectory& guild, std::int32_t index, bool clearBackground,
+                                       std::int32_t row)
 {
     if (row < 0 || static_cast<std::size_t>(row) >= Render::GuildUnionMarkTextureSlotCount)
         return Core::Unexpected(std::format("0x46e09f: el renglón {} de la alianza no tiene slot (la lista dibuja {})",

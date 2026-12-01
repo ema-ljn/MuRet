@@ -39,7 +39,6 @@
 #include "Kernel/GuildDirectory.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Party/PartyActors.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
@@ -461,7 +460,8 @@ Core::Expected<glm::vec3, std::string> LightTheBody(Kernel::WorldState& world, K
 
 Core::Expected<void, std::string> DrawTheBody(Render::ModelBatch& batch, const Models::IModelLibrary& models,
                                               const Kernel::ActorState& actor, const DrawnCharacter& character,
-                                              const GameCharacterPass& pass, bool hero, const Kernel::GuildDirectory& guild)
+                                              const GameCharacterPass& pass, bool hero,
+                                              const Kernel::GuildDirectory& guild)
 {
     if (WearsTheSkeletonBody(actor))
     {
@@ -690,8 +690,8 @@ Core::Expected<void, std::string> DrawOne(Render::ModelBatch& batch, const Model
     if (!terrainLight.HasValue())
         return Core::Unexpected(terrainLight.Error());
     character.light = actor.drawnLight;
-    if (auto supported =
-            DrawTheBody(batch, models, actor, character, pass, slot == world.Runtime().hero, world.Runtime().guildDirectory);
+    if (auto supported = DrawTheBody(batch, models, actor, character, pass, slot == world.Runtime().hero,
+                                     world.Runtime().guildDirectory);
         !supported.HasValue())
         return supported;
     // 0x50db94: the light of what hangs (+0x3b4), the terrain's, the PKs' red or Blood Castle's.

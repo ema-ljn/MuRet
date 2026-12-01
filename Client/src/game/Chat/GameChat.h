@@ -94,7 +94,8 @@ struct GameChatContext
     std::function<Core::Expected<ChatCommandOutcome, std::string>(const GameChatContext&)> requestATrade{};
     std::function<Core::Expected<ChatCommandOutcome, std::string>(const GameChatContext&)> requestAParty{};
     std::function<Core::Expected<void, std::string>(const GameChatContext&)> requestADuel{};
-    std::function<Core::Expected<ChatCommandOutcome, std::string>(const GameChatContext&, std::optional<std::string_view>)>
+    std::function<Core::Expected<ChatCommandOutcome, std::string>(const GameChatContext&,
+                                                                  std::optional<std::string_view>)>
         requestShopItems{};
 };
 

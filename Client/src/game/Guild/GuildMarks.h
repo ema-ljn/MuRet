@@ -57,11 +57,12 @@ public:
     GuildMarkTextures(GuildMarkTextures&&) = delete;
     GuildMarkTextures& operator=(GuildMarkTextures&&) = delete;
 
-    [[nodiscard]] Core::Expected<Render::TextureSlot, std::string> Upload(const Kernel::GuildDirectory& guild, std::int32_t index,
-                                                                          bool clearBackground) override;
+    [[nodiscard]] Core::Expected<Render::TextureSlot, std::string>
+    Upload(const Kernel::GuildDirectory& guild, std::int32_t index, bool clearBackground) override;
     [[nodiscard]] Core::Expected<Render::TextureSlot, std::string> UploadSwatch(std::int32_t color) override;
     [[nodiscard]] Core::Expected<Render::TextureSlot, std::string>
-    UploadToTheUnionRow(const Kernel::GuildDirectory& guild, std::int32_t index, bool clearBackground, std::int32_t row) override;
+    UploadToTheUnionRow(const Kernel::GuildDirectory& guild, std::int32_t index, bool clearBackground,
+                        std::int32_t row) override;
 
     [[nodiscard]] static Render::TextureSlot SlotOf(std::int32_t index, bool clearBackground);
 

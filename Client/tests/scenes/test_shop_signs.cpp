@@ -48,15 +48,15 @@ namespace
 using Client::Core::PixelSize;
 using Client::Crt::CrtRandom;
 using Client::Kernel::GameProjection;
+using Client::Kernel::ShopSignColors;
+using Client::Kernel::ShopTitle;
+using Client::Kernel::ShopTitleLines;
 using Client::Kernel::WorldState;
 using Client::PersonalShop::ShopSignBox;
-using Client::Kernel::ShopSignColors;
-using Client::Kernel::ShopTitleLines;
 using Client::Render::SpriteBatch;
 using Client::Render::Text::BoxShape;
 using Client::Render::Text::FontKind;
 using Client::Render::Text::TextColors;
-using Client::Kernel::ShopTitle;
 using Client::Tests::RecordedText;
 using Client::Tests::RecordingTextDrawer;
 

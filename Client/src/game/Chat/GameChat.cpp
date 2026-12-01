@@ -305,7 +305,8 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
         .requestShopItems =
             context.requestShopItems
                 ? std::function<Core::Expected<Chat::ChatCommandOutcome, std::string>(std::optional<std::string_view>)>(
-                      [&context](std::optional<std::string_view> name) { return context.requestShopItems(context, name); })
+                      [&context](std::optional<std::string_view> name)
+                      { return context.requestShopItems(context, name); })
                 : nullptr,
         .requestAGuildJoin = context.requestAGuildJoin
                                  ? std::function<Core::Expected<Chat::ChatCommandOutcome, std::string>()>(

@@ -26,7 +26,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
 #include "Items/OwnItemPlacement.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
@@ -1148,8 +1147,8 @@ Core::Expected<void, std::string> ReturnTheCursorItem(const InventoryMoveContext
         switch (runtime.cursorGrid)
         {
         case Kernel::CursorGrid::OwnTrade:
-            return ReturnToAGrid(runtime.trade.ownGrid, runtime.slot78a6758, runtime.cursorItem,
-                                 footprint.Value(), "0x5be150 (0x5be205)");
+            return ReturnToAGrid(runtime.trade.ownGrid, runtime.slot78a6758, runtime.cursorItem, footprint.Value(),
+                                 "0x5be150 (0x5be205)");
         case Kernel::CursorGrid::PersonalShop:
             return ReturnToAGrid(world.Inventory().secondCells, runtime.slot78a6758 - FirstSecondSlot,
                                  runtime.cursorItem, footprint.Value(), "0x5be150 (0x5be459)");
@@ -2055,8 +2054,8 @@ Core::Expected<void, std::string> PlaceInTheTradeGrid(std::uint8_t slot, const P
     const InventoryItemBytes bytes(item);
     if (Protocol::Items::InventoryItemType(bytes) == Protocol::Items::NoInventoryItem)
         return {};
-    if (auto placed = PlaceItemInOtherGrid(resources.world.Runtime().trade.ownGrid, Kernel::TradeGridColumns,
-                                           slot, bytes, resources, "0x5bc740, la grilla de 0x78a92a8");
+    if (auto placed = PlaceItemInOtherGrid(resources.world.Runtime().trade.ownGrid, Kernel::TradeGridColumns, slot,
+                                           bytes, resources, "0x5bc740, la grilla de 0x78a92a8");
         !placed.HasValue())
         return placed;
     ReviewTheHeroAfterThePlacement(resources);

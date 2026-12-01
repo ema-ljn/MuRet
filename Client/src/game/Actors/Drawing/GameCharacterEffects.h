@@ -6,7 +6,6 @@
 #include "Math/HalfLifeMath.h"
 #include "Actors/FullSetScan.h"
 #include "Kernel/DrawTailState.h"
-#include "Social/SocialState.h"
 #include "Kernel/PartySlot.h"
 
 #include <glm/ext/vector_float3.hpp>

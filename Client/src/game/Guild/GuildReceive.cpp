@@ -218,7 +218,8 @@ std::int16_t GuildIndexOf(const Kernel::ActorState& actor)
     return static_cast<std::int16_t>(actor.word1f2);
 }
 
-Core::Expected<Kernel::GuildTableEntry*, std::string> EntryOf(GuildState& guild, std::int16_t index, std::string_view where)
+Core::Expected<Kernel::GuildTableEntry*, std::string> EntryOf(GuildState& guild, std::int16_t index,
+                                                              std::string_view where)
 {
     if (index < 0 || static_cast<std::size_t>(index) >= Kernel::GuildTableSize)
         return Core::Unexpected(std::string(where) + ": el índice del gremio cae fuera de la tabla (0x787aa48)");

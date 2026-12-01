@@ -526,6 +526,20 @@ void DrawLostTowerChrome(Render::ModelBatch& batch, const Models::IModelLibrary&
     Actors::Drawing::DrawObjectWithTexture(batch, models, chromed, frameClock, Actors::Drawing::ChromeTextureSlot);
 }
 
+MapScripts::Crywolf::CrywolfObjectScene CrywolfSceneOf(const Kernel::GameObjectPass& pass)
+{
+    return {.random = pass.random,
+            .particles = pass.particles,
+            .sprites = pass.sprites,
+            .effects = pass.effects,
+            .worldClock = pass.worldClock,
+            .originalFrame = pass.originalFrame,
+            .objectDrawCounter = pass.objectDrawCounter,
+            .crywolf = pass.crywolf,
+            .weather = pass.crywolfWeather,
+            .objects = pass.crywolfObjects};
+}
+
 // 0x602ed0 after the common rand() (0x602ef4): the per-type cases of maps 0 (0x602ffb), 2 (0x6031e5), 4 (0x603799), 8
 // (0x603a3e), 9 (0x603dd7) and 11 to 17 (0x604152); the 1 goes to the chain of 0x6044ed, which has nothing for it, the
 // Chaos Castles (18 to 23) to their first link, 0x4059d0, and the 34 to its own, 0x430510. The 0x69 creates the drops
@@ -547,7 +561,7 @@ Core::Expected<void, std::string> FrameCaseOf(Kernel::WorldObject& object, const
     if (map == CastleSiegeMap)
         return MapScripts::CastleSiege::StepCastleSiegeObjectFrame(object, pass);
     if (map == CrywolfMap)
-        return MapScripts::Crywolf::StepCrywolfObjectFrame(object, pass);
+        return MapScripts::Crywolf::StepCrywolfObjectFrame(object, CrywolfSceneOf(pass));
     if (map == LostTowerMap)
         return StepLostTowerObjectFrame(object, commonRandom, pass, posed);
     if (map == ArenaMap)
@@ -708,7 +722,8 @@ Core::Expected<void, std::string> DrawGameWorldObjects(Render::ModelBatch& batch
             // 0x430a46 comes after 0x5ffdf0 and before the RGB: it does not pose the object again this frame.
             if (activeAltar)
                 object.transform.scale = std::bit_cast<float>(0x3f83d70au);
-            if (auto body = MapScripts::Crywolf::CrywolfObjectBody(object, draw, pass); !body.HasValue())
+            if (auto body = MapScripts::Crywolf::CrywolfObjectBody(object, draw, CrywolfSceneOf(pass));
+                !body.HasValue())
                 return body;
             if (activeAltar)
             {

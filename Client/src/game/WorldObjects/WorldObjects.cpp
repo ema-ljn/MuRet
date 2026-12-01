@@ -12,6 +12,7 @@
 #include "Models/Skeleton.h"
 #include "MapScripts/Atlans/AtlansObjectStep.h"
 #include "MapScripts/CastleSiege/CastleSiegeObjectStep.h"
+#include "MapScripts/Crywolf/CrywolfObjectStep.h"
 #include "Events/ChaosCastle/ChaosCastle.h"
 #include "MapScripts/Dungeon/DungeonObjectStep.h"
 #include "Events/EventMapObjectStep.h"
@@ -823,7 +824,7 @@ Core::Expected<void, std::string> StepWorldObjectChecked(Kernel::WorldObject& ob
     }
     if (map == CrywolfMap)
     {
-        return StepCrywolfObject(object, random, globals);
+        return MapScripts::Crywolf::StepCrywolfObject(object, random, globals);
     }
     if (bloodCastle)
     {

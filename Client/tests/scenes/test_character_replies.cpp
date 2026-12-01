@@ -186,7 +186,7 @@ TEST(CharacterRepliesTest, AListThatFailsToApplyKeepsTheViewWithoutChoosing)
 {
     Replies replies;
     replies.session.state = SessionState::WaitingCharacterList;
-    replies.flow.chosenSlot = 0;
+    replies.flow.chosenSlot = std::uint8_t{0};
     replies.session.nextFailure = "falló la lista";
 
     ASSERT_NO_FATAL_FAILURE(
@@ -259,7 +259,7 @@ TEST(CharacterRepliesTest, ACreationThatFailsToApplyKeepsItsResultWithoutChoosin
 {
     Replies replies;
     ASSERT_NO_FATAL_FAILURE(replies.Choosing());
-    replies.flow.chosenSlot = 0;
+    replies.flow.chosenSlot = std::uint8_t{0};
     replies.session.state = SessionState::WaitingCreateResult;
     replies.session.nextFailure = "falló el personaje";
 
@@ -285,8 +285,8 @@ TEST(CharacterRepliesTest, TheDeletedOneIsAppliedAndLeavesNoChoice)
 {
     Replies replies;
     ASSERT_NO_FATAL_FAILURE(replies.Choosing());
-    replies.flow.chosenSlot = 3;
-    replies.flow.deletingSlot = 3;
+    replies.flow.chosenSlot = std::uint8_t{3};
+    replies.flow.deletingSlot = std::uint8_t{3};
     replies.session.state = SessionState::WaitingDeleteResult;
 
     ASSERT_NO_FATAL_FAILURE(replies.Receive(OnDeleteResult, Bytes({0xC1, 0x05, 0xF3, 0x02, 0x01}), false));
@@ -306,8 +306,8 @@ TEST(CharacterRepliesTest, ADeletionThatFailsToApplyKeepsTheRemovalWithoutChoosi
 {
     Replies replies;
     ASSERT_NO_FATAL_FAILURE(replies.Choosing());
-    replies.flow.chosenSlot = 0;
-    replies.flow.deletingSlot = 0;
+    replies.flow.chosenSlot = std::uint8_t{0};
+    replies.flow.deletingSlot = std::uint8_t{0};
     replies.session.state = SessionState::WaitingDeleteResult;
     replies.session.nextFailure = "falló el personaje";
 
@@ -328,7 +328,7 @@ TEST(CharacterRepliesTest, TheEncryptedEntryKeepsEveryWireField)
 {
     Replies replies;
     ASSERT_NO_FATAL_FAILURE(replies.Choosing());
-    replies.flow.chosenSlot = 3;
+    replies.flow.chosenSlot = std::uint8_t{3};
     replies.session.state = SessionState::EnteringWorld;
 
     ASSERT_NO_FATAL_FAILURE(replies.Receive(OnWorldEntryReply, WorldEntryReply(), true));

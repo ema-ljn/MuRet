@@ -464,7 +464,6 @@ constexpr std::uint8_t DeviasMap = Maps::DeviasMap;
 constexpr std::uint8_t NoriaMap = Maps::NoriaMap;
 constexpr std::uint8_t LostTowerMap = Maps::LostTowerMap;
 constexpr std::uint8_t ArenaMap = Maps::ArenaMap;
-constexpr std::uint8_t AtlansMap = Maps::AtlansMap;
 constexpr std::uint8_t TarkanMap = Maps::TarkanMap;
 constexpr std::uint8_t DevilSquareMap = Maps::DevilSquareMap;
 constexpr std::uint8_t IcarusMap = Maps::IcarusMap;

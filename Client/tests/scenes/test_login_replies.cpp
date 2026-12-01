@@ -80,7 +80,7 @@ TEST(LoginRepliesTest, AnEncryptedOneLetsTheWorldGoAndAsksForTheList)
 {
     Replies replies;
     replies.session.state = SessionState::InWorld;
-    replies.flow.chosenSlot = 0;
+    replies.flow.chosenSlot = std::uint8_t{0};
 
     ASSERT_NO_FATAL_FAILURE(replies.Receive(OnLogoutResult, LogoutResult(1), true));
 

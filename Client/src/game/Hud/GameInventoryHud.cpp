@@ -889,9 +889,9 @@ Core::Expected<void, std::string> DrawTheOthersGuild(Ui::GameHudContext& context
     constexpr std::int32_t NameTop = 0x1e;
     const Guild::GuildState& guild = context.world.Runtime().guild;
     const std::int32_t other = context.world.Runtime().social.trade.otherGuild;
-    for (std::size_t index = 0; index < Guild::GuildTableSize; ++index)
+    for (std::size_t index = 0; index < Kernel::GuildTableSize; ++index)
     {
-        const Guild::GuildTableEntry& entry = guild.table[index];
+        const Kernel::GuildTableEntry& entry = guild.table[index];
         if (entry.key == -1 || entry.key != other)
             continue;
         if (context.guildMarks == nullptr)

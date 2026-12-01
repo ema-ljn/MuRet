@@ -155,7 +155,7 @@ Client::Tables::TextTable GuildPosts()
 
 void NameTheGuild(WorldState& world, std::size_t index, std::string_view unionName, std::string_view guildName)
 {
-    Client::Guild::GuildTableEntry& entry = world.Runtime().guild.table[index];
+    Client::Kernel::GuildTableEntry& entry = world.Runtime().guild.table[index];
     entry.unionName.fill('\0');
     entry.guildName.fill('\0');
     std::copy(unionName.begin(), unionName.end(), entry.unionName.begin());

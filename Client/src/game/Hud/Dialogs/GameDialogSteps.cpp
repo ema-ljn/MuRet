@@ -988,11 +988,11 @@ Core::Expected<void, std::string> SendTheLeave(const Ui::GameUiContext& context)
     // 0x62a91c: 0x6d5e2c is −1 in the .data and 0x64faa0 sets it (−1 without the name): outside the 80 slots, the
     // original reads other memory (Q-C1296).
     const std::int32_t member = runtime.guild.kickMember;
-    if (member < 0 || static_cast<std::size_t>(member) >= Guild::GuildMemberSlots)
+    if (member < 0 || static_cast<std::size_t>(member) >= Kernel::GuildMemberSlots)
         return Core::Unexpected(std::format("0x62a91c: el lugar {} de 0x6d5e2c lee fuera de los {} miembros de "
                                             "0x787a5e8 (Q-C1296)",
-                                            member, Guild::GuildMemberSlots));
-    const Guild::GuildMemberSlot& slot = runtime.guild.members[static_cast<std::size_t>(member)];
+                                            member, Kernel::GuildMemberSlots));
+    const Kernel::GuildMemberSlot& slot = runtime.guild.members[static_cast<std::size_t>(member)];
     Protocol::FrontEnd::NameBytes name{};
     for (std::size_t index = 0; index < name.size(); ++index)
         name[index] = static_cast<std::byte>(slot.name[index]);

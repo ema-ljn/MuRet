@@ -365,7 +365,7 @@ void GameScene::StepEntry()
             Hud::ResetTheMapBanner(runtime.hud.mapBanner, now);
             // 0x636935: the guild table (0x447ae0). F1 00 (0x4c1e54) and the character list (0x4c1f14) also empty it,
             // but before there is a world: entering the game leaves the same.
-            Guild::ResetTheGuildTable(runtime.guild);
+            Kernel::ResetTheGuildTable(runtime.guild);
         }
     }
     if (m_sent || m_session == nullptr)

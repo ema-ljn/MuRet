@@ -195,8 +195,8 @@ Core::Expected<void, std::string> CloseTheSecondGuildWindow(Kernel::WorldState& 
         return {};
     delegated.secondGuild = 0;
     Kernel::ActorState& hero = world.Hero();
-    if (static_cast<std::int16_t>(hero.word1f2) == CreatingGuildIndex)
-        hero.word1f2 = static_cast<std::uint16_t>(NoGuildIndex);
+    if (static_cast<std::int16_t>(hero.word1f2) == Kernel::CreatingGuildIndex)
+        hero.word1f2 = static_cast<std::uint16_t>(Kernel::NoGuildIndex);
     runtime.RequestSound(GuildCloseSound); // 0x41ed10 (CL10)
     guild.createKind = 0;
     guild.createStep = 0;

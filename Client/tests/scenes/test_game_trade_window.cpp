@@ -479,8 +479,8 @@ TEST_P(GameTradeWindowTest, TheOthersGuildDrawsItsMarkAndName)
 {
     TradeWithTheOther();
     Client::Guild::GuildState& guild = game->world.Runtime().guild;
-    ASSERT_EQ(Client::Guild::AddGuild(guild, 0x21), 0);
-    ASSERT_EQ(Client::Guild::AddGuild(guild, 0x33), 1);
+    ASSERT_EQ(Client::Kernel::AddGuild(guild, 0x21), 0);
+    ASSERT_EQ(Client::Kernel::AddGuild(guild, 0x33), 1);
     guild.table[0].guildName = {'O', 'm', 'b', 'u'};
     guild.table[1].guildName = {'T', 'a', 'l', 'a', 's'};
     guild.table[1].mark.fill(5);

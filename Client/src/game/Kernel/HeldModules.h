@@ -109,6 +109,7 @@ struct RuntimeStates;
 // names another holder's.
 namespace Client::Kernel
 {
+struct GuildDirectory;
 struct QuickSlots;
 
 class GAME_API HudModules
@@ -172,6 +173,8 @@ public:
     // The guild, the alliance and the war (CL9 milestone 8): the guild table (0x787aa48), the members (0x787a5e8), the
     // war's globals and what the packets keep in the two guild windows.
     Guild::GuildState& guild;
+    // The same guild's table, members, war and hero's guild, as the modules that only read them see it.
+    GuildDirectory& guildDirectory;
     // 0x7d36a98, 0x7d368e4, 0x7d368b8 and 0x7d3a0f4..0x7d3a0f9: the old boxes' text and buttons (milestone 6).
     Ui::DialogBoxState& dialogBox;
     Ui::GameUiState& ui;

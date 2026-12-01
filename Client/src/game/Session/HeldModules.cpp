@@ -161,7 +161,7 @@ RuntimeModules::~RuntimeModules() = default;
 RuntimeModules::RuntimeModules(std::unique_ptr<Session::RuntimeStates> states)
     : m_states(std::move(states)), itemRender(m_states->itemRender), panels(m_states->panels),
       panelTable(m_states->panelTable), dialogs(m_states->dialogs), castleSiege(m_states->castleSiege),
-      guild(m_states->guild), dialogBox(m_states->dialogBox), ui(m_states->ui), npcWindows(m_states->npcWindows),
+      guild(m_states->guild), guildDirectory(m_states->guild), dialogBox(m_states->dialogBox), ui(m_states->ui), npcWindows(m_states->npcWindows),
       chaosMix(m_states->chaosMix), oldWindows(m_states->oldWindows), chatInput(m_states->chatInput),
       chat(m_states->chat), movement(m_states->movement), quest(m_states->quest), events(m_states->events),
       movementSpeed(m_states->movementSpeed), fullSetScan(m_states->fullSetScan), social(m_states->social),

@@ -275,7 +275,7 @@ Core::Expected<void, std::string> SetTheStates(const Kernel::WorldState& world, 
             // 0x4062d7..0x4062f5: the +4 of the hero's guild entry (0x787aa4c, without checking −1: Q-C1281): with an
             // alliance already, 0; otherwise, 1.
             const auto guildIndex = static_cast<std::int16_t>(hero.word1f2);
-            const std::optional<char> unionByte = Guild::UnionByteAt(world.Runtime().guild, guildIndex);
+            const std::optional<char> unionByte = Kernel::UnionByteAt(world.Runtime().guild, guildIndex);
             if (!unionByte)
                 return Core::Unexpected(
                     std::format("0x4062e4: el gremio {} del héroe cae fuera de la tabla", guildIndex));

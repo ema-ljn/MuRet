@@ -443,8 +443,9 @@ TEST(VertexEffectsTest, TheFadingParticlesComeOneInThirty)
     {
         if (expected.Next() % 30 != 0)
             continue;
-        ASSERT_TRUE(twin->CreateChecked(0x607, {11, 22, 33}, glm::vec3(0.0f), glm::vec3(1.0f), 2, 1.0f, Clock, expected)
-                        .HasValue());
+        ASSERT_TRUE(
+            twin->CreateChecked({0x607, {11, 22, 33}, glm::vec3(0.0f), glm::vec3(1.0f), 2, 1.0f}, Clock, expected)
+                .HasValue());
     }
     ASSERT_TRUE(EmitVertexEffectsOf(model, 1.0f, meshes, {.type = 0x607},
                                     {.particles = particles.get(), .worldClock = Clock}, random)

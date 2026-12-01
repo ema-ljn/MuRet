@@ -330,8 +330,8 @@ Result EmitAt(const glm::vec3& position, std::int32_t triangle, glm::vec3& angle
             return {};
         if (tables.particles == nullptr)
             return Core::Unexpected(std::string("0x4ef02e: faltan las partículas del 0x607 de 0x4ee770 (0x53fe70)"));
-        const auto made = tables.particles->CreateChecked(FadingParticle, position, angles, light, FadingSubtype, 1.0f,
-                                                          tables.worldClock, random);
+        const auto made = tables.particles->CreateChecked(
+            {FadingParticle, position, angles, light, FadingSubtype, 1.0f}, tables.worldClock, random);
         if (!made.HasValue())
             return Core::Unexpected(std::format("0x4ef02e: la partícula 0x607/2 de 0x4ee770 falla con el error {}",
                                                 static_cast<unsigned>(made.Error())));

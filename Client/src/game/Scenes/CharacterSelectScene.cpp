@@ -1572,8 +1572,9 @@ void CharacterSelectScene::DrawTheWorldAndTheCharacters(Render::Frame::SceneCanv
         for (const std::int32_t subtype : {0, 1})
         {
             const auto created = m_world.FrameParticles().CreateOwnedChecked(
-                Particles::ChaseLightParticle, chosenActor->position, chosenActor->angles, chosenActor->light, subtype,
-                1.0f, static_cast<float>(std::chrono::duration<double, std::milli>(canvas.frameClock).count()),
+                {Particles::ChaseLightParticle, chosenActor->position, chosenActor->angles, chosenActor->light, subtype,
+                 1.0f},
+                static_cast<float>(std::chrono::duration<double, std::milli>(canvas.frameClock).count()),
                 m_world.FrameRandom(), SelectionSceneId);
             if (!created.HasValue())
             {

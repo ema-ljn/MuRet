@@ -1518,9 +1518,13 @@ TEST_F(GameRavenTest, TheShoutSparksFromEveryOtherBone)
             auto made = std::make_unique<Client::Particles::Particles>();
             const glm::vec3 point = Client::Math::OriginalVectorTransform(glm::vec3(0.0f), m_owner.darkSpirit->pose[0]);
             ASSERT_TRUE(
-                made->CreateChecked(0x5ac, point, m_owner.darkSpirit->angles,
-                                    {1.0f, std::bit_cast<float>(0x3f19999au), std::bit_cast<float>(0x3ecccccdu)}, 6,
-                                    std::bit_cast<float>(0x3fa66666u), 500.0f, expected)
+                made->CreateChecked({0x5ac,
+                                     point,
+                                     m_owner.darkSpirit->angles,
+                                     {1.0f, std::bit_cast<float>(0x3f19999au), std::bit_cast<float>(0x3ecccccdu)},
+                                     6,
+                                     std::bit_cast<float>(0x3fa66666u)},
+                                    500.0f, expected)
                     .HasValue());
             ASSERT_EQ(live, 1u);
             const auto& particle = particles->All()[0];

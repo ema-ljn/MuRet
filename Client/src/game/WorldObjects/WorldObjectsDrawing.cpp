@@ -250,9 +250,9 @@ Core::Expected<void, std::string> CreateObjectCloud(const Kernel::WorldObject& o
         return {};
     }
     // The original caller passes an indeterminate light; subtype 10 overwrites it with zero RGB.
-    (void)effects.particles->Create(Particles::CloudParticle, object.transform.position, object.transform.angles,
-                                    glm::vec3(0.0f), Particles::LoginCloudSubtype, object.transform.scale, clock,
-                                    *effects.random);
+    (void)effects.particles->Create({Particles::CloudParticle, object.transform.position, object.transform.angles,
+                                     glm::vec3(0.0f), Particles::LoginCloudSubtype, object.transform.scale},
+                                    clock, *effects.random);
     return {};
 }
 

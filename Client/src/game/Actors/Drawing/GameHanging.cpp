@@ -193,8 +193,8 @@ struct Frame
     {
         if (pass.particles == nullptr)
             return Core::Unexpected(std::format("{}: faltan las partículas del frame (0x53fe70)", address));
-        const auto created =
-            pass.particles->CreateChecked(type, position, angles, light, subtype, scale, pass.worldClock, pass.random);
+        const auto created = pass.particles->CreateChecked({type, position, angles, light, subtype, scale},
+                                                           pass.worldClock, pass.random);
         if (!created.HasValue())
             return Core::Unexpected(std::format("{}: la partícula {:#x}/{} falla con el error {}", address, type,
                                                 subtype, static_cast<int>(created.Error())));

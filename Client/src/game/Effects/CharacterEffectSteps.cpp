@@ -71,9 +71,13 @@ Core::Expected<void, std::string> RaiseSwellLifeChildren(const Effects::ModelEff
         return Core::Unexpected<std::string>("0x52a866: faltan las partículas de Swell Life");
     for (const std::size_t index : std::array{bone, SwellBones.size() - 1 - bone})
     {
-        const auto made = particles->CreateOwnedChecked(
-            Particles::SwellLifeParticle, effect.transform.position, glm::vec3(0), {1, 0.5f, 0.1f},
-            Particles::SwellLifeParticleSubtype, SwellBones[index], 0, random, 0, owner);
+        const auto made = particles->CreateOwnedChecked({Particles::SwellLifeParticle,
+                                                         effect.transform.position,
+                                                         glm::vec3(0),
+                                                         {1, 0.5f, 0.1f},
+                                                         Particles::SwellLifeParticleSubtype,
+                                                         SwellBones[index]},
+                                                        0, random, 0, owner);
         if (!made.HasValue())
             return Core::Unexpected<std::string>("0x52a866/0x52a89a: no se pudo crear la luz de Swell Life");
     }

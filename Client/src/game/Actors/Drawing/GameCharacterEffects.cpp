@@ -540,7 +540,7 @@ Result BootsMist(Tail& tail, const glm::vec3& offset, std::string_view call)
         return Core::Unexpected(std::format("{}: falta el pool de partículas del frame", call));
     Kernel::ActorState& actor = tail.actor;
     const auto created = tail.pass.particles->CreateKalimaChecked(
-        BootsParticle, point.Value(), actor.angles, actor.light, BootsSubtype, 1.0f, tail.pass.worldClock,
+        {BootsParticle, point.Value(), actor.angles, actor.light, BootsSubtype, 1.0f}, tail.pass.worldClock,
         tail.pass.random, static_cast<std::int32_t>(Kernel::SceneId::Game));
     if (!created.HasValue())
         return Core::Unexpected(std::format("{}: la partícula {:#x}/{} falla con el error {}", call, BootsParticle,
@@ -598,7 +598,7 @@ Result SparkleOrbit(const Tail& tail, std::string_view call)
     Kernel::ActorState& actor = tail.actor;
     Particles::PortableParticleTrigonometry trigonometry;
     const auto created = tail.pass.particles->CreateChecked(
-        SparkleType, actor.position, actor.angles, actor.light, SparkleSubtype, SparkleOrbitScale,
+        {SparkleType, actor.position, actor.angles, actor.light, SparkleSubtype, SparkleOrbitScale},
         std::cref(tail.pass.worldClock), tail.pass.random, 0, trigonometry,
         Particles::ParticleOwner{Particles::ParticleOwnerKind::Actor, tail.pass.slot});
     if (!created.HasValue())
@@ -894,8 +894,8 @@ Core::Expected<void, std::string> DrawTheRavenAttack(Kernel::DarkSpirit& spirit,
             if (particles == nullptr)
                 return Core::Unexpected(std::string("0x418a26: faltan las partículas del grito del cuervo (0x53fe70)"));
             const glm::vec3 point = Math::OriginalVectorTransform(glm::vec3(0.0f), spirit.pose[bone]);
-            const auto created = particles->CreateChecked(ShoutParticle, point, spirit.angles, ShoutLight, ShoutSubtype,
-                                                          ShoutScale, worldClock, random);
+            const auto created = particles->CreateChecked(
+                {ShoutParticle, point, spirit.angles, ShoutLight, ShoutSubtype, ShoutScale}, worldClock, random);
             if (!created.HasValue())
                 return Core::Unexpected(std::format("0x418a26: la partícula 0x5ac/6 del hueso {} del cuervo falla con "
                                                     "el error {}",

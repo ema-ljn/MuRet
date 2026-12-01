@@ -11,6 +11,7 @@
 #include "Render/Text/TextStyle.h"
 #include "Ui/GameHudContext.h"
 #include "Ui/GameWindowDrawing.h"
+#include "Kernel/IGuildMarks.h"
 #include "Guild/GuildState.h"
 #include "Render/Frame/ITextDrawer.h"
 #include "Kernel/WorldRuntime.h"

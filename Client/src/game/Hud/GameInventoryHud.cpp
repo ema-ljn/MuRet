@@ -21,6 +21,7 @@
 #include "Ui/GameHudContext.h"
 #include "Chat/GameMessages.h"
 #include "Ui/GameWindowDrawing.h"
+#include "Kernel/IGuildMarks.h"
 #include "Guild/GuildState.h"
 #include "Player/ItemSetOptionList.h"
 #include "Player/ItemSetState.h"

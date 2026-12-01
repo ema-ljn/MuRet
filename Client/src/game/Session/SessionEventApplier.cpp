@@ -145,7 +145,7 @@ Core::Expected<void, std::string> SessionEventApplier::ApplyWorldContent(const A
     }
     if (std::holds_alternative<App::GuildTableReset>(event))
     {
-        Kernel::ResetTheGuildTable(m_resources.world.Runtime().guild);
+        Kernel::ResetTheGuildTable(m_resources.world.Runtime().guildDirectory);
         return {};
     }
     if (std::holds_alternative<App::MapServerAuthenticationPrepared>(event))

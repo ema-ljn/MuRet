@@ -18,6 +18,7 @@
 #include "Ui/OldWindowRuntime.h"
 #include "Ui/GameWindowDrawing.h"
 #include "Chat/GameMessages.h"
+#include "Kernel/IGuildMarks.h"
 #include "Guild/GuildPanels.h"
 #include "Guild/GuildState.h"
 #include "Guild/GuildWindow.h"

@@ -110,13 +110,14 @@ using Client::Tests::ServerSessionSupport::ConnectPort;
 using Client::Tests::ServerSessionSupport::GameHost;
 using Client::Tests::ServerSessionSupport::GamePort;
 using Client::Tests::ServerSessionSupport::Harness;
-using Client::Tests::ServerSessionSupport::KeepaliveSent;
 using Client::Tests::ServerSessionSupport::LabServerCode;
 using Client::Tests::ServerSessionSupport::Lines;
 using Client::Tests::ServerSessionSupport::TheCredentials;
 
 using std::chrono::milliseconds;
 using std::chrono::seconds;
+
+constexpr std::string_view KeepaliveSent = "se encoló el keepalive";
 
 // Where the speeds sit in the keepalive without the XOR32 (04 § El flujo de conexión): after the header, the
 // opcode, the 00 and the tick.

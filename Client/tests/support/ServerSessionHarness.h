@@ -112,9 +112,6 @@ inline std::vector<CharacterEntryFields> TwoCharacters()
 // The session's Debug line after each routed row's packet reached the world (ServerSession::FinishRoutedReception).
 inline constexpr std::string_view RoutedReception = "se aplicó un paquete del mundo";
 
-// The Info line of each keepalive the session queues.
-inline constexpr std::string_view KeepaliveSent = "se encoló el keepalive";
-
 // The obfuscation belongs to whoever builds the harness and must outlive it.
 struct Harness
 {

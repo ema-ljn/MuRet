@@ -98,7 +98,6 @@ using Client::Tests::ServerSessionSupport::ByteVector;
 using Client::Tests::ServerSessionSupport::GameHost;
 using Client::Tests::ServerSessionSupport::GamePort;
 using Client::Tests::ServerSessionSupport::Harness;
-using Client::Tests::ServerSessionSupport::KeepaliveSent;
 using Client::Tests::ServerSessionSupport::Lines;
 using Client::Tests::ServerSessionSupport::LorenciaEntryReply;
 using Client::Tests::ServerSessionSupport::Password;
@@ -109,6 +108,8 @@ using Client::Tests::ServerSessionSupport::TwoCharacters;
 
 using std::chrono::milliseconds;
 using std::chrono::seconds;
+
+constexpr std::string_view KeepaliveSent = "se encoló el keepalive";
 
 // A version other than the client's: the one the muproxy.log client sends (BuildConstants.h).
 constexpr std::string_view OtherVersion = "09908";

@@ -6,7 +6,6 @@
 #include "Audio/SoundId.h"
 #include "Sound/SoundIds.h"
 #include "Chat/ChatRuntime.h"
-#include "Social/SocialState.h"
 #include "Ui/GameUiState.h"
 #include <span>
 
@@ -102,7 +101,6 @@
 #include "Ui/PanelRegistry.h"
 #include "FrontEnd/SelectionBar.h"
 #include "Ui/Widget.h"
-#include "Kernel/TradeState.h"
 
 #include <glm/ext/vector_float2.hpp>
 #include <glm/ext/vector_float3.hpp>

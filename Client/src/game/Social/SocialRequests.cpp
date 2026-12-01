@@ -25,7 +25,6 @@
 #include "Crt/SprintfFormat.h"
 #include "Tables/PlayerModels.h"
 #include "Kernel/DuelState.h"
-#include "Kernel/PersonalShopState.h"
 #include "Kernel/ShopTitles.h"
 
 #include <algorithm>

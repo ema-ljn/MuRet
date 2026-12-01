@@ -28,7 +28,6 @@
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
-#include "Social/SocialState.h"
 #include "Kernel/JointRequest.h"
 #include "Effects/ModelEffects.h"
 #include "Particles/ParticleOwner.h"

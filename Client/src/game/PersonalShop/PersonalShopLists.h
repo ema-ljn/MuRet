@@ -4,7 +4,6 @@
 #include "GameApi.h"
 #include "Protocol/PersonalShop/PersonalShop.h"
 #include "Social/SocialEvents.h"
-#include "Social/SocialState.h"
 #include "Ui/PanelRegistry.h"
 #include "Kernel/PersonalShopState.h"
 

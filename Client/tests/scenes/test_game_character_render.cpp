@@ -26,7 +26,6 @@
 #include "Guild/GuildMarks.h"
 #include "Guild/GuildState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Terrain/TerrainLighting.h"

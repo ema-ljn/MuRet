@@ -73,7 +73,6 @@
 #include "Ui/PanelDialog.h"
 #include "Ui/PanelRegistry.h"
 #include "Quests/QuestState.h"
-#include "Social/SocialState.h"
 #include "Ui/GameUiState.h"
 #include "Kernel/TradeState.h"
 

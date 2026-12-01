@@ -34,7 +34,6 @@
 #include "Kernel/GuildBattle.h"
 #include "Movement/GameMovementState.h"
 #include "Ui/GameUiState.h"
-#include "Kernel/PersonalShopState.h"
 
 #include <cstdint>
 #include <string>

@@ -4,12 +4,10 @@
 #include "Core/PixelSize.h"
 #include "GameApi.h"
 #include "Kernel/ShopTitles.h"
-#include "Render/PackedColor.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Ui/Widget.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>

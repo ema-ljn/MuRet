@@ -20,7 +20,6 @@
 #include "Ui/GameUiContext.h"
 #include "Monsters/NpcNames.h"
 #include "Kernel/OwnInventory.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/NpcGrids.h"
 #include "Kernel/WorldState.h"

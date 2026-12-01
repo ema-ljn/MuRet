@@ -3,7 +3,6 @@
 #include "Ui/GameHudContext.h"
 #include "Tooltips/ItemTooltipParts.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Social/SocialState.h"
 #include "Tooltips/TooltipLines.h"
 #include "Tooltips/TooltipWriter.h"
 #include "Kernel/WorldRuntime.h"

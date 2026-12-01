@@ -1,7 +1,6 @@
 #pragma once
 
 #include "GameApi.h"
-#include "Social/SocialState.h"
 #include "Ui/Widget.h"
 #include "Kernel/PartySlot.h"
 

@@ -21,7 +21,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
 #include "Tooltips/SkillTooltip.h"
-#include "Social/SocialState.h"
 #include "Tooltips/TooltipLines.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/NpcGrids.h"

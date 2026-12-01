@@ -87,7 +87,6 @@
 #include "support/UiInput.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/ChatInput.h"
-#include "Social/SocialState.h"
 #include "Ui/GameUiState.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "Ui/PanelRegistry.h"

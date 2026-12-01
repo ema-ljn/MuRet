@@ -6,7 +6,6 @@
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Maps/MapId.h"
-#include "Social/SocialState.h"
 #include "Tables/SkillId.h"
 #include "Kernel/DuelState.h"
 #include "Kernel/GuildDirectory.h"

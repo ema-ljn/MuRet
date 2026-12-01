@@ -9,7 +9,6 @@
 #include "ChaosMix/JewelBundleList.h"
 #include "ChaosMix/ChaosMixState.h"
 #include "Kernel/OwnInventory.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/Dialogs.h"

@@ -26,7 +26,6 @@
 #include "FrontEnd/SelectionState.h"
 #include "Social/SocialEvents.h"
 #include "Social/SocialRequests.h"
-#include "Social/SocialState.h"
 #include "Session/ModuleStates.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"

@@ -53,7 +53,6 @@
 #include "Guild/SecondGuildWindow.h"
 #include "Quests/QuestWindow.h"
 #include "PersonalShop/ShopSigns.h"
-#include "Social/SocialState.h"
 #include "Tooltips/TooltipLines.h"
 #include "Items/UiItemDrawing.h"
 #include "Warehouse/WarehouseKeypad.h"

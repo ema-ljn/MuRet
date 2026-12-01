@@ -44,7 +44,6 @@
 #include "support/TextureFiles.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/GameUiState.h"
-#include "Social/SocialState.h"
 #include "Kernel/PersonalShopState.h"
 #include "Social/SocialRequests.h"
 

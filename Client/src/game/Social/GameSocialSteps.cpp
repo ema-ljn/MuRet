@@ -7,7 +7,6 @@
 #include "Protocol/Outgoing.h"
 #include "Protocol/Social/Trade.h"
 #include "Ui/GameUiContext.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ChatInput.h"

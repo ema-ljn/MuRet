@@ -17,7 +17,6 @@
 #include "Kernel/OwnInventory.h"
 #include "PersonalShop/PersonalShopLists.h"
 #include "Social/SocialEvents.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "FrontEnd/SelectionInventory.h"

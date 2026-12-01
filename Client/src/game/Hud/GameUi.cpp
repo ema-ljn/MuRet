@@ -55,7 +55,6 @@
 #include "Warehouse/WarehouseKeypad.h"
 #include "PersonalShop/PersonalShopWindow.h"
 #include "Quests/QuestWindow.h"
-#include "Social/SocialState.h"
 #include "Guild/GuildWindow.h"
 #include "Guild/SecondGuildWindow.h"
 #include "Kernel/WorldRuntime.h"

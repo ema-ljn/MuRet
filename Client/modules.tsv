@@ -33,12 +33,12 @@ game/Monsters	game	9		*layer<9;game/Actors;game/Chat;game/Effects;game/Joints;ga
 game/Pets	game	9		*layer<9;game/Actors;game/Effects;game/Items;game/Joints;game/Particles;game/Player	pets
 game/Movement	game	9		*layer<9;game/Actors;game/Chat;game/Items	the player's path, gates, speed
 game/Skills	game	9		*layer<9;game/Actors;game/CastleSiege;game/Combat;game/Effects;game/Items;game/Joints;game/Monsters;game/Movement;game/Particles;game/Party	the hero's skills and their replies
-game/Combat	game	9		*layer<9;game/Actors;game/Chat;game/Effects;game/Events;game/Guild;game/Joints;game/Social	combat
+game/Combat	game	9		*layer<9;game/Actors;game/Chat;game/Effects;game/Events;game/Guild;game/Joints	combat
 game/Items	game	9		*layer<9;game/Actors;game/Chat;game/Effects;game/Monsters;game/Particles;game/Player	items and the inventory
-game/Tooltips	game	9		*layer<9;game/Items;game/Monsters;game/Pets;game/Player;game/Social	item, skill and pet tooltips
-game/Npc	game	9		*layer<9;game/Actors;game/CastleSiege;game/ChaosMix;game/Chat;game/Events/Crywolf;game/Items;game/Movement;game/PetTrainer;game/Player;game/Quests;game/Social	NPC talk and the generic NPC windows
+game/Tooltips	game	9		*layer<9;game/Items;game/Monsters;game/Pets;game/Player	item, skill and pet tooltips
+game/Npc	game	9		*layer<9;game/Actors;game/CastleSiege;game/ChaosMix;game/Chat;game/Events/Crywolf;game/Items;game/Movement;game/PetTrainer;game/Player;game/Quests	NPC talk and the generic NPC windows
 game/Quests	game	9		*layer<9;game/Actors;game/Effects;game/Items;game/Joints;game/Monsters	quests
-game/ChaosMix	game	9		*layer<9;game/Chat;game/Items;game/Social	the Chaos Goblin machine and jewel mixes
+game/ChaosMix	game	9		*layer<9;game/Chat;game/Items	the Chaos Goblin machine and jewel mixes
 game/Warehouse	game	9		*layer<9;game/Npc	the warehouse
 game/PetTrainer	game	9		*layer<9;game/Actors;game/ChaosMix;game/Chat;game/Items	the pet trainer
 game/Party	game	9		*layer<9;game/Social	the party

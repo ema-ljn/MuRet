@@ -68,7 +68,6 @@
 #include "Chat/ChatBubbles.h"
 #include "Pets/DarkSpirit.h"
 #include "Actors/Drawing/GameCharacters.h"
-#include "Guild/GuildState.h"
 #include "Pets/HelperTable.h"
 #include "Effects/HighModelEffects.h"
 #include "Assets/ModelTextureTable.h"

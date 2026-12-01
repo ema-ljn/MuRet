@@ -41,7 +41,6 @@
 #include "support/RecordingTextDrawer.h"
 #include "support/WindowPanels.h"
 #include "Kernel/JointRequest.h"
-#include "Social/SocialState.h"
 #include "Ui/GameUiState.h"
 #include "Actors/Drawing/GameItemRenderState.h"
 #include "Kernel/TradeState.h"

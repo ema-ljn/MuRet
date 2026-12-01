@@ -11,7 +11,6 @@
 #include "Items/OwnItemPlacement.h"
 #include "Social/PersonalShopTitles.h"
 #include "Social/SocialEvents.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"

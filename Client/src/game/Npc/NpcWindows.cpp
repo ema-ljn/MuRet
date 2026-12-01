@@ -22,7 +22,6 @@
 #include "Player/OwnStatHelpers.h"
 #include "PetTrainer/PetTrainer.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ChatInput.h"

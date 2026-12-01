@@ -21,7 +21,6 @@
 #include "Chat/ChatRuntime.h"
 #include "Ui/GameUiState.h"
 #include "Ui/KitColors.h"
-#include "Kernel/PersonalShopState.h"
 
 #include <glm/ext/vector_float3.hpp>
 

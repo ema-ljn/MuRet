@@ -16,7 +16,6 @@
 #include "Session/MapServerMoveApply.h"
 #include "Chat/ChatReceive.h"
 #include "Items/FloorItemPackets.h"
-#include "Guild/GuildState.h"
 #include "Messenger/GameFriends.h"
 #include "Messenger/GameLetters.h"
 #include "Items/InventoryMoves.h"

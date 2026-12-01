@@ -29,7 +29,6 @@
 
 #include "support/LentWorld.h"
 #include "support/PlayerActors.h"
-#include "Social/SocialState.h"
 #include "Kernel/DuelState.h"
 
 #include <glm/ext/vector_float2.hpp>

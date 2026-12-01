@@ -13,7 +13,6 @@
 #include "Kernel/ActorState.h"
 #include "Movement/GameMovementState.h"
 #include "Guild/GuildState.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Terrain/WorldTerrain.h"

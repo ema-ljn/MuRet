@@ -21,7 +21,6 @@
 #include "Items/OwnItemPlacement.h"
 #include "FrontEnd/SelectionState.h"
 #include "Social/SocialEvents.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"

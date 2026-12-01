@@ -29,7 +29,6 @@
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
 #include "support/TableFiles.h"
-#include "Social/SocialState.h"
 #include "Ui/PanelRegistry.h"
 #include "Kernel/PersonalShopState.h"
 

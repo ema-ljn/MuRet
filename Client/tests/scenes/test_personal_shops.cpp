@@ -16,7 +16,6 @@
 #include "FrontEnd/LoginModels.h"
 #include "Social/PersonalShopTitles.h"
 #include "FrontEnd/SelectionState.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"

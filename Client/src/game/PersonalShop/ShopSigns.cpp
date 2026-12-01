@@ -2,7 +2,6 @@
 
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
-#include "Tables/TextTable.h"
 #include "Render/PackedColor.h"
 #include "Render/SpriteBatch.h"
 #include "Render/Text/FontSet.h"
@@ -13,7 +12,6 @@
 #include "Kernel/GameProjection.h"
 #include "Kernel/ShopTitles.h"
 #include "Render/Frame/ITextDrawer.h"
-#include "Social/SocialState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
@@ -28,7 +26,6 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <format>
 #include <map>
 #include <optional>
 #include <span>

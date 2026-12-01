@@ -21,7 +21,6 @@
 #include "Items/InventoryMoves.h"
 #include "Hud/MapBanner.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Social/SocialState.h"
 #include "Tooltips/TooltipLines.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"

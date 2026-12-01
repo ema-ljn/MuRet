@@ -30,7 +30,6 @@
 #include "Ui/GameWindowDrawing.h"
 #include "Guild/GuildState.h"
 #include "Social/PersonalShopTitles.h"
-#include "Social/SocialState.h"
 #include "Social/SocialRequests.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
@@ -45,7 +44,6 @@
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
 #include "Kernel/DuelState.h"
-#include "Kernel/PersonalShopState.h"
 #include "Kernel/GuildDirectory.h"
 #include "Kernel/ShopTitles.h"
 

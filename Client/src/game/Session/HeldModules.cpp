@@ -17,7 +17,6 @@
 #include "Hud/MapBanner.h"
 #include "Kernel/DuelState.h"
 #include "Kernel/GameContext.h"
-#include "Kernel/GuildDirectory.h"
 #include "Kernel/PersonalShopState.h"
 #include "Kernel/QuickSlots.h"
 #include "Kernel/TradeState.h"

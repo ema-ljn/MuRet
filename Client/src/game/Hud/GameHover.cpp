@@ -12,14 +12,12 @@
 #include "Tooltips/FloorItemNames.h"
 #include "Kernel/DrawTailState.h"
 #include "Social/PersonalShopTitles.h"
-#include "Social/SocialState.h"
 #include "Ui/HudText.h"
 #include "Render/Frame/ITextDrawer.h" // IWYU pragma: keep (ITextDrawer as ITextMeasure)
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameUiState.h"
 #include "Ui/PanelRegistry.h"
-#include "Kernel/PersonalShopState.h"
 
 #include <array>
 #include <cstddef>

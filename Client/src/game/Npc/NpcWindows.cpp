@@ -69,14 +69,15 @@ bool GridIsEmpty(std::span<const Kernel::ItemState> cells)
         { return cell.id != Kernel::EmptyOwnItemId && static_cast<std::int32_t>(cell.occupied) > 0; });
 }
 
-Core::Expected<void, std::string> Message(const Items::InventoryServices& services, std::size_t text, std::int32_t type,
-                                          std::string_view where)
+} // namespace
+
+Core::Expected<void, std::string> ShowTheMessage(const Items::InventoryServices& services, std::size_t text,
+                                                 std::int32_t type, std::string_view where)
 {
     if (!services.systemMessage)
         return Core::Unexpected(std::format("{}: 0x555190 sin el chat", where));
     return services.systemMessage(text, type);
 }
-} // namespace
 
 void EmptyTheGrid(std::span<Kernel::ItemState> cells)
 {
@@ -179,7 +180,7 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
     {
         if (!GridIsEmpty(runtime.npcGrids.chaosBox) || runtime.cursorItemCount > 0)
         {
-            if (auto shown = Message(context.services, ChaosBoxNotEmptyText, ErrorMessage, "0x658959");
+            if (auto shown = ShowTheMessage(context.services, ChaosBoxNotEmptyText, ErrorMessage, "0x658959");
                 !shown.HasValue())
                 return Core::Unexpected(shown.Error());
             return false;
@@ -195,7 +196,7 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
         // it again.
         if (PetTrainer::TrainerBoxHasItems(context.world))
         {
-            if (auto shown = Message(context.services, TrainerBoxNotEmptyText, ErrorMessage, "0x658def");
+            if (auto shown = ShowTheMessage(context.services, TrainerBoxNotEmptyText, ErrorMessage, "0x658def");
                 !shown.HasValue())
                 return Core::Unexpected(shown.Error());
             return false;

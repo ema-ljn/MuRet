@@ -7,10 +7,12 @@
 #include "Npc/NpcWindowState.h"
 #include "Ui/PanelRegistry.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <span>
 #include <string>
+#include <string_view>
 
 // The NPC windows on the scene side (CL9 milestone 6): what opening and closing the warehouse, the chaos box and the
 // shop does outside the panels (0x6599a0 and 0x657ab0) and what the windows send; the incoming packets are in
@@ -99,4 +101,8 @@ private:
 // 0x657ab0 empties the grids like this: the type at 0xffff and +0x3c at 0, nothing more (0x658545..0x658557,
 // 0x658914..0x658926).
 void EmptyTheGrid(std::span<Kernel::ItemState> cells);
+
+// 0x555190 through the chat: message `text` of `type`. Without the chat, an error that names `where`.
+[[nodiscard]] Core::Expected<void, std::string>
+ShowTheMessage(const Items::InventoryServices& services, std::size_t text, std::int32_t type, std::string_view where);
 } // namespace Client::Npc

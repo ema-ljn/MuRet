@@ -115,14 +115,6 @@ Core::Expected<void, std::string> Send(const NpcWindowSender& send, Protocol::Ou
     return send(std::move(outgoing));
 }
 
-Core::Expected<void, std::string> Message(const Items::InventoryServices& services, std::size_t text, std::int32_t type,
-                                          std::string_view where)
-{
-    if (!services.systemMessage)
-        return Core::Unexpected(std::format("{}: 0x555190 sin el chat", where));
-    return services.systemMessage(text, type);
-}
-
 Core::Expected<void, std::string> OpenTheBox(const Kernel::WorldEntryResources& resources, std::size_t text)
 {
     const std::optional<std::string_view> found = Ui::TextAt(resources.texts, text);
@@ -221,7 +213,8 @@ Core::Expected<void, std::string> ApplyItemList(const Npc::ItemList& list, const
     {
         // 0x4c5fb4..0x4c5fde: warning 1208 (with the name at 0x576797c, which nobody writes), the chaos box's two
         // sounds and the trainer's box empty (0x449c40), without touching 0x7d2dc80.
-        if (auto shown = Message(Items::InventoryServicesOf(resources), TrainerListText, ErrorMessage, "0x4c5fc0");
+        if (auto shown =
+                ShowTheMessage(Items::InventoryServicesOf(resources), TrainerListText, ErrorMessage, "0x4c5fc0");
             !shown.HasValue())
             return shown;
         runtime.RequestSound(FirstChaosSound);
@@ -424,11 +417,11 @@ Core::Expected<void, std::string> ApplyChaosMixResult(const Npc::ChaosMixResult&
     {
     case MixFailed:
         grids.chaosMixState = MixReady;
-        return Message(services, MixFailedText, ErrorMessage, "0x4da2ba");
+        return ShowTheMessage(services, MixFailedText, ErrorMessage, "0x4da2ba");
     case Npc::ChaosMixSucceeded:
     {
         grids.chaosMixState = MixReady;
-        if (auto shown = Message(services, MixSucceededText, SystemMessage, "0x4da2db"); !shown.HasValue())
+        if (auto shown = ShowTheMessage(services, MixSucceededText, SystemMessage, "0x4da2db"); !shown.HasValue())
             return shown;
         EmptyTheGrid(grids.chaosBox);
         const Items::InventoryItemBytes bytes(result.item);
@@ -443,7 +436,7 @@ Core::Expected<void, std::string> ApplyChaosMixResult(const Npc::ChaosMixResult&
     case MixRefused:
     case SecondMixRefused:
         grids.chaosMixState = MixIdle;
-        return Message(services, MixRefusedText, ErrorMessage, "0x4da347");
+        return ShowTheMessage(services, MixRefusedText, ErrorMessage, "0x4da347");
     case MixNotice:
     case SecondMixNotice:
     {

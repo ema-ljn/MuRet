@@ -12,8 +12,8 @@ namespace Client::Kernel
 struct WorldEntryResources;
 } // namespace Client::Kernel
 
-// The NPC windows' incoming packets (CL9 milestone 6): the dispatcher 0x4e2b10, 0x4d1e00, 0x4c5f60 and 0x4da280.
-// Contract: Client/docs/research/04-protocolo.md, "Las ventanas de los NPC".
+// The NPC windows' incoming packets: the dispatcher 0x4e2b10, 0x4d1e00, 0x4c5f60 and 0x4da280.
+// CL9 milestone 6. Contract: Client/docs/research/04-protocolo.md, "Las ventanas de los NPC".
 namespace Client::Npc::In
 {
 // The encrypted 30 (0x4d250c..0x4d28f6): 0x657a90 (close everything), what the NPC opens by pkt[3] (the table at

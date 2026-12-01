@@ -38,6 +38,7 @@
 #include "Terrain/TerrainLighting.h"
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
+#include "Kernel/PartySlot.h"
 
 #include <gtest/gtest.h>
 
@@ -65,7 +66,7 @@ using Client::Actors::Drawing::GameCharacterEffectsPass;
 using Client::Actors::Drawing::GameRavenPass;
 using Client::Crt::CrtRandom;
 using Client::Kernel::ActorState;
-using Client::Social::PartySlot;
+using Client::Kernel::PartySlot;
 
 const Client::Session::CharacterDrawHooks JointHooks;
 const Client::Effects::ActorEffectHooks EffectHooks;

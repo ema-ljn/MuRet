@@ -44,6 +44,9 @@
 #include "Ui/KitColors.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
+#include "Kernel/DuelState.h"
+#include "Kernel/PersonalShopState.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <array>
 #include <cstddef>
@@ -376,7 +379,7 @@ Core::Expected<void, std::string> CommandATrade(const Ui::GameUiContext& context
     }
     if (level < Chat::DefaultTradeLevel)
         return Refuse(chat, delegated.commandsWindow, Chat::TradeLevelText, Ui::SystemMessage, "0x406476");
-    if (Social::HasShopTitle(runtime.social.personalShop, index))
+    if (Social::HasShopTitle(runtime.personalShop, index))
         return Refuse(chat, delegated.commandsWindow, PersonalShopText, Ui::ErrorMessage, "0x4064b6");
     const Social::SocialRequestContext requests{
         .world = world, .random = context.random, .texts = *chat.texts, .send = chat.send};
@@ -443,7 +446,7 @@ Core::Expected<void, std::string> CommandADuel(const Ui::GameUiContext& context,
     const Kernel::ActorState& target = context.world.Actors()[index];
     const Social::SocialRequestContext requests{
         .world = context.world, .random = context.random, .texts = *chat.texts, .send = chat.send};
-    const std::uint8_t active = runtime.social.duel.active;
+    const std::uint8_t active = runtime.duel.active;
     if (active == 0)
         return Social::SendInC3(requests, Protocol::Social::WriteDuelStart(target.key, target.name), "0x4079b3");
     if (active == 1 && Social::IsTheDuelRival(context.world, index))

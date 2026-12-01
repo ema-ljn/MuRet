@@ -23,6 +23,7 @@
 #include "Social/SocialState.h"
 #include "Ui/GameUiState.h"
 #include "Ui/KitColors.h"
+#include "Kernel/PersonalShopState.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -199,14 +200,14 @@ Core::Expected<void, std::string> DrawTheBubble(ChatBubbleDrawContext& context, 
     const bool clampY = context.clampBoxes != 0;
     // 0x5563a4..0x5565ef: with the owner's sign (0x451810, not +0x54), the text 1104 and the short title in bold, two
     // lines higher, and the others, one (Q-C978).
-    if (Social::HasShopTitle(runtime.social.personalShop, ownerSlot))
+    if (Social::HasShopTitle(runtime.personalShop, ownerSlot))
     {
         const auto header = PersonalShop::ShopSignHeader(context.texts, "0x556421");
         if (!header.HasValue())
             return Core::Unexpected(header.Error());
         // 0x5563bc..0x556405: 0x6c8e5c, 0x6c8e60 and 0x6c8e64 with the sign's +0x60 (0x4517c0).
         const PersonalShop::ShopSignColors colors = PersonalShop::ShopBubbleColorsOf(
-            owner, PersonalShop::ShopSignHovered(runtime.social.personalShop, ownerSlot));
+            owner, PersonalShop::ShopSignHovered(runtime.personalShop, ownerSlot));
         const Render::Text::TextStyle style{.font = FontKind::Bold,
                                             .colors = {.text = colors.name, .background = colors.background}};
         context.dcFont = FontKind::Bold;

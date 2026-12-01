@@ -43,13 +43,9 @@ namespace Client::Kernel
 class WorldState;
 struct ActorState;
 struct GameProjection;
-} // namespace Client::Kernel
-
-namespace Client::Social
-{
 struct PersonalShopState;
 struct ShopTitle;
-} // namespace Client::Social
+} // namespace Client::Kernel
 
 namespace Client::PersonalShop
 {
@@ -78,7 +74,7 @@ struct ShopTitleLines
 // 0x4518b0(character, output): without a sign, nothing (the output stays as it was: 0x556dd0's empty text). With one,
 // the whole title if it has 14 bytes or fewer; otherwise, the first 12, or 13 if the 12th is the second half of a
 // two-byte letter, and ".." (0x6c7970).
-[[nodiscard]] GAME_API std::string ShortShopTitle(const Social::PersonalShopState& shops, std::size_t index);
+[[nodiscard]] GAME_API std::string ShortShopTitle(const Kernel::PersonalShopState& shops, std::size_t index);
 [[nodiscard]] GAME_API std::string ShortShopTitle(std::string_view title);
 
 // What 0x452540 leaves in the sign for the draw, with GetTextExtentPoint32A's measures.
@@ -96,7 +92,7 @@ struct ShopSignLayout
 // largest of text 1104 plus the name and of the lines there are, and the height, the letter step times the rows (the
 // name and one or two lines). The original measures it when placing the sign (0x4511f0); MuRet, on each draw: the fonts
 // do not change in the game (*inferred*), so it is the same.
-[[nodiscard]] GAME_API ShopSignLayout MeasureTheShopSign(const Social::ShopTitle& sign, std::string_view header,
+[[nodiscard]] GAME_API ShopSignLayout MeasureTheShopSign(const Kernel::ShopTitle& sign, std::string_view header,
                                                          const Render::Text::ITextMeasure& measure, int fontStep);
 
 // +0x48..+0x54 of a sign, in pixels.
@@ -148,7 +144,7 @@ struct ShopSignColors
 [[nodiscard]] GAME_API ShopSignColors ShopBubbleColorsOf(const Kernel::ActorState& owner, bool hovered);
 
 // 0x4517c0: the character's sign's +0x60; without a sign, false.
-[[nodiscard]] GAME_API bool ShopSignHovered(const Social::PersonalShopState& shops, std::size_t index);
+[[nodiscard]] GAME_API bool ShopSignHovered(const Kernel::PersonalShopState& shops, std::size_t index);
 
 struct ShopSignDrawContext
 {

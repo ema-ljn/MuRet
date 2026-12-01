@@ -39,6 +39,7 @@
 #include "support/RegisteredPanel.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/GameUiState.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <gtest/gtest.h>
 

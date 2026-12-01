@@ -18,6 +18,7 @@
 #include "Ui/Widget.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
+#include "Kernel/PersonalShopState.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -54,7 +55,7 @@ using Client::Render::SpriteBatch;
 using Client::Render::Text::BoxShape;
 using Client::Render::Text::FontKind;
 using Client::Render::Text::TextColors;
-using Client::Social::ShopTitle;
+using Client::Kernel::ShopTitle;
 using Client::Tests::RecordedText;
 using Client::Tests::RecordingTextDrawer;
 
@@ -143,9 +144,9 @@ protected:
         return m_world->Runtime();
     }
 
-    Client::Social::PersonalShopState& Shops()
+    Client::Kernel::PersonalShopState& Shops()
     {
-        return Runtime().social.personalShop;
+        return Runtime().personalShop;
     }
 
     void UseTheScreen(PixelSize screen)

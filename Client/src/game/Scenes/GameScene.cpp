@@ -114,6 +114,7 @@
 #include "Kernel/JointRequest.h"
 #include "Chat/ChatRuntime.h"
 #include "Actors/FullSetScan.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/vector_float2.hpp>

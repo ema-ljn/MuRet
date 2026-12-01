@@ -7,6 +7,7 @@
 #include "Guild/GuildState.h"
 
 #include "support/FakeTextureStore.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <gtest/gtest.h>
 

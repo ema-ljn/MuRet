@@ -83,6 +83,8 @@
 #include "Ui/KitColors.h"
 #include "Movement/GameMovementState.h"
 #include "Events/EventsState.h"
+#include "Kernel/TradeState.h"
+#include "Kernel/PersonalShopState.h"
 
 #include <algorithm>
 #include <array>
@@ -1033,8 +1035,7 @@ Core::Expected<void, std::string> DrawTheUi3DItems(Frame& frame)
     // pending notice (0x78abb14 at 0: 0x633110 draws the selling one in its dialog) and without the own shop's price
     // dialog (0x78aba60 other than 2).
     constexpr std::int32_t ShopPriceDialog = 2;
-    const Social::SocialState& social = frame.runtime.social;
-    if (social.trade.warningKind == 0 && social.personalShop.dialogMode != ShopPriceDialog)
+    if (frame.runtime.trade.warningKind == 0 && frame.runtime.personalShop.dialogMode != ShopPriceDialog)
     {
         if (auto cursor = DrawTheCursorItem(frame.context); !cursor.HasValue())
             return cursor;

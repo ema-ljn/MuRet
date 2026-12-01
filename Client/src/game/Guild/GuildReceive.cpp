@@ -27,6 +27,7 @@
 #include "Chat/ChatRuntime.h"
 #include "Ui/ChatInput.h"
 #include "Ui/GameUiState.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <algorithm>
 #include <array>

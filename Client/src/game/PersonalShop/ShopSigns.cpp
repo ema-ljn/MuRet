@@ -19,6 +19,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Ui/Widget.h"
 #include "Ui/KitColors.h"
+#include "Kernel/PersonalShopState.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -129,7 +130,7 @@ std::int32_t Width(const Render::Text::ITextMeasure& measure, FontKind font, std
 // What the draw writes of the map: the live one or, in an intermediate draw, a copy.
 struct SignState
 {
-    std::map<std::size_t, Social::ShopTitle>& titles;
+    std::map<std::size_t, Kernel::ShopTitle>& titles;
     std::int32_t& blink;
 };
 
@@ -149,7 +150,7 @@ void DrawTheRow(ShopSignDrawContext& context, Ui::Point at, std::int32_t width, 
 }
 
 // 0x452a10(PK), with the sign in its place.
-void DrawTheSign(ShopSignDrawContext& context, const Social::ShopTitle& sign, const ShopSignLayout& layout,
+void DrawTheSign(ShopSignDrawContext& context, const Kernel::ShopTitle& sign, const ShopSignLayout& layout,
                  Ui::Point at, std::uint8_t pk, std::string_view header, int rows, Core::PixelSize screen)
 {
     const ShopSignColors colors = ShopSignColorsOf(pk, sign.hovered != 0);
@@ -215,7 +216,7 @@ std::string ShortShopTitle(std::string_view title)
     return shortTitle;
 }
 
-std::string ShortShopTitle(const Social::PersonalShopState& shops, std::size_t index)
+std::string ShortShopTitle(const Kernel::PersonalShopState& shops, std::size_t index)
 {
     // 0x4518d8..0x4518e5: 0x453b60 looks for the character; without it, the output does not change.
     const auto found = shops.titles.find(index);
@@ -224,7 +225,7 @@ std::string ShortShopTitle(const Social::PersonalShopState& shops, std::size_t i
     return ShortShopTitle(found->second.title);
 }
 
-ShopSignLayout MeasureTheShopSign(const Social::ShopTitle& sign, std::string_view header,
+ShopSignLayout MeasureTheShopSign(const Kernel::ShopTitle& sign, std::string_view header,
                                   const Render::Text::ITextMeasure& measure, int fontStep)
 {
     ShopSignLayout layout;
@@ -364,7 +365,7 @@ ShopSignColors ShopBubbleColorsOf(const Kernel::ActorState& owner, bool hovered)
     return ShopSignColorsOf(enemy ? PkSix : owner.pk, hovered);
 }
 
-bool ShopSignHovered(const Social::PersonalShopState& shops, std::size_t index)
+bool ShopSignHovered(const Kernel::PersonalShopState& shops, std::size_t index)
 {
     // 0x4517cd..0x451806: lower_bound of the character; with its own, +0x60.
     const auto found = shops.titles.find(index);
@@ -374,12 +375,12 @@ bool ShopSignHovered(const Social::PersonalShopState& shops, std::size_t index)
 Core::Expected<void, std::string> DrawTheShopSigns(ShopSignDrawContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Social::PersonalShopState& shops = runtime.social.personalShop;
+    Kernel::PersonalShopState& shops = runtime.personalShop;
     // 0x451c27..0x451c2c
     if (shops.titles.empty())
         return {};
     // An intermediate draw writes +0x10, the +0x60 and the positions to a copy.
-    std::optional<std::map<std::size_t, Social::ShopTitle>> scratchTitles;
+    std::optional<std::map<std::size_t, Kernel::ShopTitle>> scratchTitles;
     std::int32_t scratchBlink = shops.signBlink;
     if (context.projecting)
         scratchTitles.emplace(shops.titles);

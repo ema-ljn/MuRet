@@ -30,6 +30,7 @@
 #include "support/SceneDataFiles.h"
 #include "support/ViewportHandlers.h"
 #include "Chat/ChatRuntime.h"
+#include "Kernel/PersonalShopState.h"
 
 #include <gtest/gtest.h>
 
@@ -124,9 +125,9 @@ protected:
             actor.name[at] = static_cast<std::byte>(name[at]);
     }
 
-    Client::Social::PersonalShopState& Shops()
+    Client::Kernel::PersonalShopState& Shops()
     {
-        return m_world->Runtime().social.personalShop;
+        return m_world->Runtime().personalShop;
     }
 
     Client::Kernel::WorldEntryResources Resources()
@@ -323,7 +324,7 @@ TEST_P(PersonalShopsTest, StaleTitlesLeave)
 TEST_P(PersonalShopsTest, TheStoredKeyLosesItsHighBitAndAnUpdateUnplacesTheSign)
 {
     Client::Social::AddShopTitle(*m_world, SellerKey, Seller, "Arcos");
-    Client::Social::ShopTitle& sign = Shops().titles.at(Seller);
+    Client::Kernel::ShopTitle& sign = Shops().titles.at(Seller);
     EXPECT_EQ(sign.x, -1);
     EXPECT_EQ(sign.y, -1);
     sign.x = 120;

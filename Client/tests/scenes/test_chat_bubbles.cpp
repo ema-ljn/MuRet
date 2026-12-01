@@ -14,6 +14,8 @@
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/GameUiState.h"
+#include "Kernel/PersonalShopState.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <gtest/gtest.h>
 
@@ -263,8 +265,8 @@ TEST_F(ChatBubblesTest, ALongGuildLineSpillsIntoTheShopTitle)
         SCOPED_TRACE(map);
         m_world->Runtime().map = map;
         NameTheGuild(*m_world, 3, "", "Horneros");
-        m_world->Runtime().social.personalShop.titles[4] =
-            Client::Social::ShopTitle{.key = 0x0444, .name = "Tordo", .title = "Vendo"};
+        m_world->Runtime().personalShop.titles[4] =
+            Client::Kernel::ShopTitle{.key = 0x0444, .name = "Tordo", .title = "Vendo"};
         ActorState& speaker = Speaker(4, "Tordo");
         speaker.word1f2 = 3;
         ChatBubbleMeasure measure = Measure();

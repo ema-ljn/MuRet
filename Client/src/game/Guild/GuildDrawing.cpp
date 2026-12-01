@@ -31,6 +31,7 @@
 #include "Kernel/GuildBattle.h"
 #include "Ui/GameUiState.h"
 #include "Ui/KitColors.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <algorithm>
 #include <array>

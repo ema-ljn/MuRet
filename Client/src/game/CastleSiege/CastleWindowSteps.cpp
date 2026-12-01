@@ -462,7 +462,7 @@ Core::Expected<void, std::string> SeniorTaxes(const Ui::GameUiContext& context)
             // The shared helper models the focus loss when hiding the HWND; 0x660350 does not call SetFocusGame.
             Ui::ShowTheDialogField(input, Ui::HiddenWindow);
             input.messageLength = 0;
-            runtime.social.dialogFieldLimit = 10;
+            runtime.chatInput.dialogFieldLimit = 10;
         };
     }
     return {};

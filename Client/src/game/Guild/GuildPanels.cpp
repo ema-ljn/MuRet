@@ -26,6 +26,7 @@
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
 #include "Ui/GameUiState.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <cstddef>
 #include <cstdint>

@@ -46,6 +46,8 @@
 #include "Audio/SoundId.h"
 #include "Chat/ChatRuntime.h"
 #include "Kernel/QuickSlots.h"
+#include "Kernel/TradeState.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <algorithm>
 #include <array>
@@ -644,8 +646,8 @@ Core::Expected<void, std::string> StepTheChaosMixMode(const Ui::GameUiContext& c
 Core::Expected<void, std::string> OfferTheTypedMoney(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Social::TradeState& trade = runtime.social.trade;
-    const auto typed = static_cast<std::uint32_t>(runtime.social.typedMoney);
+    Kernel::TradeState& trade = runtime.trade;
+    const auto typed = static_cast<std::uint32_t>(runtime.chatInput.typedMoney);
     const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
     if (typed > context.world.OwnCharacter().zen + trade.ownMoney)
     {
@@ -663,7 +665,7 @@ Core::Expected<void, std::string> OfferTheTypedMoney(const Ui::GameUiContext& co
         requests.Value()->SendGamePacket(Protocol::Social::WriteTradeOkButton(0));
     }
     if (static_cast<std::int32_t>(trade.ownMoney) > 0)
-        trade.okWait = Social::TradeOkWait;
+        trade.okWait = Kernel::TradeOkWait;
     trade.sentMoney = typed;
     requests.Value()->SendGamePacket(Protocol::Social::WriteTradeMoney(typed));
     Ui::PushDialog(runtime.dialogs, 0);
@@ -677,8 +679,7 @@ Core::Expected<void, std::string> OfferTheTypedMoney(const Ui::GameUiContext& co
 Core::Expected<void, std::string> StepTheMoneyOk(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Social::SocialState& social = runtime.social;
-    if (social.typedMoney > MaxTypedMoney)
+    if (runtime.chatInput.typedMoney > MaxTypedMoney)
     {
         Ui::PushDialog(runtime.dialogs, 0);
         Ui::PushDialog(runtime.dialogs, TooMuchMoneyDialog);
@@ -695,9 +696,9 @@ Core::Expected<void, std::string> StepTheMoneyOk(const Ui::GameUiContext& contex
             return moved;
     }
     Ui::ResetTheTextBuffers(runtime.chatInput, false);
-    social.dialogFieldLimit = ClosedDialogFieldLimit;
+    runtime.chatInput.dialogFieldLimit = ClosedDialogFieldLimit;
     runtime.chatInput.fieldCount = Ui::ChatFieldCount;
-    social.moneyField = 0;
+    runtime.chatInput.moneyField = 0;
     runtime.ui.chatOpen = false;
     PressTheButton(runtime);
     return {};
@@ -893,7 +894,7 @@ Core::Expected<void, std::string> StepTheWarning(const Ui::GameUiContext& contex
         else if (id == WarningDialog || id == ConfirmDialog || id == Ui::MoneyTextDialog)
         {
             // 0x62a779..0x62a7e6.
-            runtime.social.trade.warningByte = yes ? WarningYes : WarningNo;
+            runtime.trade.warningByte = yes ? WarningYes : WarningNo;
             CloseTheDialog(runtime);
         }
         else if (id == Ui::ItemNameDialog)

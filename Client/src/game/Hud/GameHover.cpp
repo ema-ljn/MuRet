@@ -19,6 +19,7 @@
 #include "Kernel/WorldState.h"
 #include "Ui/GameUiState.h"
 #include "Ui/PanelRegistry.h"
+#include "Kernel/PersonalShopState.h"
 
 #include <array>
 #include <cstddef>
@@ -64,7 +65,7 @@ Core::Expected<void, std::string> CharacterName(GameHoverContext& context, std::
     if (actor.byte88 != MonsterKind)
     {
         // 0x5bbd06..0x5bbd15: with its shop's sign in view (0x451770), nothing; otherwise, the name bubble.
-        if (Social::ShopTitleShown(context.world.Runtime().social.personalShop, static_cast<std::size_t>(index)))
+        if (Social::ShopTitleShown(context.world.Runtime().personalShop, static_cast<std::size_t>(index)))
             return {};
         return NameBubble(context, index);
     }

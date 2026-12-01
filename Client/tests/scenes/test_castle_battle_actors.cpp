@@ -2,6 +2,7 @@
 
 #include "Kernel/ActorState.h"
 #include "Guild/GuildState.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <gtest/gtest.h>
 

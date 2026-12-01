@@ -283,7 +283,7 @@ TEST(GameUiTest, TheUnownedClickLeavesAnOpenDialogField)
         Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
         runtime.chatInput.otherInput = field == 0;
         runtime.chatInput.dialogFieldOn = field == 1;
-        runtime.social.moneyField = field == 2 ? 1 : 0;
+        runtime.chatInput.moneyField = field == 2 ? 1 : 0;
         runtime.chatInput.focus = Client::Ui::ChatFocus::Dialog;
         tested.Ui().focusedList = Client::Ui::DialogFieldId;
         tested.Click();

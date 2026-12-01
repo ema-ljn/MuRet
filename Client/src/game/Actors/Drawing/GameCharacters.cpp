@@ -49,6 +49,7 @@
 #include "Pathfinding/TerrainWalls.h"
 #include "Terrain/WorldTerrain.h"
 #include "Kernel/GuildBattle.h"
+#include "Kernel/DuelState.h"
 
 #include <glm/ext/vector_float2.hpp>
 #include <glm/ext/vector_float3.hpp>
@@ -290,7 +291,7 @@ Core::Expected<ClothLook, std::string> LookOfTheCloth(const Kernel::WorldState& 
         return Core::Unexpected(std::move(war).Error());
     if (auto soccer = DressForSoccer(world, actor, look); !soccer.HasValue())
         return Core::Unexpected(std::move(soccer).Error());
-    const Social::DuelState& duel = world.Runtime().social.duel;
+    const Kernel::DuelState& duel = world.Runtime().duel;
     if (duel.active == 0)
         return look;
     const std::string name = ChatNameOf(actor);

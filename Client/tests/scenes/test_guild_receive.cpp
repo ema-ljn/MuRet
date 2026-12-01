@@ -42,6 +42,7 @@
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/ChatInput.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <gtest/gtest.h>
 

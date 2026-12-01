@@ -42,6 +42,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 #include "Kernel/ModelEffectArguments.h"
+#include "Kernel/PartySlot.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -341,7 +342,7 @@ Core::Expected<AfterTheActions, std::string> Actions(Tail& tail)
     {
         if (!Party::IsInTheParty(tail.pass.party, actor))
             return GuildMark;
-        for (const Social::PartySlot& member : tail.pass.party)
+        for (const Kernel::PartySlot& member : tail.pass.party)
         {
             if (!original || member.actorIndex < 0 || static_cast<std::size_t>(member.actorIndex) == tail.pass.slot)
                 continue;

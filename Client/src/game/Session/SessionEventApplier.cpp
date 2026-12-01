@@ -41,6 +41,7 @@
 #include "Session/WorldTransitions.h"
 #include "Ui/LetterWindows.h"
 #include "Ui/GameUiState.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <cstddef>
 #include <cstdint>

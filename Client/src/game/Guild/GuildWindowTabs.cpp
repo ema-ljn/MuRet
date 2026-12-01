@@ -28,6 +28,7 @@
 #include "Kernel/CharacterClass.h"
 #include "Ui/GameUiState.h"
 #include "Ui/KitColors.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <array>
 #include <cstddef>

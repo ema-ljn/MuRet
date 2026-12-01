@@ -8,6 +8,7 @@
 #include "Guild/GuildState.h"
 #include "Ui/PanelDialog.h"
 #include "Ui/PanelRegistry.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <array>
 #include <cstdint>

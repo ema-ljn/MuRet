@@ -109,8 +109,11 @@ struct RuntimeStates;
 // names another holder's.
 namespace Client::Kernel
 {
+struct DuelState;
 struct GuildDirectory;
+struct PersonalShopState;
 struct QuickSlots;
+struct TradeState;
 
 class GAME_API HudModules
 {
@@ -203,8 +206,12 @@ public:
     // characters (0x6374dd → 0x510d00), which MuRet does not draw: what it left is unknown, and 0x550990 stops with an
     // error if it reads it.
     std::optional<Actors::Scan505820>& fullSetScan;
-    // The trade, the party and the duel (CL9 milestone 7).
+    // The party and the confirmation box (CL9 milestone 7).
     Social::SocialState& social;
+    // The trade, the duel and the personal shops (CL9 milestone 7), which the inventory, the chat and the drawing read.
+    TradeState& trade;
+    DuelState& duel;
+    PersonalShopState& personalShop;
     // 0x75fdc38: the 0F's target. 0x75fdc3c is the current count, which that packet does not change. 0x530490's
     // durable state for the future leaves binder; receiving a 0F does not create rain.
     Weather::LeafWeather& leafWeather;

@@ -40,6 +40,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
+#include "Kernel/GuildDirectory.h"
 
 #include <algorithm>
 #include <array>

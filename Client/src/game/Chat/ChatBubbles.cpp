@@ -20,6 +20,7 @@
 #include "Audio/SoundId.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/GameUiState.h"
+#include "Kernel/PersonalShopState.h"
 
 #include <algorithm>
 #include <array>
@@ -123,7 +124,7 @@ std::string ReadAt(const GuildBytes& bytes, std::size_t at)
 // empty and +0x65 at 0.
 Core::Expected<void, std::string> FillTheGuild(ChatBubble& bubble, const Kernel::ActorState& owner,
                                                const Kernel::GuildDirectory& guild, const Tables::TextTable* texts,
-                                               const Social::PersonalShopState& shops, std::size_t ownerIndex)
+                                               const Kernel::PersonalShopState& shops, std::size_t ownerIndex)
 {
     bubble.shopTitle = PersonalShop::ShortShopTitle(shops, ownerIndex);
     GuildBytes bytes{};
@@ -249,7 +250,7 @@ Core::Expected<void, std::string> AddChatBubble(Kernel::WorldState& world, const
     }
     bubble->name = std::string(name);
     bubble->color = shown;
-    if (auto guild = FillTheGuild(*bubble, speaker, runtime.guildDirectory, measure.texts, runtime.social.personalShop, owner);
+    if (auto guild = FillTheGuild(*bubble, speaker, runtime.guildDirectory, measure.texts, runtime.personalShop, owner);
         !guild.HasValue())
         return guild;
     if (text.empty())
@@ -325,7 +326,7 @@ Core::Expected<void, std::string> StepTheChatBubbles(Kernel::WorldState& world, 
         }
         // 0x5576a0..0x5576c9: with the bubble in view (+time1 > 0) the owner's shop sign hides (0x451720, which with
         // the owner at NULL finds nothing); with an owner and +time1 at 0, it shows (0x4516d0).
-        Social::PersonalShopState& shops = runtime.social.personalShop;
+        Kernel::PersonalShopState& shops = runtime.personalShop;
         if (bubble.time1 > 0 && bubble.owner)
             Social::HideShopTitle(shops, *bubble.owner);
         if (bubble.owner && bubble.time1 == 0)

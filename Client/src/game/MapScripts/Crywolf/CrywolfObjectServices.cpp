@@ -1,4 +1,5 @@
 #include "MapScripts/Crywolf/CrywolfObjectServices.h"
+#include "MapScripts/Crywolf/Crywolf.h"
 #include "MapScripts/Crywolf/CrywolfObjectState.h"
 
 #include "Core/Expected.h"
@@ -31,8 +32,6 @@ constexpr int EmitChance = 3;
 // 0x430537: the count passes 70000 (0x11170) and rolls the weather.
 constexpr std::int32_t WeatherPeriod = 70000;
 constexpr int WeatherCount = 3;
-constexpr std::int16_t GlowObject = 0x29;
-constexpr std::int16_t ChimneyObject = 0x54;
 constexpr std::uint16_t GlowTexture = 0x60f;
 constexpr float GlowScale = std::bit_cast<float>(0x3fa66666u); // 0x430646: 1.3.
 constexpr double GlowStep = 1.0;                               // 0x6b87d4.
@@ -178,7 +177,7 @@ Core::Expected<void, std::string> CrywolfObjectBody(const Kernel::WorldObject& o
         // 0x4306db: the model color at 0.4 and RenderBody(2, …).
         draw.color = glm::vec3(std::bit_cast<float>(0x3ecccccdu));
         return {};
-    case 0x29:
+    case GlowObject:
         // 0x4307d5..0x4307e3: the light (0.2; 0.7; 0) goes to a local nobody reads (Q-C343).
         return {};
     case 0x38:
@@ -249,7 +248,7 @@ Core::Expected<void, std::string> CrywolfObjectBody(const Kernel::WorldObject& o
                                                 std::bit_cast<float>(0x3d4ccccdu));
         return Emit(scene, object, Particles::CloudParticle, Particles::CrywolfCloudSubtype, light, "0x430a23");
     }
-    case 0x51:
+    case AltarObject:
         draw.kind = Kernel::ObjectDrawKind::Hidden;
         // 0x430a33: the caller runs the two direct RenderMesh, without the generic RenderBody.
         if (crywolf.state == Protocol::Events::CrywolfWarState)

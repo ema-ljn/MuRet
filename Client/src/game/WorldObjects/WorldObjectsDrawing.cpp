@@ -9,10 +9,13 @@
 #include "MapScripts/Aida/AidaObjectServices.h"
 #include "WorldObjects/EventMapObjectFrame.h"
 #include "MapScripts/Noria/NoriaObjectServices.h"
+#include "WorldObjects/MapObjectLinks.h"
 #include "WorldObjects/ObjectFrameSprites.h"
 #include "MapScripts/Icarus/IcarusObjectFrame.h"
 #include "MapScripts/Tarkan/TarkanObjectFrame.h"
 #include "MapScripts/Crywolf/CrywolfObjectServices.h"
+#include "MapScripts/Crywolf/Crywolf.h"
+#include "MapScripts/Kalima/Kalima.h"
 #include "MapScripts/Crywolf/CrywolfAltarDrawing.h"
 #include "Kernel/WorldRuntime.h"
 #include "MapScripts/Kalima/KalimaObjectServices.h"
@@ -74,7 +77,7 @@ constexpr double SectorMargin = -180.0;
 constexpr double CellsPerUnit = static_cast<double>(0.01f);
 constexpr int CellsPerSector = 16;
 constexpr double SectorCenter = 8.0;
-constexpr std::uint8_t LoginCloudMap = 55;
+constexpr std::uint8_t LoginCloudMap = Maps::LoginMap;
 constexpr std::int16_t LoginCloudMarker = 0x54;
 constexpr int LoginCloudChance = 5;
 constexpr std::int16_t LoginMeteorMarker = 0x59;
@@ -465,8 +468,6 @@ constexpr std::uint8_t AtlansMap = Maps::AtlansMap;
 constexpr std::uint8_t TarkanMap = Maps::TarkanMap;
 constexpr std::uint8_t DevilSquareMap = Maps::DevilSquareMap;
 constexpr std::uint8_t IcarusMap = Maps::IcarusMap;
-constexpr std::uint8_t FirstBloodCastleMap = 11;
-constexpr std::uint8_t LastBloodCastleMap = 17;
 constexpr std::uint8_t CastleSiegeMap = Maps::CastleSiegeMap;
 constexpr std::uint8_t LandOfTrialsMap = Maps::LandOfTrialsMap;
 constexpr std::uint8_t AidaMap = Maps::AidaMap;
@@ -572,7 +573,7 @@ Core::Expected<void, std::string> FrameCaseOf(Kernel::WorldObject& object, const
         return MapScripts::Icarus::StepIcarusObjectFrame(object, pass);
     if (map == DevilSquareMap)
         return StepDevilSquareObjectFrame(object, pass);
-    if (map >= FirstBloodCastleMap && map <= LastBloodCastleMap)
+    if (Maps::IsBloodCastle(map))
         return StepBloodCastleObjectFrame(object, pass);
     if (Maps::IsChaosCastle(map))
         return StepChaosCastleObjectFrame(object, pass);
@@ -603,11 +604,7 @@ Core::Expected<void, std::string> DrawGameWorldObjects(Render::ModelBatch& batch
                                                        const Terrain::TerrainLighting* lighting,
                                                        Core::Duration frameClock, const Kernel::GameObjectPass& pass)
 {
-    const bool bloodCastle = pass.map >= FirstBloodCastleMap && pass.map <= LastBloodCastleMap;
-    if (pass.map > LostTowerMap && pass.map != ArenaMap && pass.map != AtlansMap && pass.map != TarkanMap &&
-        pass.map != DevilSquareMap && pass.map != IcarusMap && pass.map != CastleSiegeMap &&
-        pass.map != LandOfTrialsMap && pass.map != AidaMap && pass.map != CrywolfMap && pass.map != SelectionWorldMap &&
-        !Maps::IsKalimaMap(pass.map) && !bloodCastle && !Maps::IsChaosCastle(pass.map))
+    if (!ObjectLinksOf(pass.map).drawRead)
     {
         return Core::Unexpected(std::format("0x6046a0: los casos por tipo del mapa {} (0x6002e0 y 0x602ed0) no están "
                                             "leídos",
@@ -658,9 +655,7 @@ Core::Expected<void, std::string> DrawGameWorldObjects(Render::ModelBatch& batch
         {
             // 0x438fe0 has global cases outside the public domain 0x43948d: do not use the body as a fallback for a
             // type that still needs its own handler.
-            constexpr std::int16_t FirstKalimaBody = 0;
-            constexpr std::int16_t EndKalimaBody = 160;
-            if (object.type < FirstKalimaBody || object.type >= EndKalimaBody)
+            if (object.type < 0 || object.type >= MapScripts::Kalima::BodyObjectsEnd)
                 return Core::Unexpected(std::string("0x438fe0: tipo Kalima fuera del cuerpo público0..159"));
             if (models.Find(Models::ModelId{poseObject.model}) == nullptr ||
                 models.SkeletonOf(Models::ModelId{poseObject.model}) == nullptr)
@@ -717,7 +712,7 @@ Core::Expected<void, std::string> DrawGameWorldObjects(Render::ModelBatch& batch
         // draws, before the common rand().
         if (pass.map == CrywolfMap && draw.kind == Kernel::ObjectDrawKind::Body)
         {
-            const bool activeAltar = object.type == 0x51 && pass.crywolf != nullptr &&
+            const bool activeAltar = object.type == MapScripts::Crywolf::AltarObject && pass.crywolf != nullptr &&
                                      pass.crywolf->state == Protocol::Events::CrywolfWarState;
             // 0x430a46 comes after 0x5ffdf0 and before the RGB: it does not pose the object again this frame.
             if (activeAltar)
@@ -742,7 +737,8 @@ Core::Expected<void, std::string> DrawGameWorldObjects(Render::ModelBatch& batch
             DrawTheObject(batch, models, object, draw, frameClock, 0.0f, pass.modelState, retained);
         // 0x600cf2..0x600db0: the 0x1c and the 0x1d of 11 to 17, after their RenderBody, the shadow with the terrain
         // height; +0x58 stays at −1.
-        if (bloodCastle && (object.type == BloodCastleShadowedFirst || object.type == BloodCastleShadowedSecond) &&
+        if (Maps::IsBloodCastle(pass.map) &&
+            (object.type == BloodCastleShadowedFirst || object.type == BloodCastleShadowedSecond) &&
             draw.kind == Kernel::ObjectDrawKind::Body)
         {
             if (!pass.terrainHeight)

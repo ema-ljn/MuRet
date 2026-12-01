@@ -333,7 +333,7 @@ Core::Expected<void, std::string> LeaveTheRemainsOf(Kernel::ActorState& actor, c
                                                       .effects = context.world.Map().effects,
                                                       .random = context.random,
                                                       .marks = context.groundMarks,
-                                                      .effectHooks = context.effectHooks});
+                                                      .effectSpawner = context.effectSpawner});
 }
 
 // 0x4fcb10(c, c) from 0x4fce57, with the action that finished.
@@ -1276,12 +1276,12 @@ ActorCooldownServices CharacterCooldownServices(const CharacterStepContext& cont
         },
         .effect = [&context](std::int32_t type, const Kernel::ActorState& actor) -> Core::Expected<void, std::string>
         {
-            if (context.effectHooks == nullptr)
+            if (context.effectSpawner == nullptr)
                 return Core::Unexpected(
                     std::string("0x506ab7: faltan los ganchos de efectos del guijarro 0xc8 o 0xc9"));
-            static_cast<void>(context.effectHooks->CreateTheStoneChip(context.world.Map().effects,
-                                                                      static_cast<std::int16_t>(type), actor.position,
-                                                                      actor.angles, actor.light, context.random));
+            static_cast<void>(context.effectSpawner->SpawnStoneChip(context.world.Map().effects,
+                                                                    static_cast<std::int16_t>(type), actor.position,
+                                                                    actor.angles, actor.light, context.random));
             return {};
         }};
 }

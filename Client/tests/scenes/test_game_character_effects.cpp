@@ -21,7 +21,6 @@
 #include "Kernel/PoseBuffer.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Effects/ActorEffectHooks.h"
-#include "Session/CharacterDrawHooks.h"
 #include "Actors/FullSetScan.h"
 #include "Kernel/DrawTailState.h"
 #include "Effects/GameParticles.h"
@@ -67,8 +66,7 @@ using Client::Crt::CrtRandom;
 using Client::Kernel::ActorState;
 using Client::Kernel::PartySlot;
 
-const Client::Session::CharacterDrawHooks JointHooks;
-const Client::Effects::ActorEffectHooks EffectHooks;
+const Client::Joints::EffectSpawner Spawner;
 
 float Float(std::uint32_t bits)
 {
@@ -181,9 +179,8 @@ protected:
                 .sprites = &m_sprites,
                 .particles = &m_particles,
                 .joints = m_joints,
-                .jointHooks = &JointHooks,
                 .effects = &m_effects,
-                .effectHooks = &EffectHooks,
+                .effectSpawner = &Spawner,
                 .slot = Slot,
                 .scan = {},
                 .actors = m_actors,
@@ -613,7 +610,7 @@ TEST_F(GameCharacterEffectsTest, TheSetCounterCreatesTheFullSetFlareAtTheHundred
     // Without the effect hooks, too, and nothing is born.
     m_actor.counter35c = 100;
     GameCharacterEffectsPass unhooked = Pass();
-    unhooked.effectHooks = nullptr;
+    unhooked.effectSpawner = nullptr;
     const auto unborn = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, unhooked);
     ASSERT_FALSE(unborn.HasValue());
     EXPECT_NE(unborn.Error().find("0x50fdc3"), std::string::npos) << unborn.Error();
@@ -1180,8 +1177,7 @@ protected:
                 .originalFrame = true,
                 .random = &m_random,
                 .world = m_world.get(),
-                .jointHooks = &JointHooks,
-                .effectHooks = &EffectHooks};
+                .effectSpawner = &Spawner};
     }
 
     ActorState m_owner;

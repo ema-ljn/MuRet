@@ -428,7 +428,7 @@ Result DrawTheBody(MonsterFrame& frame, const Models::Skeleton& skeleton, std::u
                           .originalFrame = frame.originalFrame,
                           .cameraShake = frame.pass.cameraShake,
                           .effects = frame.pass.effects,
-                          .effectHooks = frame.pass.effectHooks,
+                          .effectSpawner = frame.pass.effectSpawner,
                           .particles = frame.pass.particles,
                           .terrainHeight = BodyTerrainHeight(frame.pass),
                           .joints = frame.originalFrame ? frame.world.DrawTail().joints : frame.pass.joints};
@@ -863,7 +863,7 @@ Actors::Drawing::GameHangingPass HangingPassOf(MonsterFrame& frame, const Models
                                             .carry = pass.poseCarry,
                                             .sprites = pass.sprites,
                                             .joints = pass.joints,
-                                            .jointHooks = pass.hooks,
+                                            .effectSpawner = pass.effectSpawner,
                                             .particles = pass.particles,
                                             .itemContext = pass.itemContext,
                                             .frameClock = pass.frameClock,
@@ -1363,7 +1363,7 @@ Result DrawTheTail(MonsterFrame& frame, const glm::vec3& terrainLight)
                     return Core::Unexpected(std::string("0x4ee770: el cuerpo no tiene pose para sus vértices"));
                 const PosedBody posed = PosedBodyOf(frame);
                 return Actors::Drawing::EmitVertexEffects(frame.fauna, posed.object, posed.meshes, 0, type, subtype,
-                                                          frame.world.Map().effects, frame.pass.effectHooks,
+                                                          frame.world.Map().effects, frame.pass.effectSpawner,
                                                           frame.random);
             };
             if (auto helpers = DrawTheMonsterHelpers(helperPass); !helpers.HasValue())

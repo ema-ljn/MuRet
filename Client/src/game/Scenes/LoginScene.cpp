@@ -397,7 +397,7 @@ LoginScene::LoginScene(const SceneContext& context, const Tables::GameData& data
       m_characterDrawHooks(&States().monsters)
 {
     if (m_localWorld != nullptr)
-        m_localWorld->LendJointCreation(&Joints::CreateJoint);
+        m_localWorld->LendEffectSpawner(m_effectSpawner);
     if (data.text)
     {
         m_left = data.text->Text(LoginLeftText);
@@ -2003,7 +2003,7 @@ void LoginScene::DrawTheTail(Render::Frame::SceneCanvas& canvas, Kernel::ActorSt
                                                       .effects = &world.Map().effects,
                                                       .itemContext = &itemContext,
                                                       .hooks = &m_characterDrawHooks,
-                                                      .effectHooks = &m_effectHooks};
+                                                      .effectSpawner = &m_effectSpawner};
         if (auto drawn = Actors::Drawing::DrawCharacterTail(batch, m_models, world, actor, FrontEnd::LoginActorSlot,
                                                             character, pass, scan, originalFrame);
             !drawn.HasValue())

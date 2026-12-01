@@ -533,7 +533,7 @@ Actors::CharacterStepContext CharacterSelectScene::CharacterContext()
             .faunaModels = m_context.states != nullptr ? &m_context.states->assets.fauna : nullptr,
             .reportedCell = m_context.states != nullptr ? &m_context.states->actors.reportedCell : nullptr,
             .hooks = &m_stepHooks,
-            .effectHooks = &m_effectHooks};
+            .effectSpawner = &m_effectSpawner};
 }
 
 // 0x6342f9, then 0x634303: the 400 records and the NewFace object, before the UI.
@@ -1768,7 +1768,7 @@ void CharacterSelectScene::DrawTheTail(Render::Frame::SceneCanvas& canvas, Kerne
                                                   .fixedHeight = CameraState().fixedHeight,
                                                   .terrain = StepTerrain(),
                                                   .hooks = &m_characterDrawHooks,
-                                                  .effectHooks = &m_effectHooks};
+                                                  .effectSpawner = &m_effectSpawner};
     if (auto drawnTail = Actors::Drawing::DrawCharacterTail(canvas.models, m_models, world, actor, slot, drawn, pass,
                                                             scan, originalFrame);
         !drawnTail.HasValue())

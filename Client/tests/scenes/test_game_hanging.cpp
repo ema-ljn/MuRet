@@ -15,9 +15,9 @@
 #include "Kernel/ActorState.h"
 #include "Actors/Drawing/CharacterDrawing.h"
 #include "Kernel/PoseBuffer.h"
+#include "Effects/ActorEffectHooks.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Kernel/DrawTailState.h"
-#include "Session/CharacterDrawHooks.h"
 #include "Kernel/JointRequest.h"
 #include "Particles/Particles.h"
 #include "Particles/Sprites.h"
@@ -46,7 +46,7 @@ namespace
 using Client::Actors::Drawing::GameHangingPass;
 using Client::Kernel::ActorState;
 
-const Client::Session::CharacterDrawHooks JointHooks;
+const Client::Joints::EffectSpawner Spawner;
 
 constexpr std::uint16_t Player = 0x20a;
 constexpr std::uint16_t Sword = 0x212;
@@ -244,7 +244,7 @@ protected:
                 .carry = &m_carry,
                 .sprites = &m_sprites,
                 .joints = m_joints,
-                .jointHooks = &JointHooks,
+                .effectSpawner = &Spawner,
                 .particles = &m_particles,
                 .logicSteps = 1};
     }

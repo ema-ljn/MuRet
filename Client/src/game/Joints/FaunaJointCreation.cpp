@@ -1121,14 +1121,6 @@ CreateFaunaJoint(std::span<Kernel::JointState> joints, const Kernel::JointReques
     return std::optional<std::size_t>{};
 }
 
-Core::Expected<std::optional<std::size_t>, std::string> CreateJoint(std::span<Kernel::JointState> joints,
-                                                                    const Kernel::JointRequest& request,
-                                                                    Crt::CrtRandom& random,
-                                                                    Kernel::JointOwnerKind ownerKind)
-{
-    return CreateFaunaJoint(joints, request, random, ownerKind);
-}
-
 namespace
 {
 std::int32_t AddWrapped(std::int32_t value, std::uint32_t amount)

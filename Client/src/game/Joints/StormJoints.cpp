@@ -5,6 +5,7 @@
 #include "Kernel/ActorState.h"
 #include "Math/OriginalRetainedMath.h"
 #include "Math/OriginalRotation.h"
+#include "Effects/ActorEffectHooks.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Kernel/DrawTailState.h"
 #include "Joints/JointFamilies.h"
@@ -89,8 +90,9 @@ Core::Expected<void, std::string> StepFallingJoint(Kernel::JointState& joint,
                                                             "los modelos compartidos y la tabla de efectos",
                                                             joint.subtype));
                     auto& owner = *static_cast<Kernel::ActorState*>(joint.ownerContext);
+                    const EffectSpawner spawner;
                     if (auto shed = Effects::ShedTheSkinShells(owner, joint.subtype, *services.models, *services.world,
-                                                               *services.effects, *services.random);
+                                                               *services.effects, *services.random, spawner);
                         !shed.HasValue())
                         return shed;
                 }

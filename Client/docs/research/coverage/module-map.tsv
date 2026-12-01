@@ -1387,7 +1387,7 @@ game/Ui/Widget.cpp	52	game/Ui	game/Ui	medium	rule ^(Button|Slider|TextField|Widg
 game/Ui/Widget.h	50	game/Ui	game/Ui	medium	rule ^(Button|Slider|TextField|Widget|OldCont
 game/MapScripts/Atlans/AtlansObjectStep.cpp	111	game/MapScripts/Atlans	game/MapScripts/Atlans	medium	what that map does, like TrinityCore's per-zone scripts (2026-11-21 review)
 game/MapScripts/Atlans/AtlansObjectStep.h	35	game/MapScripts/Atlans	game/MapScripts/Atlans	medium	what that map does, like TrinityCore's per-zone scripts (2026-11-21 review)
-game/Fauna/Birds.cpp	447	game/Fauna	game/Fauna	medium	ambient fauna (birds, fish), out of WorldObjects (2026-11-21 review)
+game/Fauna/Birds.cpp	451	game/Fauna	game/Fauna	medium	ambient fauna (birds, fish), out of WorldObjects (2026-11-21 review)
 game/Fauna/Birds.h	60	game/Fauna	game/Fauna	medium	ambient fauna (birds, fish), out of WorldObjects (2026-11-21 review)
 game/Effects/BlastModelEffects.cpp	1521	game/Effects	game/Effects	medium	model effects; uses Joints and Particles (2026-11-21 review)
 game/Effects/BlastModelEffects.h	86	game/Effects	game/Effects	medium	model effects; uses Joints and Particles (2026-11-21 review)

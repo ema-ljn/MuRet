@@ -20,8 +20,6 @@
 #include "Chat/GameMessages.h"
 #include "Player/ItemSetState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Social/SocialRequests.h"
-#include "Social/SocialState.h"
 #include "Tables/AddedEmotes.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
@@ -248,13 +246,6 @@ Core::Expected<void, std::string> DoTheEmotes(const GameChatContext& context, st
     return emote ? Actors::DoTheEmote(*emote, emoteContext) : Actors::DoTheAddedEmote(*added, emoteContext);
 }
 
-// The requests to another of 0x56c440 (RunTheCommand already looked at Text.bmd).
-Social::SocialRequestContext SocialRequestsOf(const GameChatContext& context)
-{
-    return Social::SocialRequestContext{
-        .world = context.world, .random = context.random, .texts = *context.texts, .send = context.send};
-}
-
 // What 0x56c440 reads and writes.
 Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameChatContext& context,
                                                                     std::string_view text, bool fromMacro)
@@ -292,9 +283,15 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
             context.send(Protocol::Social::WriteDuelEnd());
             return {};
         },
-        .requestATrade = [&context]() { return Social::RequestATrade(SocialRequestsOf(context)); },
-        .requestAParty = [&context]() { return Social::RequestAParty(SocialRequestsOf(context)); },
-        .requestADuel = [&context]() { return Social::RequestADuel(SocialRequestsOf(context)); },
+        .requestATrade = context.requestATrade ? std::function<Core::Expected<Chat::ChatCommandOutcome, std::string>()>(
+                                                     [&context]() { return context.requestATrade(context); })
+                                               : nullptr,
+        .requestAParty = context.requestAParty ? std::function<Core::Expected<Chat::ChatCommandOutcome, std::string>()>(
+                                                     [&context]() { return context.requestAParty(context); })
+                                               : nullptr,
+        .requestADuel = context.requestADuel ? std::function<Core::Expected<void, std::string>()>(
+                                                   [&context]() { return context.requestADuel(context); })
+                                             : nullptr,
         .trainerOpen = panels.IsOpen(Ui::TrainerPanel),
         .openThePersonalShop = [&context]() -> Core::Expected<void, std::string>
         {
@@ -305,8 +302,11 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
                 return Core::Unexpected(std::move(opened).Error());
             return {};
         },
-        .requestShopItems = [&context](std::optional<std::string_view> name)
-        { return Social::RequestTheShopItems(SocialRequestsOf(context), name); },
+        .requestShopItems =
+            context.requestShopItems
+                ? std::function<Core::Expected<Chat::ChatCommandOutcome, std::string>(std::optional<std::string_view>)>(
+                      [&context](std::optional<std::string_view> name) { return context.requestShopItems(context, name); })
+                : nullptr,
         .requestAGuildJoin = context.requestAGuildJoin
                                  ? std::function<Core::Expected<Chat::ChatCommandOutcome, std::string>()>(
                                        [&context]() { return context.requestAGuildJoin(context); })

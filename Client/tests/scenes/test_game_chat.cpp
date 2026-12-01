@@ -46,6 +46,7 @@
 #include "Ui/GameUiState.h"
 #include "Social/SocialState.h"
 #include "Kernel/PersonalShopState.h"
+#include "Social/SocialRequests.h"
 
 #include <gtest/gtest.h>
 
@@ -167,7 +168,11 @@ protected:
                                .send = [this](Client::Protocol::Outgoing packet) { sent.push_back(std::move(packet)); },
                                .clipboard = &clipboard,
                                .models = &models,
-                               .faunaModels = &faunaModels};
+                               .faunaModels = &faunaModels,
+                               .requestATrade = Client::Social::RequestATradeFromTheChat,
+                               .requestAParty = Client::Social::RequestAPartyFromTheChat,
+                               .requestADuel = Client::Social::RequestADuelFromTheChat,
+                               .requestShopItems = Client::Social::RequestTheShopItemsFromTheChat};
     }
 
     Client::Core::Expected<void, std::string> Type(std::string_view typed)

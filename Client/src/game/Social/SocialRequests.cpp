@@ -18,6 +18,7 @@
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Chat/ChatCommands.h"
+#include "Chat/GameChat.h"
 #include "Ui/GameText.h"
 #include "Ui/MessageArea.h"
 #include "Ui/PanelRegistry.h"
@@ -143,6 +144,12 @@ std::string_view NameUntilZero(std::span<const std::byte> name)
 {
     const auto end = std::ranges::find(name, std::byte{0});
     return {reinterpret_cast<const char*>(name.data()), static_cast<std::size_t>(end - name.begin())};
+}
+
+// The requests of the chat's commands (RunTheCommand already looked at Text.bmd).
+SocialRequestContext RequestsOf(const Chat::GameChatContext& chat)
+{
+    return SocialRequestContext{.world = chat.world, .random = chat.random, .texts = *chat.texts, .send = chat.send};
 }
 } // namespace
 
@@ -414,5 +421,26 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RequestTheShopItems(const 
         return Handled();
     }
     return Handled();
+}
+
+Core::Expected<Chat::ChatCommandOutcome, std::string> RequestATradeFromTheChat(const Chat::GameChatContext& chat)
+{
+    return RequestATrade(RequestsOf(chat));
+}
+
+Core::Expected<Chat::ChatCommandOutcome, std::string> RequestAPartyFromTheChat(const Chat::GameChatContext& chat)
+{
+    return RequestAParty(RequestsOf(chat));
+}
+
+Core::Expected<void, std::string> RequestADuelFromTheChat(const Chat::GameChatContext& chat)
+{
+    return RequestADuel(RequestsOf(chat));
+}
+
+Core::Expected<Chat::ChatCommandOutcome, std::string>
+RequestTheShopItemsFromTheChat(const Chat::GameChatContext& chat, std::optional<std::string_view> name)
+{
+    return RequestTheShopItems(RequestsOf(chat), name);
 }
 } // namespace Client::Social

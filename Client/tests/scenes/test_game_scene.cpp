@@ -73,6 +73,7 @@
 #include "WorldObjects/WorldObjects.h"
 #include "Terrain/WorldTerrain.h"
 #include "Ui/ChatLog.h"
+#include "Ui/Dialogs.h"
 #include "Ui/MessageArea.h"
 
 #include "support/AppPrinters.h"
@@ -88,6 +89,7 @@
 #include "support/RegisteredPanel.h"
 #include "support/ScenePrinters.h"
 #include "support/SameBytes.h"
+#include "support/SceneDataFiles.h"
 #include "support/SessionHarness.h"
 #include "support/TestGameServer.h"
 #include "support/WindowPanels.h"
@@ -281,7 +283,8 @@ public:
 
 struct Harness
 {
-    explicit Harness(Client::Core::Log& log, Client::Session::ServerSession* session = nullptr)
+    explicit Harness(Client::Core::Log& log, Client::Session::ServerSession* session = nullptr,
+                     const Client::Tables::TextTable* texts = nullptr)
         : scene(SceneContext{.dataRoot = Client::Tests::RepoDataDir(),
                              .textures = store,
                              .log = log,
@@ -289,7 +292,7 @@ struct Harness
                              .world = &world,
                              .textMeasure = &letters,
                              .states = &states},
-                session)
+                session, nullptr, nullptr, nullptr, nullptr, nullptr, texts)
     {
         GiveInertTerrain(states.terrain.current);
     }
@@ -404,23 +407,54 @@ TEST(GameSceneTest, TheFirstStepEmptiesTheChat)
     EXPECT_EQ(runtime.chat.log.entries.size(), 1u);
 }
 
-// Q-C70: in the game (mode 5), the FD_CLOSE opens no notice and the game goes on without a connection: text 3 in the
-// message area belongs to CL9. The scene does not go back to the login.
-TEST(GameSceneTest, AFailedSessionKeepsTheGame)
+// Q-C70: in the game (mode 5) the FD_CLOSE opens no notice, but each frame after it sees the socket at −1
+// (0x638657) and opens dialog 0x70 (0x6236f0): closed, it opens again. The game goes on without a connection and does
+// not go back to the login.
+TEST(GameSceneTest, ALostConnectionOpensTheDisconnectDialogOnEveryStep)
 {
     LoggedInSession online;
     ASSERT_NO_FATAL_FAILURE(ChooseSlotThree(online));
-    Harness tested(online.log, &online.session);
+    const Client::Tables::TextTable texts = Client::Tests::MakeTextTable({{3, "<desconectado>"}});
+    Harness tested(online.log, &online.session, &texts);
     ASSERT_TRUE(tested.scene.Enter().HasValue());
     tested.scene.Step(tested.input);
+    ASSERT_EQ(tested.Runtime().dialogs.current, 0);
 
     online.socket.peerClosed = true;
     static_cast<void>(online.session.Poll());
     tested.scene.Step(tested.input);
 
+    ASSERT_EQ(tested.scene.Failure(), std::nullopt);
     EXPECT_EQ(online.session.State(), SessionState::Failed);
+    EXPECT_EQ(tested.Runtime().dialogs.current, Client::Ui::DisconnectDialog);
+    tested.Runtime().dialogs = {};
+    tested.scene.Step(tested.input);
+    EXPECT_EQ(tested.Runtime().dialogs.current, Client::Ui::DisconnectDialog);
     EXPECT_EQ(tested.scene.Next(), std::nullopt);
     EXPECT_FALSE(tested.scene.WantsToQuit());
+}
+
+// 0x4b321a: the server's FD_CLOSE leaves text 3 in the message area as a system message (0x555190, type 1), once.
+TEST(GameSceneTest, TheServerClosingTheConnectionLeavesText3Once)
+{
+    LoggedInSession online;
+    ASSERT_NO_FATAL_FAILURE(ChooseSlotThree(online));
+    const Client::Tables::TextTable texts = Client::Tests::MakeTextTable({{3, "<desconectado>"}});
+    Harness tested(online.log, &online.session, &texts);
+    ASSERT_TRUE(tested.scene.Enter().HasValue());
+    tested.scene.Step(tested.input);
+    const auto& entries = tested.Runtime().chat.log.entries;
+    const std::size_t before = entries.size();
+
+    online.socket.peerClosed = true;
+    static_cast<void>(online.session.Poll());
+    tested.scene.Step(tested.input);
+    tested.scene.Step(tested.input);
+
+    ASSERT_EQ(tested.scene.Failure(), std::nullopt);
+    ASSERT_EQ(entries.size(), before + 1);
+    EXPECT_EQ(entries.back().text, "<desconectado>");
+    EXPECT_EQ(entries.back().type, Client::Ui::SystemMessage);
 }
 
 // The original logs the slot and the name; MuRet, the slot (the name is the player's).

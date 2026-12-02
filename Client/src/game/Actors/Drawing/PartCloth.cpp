@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -70,6 +71,18 @@ bool PutsAClothOnThePart(std::uint16_t model)
     return model == GridPants || model == MeshPants || model == WideGridPants;
 }
 
+PartCloth::PartCloth(const PartCloth& other)
+    : m_state(other.m_state ? std::make_unique<State>(*other.m_state) : nullptr)
+{
+}
+
+PartCloth& PartCloth::operator=(const PartCloth& other)
+{
+    if (this != &other)
+        m_state = other.m_state ? std::make_unique<State>(*other.m_state) : nullptr;
+    return *this;
+}
+
 Core::Expected<PartClothFrame, std::string> PartCloth::Frame(std::uint16_t model, const Data::Models::Model& record,
                                                              Render::TextureSlot texture,
                                                              std::span<Models::SkinnedMesh> meshes,
@@ -77,12 +90,12 @@ Core::Expected<PartClothFrame, std::string> PartCloth::Frame(std::uint16_t model
                                                              std::uint8_t map)
 {
     const bool puts = PutsAClothOnThePart(model);
-    if (!m_cloth && puts)
+    if (!Cloth() && puts)
     {
         if (auto built = Build(model, record, texture, meshes, body); !built.HasValue())
             return Core::Unexpected(built.Error());
     }
-    if (!m_cloth)
+    if (!Cloth())
         return PartClothFrame::None;
     // 0x60d3c8: a part that no longer puts one releases it.
     if (!puts)
@@ -90,12 +103,13 @@ Core::Expected<PartClothFrame, std::string> PartCloth::Frame(std::uint16_t model
         Release();
         return PartClothFrame::Released;
     }
+    Models::Cloth& cloth = *m_state->cloth;
     Models::ClothBody onTheMesh = body;
-    const auto index = static_cast<std::size_t>(m_cloth->Mesh());
+    const auto index = static_cast<std::size_t>(cloth.Mesh());
     if (index < meshes.size())
         onTheMesh.meshVertices = meshes[index].positions;
-    m_simulatedBody = SimulatedBodyOf(onTheMesh);
-    if (!m_cloth->Simulate(StepTime, StepsPerFrame, onTheMesh, world, Maps::ClothWindForMap(map)))
+    m_state->simulatedBody = SimulatedBodyOf(onTheMesh);
+    if (!cloth.Simulate(StepTime, StepsPerFrame, onTheMesh, world, Maps::ClothWindForMap(map)))
     {
         Release();
         return PartClothFrame::Released;
@@ -107,26 +121,41 @@ Core::Expected<PartClothFrame, std::string> PartCloth::Frame(std::uint16_t model
 
 PartClothFrame PartCloth::DrawCurrent(std::span<Models::SkinnedMesh> meshes, const Models::ClothBody& body) const
 {
-    if (!m_cloth)
+    if (!Cloth())
         return PartClothFrame::None;
     std::optional<ClothCarry> carry;
-    if (m_simulatedBody)
-        carry = ClothCarryOf(*m_simulatedBody, body, m_cloth->Bone());
+    if (m_state->simulatedBody)
+        carry = ClothCarryOf(*m_state->simulatedBody, body, m_state->cloth->Bone());
     Write(meshes, carry);
     return PartClothFrame::Written;
 }
 
 const Data::Models::Model* PartCloth::ModelOf(std::uint16_t model) const
 {
-    return m_written && m_writtenModel == model ? &*m_written : nullptr;
+    return m_state && m_state->written && m_state->writtenModel == model ? &*m_state->written : nullptr;
 }
 
 void PartCloth::Release()
 {
-    if (m_cloth)
-        m_cloth->Release();
-    m_cloth.reset();
-    m_simulatedBody.reset();
+    if (!m_state)
+        return;
+    if (m_state->cloth)
+        m_state->cloth->Release();
+    m_state->cloth.reset();
+    m_state->simulatedBody.reset();
+}
+
+const std::optional<Models::Cloth>& PartCloth::Cloth() const
+{
+    static const std::optional<Models::Cloth> None;
+    return m_state ? m_state->cloth : None;
+}
+
+PartCloth::State& PartCloth::Held()
+{
+    if (!m_state)
+        m_state = std::make_unique<State>();
+    return *m_state;
 }
 
 Core::Expected<void, std::string> PartCloth::Build(std::uint16_t model, const Data::Models::Model& record,
@@ -163,21 +192,22 @@ Core::Expected<void, std::string> PartCloth::Build(std::uint16_t model, const Da
         Data::Models::Model written = source;
         cloth.BuildTheGridOnTheMesh(shape, GridMesh, body, written.meshes[Index]);
         cloth.AddSphere(GridSphere.local, GridSphere.radius, SphereBone);
-        m_written = std::move(written);
-        m_writtenModel = model;
+        Held().written = std::move(written);
+        Held().writtenModel = model;
     }
-    m_cloth = std::move(cloth);
+    Held().cloth = std::move(cloth);
     return {};
 }
 
 void PartCloth::Write(std::span<Models::SkinnedMesh> meshes, const std::optional<ClothCarry>& carry) const
 {
     // 0x4568f0: particle k to vertex k of its mesh in 0x5786f9c, the ones that mesh holds.
-    const auto index = static_cast<std::size_t>(m_cloth->Mesh());
+    const Models::Cloth& cloth = *m_state->cloth;
+    const auto index = static_cast<std::size_t>(cloth.Mesh());
     if (index >= meshes.size())
         return;
     std::vector<glm::vec3>& positions = meshes[index].positions;
-    const auto particles = m_cloth->Particles();
+    const auto particles = cloth.Particles();
     const std::size_t count = std::min(particles.size(), positions.size());
     for (std::size_t vertex = 0; vertex < count; ++vertex)
         positions[vertex] = carry ? carry->Carried(particles[vertex].position) : particles[vertex].position;

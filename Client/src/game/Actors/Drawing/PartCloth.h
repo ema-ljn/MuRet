@@ -9,6 +9,7 @@
 #include "Actors/Drawing/ClothCarry.h"
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -35,6 +36,13 @@ enum class PartClothFrame : std::uint8_t
 class GAME_API PartCloth
 {
 public:
+    PartCloth() = default;
+    PartCloth(const PartCloth& other);
+    PartCloth& operator=(const PartCloth& other);
+    PartCloth(PartCloth&&) noexcept = default;
+    PartCloth& operator=(PartCloth&&) noexcept = default;
+    ~PartCloth() = default;
+
     // One frame of the original on the part of `model`, after 0x4ebc80 skinned `meshes` and before 0x60b3d0 draws
     // them. Without a cloth and with pants that put one, it builds it: 0x1424 and 0x1428, the grid on mesh 2
     // (0x4561d0) over the record that ModelOf gives, if there is one, or `record`, with `texture` as 0x1428's; 0x1425,
@@ -58,21 +66,25 @@ public:
     void Release();
 
     // The part record's +0x18, or none.
-    [[nodiscard]] const std::optional<Models::Cloth>& Cloth() const
-    {
-        return m_cloth;
-    }
+    [[nodiscard]] const std::optional<Models::Cloth>& Cloth() const;
 
 private:
+    // On the heap: only three pants use it, and a CharacterCloth per actor holds six.
+    struct State
+    {
+        std::optional<Models::Cloth> cloth;
+        std::optional<SimulatedClothBody> simulatedBody;
+        std::uint16_t writtenModel = 0;
+        std::optional<Data::Models::Model> written;
+    };
+
     [[nodiscard]] Core::Expected<void, std::string> Build(std::uint16_t model, const Data::Models::Model& record,
                                                           Render::TextureSlot texture,
                                                           std::span<const Models::SkinnedMesh> meshes,
                                                           const Models::ClothBody& body);
     void Write(std::span<Models::SkinnedMesh> meshes, const std::optional<ClothCarry>& carry) const;
+    [[nodiscard]] State& Held();
 
-    std::optional<Models::Cloth> m_cloth;
-    std::optional<SimulatedClothBody> m_simulatedBody;
-    std::uint16_t m_writtenModel = 0;
-    std::optional<Data::Models::Model> m_written;
+    std::unique_ptr<State> m_state;
 };
 } // namespace Client::Actors::Drawing

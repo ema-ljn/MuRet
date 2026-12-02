@@ -254,6 +254,21 @@ TEST_F(PartClothTest, BetweenFramesTheClothIsWrittenWithoutAStep)
     EXPECT_EQ(none.DrawCurrent(again, Body()), PartClothFrame::None);
 }
 
+// A copy (the projected draw of the letter portrait) holds a cloth of its own: releasing it leaves the original's.
+TEST_F(PartClothTest, ACopyHoldsAClothOfItsOwn)
+{
+    PartCloth cloth;
+    std::vector<SkinnedMesh> meshes = SkinnedOf(PantsRecord(GridPants));
+    (void)Frame(cloth, GridPants, meshes);
+
+    PartCloth copy = cloth;
+    copy.Release();
+
+    EXPECT_TRUE(cloth.Cloth().has_value());
+    EXPECT_FALSE(copy.Cloth().has_value());
+    EXPECT_NE(copy.ModelOf(GridPants), cloth.ModelOf(GridPants));
+}
+
 // 0x4fb1a0(0, object, part) releases the object's cloths (+0x190) and that part's; 0x4fb1a0(character, object, 0),
 // every part's as well.
 TEST_F(PartClothTest, ReleasingAPartReleasesTheObjectsClothsAndOnlyThatPart)

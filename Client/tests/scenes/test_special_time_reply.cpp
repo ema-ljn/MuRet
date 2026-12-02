@@ -22,7 +22,6 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <utility>
 
 // Client::Player::In::ApplyItemSpecialTime: 0x4d4020, the encrypted 29. The time goes to the own record's timer, its
 // bit of +0x3c turns on and the stats that bit changes are recomputed, each with the record open and closed. The values
@@ -95,7 +94,12 @@ TEST(SpecialTimeReplyTest, TheTimeTimes0x18GoesToItsTimer)
 // class's base is the agility over 20 and over 10.
 TEST(SpecialTimeReplyTest, TimersZeroAndTwoAddTwentyToTheSpeeds)
 {
-    for (const auto& [timer, bit] : {std::pair<std::uint8_t, std::uint8_t>{0, 0x01}, {2, 0x08}})
+    struct TimerBit
+    {
+        std::uint8_t timer = 0;
+        std::uint8_t bit = 0;
+    };
+    for (const auto& [timer, bit] : {TimerBit{.timer = 0, .bit = 0x01}, TimerBit{.timer = 2, .bit = 0x08}})
     {
         SpecialTime special;
         special.Apply(timer, 1);

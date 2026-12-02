@@ -6134,7 +6134,8 @@ la V del `0x19` y del `0x1c` baja 0,015 (`0x6b8a24`); el `0x1e` y el `0x47` saca
 que queda en la x87) y suman a `0x7b4ccc4`, con radio 2, la luz (b + 0,4; b + 0,6; b + 0,4) o (b + 0,9;
 b + 0,2; b + 0,2); el `0x29` a medio alpha; el `0x38` a `0x3b`, el `0x3e`, el `0x3f`, el `0x43` y el `0x46` con
 `+0x58` en −2; el `0x40` a 0,05 keys por paso; y, con cualquier tipo, el sonido `0x246` (`0x41ed10`). Después de
-la vista previa, `0x52d220` (la mariposa) y `0x53c670`, y `0x5446e0` con los dueños de las neblinas
+la vista previa, `0x52d220` (la mariposa y el `0x5ac/3` del set completo de un personaje de la lista, que como en
+el juego va por `Effects::StepFullSetFlare`, `0x52a9ad`) y `0x53c670`, y `0x5446e0` con los dueños de las neblinas
 (`0x634315`). `0x53c670` es el mismo paso de los joints que el del juego (`0x637123`), con los mismos globales: la luz
 dinámica, la altura del terreno, los 400 personajes, la tabla de efectos, el héroe y los modelos compartidos
 (`SelectionWorld::StepEffects`, novena vuelta de los joints). Sin servicio quedan el choque de las flechas

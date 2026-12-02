@@ -17,6 +17,8 @@
 #include "Protocol/Movement/World.h"
 #include "Protocol/Outgoing.h"
 #include "Models/Cloth.h"
+#include "Models/ModelId.h"
+#include "Render/TextureSlot.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Assets/FaunaModels.h"

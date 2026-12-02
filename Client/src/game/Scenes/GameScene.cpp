@@ -128,6 +128,7 @@
 #include <algorithm>
 #include <bit>
 #include <chrono>
+#include <cstddef>
 #include <functional>
 #include <cstdint>
 #include <format>

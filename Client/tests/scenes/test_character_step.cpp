@@ -12,6 +12,7 @@
 #include "Tables/ItemTable.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainGrid.h"
+#include "Data/Terrain/TerrainHeights.h"
 #include "Network/Delivery.h"
 #include "Protocol/Outgoing.h"
 #include "Render/ModelBatch.h"

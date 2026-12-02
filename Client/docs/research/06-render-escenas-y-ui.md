@@ -7457,8 +7457,9 @@ Monster34, `0x154/0x155` con mBahamut1/mYeti1. Las tablas de diez WORD de `0x612
 `{7b,7b,7c,7c,7d,−1,…}` y `{82,82,83,83,82,−1,…}` (valores hex). MuRet conserva pedidos
 y tablas lógicos de audio; esto no añade reproducción WAV.
 
-`FaunaModels` conserva CPU entre mapas, pero no inventa slots privados de textura. `0x6070a3`
-destruye BMD 0..159 y `0x61cc50` no libera `0x171/0x173`. El destructor BMD libera **por malla**
+`FaunaModels` no inventa slots privados de textura. `0x6070a3` destruye BMD 0..159 y `0x61cc50` no libera
+`0x171/0x173`; la carga del mapa y la vuelta a la selección sí sueltan `0x152..0x207` (`0x612230` y `0x612d50`,
+`FaunaModels::ReleaseTheCreatureModels`), con sus referencias de textura: el próximo alta los vuelve a leer y a subir. El destructor BMD libera **por malla**
 (`0x4f07b0..0x4f07c3`, salvo slot `0x12e`); una coincidencia por nombre suma el refcount byte
 (`0x60d645`). `0x63c18d..0x63c1b3` borra nombre/GL/datos sólo al bajar a cero. Una nueva subida
 suelta una referencia y luego **reemplaza el registro aun con referencias restantes** (`0x63bfcf`):
@@ -12775,7 +12776,7 @@ está conectada en la CL9; se detalla abajo.
 | --- | --- | --- |
 | `0x4c3626`, `0x4c362b` | `0x622b00` y `0x41ee50`: paran sonidos | sin audio hasta la CL10 |
 | `0x4c3630` | `0x5be150`: sale en `0x5be160` sin un ítem en `[0x7879fbc]`; con uno, saca `rand()` y toca la caja de `0x723c80` | `ReturnTheCursorItem`, antes de liberar actores; conserva su orden, RNG y errores de dependencias |
-| `0x4c3635` | `0x61eef0`: `0x6070a0` (los efectos y los objetos del mapa; no toca el terreno ni el pasto), `0x612230` y `0x612d50` (sueltan los modelos `0x152..0x207` y los sonidos `0xa0..0x1c1`), `0x607b40` (los ítems del piso) y `0x510f70(−1)` (`0x61ef04`) | `ReleaseTheMapObjects`, `ClearWorldTransientPools`, piso.alive=false y `KillOtherActors(−1)`, en orden. Payloads y terreno/pasto se conservan; de los 400 sobrevive sólo clave `0xffff`, el slot 400 no se recorre (Q-C212). La descarga nativa de modelos/sonidos no se reproduce |
+| `0x4c3635` | `0x61eef0`: `0x6070a0` (los efectos y los objetos del mapa; no toca el terreno ni el pasto), `0x612230` y `0x612d50` (sueltan los modelos `0x152..0x207` y los sonidos `0xa0..0x1c1`), `0x607b40` (los ítems del piso) y `0x510f70(−1)` (`0x61ef04`) | `ReleaseTheMapObjects`, `ClearWorldTransientPools`, piso.alive=false y `KillOtherActors(−1)`, en orden. Payloads y terreno/pasto se conservan; de los 400 sobrevive sólo clave `0xffff`, el slot 400 no se recorre (Q-C212). Los modelos `0x152..0x207` los suelta `FaunaModels::ReleaseTheCreatureModels`; los sonidos, `ReleaseWorldSounds` |
 | `0x4c363a` | `0x42fdc0`: globales de la interfaz a su valor inicial | estado/etapa de Crywolf en 0 y NPC elegido en −1; los otros globales siguen sin representación |
 | `0x4c363f` | la escena 4 | `WorldRuntime::orderedScene`: el `SceneManager` la toma después del `Poll` y entra en su próximo paso, antes del paso de la escena (`SceneManager::Step`) |
 | `0x4c3649..0x4c38e4` | el estado `0x32` y el `F3 00` | la sesión: `WriteCharacterListRequest` |
@@ -13778,7 +13779,8 @@ GL_REPEAT, 1)`. Un `.bmd` que falta no cierra: `0x60da30` solo cierra con `Monst
 MuRet: `Scenes::MonsterModelTable` (las tablas: `CommonMonsterSpeeds`, `MonsterSpeedFactorOf`, `EarlyMonsterSpeedsOf`,
 `MonsterFirstActionStops`, `MonsterModelCaseOf`, `MonsterTextureFolderOf` y `NpcModelCaseOf`) y
 `FaunaModels::LoadMonster` y `LoadNpc`, que cargan en `Assets::AssetsState::fauna`, el dueño que dura más que los
-mapas, con la biblioteca del mapa detrás para las guardas (el `0x19f` que carga el mapa 30, `WorldModels::LoadTheSpearman`,
+mapas (la carga del mapa, la del login y la vuelta a la selección sueltan los `0x152..0x207` con
+`ReleaseTheCreatureModels`, como `0x612230` y `0x612d50`), con la biblioteca del mapa detrás para las guardas (el `0x19f` que carga el mapa 30, `WorldModels::LoadTheSpearman`,
 no se vuelve a leer). Las texturas suben por la tabla propia de `FaunaModels`, con el backend que le liga
 `GameScene::Enter` (sin él, el alta corta). Los `.wav` quedan en `FaunaModels::SoundFiles` y las tablas de `0x612c80`
 en `SoundActions` (el audio es de la CL10). Una velocidad que caería fuera de las acciones del modelo corta (el

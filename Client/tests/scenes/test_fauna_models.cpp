@@ -225,7 +225,8 @@ TEST(FaunaModelsTest, ACreatureModelWithoutBonesIsNotReleased)
 {
     Client::Tests::TemporaryFolder folder{"fauna-creature-no-bones"};
     auto boneless = Client::Tests::SampleModel();
-    boneless.actions.assign(8, boneless.actions.front());
+    const auto action = boneless.actions.front();
+    boneless.actions.assign(8, action);
     boneless.bones.clear();
     boneless.meshes.front().textureName = "fauna.tga";
     Client::Tests::WriteSceneFile(folder.Path(), "Monster/Monster32.bmd",

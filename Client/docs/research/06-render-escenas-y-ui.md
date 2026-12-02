@@ -8912,7 +8912,17 @@ dibujo: la /29 resta (`0x54872d` → `0x620b10`) y las tres van al billboard del
 guardan la luz, viven 55, 30 y 55, sacan el ángulo x `(rand() & 3) − 2` (que el paso le suma al giro) y giran
 `_ftol(reloj) % 360`; su paso baja el rojo guardado (la /0; 0,005f más mientras el verde pasa de 0,1f, otra vez sobre
 el rojo) o el verde y el azul (la /2), apaga la luz con vida · 0,0181818f, sube 0,2f (la /1, 0,1f) y crece 0,03f. Los
-demás subtipos sólo tienen el prefijo; `0x548895` la dibuja con `0x620c10` y el billboard común.
+demás subtipos sólo tienen el prefijo; `0x548895` la dibuja con `0x620c10` y el billboard común. **Nadie carga su
+textura** (Q-C1834): `0x61d753..0x61d78e` suben smoke01, smoke02 y smoke05 a `0x5f2`, `0x5f3` y `0x5f6`, y ninguna de
+las 414 llamadas a `0x63b870` y `0x63bd00` del binario toma el `0x5f5`: las de lugar inmediato no lo tienen, y las
+demás son las de los modelos, por su contador (`0x60d70c`, `0x60d72e`), los pisos (`0x617788` y `0x618e1d`, desde
+`0x41`) y `0x63fd99` (desde `0x6f8`). Su lugar en `0x7d3a198`
+queda con los ceros de `0x622e40`: en el volcado de la VM en Lorencia (`lor_slots.bin`) sus `0x38` bytes están en 0.
+El dibujo lee de ahí el ancho y el alto (`0x5485a3..0x5485c7`) y las componentes (`0x5485d3`): con 0 toma
+`0x620a00(0)`, ata el nombre 0 (`0x620780`) y deja un billboard sin tamaño, que no se ve. La sueltan la caída de Kundun
+(`0x52a5f1`, la /2) y el joint `0x613/0xc` (`0x539058`, la /0). `GameModels` publica ese lugar con sus ceros
+(`TextureMetadataTest.TheSmokePlaceNobodyUploadsKeepsTheTablesZeros`) y el dibujo sigue
+(`ParticleDrawingTest.TheSmokeOfThePlaceNobodyUploadsIsABillboardWithNoSize`); antes cortaba en `0x5485a3`.
 
 **El fuego `0x5da`** (`World/MissileFireParticleKernels.h`; la /8 y la /9 siguen en `Particles.cpp`): el alta
 (`0x540d13..0x54109e`) es una cadena de `cmp` y todos terminan con el giro `rand() % 360` de `0x54107f` (los subtipos
@@ -14976,7 +14986,12 @@ a la cola común (`0x53c393`: `0x535520` con la matriz del principio del paso y 
 en un lugar de más adelante pasa en la misma vuelta de `0x53c670`.
 
 - **`0x614`** (`LightningJoints.cpp`): alta `0x5309d6` (subtipos 0 a 0x11) y paso `0x53683e..0x537278`, con la rama
-  /1 de `0x53703d`. La /0xc (`0x531356`) nace roja ((1; 0,1; 0,1), vida 10) y su paso pone la posición en el punto
+  /1 de `0x53703d`. La /0, la /1, la /2 y la /0x10 apuntan 80 por encima de la posición del dueño (`0x536982`: su
+  `+0x10`, `+0x14` y `+0x18` más `0x6b9ffc`), sea lo que sea: un personaje o la tormenta `0xcf/0`, que suelta sus dos
+  rayos con ella misma de dueño (`0x522e69` y `0x522ebf`: `0x530860(0x614, punto 700 arriba y 200 al costado, +0x10,
+  (90; 0; +0x24), 0, el efecto, 10, −1, 0, 0, −1)`, cada uno con un `rand()` par). MuRet lo lleva como
+  `JointOwnerKind::ModelEffect` (`LightningJointsTest.TheStormsBoltAimsOverTheStorm`,
+  `WizardModelEffectsTest.TheStormsBoltsCarryItAsTheirOwner`); antes leía el efecto como un personaje. La /0xc (`0x531356`) nace roja ((1; 0,1; 0,1), vida 10) y su paso pone la posición en el punto
   (0, −100, 0) de la matriz `0x743751c` del modelo del tipo del dueño (`0x536adf..0x536b1d`, `0x4ec110` con Translate
   en 1): en c32bbd5f nadie escribe `0x743751c` (`0x50c232..0x50c281` escriben `0x74374ec`, `0x743748c` y `0x74374bc`),
   queda la del BSS en cero y el punto es la posición del modelo compartido (`WorldState::ModelPlacement`). Ese camino
@@ -15820,6 +15835,9 @@ esquina de las dos ventanas (las escriben en (0x104, 0) el paso, solo con la pro
   con el sí pone el precio y con el no `0x5eba70(2)`; el 1, el 2 y el 4 son de las ventanas de NPC (CL9.3). El diálogo
   del precio (`0x5dc79e`): con el sí, el precio escrito (sin signo) contra el valor del ítem de `0x78a59c8`
   (`0x54d0f0` con el modo 2): menor, `0x633300(2, 1132, 0x99)` y el aviso 6; si no, el precio. Con el no, `0x5be150`.
+  El valor del `0x1a04` y del `0x1a05` sale del nivel de la mascota en cualquier modo (`0x54db15..0x54db3a`:
+  `0x422930(1)` el caballo y `0x422930(0)` el cuervo), y MuRet le pasa los del `A9`
+  (`PersonalShopWindowTest.TheDarkHorsesValueComesFromItsLevel`); antes cortaba en `0x54db28`.
   El `0x99` (`0x63332f..0x6333a3`) escribe el primer renglón con `sprintf` del 1132 y el zen escrito con las comas de
   `0x5b1130`, sin tope (lo largo sigue en el renglón de abajo, que pisa el `strcpy` del 1133), y abre con los dos
   botones; su paso es el del `0x94` (`0x62845d` salta al mismo final, `0x62a779`) y su marco y su texto también

@@ -1092,6 +1092,10 @@ CreateFaunaJoint(std::span<Kernel::JointState> joints, const Kernel::JointReques
     // (0x53b18a).
     const bool whirl =
         JointFamilies::IsOrbit(request.type, request.subtype) && request.subtype != JointFamilies::ColumnSubtype;
+    // The two 0x614/0 of the storm 0xcf/0 (0x522e69 and 0x522ebf), which aim at it (0x536982), and the /1 that they
+    // branch with their owner (0x53703d).
+    const bool stormBolt =
+        request.type == JointFamilies::LightningJoint && (request.subtype == 0 || request.subtype == 1);
     for (std::size_t i = 0; i < joints.size(); ++i)
     {
         if (joints[i].alive)
@@ -1111,7 +1115,7 @@ CreateFaunaJoint(std::span<Kernel::JointState> joints, const Kernel::JointReques
               (request.type == 0x610 && ((request.subtype >= ArrowTrailFirst && request.subtype <= ArrowTrailLast) ||
                                          (request.subtype >= 0 && request.subtype <= 3))) ||
               (request.type == SparkleJoint && request.subtype == 6) || effectBeam || pulseJoint || kundunSpirit ||
-              whirl || request.type == JointFamilies::FireTrailJoint))
+              whirl || stormBolt || request.type == JointFamilies::FireTrailJoint))
             return Core::Unexpected(
                 std::string("0x530860: el dueño ModelEffect no está portado para este tipo y subtipo"));
         Prefix(joints[i], request, ownerKind);

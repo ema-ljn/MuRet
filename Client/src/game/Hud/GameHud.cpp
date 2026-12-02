@@ -57,6 +57,7 @@
 #include "Items/UiItemDrawing.h"
 #include "Warehouse/WarehouseKeypad.h"
 #include "Guild/GuildDrawing.h"
+#include "Kernel/WorldObject.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"

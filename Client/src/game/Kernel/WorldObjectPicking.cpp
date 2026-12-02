@@ -1,5 +1,6 @@
 #include "Kernel/WorldObjectPicking.h"
 
+#include "Kernel/WorldObject.h"
 #include "Maps/MapId.h"
 #include "Models/ObjectState.h"
 #include "Models/RayPicking.h"

@@ -629,7 +629,7 @@ TEST(GameMovementTest, AnObjectAtTheHerosCellIsUsedInPlace)
     EXPECT_EQ(walks[0].x, 182);
     EXPECT_EQ(walks[0].y, 115);
     ASSERT_EQ(actions.size(), 1u);
-    EXPECT_EQ(actions[0], (std::pair<std::uint8_t, std::uint8_t>{3, 0x80}));
+    EXPECT_EQ(actions[0], (std::pair<std::uint8_t, std::uint8_t>{std::uint8_t{3}, std::uint8_t{0x80}}));
     EXPECT_EQ(hero.movementType, 4);
     EXPECT_EQ(hero.angles.z, 90.0f);
     EXPECT_EQ(hero.animation.action, 0xc5);

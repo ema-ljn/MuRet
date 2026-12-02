@@ -497,9 +497,9 @@ TEST(GameSceneTest, HoldsTheFrameUntilTheWorldArrives)
 }
 
 // 0x6374dd: with the world loaded and the counter at 30 or less, the game draw reaches the characters (0x510d00), and
-// 0x50ba30 runs 0x505820 with each player it sees (0x50c91e). MuRet does not draw them: it does not know what was
-// left in [0x743a178] and [0x743a17c]. Held, or without the world loaded, it does not reach them and they stay.
-TEST(GameSceneTest, AFrameThatReachesTheCharactersForgetsTheLastScan)
+// 0x50ba30 runs 0x505820 only with each player it sees (0x50c91e). A frame that draws no player, like this one,
+// leaves [0x743a178] and [0x743a17c] as they were; held, or without the world loaded, it does not reach them either.
+TEST(GameSceneTest, AFrameThatDrawsNoPlayerKeepsTheLastScan)
 {
     Client::Tests::RecordingSink sink;
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
@@ -519,7 +519,9 @@ TEST(GameSceneTest, AFrameThatReachesTheCharactersForgetsTheLastScan)
     tested.Runtime().movement.warpCounter = WaitDrawThreshold;
     tested.scene.PrepareFrame();
     ASSERT_FALSE(tested.scene.HoldsTheLastFrame());
-    EXPECT_FALSE(tested.Runtime().fullSetScan.has_value());
+    ASSERT_TRUE(tested.Runtime().fullSetScan.has_value());
+    EXPECT_EQ(tested.Runtime().fullSetScan->dword743a178, 12);
+    EXPECT_EQ(tested.Runtime().fullSetScan->byte743a17c, 1u);
 }
 
 // 0x6371b7..0x637229: the draw reads the counter with an access that closes (0x40b800) even if it then holds; the
@@ -1805,7 +1807,8 @@ TEST_F(GameSceneDrawTest, AnIntermediateDrawKeepsTheScanOfTheLastFrame)
     ASSERT_EQ(scene.Failure(), std::nullopt);
     scene.PrepareFrame();
     ASSERT_FALSE(scene.HoldsTheLastFrame());
-    EXPECT_FALSE(world.Runtime().fullSetScan.has_value()) << "antes de otro frame del original, sin saber";
+    ASSERT_TRUE(world.Runtime().fullSetScan.has_value()) << "hasta que el frame dibuje al héroe, queda el último";
+    EXPECT_EQ(world.Runtime().fullSetScan->dword743a178, other.dword743a178);
     scene.Render(target.BeginFrame(std::chrono::milliseconds{1090}), 0.0f);
     ASSERT_EQ(scene.Failure(), std::nullopt);
     ASSERT_TRUE(world.Runtime().fullSetScan.has_value());

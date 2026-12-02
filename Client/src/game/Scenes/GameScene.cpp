@@ -741,19 +741,6 @@ void GameScene::PrepareFrame()
     }
     // 0x63722e: cmp esi, 0x1e and jle, signed.
     m_holdFrame = counter > Kernel::WaitDrawThreshold;
-    if (m_holdFrame)
-    {
-        return;
-    }
-    // P-C40: the preventive invalidation is kept while the original frame has unported stages and branches. The player
-    // that reaches 0x50c91e then publishes its real scan; if the draw stops before, the value stays unknown. It does
-    // not represent a write of the original in PrepareFrame. Only before an original frame: an intermediate draw does
-    // not reach 0x510d00 or publish (ScanTheActor), and [0x743a178] and [0x743a17c] keep the last frame's. If it
-    // cleared them, the C (0x65ca1e → 0x550d10) would stop at 0x550990 after almost any draw above 21.33 FPS.
-    if (m_cameraFrames.NextDrawIsAnOriginalFrame(OriginalFramePaceOf(m_context.pacing)))
-    {
-        runtime.fullSetScan = std::nullopt;
-    }
 }
 
 void GameScene::Render(Render::Frame::SceneCanvas& canvas, float /*alpha*/)

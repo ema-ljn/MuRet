@@ -6741,9 +6741,8 @@ un error que nombra la dirección, nunca en silencio:
   primera llamada, `0x40e1b0` ([Los stats del registro propio](#los-stats-del-registro-propio)). Con
   ellas (`main.cpp` las carga), `0x512a30` vuelve entero: `0x505820` corre si el lugar sorteado es el
   del héroe anterior (`0x512ee7`, con `0x743a170` todavía en él) y, si no, `0x550990` lee lo que dejó
-  el último dibujo de los personajes, el de la selección ([El conjunto completo de
-  `0x505820`](#el-conjunto-completo-de-0x505820)); corta ahí solo si MuRet no sabe qué dejó (un frame
-  del juego en el medio). Cuando corta, la sesión queda en `Failed` con el héroe sin publicar
+  el último dibujo de los personajes, el de la selección o el del último jugador que dibujó el juego
+  ([El conjunto completo de `0x505820`](#el-conjunto-completo-de-0x505820)). Cuando corta en `0x512a30`, la sesión queda en `Failed` con el héroe sin publicar
   (`0x743a170` sin tocar), el contador sin bajar a 30 y los `rand()` gastados hasta ahí: el primer y el
   segundo cierre del registro, el pasto, el lugar del héroe, los 28 de `0x511290` y lo que `0x512a30`
   sacó antes de cortar. Lo que sigue a `0x512a30` (filas 6 a 17) es `Scenes::SettleWorldEntry`, que
@@ -6804,10 +6803,8 @@ la sesión, con `LoadMap` siempre y el héroe publicado en `WorldRuntime::hero`,
 en él (`WorldEntryTest.ASecondEntryReloadsAndRedrawsTheHeroSlot`,
 `ASecondEntryToTheOtherReferenceMapLoadsItAndKeepsThePreviousHero`,
 `TheSecondEntryRecalculatesThe358OfThePreviousHero` y `AnEntryInTheWorldIsAppliedAgainByTheSession`).
-Después de un frame del juego, `GameScene::PrepareFrame` deja `WorldRuntime::fullSetScan` sin valor:
-una segunda respuesta a otro lugar corta en `0x550990`, con el anterior todavía publicado, el nuevo
-construido y el contador como estaba (`AfterAGameFrameASecondEntryElsewhereStopsAt0x550990`, P-C40 c);
-al mismo lugar, `0x505820` vuelve a correr con el héroe reconstruido y la entrada sigue
+Después de un frame del juego, una segunda respuesta a otro lugar lee en `0x550990` lo que dejó el
+último `0x505820`, como el original (`AfterAGameFrameASecondEntryElsewhereReadsTheLastScan`); al mismo lugar, `0x505820` vuelve a correr con el héroe reconstruido y la entrada sigue
 (`AfterAGameFrameASecondEntryOnTheSameSlotScansTheRebuiltHero`). MuRet no tiene en el mundo ni
 cuervos ni telas que soltar, ni la lista `0x7245c8`. Los tiles los sube el dibujo del juego
 (`TerrainTiles`, con el pasto), y los modelos de los objetos, `WorldModels`. CL7b invalida esos
@@ -6863,8 +6860,7 @@ primera llamada no corre `0x505820`, salvo que el lugar sorteado sea el del hér
 lee lo que dejó el último dibujo de los personajes (Q-C188). MuRet (`Scenes::ApplyActorEquipment`) hace
 los once pasos: el 9 con `Scenes::ScanFullSet` sobre `WorldRuntime::fullSetScan`, que recibe en
 `ActorEquipmentContext::fullSetScan`, y el 10 con `Scenes::RecalculateOwnStats`, que corta con un error
-explícito donde falta lo que lee (abajo), también en `0x550990` si MuRet no sabe qué dejó el último
-`0x505820`. El cierre del registro gasta los 3.848 `rand()` también cuando corta.
+explícito donde falta lo que lee (abajo). El cierre del registro gasta los 3.848 `rand()` también cuando corta.
 
 ### El conjunto completo de `0x505820`
 
@@ -6923,11 +6919,11 @@ llena). Los dos globales son `WorldRuntime::fullSetScan`, que arranca en 0 y 0 y
 Lo escriben `ApplyActorEquipment` con el héroe publicado y el dibujo del login y de la selección
 (`ScanTheDrawnCharacter`), con cada personaje en el orden del pool, antes de `DrawCharacter`, una vez
 por frame del original (`OriginalFrameCarry`, como la tela) y solo si están las acciones de
-`Player.bmd`. En el juego, `GameScene::PrepareFrame`, en un frame del original que llega a `0x510d00`, lo deja
-sin valor (`nullopt`) hasta que un jugador llega a `0x50c91e` y publica el suyo (`ScanTheActor`), y `0x550990`
-corta con un error si lo lee antes de otro `0x505820` (P-C40). Un dibujo intermedio del modo desacoplado
-(`OriginalFramesOfTheSteps::NextDrawIsAnOriginalFrame` en falso) no es un frame del original: no lo borra ni lo
-publica, y lo que leen los pasos que siguen, como la C (`0x65ca1e` → `0x550d10`), es lo del último frame
+`Player.bmd`. En el juego lo publica cada jugador que un frame del original lleva hasta `0x50c91e`
+(`ScanTheActor`); un frame que no dibuja a ninguno, como el que sigue a un cambio de mapa (el héroe todavía no está
+visto con el trapecio del dibujo anterior, `0x50916d..0x5091a0`), lo deja como estaba, igual que el original, que no
+lo escribe en otro lado. Un dibujo intermedio del modo desacoplado no es un frame del original: no lo publica, y lo
+que leen los pasos que siguen, como la C (`0x65ca1e` → `0x550d10`), es lo del último frame
 (`GameSceneDrawTest.AnIntermediateDrawKeepsTheScanOfTheLastFrame`). El bloque del dibujo que decide lo que devuelve corre en la
 cola de los tres (`DrawGameCharacterEffects`): desde el cierre de la CL7, el login y la selección con el
 `FullSetScan` que devuelve `ScanTheDrawnCharacter` (el del último frame del original; entre frames, uno sobre

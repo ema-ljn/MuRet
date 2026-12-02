@@ -7927,7 +7927,7 @@ modelo compartido del tipo, `[0x5769ad8] + tipo · 0xe0` (`0x4fd6b0`). Leído en
 | `+0x381` | 0 | solo el punto 9 (*estático*) |
 | `+0x1a0` | 0 (`0x511c62`) | lo sube solo `0x4f97b0` (`0x4f9ba2`), desde la habilidad |
 | `+0x398` | 0 | lo escriben paquetes que MuRet no aplica |
-| `+0x399` | 0 (`0x511d3e`) | lo escriben paquetes que MuRet no aplica |
+| `+0x399` | 0 (`0x511d3e`) | lo ponen en 1 el `DF` (`0x4c6dfe`) y el `D3` del `0x186`; `0x4fb380` lo sube en cada paso y lo vuelve a 0 a los 16 (`Actors::SlideToTheTarget`) |
 | `+0x3d8` | 0 | en los personajes, solo la resta del punto 3 |
 | `+0x428` | −128 (`0x511c77`) | los paquetes lo ponen en `0x96` |
 | `+0x430` | 0 (`0x511878`) | — |
@@ -7999,7 +7999,7 @@ columnas son la dirección, los bytes, qué es y qué tiene MuRet.
 | `0x4381f0` | 500 | el nombre del `0xc5` | `Scenes::QueueWorldText`, desde `QueueTheGateName` (CL9 hito 2, fase 6c) |
 | `0x4fbe10` | 1.599 | la celda del héroe por la red, en los mapas 18 a 23 | corta |
 | `0x4fc450` | 819 | los WORD del registro propio | `StepTheOwnTimers` |
-| `0x4fb380` | 1.619 | `+0x398`, `+0x399` y el `0xf1` | el `0xf1`, `Scenes::StepTheFallingBall` (`0x4fb910`, CL9 hito 2, fase 6c) |
+| `0x4fb380` | 1.619 | `+0x398`, `+0x399` y el `0xf1` | el `+0x398`; el deslizamiento de `+0x399` hacia `+0x39a`/`+0x39b`, con la variante del Chaos Castle (`Actors::SlideToTheTarget`, `0x4fb3b9..0x4fb909`); el `0xf1`, `Scenes::StepTheFallingBall` (`0x4fb910`, CL9 hito 2, fase 6c) |
 | `0x4fb9e0` | 1.058 | muriéndose | `Scenes::StepActorDying`; corta en `0x4fba6d` y `0x4fbba8` (~~`0x4fbcdd`~~, las diez `0x5ac/5` en la tercera vuelta del lote de partículas; [Pegar al llegar](#pegar-al-llegar), "Morirse") |
 | `0x4e9980` | 191 | el alpha | `World::StepObjectAlpha` |
 | `0x4fcd00` | 473 | la animación | `StepTheAnimation`, con el `0x20a`; corta en `0x4fcd0c` y `0x4fcda2` |

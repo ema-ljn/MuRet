@@ -3107,6 +3107,9 @@ un arco en la izquierda y la derecha vacía, las flechas van a la derecha; con u
 derecha, o de `0x810` a `0x9ff` con la izquierda vacía, a la izquierda (Q-C774). Para eso copia la casilla al cursor,
 deja `0x78a6758` en la casilla + 12, la saca con `0x5bd750`, pone el destino en `0x77f3cc8`, llama a `0x449d80`
 (que con la traba puesta no hace nada) y avisa con el 250 y el tipo 1. La grilla del cursor (`0x78ab9b8`) no la toca.
+Con el registro sin accesos, MuRet lee las manos de lo que dejó ese cierre (`0x561aed`): los `rand() & 0xff` de sus
+llamadas `0xb6c` y `0xb6d` (la derecha) y `0xbb4` y `0xbb5` (la izquierda), con `Models::OwnRecordWordLeftAt`
+(2026-12-02).
 
 **Lo que porta MuRet**: la ventana entera; los ítems 3D, el del cursor y los de las ranuras, dibujados en el pase de
 la UI con sus `rand()` (`Scenes/UiItemDrawing.h`, `test_ui_item_drawing.cpp` y `test_game_inventory_hud.cpp`; el
@@ -4635,7 +4638,9 @@ tipo.
   puntos. Su paso (`0x538a52..0x538d28`), después del avance común con la velocidad de antes: la velocidad sube 4,
   gira de a 10 (`0x4e9810`) hacia el dueño (`+0x54`, leído en vivo) 120 más arriba, la luz es `(12 − vida) · 0,1f`
   por (0,4f; 0,6f; 1), con el producto sin redondear, y con la vida en 1 el sprite `0x5fd` en ese destino con el giro
-  `rand() % 360` y la escala `((rand() & 7) + 8) · 0,2f`; la cola común con la matriz del principio del paso. El
+  `rand() % 360` y la escala `((rand() & 7) + 8) · 0,2f`; la cola común con la matriz del principio del paso. La luz
+  sale de la tabla de `0x53c628` por subtipo: el 1 a `0x538b94`, el 2 a `0x538baf`, el 3 a `0x538bc8`, el `0xb` a
+  `0x538be1`, el `0xc` a `0x538c02` y del 4 al `0xa` a `0x538c23`, que descarta el producto. El
   pase del suelo dibuja el calco (`Effect\Magic_Ground2`, `0x61e`) con el color del subtipo 1 y el lado de la
   llegada, y `0x53c6a0` dibuja los joints con `JointEnergy01` (`0x619`) sin casos para el subtipo 1.
 - **La carga** (`0x615700`): `Skill\Rider01.bmd` (`0xc6`, `0x615eca`), `Rider02.bmd` (`0x110`, `0x615f30`; el
@@ -7009,10 +7014,13 @@ devuelve en `eax` no lo lee nadie: `0x512a30` lo pisa en `0x512efa`. En orden:
    tabla de saltos de `0x5513b4`); con otro valor, nada. En el `Item.bmd` del repo, el `+0x44` vale
    1 en 57 registros (los grupos 0 a 3, como `Kris`, y 3 del 13), 2 en 20 (el grupo 4 y 3 del 13), 3
    en 12 (el grupo 5, `Rune Blade` y 2 del 13) y 4 en 161 (los grupos 6 a 11 y 2 del 13); en los
-   demás, 0. Con el tipo en −1 y la durabilidad distinta de 0 lee fuera de la tabla (Q-C184).
-   En MuRet, sólo para IDffff con valor 0, el consumidor resuelve la contribución nula: las cuatro
-   ramas sumarían 0 y las otras no sumarían. No necesita inventar el selector leído antes de la tabla;
-   `ItemStatBonusOf` conserva el error al pedir ese selector real.
+   demás, 0. Con el tipo en −1 y la durabilidad distinta de 0 lee el registro anterior a la tabla
+   (Q-C184): `*[0x7758550]` no es el principio de un bloque, sino `rand() & 0x3ff` registros adentro
+   de uno de `0xbd000` bytes (`0x4bae4a..0x4bae87`), y el cargador (`0x54b9e0`) sólo escribe los
+   8.192 de la tabla. Ese registro es margen que nadie escribe, memoria recién pedida al sistema: el
+   selector vale 0 y no suma (*estático*, 2026-12-02). En MuRet, `ItemStatBonusOf` da el selector 0
+   para el tipo −1; con valor 0 los consumidores ni lo piden. Otro tipo fuera de la tabla conserva el
+   error.
 5. `0x40da20` sobre `[0x6eed3c]` cinco veces (`0x550dc2..0x550e12`; 151 bytes): `+0x2a` con `0x8c`,
    `+0x2c` con `0x8d`, `+0x30` con `0x8e`, `+0x2e` con `0x8f` y `+0x36` con `0x90`. Suma al WORD,
    una sola vez cada uno, los valores de la lista que dejó `0x40e1b0` (de a 3 bytes desde `+0x934c`,
@@ -7355,8 +7363,9 @@ crea de nuevo con `CreateDarkSpirit` en el centro de la celda del héroe, con lo
 de la zona segura, las que no son el `0x1c12` dejan el calco `0x61e/1` en el héroe (`0x5bca46`,
 `World::ModelEffects::CreatePetSummon`).
 Cortan con error, nombrando la dirección y después de lo que el original hace antes (el registro se
-cierra igual): el anillo de nivel 3 (`0x414340` y `+0x360`), la lectura del nivel con el registro cerrado (Q-C202), una casilla
-fuera de su grilla (Q-C200) y `Item.bmd` sin cargar.
+cierra igual): el anillo de nivel 3 (`0x414340` y `+0x360`), una casilla fuera de su grilla (Q-C200) y `Item.bmd`
+sin cargar. El nivel leído con el registro cerrado es el WORD que dejó en `+0xe` el último cierre (Q-C202,
+2026-12-02); sólo sin ningún cierre antes corta.
 
 **`0x4225d0`, la defensa del Dark Horse** (*estático*, ASM c32bbd5f; desde la auditoría del cierre de la CL7,
 2026-11-12). `0x54bf40` la llama en `0x54cc5c`, después de las opciones de magnitud y antes de las tardías de
@@ -7407,6 +7416,12 @@ La perturbación conserva el SAR19 y los límites estrictos del disco.
 
 Las alturas tienen consumidores distintos: la malla inicial queda a350, mientras la consulta
 `0x4378e0` devuelve175. El calco tiene su propio plano y escala; no se deduce de esos175.
+La consulta (`0x41dc80`) saca la columna y la fila con `ftol` de x · 0,02 e y · 0,02 y lee la celda
+`fila · 256 + columna` sin tope en ninguna de las dos: una columna de 256 o más es una celda de las
+filas que siguen. Pasa con los siete objetos 29 del borde este de `World25` (x de 12.824 a 12.860,
+columnas 256 y 257, celdas 17.665 a 27.904). `KalimaWorld::Height` lee esa celda; pasada la última
+del plano (65.536) el original lee el plano siguiente y, después del último, lo que haya, y MuRet
+corta (2026-12-02).
 El dibujo emite las diagonales alternadas de la grilla42×42, suma las normales en el orden
 nativo y no adelanta ondas ni CRT. La capa base usa alpha y la segunda aditiva. En el brillo,
 `0x41d257` guarda una copia float de la luz sin sacar ST0: rojo y verde usan esa copia; azul
@@ -15234,6 +15249,11 @@ en un lugar de más adelante pasa en la misma vuelta de `0x53c670`.
   tres el `0x813` (`0x52cb85`), sin dueño: la luz (1; 1; 0,5) y 4 puntos (`0x5323fa`); su paso sube la velocidad 2 sin
   girar ni cambiar la luz y, con 10 de vida o menos, deja el sprite `0x5fd` en su destino con la luz gris
   (6 − |vida − 6|) · 0,15f, `rand() % 360` y la escala ((`rand() & 7`) + 8) · 0,05f (`0x538c25..0x538ca9`).
+- **`0x619/2`** (`FaunaJointCreation.cpp`, junto al `0x619/1`, 2026-12-02): lo sueltan de a tres los calcos `0x61e/2`
+  de la skill `0x1b` (`0x50455c`), con el blanco de la skill de dueño. Como el /1 y el /3, sólo lo común del `0x619`
+  en el alta y el mismo paso, con la luz (12 − vida) · 0,1f por (0,4f; 1; 0,6f) (`0x538baf`: el verde guarda el
+  producto sin el factor). El dibujo (`0x53c6a0`) no tiene caso para el subtipo. El `0xb`, que `0x518900` pediría
+  para un calco `0x61e/5`, no tiene quien lo cree: ningún `0x518cf0` de `main.exe` pasa el 5 con el `0x61e`.
 - **`0x619/8`** (`FaunaJointCreation.cpp`, junto al `0x619/1`, cierre de la CL11): los tres que `0x5189f0` suelta en
   cada paso de un `0x20a` en la acción `0x44` o `0x45` (la skill cargada del mago, `0x506f5a`; `Scenes::
   EmitChargedSkillJoints`), con el personaje de dueño, que ni el alta ni el paso leen. Cada uno saca antes, también
@@ -15429,6 +15449,13 @@ paso o por frame (*estático*; el de la cámara, *emulado*):
 El mismo gasto lo tienen los otros accesos a `+0x41c` y `+0x420` (en `MoveHero`, `MovePath` y el
 `D3`, 4 por cierre) y el contador de pasos (Q-C125). Ese azar no se usa para nada, pero corre la
 serie de la CRT que usan los efectos, la tela y el cuervo: Q-C183 y P-C22 a.
+
+Lo que el cierre deja en el registro sí se lee: `0x40b545` (y cada copia en línea, como `0x561aed`)
+escribe en el byte i el `rand() & 0xff` de la llamada i de ese cierre, del 0 al `0xf07`, y quien lee
+el registro sin accesos lee eso: las manos de `0x561840` (Q-C773) y el nivel de `0x54bf40` en una
+grilla (Q-C202). MuRet no guarda los 3.848 bytes: `CrtRandom::Keep` recuerda dónde empezó el último
+cierre del registro propio y `Models::OwnRecordWordLeftAt` vuelve a sacar de ahí el WORD de un
+desplazamiento (2026-12-02).
 
 **La fase del contador, contraste estático CL7.P:** en `0x637700`, el paso lógico se repite mientras
 el acumulador cumple el umbral firmado de 40 ms. El snapshot del contador `0x7d3a0f0` se toma antes

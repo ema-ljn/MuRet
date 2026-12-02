@@ -1723,6 +1723,26 @@ TEST_F(MonsterDrawingTest, AMonsterWithARavenDrawsItAfterItsTail)
     EXPECT_GT(m_batch.Vertices().size(), 6u);
 }
 
+// 0x41835a: the raven's orders (0x418920) run for any owner, with the frame's rand() and the world. The end of the
+// shout (state 6 with +0x38d at 15) without a target leaves +0x38d at 0.
+TEST_F(MonsterDrawingTest, ARavenInAnOrderStateRunsItsAttackForAnyOwner)
+{
+    constexpr std::uint8_t SecondOrderState = 6, ShoutEnd = 15;
+    m_terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
+    ActorState& owner = Monster(3, Spider, 3);
+    owner.darkSpirit.emplace();
+    owner.darkSpirit->state = SecondOrderState;
+    owner.darkSpirit->byte38d = ShoutEnd;
+    const Client::Terrain::TerrainPolygon everything{.everything = true};
+    GameCharacterPass pass = Pass();
+    pass.polygon = &everything;
+
+    const auto drawn = Draw(pass);
+
+    ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
+    EXPECT_EQ(owner.darkSpirit->byte38d, 0);
+}
+
 // 0x5108b6..0x510a1c, the 0x16e: for each non-dummy bone outside 15..20 and 27..32 (36 of the 48), the 0x5fd of 2.5
 // with blend 1 (+0x1d6 at 0) or the green 0x61e of 0.8, and one rand() & 3; with 0 in actions 3 and 4, particle 0x5ca
 // with the same light. Then it skips the helper chain.

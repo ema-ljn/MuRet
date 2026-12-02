@@ -420,8 +420,8 @@ TEST_F(HeroAttackTest, OnlyAction8DStopsAPlayerThatIsAlreadyHitting)
     EXPECT_EQ(m_sent.size(), 2u);
 }
 
-// 0x5650ef..0x565100: the table by +0x379 − 1. 0 and those outside 1 to 5 do nothing and take no rand(); 1 and 2 cut
-// with their milestone's address (5, in test_hero_arrival_skill.cpp).
+// 0x5650ef..0x565100: the table by +0x379 − 1. 0 and those outside 1 to 5 do nothing and take no rand(); 1 and 2, which
+// ArriveAtTheTarget handles before (GameMovement.cpp), cut here with their address (5, in test_hero_arrival_skill.cpp).
 TEST_F(HeroAttackTest, TheOtherArrivalCasesCutWithTheirAddress)
 {
     for (const std::uint8_t type : {std::uint8_t{0}, std::uint8_t{6}, std::uint8_t{0xff}})

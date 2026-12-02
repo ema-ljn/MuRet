@@ -62,8 +62,8 @@ struct HeroArrivalContext
 // by the map and the type, it faces the object (0x77f36cc), leans (0xcb, the elf 0xcc, and the 18 with 0x81) or sits
 // (0xc5, the elf 0xc7, and the 18 with 0x80; not on a mount outside the safe zone), after the D3 with the object's cell
 // and the path's count (+0x3ea) at 0, and sounds 0x1e. Noria's 0x26 faces it, seats the hero (0xc9, the elf 0xca) and
-// sends the 18 with 0x82, nothing else; map 30's 0x4d sits only with 0x42ac50. Cases 1 and 2 belong to other milestones
-// and cut with their address.
+// sends the 18 with 0x82, nothing else; map 30's 0x4d sits only with 0x42ac50. Cases 1 and 2 need MoveHero's context:
+// Movement's ArriveAtTheTarget handles them before calling this, and here they cut with their address.
 [[nodiscard]] GAME_API Core::Expected<void, std::string> InteractOnArrival(Kernel::ActorState& hero,
                                                                            const HeroArrivalContext& context);
 } // namespace Client::Hero

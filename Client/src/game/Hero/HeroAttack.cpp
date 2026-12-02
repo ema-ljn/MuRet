@@ -72,9 +72,9 @@ std::string_view ArrivalCaseOf(std::int32_t type)
     switch (type)
     {
     case 1:
-        return "0x566755: levantar el ítem del piso al llegar (+0x379 en 1) es del hito 5";
+        return "0x566755: levantar el ítem del piso al llegar (+0x379 en 1) lo hace ArriveAtTheTarget (Movement)";
     case 2:
-        return "0x5674c8: hablar con el NPC al llegar (+0x379 en 2) es del hito 2";
+        return "0x5674c8: hablar con el NPC al llegar (+0x379 en 2) lo hace ArriveAtTheTarget (Movement)";
     default:
         return {};
     }

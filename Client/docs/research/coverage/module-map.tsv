@@ -927,8 +927,8 @@ game/Items/InventoryReply.cpp	60	game/Items	game/Items	high	inventory grids, cur
 game/Items/InventoryReply.h	41	game/Items	game/Items	high	inventory grids, cursor item, floor items, item names/prices, UI item 3D
 game/Actors/Drawing/ItemDrawResources.cpp	45	game/Actors/Drawing	game/Actors/Drawing	high	(addr.) player draw: body, cloth, hanging items, item glows, weapon trails
 game/Actors/Drawing/ItemDrawResources.h	61	game/Actors/Drawing	game/Actors/Drawing	high	(addr.) player draw: body, cloth, hanging items, item glows, weapon trails
-game/Actors/Drawing/ItemDrawing.cpp	165	game/Actors/Drawing	game/Actors/Drawing	high	(addr.) item draw of a worn part and the worn parts loop for every actor, with the class skin
-game/Actors/Drawing/ItemDrawing.h	67	game/Actors/Drawing	game/Actors/Drawing	high	(addr.) item draw of a worn part and the worn parts loop for every actor, with the class skin
+game/Actors/Drawing/ItemDrawing.cpp	165	game/Actors/Drawing	game/Actors/Drawing	high	(addr.) item draw (0x60b3d0), the part draw (0x60cf70) and its callers on a character: the worn parts with the class skin, the skeleton body and the Chaos Castle Angel
+game/Actors/Drawing/ItemDrawing.h	67	game/Actors/Drawing	game/Actors/Drawing	high	(addr.) item draw (0x60b3d0), the part draw (0x60cf70) and its callers on a character: the worn parts with the class skin, the skeleton body and the Chaos Castle Angel
 game/Actors/Drawing/PartCloth.cpp	160	game/Actors/Drawing	game/Actors/Drawing	high	(addr.) the cloth of a worn part, the pants that put one on their mesh
 game/Actors/Drawing/PartCloth.h	80	game/Actors/Drawing	game/Actors/Drawing	high	(addr.) the cloth of a worn part, the pants that put one on their mesh
 game/Tooltips/ItemHelpLevels.cpp	158	game/Tooltips	game/Tooltips	high	item, skill and pet tooltips, above Items, Skills and Pets (2026-11-21 review)
@@ -1518,8 +1518,6 @@ game/Particles/Particles.cpp	3060	game/Particles	game/Particles	medium	particles
 game/Particles/Particles.h	405	game/Particles	game/Particles	medium	particles, a module of their own below Effects (2026-11-21 review)
 game/Particles/PortableParticleTrigonometry.cpp	32	game/Particles	game/Particles	medium	particles, a module of their own below Effects (2026-11-21 review)
 game/Particles/PortableParticleTrigonometry.h	22	game/Particles	game/Particles	medium	particles, a module of their own below Effects (2026-11-21 review)
-game/Actors/Drawing/ScepterGlow.cpp	103	game/Actors/Drawing	game/Actors/Drawing	high	the item draw's case (addr.): five sprites after the scepter, no model effect (AR4.1)
-game/Actors/Drawing/ScepterGlow.h	76	game/Actors/Drawing	game/Actors/Drawing	high	the item draw's case (addr.): five sprites after the scepter, no model effect (AR4.1)
 game/Particles/SelectionParticleKernels.cpp	229	game/Particles	game/Particles	medium	particles, a module of their own below Effects (2026-11-21 review)
 game/Particles/SelectionParticleKernels.h	41	game/Particles	game/Particles	medium	particles, a module of their own below Effects (2026-11-21 review)
 game/Effects/SiegeGateEffects.cpp	25	game/Effects	game/Effects	high	the siege's model effects (the gates, the stones and the vertex effects), cases of the effect switch that the effects create and step (AR4.5 design: with the effects)

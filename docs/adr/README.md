@@ -103,6 +103,17 @@ Numbers 0023 to 0025 are taken by open branches (the refactor's module architect
 | --- | --- | --- |
 | [0016](0016-texto-occidental-en-windows-1252.md) | entrada y dibujo occidental con Windows-1252 de XP; activos y wire en bytes | propuesto junto con la corrección de entrada y rasterizador, 2026-11-15 |
 
+## MyDll
+
+Numbers 0030 to 0036 are reserved by the separate native-fidelity draft.
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0037](0037-stage-native-character-setup.md) | Stage native character setup before enabling world entry | proposed; selection still closed to world entry |
+| [0038](0038-zero-rejected-npc-purchase-item.md) | Zero the unused item on a rejected NPC purchase | proposed; isolated wire test |
+| [0039](0039-mydll-boot-only.md) | Keep the first MyDll build boot-only | accepted scope; native boot evidence pending |
+| [0040](0040-mydll-selection-profile.md) | Keep MyDll character selection separate from the boot control | accepted; ordinary world entry closed |
+
 ## The client refactor
 
 | ADR | Title | Status |

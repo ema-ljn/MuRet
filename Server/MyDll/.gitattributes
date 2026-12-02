@@ -1,0 +1,3 @@
+build_vc6.bat text eol=crlf
+debug_mydll.ini.example text eol=crlf
+tools/*.cmd text eol=crlf

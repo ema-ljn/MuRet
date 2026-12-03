@@ -28,7 +28,7 @@ namespace Client::Kernel
 {
 struct ActorState;
 struct WorldEntryResources;
-struct WorldRuntime;
+class WorldState;
 } // namespace Client::Kernel
 
 // A character's actions: the standing one, 0x4f2250 (MuMain's SetPlayerStop).
@@ -39,8 +39,8 @@ namespace Client::Actors
 // What 0x4f2250 reads and writes outside the character. The caller lends it for the call.
 struct ActorStopContext
 {
-    // The Fenrir latch (0x7d3a0d0, movementSpeed.itemLatch).
-    Kernel::WorldRuntime& runtime;
+    // The Fenrir latch (0x7d3a0d0, MovementSpeed().itemLatch), the sounds and the models' sound tables.
+    Kernel::WorldState& world;
     // The current world (DAT_006c9dd0).
     Maps::MapId map;
     // DAT_006d5dc8: the flying maps look at the cell only in scene 5 (0x4f23a2).

@@ -365,7 +365,7 @@ TEST(CameraTourTest, TheScriptActorsTurnThenWalkToTheirCell)
         ActorState walked = facing;
         walked.baseMovementSpeed = 0xc;
         ASSERT_TRUE(
-            Client::Actors::UpdateActorPosition(walked, {tested->world.Runtime(), tested->world.CurrentMap(),
+            Client::Actors::UpdateActorPosition(walked, {tested->world.MovementSpeed(), tested->world.CurrentMap(),
                                                          tested->cloth.random, [](float, float) { return 0.0; }})
                 .HasValue());
         const auto before = tested->cloth.random.State();

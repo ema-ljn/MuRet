@@ -293,7 +293,7 @@ Core::Expected<void, std::string> DrawTheCharacterPass(GameFrame& frame)
     if (frame.models == nullptr)
     {
         return Actors::Drawing::DrawGameCharacters(
-            world.Actors(), world.HeroIndex(), MapTerrain(frame).attributes->cells, &world.Runtime(),
+            world.Actors(), world.HeroIndex(), MapTerrain(frame).attributes->cells, &world.CastleFlags(),
             frame.projectingFrame ? std::span(frame.projection->actorPickingBoxes)
                                   : std::span<Actors::ActorPickingBox>{});
     }

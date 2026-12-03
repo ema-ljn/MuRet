@@ -132,7 +132,7 @@ const Models::Skeleton* PlayerSkeleton(const Kernel::WorldEntryResources& resour
 Actors::ActorStopContext StopContextOf(const Kernel::WorldEntryResources& resources, const Models::Skeleton& player)
 {
     const auto& terrain = Kernel::TerrainOf(resources);
-    return Actors::ActorStopContext{.runtime = resources.world.Runtime(),
+    return Actors::ActorStopContext{.world = resources.world,
                                     .map = resources.world.CurrentMap(),
                                     .scene = Kernel::SceneId::Game,
                                     .playerSkeleton = player,

@@ -128,7 +128,7 @@ Core::Expected<Actors::ActorStopContext, std::string> StopContextForActor(const 
             actorSkeleton = context.models->SkeletonOf(Models::ModelId{actor.type});
     }
 
-    return Actors::ActorStopContext{.runtime = context.world.Runtime(),
+    return Actors::ActorStopContext{.world = context.world,
                                     .map = context.world.CurrentMap(),
                                     .scene = Kernel::SceneId::Game,
                                     .playerSkeleton = *playerSkeleton,
@@ -813,7 +813,7 @@ Core::Expected<void, std::string> MoveTheHero(Kernel::ActorState& hero, const He
     if (!terrain.heights || !terrain.attributes)
         return Core::Unexpected(std::string("0x508a80: falta terreno para mover al héroe"));
     return Actors::UpdateActorPosition(
-        hero, {context.world.Runtime(), context.world.CurrentMap(), context.random, [&](float x, float y)
+        hero, {context.world.MovementSpeed(), context.world.CurrentMap(), context.random, [&](float x, float y)
                { return Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, x, y, context.fixedHeight); }});
 }
 

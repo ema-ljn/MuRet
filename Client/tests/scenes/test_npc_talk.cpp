@@ -223,7 +223,7 @@ CrtRandom AfterTheStop(const CrtRandom& start)
 {
     const auto twin = std::make_unique<TalkingHero>();
     twin->random = start;
-    const Client::Actors::ActorStopContext stop{twin->world.Runtime(),
+    const Client::Actors::ActorStopContext stop{twin->world,
                                                 twin->world.CurrentMap(),
                                                 Client::Kernel::SceneId::Game,
                                                 twin->skeleton,

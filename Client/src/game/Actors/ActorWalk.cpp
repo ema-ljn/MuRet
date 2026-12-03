@@ -11,7 +11,7 @@
 #include "Kernel/ActorState.h"
 #include "Sound/MonsterSounds.h"
 #include "Actors/PlayerActionSpeeds.h"
-#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 #include "Audio/SoundId.h"
 #include "Actors/MovementSpeed.h"
 
@@ -55,7 +55,7 @@ bool IsSwimmingMap(Maps::MapId map)
     return map == Atlans || (map >= FirstKalima && map <= LastKalima) || map == SeventhKalima;
 }
 
-void UpdateRun(Kernel::ActorState& actor, Kernel::WorldRuntime& runtime, Maps::MapId map)
+void UpdateRun(Kernel::ActorState& actor, MovementSpeedSharedState& speed, Maps::MapId map)
 {
     if (actor.safeZone != 0)
     {
@@ -72,7 +72,7 @@ void UpdateRun(Kernel::ActorState& actor, Kernel::WorldRuntime& runtime, Maps::M
                         (part.model != Kernel::NoItemModel && part.level >= RunningPartLevel);
     if (actor.pet.model == Fenrir)
     {
-        ++runtime.movementSpeed.itemCounterBits;
+        ++speed.itemCounterBits;
     }
     else if (canRun)
     {
@@ -208,7 +208,7 @@ Core::Expected<std::optional<std::uint8_t>, std::string> ChooseAction(const Kern
     if (actor.pet.model == Fenrir && !safe)
     {
         const bool fast =
-            std::bit_cast<std::int32_t>(context.stop.runtime.movementSpeed.itemCounterBits) >= FastFenrirCounter;
+            std::bit_cast<std::int32_t>(context.stop.world.MovementSpeed().itemCounterBits) >= FastFenrirCounter;
         return chosen(FenrirAction(actor, fast));
     }
     if (actor.pet.model == DarkHorse && !safe)
@@ -266,7 +266,7 @@ Core::Expected<ActorWalkResult, std::string> StepSound(const Kernel::ActorState&
 {
     auto& random = context.stop.random;
     const auto requestSound = [&context, &actor](Audio::SoundId sound)
-    { context.stop.runtime.RequestSound(sound, actor.position); };
+    { context.stop.world.RequestSound(sound, actor.position); };
     if (actor.type == 0x16d)
     {
         requestSound(Audio::SoundId{0x7c});
@@ -310,7 +310,7 @@ Core::Expected<ActorWalkResult, std::string> StepSound(const Kernel::ActorState&
         requestSound(Audio::SoundId{0x7b});
         result.sound = Audio::SoundId{0x7b};
     }
-    std::optional<Sound::ModelSounds> sounds = Sound::WrittenSounds(context.stop.runtime.modelSounds, actor.type);
+    std::optional<Sound::ModelSounds> sounds = Sound::WrittenSounds(context.stop.world.ModelSounds(), actor.type);
     if (context.modelSounds.size() == std::tuple_size_v<Sound::ModelSounds>)
     {
         sounds.emplace();
@@ -328,7 +328,7 @@ Core::Expected<ActorWalkResult, std::string> StepSound(const Kernel::ActorState&
 
 Core::Expected<ActorWalkResult, std::string> SetActorWalk(Kernel::ActorState& actor, const ActorWalkContext& context)
 {
-    UpdateRun(actor, context.stop.runtime, context.stop.map);
+    UpdateRun(actor, context.stop.world.MovementSpeed(), context.stop.map);
     if (actor.type == Tables::PlayerSkeletonModel)
     {
         context.actionSpeeds.SetWalking((actor.flags78 & SlowFlag) != 0);

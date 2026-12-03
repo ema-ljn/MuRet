@@ -70,7 +70,7 @@ Kernel::ActorState& HeroOf(const Kernel::WorldEntryResources& resources)
 
 Actors::ActorStopContext StopContextOf(const Kernel::WorldEntryResources& resources, const Models::Skeleton& player)
 {
-    return Actors::ActorStopContext{.runtime = resources.world.Runtime(),
+    return Actors::ActorStopContext{.world = resources.world,
                                     .map = resources.world.CurrentMap(),
                                     .scene = Kernel::SceneId::Game,
                                     .playerSkeleton = player,

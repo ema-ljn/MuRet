@@ -26,7 +26,7 @@ struct ActorWalkContext
     bool hero = false;
     const Models::Skeleton* actorSkeleton = nullptr;
     // +0xaa of the character's model (0x612c80, Assets::FaunaModels::SoundActions), the sounds of its actions that
-    // 0x4f3f0f reads with a model other than 0x20a. Empty, those of WorldRuntime::modelSounds (MonsterSounds.h).
+    // 0x4f3f0f reads with a model other than 0x20a. Empty, those of the world's ModelSounds() (MonsterSounds.h).
     std::span<const std::int16_t> modelSounds{};
 };
 using ActorWalkResult = ActorStopResult;

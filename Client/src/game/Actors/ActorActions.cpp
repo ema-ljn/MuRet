@@ -14,7 +14,7 @@
 #include "Actors/ActionSend.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/SceneId.h"
-#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
 #include "Pathfinding/TerrainWalls.h"
 #include "Audio/SoundId.h"
@@ -251,7 +251,7 @@ Core::Expected<std::optional<std::uint8_t>, std::string> ChooseStand(Kernel::Act
     const std::uint16_t pet = actor.pet.model;
     if (pet == Fenrir && !safe)
     {
-        context.runtime.movementSpeed.itemLatch = 0;
+        context.world.MovementSpeed().itemLatch = 0;
         return std::optional{FenrirStand(actor)};
     }
     if (pet == DarkHorse && !safe)
@@ -328,7 +328,7 @@ Core::Expected<ActorStopResult, std::string> Suffix(const Kernel::ActorState& ac
         }
         const std::int32_t subtypeOffset = actor.subtype == 9 ? ModelSoundSubtypeNineOffset : 0;
         const std::int32_t sound = ModelSoundBase + context.modelSounds[variant] + subtypeOffset;
-        context.runtime.RequestSound(Audio::SoundId{sound}, actor.position);
+        context.world.RequestSound(Audio::SoundId{sound}, actor.position);
         return ActorStopResult{.sound = Audio::SoundId{sound}};
     }
     if (actor.pet.model != Fenrir || random.Next() % FenrirSoundChance != 0)
@@ -336,7 +336,7 @@ Core::Expected<ActorStopResult, std::string> Suffix(const Kernel::ActorState& ac
         return ActorStopResult{};
     }
     const std::int32_t sound = FenrirSoundBase + random.Next() % FenrirSoundVariants;
-    context.runtime.RequestSound(Audio::SoundId{sound}, actor.position);
+    context.world.RequestSound(Audio::SoundId{sound}, actor.position);
     return ActorStopResult{.sound = Audio::SoundId{sound}};
 }
 // 0x4cb871..0x4cbcc8: from 0x80 to 0x9b, the animation of each action and the elf's (+0x1d4 & 7 == 2).

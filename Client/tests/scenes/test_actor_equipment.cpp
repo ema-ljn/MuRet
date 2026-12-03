@@ -14,12 +14,14 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 #include "Kernel/ItemState.h"
 #include "support/ItemSetFiles.h"
 #include "support/PlayerActors.h"
 
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -101,7 +103,7 @@ protected:
                                                             .ownRecordAccesses = m_accesses,
                                                             .publishedHero = m_hero,
                                                             .fullSetScan = m_runtime.fullSetScan,
-                                                            .stop = {.runtime = m_runtime,
+                                                            .stop = {.world = *m_world,
                                                                      .map = m_map,
                                                                      .scene = Client::Kernel::SceneId::Game,
                                                                      .playerSkeleton = m_skeleton,
@@ -123,7 +125,8 @@ protected:
     Client::Kernel::OwnCharacterRecord m_own;
     std::uint8_t m_accesses = 0;
     ActorState m_hero;
-    Client::Kernel::WorldRuntime m_runtime{};
+    std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
+    Client::Kernel::WorldRuntime& m_runtime = m_world->Runtime();
     Client::Maps::MapId m_map = Client::Maps::MapId{0};
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
     Client::Tables::ItemTable m_items = Client::Tests::ItemsMarking({});

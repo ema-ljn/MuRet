@@ -450,6 +450,16 @@ const std::array<Kernel::PetStats, PetStatsCount>& WorldState::PetStats() const
     return m_context.Runtime().pets;
 }
 
+Actors::MovementSpeedSharedState& WorldState::MovementSpeed()
+{
+    return m_context.Runtime().movementSpeed;
+}
+
+const Actors::MovementSpeedSharedState& WorldState::MovementSpeed() const
+{
+    return m_context.Runtime().movementSpeed;
+}
+
 Kernel::PetTooltipQuery& WorldState::PetTooltipQuery()
 {
     return m_context.Runtime().petTooltipQuery;

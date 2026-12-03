@@ -24,7 +24,6 @@
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/ItemState.h"
 #include "Effects/ModelEffects.h"
@@ -294,7 +293,6 @@ Core::Expected<Actors::ActorStopResult, std::string> PlaceInEquipment(std::uint8
                                                                       const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const Models::LogicalAccess access(world.OwnRecordDepth(), resources.cloth.random, Models::OwnRecordCloseRandoms);
     ItemState& item = world.OwnCharacter().equipment[slot];
     WriteEquipmentFields(item, type, bytes);
@@ -326,7 +324,7 @@ Core::Expected<Actors::ActorStopResult, std::string> PlaceInEquipment(std::uint8
         .fullSetScan = world.FullSetScan(),
         .stop =
             Actors::ActorStopContext{
-                .runtime = runtime,
+                .world = world,
                 .map = world.CurrentMap(),
                 .scene = Kernel::SceneId::Game,
                 .playerSkeleton = *playerSkeleton,

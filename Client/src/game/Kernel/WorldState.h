@@ -63,6 +63,7 @@ class CrtRandom;
 namespace Client::Actors
 {
 class PlayerActionSpeeds;
+struct MovementSpeedSharedState;
 } // namespace Client::Actors
 
 namespace Client::Actors::Drawing
@@ -278,6 +279,9 @@ public:
     [[nodiscard]] const Particles::Particles& Particles() const;
     [[nodiscard]] Actors::PlayerActionSpeeds& ActionSpeeds();
     [[nodiscard]] const Actors::PlayerActionSpeeds& ActionSpeeds() const;
+    // 0x7d3a0d0 and 0x7d3a0d4, Fenrir's speed: one for all characters.
+    [[nodiscard]] Actors::MovementSpeedSharedState& MovementSpeed();
+    [[nodiscard]] const Actors::MovementSpeedSharedState& MovementSpeed() const;
     [[nodiscard]] Fauna::FaunaState& Fauna();
     [[nodiscard]] const Fauna::FaunaState& Fauna() const;
     [[nodiscard]] PoseBuffer& PoseCarry();

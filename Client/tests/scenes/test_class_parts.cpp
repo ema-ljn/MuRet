@@ -7,12 +7,14 @@
 #include "Kernel/ActorState.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 
 #include "Maps/MapId.h"
 #include "support/PlayerActors.h"
 
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -54,7 +56,7 @@ class ClassPartsTest : public ::testing::Test
 protected:
     Client::Core::Expected<Client::Actors::ActorStopResult, std::string> Apply(ActorState& actor)
     {
-        const ActorStopContext context{.runtime = m_runtime,
+        const ActorStopContext context{.world = *m_world,
                                        .map = m_map,
                                        .scene = Client::Kernel::SceneId::Game,
                                        .playerSkeleton = m_skeleton,
@@ -72,7 +74,8 @@ protected:
         return actor;
     }
 
-    Client::Kernel::WorldRuntime m_runtime{};
+    std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
+    Client::Kernel::WorldRuntime& m_runtime = m_world->Runtime();
     Client::Maps::MapId m_map = Client::Maps::MapId{0};
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
     CrtRandom m_random{1};

@@ -2569,7 +2569,7 @@ Core::Expected<void, std::string> PickInTheFrame(const FramePickingContext& cont
     }
     // 0x59e2e0, the floor item search (CL9 milestone 5), without an item on the cursor (0x7879fbc: 0x59ef46 and
     // 0x59f4e3).
-    const auto pickTheFloorItem = [&context, &runtime, &targets]
+    const auto pickTheFloorItem = [&context, &targets]
     {
         if (context.world.Cursor().count == 0 && context.ray)
             targets[0] = Items::PickTheFloorItem(context.floorItems, *context.ray);

@@ -71,7 +71,7 @@ Core::Expected<ActorStopContext, std::string> StopContext(const Kernel::ActorSta
     const Models::Skeleton* actorSkeleton =
         actor.type == Tables::PlayerSkeletonModel ? nullptr : MonsterSkeletonOf(resources, actor.type);
     return ActorStopContext{
-        .runtime = resources.world.Runtime(),
+        .world = resources.world,
         .map = resources.world.CurrentMap(),
         .scene = Kernel::SceneId::Game,
         .playerSkeleton = *playerSkeleton,

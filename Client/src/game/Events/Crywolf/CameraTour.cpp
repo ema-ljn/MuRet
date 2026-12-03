@@ -378,11 +378,11 @@ private:
                 return Core::Unexpected(walked.Error());
             if (!m_context.height)
                 return Core::Unexpected(std::format("0x403866: 0x508a80 mueve al personaje {} sin la altura", key));
-            if (auto moved =
-                    Actors::UpdateActorPosition(actor, Actors::ActorMotionContext{.runtime = m_context.world.Runtime(),
-                                                                                  .map = m_context.world.CurrentMap(),
-                                                                                  .random = m_context.random,
-                                                                                  .height = m_context.height});
+            if (auto moved = Actors::UpdateActorPosition(
+                    actor, Actors::ActorMotionContext{.movementSpeed = m_context.world.MovementSpeed(),
+                                                      .map = m_context.world.CurrentMap(),
+                                                      .random = m_context.random,
+                                                      .height = m_context.height});
                 !moved.HasValue())
                 return Core::Unexpected(moved.Error());
             return false;

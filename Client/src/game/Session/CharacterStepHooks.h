@@ -48,8 +48,7 @@ public:
     // nullptr: the name message's clock (0x4fcd65) and the phoenix's attack cases (0x4f840e, 0x4f8b92) stop.
     explicit CharacterStepHooks(Monsters::MonstersState* monsters = nullptr) : m_monsters(monsters) {}
 
-    [[nodiscard]] Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldRuntime& runtime,
-                                                                         Maps::MapId map) const override;
+    [[nodiscard]] Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldState& world) const override;
 
     [[nodiscard]] Core::Expected<void, std::string>
     QueueTheGateName(const Kernel::ActorState& actor, const Actors::CharacterStepContext& context) const override;

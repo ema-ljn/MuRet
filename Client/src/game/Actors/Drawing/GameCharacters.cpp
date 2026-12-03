@@ -39,7 +39,7 @@
 #include "Kernel/GuildDirectory.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/PartyMembers.h"
-#include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleSiegeFlags.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/EffectSpawner.h"
 #include "Kernel/ModelEffectArguments.h"
@@ -738,7 +738,7 @@ Core::Expected<void, std::string> DrawThePool(Render::ModelBatch& batch, const M
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(pass.terrain);
     if (!terrain.attributes)
         return Core::Unexpected<std::string>("0x42da60: falta el TerrainWall que abre las puertas");
-    FinishTheCastleFrame(&world.Runtime(), terrain.attributes->cells);
+    FinishTheCastleFrame(&world.CastleFlags(), terrain.attributes->cells);
     return {};
 }
 } // namespace
@@ -754,19 +754,19 @@ bool CastsShadow(const Kernel::ActorState& actor, Maps::MapId map)
            !(map >= FirstKalimaMap && map <= LastKalimaMap) && map != SeventhKalimaMap;
 }
 
-void FinishTheCastleFrame(Kernel::WorldRuntime* runtime, Data::Terrain::TerrainLayer<std::uint16_t>& walls)
+void FinishTheCastleFrame(Kernel::CastleSiegeFlags* castleFlags, Data::Terrain::TerrainLayer<std::uint16_t>& walls)
 {
     // 0x42da60..0x42da79: 0x42da40 opens the gates (0x42a110(0, 0, 0, 1)) only with 0x7239d9 at 0.
-    if (runtime == nullptr)
+    if (castleFlags == nullptr)
     {
         Pathfinding::OpenTheGates(walls);
         return;
     }
-    runtime->castleFlags.castleMarkX = 0.0f;
-    runtime->castleFlags.castleMarkY = 0.0f;
-    if (runtime->castleFlags.castleGatesClosed == 0)
+    castleFlags->castleMarkX = 0.0f;
+    castleFlags->castleMarkY = 0.0f;
+    if (castleFlags->castleGatesClosed == 0)
         Pathfinding::OpenTheGates(walls);
-    runtime->castleFlags.castleGatesClosed = 0;
+    castleFlags->castleGatesClosed = 0;
 }
 
 Core::Expected<void, std::string> DrawGameCharacters(Render::ModelBatch& batch, const Models::IModelLibrary& models,
@@ -834,7 +834,7 @@ Core::Expected<void, std::string> DrawCharacterTail(Render::ModelBatch& batch, c
 
 Core::Expected<void, std::string> DrawGameCharacters(std::span<Kernel::ActorState> actors, std::size_t hero,
                                                      Data::Terrain::TerrainLayer<std::uint16_t>& walls,
-                                                     Kernel::WorldRuntime* runtime,
+                                                     Kernel::CastleSiegeFlags* castleFlags,
                                                      std::span<ActorPickingBox> pickingBoxes)
 {
     for (std::size_t slot = 0; slot < std::min(actors.size(), DrawnActorCount); ++slot)
@@ -854,7 +854,7 @@ Core::Expected<void, std::string> DrawGameCharacters(std::span<Kernel::ActorStat
                                             "recursos del dibujo del juego (modelos, luz dinámica y rand global)",
                                             slot));
     }
-    FinishTheCastleFrame(runtime, walls);
+    FinishTheCastleFrame(castleFlags, walls);
     return {};
 }
 

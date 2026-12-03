@@ -827,13 +827,12 @@ Core::Expected<void, std::string> LoginScene::PlaceTheCharacter()
     // A model not yet loaded has zero actions: 0x4ea030 does not change the action, and the step stops where it needs
     // Player.bmd (0x4f9580). So the loading tests can inspect the textures.
     const Models::Skeleton empty;
-    auto built =
-        FrontEnd::ConstructLoginActor(world.Actors()[FrontEnd::LoginActorSlot],
-                                      {.terrain = *terrain,
-                                       .map = world.CurrentMap(),
-                                       .scene = Terrain::CullingScene::Login,
-                                       .fixedHeight = CameraState().fixedHeight},
-                                      world.Runtime(), CharacterRandomWorld(), skeleton != nullptr ? *skeleton : empty);
+    auto built = FrontEnd::ConstructLoginActor(world.Actors()[FrontEnd::LoginActorSlot],
+                                               {.terrain = *terrain,
+                                                .map = world.CurrentMap(),
+                                                .scene = Terrain::CullingScene::Login,
+                                                .fixedHeight = CameraState().fixedHeight},
+                                               world, CharacterRandomWorld(), skeleton != nullptr ? *skeleton : empty);
     if (built.HasValue() && m_context.selection != nullptr)
     {
         m_context.selection->EnterLogin();

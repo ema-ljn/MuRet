@@ -123,7 +123,7 @@ Core::Expected<Actors::ActorStopContext, std::string> StopContextForHero(const K
             actorSkeleton = context.models->SkeletonOf(Models::ModelId{hero.type});
     }
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(context.terrain);
-    return Actors::ActorStopContext{.runtime = context.world.Runtime(),
+    return Actors::ActorStopContext{.world = context.world,
                                     .map = context.world.CurrentMap(),
                                     .scene = Kernel::SceneId::Game,
                                     .playerSkeleton = *playerSkeleton,

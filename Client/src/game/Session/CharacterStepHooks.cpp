@@ -97,10 +97,9 @@ Actors::ModelActionEnd StepEndOf(Monsters::ModelActionEnd end)
 }
 } // namespace
 
-Core::Expected<void, std::string> CharacterStepHooks::RefreshTheSiegePanel(Kernel::WorldRuntime& runtime,
-                                                                           Maps::MapId map) const
+Core::Expected<void, std::string> CharacterStepHooks::RefreshTheSiegePanel(Kernel::WorldState& world) const
 {
-    return CastleSiege::RefreshTheSiegePanel(runtime, map);
+    return CastleSiege::RefreshTheSiegePanel(world.Runtime(), world.CurrentMap());
 }
 
 Core::Expected<void, std::string>
@@ -134,13 +133,13 @@ bool CharacterStepHooks::TurnTheNpc(Kernel::ActorState& actor, Maps::MapId map) 
 Core::Expected<void, std::string> CharacterStepHooks::SayTheNpcLine(const Kernel::ActorState& actor, std::size_t slot,
                                                                     const Actors::CharacterStepContext& context) const
 {
-    return Monsters::SayTheNpcLine(actor, slot, context);
+    return Monsters::SayTheNpcLine(actor, slot, context, context.world.Runtime().chat);
 }
 
 Core::Expected<void, std::string> CharacterStepHooks::SayTheNamedLine(const Kernel::ActorState& actor, std::size_t slot,
                                                                       const Actors::CharacterStepContext& context) const
 {
-    return Monsters::SayTheNamedLine(actor, slot, context, m_monsters);
+    return Monsters::SayTheNamedLine(actor, slot, context, context.world.Runtime().chat, m_monsters);
 }
 
 bool CharacterStepHooks::IsInTheParty(const Kernel::WorldState& world, const Kernel::ActorState& actor) const
@@ -157,7 +156,7 @@ Core::Expected<void, std::string>
 CharacterStepHooks::FinishTheTurnedNpc(Kernel::ActorState& actor, std::size_t slot,
                                        const Actors::CharacterStepContext& context) const
 {
-    return Monsters::FinishTheTurnedNpc(actor, slot, context);
+    return Monsters::FinishTheTurnedNpc(actor, slot, context, context.world.Runtime().chat);
 }
 
 Core::Expected<Actors::ModelActionEnd, std::string>
@@ -339,7 +338,7 @@ Core::Expected<void, std::string> CharacterStepHooks::StepTheCastleObject(Kernel
                                                                           std::function<double(float, float)> height,
                                                                           const Models::Skeleton* skeleton) const
 {
-    const Monsters::CastleObjectStep castle{.runtime = context.world.Runtime(),
+    const Monsters::CastleObjectStep castle{.castleFlags = context.world.CastleFlags(),
                                             .map = context.world.CurrentMap(),
                                             .pool = context.world.Actors(),
                                             .height = std::move(height),

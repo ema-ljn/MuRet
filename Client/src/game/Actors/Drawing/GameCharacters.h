@@ -75,7 +75,7 @@ namespace Client::Kernel
 {
 class IGuildMarks;
 struct PoseBuffer;
-struct WorldRuntime;
+struct CastleSiegeFlags;
 class WorldState;
 } // namespace Client::Kernel
 
@@ -233,12 +233,13 @@ inline constexpr std::uint8_t UndrawnHeroControlBit = 0x04;
 // others, alive and seen (+0x16c), need the resources of the previous overload: it stops there (0x510ea1), with the
 // earlier ones already looked at. At the end, 0x42da60 (FinishTheCastleFrame): 0x7239dc and 0x7239e0 at 0 and, with
 // 0x7239d9 at 0 (only the 277 of map 30 sets it to 1, 0x42db10), Pathfinding::OpenTheGates on `walls` (Q-C276); then
-// 0x7239d9 at 0. Without `runtime`, as with the three at 0.
+// 0x7239d9 at 0. Without `castleFlags`, as with the three at 0.
 [[nodiscard]] GAME_API Core::Expected<void, std::string>
 DrawGameCharacters(std::span<Kernel::ActorState> actors, std::size_t hero,
-                   Data::Terrain::TerrainLayer<std::uint16_t>& walls, Kernel::WorldRuntime* runtime = nullptr,
+                   Data::Terrain::TerrainLayer<std::uint16_t>& walls, Kernel::CastleSiegeFlags* castleFlags = nullptr,
                    std::span<ActorPickingBox> pickingBoxes = {});
 
 // 0x42da60, at the end of 0x510d00.
-GAME_API void FinishTheCastleFrame(Kernel::WorldRuntime* runtime, Data::Terrain::TerrainLayer<std::uint16_t>& walls);
+GAME_API void FinishTheCastleFrame(Kernel::CastleSiegeFlags* castleFlags,
+                                   Data::Terrain::TerrainLayer<std::uint16_t>& walls);
 } // namespace Client::Actors::Drawing

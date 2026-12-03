@@ -19,7 +19,6 @@ class CrtRandom;
 
 namespace Client::Kernel
 {
-struct WorldRuntime;
 class WorldState;
 struct ActorState;
 struct ModelEffectArguments;
@@ -66,8 +65,7 @@ public:
     virtual ~ICharacterStepHooks() = default;
 
     // 0x508f06: 0x412140, the siege's panel, before the loop.
-    [[nodiscard]] virtual Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldRuntime& runtime,
-                                                                                 Maps::MapId map) const = 0;
+    [[nodiscard]] virtual Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldState& world) const = 0;
 
     // The body (0x4fd5f0).
     // 0x4fd603..0x4fd698: the 0xc5's name to 0x4381f0.

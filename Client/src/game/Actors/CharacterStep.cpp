@@ -219,14 +219,14 @@ Core::Expected<void, std::string> StepOtherCharacter(Kernel::ActorState& actor, 
     PlayerActionSpeeds& speeds = context.actionSpeeds != nullptr ? *context.actionSpeeds : context.world.ActionSpeeds();
     const std::span<const std::int16_t> modelSounds =
         Assets::FaunaModelsOrEmpty(context.faunaModels).SoundActions(actor.type);
-    const ActorWalkContext walk{{context.world.Runtime(), context.world.CurrentMap(), context.scene, skeleton,
-                                 context.items, context.random, &terrain.attributes->cells},
+    const ActorWalkContext walk{{context.world, context.world.CurrentMap(), context.scene, skeleton, context.items,
+                                 context.random, &terrain.attributes->cells},
                                 speeds,
                                 false,
                                 player ? nullptr : own,
                                 modelSounds};
     ActorMotionContext motion{
-        context.world.Runtime(), context.world.CurrentMap(), context.random, {}, CrywolfAltarGoal(context.world)};
+        context.world.MovementSpeed(), context.world.CurrentMap(), context.random, {}, CrywolfAltarGoal(context.world)};
     if (terrain.heights)
     {
         motion.height = [&](float x, float y)
@@ -358,7 +358,7 @@ Core::Expected<void, std::string> StandTheActor(Kernel::ActorState& actor, const
     const std::span<const std::int16_t> modelSounds =
         Assets::FaunaModelsOrEmpty(context.faunaModels).SoundActions(actor.type);
     const auto stopped =
-        SetActorStop(actor, ActorStopContext{.runtime = context.world.Runtime(),
+        SetActorStop(actor, ActorStopContext{.world = context.world,
                                              .map = context.world.CurrentMap(),
                                              .scene = context.scene,
                                              .playerSkeleton = *playerSkeleton,
@@ -1294,7 +1294,7 @@ Core::Expected<void, std::string> StepCharacters(const CharacterStepContext& con
         return Core::Unexpected(std::string(NoHooks));
     Kernel::WorldState& world = context.world;
     // 0x508f06..0x508f0c: 0x412140 with the hero, before the loop.
-    if (auto panel = context.hooks->RefreshTheSiegePanel(world.Runtime(), world.CurrentMap()); !panel.HasValue())
+    if (auto panel = context.hooks->RefreshTheSiegePanel(world); !panel.HasValue())
     {
         return panel;
     }

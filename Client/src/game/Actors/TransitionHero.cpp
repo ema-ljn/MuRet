@@ -35,7 +35,7 @@ Core::Expected<ActorStopContext, std::string> TransitionStopContext(const Kernel
     const Models::Skeleton* playerSkeleton = player != nullptr ? player : &EmptySkeleton;
     const Models::Skeleton* actorSkeleton = isPlayer ? nullptr : MonsterSkeletonOf(resources, actor.type);
     return ActorStopContext{
-        .runtime = resources.world.Runtime(),
+        .world = resources.world,
         .map = resources.world.CurrentMap(),
         .scene = Kernel::SceneId::Game,
         .playerSkeleton = *playerSkeleton,

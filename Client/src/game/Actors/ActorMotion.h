@@ -18,14 +18,16 @@ class CrtRandom;
 namespace Client::Kernel
 {
 struct ActorState;
-struct WorldRuntime;
 } // namespace Client::Kernel
 
 namespace Client::Actors
 {
+struct MovementSpeedSharedState;
+
 struct ActorMotionContext
 {
-    Kernel::WorldRuntime& runtime;
+    // Fenrir's speed (0x7d3a0d0 and 0x7d3a0d4).
+    MovementSpeedSharedState& movementSpeed;
     // The current world (DAT_006c9dd0).
     Maps::MapId map;
     Crt::CrtRandom& random;

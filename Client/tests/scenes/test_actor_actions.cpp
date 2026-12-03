@@ -12,6 +12,7 @@
 #include "Kernel/ActorState.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 #include "Sound/SoundRequests.h"
 #include "support/PlayerActors.h"
 #include "support/SentActions.h"
@@ -19,6 +20,7 @@
 
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -88,7 +90,7 @@ protected:
         Client::Actors::ActionSender send{};
         if (m_withSender)
             send = Client::Tests::RecordingActions(m_sent);
-        const ActorStopContext context{.runtime = m_runtime,
+        const ActorStopContext context{.world = *m_world,
                                        .map = m_map,
                                        .scene = m_scene,
                                        .playerSkeleton = m_skeleton,
@@ -109,7 +111,8 @@ protected:
         return actor.animation.action;
     }
 
-    Client::Kernel::WorldRuntime m_runtime{};
+    std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
+    Client::Kernel::WorldRuntime& m_runtime = m_world->Runtime();
     Client::Maps::MapId m_map = Client::Maps::MapId{0};
     SceneId m_scene = SceneId::Game;
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();

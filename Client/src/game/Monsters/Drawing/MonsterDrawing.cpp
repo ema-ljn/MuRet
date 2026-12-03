@@ -42,7 +42,6 @@
 #include "Actors/Drawing/MonsterCloth.h"
 #include "Monsters/Drawing/MonsterHelpers.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Actors/Drawing/VertexEffects.h"
 #include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
@@ -407,8 +406,7 @@ Result DrawTheBody(MonsterFrame& frame, const Models::Skeleton& skeleton, std::u
                           .random = frame.random,
                           .cloth = *frame.pass.clothWorld,
                           .siegeActive = frame.world.CastleFlags().siegeActive,
-                          .soundRequest = [&runtime = frame.world.Runtime()](Audio::SoundId sound)
-                          { runtime.RequestSound(sound); },
+                          .soundRequest = [&world = frame.world](Audio::SoundId sound) { world.RequestSound(sound); },
                           .originalFrame = frame.originalFrame,
                           .cameraShake = frame.pass.cameraShake,
                           .effects = frame.pass.effects,
@@ -1202,11 +1200,10 @@ KalimaSiegeHelperPass HelperPassOf(MonsterFrame& frame)
             .kalima = frame.pass.kalima,
             .cameraShake = frame.pass.cameraShake,
             .heights = terrain.heights.get(),
-            .soundRequest =
-                frame.originalFrame
-                    ? std::function<void(Audio::SoundId)>{[&runtime = frame.world.Runtime()](Audio::SoundId sound)
-                                                          { runtime.RequestSound(sound); }}
-                    : std::function<void(Audio::SoundId)>{},
+            .soundRequest = frame.originalFrame
+                                ? std::function<void(Audio::SoundId)>{[&world = frame.world](Audio::SoundId sound)
+                                                                      { world.RequestSound(sound); }}
+                                : std::function<void(Audio::SoundId)>{},
             .worldClock = frame.worldClock,
             .map = frame.map,
             .siegeActive = frame.world.CastleFlags().siegeActive,

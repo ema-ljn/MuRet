@@ -147,7 +147,7 @@ Core::Expected<void, std::string> ConstructSelectionActor(Kernel::WorldState& wo
                                                         static_cast<std::uint8_t>(characterClass & ClassMask));
     }
     actor.head = Kernel::HeadUnder(actor.body[0].model, characterClass).value_or(Kernel::NoItemModel);
-    auto stopped = Actors::SetActorStop(actor, {.runtime = world.Runtime(),
+    auto stopped = Actors::SetActorStop(actor, {.world = world,
                                                 .map = world.CurrentMap(),
                                                 .scene = Kernel::SceneId::CharacterSelect,
                                                 .playerSkeleton = skeleton,

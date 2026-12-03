@@ -58,7 +58,7 @@ public:
         return m_calls;
     }
 
-    Expected<void, std::string> RefreshTheSiegePanel(WorldRuntime&, Client::Maps::MapId) const override
+    Expected<void, std::string> RefreshTheSiegePanel(WorldState&) const override
     {
         return Record("RefreshTheSiegePanel");
     }

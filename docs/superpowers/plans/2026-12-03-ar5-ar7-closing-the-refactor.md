@@ -322,6 +322,12 @@ The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in pa
       `AttackStates` (the skills' threshold and the guild), which the session's step hooks hand over, and the death
       reply the events' state, through a new routed part. The skill reach reads only Skill.bmd and the entry's access,
       so the attack step's 0x4c loop no longer builds a partial skill context.
+- [x] AR6.4h: the characters. `ActorStopContext` carries the world, which answers the Fenrir latch, the sounds and the
+      models' sound tables, and `ActorMotionContext` only Fenrir's speed, which the world now hands out
+      (`WorldState::MovementSpeed`). The castle objects' step and the characters' drawing take the siege flags, the NPC
+      chatter the chat state, and the step hooks refresh the siege panel from the world they are given; the login actor
+      is built from the world. Two reads wait for the bag (AR6.4k): the emotes an action reply adds and the NPC names
+      the monster creation reads.
 
 **AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
 `WorldRuntime.h` is gone (if Decision 2 keeps it in).

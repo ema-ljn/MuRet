@@ -207,9 +207,18 @@ nowhere around the frame.
 the window loop, the text input follower, the audio device), excluded from `ClientLib` and added to `Main` in
 `Client/CMakeLists.txt`; tests in `tests/app/`.
 
-- [ ] What thin-main Task 5 lists: each phase of `WinMain` one call in `main()`, with its address; every file in
+- [x] What thin-main Task 5 lists: each phase of `WinMain` one call in `main()`, with its address; every file in
       `app/App` with a test; `main.cpp` only `main()`, about 80 lines.
 - [ ] CI's run of `Main` with the data folder (300 frames) stays green.
+
+Done with these shapes: `main.cpp` is 106 lines and `main()` 57. `App/Startup` takes the executable's folder and the
+environment as parameters, and `App/SceneStartup` the system font search, so both are tested without SDL;
+`PrintTheEarlyExit` and `LogPathOf` are there too. `App/ExitCode` takes the message box as a function. `App/LogOutputs`
+owns the file, the tee and the `Log`, and lends the path to the crash handler. `src/app/Main/` holds `GameWindow`
+(SDL, its log and the window, owned in the order they close), the window loop, the text input follower, the audio
+device, the host's devices, the platform's font search and the two runs (the game and the test scene). Thin-main's
+"no function in `app/` over 60 lines" also split `Config.cpp`'s `Store`, `ParseConfig` and `Resolve` and took two
+steps out of `GameClient`'s constructor (`AttachTheAudio`, `KeepTheTables`), with the same checks in the same order.
 
 **AR5 is done when** the five goldens are identical, each scene's step and draw are tables with their test,
 `SceneManager` has no `std::function` hook (only its factory), and `main.cpp` holds only `main()`.

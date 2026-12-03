@@ -243,7 +243,8 @@ public:
     Client::Tables::TextTable texts = Client::Tests::MakeTextTable({{ChaosBoxText, "caja abierta"}});
     RecordingRequests requests;
     // The session's panels that Esc closes, sending as the UI's requests.
-    Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests{world, random, &texts, Sender()};
+    Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests{
+        world, world.Runtime().quest, world.Runtime().tables, random, &texts, Sender()};
     Client::Tests::RegisteredPanel<Client::Social::TradePanels> trade{world, random, Sender()};
     Client::Tests::RegisteredPanel<Client::PersonalShop::PersonalShopPanels> shops{world, random, Sender()};
 

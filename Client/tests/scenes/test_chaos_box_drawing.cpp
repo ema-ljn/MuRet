@@ -162,7 +162,7 @@ protected:
                                .mouse = {.x = x, .y = y},
                                .leftDown = leftDown};
         Client::Ui::PanelRegistry panels(*m_world, m_random);
-        return Client::ChaosMix::DrawTheChaosBox(context, panels);
+        return Client::ChaosMix::DrawTheChaosBox(context, panels, Runtime().chaosMix, Runtime().castleSiege.taxes);
     }
 
     // What was drawn from the name's row on, without the title.

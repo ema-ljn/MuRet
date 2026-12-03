@@ -999,7 +999,8 @@ Core::Expected<void, std::string> DrawTheUi3DItems(Frame& frame)
 {
     const Ui::PanelState& state = frame.runtime.panels;
     // 0x5ac1c7 (CL9 milestone 2): 0x41b9e0, the quest window's requested items.
-    if (auto quest = Quests::DrawTheQuestItems(frame.context); !quest.HasValue())
+    if (auto quest = Quests::DrawTheQuestItems(frame.context, frame.runtime.quest, frame.runtime.tables);
+        !quest.HasValue())
         return quest;
     // 0x5ac1cc..0x5ac1df: with 0x78abb00 other than 0 and 3, 0x5f70a0 and the jump to 0x5ac269, without the grids, the
     // cursor item or the quick slots.

@@ -190,7 +190,7 @@ public:
     {
         world.ChosenNpc().index = static_cast<std::int32_t>(NpcSlot);
         Hero().movement = 1;
-        return Client::Npc::TalkToTheNpc(Hero(), Context());
+        return Client::Npc::TalkToTheNpc(Hero(), Context(), world.Runtime().chat, world.Runtime().quest);
     }
 
     bool Said(std::string_view text, std::int32_t type)
@@ -209,8 +209,13 @@ public:
     Client::Tables::TextTable texts =
         Client::Tests::MakeTextTable({{LevelText, "hace falta el nivel %d"}, {FlagText, "no con eso puesto"}});
     std::vector<std::string> events;
-    Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests{
-        world, random, &texts, [this](Client::Protocol::Outgoing /*packet*/) { events.emplace_back("31"); }};
+    Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests{world,
+                                                                       world.Runtime().quest,
+                                                                       world.Runtime().tables,
+                                                                       random,
+                                                                       &texts,
+                                                                       [this](Client::Protocol::Outgoing /*packet*/)
+                                                                       { events.emplace_back("31"); }};
 };
 
 // What 0x4f2250 draws when stopping the fixture's hero, from `start`, on a twin.
@@ -492,7 +497,9 @@ TEST(NpcTalkTest, WithoutANpcOrWithAnotherWordTheArrivalOnlyStops)
         const auto tested = std::make_unique<TalkingHero>();
         const CrtRandom expected = AfterTheStop(tested->random);
         tested->Hero().movement = 1;
-        ASSERT_TRUE(Client::Npc::TalkToTheNpc(tested->Hero(), tested->Context()).HasValue());
+        ASSERT_TRUE(Client::Npc::TalkToTheNpc(tested->Hero(), tested->Context(), tested->world.Runtime().chat,
+                                              tested->world.Runtime().quest)
+                        .HasValue());
         EXPECT_TRUE(tested->events.empty());
         EXPECT_EQ(tested->random.State(), expected.State());
         EXPECT_EQ(tested->Hero().movement, 0);
@@ -503,7 +510,8 @@ TEST(NpcTalkTest, WithoutANpcOrWithAnotherWordTheArrivalOnlyStops)
         tested->Hero().animation.action = 2;
         tested->Hero().movement = 1;
         const CrtRandom expected = Advanced(tested->random, 2 * Client::Models::SmallLogicalCloseRandoms + 1);
-        const auto stopped = Client::Npc::TalkToTheNpc(tested->Hero(), tested->Context());
+        const auto stopped = Client::Npc::TalkToTheNpc(tested->Hero(), tested->Context(), tested->world.Runtime().chat,
+                                                       tested->world.Runtime().quest);
         ASSERT_TRUE(stopped.HasValue()) << stopped.Error();
         EXPECT_TRUE(tested->events.empty());
         EXPECT_EQ(tested->random.State(), expected.State());

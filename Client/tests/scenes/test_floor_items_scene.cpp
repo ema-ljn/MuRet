@@ -212,7 +212,8 @@ struct Stage
 
     [[nodiscard]] Client::Items::InventoryMoveContext Moves()
     {
-        return Client::Items::InventoryMoveContext{.world = world, .random = cloth.random, .services = services};
+        return Client::Items::InventoryMoveContext{
+            .world = world, .items = world.Runtime().items, .random = cloth.random, .services = services};
     }
 
     FloorItemState& Item(std::size_t index)
@@ -682,7 +683,7 @@ TEST(FloorItemsSceneTest, TheShortRepliesReleaseOnlyTheirWaits)
     Client::Kernel::WorldRuntime& runtime = stage->world.Runtime();
     runtime.items.floor.pendingPickUp = 5;
     stage->world.GameUi().field5767954 = 10;
-    Client::Items::In::ApplyShortPickUpResult(stage->world);
+    Client::Items::In::ApplyShortPickUpResult(stage->world.Runtime().items);
     EXPECT_EQ(runtime.items.floor.pendingPickUp, -1);
     EXPECT_EQ(stage->world.GameUi().field5767954, 10);
     Client::Items::In::ApplyShortStatFruit(stage->world);
@@ -694,13 +695,13 @@ TEST(FloorItemsSceneTest, TheShortRepliesReleaseOnlyTheirWaits)
         stage->world.Cursor().count = 1;
         stage->world.Cursor().item.occupied = 1;
         runtime.items.floor.pendingDrop = 22;
-        Client::Items::ApplyShortDropResult({.result = result}, stage->world);
+        Client::Items::ApplyShortDropResult({.result = result}, stage->world.Runtime().items, stage->world);
         EXPECT_EQ(runtime.items.floor.pendingDrop, -1);
         EXPECT_EQ(stage->world.Cursor().count, 1);
         EXPECT_EQ(stage->world.Cursor().item.occupied, 1u);
     }
     runtime.items.floor.pendingDrop = 22;
-    Client::Items::ApplyShortDropResult({.result = std::uint8_t{1}}, stage->world);
+    Client::Items::ApplyShortDropResult({.result = std::uint8_t{1}}, stage->world.Runtime().items, stage->world);
     EXPECT_EQ(runtime.items.floor.pendingDrop, -1);
     EXPECT_EQ(stage->world.Cursor().count, 0);
     EXPECT_EQ(stage->world.Cursor().item.occupied, 0u);

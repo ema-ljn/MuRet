@@ -282,7 +282,8 @@ TEST_P(GameSocialStepsTest, ADarkLordOpeningTheInventoryAsksForBothPets)
 {
     m_world->Panels().trade = 0;
     m_world->Hero().characterClass = 4;
-    Client::Tests::RegisteredPanel<Client::Pets::PetPanels> pets(*m_world, [this](Client::Protocol::Outgoing packet)
+    Client::Tests::RegisteredPanel<Client::Pets::PetPanels> pets(*m_world, m_world->Runtime().petWindow,
+                                                                 [this](Client::Protocol::Outgoing packet)
                                                                  { m_requests.SendGamePacket(std::move(packet)); });
     Client::Ui::PanelRegistry panels(*m_world, m_random);
     const auto opened = panels.Open(Client::Ui::InventoryPanel);

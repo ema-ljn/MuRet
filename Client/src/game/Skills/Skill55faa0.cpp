@@ -80,6 +80,7 @@ Core::Expected<bool, std::string> HasArrows(const HeroSkillContext& context)
     static const Items::InventoryServices NoServices{};
     return Items::CheckTheArrows(
         Items::InventoryMoveContext{.world = context.world,
+                                    .items = context.world.Runtime().items,
                                     .random = context.random,
                                     .services = context.inventory != nullptr ? *context.inventory : NoServices});
 }

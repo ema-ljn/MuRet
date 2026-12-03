@@ -24,6 +24,11 @@ namespace Client::Kernel
 class WorldState;
 } // namespace Client::Kernel
 
+namespace Client::ChaosMix
+{
+struct ChaosMixState;
+} // namespace Client::ChaosMix
+
 namespace Client::Chat
 {
 struct ChatRuntime;
@@ -128,5 +133,6 @@ GAME_API void OpenTheShopDialog(Kernel::WorldState& world, std::int32_t mode);
 // end 0x77f3b6c at 0.
 [[nodiscard]] GAME_API Core::Expected<bool, std::string> StepTheWarningAnswers(const Ui::GameUiContext& context,
                                                                                const Items::InventoryMoveContext& moves,
-                                                                               const Items::ItemsState& items);
+                                                                               const Items::ItemsState& items,
+                                                                               const ChaosMix::ChaosMixState& mix);
 } // namespace Client::PersonalShop

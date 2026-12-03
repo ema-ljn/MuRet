@@ -354,10 +354,11 @@ protected:
         std::function<void(Client::Protocol::Outgoing)> send{};
         if (requests != nullptr)
             send = [requests](Client::Protocol::Outgoing /*packet*/) { requests->SendWindowClose(); };
-        Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests(*m_world, m_random, &m_texts,
-                                                                           std::move(send));
+        Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests(*m_world, Quest(), m_world->Runtime().tables,
+                                                                           m_random, &m_texts, std::move(send));
         Client::Ui::PanelRegistry panels(*m_world, m_random);
-        return Client::Quests::StepTheQuestWindow(UiContext(x, y, requests), panels);
+        return Client::Quests::StepTheQuestWindow(UiContext(x, y, requests), panels, Quest(),
+                                                  m_world->Runtime().tables);
     }
 
     GameHudContext HudContext(std::int32_t x, std::int32_t y, CrtRandom& random)
@@ -373,7 +374,7 @@ protected:
     {
         GameHudContext context = HudContext(x, y, m_random);
         Client::Ui::PanelRegistry panels(*m_world, m_random);
-        return Client::Quests::DrawTheQuestWindow(context, panels);
+        return Client::Quests::DrawTheQuestWindow(context, panels, Quest(), m_world->Runtime().tables);
     }
 
     std::unique_ptr<WorldState> m_world;
@@ -643,7 +644,7 @@ TEST_P(QuestWindowTest, TheGameUiStepsTheWindow)
     m_world->Panels().delegated.pet = 1;
     Quest().states[0] = Client::Quests::QuestAvailable;
     const Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests(
-        *m_world, m_random, &m_texts,
+        *m_world, Quest(), m_world->Runtime().tables, m_random, &m_texts,
         [&requests](Client::Protocol::Outgoing /*packet*/) { requests.SendWindowClose(); });
     Click();
     const auto stepped = Client::Hud::StepTheGameUi(UiContext(0x1f9, 0x18b, &requests));
@@ -788,7 +789,7 @@ TEST_P(QuestWindowTest, ThePressedFinishButtonSpendsTheReleasedClick)
         GameHudContext context = HudContext(Alone + 154, 378, m_random);
         context.projecting = true;
         Client::Ui::PanelRegistry panels(*m_world, m_random);
-        ASSERT_TRUE(Client::Quests::DrawTheQuestWindow(context, panels).HasValue());
+        ASSERT_TRUE(Client::Quests::DrawTheQuestWindow(context, panels, Quest(), m_world->Runtime().tables).HasValue());
         EXPECT_TRUE(Mouse().pendingClick) << "proyectado";
     }
     ASSERT_TRUE(Draw(Alone + 154, 378).HasValue());
@@ -954,14 +955,14 @@ TEST_P(QuestWindowTest, TheUi3DPassDrawsTheAskedItems)
     Quest().currentState = Client::Quests::QuestInProgress;
     {
         GameHudContext context = HudContext(0, 0, m_random);
-        ASSERT_TRUE(Client::Quests::DrawTheQuestItems(context).HasValue());
+        ASSERT_TRUE(Client::Quests::DrawTheQuestItems(context, Quest(), m_world->Runtime().tables).HasValue());
     }
     EXPECT_EQ(m_random.State(), Seed);
 
     Window() = Client::Quests::QuestDialogWindow;
     {
         GameHudContext context = HudContext(0, 0, m_random);
-        ASSERT_TRUE(Client::Quests::DrawTheQuestItems(context).HasValue());
+        ASSERT_TRUE(Client::Quests::DrawTheQuestItems(context, Quest(), m_world->Runtime().tables).HasValue());
     }
     CrtRandom expected{Seed};
     {

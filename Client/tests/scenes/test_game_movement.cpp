@@ -43,6 +43,7 @@
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldObject.h"
 #include "Actors/PlayerActionSpeeds.h"
+#include "support/NpcStates.h"
 #include "support/RegisteredPanel.h"
 #include <glm/ext/vector_float2.hpp>
 #include <algorithm>
@@ -496,7 +497,8 @@ TEST(GameMovementTest, AWalkWithAnNpcWindowOpenClosesItAfterTheD3)
                 return {};
             };
             Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcs(
-                tested->world, tested->random, Client::Items::InventoryServices{},
+                tested->world, Client::Tests::NpcStatesOf(tested->world), tested->random,
+                Client::Items::InventoryServices{},
                 [&sent](Client::Protocol::Outgoing outgoing) -> Client::Core::Expected<void, std::string>
                 {
                     EXPECT_EQ(outgoing.delivery, Client::Network::Delivery::Clear);

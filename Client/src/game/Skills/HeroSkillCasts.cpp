@@ -360,8 +360,8 @@ Core::Expected<void, std::string> UseAManaPotion(const HeroSkillContext& context
         };
     }
     Ui::PanelRegistry panels(context.world, context.random);
-    const auto used = Items::UseInventoryItem({context.world, context.random, inventory}, panels,
-                                              static_cast<std::int32_t>(*found.Value()));
+    const auto used = Items::UseInventoryItem({context.world, context.world.Runtime().items, context.random, inventory},
+                                              panels, static_cast<std::int32_t>(*found.Value()));
     if (!used.HasValue())
         return Core::Unexpected(std::format("{}: {}", where, used.Error()));
     return {};
@@ -715,6 +715,7 @@ Core::Expected<bool, std::string> UseTheElfWeaponOptions(Kernel::ActorState& her
         static const Items::InventoryServices NoServices{};
         const auto arrows = Items::CheckTheArrows(
             Items::InventoryMoveContext{.world = world,
+                                        .items = world.Runtime().items,
                                         .random = context.random,
                                         .services = context.inventory != nullptr ? *context.inventory : NoServices});
         if (!arrows.HasValue())

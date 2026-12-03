@@ -188,7 +188,7 @@ protected:
                                .skills = &m_skills,
                                .mouse = {.x = x, .y = y}};
         Client::Ui::PanelRegistry panels(*m_world, m_random);
-        return Client::Pets::DrawThePetWindow(context, panels);
+        return Client::Pets::DrawThePetWindow(context, panels, Runtime().petWindow);
     }
 
     // The character window and the pet window open (0x723911 at 2), on tab `tab`.
@@ -650,13 +650,13 @@ TEST_P(GamePetWindowTest, MissingTablesCut)
                            .text = m_text,
                            .texts = &m_texts};
     Client::Ui::PanelRegistry panels(*m_world, m_random);
-    const auto drawn = Client::Pets::DrawThePetWindow(context, panels);
+    const auto drawn = Client::Pets::DrawThePetWindow(context, panels, Runtime().petWindow);
     ASSERT_FALSE(drawn.HasValue());
     EXPECT_NE(drawn.Error().find("0x414fd6"), std::string::npos) << drawn.Error();
 
     context.texts = nullptr;
     context.skills = &m_skills;
-    const auto noTexts = Client::Pets::DrawThePetWindow(context, panels);
+    const auto noTexts = Client::Pets::DrawThePetWindow(context, panels, Runtime().petWindow);
     ASSERT_FALSE(noTexts.HasValue());
     EXPECT_NE(noTexts.Error().find("0x424dfb"), std::string::npos) << noTexts.Error();
 }

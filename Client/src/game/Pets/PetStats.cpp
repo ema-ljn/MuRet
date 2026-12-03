@@ -11,7 +11,6 @@
 #include "Items/OwnItemPlacement.h"
 #include "Player/OwnStatHelpers.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/PanelRegistry.h"
 
@@ -49,11 +48,12 @@ std::uint8_t OwnDurability(Kernel::WorldState& world, Crt::CrtRandom& random, st
     return world.OwnCharacter().equipment[slot].durability;
 }
 
-void ResetThePets(Kernel::WorldRuntime& runtime)
+void ResetThePets(PetWindowState& petWindow, std::uint8_t& window,
+                  std::array<Kernel::PetStats, Kernel::PetStatsCount>& pets)
 {
-    runtime.petWindow.tab = 0;
-    runtime.panels.delegated.pet = 0;
-    runtime.pets = {};
+    petWindow.tab = 0;
+    window = 0;
+    pets = {};
 }
 
 void UpdatePetStats(std::uint8_t pet, Kernel::WorldState& world, Crt::CrtRandom& random)

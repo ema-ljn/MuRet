@@ -388,8 +388,8 @@ Core::Expected<void, std::string> ApplyFloorItemsCreate(const Protocol::Items::F
             return Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, x, y, fixedHeight);
         },
         .clock = resources.clock != nullptr ? resources.clock->Now() : Core::Duration{},
-        .soundRequest = [&runtime = world.Runtime()](Audio::SoundId sound, const glm::vec3& position)
-        { runtime.RequestSound(sound, position); },
+        .soundRequest = [&world](Audio::SoundId sound, const glm::vec3& position)
+        { world.RequestSound(sound, position); },
         .effects = &world.Map().effects};
     auto& items = world.DrawTail().floorItems;
     for (const Protocol::Items::FloorItemEntry& entry : create.items)
@@ -469,10 +469,10 @@ Core::Expected<void, std::string> ApplyShortZenPickUp(const Protocol::Items::Sho
     return {};
 }
 
-void ApplyShortPickUpResult(Kernel::WorldState& world)
+void ApplyShortPickUpResult(ItemsState& items)
 {
     // 0x4d10b9.
-    world.Runtime().items.floor.pendingPickUp = -1;
+    items.floor.pendingPickUp = -1;
 }
 
 Core::Expected<void, std::string> ApplyStatFruit(const Protocol::Items::StatFruit& fruit, Kernel::WorldState& world,

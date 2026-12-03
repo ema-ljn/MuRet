@@ -1193,7 +1193,8 @@ Core::Expected<void, std::string> DrawTheJewelUnmix(Frame& frame)
     DrawText(frame, UnmixNotesX, UnmixListTextY, list.Value());
     // 0x62f71a..0x62f739: the list's corner (0x45a9d0) and its drawing (0x402b20 → 0x4832e0).
     ChaosMix::JewelBundleList& bundles = frame.runtime.chaosMix.jewels.bundles;
-    if (auto drawn = ChaosMix::DrawTheBundleList(frame.context, UnmixListX, bundles.height + UnmixListBottom);
+    if (auto drawn = ChaosMix::DrawTheBundleList(frame.context, frame.runtime.chaosMix.jewels, UnmixListX,
+                                                 bundles.height + UnmixListBottom);
         !drawn.HasValue())
         return drawn;
     // 0x62f73e..0x62f785: the OK, with the color and the blend the list left.

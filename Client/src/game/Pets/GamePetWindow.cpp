@@ -21,7 +21,6 @@
 #include "Player/ItemSetState.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Player/OwnDamage.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/HudPrimitives.h"
@@ -303,9 +302,9 @@ void DrawTheMissingPet(Ui::GameHudContext& context, std::int32_t left, std::stri
 
 // 0x4249a0. Returns the 0x723911 the later parts read. A MuRet in-between draw does not write the closed character's 0
 // (the step writes it again, 0x424230), but returns it anyway.
-Core::Expected<std::uint8_t, std::string> DrawTheButtonAndFrame(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
+Core::Expected<std::uint8_t, std::string> DrawTheButtonAndFrame(Ui::GameHudContext& context, Ui::PanelRegistry& panels,
+                                                                const PetWindowState& window)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (!panels.IsOpen(Ui::CharacterPanel))
     {
         if (!context.projecting)
@@ -335,14 +334,14 @@ Core::Expected<std::uint8_t, std::string> DrawTheButtonAndFrame(Ui::GameHudConte
     const auto tabX = [left](std::uint8_t tab) { return F32(static_cast<double>(tab * TabStep + left) + TabLeft); };
     for (std::uint8_t tab = 0; tab < TabCount; ++tab)
     {
-        if (runtime.petWindow.tab == tab)
+        if (window.tab == tab)
             continue;
         sprites.SetColor(OtherTabColor);
         Quad(sprites, TabSlot, tabX(tab), OtherTabTop, TabWidth, OtherTabHeight, 0.0f, 0.0f, TabDu, 1.0f);
     }
     for (std::uint8_t tab = 0; tab < TabCount; ++tab)
     {
-        if (runtime.petWindow.tab != tab)
+        if (window.tab != tab)
             continue;
         sprites.SetColor(White);
         Quad(sprites, TabSlot, tabX(tab), ChosenTabTop, TabWidth, ChosenTabHeight, 0.0f, 0.0f, TabDu, 1.0f);
@@ -557,10 +556,9 @@ Core::Expected<void, std::string> DrawTheStats(Ui::GameHudContext& context, std:
 
 // 0x424e40(hero)
 Core::Expected<void, std::string> DrawTheHorseTab(Ui::GameHudContext& context, Ui::PanelRegistry& panels,
-                                                  const Kernel::ActorState& hero)
+                                                  const PetWindowState& window, const Kernel::ActorState& hero)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.petWindow.tab != HorseTab)
+    if (window.tab != HorseTab)
         return {};
     const std::int32_t left = WindowLeftOf(panels);
     auto horse = TextOf(context, DarkHorseText, "0x424eff");
@@ -671,27 +669,27 @@ Core::Expected<void, std::string> DrawTheRavenHud(Ui::GameHudContext& context, U
 }
 } // namespace
 
-Core::Expected<void, std::string> DrawThePetWindow(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> DrawThePetWindow(Ui::GameHudContext& context, Ui::PanelRegistry& panels,
+                                                   const PetWindowState& window)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const Kernel::ActorState& hero = world.Hero();
-    auto pet = DrawTheButtonAndFrame(context, panels);
+    auto pet = DrawTheButtonAndFrame(context, panels, window);
     if (!pet.HasValue())
         return Core::Unexpected(std::move(pet).Error());
     if (pet.Value() == PetWindowOpen)
     {
-        if (auto horse = DrawTheHorseTab(context, panels, hero); !horse.HasValue())
+        if (auto horse = DrawTheHorseTab(context, panels, window, hero); !horse.HasValue())
             return horse;
         if (hero.darkSpirit)
         {
-            if (runtime.petWindow.tab == RavenTab)
+            if (window.tab == RavenTab)
             {
                 if (auto raven = DrawTheRavenTab(context, panels, *hero.darkSpirit); !raven.HasValue())
                     return raven;
             }
         }
-        else if (runtime.petWindow.tab == RavenTab)
+        else if (window.tab == RavenTab)
         {
             const std::int32_t left = WindowLeftOf(panels);
             auto noPet = TextOf(context, NoPetText, "0x4241d6");
@@ -704,7 +702,10 @@ Core::Expected<void, std::string> DrawThePetWindow(Ui::GameHudContext& context, 
         return DrawTheRavenHud(context, panels, hero, *hero.darkSpirit);
     return {};
 }
-PetPanels::PetPanels(std::function<void(Protocol::Outgoing)> send) : m_send(std::move(send)) {}
+PetPanels::PetPanels(PetWindowState& window, std::function<void(Protocol::Outgoing)> send)
+    : m_window(window), m_send(std::move(send))
+{
+}
 
 Core::Expected<void, std::string> PetPanels::Opened(Ui::PanelId /*id*/, std::uint32_t /*auxiliary*/,
                                                     const Ui::GameUiContext* /*frame*/)
@@ -722,7 +723,7 @@ Core::Expected<void, std::string> PetPanels::Draw(Ui::PanelId /*window*/, Ui::Ga
                                                   Ui::PanelRegistry& panels)
 {
     // 0x5f75e7: 0x424160 with the hero, always: the pet's button and window and the raven's sign.
-    return DrawThePetWindow(context, panels);
+    return DrawThePetWindow(context, panels, m_window);
 }
 
 } // namespace Client::Pets

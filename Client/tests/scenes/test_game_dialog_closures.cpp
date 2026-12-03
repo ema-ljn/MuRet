@@ -12,6 +12,7 @@
 #include "Npc/NpcWindows.h"
 #include "Kernel/WorldState.h"
 #include "support/Bytes.h"
+#include "support/NpcStates.h"
 #include "support/RegisteredPanel.h"
 #include "support/SameBytes.h"
 #include "Ui/Dialogs.h"
@@ -49,7 +50,7 @@ TEST_P(GameDialogClosuresTest, EscapeClosesTheNpcThroughTheSessionsNpcPanel)
     const Client::Items::InventoryServices inventory;
     std::vector<Client::Protocol::Outgoing> sent;
     const Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcs(
-        *world, random, inventory,
+        *world, Client::Tests::NpcStatesOf(*world), random, inventory,
         [&](Client::Protocol::Outgoing packet)
         {
             sent.push_back(std::move(packet));

@@ -41,6 +41,7 @@
 
 #include "Maps/MapId.h"
 #include "Session/SessionContexts.h"
+#include "support/NpcStates.h"
 #include "support/PlayerActors.h"
 #include "support/RegisteredPanel.h"
 #include "support/SceneDataFiles.h"
@@ -321,7 +322,7 @@ TEST_F(GuildReceiveTest, TheMasterQuestionBorrowsBothCastleAndTrainerClosersFrom
         resources.texts = &m_texts;
         int npcPackets = 0;
         const Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcPanels(
-            *m_world, m_random, Client::Items::InventoryServicesOf(resources),
+            *m_world, Client::Tests::NpcStatesOf(*m_world), m_random, Client::Items::InventoryServicesOf(resources),
             [&](Client::Protocol::Outgoing packet) -> Client::Core::Expected<void, std::string>
             {
                 ++npcPackets;

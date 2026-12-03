@@ -691,7 +691,7 @@ Core::Expected<void, std::string> StepTheMoneyOk(const Ui::GameUiContext& contex
             if (auto offered = OfferTheTypedMoney(context); !offered.HasValue())
                 return offered;
         }
-        else if (auto moved = Npc::MoveTheWarehouseMoney(context); !moved.HasValue())
+        else if (auto moved = Npc::MoveTheWarehouseMoney(context, context.world.Runtime().items); !moved.HasValue())
             return moved;
     }
     Ui::ResetTheTextBuffers(context.world.ChatInput(), false);
@@ -786,9 +786,11 @@ Core::Expected<void, std::string> UseTheDialogItem(const Ui::GameUiContext& cont
         return context.sendNpcWindow(Protocol::Items::WriteUseItem(item));
     };
     Ui::PanelRegistry panels(context);
-    const auto used = Items::UseInventoryItemOn(
-        Items::InventoryMoveContext{.world = context.world, .random = context.random, .services = services}, panels,
-        use);
+    const auto used = Items::UseInventoryItemOn(Items::InventoryMoveContext{.world = context.world,
+                                                                            .items = context.world.Runtime().items,
+                                                                            .random = context.random,
+                                                                            .services = services},
+                                                panels, use);
     if (!used.HasValue())
         return used;
     CloseTheDialog(context.world);
@@ -905,7 +907,8 @@ Core::Expected<void, std::string> StepTheWarning(const Ui::GameUiContext& contex
         else if (id == Ui::ServerTimeDialog)
         {
             // 0x62846f..0x628500: the jewel mix question.
-            if (auto answered = ChaosMix::AnswerTheJewelMix(context, yes); !answered.HasValue())
+            if (auto answered = ChaosMix::AnswerTheJewelMix(context, context.world.Runtime().chaosMix, yes);
+                !answered.HasValue())
                 return answered;
         }
         else if (yes)
@@ -925,8 +928,11 @@ Core::Expected<void, std::string> StepTheWarning(const Ui::GameUiContext& contex
             context.world.DialogBox().jewelTarget = 0;
             const Items::InventoryServices none{};
             const Items::InventoryServices& services = context.inventory != nullptr ? *context.inventory : none;
-            if (auto returned = Items::ReturnTheCursorItem(Items::InventoryMoveContext{
-                    .world = context.world, .random = context.random, .services = services});
+            if (auto returned =
+                    Items::ReturnTheCursorItem(Items::InventoryMoveContext{.world = context.world,
+                                                                           .items = context.world.Runtime().items,
+                                                                           .random = context.random,
+                                                                           .services = services});
                 !returned.HasValue())
                 return returned;
             CloseTheDialog(context.world);
@@ -1134,13 +1140,13 @@ Core::Expected<void, std::string> StepTheOpenDialog(const Ui::GameUiContext& con
     case DialogStep::ChaosMixMode:
         return StepTheChaosMixMode(context);
     case DialogStep::JewelMenu:
-        return ChaosMix::StepTheJewelMenu(context);
+        return ChaosMix::StepTheJewelMenu(context, context.world.Runtime().chaosMix);
     case DialogStep::JewelChoice:
-        return ChaosMix::StepTheJewelChoice(context);
+        return ChaosMix::StepTheJewelChoice(context, context.world.Runtime().chaosMix, context.world.Runtime().chat);
     case DialogStep::JewelUnmix:
-        return ChaosMix::StepTheJewelUnmix(context);
+        return ChaosMix::StepTheJewelUnmix(context, context.world.Runtime().chaosMix, context.world.Runtime().chat);
     case DialogStep::JewelResult:
-        return ChaosMix::StepTheJewelResult(context);
+        return ChaosMix::StepTheJewelResult(context, context.world.Runtime().chaosMix);
     case DialogStep::ConfirmBox:
         return PersonalShop::StepTheConfirmBox(context, context.world.Runtime().social.confirmBox);
     case DialogStep::ShopDialog:

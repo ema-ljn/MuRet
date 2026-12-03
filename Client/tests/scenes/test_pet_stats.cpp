@@ -434,7 +434,7 @@ TEST(PetStatsTest, ResettingThePetsZeroesTheTableTheTabAndTheWindow)
     runtime.panels.delegated.pet = 2;
     runtime.pets[2].experience = 5;
     runtime.pets[0].word12 = 9;
-    Client::Pets::ResetThePets(runtime);
+    Client::Pets::ResetThePets(runtime.petWindow, runtime.panels.delegated.pet, runtime.pets);
     EXPECT_EQ(runtime.petWindow.tab, 0);
     EXPECT_EQ(runtime.panels.delegated.pet, 0);
     EXPECT_EQ(runtime.pets[2].experience, 0u);

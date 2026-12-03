@@ -84,6 +84,7 @@
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
 #include "support/LetterMeasure.h"
+#include "support/NpcStates.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingFrameTarget.h"
 #include "support/RecordingSink.h"
@@ -333,8 +334,8 @@ TEST_P(GameSceneNpcDialogCloseTest, EscapeSendsTheNpcCloseThroughTheSceneSession
     ASSERT_NO_FATAL_FAILURE(ChooseSlotThree(*online));
     const auto tested = std::make_unique<Harness>(online->log, &online->session);
     const Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcPanels(
-        tested->world, tested->cloth.random, Client::Items::InventoryServices{},
-        Client::Session::WiresOf(online->session).sendNpcWindow);
+        tested->world, Client::Tests::NpcStatesOf(tested->world), tested->cloth.random,
+        Client::Items::InventoryServices{}, Client::Session::WiresOf(online->session).sendNpcWindow);
     ASSERT_TRUE(tested->scene.Enter().HasValue());
     tested->scene.Step(tested->input);
     ASSERT_EQ(tested->scene.Failure(), std::nullopt);

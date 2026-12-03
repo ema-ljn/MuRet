@@ -5,6 +5,7 @@
 #include "Events/EventChipWindow.h"
 #include "Combat/Attackable.h"
 #include "Hero/HeroAttack.h"
+#include "Kernel/WorldRuntime.h"
 #include "Ui/OldWindowRuntime.h"
 #include "Items/InventoryMoves.h"
 #include "Kernel/ActorState.h"
@@ -96,7 +97,7 @@ Core::Expected<bool, std::string> HeroMovementHooks::IsAttackable(const Kernel::
 Core::Expected<void, std::string> HeroMovementHooks::TalkToTheNpc(Kernel::ActorState& hero,
                                                                   const Movement::HeroMovementContext& context) const
 {
-    return Npc::TalkToTheNpc(hero, context);
+    return Npc::TalkToTheNpc(hero, context, context.world.Runtime().chat, context.world.Runtime().quest);
 }
 
 Core::Expected<void, std::string>

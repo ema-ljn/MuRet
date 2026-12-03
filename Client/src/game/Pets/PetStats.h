@@ -2,7 +2,6 @@
 
 #include "GameApi.h"
 #include "Kernel/PetStats.h"
-#include "Kernel/WorldRuntime.h"
 
 #include <array>
 #include <cstddef>
@@ -34,10 +33,12 @@ struct WorldEntryResources;
 
 namespace Client::Pets
 {
+struct PetWindowState;
 
 // 0x420cd0, from 0x657670 on the way back to the selection: 0x723910 (the tab), 0x723911 (Ui::DelegatedPanels::pet)
 // and the three pets' fifteen dwords to 0. No rand().
-GAME_API void ResetThePets(Kernel::WorldRuntime& runtime);
+GAME_API void ResetThePets(PetWindowState& petWindow, std::uint8_t& window,
+                           std::array<Kernel::PetStats, Kernel::PetStatsCount>& pets);
 
 // 0x4221d0(type): with the own record opened and closed, the leadership (+0x36 + +0x20) and, for the horse, strength
 // (+0x18) and +0x2a; then, with type 0 or 1, that pet's next experience and +0xc..+0x12. With another type, only the

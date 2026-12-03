@@ -159,7 +159,7 @@ Core::Expected<void, std::string> ResetAfterLogout(const Kernel::WorldEntryResou
     if (!trainer.HasValue())
         return Core::Unexpected(trainer.Error());
     // Un false por caja ocupada conserva al entrenador, pero NO impide la cola.
-    Pets::ResetThePets(runtime);
+    Pets::ResetThePets(runtime.petWindow, world.Panels().delegated.pet, world.PetStats());
     PersonalShop::ResetThePersonalShops(world.PersonalShop());
     // 0x4c26ec..0x4c26fd: el recorrido de la cámara, 0x403300 y después 0x403d60 (que con +0x14c recién en 10000 no
     // borra a nadie).
@@ -172,8 +172,10 @@ Core::Expected<void, std::string> ResetAfterLogout(const Kernel::WorldEntryResou
 Core::Expected<void, std::string> RestoreTheCursor(const Kernel::WorldEntryResources& resources)
 {
     const Items::InventoryServices services = Items::InventoryServicesOf(resources);
-    return Items::ReturnTheCursorItem(
-        {.world = resources.world, .random = resources.cloth.random, .services = services});
+    return Items::ReturnTheCursorItem({.world = resources.world,
+                                       .items = resources.world.Runtime().items,
+                                       .random = resources.cloth.random,
+                                       .services = services});
 }
 
 void StopAudioForSceneReturn(Kernel::WorldState& world)

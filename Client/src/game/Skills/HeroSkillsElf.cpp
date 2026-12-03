@@ -227,6 +227,7 @@ Core::Expected<void, std::string> ElfBranch::Shoot()
     static const Items::InventoryServices NoServices{};
     const auto arrows = Items::CheckTheArrows(
         Items::InventoryMoveContext{.world = m_world,
+                                    .items = m_world.Runtime().items,
                                     .random = m_context.random,
                                     .services = m_context.inventory != nullptr ? *m_context.inventory : NoServices});
     if (!arrows.HasValue())

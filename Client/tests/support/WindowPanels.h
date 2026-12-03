@@ -16,6 +16,7 @@
 #include "Protocol/Outgoing.h"
 #include "Quests/Quests.h"
 #include "Ui/PanelRegistry.h"
+#include "support/NpcStates.h"
 
 #include <functional>
 #include <initializer_list>
@@ -31,12 +32,13 @@ public:
     WindowPanels(Kernel::WorldState& world, Crt::CrtRandom& random)
         : m_world(world), m_party(world, std::function<void(Protocol::Outgoing)>{}),
           m_hud(world, random, nullptr, nullptr),
-          m_npc(world, random, Items::InventoryServices{}, Npc::NpcWindowSender{}),
+          m_npc(world, NpcStatesOf(world), random, Items::InventoryServices{}, Npc::NpcWindowSender{}),
           m_castle(world, random, CastleSiege::CastleSender{}, nullptr, nullptr, nullptr,
                    std::function<Core::PixelSize()>{}),
           m_eventNpcs(std::function<void(Protocol::Outgoing)>{}),
-          m_quests(world, random, nullptr, std::function<void(Protocol::Outgoing)>{}),
-          m_pets(std::function<void(Protocol::Outgoing)>{}),
+          m_quests(world, world.Runtime().quest, world.Runtime().tables, random, nullptr,
+                   std::function<void(Protocol::Outgoing)>{}),
+          m_pets(world.Runtime().petWindow, std::function<void(Protocol::Outgoing)>{}),
           m_guild(world, world.Runtime().guild, world.Runtime().chat, Guild::GuildSender{})
     {
         Ui::PanelTable& table = m_world.Runtime().panelTable;

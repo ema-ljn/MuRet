@@ -429,8 +429,11 @@ Core::Expected<void, std::string> StepTheCameraTour(GameFrame& frame)
     const auto releaseTheUi = [&]() -> Core::Expected<void, std::string>
     {
         Kernel::WorldState& world = *frame.context.world;
-        if (auto returned = Items::ReturnTheCursorItem(Items::InventoryMoveContext{
-                .world = world, .random = frame.context.cloth->random, .services = inventory});
+        if (auto returned =
+                Items::ReturnTheCursorItem(Items::InventoryMoveContext{.world = world,
+                                                                       .items = world.Runtime().items,
+                                                                       .random = frame.context.cloth->random,
+                                                                       .services = inventory});
             !returned.HasValue())
             return returned;
         Ui::PanelRegistry panels(world, frame.context.cloth->random);

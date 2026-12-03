@@ -29,6 +29,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
 #include "support/Bytes.h"
+#include "support/NpcStates.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/RegisteredPanel.h"
 #include "support/SameBytes.h"
@@ -199,8 +200,8 @@ protected:
             m_sent.push_back(std::move(packet));
             return Client::Core::Expected<void, std::string>{};
         };
-        Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcs(*m_world, m_random,
-                                                                    Client::Items::InventoryServices{}, send);
+        Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcs(*m_world, Client::Tests::NpcStatesOf(*m_world),
+                                                                    m_random, Client::Items::InventoryServices{}, send);
         Client::Ui::PanelRegistry panels(*m_world, m_random);
         const Client::Ui::GameUiContext context{
             .world = *m_world, .random = m_random, .input = m_input, .mouseX = x, .mouseY = y, .sendNpcWindow = send};

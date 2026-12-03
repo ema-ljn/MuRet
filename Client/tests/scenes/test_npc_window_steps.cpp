@@ -39,6 +39,7 @@
 #include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
+#include "support/NpcStates.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
 #include "support/RegisteredPanel.h"
@@ -222,7 +223,7 @@ protected:
             return Client::Core::Expected<void, std::string>{};
         };
         npcPanels = std::make_unique<Client::Tests::RegisteredPanel<Client::Npc::NpcPanels>>(
-            world, random, services,
+            world, Client::Tests::NpcStatesOf(world), random, services,
             [this](Client::Protocol::Outgoing packet)
             {
                 sent.push_back(std::move(packet));
@@ -298,8 +299,10 @@ protected:
     [[nodiscard]] Client::Core::Expected<bool, std::string> AnswerTheWarnings()
     {
         return Client::PersonalShop::StepTheWarningAnswers(
-            Context(0, 0), Client::Items::InventoryMoveContext{.world = world, .random = random, .services = services},
-            world.Runtime().items);
+            Context(0, 0),
+            Client::Items::InventoryMoveContext{
+                .world = world, .items = world.Runtime().items, .random = random, .services = services},
+            world.Runtime().items, world.Runtime().chaosMix);
     }
 
     // What 0x555190 warned with type 2, in order.
@@ -838,7 +841,8 @@ TEST_F(NpcWindowStepsTest, ThePanel2000CheckboxAndConfirmationReachTheKeypad)
     EXPECT_EQ(world.Dialogs().current, 0x98);
     EXPECT_EQ(random.State(), before);
     world.Trade().warningByte = 1;
-    ASSERT_TRUE(Client::Npc::AnswerTheNpcWarning(context, 4).HasValue());
+    ASSERT_TRUE(
+        Client::Npc::AnswerTheNpcWarning(context, world.Runtime().items, world.Runtime().chaosMix, 4).HasValue());
     EXPECT_EQ(world.GameUi().field78abb20, 6);
 }
 

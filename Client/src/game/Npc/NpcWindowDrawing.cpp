@@ -1,6 +1,5 @@
 #include "Npc/NpcWindowDrawing.h"
 
-#include "CastleSiege/CastleSiegeState.h"
 #include "Core/Expected.h"
 #include "Math/X87.h"
 #include "Models/LogicalAccess.h"
@@ -15,7 +14,6 @@
 #include "Kernel/NpcGrids.h"
 #include "Kernel/WarehouseLock.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ZenText.h"
@@ -246,13 +244,13 @@ Core::Expected<void, std::string> DrawPanel2000Buttons(Ui::GameHudContext& conte
 }
 } // namespace
 
-Core::Expected<void, std::string> DrawTheNpcShop(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> DrawTheNpcShop(Ui::GameHudContext& context, Ui::PanelRegistry& panels,
+                                                 const NpcWindowState& npc, const Kernel::CastleTaxes& taxes)
 {
     if (!panels.IsOpen(Ui::NpcShopPanel))
         return {};
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::HudState& hud = context.hud;
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Ui::PanelState& state = context.world.Panels();
     context.world.GameUi().npcWindowX = ShopLeft;
     context.world.GameUi().npcWindowY = ShopTop;
@@ -273,7 +271,7 @@ Core::Expected<void, std::string> DrawTheNpcShop(Ui::GameHudContext& context, Ui
     auto taxFormat = TextOf(context, ShopTaxText, "0x5f4823");
     if (!taxFormat.HasValue())
         return Core::Unexpected(taxFormat.Error());
-    const std::string tax = Crt::Sprintf(taxFormat.Value(), runtime.castleSiege.taxes.shop);
+    const std::string tax = Crt::Sprintf(taxFormat.Value(), taxes.shop);
     DrawTitle(context, x + TitleLeft, y + TaxTop, tax);
 
     // 0x5f486a..0x5f4a37: buy and sell, pressed with the shop mode (0x78abb27) at 0 and at 1.
@@ -318,7 +316,7 @@ Core::Expected<void, std::string> DrawTheNpcShop(Ui::GameHudContext& context, Ui
     const float priceLeft = F32(static_cast<double>(repairAllLeft) - PriceBackLeft);
     const float priceTop = F32(static_cast<double>(footTop) + PriceBackTop);
     Quad(sprites, PriceBackSlot, priceLeft, priceTop, PriceBackWidth, PriceBackHeight, PriceBackDu, PriceBackDv);
-    const auto price = static_cast<std::uint32_t>(runtime.npcWindows.repairAllPrice);
+    const auto price = static_cast<std::uint32_t>(npc.repairAllPrice);
     const std::string amount = Ui::FormatZen(price);
     hud.textColors = PriceColors;
     SelectFont(context, FontKind::Bold);

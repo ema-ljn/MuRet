@@ -225,7 +225,8 @@ Core::Expected<void, std::string> ApplyTeleport(const Protocol::Movement::Telepo
 {
     // 0x4c7523: 0x5be150 va antes de leer/mover al héroe, también con el gate0 de Teleport.
     const Items::InventoryServices inventory = Items::InventoryServicesOf(resources);
-    if (auto returned = Items::ReturnTheCursorItem({resources.world, resources.cloth.random, inventory});
+    if (auto returned = Items::ReturnTheCursorItem(
+            {resources.world, resources.world.Runtime().items, resources.cloth.random, inventory});
         !returned.HasValue())
         return returned;
     auto& hero = Actors::PublishedHero(resources);

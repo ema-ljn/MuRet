@@ -334,7 +334,7 @@ Core::Expected<bool, std::string> AnswerThePriceDialog(const Ui::GameUiContext& 
 // 0x5d8e00..0x5dc790: the warning `kind` (from 1 to 6) with its answer.
 Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& context,
                                                    const Items::InventoryMoveContext& moves, std::int32_t kind,
-                                                   const Items::ItemsState& items)
+                                                   const Items::ItemsState& items, const ChaosMix::ChaosMixState& mix)
 {
     Kernel::TradeState& trade = context.world.Trade();
     const std::uint8_t answer = trade.warningByte;
@@ -352,7 +352,7 @@ Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& cont
     case 4:
         // The sale (0x5d8e0d and 0x5d931f), the mix (0x5d934f) and the 0x2000 panel's (0x5d9b82), from the NPC windows
         // (CL9 milestone 6).
-        if (auto answered = Npc::AnswerTheNpcWarning(context, kind); !answered.HasValue())
+        if (auto answered = Npc::AnswerTheNpcWarning(context, moves.items, mix, kind); !answered.HasValue())
             return Core::Unexpected(std::move(answered).Error());
         return false;
     case TradeWarningKind:
@@ -636,11 +636,12 @@ Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiCont
 
 Core::Expected<bool, std::string> StepTheWarningAnswers(const Ui::GameUiContext& context,
                                                         const Items::InventoryMoveContext& moves,
-                                                        const Items::ItemsState& items)
+                                                        const Items::ItemsState& items,
+                                                        const ChaosMix::ChaosMixState& mix)
 {
     const std::int32_t kind = context.world.Trade().warningKind;
     if (kind >= 1 && kind <= PriceWarningKind)
-        return AnswerTheWarning(context, moves, kind, items);
+        return AnswerTheWarning(context, moves, kind, items, mix);
     if (context.world.PersonalShop().dialogMode == ShopPriceMode)
         return AnswerThePriceDialog(context, moves, items);
     return true;

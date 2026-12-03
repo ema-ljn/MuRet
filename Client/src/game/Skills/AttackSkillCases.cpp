@@ -734,14 +734,14 @@ Core::Expected<void, std::string> SwingTheHands(const Kernel::ActorState& actor,
     constexpr std::int32_t FirstShield = 0xe12;
     constexpr std::int32_t PastShields = 0x1012;
     constexpr std::uint8_t RaiseSkill = 0x40;
-    constexpr std::int16_t DarkLordSkill = 0x117, ManaRune = 0x138;
+    constexpr std::int16_t DarkLordSkillEffect = 0x117, ManaRune = 0x138;
     const glm::vec3 handLight =
         skill == RaiseSkill ? glm::vec3{1.0f, std::bit_cast<float>(0x3f19999au), std::bit_cast<float>(0x3e99999au)}
                             : glm::vec3(1.0f);
     const auto swing = [&](std::size_t hand, std::uint32_t address) -> Core::Expected<void, std::string>
     {
         const glm::vec3 point = Effects::ActorBonePoint(actor, actor.hands[hand].bone, glm::vec3(0.0f), context.world);
-        if (auto made = CreateHighEffect({.type = DarkLordSkill,
+        if (auto made = CreateHighEffect({.type = DarkLordSkillEffect,
                                           .position = point,
                                           .angles = actor.angles,
                                           .light = handLight,
@@ -1264,7 +1264,7 @@ Core::Expected<void, std::string> LaunchThePierParts(const Kernel::ActorState& a
     constexpr glm::vec3 LaunchOffset{80.0f, 0.0f, 20.0f}; // 0x42a00000 and 0x41a00000
     constexpr std::size_t LaunchBone = 0;
     constexpr double Turn = 90.0, Halving = 2.0, Whole = 1.0; // 0x6b8948, 0x6b8818 and 0x6b87d4
-    constexpr std::int16_t PierPart = 0x116, DarkLordSkill = 0x117;
+    constexpr std::int16_t PierPart = 0x116, DarkLordSkillEffect = 0x117;
     const glm::vec3 point = Effects::ActorBonePoint(actor, LaunchBone, LaunchOffset, context.world);
     const double yaw = static_cast<double>(actor.angles.z);
     glm::vec3 aim{0.0f, 0.0f, static_cast<float>(static_cast<double>(victim.boundsTop) / Whole)};
@@ -1287,7 +1287,7 @@ Core::Expected<void, std::string> LaunchThePierParts(const Kernel::ActorState& a
     const glm::vec3 handLight{1.0f, std::bit_cast<float>(0x3f19999au), std::bit_cast<float>(0x3e99999au)};
     for (const std::int32_t subtype : {0, 1})
     {
-        if (auto made = CreateHighEffect({.type = DarkLordSkill,
+        if (auto made = CreateHighEffect({.type = DarkLordSkillEffect,
                                           .position = point,
                                           .angles = actor.angles,
                                           .light = handLight,

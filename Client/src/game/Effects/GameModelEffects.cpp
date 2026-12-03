@@ -26,6 +26,7 @@
 #include "Math/OriginalRotation.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
+#include "Assets/ModelIds.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -2053,8 +2054,8 @@ Core::Expected<void, std::string> StepGameModelEffect(ModelEffect& effect, const
              !Effects::IsCastleGateEffect(effect.type) && effect.type != 0x62c)
         return Core::Unexpected(std::string("0x5208a0: el paso del tipo de efecto con modelo no está portado"));
     // 0x52cbf4..0x52cc04: only the BMDs in [0xad, 0x151) advance the common animation.
-    constexpr std::int16_t FirstAnimatedModel = 0xad;
-    constexpr std::int16_t LastAnimatedModel = 0x151;
+    constexpr std::int16_t FirstAnimatedModel = static_cast<std::int16_t>(Assets::FirstAnimatedModel);
+    constexpr std::int16_t LastAnimatedModel = static_cast<std::int16_t>(Assets::AnimatedModelsEnd);
     const bool animated = effect.type >= FirstAnimatedModel && effect.type < LastAnimatedModel;
     StepModelEffect(effect, animated && effect.type != EarthquakeBurstEffect ? skeleton : nullptr);
     if (wholeStep)

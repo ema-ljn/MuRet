@@ -31,6 +31,7 @@
 #include "Effects/WizardModelEffects.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
+#include "Tables/SkillId.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -511,7 +512,7 @@ Core::Expected<void, std::string> StepTheSkill37(Kernel::ActorState& actor, std:
     constexpr Audio::SoundId ThrowSound = Sound::KnightSkill3Sound;
     RequestTheSound(context, ThrowSound);
     // 0x4f9f87: 0x59fb80(0x37, 0, 0, 0), the skill's slot in the own record.
-    constexpr std::uint8_t ThrowSkill = 0x37;
+    constexpr std::uint8_t ThrowSkill = Tables::FireSlashSkill;
     const std::int32_t index = OwnSkillIndex(context, ThrowSkill);
     // 0x4f9fae: 0x518cf0(0x5be, o+0x10, o+0x1c, o+0xf4, 0, o, o+0x8a, slot, 0, 0, 0) (Effects/SkillBurstEffects).
     // After it (0x4f9fb3..0x4fa47e): the own record opened and closed inline to set the speed of Player.bmd's action

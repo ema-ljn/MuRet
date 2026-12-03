@@ -21,6 +21,7 @@
 #include "Ui/Slider.h"
 #include "Ui/Widget.h"
 #include "Tables/TextIndex.h"
+#include "Assets/TextureSlots.h"
 
 #include <array>
 #include <cstddef>
@@ -39,9 +40,9 @@ namespace
 // (0x732, 13 × 13), the bar of op2_volume1 (0x734, 98 × 13) and the fill of op2_volume2 (0x733, 4 × 7)
 // at (3, 3, 95, 10). 0x61e8xx uploads them.
 constexpr Render::TextureSlot TopSlot{0x730};
-constexpr Render::TextureSlot LineSlot{0x72d};
+constexpr Render::TextureSlot LineSlot = Assets::TextureSlots::OptionsBack3;
 constexpr Render::TextureSlot CheckSlot{0x731};
-constexpr Render::TextureSlot CloseSlot{0x72f};
+constexpr Render::TextureSlot CloseSlot = Assets::TextureSlots::OptionsButtons;
 constexpr Ui::SliderParts SliderLook{.thumb = {.slot = Render::TextureSlot{0x732}, .width = 13, .height = 13},
                                      .track = {.slot = Render::TextureSlot{0x734}, .width = 98, .height = 13},
                                      .fill = {.slot = Render::TextureSlot{0x733}, .width = 4, .height = 7},

@@ -56,7 +56,7 @@ using Maps::FirstBloodCastleMap;
 using Maps::IsChaosCastle;
 using Maps::LastBloodCastleMap;
 constexpr std::uint8_t ChargedSkill = Tables::NovaSkill;
-constexpr std::uint8_t ReleasedChargedSkill = 0x3a;
+constexpr std::uint8_t ReleasedChargedSkill = Tables::NovaChargeSkill;
 // Skill.bmd: with 2, the skill asks for 0x200 in +0x78.
 constexpr std::size_t PartyOffset = Tables::SkillRecordLayout::Origin;
 constexpr std::size_t WeaponHands = 2; // 0x57d74c: +0xb6c and +0xbb4

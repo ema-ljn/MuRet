@@ -78,9 +78,9 @@ constexpr std::uint8_t PetSkill = Tables::EarthshakeSkill;
 // 0x5ba3e0: the Dark Lord's with text 1185 without a party.
 constexpr std::uint8_t PartySkill = 0x3f;
 // 0x5b958d and 0x5ba42a: the stat damage one (0x552470) and the two notes.
-constexpr std::uint8_t StatDamageSkill = 0x4c;
+constexpr std::uint8_t StatDamageSkill = Tables::ThunderBlastSkill;
 // 0x5b94cf..0x5b94e1: with the fourth argument at one of these, the Wizard does not write the magic.
-constexpr std::int32_t FirstSiegeSkill = 0x43;
+constexpr std::int32_t FirstSiegeSkill = Tables::FirstSiegeSkill;
 constexpr std::int32_t LastSiegeSkill = 0x45;
 // 0x5ba73c, case 0: the ones of classes 1 to 4 without a damage line (from 6 to 0x4c; outside that range, case 2).
 constexpr std::array<std::uint8_t, 26> NoDamageSkills{0x06, 0x0f, 0x10, 0x12, 0x1a, 0x1b, 0x1c, 0x1e, 0x1f,

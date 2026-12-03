@@ -50,7 +50,7 @@ namespace Client::Skills
 namespace
 {
 constexpr std::uint8_t ChargedSkill = Tables::NovaSkill;
-constexpr std::uint8_t ReleasedChargedSkill = 0x3a;
+constexpr std::uint8_t ReleasedChargedSkill = Tables::NovaChargeSkill;
 constexpr std::uint8_t PlayerObject = 1;
 constexpr std::uint32_t FrozenHeroFlag = 0x1000;
 using Maps::CastleSiegeMap;

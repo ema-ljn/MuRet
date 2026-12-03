@@ -10,6 +10,7 @@
 #include "Tables/TablesState.h"
 #include "Kernel/ItemState.h"
 #include "Tables/TextIndex.h"
+#include "Tables/SkillId.h"
 
 #include <algorithm>
 #include <array>
@@ -95,7 +96,7 @@ constexpr std::uint16_t StatFruit = 0x1a0f;
 constexpr std::array<std::size_t, 5> StatTexts{168, 169, 167, 166, 1900};
 // 0x180b: "%s %s" with the name of Skill.bmd's entry 30 + level and 102.
 constexpr std::uint16_t SkillJewel = 0x180b;
-constexpr std::uint32_t FirstJewelSkill = 30;
+constexpr std::uint32_t FirstJewelSkill = Tables::SummonGoblinSkill;
 constexpr std::size_t JewelText = 102;
 // 0x1a0a searches the table at 0x7681eb8 (in steps of 0x36 bytes up to 0x7688ab8) for the word of 0x6c9338[level].
 constexpr std::uint16_t TransformationRing = 0x1a0a;

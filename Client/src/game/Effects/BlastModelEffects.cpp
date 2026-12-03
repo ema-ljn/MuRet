@@ -26,6 +26,7 @@
 #include "Terrain/DynamicWorldLight.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
+#include "Assets/ModelIds.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -630,7 +631,8 @@ void FinishTheStep(ModelEffect& effect, const Models::Skeleton* skeleton, const 
     }
     if (tail != Tail::LifeOnly)
     {
-        constexpr std::int16_t FirstAnimatedModel = 0xad, LastAnimatedModel = 0x151;
+        constexpr std::int16_t FirstAnimatedModel = static_cast<std::int16_t>(Assets::FirstAnimatedModel),
+                               LastAnimatedModel = static_cast<std::int16_t>(Assets::AnimatedModelsEnd);
         if (effect.type >= FirstAnimatedModel && effect.type < LastAnimatedModel)
         {
             // 0x52cc21: the action in the model's table; 0x4ec200 with +0xd8 and, when done, the keys and 0xff.

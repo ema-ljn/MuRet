@@ -244,9 +244,9 @@ constexpr std::int32_t JewelDialog = 0xa6;
 constexpr std::uint8_t NoSoccerScore = 0xff;
 
 // 0x4da070: the F3 40 commands.
-constexpr std::uint8_t CommandEffect = 0;
-constexpr std::uint8_t CommandNotice = 1;
-constexpr std::uint8_t CommandSound = 2;
+constexpr std::uint8_t EffectCommand = 0;
+constexpr std::uint8_t NoticeCommand = 1;
+constexpr std::uint8_t SoundCommand = 2;
 constexpr std::uint8_t CommandMessage = 3;
 constexpr std::uint8_t CommandDialog = 5;
 constexpr std::uint8_t CommandFixedNotice = 6;
@@ -1225,14 +1225,14 @@ private:
             return MessageBoxOf(CommandTextBase + command, "0x4da215");
         switch (command)
         {
-        case CommandEffect:
+        case EffectCommand:
             return FireworkAt(packet.value5, packet.value6);
-        case CommandNotice:
+        case NoticeCommand:
         {
             const std::size_t base = packet.value5 >= HighNoticeFrom ? HighNoticeBase : LowNoticeBase;
             return MessageBoxOf(base + packet.value5, "0x4da15f");
         }
-        case CommandSound:
+        case SoundCommand:
             Play(CommandSoundId);
             return {};
         case CommandMessage:

@@ -22,6 +22,7 @@
 #include "Ui/TextField.h"
 #include "Ui/Widget.h"
 #include "Tables/TextIndex.h"
+#include "Assets/TextureSlots.h"
 
 #include <algorithm>
 #include <array>
@@ -39,10 +40,11 @@ namespace
 {
 constexpr int BoxWidth = 454;
 constexpr int BoxHeight = 406;
-constexpr Render::TextureSlot NameBackSlot{0xc}; // Interface\cha_id.tga
-constexpr Render::TextureSlot ClassSlot{0xd};    // Interface\cha_bt.tga, 4 cuadros
-constexpr Render::TextureSlot OkSlot{0x724};     // message_ok_b_all.tga, the notice's
-constexpr Render::TextureSlot CancelSlot{0x725}; // loding_cancel_b_all.tga
+constexpr Render::TextureSlot NameBackSlot = Assets::TextureSlots::SelectionCharacterId; // Interface\cha_id.tga
+constexpr Render::TextureSlot ClassSlot =
+    Assets::TextureSlots::SelectionCharacterButtons;                           // Interface\cha_bt.tga, 4 cuadros
+constexpr Render::TextureSlot OkSlot = Assets::TextureSlots::OkButton;         // message_ok_b_all.tga, the notice's
+constexpr Render::TextureSlot CancelSlot = Assets::TextureSlots::CancelButton; // loding_cancel_b_all.tga
 constexpr int NameBackTop = 317;
 constexpr int NameBackWidth = 346;
 constexpr int NameBackHeight = 38;

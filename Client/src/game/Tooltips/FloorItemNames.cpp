@@ -24,6 +24,7 @@
 #include "Crt/SprintfFormat.h"
 #include "Tables/TextIndex.h"
 #include "Tooltips/TooltipsTexts.h"
+#include "Tables/SkillId.h"
 
 #include <array>
 #include <cstddef>
@@ -79,7 +80,7 @@ constexpr std::int32_t GoldLevel = 7;
 constexpr std::int32_t MiddleFirstLevel = 3;
 constexpr std::int32_t HighFirstLevel = 5;
 // 0x5bae3e..0x5bae4f: 0x1a1d's skill, level + 30 (0x76bd1d8 + 0x3c · (level + 30)), and text 102.
-constexpr std::uint32_t FirstScrollSkill = 30;
+constexpr std::uint32_t FirstScrollSkill = Tables::SummonGoblinSkill;
 // 0x5bb5e7.., 0x5bb66f and 0x5bb696: the texts of the skill (176, and " +" and 179 with 0x1c15), the option (177) and
 // the luck (178).
 constexpr std::size_t SkillText = 176;

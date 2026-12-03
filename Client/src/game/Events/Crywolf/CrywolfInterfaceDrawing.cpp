@@ -255,10 +255,7 @@ Render::OriginalQuad QuadOf(std::uint16_t slot, float x, float y, float width, f
 Core::Expected<std::string_view, std::string> TextOf(const Ui::GameHudContext& context, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(context.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
+    return Ui::TextOrError(context.texts, index, where);
 }
 
 // wsprintfA into the 300-byte stack buffer.

@@ -5,7 +5,6 @@
 
 #include "Core/Expected.h"
 #include "Core/Log.h"
-#include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
 #include "Protocol/Social/Duel.h"
 #include "Protocol/Outgoing.h"
@@ -164,33 +163,10 @@ std::string NameText(std::span<const std::byte> name)
     return text;
 }
 
-Core::Expected<void, std::string> MessageText(const Kernel::WorldEntryResources& resources, std::string_view text,
-                                              std::int32_t type, std::string_view where)
-{
-    if (resources.textMeasure == nullptr)
-        return Core::Unexpected(std::format("{}: el mensaje sin el medidor de los textos", where));
-    const Core::PixelSize screen = resources.screen ? resources.screen() : Core::PixelSize{640, 480};
-    return Chat::AddGameMessage(resources.world.Runtime(), *resources.textMeasure, screen, {}, text, type);
-}
-
 Core::Expected<std::string_view, std::string> TextOf(const Kernel::WorldEntryResources& resources, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(resources.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
-}
-
-// 0x555190("", text `index`, type): the names the original passes (0x576799c.., 0x57679c8..) are empty .bss buffers,
-// like InventoryServices::systemMessage's (*inferred*, 08 P-C72).
-Core::Expected<void, std::string> Message(const Kernel::WorldEntryResources& resources, std::size_t index,
-                                          std::int32_t type, std::string_view where)
-{
-    auto text = TextOf(resources, index, where);
-    if (!text.HasValue())
-        return Core::Unexpected(std::move(text).Error());
-    return MessageText(resources, text.Value(), type, where);
+    return Ui::TextOrError(resources.texts, index, where);
 }
 
 // The warning of a packet the original takes outside what is defined (it writes or reads past an array): MuRet
@@ -414,9 +390,9 @@ Core::Expected<void, std::string> ApplyTradeResponse(const Protocol::Social::Tra
                                                      const Kernel::WorldEntryResources& resources)
 {
     if (response.response == TradeRefused)
-        return Message(resources, TradeRefusedText, Ui::ErrorMessage, "0x4d56d4");
+        return GameMessage(resources, TradeRefusedText, Ui::ErrorMessage, "0x4d56d4");
     if (response.response == TradeBusy)
-        return Message(resources, TradeBusyText, Ui::ErrorMessage, "0x4d5594");
+        return GameMessage(resources, TradeBusyText, Ui::ErrorMessage, "0x4d5594");
     if (response.response != TradeAccepted)
         return {};
     Kernel::WorldState& world = resources.world;
@@ -557,7 +533,7 @@ Core::Expected<void, std::string> ApplyTradeResult(const Protocol::Social::Trade
     }
     if (result.result == TradeCancelled)
     {
-        if (auto shown = Message(resources, TradeCancelledText, Ui::ErrorMessage, "0x4d5838"); !shown.HasValue())
+        if (auto shown = GameMessage(resources, TradeCancelledText, Ui::ErrorMessage, "0x4d5838"); !shown.HasValue())
             return shown;
         trade.changed = 0;
         for (std::size_t slot = 0; slot < trade.otherGrid.size(); ++slot)
@@ -569,12 +545,12 @@ Core::Expected<void, std::string> ApplyTradeResult(const Protocol::Social::Trade
     }
     if (result.result == TradeNoRoom)
     {
-        if (auto shown = Message(resources, TradeNoRoomText, Ui::ErrorMessage, "0x4d588a"); !shown.HasValue())
+        if (auto shown = GameMessage(resources, TradeNoRoomText, Ui::ErrorMessage, "0x4d588a"); !shown.HasValue())
             return shown;
     }
     if (result.result == TradeTime)
     {
-        if (auto shown = Message(resources, TradeTimeText, Ui::ErrorMessage, "0x4d58a6"); !shown.HasValue())
+        if (auto shown = GameMessage(resources, TradeTimeText, Ui::ErrorMessage, "0x4d58a6"); !shown.HasValue())
             return shown;
         Ui::PushDialog(runtime.dialogs, 0);
     }
@@ -609,7 +585,7 @@ Core::Expected<void, std::string> ApplyPartyRequestResult(const Protocol::Party:
 {
     if (result.result < PartyResultTexts.size())
     {
-        if (auto shown = Message(resources, PartyResultTexts[result.result], Ui::ErrorMessage, "0x4e3f80");
+        if (auto shown = GameMessage(resources, PartyResultTexts[result.result], Ui::ErrorMessage, "0x4e3f80");
             !shown.HasValue())
             return shown;
     }
@@ -649,7 +625,7 @@ Core::Expected<void, std::string> ApplyPartyLeft(const Protocol::Party::PartyLef
 {
     Kernel::WorldRuntime& runtime = resources.world.Runtime();
     runtime.hud.partyCount = 0;
-    if (auto shown = Message(resources, PartyLeftText, Ui::ErrorMessage, "0x4e40b1"); !shown.HasValue())
+    if (auto shown = GameMessage(resources, PartyLeftText, Ui::ErrorMessage, "0x4e40b1"); !shown.HasValue())
         return shown;
     // 0x4e40b6..0x4e415e: with the count already at 0, the name search does not run and 0x6c8e50 stays at −1.
     if (runtime.movement.followTarget >= 0)
@@ -695,8 +671,8 @@ Core::Expected<void, std::string> ApplyDuelStart(const Protocol::Social::DuelSta
     if (!format.HasValue())
         return Core::Unexpected(std::move(format).Error());
     const std::string rival = NameText(duel.rivalName);
-    if (auto shown =
-            MessageText(resources, Crt::Sprintf(format.Value(), std::string_view(rival)), Ui::ErrorMessage, "0x4dac90");
+    if (auto shown = GameMessageText(resources, Crt::Sprintf(format.Value(), std::string_view(rival)), Ui::ErrorMessage,
+                                     "0x4dac90");
         !shown.HasValue())
         return shown;
     if (start.result != 0)
@@ -713,7 +689,7 @@ Core::Expected<void, std::string> ApplyDuelEnd(const Protocol::Social::DuelEnd& 
     duel.rivalKey = end.key;
     CopyUpToTheZero(duel.rivalName, end.name);
     duel.rivalName.back() = std::byte{0};
-    if (auto shown = Message(resources, DuelEndedText, Ui::ErrorMessage, "0x4e4d4b"); !shown.HasValue())
+    if (auto shown = GameMessage(resources, DuelEndedText, Ui::ErrorMessage, "0x4e4d4b"); !shown.HasValue())
         return shown;
     if (runtime.guildBattle.timeKind == DuelEndClearsTime)
         runtime.guildBattle.timeValue = 0;
@@ -789,7 +765,7 @@ Core::Expected<void, std::string> ApplyShopNotice(const Protocol::PersonalShop::
     if (text.size() >= ShopNoticeBufferSize)
         return Core::Unexpected(std::format("0x4e4f93: el texto {} con el nombre no entra en los {} bytes de la pila",
                                             ShopNoticeText, ShopNoticeBufferSize));
-    return MessageText(resources, text, Ui::SystemMessage, "0x4e4fa3");
+    return GameMessageText(resources, text, Ui::SystemMessage, "0x4e4fa3");
 }
 
 void ApplyOtherShopTitle(const Protocol::PersonalShop::ShopTitle& title, Kernel::WorldState& world)
@@ -823,7 +799,7 @@ Core::Expected<void, std::string> ApplyShopOwnerLeft(const Protocol::PersonalSho
         if (!closed.HasValue())
             return Core::Unexpected(std::move(closed).Error());
     }
-    return Message(resources, ShopOwnerLeftText, Ui::ErrorMessage, "0x4e5009");
+    return GameMessage(resources, ShopOwnerLeftText, Ui::ErrorMessage, "0x4e5009");
 }
 
 void ApplyDuelScore(const Protocol::Social::DuelScore& score, Kernel::WorldState& world)

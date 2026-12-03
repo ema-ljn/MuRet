@@ -1,10 +1,11 @@
 #include "Hud/Dialogs/GameDialogDrawing.h"
 
+#include "Ui/GameWindowDrawing.h"
+#include "Kernel/ActorSearch.h"
 #include "Actors/ActorName.h"
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Items/ItemsState.h"
-#include "Render/OriginalQuad.h"
 #include "Render/PackedColor.h"
 #include "Render/SpriteBatch.h"
 #include "Render/SpriteVertex.h"
@@ -568,8 +569,6 @@ constexpr std::size_t WarRequestText = 430;
 constexpr std::size_t WarQuestionText = 431;
 constexpr std::size_t TypedWarQuestionText = 432;
 constexpr int WarRowStep = 6;
-// 0x5110d0: the 400 it walks; with none, 400.
-constexpr std::size_t KeySearched = 400;
 
 // 0x630af0..0x630cb8 (0x7d, CL9 milestone 8; also 0x71 and 0x95, from other waves): the number EDIT ([0x5763508])
 // shown (+4(0)) with +0x4c at 9 (0x468477's black and digits only), the background at 0 (+0x44(0, 0, 0, 0)), cap 7
@@ -616,18 +615,7 @@ bool MouseIn(const Frame& frame, int left, int top, int right, int bottom)
 // 0x621b60(slot, x, y, w, h, 0, 0, du, dv, 1, 1, 0): scaled in size and position, without alpha.
 void Quad(Frame& frame, std::uint16_t slot, float x, float y, float width, float height, float du, float dv)
 {
-    frame.context.sprites.Quad(Render::OriginalQuad{.slot = Render::TextureSlot{slot},
-                                                    .x = x,
-                                                    .y = y,
-                                                    .width = width,
-                                                    .height = height,
-                                                    .u = 0.0f,
-                                                    .v = 0.0f,
-                                                    .du = du,
-                                                    .dv = dv,
-                                                    .scaleSize = true,
-                                                    .scalePosition = true,
-                                                    .alpha = 0.0f});
+    Ui::WindowDrawing::Quad(frame.context.sprites, slot, x, y, width, height, du, dv);
 }
 
 // 0x459ec0
@@ -1712,20 +1700,6 @@ void DrawTheConfirmBox(Frame& frame)
     }
 }
 
-// 0x5110d0([0x78aba4c]): the first live one of the 400 whose +0x1f4 (MOVSX) is the stored key, which /party sets with
-// MOVSX and the 40 unsigned; with none, 400.
-std::size_t InviterOf(const Kernel::WorldState& world, std::int32_t key)
-{
-    const auto actors = world.Actors();
-    for (std::size_t index = 0; index < KeySearched; ++index)
-    {
-        const Kernel::ActorState& actor = actors[index];
-        if (actor.alive && static_cast<std::int32_t>(static_cast<std::int16_t>(actor.key)) == key)
-            return index;
-    }
-    return KeySearched;
-}
-
 // The trade partner's name (0x78aba1c, with its terminator), up to the first 0.
 std::string_view TradeNameOf(const Kernel::TradeState& trade)
 {
@@ -1744,7 +1718,7 @@ Core::Expected<void, std::string> DrawTheInvitation(Frame& frame, std::int32_t i
     if (id == PartyInviteDialog)
     {
         const Kernel::WorldState& world = frame.context.world;
-        const Kernel::ActorState& inviter = world.Actors()[InviterOf(world, frame.runtime.party.requestKey)];
+        const Kernel::ActorState& inviter = world.Actors()[Kernel::ActorWithKey(world, frame.runtime.party.requestKey)];
         DrawCentered(frame, InvitationRowY - PartyRowStep, Crt::Sprintf(format.Value(), Actors::ChatNameOf(inviter)));
         auto question = TextOf(frame, PartyQuestionText);
         if (!question.HasValue())

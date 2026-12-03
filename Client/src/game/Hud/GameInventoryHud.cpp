@@ -49,7 +49,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -65,6 +64,8 @@ using Items::ItemSizeOf;
 using Render::BlendMode;
 using Render::Color;
 using Ui::WindowDrawing::DrawTheGridBoxes;
+using Ui::WindowDrawing::DrawTheWindowBack;
+using Ui::WindowDrawing::Quad;
 using Ui::WindowDrawing::SetWarningColor;
 
 constexpr Color White{1.0f, 1.0f, 1.0f, 1.0f};
@@ -110,37 +111,7 @@ Models::LogicalAccess OwnAccess(Ui::GameHudContext& context)
 Core::Expected<std::string_view, std::string> TextOf(const Ui::GameHudContext& context, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(context.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
-}
-
-// 0x621b60(slot, x, y, w, h, u, v, du, dv, 1, 1, 0): scaled in size and position, no alpha.
-void Quad(Render::SpriteBatch& sprites, std::uint16_t slot, float x, float y, float width, float height, float du,
-          float dv)
-{
-    sprites.Quad(Render::OriginalQuad{.slot = Render::TextureSlot{slot},
-                                      .x = x,
-                                      .y = y,
-                                      .width = width,
-                                      .height = height,
-                                      .u = 0.0f,
-                                      .v = 0.0f,
-                                      .du = du,
-                                      .dv = dv,
-                                      .scaleSize = true,
-                                      .scalePosition = true,
-                                      .alpha = 0.0f});
-}
-
-// The mouse as float against the float box: left ≤ x < left + size, with the sum on the x87.
-bool MouseInSquare(const Ui::GameHudContext& context, float left, float top, float size)
-{
-    const auto x = static_cast<double>(static_cast<float>(context.mouse.x));
-    const auto y = static_cast<double>(static_cast<float>(context.mouse.y));
-    return static_cast<double>(left) <= x && x < static_cast<double>(left) + static_cast<double>(size) &&
-           static_cast<double>(top) <= y && y < static_cast<double>(top) + static_cast<double>(size);
+    return Ui::TextOrError(context.texts, index, where);
 }
 
 // SelectObject on the text DC: the font the following texts measure and draw with.
@@ -189,17 +160,6 @@ namespace
 {
 // ---------------------------------------------------------------------------------------------------------------
 // The window (0x5f2340).
-
-// 0x5ee220(x, y, line): the 190 × 433 background in two textures and, with `line`, the trade line at y + 225.
-void DrawWindowBack(Render::SpriteBatch& sprites, std::int32_t x, std::int32_t y, bool line)
-{
-    const auto left = static_cast<float>(x);
-    const auto top = static_cast<float>(y);
-    Quad(sprites, 0x104, left, top, 190.0f, 256.0f, 0.7421875f, 1.0f);
-    Quad(sprites, 0x105, left, F32(static_cast<double>(top) + 256.0), 190.0f, 177.0f, 0.7421875f, 0.69140625f);
-    if (line)
-        Quad(sprites, 0x117, left, F32(static_cast<double>(top) + 225.0), 190.0f, 10.0f, 0.7421875f, 0.625f);
-}
 
 // 0x5e2460: the backgrounds of the twelve equipment slots, each in its item's warning color, with the own record open
 // around them (3848 rand() when closing it without other accesses) and another access inside for the class: the
@@ -261,7 +221,7 @@ Core::Expected<void, std::string> DrawFootButton(Ui::GameHudContext& context, st
                                                  std::size_t help, int above, std::string_view where)
 {
     Quad(context.sprites, slot, x, y, 24.0f, 24.0f, 0.75f, 0.75f);
-    if (!MouseInSquare(context, x, y, 24.0f))
+    if (!Ui::WindowDrawing::MouseInSquare(context, x, y, 24.0f))
         return {};
     SelectFont(context, Render::Text::FontKind::Normal);
     context.hud.textColors = Render::Text::TextColors{.text = Render::PackedColor{0xffffffffu},
@@ -314,7 +274,7 @@ Core::Expected<void, std::string> DrawTheInventory(Ui::GameHudContext& context, 
     constexpr std::int32_t y = 0;
     hud.inventoryX = x;
     hud.inventoryY = y;
-    DrawWindowBack(sprites, x, y, false);
+    DrawTheWindowBack(sprites, x, y);
     DrawTheEquipmentSlots(context, x, y);
     DrawTheGridBoxes(sprites, F32(static_cast<double>(x) + 15.0), F32(static_cast<double>(y) + 200.0),
                      world.Inventory().cells, Kernel::InventoryColumns, Kernel::InventoryColumns);
@@ -388,7 +348,7 @@ Core::Expected<void, std::string> DrawTheInventory(Ui::GameHudContext& context, 
     {
         const bool shopOpen = panels.IsOpen(Ui::PersonalShopPanel) || panels.IsOpen(Ui::OtherShopPanel);
         Quad(sprites, shopOpen ? 0x658 : 0x657, shopX, footY, 24.0f, 24.0f, 0.75f, 0.75f);
-        if (MouseInSquare(context, shopX, footY, 24.0f))
+        if (Ui::WindowDrawing::MouseInSquare(context, shopX, footY, 24.0f))
         {
             SelectFont(context, Render::Text::FontKind::Normal);
             hud.textColors = Render::Text::TextColors{.text = Render::PackedColor{0xffffffffu},
@@ -963,7 +923,7 @@ Core::Expected<void, std::string> DrawTheTradeWindow(Ui::GameHudContext& context
     const float footY = TradePlace(y, FootTop);
     const float moneyX = TradePlace(x, MoneyButtonLeft);
     TradeQuad(sprites, MoneySlot, moneyX, footY);
-    if (MouseInSquare(context, moneyX, footY, ButtonSize))
+    if (Ui::WindowDrawing::MouseInSquare(context, moneyX, footY, ButtonSize))
     {
         if (context.leftDown)
             TradeQuad(sprites, MoneyPressedSlot, moneyX, footY);
@@ -975,7 +935,7 @@ Core::Expected<void, std::string> DrawTheTradeWindow(Ui::GameHudContext& context
     sprites.SetColor(trade.okWait > 0 ? Color{1.0f, 0.0f, 0.0f, 1.0f} : White);
     TradeQuad(sprites, trade.ownOk == 0 ? OkOffSlot : OkOnSlot, okX, footY);
     sprites.SetColor(White);
-    if (MouseInSquare(context, okX, footY, ButtonSize))
+    if (Ui::WindowDrawing::MouseInSquare(context, okX, footY, ButtonSize))
     {
         if (auto help = TradeHelp(context, okX, footY, TradeOkHelpText, "0x5f3fd5"); !help.HasValue())
             return help;
@@ -983,7 +943,7 @@ Core::Expected<void, std::string> DrawTheTradeWindow(Ui::GameHudContext& context
     // 0x5f3ff8..0x5f40c9: close and its help.
     const float closeX = TradePlace(x, CloseLeft);
     TradeQuad(sprites, CloseSlot, closeX, footY);
-    if (MouseInSquare(context, closeX, footY, ButtonSize))
+    if (Ui::WindowDrawing::MouseInSquare(context, closeX, footY, ButtonSize))
     {
         if (auto help = TradeHelp(context, closeX, footY, TradeCloseHelpText, "0x5f40aa"); !help.HasValue())
             return help;
@@ -1278,7 +1238,7 @@ Core::Expected<void, std::string> DrawThePersonalShopWindow(Ui::GameHudContext& 
     const std::int32_t x = shops.windowX;
     const std::int32_t y = shops.windowY;
     // 0x5f307e..0x5f30f9: 0x5ee220(x, y, 0), in white, the bold font and the title centered at 120 · W / 640.
-    DrawWindowBack(sprites, x, y, false);
+    DrawTheWindowBack(sprites, x, y);
     sprites.SetColor(White);
     SelectFont(context, FontKind::Bold);
     context.hud.textColors = ShopTitleColors;

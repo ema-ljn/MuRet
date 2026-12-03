@@ -35,7 +35,6 @@
 #include <cstdint>
 #include <format>
 #include <functional>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -186,10 +185,7 @@ constexpr Render::Text::TextColors KickHelpColors{.text = Render::PackedColor{0x
 Core::Expected<std::string_view, std::string> TextOf(const Ui::GameHudContext& context, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(context.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
+    return Ui::TextOrError(context.texts, index, where);
 }
 // A ten-byte name up to its first 0 (strcmp between the hero's +0x1d9 and 0x77f3cd0's slot; *inferred* with ten
 // letters, where strcmp goes on into the hero's +0x1e3 against the 0 at the slot's +0xa).

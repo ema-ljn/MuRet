@@ -3,7 +3,6 @@
 #include "Core/Expected.h"
 #include "Math/X87.h"
 #include "Protocol/Events/Events.h"
-#include "Protocol/Outgoing.h"
 #include "Math/RoundedMath.h"
 #include "Render/PackedColor.h"
 #include "Render/SpriteBatch.h"
@@ -186,19 +185,7 @@ bool Hovered(const Ui::GameHudContext& context, float left, float top, float wid
 Core::Expected<std::string_view, std::string> TextOf(const Tables::TextTable* texts, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
-}
-
-Result Send(const Ui::GameUiContext& context, Protocol::Outgoing packet, std::string_view where)
-{
-    if (context.chat == nullptr)
-        return Core::Unexpected(std::format("{}: el send() sin el contexto de la sesión", where));
-    if (context.chat->send)
-        context.chat->send(std::move(packet));
-    return {};
+    return Ui::TextOrError(texts, index, where);
 }
 
 // 0x5e6d34..0x5e6dab with 0x6c7b8c at 1: GetText of the EDIT (vtable + 0x50, up to 0xff bytes) onto the stack and the
@@ -240,7 +227,7 @@ Result StepTheSerialNumber(const Ui::GameUiContext& context)
         auto pieces = SerialPiecesOf(runtime.chatInput.dialogEdit);
         if (!pieces.HasValue())
             return Core::Unexpected(std::move(pieces).Error());
-        if (auto sent = Send(context, Protocol::Events::WriteSerialNumber(pieces.Value()), "0x5e7184");
+        if (auto sent = Chat::SendRaw(context.chat, Protocol::Events::WriteSerialNumber(pieces.Value()), "0x5e7184");
             !sent.HasValue())
             return sent;
     }
@@ -270,7 +257,8 @@ Result StepTheCloseButton(const Ui::GameUiContext& context, Ui::PanelRegistry& p
     mouse.pendingClick = false;
     mouse.updateTime = 0;
     mouse.updateTimeMax = CloseMouseUpdateTimeMax;
-    if (auto sent = Send(context, Protocol::Events::WriteEventWindowLeave(), "0x5e739e"); !sent.HasValue())
+    if (auto sent = Chat::SendRaw(context.chat, Protocol::Events::WriteEventWindowLeave(), "0x5e739e");
+        !sent.HasValue())
         return sent;
     runtime.panels.field78abb00 = 0;
     if (auto closed = panels.Close(Ui::InventoryPanel); !closed.HasValue())
@@ -556,7 +544,8 @@ Core::Expected<void, std::string> StepTheEventChipWindow(const Ui::GameUiContext
         if (InBox(context.mouseX, context.mouseY, ButtonLeft, MutoButtonTop, ButtonWidth, MutoButtonHeight) &&
             mouse.releasedClick)
         {
-            if (auto sent = Send(context, Protocol::Events::WriteMutoNumberRequest(), "0x5e67a0"); !sent.HasValue())
+            if (auto sent = Chat::SendRaw(context.chat, Protocol::Events::WriteMutoNumberRequest(), "0x5e67a0");
+                !sent.HasValue())
                 return sent;
             mouse.releasedClick = false;
         }
@@ -573,9 +562,9 @@ Core::Expected<void, std::string> StepTheEventChipWindow(const Ui::GameUiContext
             if (place != -1)
             {
                 const auto type = static_cast<std::uint8_t>(static_cast<std::uint32_t>(window - 1) & 0xffu);
-                if (auto sent =
-                        Send(context, Protocol::Events::WriteEventChipRegister(type, static_cast<std::uint8_t>(place)),
-                             "0x5e6bc9");
+                if (auto sent = Chat::SendRaw(
+                        context.chat, Protocol::Events::WriteEventChipRegister(type, static_cast<std::uint8_t>(place)),
+                        "0x5e6bc9");
                     !sent.HasValue())
                     return sent;
             }

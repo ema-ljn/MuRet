@@ -230,12 +230,16 @@ steps out of `GameClient`'s constructor (`AttachTheAudio`, `KeepTheTables`), wit
 **Branch** `refactor/ar6.1-one-port`. **Files:** a script `Client/tools/architecture/find_double_ports.py` (with its
 `unittest`) that lists the original's entry addresses defined by more than one MuRet function; the copies it confirms.
 
-- [ ] Run the script and read each of its 73 addresses: a thin wrapper that calls the shared function is not a copy;
-      a second body that redoes the work is. Write the table into the PR.
-- [ ] For each real copy, a test runs both on the same inputs (the item glow plan's way, #428); equal results, one
-      goes. A difference stops that row: it becomes a `fix(client)` PR of its own.
-- [ ] The clones the original itself has, factored where behavior does not change: `Skill55cbc0` and `Skill55faa0`,
-      Kalima's particle kernels, the selection and the trials, the two blocks of `Cloth.cpp`.
+- [x] Run the script and read each of its 73 addresses: a thin wrapper that calls the shared function is not a copy;
+      a second body that redoes the work is. Write the table into the PR. (The script found 81 on the branch's base;
+      72 are left, all wrappers, parts of one function, call sites or deliberate variants.)
+- [x] For each real copy, a test runs both on the same inputs (the item glow plan's way, #428); equal results, one
+      goes. A difference stops that row: it becomes a `fix(client)` PR of its own. (Bodies equal token for token went
+      without a test; the cloth's matrices, the warehouse's atoi and the item clock's ftol ran against the shared port
+      on millions of inputs with no difference.)
+- [x] The clones the original itself has, factored where behavior does not change: `Skill55cbc0` and `Skill55faa0`,
+      Kalima's particle kernels, the selection and the trials, the two blocks of `Cloth.cpp`. (The kernels share the
+      particle's move, light scale and countdown; each kernel's own step stays, as its constants and order differ.)
 
 ### AR6.2 (test): the shared test support
 

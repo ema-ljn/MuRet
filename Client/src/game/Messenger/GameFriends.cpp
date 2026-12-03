@@ -53,7 +53,9 @@ std::string CString(std::string_view text)
     return std::string(text.substr(0, text.find('\0')));
 }
 
-Core::Expected<std::string, std::string> TextOf(const Tables::TextTable* texts, std::size_t index)
+} // namespace
+
+Core::Expected<std::string, std::string> MessengerText(const Tables::TextTable* texts, std::size_t index)
 {
     const std::optional<std::string_view> text = Ui::TextAt(texts, index);
     if (!text)
@@ -71,7 +73,6 @@ Core::Expected<void, std::string> SystemMessage(Kernel::WorldRuntime& runtime,
         return Core::Unexpected(std::string(where) + ": no hay con qué medir el mensaje");
     return Chat::AddGameMessage(runtime, *measure, screen, "", text, Ui::SystemMessage);
 }
-} // namespace
 
 Ui::OldWindowTexts OldWindowTextsOf(const Tables::TextTable* texts)
 {
@@ -147,7 +148,7 @@ Core::Expected<void, std::string> OpenTheFriends(const FriendsOpenContext& conte
     }
     if (level < Ui::FriendsLevel)
     {
-        auto text = TextOf(context.texts, Ui::FriendsLevelText);
+        auto text = MessengerText(context.texts, Ui::FriendsLevelText);
         if (!text.HasValue())
             return Core::Unexpected(std::move(text).Error());
         if (Ui::SaidRecently(runtime.chat.log, text.Value(), 1))
@@ -163,7 +164,7 @@ Core::Expected<void, std::string> OpenTheFriends(const FriendsOpenContext& conte
     Ui::SlideBanner& slides = runtime.hud.slides;
     if (!Ui::SlideQueueIsIdle(slides.bold) || !Ui::SlideQueueIsIdle(slides.normal))
         return {};
-    auto help = TextOf(context.texts, Ui::FriendsHelpText);
+    auto help = MessengerText(context.texts, Ui::FriendsHelpText);
     if (!help.HasValue())
         return Core::Unexpected(std::move(help).Error());
     Ui::QueueTheSlide(slides, HelpRepeats, HelpGap, help.Value(), HelpKind, HelpSpeed, HelpColor);

@@ -201,10 +201,7 @@ template <std::size_t Size> std::string_view NameOf(const std::array<char, Size>
 Core::Expected<std::string_view, std::string> TextOf(const Tables::TextTable* texts, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
+    return Ui::TextOrError(texts, index, where);
 }
 
 Core::Expected<void, std::string> Send(const GuildSender& send, Protocol::Outgoing packet, std::string_view where)
@@ -501,18 +498,7 @@ Core::Expected<void, std::string> StepTheConfirmation(const SecondGuildStepConte
 void QuadAt(Render::SpriteBatch& sprites, std::uint16_t slot, float x, float y, float width, float height, float u,
             float v, float du, float dv)
 {
-    sprites.Quad(Render::OriginalQuad{.slot = Render::TextureSlot{slot},
-                                      .x = x,
-                                      .y = y,
-                                      .width = width,
-                                      .height = height,
-                                      .u = u,
-                                      .v = v,
-                                      .du = du,
-                                      .dv = dv,
-                                      .scaleSize = true,
-                                      .scalePosition = true,
-                                      .alpha = 0.0f});
+    sprites.Quad(Render::ScaledQuad(Render::TextureSlot{slot}, x, y, width, height, u, v, du, dv));
 }
 
 // 0x5f1bb0(x, y, w, h, color): the 0x116 frame and the color's square.

@@ -6,6 +6,7 @@
 #include "Math/Angles.h"
 #include "Models/Animation.h"
 #include "Math/OriginalAngles.h"
+#include "Math/Ftol.h"
 #include "Models/Skeleton.h"
 #include "Actors/ActorConstruction.h"
 #include "Kernel/ActorState.h"
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -255,4 +257,17 @@ SetTheModelHeadTarget(Kernel::ActorState& actor, std::span<const Kernel::ActorSt
     return {};
 }
 
+std::optional<std::int16_t> PoseKeyOf(const Models::Skeleton& skeleton, const Models::AnimationState& animation)
+{
+    const auto truncated = Math::OriginalFtolLow(static_cast<double>(animation.frame));
+    if (skeleton.actions.empty() || !truncated)
+        return std::nullopt;
+    auto key = static_cast<std::int16_t>(*truncated);
+    if (key < 0)
+        key = 0;
+    const std::size_t action = animation.action < skeleton.actions.size() ? animation.action : 0;
+    if (key >= skeleton.actions[action].keyCount)
+        key = 0;
+    return key;
+}
 } // namespace Client::Monsters

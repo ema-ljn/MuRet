@@ -234,10 +234,7 @@ void DrawLine(Ui::GameHudContext& context, int x, int y, std::string_view text)
 Core::Expected<std::string_view, std::string> TextOf(const Ui::GameHudContext& context, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(context.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
+    return Ui::TextOrError(context.texts, index, where);
 }
 
 // Dword `offset` of the 0x108 bytes of +0x2c (the 24-byte records that 93 copies).

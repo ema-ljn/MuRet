@@ -8,7 +8,6 @@
 #include "Kernel/ModelEffectArguments.h"
 #include "Math/Angles.h"
 #include "Math/FloatConstants.h"
-#include "Math/HalfLifeMath.h"
 #include "Models/LogicalAccess.h"
 #include "Models/ObjectState.h"
 #include "Math/OriginalRotation.h"
@@ -513,11 +512,8 @@ Core::Expected<void, std::string> CreateTheReignHandShine(Kernel::ActorState& ac
     constexpr std::int32_t ShineSubtype = 3;
     constexpr glm::vec3 HandOffset{0.0f, 10.0f, -130.0f};
     const std::size_t handBone = actor.hands[0].bone;
-    const Math::BoneTransform matrix =
-        handBone < actor.bodyPose.size() ? actor.bodyPose[handBone] : Math::BoneTransform(0.0f);
     const Kernel::SharedModelPlacement placement = context.world.ModelPlacement(actor.type);
-    glm::vec3 point =
-        Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), HandOffset, placement.scale, placement.origin);
+    glm::vec3 point = Math::OriginalBonePoint(actor.bodyPose, handBone, HandOffset, placement.scale, placement.origin);
     glm::vec3 angles{};
     for (int sample = 0; sample < Samples; ++sample)
     {

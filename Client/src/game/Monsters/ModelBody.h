@@ -4,6 +4,7 @@
 #include "GameApi.h"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -17,6 +18,7 @@ class CrtRandom;
 
 namespace Client::Models
 {
+struct AnimationState;
 struct Skeleton;
 } // namespace Client::Models
 
@@ -62,4 +64,9 @@ SetTheModelHeadTarget(Kernel::ActorState& actor, std::span<const Kernel::ActorSt
 // negative; otherwise, (0, 0).
 void LookAtTheTarget(Kernel::ActorState& actor, const Kernel::ActorState& target);
 
+// 0x4eb860 (0x4eb86d..0x4eb94c): the key it leaves in +0xa8 of the model, the frame (+0x114) through 0x69fd3c into a
+// short, at 0 if negative or if it reaches the keys of the model's action (+0xa0, at 0 if the model does not have it).
+// Without actions it does not touch it; with an infinite frame the original is not observed: neither does MuRet.
+[[nodiscard]] GAME_API std::optional<std::int16_t> PoseKeyOf(const Models::Skeleton& skeleton,
+                                                             const Models::AnimationState& animation);
 } // namespace Client::Monsters

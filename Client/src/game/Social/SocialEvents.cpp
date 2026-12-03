@@ -23,7 +23,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -41,8 +40,10 @@ constexpr std::uint8_t FirstLuckOption = 0x50;
 constexpr std::uint8_t LastLuckOption = 0x53;
 constexpr std::uint8_t ExcellentMask = 0x3f;
 
-Core::Expected<void, std::string> MessageText(const Kernel::WorldEntryResources& resources, std::string_view text,
-                                              std::int32_t type, std::string_view where)
+} // namespace
+
+Core::Expected<void, std::string> GameMessageText(const Kernel::WorldEntryResources& resources, std::string_view text,
+                                                  std::int32_t type, std::string_view where)
 {
     if (resources.textMeasure == nullptr)
         return Core::Unexpected(std::format("{}: el mensaje sin el medidor de los textos", where));
@@ -50,26 +51,14 @@ Core::Expected<void, std::string> MessageText(const Kernel::WorldEntryResources&
     return Chat::AddGameMessage(resources.world.Runtime(), *resources.textMeasure, screen, {}, text, type);
 }
 
-Core::Expected<std::string_view, std::string> TextOf(const Kernel::WorldEntryResources& resources, std::size_t index,
-                                                     std::string_view where)
+Core::Expected<void, std::string> GameMessage(const Kernel::WorldEntryResources& resources, std::size_t index,
+                                              std::int32_t type, std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(resources.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
-}
-
-// 0x555190("", text `index`, type): the names the original passes (0x576799c.., 0x57679c8..) are empty .bss buffers,
-// like InventoryServices::systemMessage's (*inferred*, 08 P-C72).
-Core::Expected<void, std::string> Message(const Kernel::WorldEntryResources& resources, std::size_t index,
-                                          std::int32_t type, std::string_view where)
-{
-    auto text = TextOf(resources, index, where);
+    auto text = Ui::TextOrError(resources.texts, index, where);
     if (!text.HasValue())
         return Core::Unexpected(std::move(text).Error());
-    return MessageText(resources, text.Value(), type, where);
+    return GameMessageText(resources, text.Value(), type, where);
 }
-} // namespace
 
 void ClearTheBackup(Kernel::TradeState& trade)
 {
@@ -180,6 +169,6 @@ Core::Expected<bool, std::string> TradePanels::Closing(Ui::PanelId /*id*/, bool 
 Core::Expected<void, std::string> AddSocialNotice(const Kernel::WorldEntryResources& resources, std::size_t text,
                                                   std::int32_t type, std::string_view where)
 {
-    return Message(resources, text, type, where);
+    return GameMessage(resources, text, type, where);
 }
 } // namespace Client::Social

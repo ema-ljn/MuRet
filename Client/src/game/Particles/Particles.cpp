@@ -197,16 +197,6 @@ float ClampLikeTheBinary(float value, float low, float high)
     return belowHigh ? value : high;
 }
 
-// 0x4e98d0: the position plus the speed rotated by AngleMatrix of the angles, each sum in 53 bits.
-void Move(Particle& particle)
-{
-    const glm::vec3 turned = Math::OriginalVectorRotate(particle.velocity, Math::OriginalAngleMatrix(particle.angles));
-    for (int k = 0; k < 3; ++k)
-    {
-        particle.position[k] = F32(static_cast<double>(turned[k]) + static_cast<double>(particle.position[k]));
-    }
-}
-
 void StepTheWind(ParticleWind& wind, Crt::CrtRandom& random)
 {
     for (int k = 0; k < 2; ++k)
@@ -606,8 +596,7 @@ void StepTheHole(Particle& particle)
     {
         return;
     }
-    for (int channel = 0; channel < 3; ++channel)
-        particle.light[channel] = F32(static_cast<double>(particle.light[channel]) * factor);
+    ScaleParticleLight(particle, factor);
 }
 
 // 0x542b3b..0x542bf3, the 5e4 after the prefix: life 12, the scale ((rand() & 3) + 8) · 0.05f (0x6b8a48, on the x87),
@@ -2044,6 +2033,30 @@ Core::Expected<void, ParticleError> StepTheOrbit(Particle& particle, IParticleTr
 }
 } // namespace
 
+void MoveParticle(Particle& particle)
+{
+    const glm::vec3 turned = Math::OriginalVectorRotate(particle.velocity, Math::OriginalAngleMatrix(particle.angles));
+    for (int k = 0; k < 3; ++k)
+    {
+        particle.position[k] = F32(static_cast<double>(turned[k]) + static_cast<double>(particle.position[k]));
+    }
+}
+
+void ScaleParticleLight(Particle& particle, double factor)
+{
+    for (int channel = 0; channel < 3; ++channel)
+        particle.light[channel] = F32(static_cast<double>(particle.light[channel]) * factor);
+}
+
+void CountDownParticle(Particle& particle)
+{
+    constexpr double Countdown = static_cast<double>(std::bit_cast<float>(0x3a83126fu)); // 0x6b89c8, 0.001f
+    const double left = static_cast<double>(std::bit_cast<float>(particle.field38)) - Countdown;
+    particle.field38 = std::bit_cast<std::uint32_t>(F32(left));
+    if (!(left > 0.0))
+        particle.alive = false;
+}
+
 std::optional<std::size_t> Particles::Create(const ParticleSpawn& spawn, float worldClock, Crt::CrtRandom& random)
 {
     auto created = CreateChecked(spawn, worldClock, random);
@@ -2655,7 +2668,7 @@ Core::Expected<void, ParticleError> StepParticlesImpl(
         }
         if (particle.moves)
         {
-            Move(particle);
+            MoveParticle(particle);
         }
         if (IsSwellLifeParticle(particle.type, particle.subtype))
         {

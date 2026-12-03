@@ -269,9 +269,7 @@ ParticleOwnerStatesOf(Kernel::WorldState& world)
             if (found == bones.end())
                 return std::nullopt;
             const Kernel::ActorState& named = world.Actors()[slot];
-            const Math::BoneTransform matrix =
-                found->bone < named.bodyPose.size() ? named.bodyPose[found->bone] : Math::BoneTransform(0.0f);
-            return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), {}, named.scale, named.position);
+            return Math::OriginalBonePoint(named.bodyPose, found->bone, {}, named.scale, named.position);
         };
         return Particles::ParticleOwnerState{actor.alive, actor.position, std::nullopt, actor.animation.action,
                                              std::move(namedBone)};
@@ -336,8 +334,7 @@ std::optional<glm::vec3> OwnerBonePointOf(Kernel::WorldState& world, const Parti
     Kernel::SharedModelPlacement model = world.ModelPlacement(owner.type);
     model.origin = owner.position;
     world.PlaceModel(owner.type, model);
-    const Math::BoneTransform matrix = bone < owner.bodyPose.size() ? owner.bodyPose[bone] : Math::BoneTransform(0.0f);
-    return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, model.scale, model.origin);
+    return Math::OriginalBonePoint(owner.bodyPose, bone, offset, model.scale, model.origin);
 }
 
 std::function<std::optional<glm::vec3>(const Particles::Particle&)> ParticleOwnerBonesOf(Kernel::WorldState& world)

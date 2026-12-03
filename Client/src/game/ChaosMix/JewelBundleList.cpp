@@ -314,18 +314,7 @@ HoverTheRows(const Ui::GameUiContext& context, ChaosMix::JewelBundleList& list, 
 void Quad(Render::SpriteBatch& sprites, float x, float y, float width, float height, float u, float v, float du,
           float dv)
 {
-    sprites.Quad(Render::OriginalQuad{.slot = Render::TextureSlot{ScrollbarSlot},
-                                      .x = x,
-                                      .y = y,
-                                      .width = width,
-                                      .height = height,
-                                      .u = u,
-                                      .v = v,
-                                      .du = du,
-                                      .dv = dv,
-                                      .scaleSize = true,
-                                      .scalePosition = true,
-                                      .alpha = 0.0f});
+    sprites.Quad(Render::ScaledQuad(Render::TextureSlot{ScrollbarSlot}, x, y, width, height, u, v, du, dv));
 }
 
 // 0x491960(index, alpha).

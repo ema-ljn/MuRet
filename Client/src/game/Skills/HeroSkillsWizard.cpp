@@ -64,11 +64,6 @@ constexpr float VisibleAlpha = std::bit_cast<float>(std::uint32_t{0x3f333333}); 
 constexpr std::uint32_t TeleportWaitMs = 3000;                                    // 0x593146
 constexpr std::int32_t MaximumTries = 10;
 
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
-{
-    return value >= first && value <= last;
-}
-
 bool IsPlayer(const Kernel::ActorState& actor)
 {
     return actor.type == Tables::PlayerSkeletonModel;
@@ -79,14 +74,6 @@ Core::Expected<void, std::string> Act(Kernel::ActorState& actor, std::uint8_t ac
     return SetTheActorAction(actor, action, CombatContextOf(context));
 }
 
-std::optional<std::uint8_t> LowByteOf(double value)
-{
-    const auto truncated = Math::OriginalFtolLow(value);
-    if (!truncated)
-        return std::nullopt;
-    return static_cast<std::uint8_t>(*truncated & 0xff);
-}
-
 // The 1E's heading: ftol(+0x24 · 0.7111) (0x58c610 and the others), the low byte.
 Core::Expected<std::uint8_t, std::string> DirectionOf(const Kernel::ActorState& hero, std::string_view where)
 {
@@ -94,20 +81,6 @@ Core::Expected<std::uint8_t, std::string> DirectionOf(const Kernel::ActorState& 
     if (!direction)
         return Core::Unexpected(std::format("{}: el rumbo del 1E fuera del perfil ftol", where));
     return *direction;
-}
-
-struct SkillCell
-{
-    std::uint8_t x = 0;
-    std::uint8_t y = 0;
-};
-
-// The hero's logical cell for the 1E and the path: Y (+0x420) before X (+0x41c), 4 + 4 rand().
-SkillCell ReadTheHeroCell(Kernel::ActorState& hero, const HeroSkillContext& context)
-{
-    const std::uint8_t y = ReadTheSkillCell(hero.cellYAccesses, hero.cellY, context.random);
-    const std::uint8_t x = ReadTheSkillCell(hero.cellXAccesses, hero.cellX, context.random);
-    return {x, y};
 }
 
 // The cell of +0x3a8/+0x3ac (ftol · 0.01, X first), no rand(): that of 5, 0x26 and 0x27.
@@ -133,34 +106,6 @@ bool InReach(const Kernel::ActorState& hero, const Movement::GameMovementState& 
     const double distance = std::sqrt(dx * dx + dy * dy);
     const double limit = static_cast<double>(state.selectedSkillRange) * static_cast<double>(CellSize);
     return !(distance > limit);
-}
-
-// 0x4eac00(X, Y, x, y, +0x3e8, distance) from the hero's cell: Y and X opened and closed first (8 rand()). With a
-// path, +0x378 at 1; `withType` also sets +0x379 to 5 (the arrival's 0x55cbc0, 0x5650c0). Without a path, nothing.
-// With the goal outside 0..255, which PathFinding2 takes as a linear index (the next row, or past the 65536 WORDs),
-// MuRet drops the path after the reads of the hero's cell, as with no path (08, P-C256).
-Core::Expected<void, std::string> WalkToward(Kernel::ActorState& hero, std::int32_t goalX, std::int32_t goalY,
-                                             float distance, bool withType, const HeroSkillContext& context,
-                                             std::string_view where)
-{
-    const SkillCell start = ReadTheHeroCell(hero, context);
-    constexpr std::int32_t LastCell = 0xff;
-    if (!InRange(goalX, 0, LastCell) || !InRange(goalY, 0, LastCell))
-        return {};
-    const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(context.terrain);
-    if (!terrain.attributes)
-        return Core::Unexpected(std::format("{}: falta TerrainWall para el camino de la skill", where));
-    // 0x4eac0a..0x4eac41: the Crywolf altar flag, which does not count with a nonzero distance (0x4eadd4).
-    const auto path =
-        Actors::FindThePath(context.world, terrain.attributes->cells, {start.x, start.y},
-                            {static_cast<std::uint8_t>(goalX), static_cast<std::uint8_t>(goalY)}, distance);
-    if (!path)
-        return {};
-    hero.path = *path;
-    hero.movement = 1;
-    if (withType)
-        hero.movementType = 5;
-    return {};
 }
 
 // 0x4f5370: 0x4ea030 with 0x93 on a player and 5 on another.

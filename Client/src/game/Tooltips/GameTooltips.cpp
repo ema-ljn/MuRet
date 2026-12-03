@@ -129,26 +129,10 @@ std::string_view TextOrEmpty(std::span<const char> bytes)
     return {bytes.data(), size};
 }
 
-// A record's name as sprintf("%s") reads it: up to its '\0', inside the record.
-std::string NameOf(std::span<const std::byte, Tables::ItemSetOptionRecordSize> record)
-{
-    std::string name;
-    for (const std::byte byte : record)
-    {
-        if (byte == std::byte{0})
-            break;
-        name.push_back(static_cast<char>(byte));
-    }
-    return name;
-}
-
 Core::Expected<std::string_view, std::string> TextOf(const Ui::GameHudContext& context, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(context.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
+    return Ui::TextOrError(context.texts, index, where);
 }
 
 // glColor3f of the switch at 0x5af368 (the table at 0x5af4f4); with a color above 10, whatever is there.
@@ -568,7 +552,7 @@ Core::Expected<void, std::string> DrawTheSetLabel(Ui::GameHudContext& context)
         return Core::Unexpected(tail.Error());
     // 0x40ed06..0x40ed64: it does not write the bold of these four (the previous ones' stays).
     lines.text[0] = "\n";
-    lines.text[1] = Crt::Sprintf("%s %s %s", std::string_view(NameOf(set)), title.Value(), tail.Value());
+    lines.text[1] = Crt::Sprintf("%s %s %s", std::string_view(Tables::RecordName(set)), title.Value(), tail.Value());
     lines.colors[1] = TooltipGold;
     lines.text[2] = "\n";
     lines.text[3] = "\n";

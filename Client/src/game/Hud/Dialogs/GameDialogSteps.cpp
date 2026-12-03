@@ -1,5 +1,6 @@
 #include "Hud/Dialogs/GameDialogSteps.h"
 
+#include "Crt/Atoi.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Items/ItemsState.h"
@@ -11,7 +12,6 @@
 #include "Protocol/Items/FloorItems.h"
 #include "Protocol/Npc/NpcWindows.h"
 #include "Protocol/Player/OptionData.h"
-#include "Protocol/Outgoing.h"
 #include "Protocol/Party/Party.h"
 #include "Protocol/Social/Trade.h"
 #include "Models/LogicalAccess.h"
@@ -44,6 +44,7 @@
 #include "Ui/MessageArea.h"
 #include "Ui/PanelRegistry.h"
 #include "Ui/Widget.h"
+#include "Ui/WindowSends.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
 #include "Chat/ChatRuntime.h"
@@ -800,14 +801,6 @@ Core::Expected<void, std::string> UseTheDialogItem(const Ui::GameUiContext& cont
     return {};
 }
 
-Core::Expected<void, std::string> SendTheAnswer(const Ui::GameUiContext& context, Protocol::Outgoing packet,
-                                                std::string_view what)
-{
-    if (!context.sendNpcWindow)
-        return Core::Unexpected(std::format("{} sin la sesión", what));
-    return context.sendNpcWindow(std::move(packet));
-}
-
 // 0x628521..0x628ac7: 0x9a. The no closes; the yes, with the dialogs' item, sends the AF 01 and closes.
 Core::Expected<void, std::string> AnswerTheChaosCastle(const Ui::GameUiContext& context, std::int32_t entry)
 {
@@ -822,8 +815,8 @@ Core::Expected<void, std::string> AnswerTheChaosCastle(const Ui::GameUiContext& 
         return {};
     const auto level = static_cast<std::uint8_t>((item >> ItemLevelShift) & ItemLevelMask);
     const auto slot = static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff);
-    if (auto sent =
-            SendTheAnswer(context, Protocol::Npc::WriteChaosCastleEntry(level, slot), "0x6289b9: el C1 06 AF 01");
+    if (auto sent = Ui::SendToTheNpcWindow(context, Protocol::Npc::WriteChaosCastleEntry(level, slot),
+                                           "0x6289b9: el C1 06 AF 01");
         !sent.HasValue())
         return sent;
     CloseTheDialog(runtime);
@@ -854,7 +847,7 @@ Core::Expected<void, std::string> AnswerTheNotice(const Ui::GameUiContext& conte
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (entry == 0)
     {
-        if (auto sent = SendTheAnswer(context, Protocol::Npc::WriteNoticeYes(), "0x62a65a: el C1 04 D0 00");
+        if (auto sent = Ui::SendToTheNpcWindow(context, Protocol::Npc::WriteNoticeYes(), "0x62a65a: el C1 04 D0 00");
             !sent.HasValue())
             return sent;
     }
@@ -1030,7 +1023,7 @@ Core::Expected<void, std::string> SendTheWarehouseConfirmation(const Ui::GameUiC
         return Core::Unexpected(requests.Error());
     const auto& runtime = context.world.Runtime();
     const auto& typed = runtime.warehouseLock.typedNumber;
-    const auto password = static_cast<std::uint16_t>(static_cast<std::uint32_t>(Chat::AtoiLikeTheCrt(std::string_view(
+    const auto password = static_cast<std::uint16_t>(static_cast<std::uint32_t>(Crt::Atoi(std::string_view(
                                                          reinterpret_cast<const char*>(typed.data()), typed.size()))) &
                                                      0xffff);
     Protocol::Npc::WarehouseNumber number{};

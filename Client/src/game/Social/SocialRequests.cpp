@@ -1,5 +1,6 @@
 #include "Social/SocialRequests.h"
 
+#include "Kernel/ActorSearch.h"
 #include "Actors/ActorName.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -82,18 +83,6 @@ bool NoShopOpen(const SocialRequestContext& context)
     return !panels.IsOpen(Ui::PersonalShopPanel) && !panels.IsOpen(Ui::OtherShopPanel);
 }
 
-// 0x5110d0 with a key's MOVSX: the first of the 400 alive with the same one (both with MOVSX), or 400.
-std::size_t ActorWithTheSameKey(const Kernel::WorldState& world, std::uint16_t key)
-{
-    const auto actors = world.Actors();
-    for (std::size_t index = 0; index < SearchedActors; ++index)
-    {
-        if (actors[index].alive && actors[index].key == key)
-            return index;
-    }
-    return SearchedActors;
-}
-
 // The chosen one, if any: 0x6c8e30 other than −1. The original uses it as an index without further checks.
 Core::Expected<std::optional<std::size_t>, std::string> TheChosen(const Kernel::WorldState& world,
                                                                   std::string_view where)
@@ -120,7 +109,8 @@ Core::Expected<Chat::ChatCommandNotice, std::string> NamedNotice(const SocialReq
     const auto format = Ui::TextAt(&context.texts, text);
     if (!format)
         return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, text));
-    const std::string name = Actors::ChatNameOf(context.world.Actors()[ActorWithTheSameKey(context.world, key)]);
+    const std::string name =
+        Actors::ChatNameOf(context.world.Actors()[Kernel::ActorWithKey(context.world, static_cast<std::int16_t>(key))]);
     return Chat::ChatCommandNotice{.text = text, .type = Ui::SystemMessage, .formatted = Crt::Sprintf(*format, name)};
 }
 

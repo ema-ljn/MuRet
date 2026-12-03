@@ -1183,8 +1183,7 @@ Core::Expected<void, std::string> StepTheBindingDecal(Effects::ModelEffect& effe
         offset.y = static_cast<float>(context.random.Next() % DepthSpan - DepthCenter);
         offset.z = static_cast<float>(context.random.Next() % DepthSpan - DepthCenter);
         // Without own bones (before the owner's first draw), the matrix at zero, as HandShinePoint (Q-C318).
-        const Math::BoneTransform matrix =
-            bone < owner->bodyPose.size() ? owner->bodyPose[bone] : Math::BoneTransform(0.0f);
+        const Math::BoneTransform matrix = Math::BoneOrZero(owner->bodyPose, bone);
         const glm::vec3 point =
             Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, placement.scale, placement.origin);
         if (auto made =
@@ -1228,9 +1227,8 @@ HighEffectContext HighContextOf(const Actors::CharacterStepContext& context)
 glm::vec3 ActorBonePoint(const Kernel::ActorState& actor, std::size_t bone, const glm::vec3& offset,
                          const Kernel::WorldState& world)
 {
-    const Math::BoneTransform matrix = bone < actor.bodyPose.size() ? actor.bodyPose[bone] : Math::BoneTransform(0.0f);
     const auto placement = world.ModelPlacement(actor.type);
-    return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, placement.scale, placement.origin);
+    return Math::OriginalBonePoint(actor.bodyPose, bone, offset, placement.scale, placement.origin);
 }
 
 bool IsHighModelEffect(std::int16_t type)

@@ -153,11 +153,13 @@ protected:
     GameChatContext Context()
     {
         return GameChatContext{.world = world,
+                               .chat = world.Runtime().chat,
                                .random = random,
                                .texts = &texts,
                                .items = nullptr,
                                .setOptions = nullptr,
                                .filter = filter,
+                               .addedEmotes = world.Runtime().tables.addedEmotes,
                                .measure = &letters,
                                .screen = {640, 480},
                                .send = [this](Client::Protocol::Outgoing packet) { sent.push_back(std::move(packet)); },

@@ -1,7 +1,6 @@
 #include "Guild/GuildDrawing.h"
 
 #include "Core/Expected.h"
-#include "Events/EventsState.h"
 #include "Math/X87.h"
 #include "Render/PackedColor.h"
 #include "Render/ScreenScale.h"
@@ -15,7 +14,6 @@
 #include "Kernel/IGuildMarks.h"
 #include "Guild/GuildState.h"
 #include "Render/Frame/ITextDrawer.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/BattleScores.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
@@ -222,12 +220,11 @@ void DrawTheLine(Ui::GameHudContext& context, std::int32_t x, std::int32_t y, st
 
 namespace
 {
-Core::Expected<void, std::string> DrawTheGuildWarScore(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> DrawTheGuildWarScore(Ui::GameHudContext& context, Ui::PanelRegistry& panels,
+                                                       const GuildState& guild, const Kernel::BattleScores& scores)
 {
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::WorldState& world = context.world;
-    const GuildState& guild = world.Runtime().guild;
-    const Kernel::BattleScores& scores = world.Runtime().events.battleScores;
     const auto heroGuild = static_cast<std::int16_t>(world.Hero().word1f2);
     if (guild.warOn == 0 || heroGuild == Kernel::NoGuildIndex)
         return {};
@@ -256,15 +253,14 @@ Core::Expected<void, std::string> DrawTheGuildWarScore(Ui::GameHudContext& conte
 }
 
 // 0x5a7a01..0x5a7cbd: the received names look up their marks in the current table, even without a war.
-Core::Expected<void, std::string> DrawTheSoccerScore(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> DrawTheSoccerScore(Ui::GameHudContext& context, Ui::PanelRegistry& panels,
+                                                     const GuildState& guild, const Kernel::BattleScores& scores)
 {
     const auto& soccer = context.world.GuildBattle().soccer;
     if (!soccer.active)
         return {};
     if (context.guildMarks == nullptr)
         return Core::Unexpected(std::string("0x5a7a81: la marca de Soccer sin la tabla de las marcas"));
-    const GuildState& guild = context.world.Runtime().guild;
-    const Kernel::BattleScores& scores = context.world.Runtime().events.battleScores;
     context.sprites.SetBlend(BlendMode::Alpha);
     const auto x = static_cast<float>(static_cast<double>(panels.WorldWidth()) * HalfOfTheWorld - ScoreLeft);
     const auto left = static_cast<std::int32_t>(x);
@@ -284,13 +280,14 @@ Core::Expected<void, std::string> DrawTheSoccerScore(Ui::GameHudContext& context
 }
 } // namespace
 
-Core::Expected<void, std::string> DrawTheWarScore(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> DrawTheWarScore(Ui::GameHudContext& context, Ui::PanelRegistry& panels,
+                                                  const GuildState& guild, const Kernel::BattleScores& scores)
 {
     context.sprites.SetBlend(BlendMode::Opaque);
     context.hud.textColors.background = ScoreBackground;
-    if (auto war = DrawTheGuildWarScore(context, panels); !war.HasValue())
+    if (auto war = DrawTheGuildWarScore(context, panels, guild, scores); !war.HasValue())
         return war;
-    return DrawTheSoccerScore(context, panels);
+    return DrawTheSoccerScore(context, panels, guild, scores);
 }
 
 Core::Expected<void, std::string> DrawTheEventTimeAndOutcome(Ui::GameHudContext& context)
@@ -384,9 +381,8 @@ Core::Expected<void, std::string> DrawTheEventTimeAndOutcome(Ui::GameHudContext&
     return {};
 }
 
-Core::Expected<void, std::string> DrawTheGuildPositions(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheGuildPositions(Ui::GameHudContext& context, GuildState& guild)
 {
-    GuildState& guild = context.world.Runtime().guild;
     GuildPositionsState& positions = guild.positions;
     Render::SpriteBatch& sprites = context.sprites;
     DrawTheDialogBox(sprites, PositionsBoxHeight, PositionsBoxTop);
@@ -445,13 +441,14 @@ Core::Expected<void, std::string> DrawTheGuildPositions(Ui::GameHudContext& cont
     return {};
 }
 
-Core::Expected<void, std::string> DrawThePanelDialog(Ui::GameHudContext& context, Ui::PanelDialogState& dialog)
+Core::Expected<void, std::string> DrawThePanelDialog(Ui::GameHudContext& context, Ui::PanelDialogState& dialog,
+                                                     GuildState& guild)
 {
     if (Ui::PanelDialogHandle(dialog) == 0)
         return {};
     // 0x660846: +0xc, the own drawing that 0x6602b0 sets, instead of everything.
     if (dialog.hooks == Ui::PanelDialogHooks::GuildPositions)
-        return DrawTheGuildPositions(context);
+        return DrawTheGuildPositions(context, guild);
     for (std::size_t button = 0; button < dialog.buttons.size(); ++button)
     {
         // 0x65feb0 copies them when it is built, after Text.bmd (0x4b9b9f); MuRet, the first time it draws.

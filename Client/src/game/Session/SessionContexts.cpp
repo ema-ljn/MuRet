@@ -1,8 +1,12 @@
 #include "Session/SessionContexts.h"
 
+#include "Core/Expected.h"
+#include "Events/EventsState.h"
 #include "Kernel/FaithfulPacer.h"
 #include "Core/IClock.h"
 #include "Core/PixelSize.h"
+#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 #include "Models/Cloth.h"
 #include "Models/IModelLibrary.h"
 #include "Protocol/FrontEnd/CharacterList.h"
@@ -22,6 +26,8 @@
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace Client::Session
@@ -49,20 +55,24 @@ Kernel::WorldEntryResources WithTheSession(const Kernel::WorldEntryResources& re
 Chat::ChatReceiveContext ChatContextOf(const Kernel::WorldEntryResources& resources, Session::ServerSession& session)
 {
     const Protocol::FrontEnd::CharacterEntry* chosen = session.ChosenCharacter();
-    return Chat::ChatReceiveContext{.world = resources.world,
-                                    .random = resources.cloth.random,
-                                    .measure = resources.textMeasure,
-                                    .screen = resources.screen ? resources.screen() : ScreenWithoutAWindow,
-                                    .scene = resources.scene ? resources.scene() : std::nullopt,
-                                    .texts = resources.texts,
-                                    .chosenSlot =
-                                        chosen != nullptr ? std::optional<std::uint8_t>(chosen->slot) : std::nullopt,
-                                    .talkToTheGuildMaster = &Guild::In::TalkToTheGuildMaster,
-                                    .addTheGuildNotice = &Guild::In::AddTheNoticeToTheGuildWindow,
-                                    .requestServerList = [&session]
-                                    { FrontEnd::Out::ResendServerListRequest(session.WorldSender(), session.Log()); },
-                                    .rooms = &session,
-                                    .worldEntry = &resources};
+    Kernel::WorldState& world = resources.world;
+    return Chat::ChatReceiveContext{
+        .world = world,
+        .chat = world.Runtime().chat,
+        .random = resources.cloth.random,
+        .measure = resources.textMeasure,
+        .screen = resources.screen ? resources.screen() : ScreenWithoutAWindow,
+        .scene = resources.scene ? resources.scene() : std::nullopt,
+        .texts = resources.texts,
+        .chosenSlot = chosen != nullptr ? std::optional<std::uint8_t>(chosen->slot) : std::nullopt,
+        .talkToTheGuildMaster = &Guild::In::TalkToTheGuildMaster,
+        .addTheGuildNotice =
+            [&world](const Render::Text::ITextMeasure& measure, Core::PixelSize screen, std::string_view text)
+        { return Guild::In::AddTheNoticeToTheGuildWindow(world, world.Runtime().guild, measure, screen, text); },
+        .requestServerList = [&session]
+        { FrontEnd::Out::ResendServerListRequest(session.WorldSender(), session.Log()); },
+        .rooms = &session,
+        .worldEntry = &resources};
 }
 
 Guild::In::GuildReceiveContext GuildContextOf(const Kernel::WorldEntryResources& resources,
@@ -73,7 +83,11 @@ Guild::In::GuildReceiveContext GuildContextOf(const Kernel::WorldEntryResources&
             ? static_cast<std::uint32_t>(
                   std::chrono::duration_cast<std::chrono::milliseconds>(resources.clock->Now()).count())
             : 0U;
+    Kernel::WorldRuntime& runtime = resources.world.Runtime();
     return Guild::In::GuildReceiveContext{.world = resources.world,
+                                          .guild = runtime.guild,
+                                          .chat = runtime.chat,
+                                          .battleScores = runtime.events.battleScores,
                                           .random = resources.cloth.random,
                                           .measure = resources.textMeasure,
                                           .screen = resources.screen ? resources.screen() : ScreenWithoutAWindow,
@@ -84,6 +98,12 @@ Guild::In::GuildReceiveContext GuildContextOf(const Kernel::WorldEntryResources&
                                           { static_cast<void>(session.WorldSender().Send(std::move(packet))); },
                                           .models = &resources.models,
                                           .worldEntry = &resources};
+}
+
+Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world, const Guild::GuildSender& send,
+                                                       Ui::PanelDialogOwner owner, std::uint32_t reason)
+{
+    return Guild::AnswerThePanelDialog(world, world.Runtime().guild, send, owner, reason);
 }
 
 CastleSiege::CastleReceiveContext CastleContextOf(const Kernel::WorldEntryResources& resources,
@@ -98,7 +118,7 @@ CastleSiege::CastleReceiveContext CastleContextOf(const Kernel::WorldEntryResour
         .texts = resources.texts,
         .send = [&session](Protocol::Outgoing packet)
         { static_cast<void>(session.WorldSender().Send(std::move(packet))); },
-        .answerThePanelDialog = &Guild::AnswerThePanelDialog,
+        .answerThePanelDialog = &AnswerThePanelDialog,
         .dataRoot = resources.dataRoot,
         .tick = resources.clock != nullptr ? Kernel::TickCountMs(resources.clock->Now()) : 0U,
         .entryResources = &resources,

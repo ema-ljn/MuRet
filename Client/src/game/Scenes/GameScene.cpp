@@ -160,8 +160,8 @@ Core::Expected<void, std::string> FollowTheLostConnection(GameFrame& frame)
                 return Core::Unexpected(std::format("0x4b3226: falta el texto {} de Text.bmd", DisconnectedText));
             if (frame.context.textMeasure == nullptr)
                 return Core::Unexpected(std::string("0x4b3226: falta el medidor de los textos (0x555190)"));
-            if (auto added = Chat::AddGameMessage(runtime, *frame.context.textMeasure, frame.screen, {}, *text,
-                                                  Ui::SystemMessage);
+            if (auto added = Chat::AddGameMessage(*frame.context.world, runtime.chat, *frame.context.textMeasure,
+                                                  frame.screen, {}, *text, Ui::SystemMessage);
                 !added.HasValue())
                 return added;
         }
@@ -191,7 +191,8 @@ Core::Expected<void, std::string> StepEntry(GameFrame& frame)
             frame.context.world->GameUi().chatOpen = false;
             input.otherInput = false;
             input.fieldCount = Ui::ChatFieldCount;
-            if (auto emptied = Chat::AddTheEmptyMessages(runtime, frame.context.textMeasure); !emptied.HasValue())
+            if (auto emptied = Chat::AddTheEmptyMessages(*frame.context.world, runtime.chat, frame.context.textMeasure);
+                !emptied.HasValue())
                 return emptied;
             Ui::ResetTheChatInput(input, &frame.context.world->GameUi().focusedList);
             input.focus = Ui::ChatFocus::Game;

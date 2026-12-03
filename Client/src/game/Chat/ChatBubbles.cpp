@@ -7,7 +7,6 @@
 #include "Chat/GameMessages.h"
 #include "Kernel/GuildDirectory.h"
 #include "Kernel/ShopTitles.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ChatInput.h"
@@ -207,17 +206,17 @@ void PutTheLine(ChatBubble& bubble, std::string_view text, std::int32_t steps)
 }
 } // namespace
 
-Core::Expected<void, std::string> AddChatBubble(Kernel::WorldState& world, const ChatBubbleMeasure& measure,
-                                                std::string_view name, std::string_view text, std::size_t owner,
-                                                ChatBubbleMode mode, std::optional<std::uint8_t> color)
+Core::Expected<void, std::string> AddChatBubble(Kernel::WorldState& world, ChatRuntime& chat,
+                                                const ChatBubbleMeasure& measure, std::string_view name,
+                                                std::string_view text, std::size_t owner, ChatBubbleMode mode,
+                                                std::optional<std::uint8_t> color)
 {
     const Kernel::ActorState& speaker = world.Actors()[owner];
     if (!speaker.alive || !speaker.seen)
         return {};
     name = CString(name);
     text = CString(text);
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    ChatBubbleTable& bubbles = runtime.chat.bubbles;
+    ChatBubbleTable& bubbles = chat.bubbles;
     // 0x557190..0x5571a6: without a color (−1), the PK; with +0x88 at 4, 0.
     const std::uint8_t shown = color.value_or(speaker.byte88 == NpcKind ? std::uint8_t{0} : speaker.pk);
     ChatBubble* bubble = nullptr;
@@ -272,7 +271,7 @@ Core::Expected<void, std::string> AddChatBubble(Kernel::WorldState& world, const
     {
         steps = ChatBubbleLogSteps;
         // vtable + 0x94 of the log: 0x45bb20(the entry's name, text, 3, 0).
-        Ui::MessageSink sink = MessageSinkOf(runtime, measure.measure, measure.screen);
+        Ui::MessageSink sink = MessageSinkOf(world, chat, measure.measure, measure.screen);
         auto sound = Ui::AddToTheLog(sink.log, sink.modes, sink.measure, bubble->name, text, Ui::ChatMessage, 0,
                                      sink.noticeSound);
         if (!sound.HasValue())
@@ -284,8 +283,9 @@ Core::Expected<void, std::string> AddChatBubble(Kernel::WorldState& world, const
     return {};
 }
 
-Core::Expected<void, std::string> AddChatBubbleByName(Kernel::WorldState& world, const ChatBubbleMeasure& measure,
-                                                      std::string_view name, std::string_view text, ChatBubbleMode mode)
+Core::Expected<void, std::string> AddChatBubbleByName(Kernel::WorldState& world, ChatRuntime& chat,
+                                                      const ChatBubbleMeasure& measure, std::string_view name,
+                                                      std::string_view text, ChatBubbleMode mode)
 {
     name = CString(name);
     // 0x557560 looks at the first 400, without the 401st.
@@ -297,18 +297,18 @@ Core::Expected<void, std::string> AddChatBubbleByName(Kernel::WorldState& world,
         {
             const Kernel::ActorState& actor = actors[index];
             if (actor.alive && actor.byte88 == kind && Actors::ChatNameOf(actor) == name)
-                return AddChatBubble(world, measure, name, text, index, mode);
+                return AddChatBubble(world, chat, measure, name, text, index, mode);
         }
     }
     return {};
 }
 
-Core::Expected<void, std::string> StepTheChatBubbles(Kernel::WorldState& world, const ChatBubbleStepInput& input)
+Core::Expected<void, std::string> StepTheChatBubbles(Kernel::WorldState& world, ChatRuntime& chat,
+                                                     const ChatBubbleStepInput& input)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const std::span<const Kernel::ActorState, Kernel::ActorPoolSize> actors = world.Actors();
     const Kernel::ActorState& hero = world.Hero();
-    for (ChatBubble& bubble : runtime.chat.bubbles)
+    for (ChatBubble& bubble : chat.bubbles)
     {
         if (bubble.nameTime > 0)
             --bubble.nameTime;

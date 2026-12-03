@@ -189,7 +189,8 @@ protected:
                                .text = m_text,
                                .guildMarks = withMarks ? &m_marks : nullptr};
         Client::Ui::PanelRegistry panels(*m_world, m_random);
-        return Client::Guild::DrawTheWarScore(context, panels);
+        return Client::Guild::DrawTheWarScore(context, panels, m_world->Runtime().guild,
+                                              m_world->Runtime().events.battleScores);
     }
 
     Client::Core::Expected<void, std::string> EventSummary()
@@ -246,7 +247,7 @@ protected:
                                .text = m_text,
                                .texts = withTexts ? &m_texts : nullptr,
                                .tickCount = tick};
-        return Client::Guild::DrawThePanelDialog(context, PanelDialog());
+        return Client::Guild::DrawThePanelDialog(context, PanelDialog(), m_world->Runtime().guild);
     }
 
     std::unique_ptr<WorldState> m_world = std::make_unique<WorldState>();

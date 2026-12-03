@@ -1626,7 +1626,9 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
     // 1. 0x5a7520.
     DrawTheSands(frame);
     // 2. 0x5a7640..0x5a7cbd: the war and Battle Soccer scoreboards.
-    if (auto war = Guild::DrawTheWarScore(context, frame.panels); !war.HasValue())
+    if (auto war = Guild::DrawTheWarScore(context, frame.panels, context.world.Runtime().guild,
+                                          context.world.Runtime().events.battleScores);
+        !war.HasValue())
         return war;
     // 3. 0x5a89b0: the party's bars.
     if (auto life = Party::DrawThePartyLife(context); !life.HasValue())
@@ -1665,6 +1667,7 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
     // 12. 0x5a9050: the bubbles and the names over the heads (0x77e1be0, Chat/ChatBubbleDraw). It draws no rand() and
     // writes in each entry where it ended up (+0x278..+0x284), which the right click of 0x557650 reads.
     Chat::ChatBubbleDrawContext bubbles{.world = world,
+                                        .chat = world.Runtime().chat,
                                         .projection = context.projection,
                                         .sprites = context.sprites,
                                         .text = context.text,

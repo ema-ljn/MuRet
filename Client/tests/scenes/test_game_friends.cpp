@@ -114,6 +114,7 @@ protected:
     [[nodiscard]] ChatReceiveContext Context()
     {
         return ChatReceiveContext{.world = *m_world,
+                                  .chat = m_world->Runtime().chat,
                                   .random = m_random,
                                   .measure = &m_letters,
                                   .screen = Client::Core::PixelSize{640, 480},
@@ -139,6 +140,7 @@ protected:
     Client::Core::Expected<void, std::string> Open()
     {
         return Client::Messenger::OpenTheFriends(FriendsOpenContext{.world = *m_world,
+                                                                    .chat = m_world->Runtime().chat,
                                                                     .random = m_random,
                                                                     .measure = &m_letters,
                                                                     .screen = Client::Core::PixelSize{640, 480},

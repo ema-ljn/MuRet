@@ -1253,6 +1253,7 @@ TEST(GameUiTest, AltAndADigitSayTheMacro)
     const TypedLetters letters;
     std::vector<Client::Protocol::Outgoing> sent;
     const Client::Chat::GameChatContext chat{.world = tested.world,
+                                             .chat = tested.world.Runtime().chat,
                                              .random = tested.random,
                                              .texts = &texts,
                                              .measure = &letters,

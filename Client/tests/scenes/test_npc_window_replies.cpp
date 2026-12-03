@@ -42,6 +42,7 @@
 #include "Sound/SoundRequests.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/Bytes.h"
 #include "support/ItemFiles.h"
 #include "support/ItemSetFiles.h"
@@ -276,7 +277,7 @@ TEST_F(NpcWindowRepliesTest, SeniorTalkWritesTheCloseModeBeforeOpeningAndRequest
                 checkedBeforeSend = true;
                 stage->sent.push_back(std::move(packet));
             },
-            &Client::Guild::AnswerThePanelDialog, &stage->measure, &stage->texts, nullptr);
+            &Client::Session::AnswerThePanelDialog, &stage->measure, &stage->texts, nullptr);
         const auto result =
             Client::Npc::In::ApplyTalkResult(Npc::TalkResult{.result = 12, .rates = {mode}}, stage->Resources());
         ASSERT_TRUE(result.HasValue()) << result.Error();

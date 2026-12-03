@@ -146,7 +146,8 @@ Core::Expected<void, std::string> AddTheWelcomeLine(const Kernel::WorldEntryReso
     std::string line(*name);
     line += *welcome;
     const Core::PixelSize screen = resources.screen ? resources.screen() : Core::PixelSize{640, 480};
-    return Chat::AddGameMessage(runtime, *resources.textMeasure, screen, {}, line, Ui::SystemMessage);
+    return Chat::AddGameMessage(resources.world, runtime.chat, *resources.textMeasure, screen, {}, line,
+                                Ui::SystemMessage);
 }
 
 Core::Expected<void, std::string> CloseTransitionWindows(const Kernel::WorldEntryResources& resources)

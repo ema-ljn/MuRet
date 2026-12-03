@@ -508,7 +508,8 @@ Core::Expected<void, std::string> SeniorCraft(const Ui::GameUiContext& context)
         return Core::Unexpected(std::move(text).Error());
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x555190: el aviso de espacio del castillo sin medidor"));
-    return Chat::AddGameMessage(context.world.Runtime(), *context.measure, context.screen, {}, text.Value(), 2);
+    return Chat::AddGameMessage(context.world, context.world.Runtime().chat, *context.measure, context.screen, {},
+                                text.Value(), 2);
 }
 
 // 0x6691c0.

@@ -59,6 +59,7 @@
 
 #include "Kernel/CrywolfGlobals.h"
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/ChatInput.h"
@@ -413,7 +414,7 @@ TEST_F(EventPacketsTest, ClosingForAnEventKeepsTheSeniorBusyWarningAsALocalConti
     world.NpcGrids().chaosBox[0].id = 1;
     const Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels> castlePanels(
         world, random, [this](Client::Protocol::Outgoing packet) { worldPackets.push_back(std::move(packet)); },
-        &Client::Guild::AnswerThePanelDialog, &letters, &texts, nullptr);
+        &Client::Session::AnswerThePanelDialog, &letters, &texts, nullptr);
 
     auto result = Apply(Events::BloodCastleEntryResult{0});
 

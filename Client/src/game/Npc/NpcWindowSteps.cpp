@@ -261,7 +261,8 @@ Core::Expected<void, std::string> ErrorMessage(const Ui::GameUiContext& context,
 {
     if (context.measure == nullptr)
         return Core::Unexpected(std::format("{}: el aviso (0x555190) sin el medidor de los textos", where));
-    return Chat::AddGameMessage(context.world.Runtime(), *context.measure, context.screen, {}, text, ErrorMessageType);
+    return Chat::AddGameMessage(context.world, context.world.Runtime().chat, *context.measure, context.screen, {}, text,
+                                ErrorMessageType);
 }
 
 Core::Expected<std::string_view, std::string> TextOf(const Ui::GameUiContext& context, std::size_t index,

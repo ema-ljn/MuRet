@@ -19,7 +19,6 @@
 #include "Npc/NpcWindowSteps.h"
 #include "Items/OwnItemPlacement.h"
 #include "Social/SocialState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ZenText.h"
 #include "Ui/ChatInput.h"
@@ -216,9 +215,9 @@ bool TheShopIsReady(Kernel::WorldState& world)
 }
 
 // 0x5ea3a3..0x5eaa4f
-Core::Expected<void, std::string> PressTheOpenButton(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> PressTheOpenButton(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
+                                                     Social::ConfirmBoxState& confirmBox)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::PersonalShopState& shops = context.world.PersonalShop();
     context.world.Mouse().pendingClick = false;
     if (!TheShopIsReady(context.world))
@@ -246,16 +245,14 @@ Core::Expected<void, std::string> PressTheOpenButton(const Ui::GameUiContext& co
     const auto text = context.texts->Text(OpenShopText);
     if (!text)
         return Core::Unexpected(std::string("0x5ea9c8: sin el texto 1131 de Text.bmd"));
-    static_cast<void>(
-        OpenTheConfirmBox(runtime.social.confirmBox, context.world.Dialogs(), OpenShopConfirm, *text, TwoButtons));
+    static_cast<void>(OpenTheConfirmBox(confirmBox, context.world.Dialogs(), OpenShopConfirm, *text, TwoButtons));
     return {};
 }
 
 // 0x5dc807.. and 0x5da5ac..: the typed price to the item's slot.
 Core::Expected<void, std::string> SetThePrice(const Ui::GameUiContext& context,
-                                              const Items::InventoryMoveContext& moves)
+                                              const Items::InventoryMoveContext& moves, const Items::ItemsState& items)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::PersonalShopState& shops = context.world.PersonalShop();
     // 0x5dc807..0x5dcd38: with the shop open, the C1 04 3F 03.
     if (shops.ownOpen != 0)
@@ -273,12 +270,12 @@ Core::Expected<void, std::string> SetThePrice(const Ui::GameUiContext& context,
             return sent;
         if (context.world.GameUi().field78abb39 == 0)
         {
-            if (auto moved = Items::SendTheCursorItem(moves, static_cast<std::uint8_t>(runtime.items.moveTarget & 0xff),
+            if (auto moved = Items::SendTheCursorItem(moves, static_cast<std::uint8_t>(items.moveTarget & 0xff),
                                                       Items::InventoryGridFlag, Items::ShopGridFlag);
                 !moved.HasValue())
                 return moved;
         }
-        place = runtime.items.moveTarget;
+        place = items.moveTarget;
     }
     else if (auto sent = SendInC3(context, Shop::WriteSetPrice(slot, price), "0x5de30d"); !sent.HasValue())
         return sent;
@@ -291,9 +288,9 @@ Core::Expected<void, std::string> SetThePrice(const Ui::GameUiContext& context,
 
 // 0x5dc79e..0x5deac0
 Core::Expected<bool, std::string> AnswerThePriceDialog(const Ui::GameUiContext& context,
-                                                       const Items::InventoryMoveContext& moves)
+                                                       const Items::InventoryMoveContext& moves,
+                                                       const Items::ItemsState& items)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::TradeState& trade = context.world.Trade();
     Kernel::PersonalShopState& shops = context.world.PersonalShop();
     if (trade.warningByte == Yes)
@@ -305,7 +302,7 @@ Core::Expected<bool, std::string> AnswerThePriceDialog(const Ui::GameUiContext& 
         // 0x5dc7c3: the value of 0x78a59c8's item; the raven and the horse take it from their levels (0x54db28).
         const Items::PetPriceLevels pets{.raven = context.world.PetStats()[Kernel::RavenPetStats].level,
                                          .horse = context.world.PetStats()[Kernel::DarkHorsePetStats].level};
-        auto value = Items::ItemPrice(runtime.items.dialogItem, *moves.services.items, PriceValueMode, pets);
+        auto value = Items::ItemPrice(items.dialogItem, *moves.services.items, PriceValueMode, pets);
         if (!value.HasValue())
             return Core::Unexpected(std::move(value).Error());
         if (static_cast<std::uint32_t>(context.world.ChatInput().typedMoney) < value.Value())
@@ -320,7 +317,7 @@ Core::Expected<bool, std::string> AnswerThePriceDialog(const Ui::GameUiContext& 
             trade.warningByte = NoAnswer;
             return false;
         }
-        if (auto priced = SetThePrice(context, moves); !priced.HasValue())
+        if (auto priced = SetThePrice(context, moves, items); !priced.HasValue())
             return Core::Unexpected(std::move(priced).Error());
         return false;
     }
@@ -336,7 +333,8 @@ Core::Expected<bool, std::string> AnswerThePriceDialog(const Ui::GameUiContext& 
 
 // 0x5d8e00..0x5dc790: the warning `kind` (from 1 to 6) with its answer.
 Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& context,
-                                                   const Items::InventoryMoveContext& moves, std::int32_t kind)
+                                                   const Items::InventoryMoveContext& moves, std::int32_t kind,
+                                                   const Items::ItemsState& items)
 {
     Kernel::TradeState& trade = context.world.Trade();
     const std::uint8_t answer = trade.warningByte;
@@ -396,7 +394,7 @@ Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& cont
             OpenTheShopDialog(context.world, ShopPriceMode);
             return false;
         }
-        if (auto priced = SetThePrice(context, moves); !priced.HasValue())
+        if (auto priced = SetThePrice(context, moves, items); !priced.HasValue())
             return Core::Unexpected(std::move(priced).Error());
         return false;
     default:
@@ -430,9 +428,8 @@ void OpenTheShopDialog(Kernel::WorldState& world, std::int32_t mode)
     edit.base.y = ShopEditY;
 }
 
-Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& context, Chat::ChatRuntime& chat)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::ChatInputState& input = context.world.ChatInput();
     Kernel::PersonalShopState& shops = context.world.PersonalShop();
     bool& click = context.world.Mouse().pendingClick;
@@ -465,8 +462,8 @@ Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& con
                     return Core::Unexpected(std::format("0x6261cc: sin el texto {} de Text.bmd", BadTitleText));
                 if (context.measure == nullptr)
                     return Core::Unexpected(std::string("0x6261d6: el mensaje del texto 1130 sin medidor"));
-                if (auto said =
-                        Chat::AddGameMessage(runtime, *context.measure, context.screen, {}, *text, Ui::SystemMessage);
+                if (auto said = Chat::AddGameMessage(context.world, chat, *context.measure, context.screen, {}, *text,
+                                                     Ui::SystemMessage);
                     !said.HasValue())
                     return said;
             }
@@ -534,13 +531,12 @@ bool OpenTheConfirmBox(Social::ConfirmBoxState& box, Ui::DialogState& dialogs, s
     return true;
 }
 
-Core::Expected<void, std::string> StepTheConfirmBox(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> StepTheConfirmBox(const Ui::GameUiContext& context,
+                                                    const Social::ConfirmBoxState& box)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     bool& click = context.world.Mouse().pendingClick;
     if (context.world.Dialogs().current != ConfirmDialog || !click)
         return {};
-    const Social::ConfirmBoxState& box = runtime.social.confirmBox;
     // 0x471956..0x471978: the height, integer, and its float.
     const auto lines = static_cast<std::int32_t>(box.lines.size());
     const std::int32_t height = (Render::Text::FontStepFor(context.screen.width) + ConfirmLineGap) * lines;
@@ -595,7 +591,8 @@ Core::Expected<void, std::string> AnswerTheConfirmBox(const Ui::GameUiContext& c
     return {};
 }
 
-Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
+                                                            Social::ConfirmBoxState& confirmBox)
 {
     if (!panels.IsOpen(Ui::PersonalShopPanel) && !panels.IsOpen(Ui::OtherShopPanel))
         return {};
@@ -614,7 +611,7 @@ Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiCont
     bool& click = context.world.Mouse().pendingClick;
     if (InRect(context, OpenButtonLeft, FootButtonTop, OpenButtonRight, FootButtonBottom) && click)
     {
-        if (auto pressed = PressTheOpenButton(context, panels); !pressed.HasValue())
+        if (auto pressed = PressTheOpenButton(context, panels, confirmBox); !pressed.HasValue())
             return pressed;
     }
     // 0x5eaa54..0x5eafb2: the close button spends the click even if the shop is closed.
@@ -638,13 +635,14 @@ Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiCont
 }
 
 Core::Expected<bool, std::string> StepTheWarningAnswers(const Ui::GameUiContext& context,
-                                                        const Items::InventoryMoveContext& moves)
+                                                        const Items::InventoryMoveContext& moves,
+                                                        const Items::ItemsState& items)
 {
     const std::int32_t kind = context.world.Trade().warningKind;
     if (kind >= 1 && kind <= PriceWarningKind)
-        return AnswerTheWarning(context, moves, kind);
+        return AnswerTheWarning(context, moves, kind, items);
     if (context.world.PersonalShop().dialogMode == ShopPriceMode)
-        return AnswerThePriceDialog(context, moves);
+        return AnswerThePriceDialog(context, moves, items);
     return true;
 }
 } // namespace Client::PersonalShop

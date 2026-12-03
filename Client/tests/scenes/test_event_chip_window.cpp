@@ -215,10 +215,11 @@ protected:
 
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y)
     {
-        const Client::Chat::GameChatContext chat{
-            .world = *world, .random = random, .send = [this](Client::Protocol::Outgoing packet) {
-                sent.push_back(std::move(packet));
-            }};
+        const Client::Chat::GameChatContext chat{.world = *world,
+                                                 .chat = world->Runtime().chat,
+                                                 .random = random,
+                                                 .send = [this](Client::Protocol::Outgoing packet)
+                                                 { sent.push_back(std::move(packet)); }};
         const GameUiContext context{.world = *world,
                                     .random = random,
                                     .input = input,

@@ -120,6 +120,7 @@ protected:
                                                    bool withProjection = true)
     {
         ChatBubbleDrawContext context{.world = *m_world,
+                                      .chat = m_world->Runtime().chat,
                                       .projection = withProjection ? &m_projection : nullptr,
                                       .sprites = m_sprites,
                                       .text = m_text,
@@ -538,12 +539,12 @@ TEST_F(ChatBubbleDrawTest, TheRightClickOnADrawnBubbleReachesTheWhisper)
     m_world->GameUi().rightClick = true;
     m_world->Actors()[0].safeZone = 1;
     const Client::Chat::ChatBubbleStepInput input{.mouseX = 210, .mouseY = 100, .screen = Screen640};
-    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, input).HasValue());
+    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, m_world->Runtime().chat, input).HasValue());
     EXPECT_TRUE(m_world->GameUi().rightClick);
     EXPECT_EQ(Client::Ui::CStringOf(m_world->ChatInput().whisperBuffer), "");
 
     ASSERT_TRUE(Draw().HasValue());
-    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, input).HasValue());
+    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, m_world->Runtime().chat, input).HasValue());
 
     EXPECT_FALSE(m_world->GameUi().rightClick);
     EXPECT_EQ(Client::Ui::CStringOf(m_world->ChatInput().whisperBuffer), "Tero");

@@ -71,7 +71,8 @@ Core::Expected<void, std::string> Popup(const CastleReceiveContext& context, std
     context.world.Panels().delegated.panelDialog.timerMs = duration;
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x6600d0: falta el medidor del diálogo de la batalla"));
-    Chat::ChatMessages messages(runtime, *context.measure, [screen = context.screen] { return screen; });
+    Chat::ChatMessages messages(context.world, runtime.chat, *context.measure,
+                                [screen = context.screen] { return screen; });
     auto opened =
         Ui::PopUpThePanelDialog(context.world.Panels().delegated.panelDialog,
                                 {.lines = lines, .flags = Ui::PanelDialogTimed, .owner = owner, .placed = placed},
@@ -198,7 +199,7 @@ Core::Expected<void, std::string> WeaponFailure(const CastleReceiveContext& cont
         "\xb0\xf8\xbc\xba\xb9\xab\xb1\xe2 \xb9\xdf\xbb\xe7 \xbd\xc7\xc6\xd0\xc7\xdf\xbd\xc0\xb4\xcf\xb4\xd9.";
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x555190: falta el medidor del error del arma del castillo"));
-    return Chat::AddGameMessage(context.world.Runtime(), *context.measure, context.screen, {},
+    return Chat::AddGameMessage(context.world, context.world.Runtime().chat, *context.measure, context.screen, {},
                                 firing ? FireFailed : OpenFailed, Ui::SystemMessage);
 }
 

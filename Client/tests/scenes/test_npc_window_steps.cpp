@@ -298,7 +298,8 @@ protected:
     [[nodiscard]] Client::Core::Expected<bool, std::string> AnswerTheWarnings()
     {
         return Client::PersonalShop::StepTheWarningAnswers(
-            Context(0, 0), Client::Items::InventoryMoveContext{.world = world, .random = random, .services = services});
+            Context(0, 0), Client::Items::InventoryMoveContext{.world = world, .random = random, .services = services},
+            world.Runtime().items);
     }
 
     // What 0x555190 warned with type 2, in order.

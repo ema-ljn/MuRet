@@ -17,7 +17,6 @@
 #include "Guild/GuildState.h"
 #include "Render/Frame/ITextDrawer.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/OldControls.h"
@@ -416,10 +415,8 @@ std::int32_t MostMembersOf(Ui::GameHudContext& context)
 }
 
 // 0x64fdf0.
-Core::Expected<void, std::string> DrawTheNoticeTab(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheNoticeTab(Ui::GameHudContext& context, GuildState& guild)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GuildState& guild = runtime.guild;
     GuildWindowState& window = guild.window;
     Render::SpriteBatch& sprites = context.sprites;
     const std::int32_t x = window.base.x;
@@ -509,10 +506,8 @@ Core::Expected<void, std::string> DrawTheNoticeTab(Ui::GameHudContext& context)
 }
 
 // 0x6507d0.
-Core::Expected<void, std::string> DrawTheMembersTab(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheMembersTab(Ui::GameHudContext& context, GuildState& guild)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GuildState& guild = runtime.guild;
     GuildWindowState& window = guild.window;
     if (guild.memberCount > 0)
     {
@@ -535,10 +530,8 @@ Core::Expected<void, std::string> DrawTheMembersTab(Ui::GameHudContext& context)
 }
 
 // 0x651400.
-Core::Expected<void, std::string> DrawTheUnionTab(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheUnionTab(Ui::GameHudContext& context, GuildState& guild)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GuildState& guild = runtime.guild;
     GuildWindowState& window = guild.window;
     const std::int32_t x = window.base.x + 0xf;
     const std::int32_t y = window.base.y + 0x62;
@@ -602,16 +595,16 @@ Core::Expected<void, std::string> DrawTheUnionTab(Ui::GameHudContext& context)
 }
 } // namespace
 
-Core::Expected<void, std::string> DrawTheGuildTab(Ui::GameHudContext& context, std::int32_t tab)
+Core::Expected<void, std::string> DrawTheGuildTab(Ui::GameHudContext& context, GuildState& guild, std::int32_t tab)
 {
     switch (tab)
     {
     case NoticeTab:
-        return DrawTheNoticeTab(context);
+        return DrawTheNoticeTab(context, guild);
     case MembersTab:
-        return DrawTheMembersTab(context);
+        return DrawTheMembersTab(context, guild);
     case UnionTab:
-        return DrawTheUnionTab(context);
+        return DrawTheUnionTab(context, guild);
     default:
         return {};
     }

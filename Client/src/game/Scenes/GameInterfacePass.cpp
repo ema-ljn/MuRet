@@ -476,7 +476,8 @@ StageResult DrawTheMessages(GameInterface& ui)
 {
     // 0x6376a0..0x6376b6: the notices and, with the chat record in its window, the old area.
     const Render::Frame::SceneCanvas& canvas = *ui.frame.canvas;
-    Chat::DrawTheMessages(*ui.frame.context.world, ui.hud.hud, canvas.sprites, canvas.text, ui.hud.mouse, true);
+    Chat::DrawTheMessages(*ui.frame.context.world, ui.frame.context.world->Runtime().chat, ui.hud.hud, canvas.sprites,
+                          canvas.text, ui.hud.mouse, true);
     return FrameFlow::Next;
 }
 

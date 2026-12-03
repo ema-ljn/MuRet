@@ -49,12 +49,12 @@ CastleWindowServices ServicesOf(const Render::Text::ITextMeasure* measure, const
     return {.measure = measure, .texts = texts, .screen = screen ? screen() : Core::PixelSize{640, 480}};
 }
 
-Core::Expected<void, std::string> Warn(Kernel::WorldRuntime& runtime, CastleWindowServices services, std::size_t id)
+Core::Expected<void, std::string> Warn(Kernel::WorldState& world, CastleWindowServices services, std::size_t id)
 {
     const auto text = Ui::TextAt(services.texts, id);
     if (!text || services.measure == nullptr)
         return Core::Unexpected(std::string("0x555190: el aviso del castillo sin Text.bmd o medidor"));
-    return Chat::AddGameMessage(runtime, *services.measure, services.screen, {}, *text, 2);
+    return Chat::AddGameMessage(world, world.Runtime().chat, *services.measure, services.screen, {}, *text, 2);
 }
 
 Core::Expected<void, std::string> CancelOwnedDialog(Kernel::WorldState& world, const CastleSender& send,
@@ -79,7 +79,7 @@ Core::Expected<bool, std::string> CloseSenior(Kernel::WorldState& world, Crt::Cr
         return true;
     if (Ui::CastleSeniorBusy(world))
     {
-        if (auto warning = Warn(runtime, services, BusySeniorText); !warning.HasValue())
+        if (auto warning = Warn(world, services, BusySeniorText); !warning.HasValue())
             return Core::Unexpected(std::move(warning).Error());
         return false;
     }
@@ -247,7 +247,7 @@ Core::Expected<bool, std::string> CastlePanels::Closing(Ui::PanelId id, bool /*a
 
 Core::Expected<void, std::string> CastlePanels::Refused(Ui::PanelId /*id*/)
 {
-    return Warn(m_world.Runtime(), ServicesOf(m_measure, m_texts, m_screen), BusySeniorText);
+    return Warn(m_world, ServicesOf(m_measure, m_texts, m_screen), BusySeniorText);
 }
 
 Core::Expected<void, std::string> CastlePanels::Step(Ui::PanelId id, const Ui::GameUiContext& frame)

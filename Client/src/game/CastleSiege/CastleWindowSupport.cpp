@@ -57,7 +57,8 @@ Core::Expected<std::uint32_t, std::string> Popup(const Ui::GameUiContext& contex
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x6600d0: el diálogo del castillo sin medidor"));
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Chat::ChatMessages messages(runtime, *context.measure, [screen = context.screen] { return screen; });
+    Chat::ChatMessages messages(context.world, runtime.chat, *context.measure,
+                                [screen = context.screen] { return screen; });
     return Ui::PopUpThePanelDialog(context.world.Panels().delegated.panelDialog,
                                    {.lines = lines, .flags = flags, .owner = owner, .placed = placed}, *context.measure,
                                    context.world.Hud().dcFont, messages, context.systemTime);

@@ -68,8 +68,8 @@ Core::Expected<void, std::string> ShowMessage(const CastleReceiveContext& contex
     {
         return Core::Unexpected("el texto " + std::to_string(index) + " de Text.bmd no está");
     }
-    return Chat::AddGameMessage(context.world.Runtime(), *context.measure, context.screen, std::string_view{},
-                                CString(*text), Ui::SystemMessage);
+    return Chat::AddGameMessage(context.world, context.world.Runtime().chat, *context.measure, context.screen,
+                                std::string_view{}, CString(*text), Ui::SystemMessage);
 } // namespace Client::CastleSiege::In
 
 CastleSiege::CastleSiegeState& CastleOf(const CastleReceiveContext& context)

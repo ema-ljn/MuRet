@@ -134,6 +134,7 @@ protected:
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y, bool withChat = true)
     {
         const Client::Chat::GameChatContext chat{.world = *m_world,
+                                                 .chat = m_world->Runtime().chat,
                                                  .random = m_random,
                                                  .texts = &m_texts,
                                                  .send = [this](Client::Protocol::Outgoing packet)

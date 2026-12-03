@@ -515,6 +515,7 @@ protected:
     Client::Chat::GameChatContext ChatContext()
     {
         return {.world = game->world,
+                .chat = game->world.Runtime().chat,
                 .random = m_random,
                 .texts = &m_texts,
                 .measure = &m_letters,

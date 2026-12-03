@@ -10,6 +10,7 @@
 #include "Core/Expected.h"
 #include "Kernel/CrywolfGlobals.h"
 #include "Kernel/PetStats.h"
+#include "Social/SocialState.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
 #include "Input/InputState.h"
@@ -386,6 +387,7 @@ public:
         const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(m_context.world);
         const Ui::OldWindowStepView view = View();
         return Messenger::OpenTheFriends(Messenger::FriendsOpenContext{.world = m_context.world,
+                                                                       .chat = m_context.world.Runtime().chat,
                                                                        .random = m_context.random,
                                                                        .measure = m_context.measure,
                                                                        .screen = m_context.screen,
@@ -1469,7 +1471,8 @@ Core::Expected<void, std::string> StepTheInventorySiblings(const Ui::GameUiConte
     if (auto trade = Social::StepTheTradeWindow(context, panels); !trade.HasValue())
         return trade;
     // 0x5ea290, which starts with its IsOpen (CL9 milestone 7).
-    if (auto shop = PersonalShop::StepThePersonalShopWindow(context, panels); !shop.HasValue())
+    if (auto shop = PersonalShop::StepThePersonalShopWindow(context, panels, context.world.Runtime().social.confirmBox);
+        !shop.HasValue())
         return shop;
     return Npc::StepTheNpcShop(context, panels);
 }
@@ -1499,7 +1502,7 @@ Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& con
         return {};
     const Items::InventoryMoveContext moves = MovesOf(context);
     // 0x5d8dee..0x5dc798 and 0x5deaa7..0x5deac0.
-    const auto answered = PersonalShop::StepTheWarningAnswers(context, moves);
+    const auto answered = PersonalShop::StepTheWarningAnswers(context, moves, context.world.Runtime().items);
     if (!answered.HasValue())
         return Core::Unexpected(answered.Error());
     if (!answered.Value())
@@ -2281,6 +2284,7 @@ void LendTheGameHooks(Ui::OldWindowStepView& view, const Ui::GameUiContext& cont
         if (!letter.HasValue())
             return Core::Unexpected(std::string("0x4a11b0(2): la carta guardada no se lee"));
         const Chat::ChatReceiveContext receive{.world = world,
+                                               .chat = world.Runtime().chat,
                                                .random = random,
                                                .measure = measure,
                                                .screen = screen,

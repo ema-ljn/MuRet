@@ -25,6 +25,7 @@
 #include "CastleSiege/CastleSiegeState.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
 #include "support/FakeTextureStore.h"
@@ -96,7 +97,7 @@ protected:
                                     .texts = &m_texts,
                                     .send = [this](Client::Protocol::Outgoing packet)
                                     { m_sent.push_back(std::move(packet)); },
-                                    .answerThePanelDialog = &Client::Guild::AnswerThePanelDialog,
+                                    .answerThePanelDialog = &Client::Session::AnswerThePanelDialog,
                                     .tick = 77,
                                     .faunaModels = &m_faunaModels};
     }
@@ -142,7 +143,7 @@ protected:
         *m_world,
         m_random,
         [this](Client::Protocol::Outgoing packet) { m_sent.push_back(std::move(packet)); },
-        &Client::Guild::AnswerThePanelDialog,
+        &Client::Session::AnswerThePanelDialog,
         &m_measure,
         &m_texts,
         [] { return Client::Core::PixelSize{640, 480}; }};

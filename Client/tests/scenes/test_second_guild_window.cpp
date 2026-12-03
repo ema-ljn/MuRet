@@ -31,6 +31,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
 
+#include "Events/EventsState.h"
 #include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
 #include "support/RecordingTextDrawer.h"
@@ -213,7 +214,8 @@ protected:
     // What the 54 does (0x4e4279): opens panel 0x40000.
     void OpenIt()
     {
-        Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(*m_world, Sender());
+        Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(*m_world, m_world->Runtime().guild,
+                                                                         m_world->Runtime().chat, Sender());
         Client::Ui::PanelRegistry panels(*m_world, m_random);
         auto opened = panels.Open(Client::Ui::SecondGuildPanel);
         ASSERT_TRUE(opened.HasValue()) << opened.Error();
@@ -222,16 +224,19 @@ protected:
 
     Client::Core::Expected<void, std::string> Step()
     {
-        return Client::Guild::StepTheSecondGuildWindow(Client::Guild::SecondGuildStepContext{.world = *m_world,
-                                                                                             .mouseX = m_mouseX,
-                                                                                             .mouseY = m_mouseY,
-                                                                                             .now = Now,
-                                                                                             .screen = Screen640,
-                                                                                             .measure = &m_text,
-                                                                                             .texts = &m_texts,
-                                                                                             .filterName = m_filterName,
-                                                                                             .filter = m_filter,
-                                                                                             .send = Sender()});
+        return Client::Guild::StepTheSecondGuildWindow(
+            Client::Guild::SecondGuildStepContext{.world = *m_world,
+                                                  .guild = m_world->Runtime().guild,
+                                                  .chat = m_world->Runtime().chat,
+                                                  .mouseX = m_mouseX,
+                                                  .mouseY = m_mouseY,
+                                                  .now = Now,
+                                                  .screen = Screen640,
+                                                  .measure = &m_text,
+                                                  .texts = &m_texts,
+                                                  .filterName = m_filterName,
+                                                  .filter = m_filter,
+                                                  .send = Sender()});
     }
 
     Client::Core::Expected<void, std::string> Draw(bool withMarks = true)
@@ -251,7 +256,7 @@ protected:
                                .texts = &m_texts,
                                .mouse = {m_mouseX, m_mouseY},
                                .guildMarks = withMarks ? &m_marks : nullptr};
-        return Client::Guild::DrawTheSecondGuildWindow(context);
+        return Client::Guild::DrawTheSecondGuildWindow(context, m_world->Runtime().guild);
     }
 
     // A scene frame: the UI step and the draw, with the batch empty.
@@ -702,7 +707,7 @@ TEST_P(SecondGuildWindowTest, WithoutTheMarksOrTheTextsTheDrawIsCut)
                            .sound = m_sound,
                            .sprites = m_sprites,
                            .text = m_text};
-    EXPECT_FALSE(Client::Guild::DrawTheSecondGuildWindow(context).HasValue());
+    EXPECT_FALSE(Client::Guild::DrawTheSecondGuildWindow(context, m_world->Runtime().guild).HasValue());
 }
 
 // The creation end to end: the 54 opens the window; Create sends 54 01; the typed name (the chat does not take the
@@ -711,8 +716,15 @@ TEST_P(SecondGuildWindowTest, WithoutTheMarksOrTheTextsTheDrawIsCut)
 // is left closed, the creation field off, and the 56 with 1 empties the message buffer.
 TEST_P(SecondGuildWindowTest, CreatesAGuildFromTheQuestionToTheCreatePacket)
 {
-    Client::Guild::In::GuildReceiveContext receive{
-        .world = *m_world, .random = m_random, .measure = &m_text, .texts = &m_texts, .now = Now, .send = Sender()};
+    Client::Guild::In::GuildReceiveContext receive{.world = *m_world,
+                                                   .guild = m_world->Runtime().guild,
+                                                   .chat = m_world->Runtime().chat,
+                                                   .battleScores = m_world->Runtime().events.battleScores,
+                                                   .random = m_random,
+                                                   .measure = &m_text,
+                                                   .texts = &m_texts,
+                                                   .now = Now,
+                                                   .send = Sender()};
     ASSERT_TRUE(Client::Guild::In::ApplyGuildPacket(Client::Protocol::Guild::MasterQuestion{}, receive).HasValue());
     ASSERT_EQ(m_world->Panels().delegated.secondGuild, 1);
     // The first frame: the step with the buttons not yet placed and the draw that places them.
@@ -726,7 +738,8 @@ TEST_P(SecondGuildWindowTest, CreatesAGuildFromTheQuestionToTheCreatePacket)
     Frame();
     Frame();
     EXPECT_GE(Input().dialogEdit.draws, 2);
-    Client::Chat::GameChatContext chat{.world = *m_world, .random = m_random, .texts = &m_texts};
+    Client::Chat::GameChatContext chat{
+        .world = *m_world, .chat = m_world->Runtime().chat, .random = m_random, .texts = &m_texts};
     ASSERT_TRUE(Client::Chat::TypeInTheGameChat(chat, "Ceibo\r").HasValue());
     EXPECT_EQ(Input().dialogEdit.draws, 0);
     EXPECT_EQ(Input().dialogEdit.text.Value(), "Ceibo");

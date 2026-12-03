@@ -106,8 +106,8 @@ Core::Expected<void, std::string> Screenshots::BeforeTheDraw(const ScreenshotFra
     // 0x6382f9..0x63835a: without Shift, the message goes before the draw and shows in the screenshot.
     if (!context.shiftDown)
     {
-        if (auto added =
-                Chat::AddGameMessage(runtime, context.measure, context.screen, {}, message, ScreenshotMessageType);
+        if (auto added = Chat::AddGameMessage(world, runtime.chat, context.measure, context.screen, {}, message,
+                                              ScreenshotMessageType);
             !added.HasValue())
             return added;
     }
@@ -139,8 +139,8 @@ Core::Expected<void, std::string> Screenshots::AfterTheDraw(const ScreenshotFram
     // 0x6385af..0x6385d7: with Shift, the message goes after the read.
     if (pending.shiftDown)
     {
-        if (auto added = Chat::AddGameMessage(context.world.Runtime(), context.measure, context.screen, {},
-                                              pending.message, ScreenshotMessageType);
+        if (auto added = Chat::AddGameMessage(context.world, context.world.Runtime().chat, context.measure,
+                                              context.screen, {}, pending.message, ScreenshotMessageType);
             !added.HasValue())
             return added;
     }

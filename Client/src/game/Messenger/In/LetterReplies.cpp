@@ -106,7 +106,8 @@ Core::Expected<void, std::string> SystemMessage(const Chat::ChatReceiveContext& 
 {
     if (context.measure == nullptr)
         return Core::Unexpected(std::string(where) + ": no hay con qué medir el mensaje");
-    return Chat::AddGameMessage(context.world.Runtime(), *context.measure, context.screen, "", text, Ui::SystemMessage);
+    return Chat::AddGameMessage(context.world, context.chat, *context.measure, context.screen, "", text,
+                                Ui::SystemMessage);
 }
 
 // GetTextExtentPointA over the DC with its font, if there is something to measure with.

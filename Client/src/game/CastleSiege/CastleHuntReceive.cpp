@@ -31,7 +31,8 @@ Core::Expected<void, std::string> CastleUi::FailurePopup(const CastleReceiveCont
         return Core::Unexpected(std::string("0x6600d0: la respuesta de HuntZone sin medidor"));
     const std::array<std::string, 1> lines{std::move(text).Value()};
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Chat::ChatMessages messages(runtime, *context.measure, [screen = context.screen] { return screen; });
+    Chat::ChatMessages messages(context.world, runtime.chat, *context.measure,
+                                [screen = context.screen] { return screen; });
     auto popup = Ui::PopUpThePanelDialog(context.world.Panels().delegated.panelDialog,
                                          {.lines = lines, .flags = Ui::PanelDialogOk}, *context.measure,
                                          context.world.Hud().dcFont, messages, context.tick);

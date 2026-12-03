@@ -1,7 +1,14 @@
 #pragma once
 
+#include "Core/Expected.h"
+#include "GameApi.h"
+#include "Guild/GuildPanels.h"
 #include "Session/IWorldEntryPublisher.h"
 #include "Session/IWorldTransitionPublisher.h"
+#include "Ui/PanelDialog.h"
+
+#include <cstdint>
+#include <string>
 
 namespace Client::Session
 {
@@ -30,6 +37,7 @@ struct GuildReceiveContext;
 
 namespace Client::Kernel
 {
+class WorldState;
 struct WorldEntryResources;
 } // namespace Client::Kernel
 
@@ -51,6 +59,12 @@ namespace Client::Session
 // What the guild's packets send goes through the session's GameServer, also the C1 18 of the war's gesture (0x576a60).
 [[nodiscard]] Guild::In::GuildReceiveContext GuildContextOf(const Kernel::WorldEntryResources& resources,
                                                             Session::ServerSession& session);
+
+// The panels' dialog answered by Guild::AnswerThePanelDialog on the world's guild: the castle's hooks take it.
+[[nodiscard]] GAME_API Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world,
+                                                                              const Guild::GuildSender& send,
+                                                                              Ui::PanelDialogOwner owner,
+                                                                              std::uint32_t reason);
 
 // What the castle's packets send goes through the session's GameServer.
 [[nodiscard]] CastleSiege::CastleReceiveContext CastleContextOf(const Kernel::WorldEntryResources& resources,

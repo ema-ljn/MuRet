@@ -54,7 +54,7 @@ constexpr std::int32_t BoxMargin = 4;
 // 0x451c41..0x451c50: +0x10 counts from 0 to 7; 0x451c71, the chosen one blinks with 0, 1 and 2.
 constexpr std::int32_t LastBlinkStep = 6;
 constexpr std::int32_t BlinkShown = 3;
-// 0x451c6c: 0x6c8e30, the chosen one; in MuRet, slot 2 of WorldRuntime::selectedTargets.
+// 0x451c6c: 0x6c8e30, the chosen one; in MuRet, slot 2 of the world's selected targets.
 constexpr std::size_t ChosenTarget = 2;
 // 0x451c90: command 2 of the commands window (+0x20 of [0x6e592c]), the shop.
 constexpr std::int32_t ShopCommand = 2;

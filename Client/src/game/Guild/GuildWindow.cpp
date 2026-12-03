@@ -25,7 +25,6 @@
 #include "Guild/GuildState.h"
 #include "Guild/GuildWindowTabs.h"
 #include "Render/Frame/ITextDrawer.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ChatInput.h"
 #include "Ui/ChatLog.h"
@@ -193,8 +192,7 @@ void DrawInTheTabBox(Ui::GameHudContext& context, std::int32_t x, std::int32_t y
 // checking −1: Q-C1281), C1 03 E9 in the clear through the socket (0x6c82a0) and +0x84 at 1.
 Core::Expected<void, std::string> AskForTheUnionList(const GuildWindowStepContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GuildState& guild = runtime.guild;
+    GuildState& guild = context.guild;
     if (guild.window.unionRequested != 0)
         return {};
     const auto index = static_cast<std::int16_t>(context.world.Hero().word1f2);
@@ -325,15 +323,15 @@ Core::Expected<void, std::string> OpenTheGuildDialog(const GuildWindowStepContex
 {
     if (context.measure == nullptr)
         return Core::Unexpected(std::format("{}: el diálogo de los paneles (0x6600d0) sin medidor", where));
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Chat::ChatMessages messages(runtime, *context.measure, [screen = context.screen] { return screen; });
+    Chat::ChatMessages messages(context.world, context.chat, *context.measure,
+                                [screen = context.screen] { return screen; });
     auto opened =
         Ui::PopUpThePanelDialog(context.world.Panels().delegated.panelDialog,
                                 Ui::PanelDialogRequest{.lines = lines, .flags = flags, .owner = owner, .placed = 0},
                                 *context.measure, context.world.Hud().dcFont, messages, context.now);
     if (!opened.HasValue())
         return Core::Unexpected(std::move(opened).Error());
-    runtime.guild.window.dialog = opened.Value();
+    context.guild.window.dialog = opened.Value();
     return {};
 }
 
@@ -368,8 +366,7 @@ Core::Expected<void, std::string> AskAboutTheMember(const GuildWindowStepContext
 // 0x6503bd..0x6507bb: the master's three buttons, one after the other.
 Core::Expected<void, std::string> StepTheMasterButtons(const GuildWindowStepContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GuildState& guild = runtime.guild;
+    GuildState& guild = context.guild;
     GuildWindowState& window = guild.window;
     const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(context.world);
     const auto chosen = [&]() -> std::optional<Kernel::GuildMemberSlot>
@@ -429,8 +426,7 @@ Core::Expected<void, std::string> StepTheMembersTab(const GuildWindowStepContext
 {
     if (!context.keyEdge)
         return Core::Unexpected(std::string("0x650387: PgUp y PgDn de la lista de los miembros sin el teclado"));
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GuildWindowState& window = runtime.guild.window;
+    GuildWindowState& window = context.guild.window;
     Ui::OldList& list = window.memberList;
     StepTheGuildList(context, list, window.members);
     if (context.keyEdge(PageUpKey))
@@ -449,10 +445,10 @@ struct HeroGuildNames
     std::string_view alliance;
 };
 
-Core::Expected<HeroGuildNames, std::string> HeroGuildNamesOf(Kernel::WorldState& world, std::string_view where)
+Core::Expected<HeroGuildNames, std::string> HeroGuildNamesOf(Kernel::WorldState& world, const GuildState& guild,
+                                                             std::string_view where)
 {
     const auto index = static_cast<std::int16_t>(world.Hero().word1f2);
-    const GuildState& guild = world.Runtime().guild;
     const auto name = Kernel::GuildNameAt(guild, index);
     const auto alliance = Kernel::UnionNameAt(guild, index);
     if (!name || !alliance)
@@ -503,8 +499,7 @@ Core::Expected<std::array<std::string, DisbandTexts.size()>, std::string> Disban
 // 0x64fc00: tab 0.
 Core::Expected<void, std::string> StepTheNoticeTab(const GuildWindowStepContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GuildState& guild = runtime.guild;
+    GuildState& guild = context.guild;
     GuildWindowState& window = guild.window;
     StepTheGuildList(context, window.noticeList, window.notice);
     const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(context.world);
@@ -513,7 +508,7 @@ Core::Expected<void, std::string> StepTheNoticeTab(const GuildWindowStepContext&
     const Kernel::ActorState& hero = context.world.Hero();
     if (hero.guildStatus == MasterStatus)
     {
-        auto names = HeroGuildNamesOf(context.world, "0x64fc55");
+        auto names = HeroGuildNamesOf(context.world, context.guild, "0x64fc55");
         if (!names.HasValue())
             return Core::Unexpected(std::move(names).Error());
         if (names.Value().guild == names.Value().alliance)
@@ -536,14 +531,13 @@ Core::Expected<void, std::string> StepTheNoticeTab(const GuildWindowStepContext&
 // 0x650c10: the union tab.
 Core::Expected<void, std::string> StepTheUnionTab(const GuildWindowStepContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GuildState& guild = runtime.guild;
+    GuildState& guild = context.guild;
     GuildWindowState& window = guild.window;
     StepTheGuildList(context, window.unionList, window.unions);
     const Kernel::ActorState& hero = context.world.Hero();
     if (hero.guildStatus != MasterStatus)
         return {};
-    auto names = HeroGuildNamesOf(context.world, "0x650c74");
+    auto names = HeroGuildNamesOf(context.world, context.guild, "0x650c74");
     if (!names.HasValue())
         return Core::Unexpected(std::move(names).Error());
     if (names.Value().alliance.empty())
@@ -567,7 +561,7 @@ Core::Expected<void, std::string> StepTheUnionTab(const GuildWindowStepContext& 
                 return Core::Unexpected(std::move(format).Error());
             if (context.measure == nullptr)
                 return Core::Unexpected(std::string("0x651290: el aviso de salir de la alianza sin medidor"));
-            if (auto added = Chat::AddGameMessage(runtime, *context.measure, context.screen, {},
+            if (auto added = Chat::AddGameMessage(context.world, context.chat, *context.measure, context.screen, {},
                                                   Crt::Sprintf(format.Value()), UnionLeftType);
                 !added.HasValue())
                 return added;
@@ -659,8 +653,7 @@ Core::Expected<void, std::string> DrawTheTabs(Ui::GameHudContext& context, std::
 
 Core::Expected<void, std::string> StepTheGuildWindow(const GuildWindowStepContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GuildWindowState& window = runtime.guild.window;
+    GuildWindowState& window = context.guild.window;
     const Ui::OldWindowBase& base = window.base;
     if (!Ui::PassesTheRegistryWindowGate(base, context.world.GameUi(), context.mouseX, context.mouseY))
         return {};
@@ -674,7 +667,7 @@ Core::Expected<void, std::string> StepTheGuildWindow(const GuildWindowStepContex
         context.world.Mouse().updateTimeMax = CloseMouseUpdateTimeMax;
         context.world.RequestSound(ClickSound); // 0x41ed10 (CL10)
         // 0x6518e3: the vtable + 0x2c, 0x6522f0. The step goes on with the window closed.
-        if (auto closed = CloseTheGuildWindow(context.world, context.send); !closed.HasValue())
+        if (auto closed = CloseTheGuildWindow(context.world, context.guild, context.send); !closed.HasValue())
             return closed;
     }
     if (context.world.Hero().guildStatus == NoGuildStatus)
@@ -701,7 +694,8 @@ Core::Expected<void, std::string> StepTheGuildWindow(const GuildWindowStepContex
         }
         if (chosen)
         {
-            if (auto cancelled = CancelTheGuildWindowDialog(context.world, context.send); !cancelled.HasValue())
+            if (auto cancelled = CancelTheGuildWindowDialog(context.world, context.guild, context.send);
+                !cancelled.HasValue())
                 return cancelled;
             window.tab = *chosen;
         }
@@ -709,12 +703,11 @@ Core::Expected<void, std::string> StepTheGuildWindow(const GuildWindowStepContex
     return StepTheTab(context, window.tab);
 }
 
-void AddTheGuildMember(Kernel::WorldState& world, const Kernel::GuildMemberSlot& slot)
+void AddTheGuildMember(Kernel::WorldState& world, GuildState& guild, const Kernel::GuildMemberSlot& slot)
 {
     if (slot.name[0] == '\0')
         return;
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    GuildWindowState& window = runtime.guild.window;
+    GuildWindowState& window = guild.window;
     Ui::OldList& list = window.memberList;
     const std::string_view name = Kernel::GuildTextOf(slot.name);
     if (Ui::ListCount(list, window.members.size()) == 0)
@@ -790,12 +783,10 @@ void ClearTheUnions(GuildWindowState& window)
     ClearTheGuildList(window.unionList, window.unions);
 }
 
-Core::Expected<void, std::string> StepTheGuildPositions(Kernel::WorldState& world, const GuildSender& send,
-                                                        std::int32_t mouseX, std::int32_t mouseY,
-                                                        const Ui::PanelDialogAnswer& answer)
+Core::Expected<void, std::string> StepTheGuildPositions(Kernel::WorldState& world, GuildState& guild,
+                                                        const GuildSender& send, std::int32_t mouseX,
+                                                        std::int32_t mouseY, const Ui::PanelDialogAnswer& answer)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    GuildState& guild = runtime.guild;
     GuildPositionsState& positions = guild.positions;
     const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(world);
     if (Ui::MouseInRect(mouseX, mouseY, positions.x, positions.y, PositionsMouseWidth, PositionsMouseHeight,
@@ -833,10 +824,8 @@ Core::Expected<void, std::string> StepTheGuildPositions(Kernel::WorldState& worl
     return {};
 }
 
-Core::Expected<void, std::string> DrawTheGuildWindow(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheGuildWindow(Ui::GameHudContext& context, GuildState& guild)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const GuildState& guild = runtime.guild;
     const GuildWindowState& window = guild.window;
     const std::int32_t x = window.base.x;
     const std::int32_t y = window.base.y;
@@ -889,6 +878,6 @@ Core::Expected<void, std::string> DrawTheGuildWindow(Ui::GameHudContext& context
     if (auto tabs = DrawTheTabs(context, window.tab, x, y); !tabs.HasValue())
         return tabs;
     // 0x652291..0x6522c0: the tab's draw.
-    return DrawTheGuildTab(context, window.tab);
+    return DrawTheGuildTab(context, guild, window.tab);
 }
 } // namespace Client::Guild

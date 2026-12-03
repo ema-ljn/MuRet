@@ -827,7 +827,7 @@ TEST_F(ViewportPlayersTest, TheHeroesBlessingFlagShowsText1828OnEveryApplication
     Client::Tests::RecordingTextDrawer measure{sprites};
     auto resources = game->Resources();
     resources.texts = &texts;
-    Client::Chat::ChatMessages messages{game->world.Runtime(), measure,
+    Client::Chat::ChatMessages messages{game->world, game->world.Runtime().chat, measure,
                                         [] { return Client::Core::PixelSize{640, 480}; }};
     resources.onScreenMessages = &messages;
     constexpr std::uint32_t BlessingFlag = 0x2000000;
@@ -886,7 +886,7 @@ TEST_F(ViewportPlayersTest, AnEmptyBlessingTextStillUpdatesTheMessageAreaAndTheL
     Client::Tests::RecordingTextDrawer measure{sprites};
     auto resources = game->Resources();
     resources.texts = &texts;
-    Client::Chat::ChatMessages messages{game->world.Runtime(), measure, resources.screen};
+    Client::Chat::ChatMessages messages{game->world, game->world.Runtime().chat, measure, resources.screen};
     resources.onScreenMessages = &messages;
     auto& chat = game->world.Runtime().chat;
     chat.log.entries.push_back({.name = "", .text = "previo"});

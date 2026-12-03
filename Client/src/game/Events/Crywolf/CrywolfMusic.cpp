@@ -62,9 +62,9 @@ void StepTheStageTrack(Audio::MusicPlayer& music, std::uint8_t stage)
 }
 } // namespace
 
-void StepTheCrywolfMusic(Kernel::WorldRuntime& runtime)
+void StepTheCrywolfMusic(Kernel::WorldRuntime& runtime, Maps::MapId map)
 {
-    if (runtime.map == CrywolfMap)
+    if (map == CrywolfMap)
     {
         StepTheStageTrack(runtime.music, runtime.crywolf.stage);
         if (runtime.crywolf.stage == Events::CrywolfEndStage)

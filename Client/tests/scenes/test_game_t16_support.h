@@ -277,7 +277,7 @@ protected:
                                                              : event.kind == FrameEvent::Kind::Models && event.pass &&
                                                                    !event.modelVertices.empty();
                                         }))
-            << "mapa=" << Client::Maps::Number(m_world->Runtime().map) << " nuevo frame=" << before;
+            << "mapa=" << Client::Maps::Number(m_world->CurrentMap()) << " nuevo frame=" << before;
         if (m_manager)
         {
             ASSERT_FALSE(m_manager->Failure().has_value()) << *m_manager->Failure();

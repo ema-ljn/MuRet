@@ -2819,7 +2819,7 @@ TEST(CharacterSelectSceneTest, TheShadowsOfTheListPlaceTheSharedShadowModel)
     ASSERT_NO_FATAL_FAILURE(RetainLoginTerrain(selection));
     Harness tested(true, true, false, &selection, world.get(), &cloth);
     ASSERT_NO_FATAL_FAILURE(tested.ReachTheChoiceWith(TwoWingedCharacters()));
-    ASSERT_EQ(Client::Maps::Number(world->Runtime().map), 54);
+    ASSERT_EQ(Client::Maps::Number(world->CurrentMap()), 54);
     const auto drawAt = [&tested](Client::Core::Duration clock)
     {
         auto& canvas = tested.target.BeginFrame(clock);
@@ -2895,7 +2895,7 @@ TEST(CharacterSelectSceneTest, TheHeroOfTheListClosesTheOwnRecordForItsColor)
     ASSERT_NO_FATAL_FAILURE(RetainLoginTerrain(selection));
     Harness tested(true, true, false, &selection, &world, &cloth);
     ASSERT_NO_FATAL_FAILURE(tested.ReachTheChoiceWith(TwoWingedCharacters()));
-    ASSERT_EQ(world.Runtime().hero, 0u);
+    ASSERT_EQ(world.HeroIndex(), 0u);
     const auto drawAt = [&tested](Client::Core::Duration clock)
     {
         auto& canvas = tested.target.BeginFrame(clock);
@@ -2905,13 +2905,13 @@ TEST(CharacterSelectSceneTest, TheHeroOfTheListClosesTheOwnRecordForItsColor)
     drawAt(OriginalFrameTime);
     ASSERT_FALSE(tested.scene->Failure().has_value()) << *tested.scene->Failure();
 
-    world.Runtime().ownRecordDepth = 1;
+    world.OwnRecordDepth() = 1;
     const Client::Crt::CrtRandom beforeHeld = cloth.random;
     drawAt(OriginalFrameTime * 2);
     const int held = DrawsBetween(beforeHeld, cloth.random.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 1);
+    EXPECT_EQ(world.OwnRecordDepth(), 1);
 
-    world.Runtime().ownRecordDepth = 0;
+    world.OwnRecordDepth() = 0;
     const Client::Crt::CrtRandom beforeClosed = cloth.random;
     drawAt(OriginalFrameTime * 3);
     const int closed = DrawsBetween(beforeClosed, cloth.random.State());
@@ -2923,7 +2923,7 @@ TEST(CharacterSelectSceneTest, TheHeroOfTheListClosesTheOwnRecordForItsColor)
     EXPECT_GE(closed, Close);
     // The 54's objects and effects take a few rand() more or less from one frame to another.
     EXPECT_NEAR(closed - held, Close, 16);
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 // 0x510abd: the raven of a Dark Lord in the list (EquipSelectionActor) is drawn at the end of its 0x50ba30 (0x420df0
@@ -3061,7 +3061,7 @@ TEST(CharacterSelectSceneTest, TheChosenOneGlowsAndRaisesItsTwoChaseLightsOnNati
     ASSERT_NE(tested.online.session.ChosenCharacter(), nullptr);
     tested.Step();
     ASSERT_FALSE(tested.scene->Failure().has_value()) << *tested.scene->Failure();
-    ASSERT_EQ(Client::Maps::Number(world.Runtime().map), 54);
+    ASSERT_EQ(Client::Maps::Number(world.CurrentMap()), 54);
 
     static_cast<void>(tested.Frame());
 

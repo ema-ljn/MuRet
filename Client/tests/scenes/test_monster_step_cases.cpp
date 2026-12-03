@@ -244,7 +244,7 @@ protected:
     void SetUp() override
     {
         m_runtime = std::make_unique<WorldRuntime>();
-        m_runtime->map = Client::Maps::MapId{30};
+        m_map = Client::Maps::MapId{30};
         m_pool = std::make_unique<std::array<ActorState, 400>>();
         m_skeleton.actions.assign(6, Client::Models::ActionInfo{.repeats = true, .speed = 0.25f, .keyCount = 10});
     }
@@ -252,6 +252,7 @@ protected:
     CastleObjectStep Step()
     {
         return {.runtime = *m_runtime,
+                .map = m_map,
                 .pool = *m_pool,
                 .height = [](float x, float y) { return static_cast<double>(x + y) * 0.5; },
                 .skeleton = &m_skeleton};
@@ -268,6 +269,7 @@ protected:
     }
 
     std::unique_ptr<WorldRuntime> m_runtime;
+    Client::Maps::MapId m_map = Client::Maps::NoMap;
     std::unique_ptr<std::array<ActorState, 400>> m_pool;
     Client::Models::Skeleton m_skeleton;
 };
@@ -277,7 +279,7 @@ TEST_F(CastleObjectTest, OutsideTheCastleMapNothingMoves)
 {
     for (const std::int32_t map : {0, 2, 24})
     {
-        m_runtime->map = Client::Maps::MapId{map};
+        m_map = Client::Maps::MapId{map};
         for (const std::uint16_t monster : std::array<std::uint16_t, 6>{216, 277, 278, 283, 286, 287})
         {
             SCOPED_TRACE(testing::Message() << map << ' ' << monster);

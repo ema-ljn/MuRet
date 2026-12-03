@@ -81,7 +81,7 @@ class JewelMixDialogs
 public:
     explicit JewelMixDialogs(std::int32_t map)
     {
-        world->Runtime().map = Client::Maps::MapId{map};
+        world->CurrentMap() = Client::Maps::MapId{map};
         for (ItemState& cell : world->Inventory().cells)
             cell.id = EmptyItem;
     }

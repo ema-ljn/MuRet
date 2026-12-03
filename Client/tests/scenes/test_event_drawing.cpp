@@ -211,7 +211,7 @@ TEST_F(EventDrawingTest, TheEventTimeDrawsTwiceCenteredOnTheWorld)
     for (const std::int32_t map : {0, 2, 11})
     {
         SCOPED_TRACE(map);
-        world->Runtime().map = Client::Maps::MapId{map};
+        world->CurrentMap() = Client::Maps::MapId{map};
         for (const Case& probe : cases)
         {
             SCOPED_TRACE(probe.time);
@@ -313,7 +313,7 @@ TEST_F(EventDrawingTest, TheCastleTimeDrawsNothingOutsideItsMaps)
     {
         SCOPED_TRACE(static_cast<int>(probe.kind));
         SCOPED_TRACE(probe.map);
-        world->Runtime().map = Client::Maps::MapId{probe.map};
+        world->CurrentMap() = Client::Maps::MapId{probe.map};
         sprites.SetColor(Color{0.25f, 0.5f, 0.75f, 1.0f});
         EventMapObject event = Castle(probe.kind, probe.state, 100, 10, 41);
         GameHudContext context = Context();
@@ -344,7 +344,7 @@ TEST_F(EventDrawingTest, TheCastleColorsAreSetBeforeTheStateIsRead)
     {
         SCOPED_TRACE(static_cast<int>(probe.state));
         Restart();
-        world->Runtime().map = Client::Maps::MapId{probe.map};
+        world->CurrentMap() = Client::Maps::MapId{probe.map};
         world->Runtime().hud.textColors = {.text = WhiteText, .background = PackedColor{0x80000000u}};
         sprites.SetColor(Color{0.25f, 0.5f, 0.75f, 1.0f});
         sprites.SetBlend(BlendMode::Opaque);
@@ -374,7 +374,7 @@ TEST_F(EventDrawingTest, BloodCastleDrawsThePointsTheTitleAndTheTime)
             SCOPED_TRACE(map);
             SCOPED_TRACE(static_cast<int>(state));
             Restart();
-            world->Runtime().map = Client::Maps::MapId{map};
+            world->CurrentMap() = Client::Maps::MapId{map};
             EventMapObject event = Castle(EventMapKind::BloodCastle, state, 125, 40, 12);
             GameHudContext context = Context();
             const auto drawn = Client::Events::DrawTheCastleTimeAndPoints(context, event, true);
@@ -422,7 +422,7 @@ TEST_F(EventDrawingTest, TheCastleTimeWithoutATargetAndItsMinutes)
     {
         SCOPED_TRACE(probe.remaining);
         Restart();
-        world->Runtime().map = Client::Maps::MapId{13};
+        world->CurrentMap() = Client::Maps::MapId{13};
         EventMapObject event = Castle(EventMapKind::BloodCastle, 1, probe.remaining, 0xffff, 3);
         GameHudContext context = Context();
         const auto drawn = Client::Events::DrawTheCastleTimeAndPoints(context, event, true);
@@ -453,7 +453,7 @@ TEST_F(EventDrawingTest, ChaosCastleDrawsItsPointsAndPicksTheTrapArea)
             SCOPED_TRACE(map);
             SCOPED_TRACE(probe.kills);
             Restart();
-            world->Runtime().map = Client::Maps::MapId{map};
+            world->CurrentMap() = Client::Maps::MapId{map};
             world->Runtime().events.chaosCastleArea = 0xff;
             EventMapObject event = Castle(EventMapKind::ChaosCastle, 7, 1000, 70, probe.kills);
             GameHudContext context = Context();
@@ -472,7 +472,7 @@ TEST_F(EventDrawingTest, ChaosCastleDrawsItsPointsAndPicksTheTrapArea)
 
 TEST_F(EventDrawingTest, AnIntermediateChaosCastleDrawDoesNotWriteTheArea)
 {
-    world->Runtime().map = Client::Maps::MapId{18};
+    world->CurrentMap() = Client::Maps::MapId{18};
     EventMapObject event = Castle(EventMapKind::ChaosCastle, 6, 1000, 70, 45);
     GameHudContext context = Context(true);
     const auto drawn = Client::Events::DrawTheCastleTimeAndPoints(context, event, false);
@@ -486,7 +486,7 @@ TEST_F(EventDrawingTest, AnIntermediateChaosCastleDrawDoesNotWriteTheArea)
 TEST_F(EventDrawingTest, ACastleClockOutsideTheFtolProfileCuts)
 {
     worldClock = std::numeric_limits<float>::infinity();
-    world->Runtime().map = Client::Maps::MapId{11};
+    world->CurrentMap() = Client::Maps::MapId{11};
     EventMapObject event = Castle(EventMapKind::BloodCastle, 1, 100, 0xffff, 0);
     GameHudContext context = Context();
     const auto drawn = Client::Events::DrawTheCastleTimeAndPoints(context, event, true);

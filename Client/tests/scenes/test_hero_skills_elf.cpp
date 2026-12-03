@@ -118,7 +118,7 @@ struct ElfHero
     explicit ElfHero(std::uint8_t used, std::int32_t map = 0) : skill(used)
     {
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         auto& hero = Hero();
         hero.alive = true;

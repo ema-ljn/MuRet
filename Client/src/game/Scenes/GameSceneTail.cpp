@@ -118,7 +118,7 @@ Fauna::FaunaDrawContext FaunaDrawContextOf(GameFrame& frame)
                                    FrameCloth(frame),
                                    FrameSpritesForDraw(frame),
                                    FramePoseCarry(frame),
-                                   world.Runtime().map,
+                                   world.CurrentMap(),
                                    world.Runtime().events.storm,
                                    frame.canvas->frameClock,
                                    &FrameParticles(frame),
@@ -138,7 +138,7 @@ void FillTheItemContexts(GameFrame& frame, Actors::Drawing::ItemSpecialDrawConte
                                                            .modelState = FrameModelState(frame),
                                                            .joints = FrameTail(frame).joints,
                                                            .effects = FrameEffects(frame),
-                                                           .map = frame.context.world->Runtime().map,
+                                                           .map = frame.context.world->CurrentMap(),
                                                            .originalFrame = frames > 0,
                                                            .glowDetail = frame.context.world->Runtime().ui.glowDetail};
     Actors::Drawing::FillItemDrawContexts(special, item, itemResources);
@@ -165,7 +165,7 @@ StageResult DrawTheFloorItems(GameFrame& frame)
     Items::FloorItemDrawContext floor{canvas.models, *frame.models, frame.frustum};
     floor.lighting = &FrameLighting(frame);
     floor.frameClock = canvas.frameClock;
-    floor.map = frame.context.world->Runtime().map;
+    floor.map = frame.context.world->CurrentMap();
     floor.project = [&](const glm::vec3& point) { return Kernel::ProjectGamePoint(projection.Value(), point); };
     floor.onPose = [&](const Actors::Drawing::DrawnObject& object)
     { return Actors::Drawing::PublishFloorPose(FramePoseCarry(frame), *frame.models, object); };
@@ -231,7 +231,7 @@ StageResult RunTheEyePasses(GameFrame& frame)
     const Joints::JointDrawResources jointResources{FrameCloth(frame).random, FrameSpritesForDraw(frame), frames > 0,
                                                     clock};
     TailAttributeQuery attributes(*MapTerrain(frame).attributes);
-    const Kernel::GameObjectPass kalimaPass{.map = static_cast<std::uint8_t>(runtime.map),
+    const Kernel::GameObjectPass kalimaPass{.map = static_cast<std::uint8_t>(world.CurrentMap()),
                                             .originalFrame = false,
                                             .worldClock = clock,
                                             .retainedPose = &FramePoseCarry(frame),
@@ -248,7 +248,7 @@ StageResult RunTheEyePasses(GameFrame& frame)
             case GameTailStage::WorldLeaves:
             case GameTailStage::EyeLeaves:
                 // 0x5307b2: the 34's 0x66 is drawn only with the Crywolf weather at 1.
-                return DrawGameLeaves(canvas.models, world.Leaves(), runtime.map, view, runtime.weather.crywolf);
+                return DrawGameLeaves(canvas.models, world.Leaves(), world.CurrentMap(), view, runtime.weather.crywolf);
             case GameTailStage::Joints:
                 return Joints::DrawJoints(canvas.models, tail.joints, mode, jointResources);
             case GameTailStage::ModelEffects:
@@ -292,7 +292,7 @@ StageResult RunTheEyePasses(GameFrame& frame)
             return Core::Unexpected(std::string("0x63750d: etapa de cola desconocida"));
         },
         [&]() -> Core::Expected<bool, std::string> { return FrameKalima(frame) != nullptr; }};
-    return Then(RunGameTailPasses(runtime.map, runtime.heroCellLayer, callbacks));
+    return Then(RunGameTailPasses(world.CurrentMap(), world.HeroCellLayer(), callbacks));
 }
 
 Core::Expected<void, std::string> DrawKalimaWater(GameFrame& frame, Render::Frame::SceneCanvas& canvas)

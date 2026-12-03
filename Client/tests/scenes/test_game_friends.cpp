@@ -266,7 +266,7 @@ TEST_F(GameFriendsTest, OpeningAgainWithTheRecordOpenDropsTheWindowWithoutRandom
 {
     m_world->OwnCharacter().level = 40;
     ASSERT_TRUE(Open().HasValue());
-    Runtime().ownRecordDepth = 1;
+    m_world->OwnRecordDepth() = 1;
     const std::uint32_t before = m_random.State();
     ASSERT_TRUE(Open().HasValue());
     EXPECT_EQ(m_random.State(), before);

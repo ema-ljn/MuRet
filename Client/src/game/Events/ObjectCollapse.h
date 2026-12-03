@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "GameApi.h"
+#include "Maps/MapId.h"
 
 #include <string>
 
@@ -38,6 +39,7 @@ struct ObjectCollapseContext
     // The request (0x6c9dd4..0x6c9de0), the current map (0x6c9dd0), the Chaos Castle area (0x6c634c) and the last sound
     // (0x41ed10, CL10).
     Kernel::WorldRuntime& runtime;
+    Maps::MapId map;
     Crt::CrtRandom& random;
     // 0x53fe70: the Blood Castle gate's 0x5f3/0 dust and the Chaos Castle 0x5f6/0 stone. Without the pool, stops where
     // it asks for it.
@@ -54,7 +56,7 @@ struct ObjectCollapseContext
 
 // 0x5ff966..0x5ff997: the request holds with the map, the type and the count at 0 or more and the requested map equal
 // to the current one.
-[[nodiscard]] GAME_API bool ObjectCollapseActive(const Kernel::WorldRuntime& runtime);
+[[nodiscard]] GAME_API bool ObjectCollapseActive(const Kernel::ObjectCollapse& collapse, Maps::MapId map);
 
 // 0x5ff910: the request to −1, −1, −1 and −1.0f.
 void ResetTheObjectCollapse(Kernel::ObjectCollapse& collapse);

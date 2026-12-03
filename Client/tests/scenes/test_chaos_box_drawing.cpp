@@ -150,7 +150,7 @@ protected:
         Client::Kernel::ActorState& hero = m_world->Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = m_world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = runtime.hud,
@@ -212,7 +212,7 @@ TEST_F(ChaosBoxDrawingTest, TheUpgradeShowsItsNameRateAndTaxedPrice)
     {
         SCOPED_TRACE(map);
         Restart();
-        Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         Runtime().ui.npcWindowX = 0;
         Grids().chaosBox[0] = ItemState{.id = 0x0001, .occupied = 1};
         Grids().chaosBox[8] = ItemState{.id = 0x0001};
@@ -434,7 +434,7 @@ TEST_F(ChaosBoxDrawingTest, TheNativeDataPastTheRatesStillDrawsItsQuote)
 TEST_F(ChaosBoxDrawingTest, HighInvitationsReadTheLiveGlowMapAndCollapseGlobals)
 {
     Runtime().ui.glowDetail = 2;
-    Runtime().map = Client::Maps::MapId{3};
+    m_world->CurrentMap() = Client::Maps::MapId{3};
     Runtime().objectCollapse = {.map = Client::Maps::MapId{18}, .type = 77, .counter = 99, .delay = 1.25f};
     Mix().mixKind = 2;
     const std::array<std::string_view, 6> expected{"mezcla: 2%",  "mezcla: 3%",  "mezcla: 77%",

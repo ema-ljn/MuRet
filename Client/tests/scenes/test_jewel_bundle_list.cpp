@@ -73,7 +73,7 @@ class SteppingTheList
 public:
     explicit SteppingTheList(std::int32_t map)
     {
-        world->Runtime().map = Client::Maps::MapId{map};
+        world->CurrentMap() = Client::Maps::MapId{map};
         JewelBundleList& list = List();
         list.x = ListX;
         list.y = ListY;
@@ -392,7 +392,7 @@ class DrawingTheList
 public:
     explicit DrawingTheList(std::int32_t map)
     {
-        world->Runtime().map = Client::Maps::MapId{map};
+        world->CurrentMap() = Client::Maps::MapId{map};
         sprites.Begin(Client::Core::PixelSize{640, 480});
     }
 
@@ -401,7 +401,7 @@ public:
         Client::Kernel::WorldRuntime& runtime = world->Runtime();
         Client::Ui::GameHudContext context{.world = *world,
                                            .random = random,
-                                           .ownRecordDepth = runtime.ownRecordDepth,
+                                           .ownRecordDepth = world->OwnRecordDepth(),
                                            .cellXDepth = cellDepth,
                                            .cellYDepth = cellDepth,
                                            .hud = runtime.hud,

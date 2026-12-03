@@ -220,13 +220,14 @@ Core::Expected<void, std::string> StepOtherCharacter(Kernel::ActorState& actor, 
     PlayerActionSpeeds& speeds = context.actionSpeeds != nullptr ? *context.actionSpeeds : context.world.ActionSpeeds();
     const std::span<const std::int16_t> modelSounds =
         Assets::FaunaModelsOrEmpty(context.faunaModels).SoundActions(actor.type);
-    const ActorWalkContext walk{
-        {context.world.Runtime(), context.scene, skeleton, context.items, context.random, &terrain.attributes->cells},
-        speeds,
-        false,
-        player ? nullptr : own,
-        modelSounds};
-    ActorMotionContext motion{context.world.Runtime(), context.random, {}, CrywolfAltarGoal(context.world)};
+    const ActorWalkContext walk{{context.world.Runtime(), context.world.CurrentMap(), context.scene, skeleton,
+                                 context.items, context.random, &terrain.attributes->cells},
+                                speeds,
+                                false,
+                                player ? nullptr : own,
+                                modelSounds};
+    ActorMotionContext motion{
+        context.world.Runtime(), context.world.CurrentMap(), context.random, {}, CrywolfAltarGoal(context.world)};
     if (terrain.heights)
     {
         motion.height = [&](float x, float y)
@@ -359,6 +360,7 @@ Core::Expected<void, std::string> StandTheActor(Kernel::ActorState& actor, const
         Assets::FaunaModelsOrEmpty(context.faunaModels).SoundActions(actor.type);
     const auto stopped =
         SetActorStop(actor, ActorStopContext{.runtime = context.world.Runtime(),
+                                             .map = context.world.CurrentMap(),
                                              .scene = context.scene,
                                              .playerSkeleton = *playerSkeleton,
                                              .items = context.items,
@@ -439,7 +441,7 @@ Core::Expected<void, std::string> SlideToTheTarget(Kernel::ActorState& actor, st
     if (actor.byte399 == 0)
         return {};
     const double factor = actor.type == JumpingType ? JumpingSlideFactor : Math::FifthAsDouble;
-    if (Maps::IsChaosCastle(context.world.Runtime().map))
+    if (Maps::IsChaosCastle(context.world.CurrentMap()))
         return SlideInTheChaosCastle(actor, factor, context);
     const auto toward = [factor](std::uint8_t cell, float coordinate)
     {
@@ -476,7 +478,7 @@ Core::Expected<void, std::string> StepTheAnimation(Kernel::ActorState& actor, st
                                                    const CharacterStepContext& context)
 {
     // 0x4fcd0c..0x4fcd55: with +0x88 at 4, on maps 0 and 2, the 0x20a of subtype 0xd1 to 0xd3 (type 236) turns.
-    const bool turned = context.hooks->TurnTheNpc(actor, context.world.Runtime().map);
+    const bool turned = context.hooks->TurnTheNpc(actor, context.world.CurrentMap());
     // 0x4fcd60: 0x4fc790, the NPC's message.
     if (auto said = context.hooks->SayTheNpcLine(actor, slot, context); !said.HasValue())
     {
@@ -506,7 +508,8 @@ Core::Expected<void, std::string> StepTheAnimation(Kernel::ActorState& actor, st
         }
         // 0x4fce5e: the other models, to 0x4fcbb0. AdvanceTheBody already found the model.
         const Models::Skeleton& skeleton = *ModelSkeletonOf(actor, context);
-        const auto end = context.hooks->FinishTheModelAction(actor, skeleton, context.world.Runtime(), context.random);
+        const auto end = context.hooks->FinishTheModelAction(actor, skeleton, context.world.Runtime(),
+                                                             context.world.CurrentMap(), context.random);
         if (!end.HasValue())
         {
             return Core::Unexpected(end.Error());
@@ -656,7 +659,7 @@ Core::Expected<void, std::string> DieAgain(Kernel::ActorState& actor, const Char
         if (auto died = context.hooks->SetActorDie(actor, context); !died.HasValue())
             return died;
     }
-    const Maps::MapId map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.CurrentMap();
     using Maps::FirstBloodCastleMap;
     using Maps::LastBloodCastleMap;
     if (map >= FirstBloodCastleMap && map <= LastBloodCastleMap && actor.byte1a1 != 0)
@@ -688,7 +691,7 @@ const Models::Skeleton* BoneEmitterSkeleton(const Kernel::ActorState& actor, con
 // 0x4fd835..0x4fdada: the counter only drops after walking the bones; a full J keeps six selectors per bone.
 Core::Expected<void, std::string> StepTheBoneEmitter(Kernel::ActorState& actor, const CharacterStepContext& context)
 {
-    if (context.world.Runtime().map == CastleMap || actor.byte1a0 == 0)
+    if (context.world.CurrentMap() == CastleMap || actor.byte1a0 == 0)
         return {};
     const auto* skeleton = BoneEmitterSkeleton(actor, context);
     if (skeleton == nullptr)
@@ -750,7 +753,6 @@ Core::Expected<void, std::string> CreateTheActionFlare(Kernel::ActorState& actor
 Core::Expected<void, std::string> StepTheBody(Kernel::ActorState& actor, std::size_t slot, bool hero,
                                               const CharacterStepContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     // 0x4fd603..0x4fd698: 0xc5 passes its name and +0x1d6 to 0x4381f0 (MonsterStepCases.h).
     if (actor.type == NamedType)
     {
@@ -761,7 +763,7 @@ Core::Expected<void, std::string> StepTheBody(Kernel::ActorState& actor, std::si
     // +0xa0).
     context.world.PlaceModel(actor);
     // 0x4fd6f5: 0x4fbe10, the hero's cell on maps 18 to 23.
-    if (runtime.map >= FirstCellReportMap && runtime.map <= LastCellReportMap)
+    if (context.world.CurrentMap() >= FirstCellReportMap && context.world.CurrentMap() <= LastCellReportMap)
     {
         if (auto reported = ReportTheHeroCell(context); !reported.HasValue())
             return reported;
@@ -798,7 +800,7 @@ Core::Expected<void, std::string> StepTheBody(Kernel::ActorState& actor, std::si
     }
     // 0x4fd722: 0x4fb9e0, dying (+0x389). What follows runs even if it erased it.
     if (auto died = StepActorDying(actor, slot,
-                                   {.map = runtime.map,
+                                   {.map = context.world.CurrentMap(),
                                     .scene = context.scene,
                                     .hero = hero,
                                     .random = context.random,
@@ -1153,7 +1155,7 @@ Core::Expected<void, std::string> StepTheEffects(Kernel::ActorState& actor, std:
     // 0x506cac..0x506cf1: rand() & 7, unconditional, and the case of type − 0x152. With another model, its case or the
     // helpers of 0x5085db (Monsters::StepTheModelEffects); 0x50862f..0x508801 belong to the 0x20a, which falls into
     // 0x506cf8 (it looks at map 7 only in scene 5) and does not read the rand() (*static*, Q-C207).
-    const Maps::MapId map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.CurrentMap();
     if (!player)
     {
         return context.hooks->StepTheModelEffects(actor, slot, *skeleton, context);
@@ -1189,7 +1191,7 @@ Core::Expected<void, std::string> StepTheEffects(Kernel::ActorState& actor, std:
     // and +0x3e1.
     if (hero)
     {
-        for (const auto sound : TakeActorFootstepSounds(actor, map, context.world.Runtime().heroCellLayer))
+        for (const auto sound : TakeActorFootstepSounds(actor, map, context.world.HeroCellLayer()))
         {
             if (sound && context.soundRequest)
             {
@@ -1293,15 +1295,14 @@ Core::Expected<void, std::string> StepCharacters(const CharacterStepContext& con
         return Core::Unexpected(std::string(NoHooks));
     Kernel::WorldState& world = context.world;
     // 0x508f06..0x508f0c: 0x412140 with the hero, before the loop.
-    if (auto panel = context.hooks->RefreshTheSiegePanel(world.Runtime()); !panel.HasValue())
+    if (auto panel = context.hooks->RefreshTheSiegePanel(world.Runtime(), world.CurrentMap()); !panel.HasValue())
     {
         return panel;
     }
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(context.terrain);
     if (!terrain.attributes)
     {
-        return Core::Unexpected("0x508f14: el TerrainWall (0x7d0d348) del " + MapText(runtime.map) +
+        return Core::Unexpected("0x508f14: el TerrainWall (0x7d0d348) del " + MapText(world.CurrentMap()) +
                                 " no está cargado (0x61a560)");
     }
     Data::Terrain::TerrainLayer<std::uint16_t>& walls = terrain.attributes->cells;
@@ -1324,7 +1325,7 @@ Core::Expected<void, std::string> StepCharacters(const CharacterStepContext& con
     for (std::size_t slot = 0; slot < SteppedCharacters; ++slot)
     {
         Kernel::ActorState& actor = actors[slot];
-        const bool hero = slot == runtime.hero;
+        const bool hero = slot == world.HeroIndex();
         if (auto stepped = StepACharacter(actor, slot, hero, context); !stepped.HasValue())
         {
             return stepped;

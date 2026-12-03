@@ -222,7 +222,7 @@ std::uint8_t FenrirStand(const Kernel::ActorState& actor)
 Core::Expected<bool, std::string> IsFlying(const Kernel::ActorState& actor, const ActorStopContext& context)
 {
     bool flyingCell = false;
-    if (context.scene == Kernel::SceneId::Game && IsFlyingMap(context.runtime.map))
+    if (context.scene == Kernel::SceneId::Game && IsFlyingMap(context.map))
     {
         if (context.terrainWalls == nullptr)
         {
@@ -292,7 +292,7 @@ Core::Expected<std::optional<std::uint8_t>, std::string> ChooseStand(Kernel::Act
     {
         return std::optional{IsRightGroup4(Signed(actor.hands[0].model)) ? FlyingRightGroup4Stand : FlyingStand};
     }
-    const auto ground = GroundStand(actor, context.runtime.map, context.items);
+    const auto ground = GroundStand(actor, context.map, context.items);
     if (!ground.HasValue())
     {
         return Core::Unexpected(ground.Error());

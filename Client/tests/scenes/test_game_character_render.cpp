@@ -231,7 +231,7 @@ protected:
     void SetUp() override
     {
         m_world = std::make_unique<Client::Kernel::WorldState>();
-        m_world->Runtime().map = Client::Maps::MapId{0};
+        m_world->CurrentMap() = Client::Maps::MapId{0};
         m_terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         m_terrain.attributes->cells.fill(0);
         m_light = std::make_unique<Client::Terrain::TerrainLighting>();
@@ -302,7 +302,7 @@ protected:
 TEST_F(GameCharacterRenderTest, OtherPlayersUseTheSuppliedDynamicTerrainLightAndTheirOwnLight)
 {
     ActorState& actor = Player(7);
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
@@ -356,7 +356,7 @@ TEST_F(GameCharacterRenderTest, TheHeroClosesItsOwnRecordBeforeTheUnconditionalA
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_EQ(m_world->Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(m_world->OwnRecordDepth(), 0);
     EXPECT_EQ(m_clothWorld.random.State(), 0x46d18088u); // semilla 1, 3848 + 1 rand
     EXPECT_EQ(m_clothWorld.random.State(), AfterRandoms(OwnRecordRandoms + 1));
 }
@@ -364,19 +364,19 @@ TEST_F(GameCharacterRenderTest, TheHeroClosesItsOwnRecordBeforeTheUnconditionalA
 TEST_F(GameCharacterRenderTest, AnOuterOwnRecordAccessSuppressesOnlyThe3848CloseRandoms)
 {
     Player(0);
-    m_world->Runtime().ownRecordDepth = 1;
+    m_world->OwnRecordDepth() = 1;
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_EQ(m_world->Runtime().ownRecordDepth, 1);
+    EXPECT_EQ(m_world->OwnRecordDepth(), 1);
     EXPECT_EQ(m_clothWorld.random.State(), 0x0029e2c0u);
 }
 
 TEST_F(GameCharacterRenderTest, EitherPickingSlotPassesTheOutlineFlagToTheBodyParts)
 {
     Player(7);
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
     for (const bool target : {false, true})
     {
         GameCharacterPass pass = Pass();
@@ -570,7 +570,7 @@ TEST_F(GameCharacterRenderTest, TheMonster55WearsTheClothOfThe0x37)
     for (const std::int32_t map : {0, 2, 0x12})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         Player(0).word376 = 0x37;
         m_clothWorld.random = Client::Crt::CrtRandom{1};
         std::array<Client::Actors::Drawing::CharacterCloth, 401> cloths;
@@ -615,7 +615,7 @@ TEST_F(GameCharacterRenderTest, TheOverloadWithoutDrawingResourcesAlsoExcludesTh
 {
     Player(400);
 
-    const auto result = Client::Actors::Drawing::DrawGameCharacters(m_world->Actors(), m_world->Runtime().hero,
+    const auto result = Client::Actors::Drawing::DrawGameCharacters(m_world->Actors(), m_world->HeroIndex(),
                                                                     m_terrain.attributes->cells);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
@@ -655,14 +655,14 @@ TEST_F(GameCharacterRenderTest, TheDuelDressesTheRivalInRedAndTheHeroInBlue)
     for (const std::int32_t map : {0, 2, 0x12})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         ActorState& player = Player(0);
         player.characterClass = 1;
         player.key = 0x0456;
         for (std::size_t at = 0; at < player.name.size(); ++at)
             player.name[at] = at < 6 ? static_cast<std::byte>("Brezal"[at]) : std::byte{0};
         // The published hero is another one (not drawn).
-        m_world->Runtime().hero = 5;
+        m_world->SetHero(5);
         m_world->Actors()[5].key = 0x0021;
         Client::Kernel::DuelState& duel = m_world->Runtime().duel;
         duel = {};
@@ -692,14 +692,14 @@ TEST_F(GameCharacterRenderTest, TheDuelDressesTheRivalInRedAndTheHeroInBlue)
         EXPECT_EQ(ClothVerticesIn(m_batch, Hero), 0u);
 
         // The same, published: the second comparison wins.
-        m_world->Runtime().hero = 0;
+        m_world->SetHero(0);
         m_batch.Begin(Client::Render::Pass3D{});
         ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, pass).HasValue());
         EXPECT_EQ(ClothVerticesIn(m_batch, Rival), 0u);
         EXPECT_GT(ClothVerticesIn(m_batch, Hero), 0u);
 
         // Another name with the same key is not the rival.
-        m_world->Runtime().hero = 5;
+        m_world->SetHero(5);
         duel.rivalName[0] = std::byte{'Z'};
         m_batch.Begin(Client::Render::Pass3D{});
         ASSERT_TRUE(Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, pass).HasValue());
@@ -720,7 +720,7 @@ TEST_F(GameCharacterRenderTest, TheGuildWarDressesBothGuildsInTheirTeamColors)
     {
         SCOPED_TRACE(map);
         Client::Kernel::WorldRuntime& runtime = m_world->Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         Client::Guild::GuildState& guild = runtime.guild;
         guild.table[3].guildName = {'T', 'a', 'l', 'a', 's'};
         guild.table[4].guildName = {'O', 'm', 'b', 'u'};
@@ -734,7 +734,7 @@ TEST_F(GameCharacterRenderTest, TheGuildWarDressesBothGuildsInTheirTeamColors)
         player.characterClass = 1;
         player.word1f2 = 3;
         // The published hero is another one (not drawn), from the same guild.
-        runtime.hero = 5;
+        m_world->SetHero(5);
         m_world->Actors()[5].key = 0x0021;
         m_world->Actors()[5].word1f2 = 3;
         auto cloths = std::make_unique<std::array<Client::Actors::Drawing::CharacterCloth, 401>>();
@@ -801,8 +801,8 @@ TEST_F(GameCharacterRenderTest, TheGuildWarDressesBothGuildsInTheirTeamColors)
 TEST_F(GameCharacterRenderTest, SoccerDressesTheCurrentGuildNamesAndTheSecondTeamWins)
 {
     auto& runtime = m_world->Runtime();
-    runtime.map = Client::Maps::MapId{0x12};
-    runtime.hero = 5;
+    m_world->CurrentMap() = Client::Maps::MapId{0x12};
+    m_world->SetHero(5);
     m_world->Actors()[5].word1f2 = 3;
     runtime.guild.warType = 1;
     runtime.guild.warTeam = 1;
@@ -914,7 +914,7 @@ TEST_F(GameCharacterRenderTest, CatchUpKeepsOnlyTheLastFramesClothSpritesAndPres
 {
     Player(0).characterClass = 4;
     auto referenceWorld = std::make_unique<Client::Kernel::WorldState>();
-    referenceWorld->Runtime().map = Client::Maps::MapId{0};
+    referenceWorld->CurrentMap() = Client::Maps::MapId{0};
     referenceWorld->Actors()[0] = m_world->Actors()[0];
     Client::Terrain::WorldTerrain referenceTerrain;
     referenceTerrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
@@ -969,7 +969,7 @@ TEST_F(GameCharacterRenderTest, CatchUpKeepsTheFirstFailedFramesShadowPartsCloth
     // are already ported and are not a valid failure point for this regression.
     actor.byte360 = 5;
     auto referenceWorld = std::make_unique<Client::Kernel::WorldState>();
-    referenceWorld->Runtime().map = Client::Maps::MapId{0};
+    referenceWorld->CurrentMap() = Client::Maps::MapId{0};
     referenceWorld->Actors()[0] = actor;
     Client::Terrain::WorldTerrain referenceTerrain;
     referenceTerrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
@@ -1091,7 +1091,7 @@ TEST_F(GameCharacterRenderTest, MissingGlobalRandomKeepsTheShadowAndStopsAtTheSc
 TEST_F(GameCharacterRenderTest, WithPlus3e3ThePlayerDrawsNoPartsAndGoesOnToTheCloth)
 {
     Player(7).byte3e3 = 1;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
@@ -1108,7 +1108,7 @@ TEST_F(GameCharacterRenderTest, TheSkeletonSubtypesWearTheirWholeBodyInsteadOfTh
 {
     ActorState& actor = Player(7);
     actor.subtype = SkeletonBodyModel;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
@@ -1132,7 +1132,7 @@ TEST_F(GameCharacterRenderTest, TheSkeletonBodyOutlinesAtTheScaleOfItsObject)
     ActorState& actor = Player(7);
     actor.subtype = SkeletonBodyModel;
     actor.float94 = 1.5f;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
     GameCharacterPass pass = Pass();
     pass.hovered = 7;
 
@@ -1156,8 +1156,8 @@ TEST_F(GameCharacterRenderTest, TheSkeletonNpcOfLorenciaGlowsWithItsWordOf1d6)
         for (const std::uint8_t kind : {std::uint8_t{4}, std::uint8_t{1}})
         {
             SCOPED_TRACE(std::to_string(map) + " " + std::to_string(kind));
-            m_world->Runtime().map = Client::Maps::MapId{map};
-            m_world->Runtime().hero = 42;
+            m_world->CurrentMap() = Client::Maps::MapId{map};
+            m_world->SetHero(42);
             ActorState& actor = Player(7);
             actor.byte88 = kind;
             actor.subtype = SkeletonBodyModel;
@@ -1192,8 +1192,8 @@ TEST_F(GameCharacterRenderTest, TheGlowDetailOfTheOptionsTrimsTheLevelOfTheSkele
     for (const std::uint8_t detail : {std::uint8_t{4}, std::uint8_t{1}})
     {
         SCOPED_TRACE(static_cast<int>(detail));
-        m_world->Runtime().map = Client::Maps::MapId{0};
-        m_world->Runtime().hero = 42;
+        m_world->CurrentMap() = Client::Maps::MapId{0};
+        m_world->SetHero(42);
         ActorState& actor = Player(7);
         actor.byte88 = 4;
         actor.subtype = SkeletonBodyModel;
@@ -1219,7 +1219,7 @@ TEST_F(GameCharacterRenderTest, WithPlus3e3TheSkeletonStillWearsItsWholeBody)
     ActorState& actor = Player(7);
     actor.subtype = SkeletonBodyModel;
     actor.byte3e3 = 1;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
@@ -1234,7 +1234,7 @@ TEST_F(GameCharacterRenderTest, AnUnloadedSkeletonBodyOnlyPublishesThePickingBox
 {
     ActorState& actor = Player(7);
     actor.subtype = UnloadedSkeletonBody;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
@@ -1247,7 +1247,7 @@ TEST_F(GameCharacterRenderTest, AnUnloadedSkeletonBodyOnlyPublishesThePickingBox
 
 TEST_F(GameCharacterRenderTest, InChaosCastleAPlayerWearsTheAngelAndOnlyTheHeroAddsItsChrome)
 {
-    m_world->Runtime().map = Client::Maps::MapId{18};
+    m_world->CurrentMap() = Client::Maps::MapId{18};
     for (const std::size_t slot : {std::size_t{7}, std::size_t{0}})
     {
         SCOPED_TRACE(slot);
@@ -1255,7 +1255,7 @@ TEST_F(GameCharacterRenderTest, InChaosCastleAPlayerWearsTheAngelAndOnlyTheHeroA
         m_world->Actors()[0].alive = false;
         ActorState& actor = Player(slot);
         actor.byte88 = 1;
-        m_world->Runtime().hero = slot == 0 ? 0 : 42;
+        m_world->SetHero(slot == 0 ? 0 : 42);
         m_clothWorld.random = Client::Crt::CrtRandom{1};
         m_batch.Begin(Client::Render::Pass3D{});
 
@@ -1300,11 +1300,11 @@ TEST_F(GameCharacterRenderTest, InChaosCastleAPlayerWearsTheAngelAndOnlyTheHeroA
 // green instead of the light.
 TEST_F(GameCharacterRenderTest, InChaosCastleTheAngelTakesTheObjectStateLikeAPart)
 {
-    m_world->Runtime().map = Client::Maps::MapId{18};
+    m_world->CurrentMap() = Client::Maps::MapId{18};
     ActorState& actor = Player(7);
     actor.byte88 = 1;
     actor.flags78 = 1;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
@@ -1319,10 +1319,10 @@ TEST_F(GameCharacterRenderTest, InChaosCastleTheAngelTakesTheObjectStateLikeAPar
 
 TEST_F(GameCharacterRenderTest, ChaosCastleAngelPartsSkipDrawingAtTheAlphaBoundaryAndForNan)
 {
-    m_world->Runtime().map = Client::Maps::MapId{18};
+    m_world->CurrentMap() = Client::Maps::MapId{18};
     ActorState& actor = Player(7);
     actor.byte88 = 1;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
     actor.field13c = 123.0f;
     GameCharacterPass pass = Pass();
     pass.hovered = 7;
@@ -1343,11 +1343,11 @@ TEST_F(GameCharacterRenderTest, ChaosCastleAngelPartsSkipDrawingAtTheAlphaBounda
 
 TEST_F(GameCharacterRenderTest, TheChaosCastleOutlineScalesWithTheObjectAndHasItsOwnColors)
 {
-    m_world->Runtime().map = Client::Maps::MapId{18};
+    m_world->CurrentMap() = Client::Maps::MapId{18};
     ActorState& actor = Player(7);
     actor.byte88 = 1;
     actor.scale = 2.0f;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
     GameCharacterPass pass = Pass();
     pass.hovered = 7;
 
@@ -1377,7 +1377,7 @@ TEST_F(GameCharacterRenderTest, AnNpcKindOutlinesItsPartsWithTheGreenOfTheNpcs)
 {
     ActorState& actor = Player(7);
     actor.byte88 = 4;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
     GameCharacterPass pass = Pass();
     pass.hovered = 7;
 
@@ -1402,11 +1402,11 @@ TEST_F(GameCharacterRenderTest, AGuildIndexStopsAfterThePartsExceptInChaosCastle
     for (const std::int32_t map : {0, 18})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         ActorState& actor = Player(7);
         actor.byte88 = 1;
         actor.word1f2 = 5;
-        m_world->Runtime().hero = 42;
+        m_world->SetHero(42);
         m_batch.Begin(Client::Render::Pass3D{});
 
         const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
@@ -1432,7 +1432,7 @@ TEST_F(GameCharacterRenderTest, AStillPlayerStacksItsSkullAgainWithEachPart)
     actor.flags78 = 0x1000;
     actor.angles = {0.0f, 0.0f, 90.0f};
     actor.body.front().model = BootsModel;
-    m_world->Runtime().hero = 42;
+    m_world->SetHero(42);
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 

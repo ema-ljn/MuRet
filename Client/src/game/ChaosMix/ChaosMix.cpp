@@ -600,7 +600,7 @@ Core::Expected<std::int32_t, std::string> ChaosMixKind(Kernel::WorldState& world
             // 0x5fdc6f..0x5fe12e: the own record's level, opened and closed.
             std::uint16_t level = 0;
             {
-                const Models::LogicalAccess own(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+                const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
                 level = world.OwnCharacter().level;
             }
             if (level < CapeHeroLevel)

@@ -27,11 +27,11 @@ TEST(ActorMotionStopTest, SwimmingMapReadsTheVisiblePositionAttributeWithoutLogi
     actor.cellX = 11;
     actor.cellY = 21;
     Client::Kernel::WorldRuntime runtime{};
-    runtime.map = Client::Maps::MapId{7};
+    const Client::Maps::MapId map{7};
     auto skeleton = Client::Tests::PlayerActionsSkeleton();
     Client::Crt::CrtRandom random(1);
-    const Client::Actors::ActorStopContext context{runtime,    Client::Kernel::SceneId::Game, skeleton, nullptr, random,
-                                                   walls.get()};
+    const Client::Actors::ActorStopContext context{
+        runtime, map, Client::Kernel::SceneId::Game, skeleton, nullptr, random, walls.get()};
     const auto flying = Client::Actors::SetActorStop(actor, context);
     ASSERT_TRUE(flying.HasValue()) << (flying.HasValue() ? "" : flying.Error());
     EXPECT_EQ(actor.animation.action, 9);
@@ -56,17 +56,17 @@ TEST(ActorMotionStopTest, PlayerSubtype209CarriesItsModelSoundsThroughArrivalSto
     actor.path.cells[0] = {10, 20};
     actor.path.cells[1] = {11, 20};
     Client::Kernel::WorldRuntime runtime{};
-    runtime.map = Client::Maps::MapId{0};
+    const Client::Maps::MapId map{0};
     auto player = Client::Tests::PlayerActionsSkeleton();
     Client::Crt::CrtRandom random(1);
     Client::Actors::PlayerActionSpeeds speeds;
     const std::array<std::int16_t, 10> sounds{};
     const Client::Actors::ActorWalkContext walk{
-        {runtime, Client::Kernel::SceneId::Game, player, nullptr, random}, speeds, false, nullptr, sounds};
+        {runtime, map, Client::Kernel::SceneId::Game, player, nullptr, random}, speeds, false, nullptr, sounds};
     auto walls = std::make_unique<Client::Data::Terrain::TerrainLayer<std::uint16_t>>();
 
-    const auto stepped =
-        Client::Actors::StepOtherActorMotion(actor, walk, {runtime, random, [](float, float) { return 7.0; }}, *walls);
+    const auto stepped = Client::Actors::StepOtherActorMotion(
+        actor, walk, {runtime, map, random, [](float, float) { return 7.0; }}, *walls);
 
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(actor.movement, 0);

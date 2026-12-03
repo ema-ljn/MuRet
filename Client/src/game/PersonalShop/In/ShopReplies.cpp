@@ -140,7 +140,7 @@ Core::Expected<void, std::string> ApplyPriceResult(const Shop::PriceResult& resu
     Kernel::PersonalShopState& shops = runtime.personalShop;
     if (result.result == 1 || shops.mode != Kernel::OwnShopView)
         return {};
-    if (runtime.cursorItemCount > 0)
+    if (resources.world.Cursor().count > 0)
     {
         if (auto returned = ReturnTheCursor(resources); !returned.HasValue())
             return returned;
@@ -233,11 +233,11 @@ Core::Expected<void, std::string> ApplyShopPurchase(const Shop::ShopPurchase& pu
         {
             // 0x4dbccf..0x4dbd14: 0x78a6758's slot leaves the map and the grid (0x5bd750 with 0x78a9bb0).
             if (shops.pricesBuilt)
-                shops.otherPrices.erase(runtime.slot78a6758);
+                shops.otherPrices.erase(world.Cursor().slot78a6758);
             const Items::InventoryServices services = Items::InventoryServicesOf(resources);
             if (auto removed = Items::RemoveInventoryItem(
                     Items::InventoryMoveContext{.world = world, .random = resources.cloth.random, .services = services},
-                    runtime.slot78a6758);
+                    world.Cursor().slot78a6758);
                 !removed.HasValue())
                 return removed;
         }

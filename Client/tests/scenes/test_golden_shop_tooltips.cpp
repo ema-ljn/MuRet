@@ -582,7 +582,7 @@ protected:
         m_models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
         m_world.OwnCharacter().ClearEquipmentForEntry();
         m_world.Inventory().ClearForInventoryReply();
-        m_world.Runtime().hero = HeroSlot;
+        m_world.SetHero(HeroSlot);
         m_world.Actors()[HeroSlot] = Client::Tests::UnarmedPlayer();
         m_world.Actors()[HeroSlot].alive = true;
         m_world.Actors()[HeroSlot].characterClass = Knight;
@@ -719,7 +719,7 @@ TEST_F(GoldenShopTooltipsTest, EveryShopItemDrawsItsTooltipFromTheGridAndFromThe
         check(which.str(), "en el inventario", Hover(Client::Ui::HoveredItem::Place::InventoryCell, 0), cut);
     }
     EXPECT_EQ(failed, 0) << failures.str();
-    EXPECT_EQ(m_world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(m_world.OwnRecordDepth(), 0);
 
     // 0x5b41d0..0x5b421a: the ring +1 (13 10 1 of shop1) is monster 7 of 0x6c9338, the Giant of NpcName(Eng).txt, with
     // the 103; from the shop's grid it goes after the price.
@@ -795,6 +795,6 @@ TEST_F(GoldenShopTooltipsTest, EveryShopItemDrawsItsModelInTheShopGrid)
     // The Potion Girl's (12, 6) wings (shop5): 20 joints each time they are drawn.
     EXPECT_GT(joints, 0u);
     EXPECT_EQ(joints % 20, 0u);
-    EXPECT_EQ(m_world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(m_world.OwnRecordDepth(), 0);
 }
 } // namespace

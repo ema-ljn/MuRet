@@ -421,8 +421,8 @@ TEST_F(GoldenTerrainTrace, TheGameSceneDrawsTheCellsOfLorencia)
     hero.cellX = 143;
     hero.cellY = 120;
     hero.position = {14350.0f, 12050.0f, 165.0f};
-    world.Runtime().map = Client::Maps::MapId{Lorencia};
-    world.Runtime().hero = HeroSlot;
+    world.CurrentMap() = Client::Maps::MapId{Lorencia};
+    world.SetHero(HeroSlot);
     world.Runtime().drawingEnabled = true;
     world.Runtime().movement.warpCounter = Client::Kernel::WaitDrawThreshold;
     Client::Models::ClothWorld cloth;

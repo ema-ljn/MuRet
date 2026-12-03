@@ -138,7 +138,7 @@ struct Stage
         models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
-        world.Runtime().hero = HeroSlot;
+        world.SetHero(HeroSlot);
         world.Actors()[HeroSlot] = Client::Tests::UnarmedPlayer();
         world.Actors()[HeroSlot].alive = true;
     }
@@ -352,7 +352,7 @@ TEST_F(NpcWindowRepliesTest, TheFifthTalkResultOpensPanel2000WithoutTheInventory
     for (const std::int32_t map : {0, 2, 3})
     {
         stage = std::make_unique<Stage>();
-        stage->world.Runtime().map = Client::Maps::MapId{map};
+        stage->world.CurrentMap() = Client::Maps::MapId{map};
         const auto talked = Talk(5);
         ASSERT_TRUE(talked.HasValue()) << talked.Error();
         EXPECT_EQ(stage->world.Runtime().panels.panel2000, 1);
@@ -516,12 +516,12 @@ TEST_F(NpcWindowRepliesTest, ABoughtItemGoesToItsInventoryPlace)
 // (+0xed0 and +0xecc).
 TEST_F(NpcWindowRepliesTest, SellRepairAndTheWarehouseMoneyWriteTheZen)
 {
-    stage->world.Runtime().cursorItemCount = 1;
+    stage->world.Cursor().count = 1;
     const CrtRandom sold = Advanced(stage->cloth.random, Own);
     ASSERT_TRUE(Client::Npc::In::ApplySellResult({.result = 1, .money = 1234}, stage->Resources()).HasValue());
     EXPECT_EQ(stage->cloth.random.State(), sold.State());
     EXPECT_EQ(stage->world.OwnCharacter().zen, 1234u);
-    EXPECT_EQ(stage->world.Runtime().cursorItemCount, 0);
+    EXPECT_EQ(stage->world.Cursor().count, 0);
     EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
 
     const auto repaired = Client::Npc::In::ApplyRepairResult({.money = 1000}, stage->Resources());
@@ -575,8 +575,8 @@ TEST_F(NpcWindowRepliesTest, TakingAnItemSends24WhenThePasswordIsAccepted)
         auto& runtime = stage->world.Runtime();
         ASSERT_TRUE(Client::Npc::In::ApplyWarehouseState({.state = 1}, stage->Resources()).HasValue());
         Lock().pendingMove = {.slot = 2, .second = 17, .third = 0, .fourth = 30};
-        runtime.cursorItem = Client::Kernel::ItemState{.id = Shield, .scalar1Low = 2u << 3, .durability = 9};
-        runtime.cursorItemCount = 1;
+        stage->world.Cursor().item = Client::Kernel::ItemState{.id = Shield, .scalar1Low = 2u << 3, .durability = 9};
+        stage->world.Cursor().count = 1;
         runtime.ui.field78abb39 = alreadyMoving ? 1 : 0;
         const CrtRandom expected = Advanced(stage->cloth.random, alreadyMoving ? 0 : 2);
         ASSERT_TRUE(Client::Npc::In::ApplyWarehouseState({.state = 0xc}, stage->Resources()).HasValue());
@@ -657,7 +657,7 @@ TEST_F(NpcWindowRepliesTest, MovingAnItemPastAnyNpcGridDiscardsItsWholeFootprint
     for (const std::uint8_t grid : std::array<std::uint8_t, 3>{2, 3, 5})
     {
         SCOPED_TRACE(grid);
-        stage->world.Runtime().cursorItemCount = 1;
+        stage->world.Cursor().count = 1;
         stage->world.Runtime().ui.field78abb39 = 1;
         const std::uint8_t bad = grid == 2 ? 119 : 31;
         auto& retained = grid == 2 ? Grids().grid[bad] : grid == 3 ? Grids().chaosBox[bad] : Grids().trainerBox[bad];
@@ -671,7 +671,7 @@ TEST_F(NpcWindowRepliesTest, MovingAnItemPastAnyNpcGridDiscardsItsWholeFootprint
             : grid == 3 ? std::span<const Client::Kernel::ItemState>(Grids().chaosBox)
                         : std::span<const Client::Kernel::ItemState>(Grids().trainerBox);
         EXPECT_EQ(cells[bad].id, Jewel);
-        EXPECT_EQ(stage->world.Runtime().cursorItemCount, 1);
+        EXPECT_EQ(stage->world.Cursor().count, 1);
         EXPECT_EQ(stage->world.Runtime().ui.field78abb39, 1);
         ASSERT_FALSE(stage->sink.lines.empty());
         EXPECT_NE(stage->sink.lines.back().find("Q-C200"), std::string::npos);
@@ -765,14 +765,14 @@ TEST_F(NpcWindowRepliesTest, TheTrainerMixLeavesItsItemInTheTrainerBox)
 // then, sound 0x1d.
 TEST_F(NpcWindowRepliesTest, TheItemMoveResultPlacesInTheOtherGrids)
 {
-    stage->world.Runtime().cursorItemCount = 1;
+    stage->world.Cursor().count = 1;
     const CrtRandom stored = Advanced(stage->cloth.random, Own);
     const auto warehouse =
         Client::Items::In::ApplyItemMoveResult({.result = 2, .slot = 10, .item = ItemBytes(Shield)}, stage->Resources(),
                                                &Client::Social::In::ApplyTradeResult);
     ASSERT_TRUE(warehouse.HasValue()) << warehouse.Error();
     EXPECT_EQ(stage->cloth.random.State(), stored.State());
-    EXPECT_EQ(stage->world.Runtime().cursorItemCount, 0);
+    EXPECT_EQ(stage->world.Cursor().count, 0);
     for (const std::size_t cell : {10u, 11u, 18u, 19u})
     {
         EXPECT_EQ(Grids().grid[cell].id, Shield) << cell;

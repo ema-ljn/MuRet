@@ -115,7 +115,7 @@ public:
     explicit PetTrainer(std::int32_t map, std::int32_t mode = Client::PetTrainer::TrainerRecoveryMode)
     {
         auto& runtime = world->Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world->CurrentMap() = Client::Maps::MapId{map};
         runtime.panels.delegated.trainer = mode;
         runtime.panels.delegated.field724584 = 7;
         runtime.items.field78abb10 = 1;
@@ -269,7 +269,7 @@ TEST(PetTrainerTest, TheHorseButtonSendsTheRepairOfThePetSlotAndClosesTheTrainer
         EXPECT_EQ(runtime.ui.mouseOnUi, 1);
         EXPECT_FALSE(runtime.mouse.pendingClick);
         EXPECT_FALSE(runtime.mouse.leftHeld);
-        EXPECT_EQ(runtime.ownRecordDepth, 0);
+        EXPECT_EQ(trainer.world->OwnRecordDepth(), 0);
     }
 }
 
@@ -519,7 +519,7 @@ TEST(PetTrainerTest, TheBoxScanFindsTheHorseMixAndComparesTheZen)
         auto& runtime = trainer.Runtime();
         EXPECT_EQ(runtime.panels.delegated.field724584, 1);
         EXPECT_EQ(runtime.panels.delegated.trainerZenShort, 0);
-        EXPECT_EQ(runtime.ownRecordDepth, 0);
+        EXPECT_EQ(trainer.world->OwnRecordDepth(), 0);
         EXPECT_EQ(runtime.ui.mouseOnUi, 0);
 
         trainer.world->OwnCharacter().zen = 4'999'999;

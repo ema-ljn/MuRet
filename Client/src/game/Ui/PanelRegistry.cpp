@@ -316,7 +316,7 @@ IPanelDialog* PanelTable::Dialog() const
 bool CastleSeniorBusy(const Kernel::WorldState& world)
 {
     const Kernel::WorldRuntime& runtime = world.Runtime();
-    return runtime.cursorItemCount > 0 ||
+    return world.Cursor().count > 0 ||
            std::ranges::any_of(runtime.npcGrids.chaosBox, [](const auto& item) { return item.id != EmptySlot; });
 }
 
@@ -453,7 +453,7 @@ bool PanelRegistry::CanOpen(PanelId id)
         return false;
     if (const auto beside = std::ranges::find(OpensOnlyBeside, id, &KeptOpen::id); beside != OpensOnlyBeside.end())
         return IsOpen(beside->kept);
-    const Maps::MapId map = m_world.Runtime().map;
+    const Maps::MapId map = m_world.CurrentMap();
     return (id != FriendsPanel && id != CommandsPanel) || map < FirstChaosCastleMap || map > LastChaosCastleMap;
 }
 

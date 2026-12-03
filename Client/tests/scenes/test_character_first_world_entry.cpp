@@ -302,12 +302,12 @@ TEST_F(CharacterFirstWorldEntryTest, TheServerListResponseReturnsTheHeldItemBefo
     ASSERT_NO_FATAL_FAILURE(ReceiveInventory(true));
     ASSERT_NO_FATAL_FAILURE(DrawFrames());
     const auto services = Client::Items::InventoryServicesOf(m_resources);
-    const auto hero = m_world->Runtime().hero;
+    const auto hero = m_world->HeroIndex();
     m_world->Runtime().ui.logoutRequested = true;
     m_online.session.RequestLogout(2);
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid({.world = *m_world, .random = m_cloth.random, .services = services}, 0)
                     .HasValue());
-    ASSERT_GT(m_world->Runtime().cursorItemCount, 0);
+    ASSERT_GT(m_world->Cursor().count, 0);
     m_online.socket.reads = {
         Client::Tests::FromTheGameServer(Client::Tests::Bytes({0xc1, 5, 0xf1, 2, 2}), m_serverSends)};
 
@@ -317,7 +317,7 @@ TEST_F(CharacterFirstWorldEntryTest, TheServerListResponseReturnsTheHeldItemBefo
     EXPECT_EQ(m_online.session.State(), Client::FrontEnd::SessionState::Idle);
     EXPECT_EQ(m_online.connection.State(), Client::Network::LinkState::Closed);
     EXPECT_EQ(m_world->Runtime().orderedScene, Client::Kernel::SceneId::Login);
-    EXPECT_EQ(m_world->Runtime().cursorItemCount, 0);
+    EXPECT_EQ(m_world->Cursor().count, 0);
     EXPECT_EQ(m_world->Inventory().cells[0].id, 0x1c00u);
     EXPECT_FALSE(m_world->Runtime().ui.logoutRequested);
     EXPECT_FALSE(m_world->Actors()[hero].alive);

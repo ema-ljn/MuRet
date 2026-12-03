@@ -367,8 +367,8 @@ TEST_F(SkillTooltipTest, AKnightSeesTheSkillDamagePlusTheAttack)
     lines.insert(lines.end(), {{"Golpe 26~39", 0, 0}, {"Alcance 3", 0, 0}, {"Mana 12", 0, 0}, {"\n"}});
     ExpectLines(lines);
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
-    EXPECT_EQ(world.Runtime().skillDepths[Slash], 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
+    EXPECT_EQ(world.SkillDepths()[Slash], 0);
     EXPECT_EQ(DrawnTexts(), (std::vector<std::string>{"Tajo", "Golpe 26~39", "Alcance 3", "Mana 12"}));
 }
 
@@ -570,8 +570,8 @@ TEST_F(SkillTooltipTest, TheOriginNamesTheGiverOrTheGuildWar)
     lines.insert(lines.end(), {{"Mana 5", 0, 0}, {"Dada por Tajo", 5, 0}, {"Espera 20", 5, 0}, {"\n"}});
     ExpectLines(lines);
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().skillDepths[Slash], 0);
-    EXPECT_EQ(world.Runtime().skillDepths[Given], 0);
+    EXPECT_EQ(world.SkillDepths()[Slash], 0);
+    EXPECT_EQ(world.SkillDepths()[Given], 0);
 
     HeroIs(Wizard);
     expected = Advanced(random, OwnRecordCloseRandoms + SkillAccesses);
@@ -623,7 +623,7 @@ TEST_F(SkillTooltipTest, TheDarkLordCommandsShowTheirHelpWithoutTheRecord)
 
     ExpectLines({{"Orden B", 1, 1}, {"\n", 0, StaleBold}, {"\n"}, {"Ayuda B"}});
     EXPECT_EQ(random.State(), before.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
     EXPECT_EQ(DrawnTexts(), (std::vector<std::string>{"Orden B", "Ayuda B"}));
     EXPECT_EQ(text.texts[0].y, FirstTextYOfABoxAt(300 - 4 * Height / 2, 4));
 
@@ -645,14 +645,14 @@ TEST_F(SkillTooltipTest, OtherSlotsReadTheSkillByteOfTheRecord)
     world.OwnCharacter().SetSkillAt(0x79, Slash);
     ASSERT_TRUE(DrawSlot(0x79).HasValue());
     EXPECT_EQ(Lines().text[1], "Tajo");
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
     const auto past = DrawSlot(0x100);
     ASSERT_FALSE(past.HasValue());
     EXPECT_NE(past.Error().find("0x5b91af"), std::string::npos);
     const auto negative = DrawSlot(-2);
     ASSERT_FALSE(negative.HasValue());
     EXPECT_NE(negative.Error().find("0x5b91af"), std::string::npos);
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 // What MuRet does not have cuts with its address: Skill.bmd, a name without '\0' in its entry (the skill's and the
@@ -678,8 +678,8 @@ TEST_F(SkillTooltipTest, WhatMuRetLacksStopsWithItsAddress)
     const auto noText = Draw(Slash);
     ASSERT_FALSE(noText.HasValue());
     EXPECT_NE(noText.Error().find("879"), std::string::npos);
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
-    EXPECT_EQ(world.Runtime().skillDepths[Slash], 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
+    EXPECT_EQ(world.SkillDepths()[Slash], 0);
 }
 
 // 0x5f7bc0: with 0x6c9320 other than −1, the skill body of that slot with the fourth argument at 0.

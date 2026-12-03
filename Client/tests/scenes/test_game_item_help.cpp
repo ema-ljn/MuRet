@@ -226,7 +226,7 @@ protected:
     {
         m_sprites.Begin(Screen640);
         Client::Kernel::WorldRuntime& runtime = m_world->Runtime();
-        runtime.map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         runtime.panels.overlayMode = Client::Ui::ItemHelpMode;
         m_world->Hero().characterClass = 0;
         Client::Kernel::OwnCharacterRecord& own = m_world->OwnCharacter();
@@ -369,7 +369,7 @@ TEST_P(GameItemHelpTest, TheTableFillsOncePerItem)
     EXPECT_EQ(m_random.State(), expected.State());
 
     m_world->OwnCharacter().agility = 1000;
-    m_world->Runtime().ownRecordDepth = 1;
+    m_world->OwnRecordDepth() = 1;
     ASSERT_TRUE(Help(Sword).HasValue());
     EXPECT_EQ(m_random.State(), expected.State());
     EXPECT_EQ(Levels().rows[13][Client::Tooltips::ItemHelpUsable], 1);

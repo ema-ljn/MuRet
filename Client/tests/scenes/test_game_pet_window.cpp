@@ -149,7 +149,7 @@ protected:
     GamePetWindowTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         Own().equipment[0].id = Client::Kernel::EmptyOwnItemId;
     }
 
@@ -174,7 +174,7 @@ protected:
         Client::Kernel::ActorState& hero = Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = m_world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = runtime.hud,
@@ -639,7 +639,7 @@ TEST_P(GamePetWindowTest, MissingTablesCut)
     Client::Kernel::ActorState& hero = Hero();
     GameHudContext context{.world = *m_world,
                            .random = m_random,
-                           .ownRecordDepth = runtime.ownRecordDepth,
+                           .ownRecordDepth = m_world->OwnRecordDepth(),
                            .cellXDepth = hero.cellXAccesses,
                            .cellYDepth = hero.cellYAccesses,
                            .hud = runtime.hud,

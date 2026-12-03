@@ -217,6 +217,7 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
     // have the game camera's shake: the Chaos Castle stone stops before, in the pool (0x4056e5, 0x4057bf and
     // 0x405899).
     const Events::ObjectCollapseContext collapseContext{.runtime = world.Runtime(),
+                                                        .map = world.CurrentMap(),
                                                         .random = random,
                                                         .particles = &world.Particles(),
                                                         .worldClock = worldClock,
@@ -234,8 +235,8 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
         Events::CountDownTheObjectCollapse(world.Runtime());
         return {};
     }
-    const auto map = static_cast<std::uint8_t>(world.Runtime().map);
-    const Kernel::ObjectStepGlobals globals{.heroCellLayer = world.Runtime().heroCellLayer,
+    const auto map = static_cast<std::uint8_t>(world.CurrentMap());
+    const Kernel::ObjectStepGlobals globals{.heroCellLayer = world.HeroCellLayer(),
                                             .worldClock = worldClock,
                                             .dynamicLighting = &dynamicLighting,
                                             .particles = &world.Particles(),
@@ -307,7 +308,7 @@ Core::Expected<void, std::string> SelectionWorld::StepEffects(Kernel::WorldState
     // go: their joints (the 0x613 of width 80, the 0x61c/0 and the 0x632/0 and /1) are created by skills the
     // selection does not run; if they arrived, they stop.
     const auto actors = world.Actors();
-    const std::size_t heroSlot = world.Runtime().hero;
+    const std::size_t heroSlot = world.HeroIndex();
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
     if (auto stepped = Joints::StepJoints(
             world.DrawTail().joints, cloth.random, &cloth, &world.Particles(), worldClock, &m_sprites, &dynamicLighting,
@@ -328,10 +329,10 @@ Core::Expected<void, std::string> SelectionWorld::StepParticles(Kernel::WorldSta
     const auto actors = world.Actors();
     Particles::PortableParticleTrigonometry trigonometry;
     const auto stepped = Particles::StepParticlesChecked(
-        world.Particles(), random, std::cref(worldClock), &world.Runtime().map, trigonometry, height,
+        world.Particles(), random, std::cref(worldClock), &world.CurrentMap(), trigonometry, height,
         Effects::ParticleOwnersAmong(world.Map().objects), Effects::ParticleActorActionsAmong(actors),
         Effects::ParticleTextureHeightsOf(m_models), dynamicLighting,
-        Effects::ParticleActorHandsAmong(actors, world.Runtime().hero), Effects::ParticleOwnerBonesOf(world),
+        Effects::ParticleActorHandsAmong(actors, world.HeroIndex()), Effects::ParticleOwnerBonesOf(world),
         [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); }, Effects::ParticleOwnerStatesOf(world),
         &m_sprites);
     if (!stepped.HasValue())
@@ -427,7 +428,7 @@ Core::Expected<void, std::string> SelectionWorld::DrawTerrain(Kernel::WorldState
     {
         return Core::Unexpected(std::string("0x5fc260: el terreno 54 de la selección no está cargado (0x61a560)"));
     }
-    const auto map = static_cast<std::uint8_t>(world.Runtime().map);
+    const auto map = static_cast<std::uint8_t>(world.CurrentMap());
     Terrain::TerrainView view;
     view.mapping = terrain.mapping.get();
     view.heights = terrain.heights.get();
@@ -465,7 +466,7 @@ Core::Expected<void, std::string> SelectionWorld::DrawTerrain(Kernel::WorldState
 Core::Expected<void, std::string>
 SelectionWorld::DrawObjects(Kernel::WorldState& world, const SelectionWorldFrame& frame, Kernel::PoseBuffer& poseCarry)
 {
-    const auto map = static_cast<std::uint8_t>(world.Runtime().map);
+    const auto map = static_cast<std::uint8_t>(world.CurrentMap());
     const float clock = Milliseconds(frame.frameClock);
     const auto systemTime =
         static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(frame.frameClock).count());

@@ -652,7 +652,7 @@ Result DrawTheCrywolfInterface(Ui::GameHudContext& context)
             return results;
     }
     DrawTheNotice(context.sprites, ui);
-    if (!InTheCrywolfDefense(runtime))
+    if (!InTheCrywolfDefense(runtime.crywolf, context.world.CurrentMap()))
         return {};
     return DrawTheState(context, ui, runtime.crywolf.stage);
 }
@@ -660,7 +660,7 @@ Result DrawTheCrywolfInterface(Ui::GameHudContext& context)
 Core::Expected<void, std::string> DrawTheCrywolfContract(Ui::GameHudContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (!InTheCrywolfDefense(runtime))
+    if (!InTheCrywolfDefense(runtime.crywolf, context.world.CurrentMap()))
         return {};
     // 0x436264..0x43626e: before looking at the window.
     context.hud.textColors = Render::Text::TextColors{.text = TitleColor};

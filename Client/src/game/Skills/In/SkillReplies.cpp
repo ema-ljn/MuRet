@@ -599,7 +599,7 @@ Core::Expected<void, std::string> CastTheSkill(const Cast& cast)
     // 0x4cdda4: on maps 8 and 10 (Atlans and the sky), 0x41.
     case 0x31:
     {
-        const Maps::MapId map = world.Runtime().map;
+        const Maps::MapId map = world.CurrentMap();
         return ActAndSettle(cast,
                             map == Maps::TarkanMap || map == Maps::IcarusMap ? std::uint8_t{0x41} : std::uint8_t{0x40});
     }
@@ -731,7 +731,7 @@ Core::Expected<void, std::string> ApplyMagicAttack(const MagicAttack& attack,
     const auto actors = world.Actors();
     Kernel::ActorState& source = actors[sourceIndex];
     Kernel::ActorState& target = actors[targetIndex];
-    const bool sourceIsHero = sourceIndex == runtime.hero;
+    const bool sourceIsHero = sourceIndex == world.HeroIndex();
     // 0x4ccea1: 0x3b goes straight to the table.
     if (attack.skill != 0x3b)
     {
@@ -786,7 +786,7 @@ Core::Expected<void, std::string> ApplyDurationMagic(const DurationMagic& magic,
             return attacked;
         actor.animation.frame = 0.0f;
     }
-    else if (index != world.Runtime().hero)
+    else if (index != world.HeroIndex())
     {
         if (auto acted = DurationAction(actor, magic.skill, resources); !acted.HasValue())
             return acted;
@@ -939,9 +939,8 @@ Core::Expected<void, std::string> ApplyLevelUp(const Protocol::Skills::LevelUp& 
                                                const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     {
-        const Models::LogicalAccess access(runtime.ownRecordDepth, resources.cloth.random,
+        const Models::LogicalAccess access(world.OwnRecordDepth(), resources.cloth.random,
                                            Models::OwnRecordCloseRandoms);
         Kernel::OwnCharacterRecord& own = world.OwnCharacter();
         own.level = reply.level;
@@ -970,11 +969,10 @@ Core::Expected<void, std::string> ApplyLevelUp(const Protocol::Skills::LevelUp& 
 Core::Expected<void, std::string> ApplySkillList(const SkillList& list, const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::OwnCharacterRecord& own = world.OwnCharacter();
     Crt::CrtRandom& random = resources.cloth.random;
     {
-        const Models::LogicalAccess access(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
         if (list.count == Protocol::Skills::SkillListRemoveOne)
             own.SetSkillAt(list.slot, 0);
         else if (list.count == Protocol::Skills::SkillListAddOne)
@@ -1003,7 +1001,7 @@ Core::Expected<void, std::string> ApplySkillList(const SkillList& list, const Ke
         }
     }
     // 0x4c53f6..0x4c5595: open again, the counts and the hero's +0x425.
-    const Models::LogicalAccess access(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     own.byte6a = 0;
     own.byte6b = 0;
     constexpr std::size_t CountedSlots = 0x40;
@@ -1021,7 +1019,7 @@ Core::Expected<void, std::string> ApplySkillList(const SkillList& list, const Ke
         std::uint8_t hidden = 0;
         {
             // 0x4c549a..0x4c54fa: opens the entry and closes it with 0x4e7c40.
-            const Models::LogicalAccess entry(runtime.skillDepths[skill], random,
+            const Models::LogicalAccess entry(world.SkillDepths()[skill], random,
                                               static_cast<std::uint16_t>(Tables::SkillRecordSize));
             constexpr std::size_t HiddenOffset = Tables::SkillRecordLayout::Origin;
             hidden = std::to_integer<std::uint8_t>((*record)[HiddenOffset]);

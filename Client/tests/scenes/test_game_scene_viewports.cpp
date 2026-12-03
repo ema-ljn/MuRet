@@ -172,7 +172,7 @@ protected:
         const auto entered = Client::Session::ApplyWorldEntry(reply, 5, resources, publisher);
         ASSERT_TRUE(entered.HasValue()) << entered.Error();
         ASSERT_EQ(publisher.calls, 1);
-        ASSERT_EQ(m_world.Runtime().hero, static_cast<std::size_t>(m_world.Runtime().heroSlot));
+        ASSERT_EQ(m_world.HeroIndex(), static_cast<std::size_t>(m_world.HeroSlot()));
         // The actor comes from 0x511290/0x512a30; the double only provides Player.bmd's 205 actions.
         ASSERT_EQ(Hero().type, Client::Tables::PlayerSkeletonModel);
         ASSERT_EQ(Hero().word376, 0xffff);

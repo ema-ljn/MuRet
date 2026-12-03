@@ -205,7 +205,7 @@ struct Game
         hero.head = ClassPartModel(BodyPart::Helm, DarkKnight);
         for (std::size_t part = 0; part < hero.body.size(); ++part)
             hero.body[part].model = ClassPartModel(static_cast<BodyPart>(part), DarkKnight);
-        world.Runtime().hero = 0;
+        world.SetHero(0);
         for (auto& item : world.OwnCharacter().equipment)
             item.id = NoItemModel;
     }
@@ -259,7 +259,7 @@ protected:
         EXPECT_TRUE(loaded.HasValue()) << loaded.Error();
         if (loaded.HasValue())
             game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = Client::Maps::MapId{map};
+        game->world.CurrentMap() = Client::Maps::MapId{map};
         return game;
     }
 
@@ -519,7 +519,7 @@ TEST_F(LetterPortraitTest, TurningWalksTheGestureList)
         EXPECT_EQ(next.Value(), 0x83);
         EXPECT_EQ(game->portrait.shownAction, 0x83);
         EXPECT_EQ(game->portrait.actor.animation.action, 0x99);
-        EXPECT_EQ(Client::Maps::Number(game->world.Runtime().map), map);
+        EXPECT_EQ(Client::Maps::Number(game->world.CurrentMap()), map);
         game->portrait.actor.animation.frame = 3.0f;
         const auto previous = Client::Messenger::ShowThePortraitAction(game->portrait, 0x7a, -1, resources);
         ASSERT_TRUE(previous.HasValue()) << previous.Error();
@@ -529,7 +529,7 @@ TEST_F(LetterPortraitTest, TurningWalksTheGestureList)
         EXPECT_EQ(game->portrait.actor.byte381, 2);
         EXPECT_EQ(game->portrait.actor.animation.frame, 0.0f);
         EXPECT_EQ(game->portrait.actor.attackTarget, 0xffff);
-        EXPECT_EQ(Client::Maps::Number(game->world.Runtime().map), map);
+        EXPECT_EQ(Client::Maps::Number(game->world.CurrentMap()), map);
     }
 }
 
@@ -611,7 +611,7 @@ TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheCharacter)
         EXPECT_EQ(portrait.shownAction, 0x7a);
         EXPECT_EQ(part.action, 0x83);
         EXPECT_EQ(portrait.frameMark, 0);
-        EXPECT_EQ(Client::Maps::Number(game->world.Runtime().map), map);
+        EXPECT_EQ(Client::Maps::Number(game->world.CurrentMap()), map);
         EXPECT_EQ(portrait.actor.angles.z, 45.0f);
         EXPECT_EQ(portrait.actor.scale, static_cast<float>(0.9 * static_cast<double>(0.7f)));
         EXPECT_EQ(portrait.actor.light, glm::vec3(1.0f));
@@ -658,7 +658,7 @@ TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheLiveHelperAfterTheCharacter)
         ASSERT_TRUE(
             Client::Messenger::PrepareThePortraitDraw(twin->portrait, part, {640, 480}, twinResources).HasValue());
         twin->portrait.helper.alive = true;
-        twin->world.Runtime().map = Client::Maps::MapId{0};
+        twin->world.CurrentMap() = Client::Maps::MapId{0};
         const auto stepped = Client::Pets::StepTheHelperOutsideTheTable(
             twin->portrait.helper, twin->portrait.actor,
             Client::Pets::HelperStepContext{.world = twin->world,
@@ -669,7 +669,7 @@ TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheLiveHelperAfterTheCharacter)
                                             .terrain = &twin->states.terrain.current,
                                             .logicSteps = twin->cloth.logicSteps,
                                             .cameraShake = &twin->input.shake});
-        twin->world.Runtime().map = Client::Maps::MapId{map};
+        twin->world.CurrentMap() = Client::Maps::MapId{map};
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
 
         const auto& helper = game->portrait.helper;
@@ -680,7 +680,7 @@ TEST_F(LetterPortraitTest, PreparingTheDrawStepsTheLiveHelperAfterTheCharacter)
         EXPECT_EQ(helper.horse.animation.action, twin->portrait.helper.horse.animation.action);
         EXPECT_EQ(helper.horse.animation.frame, twin->portrait.helper.horse.animation.frame);
         EXPECT_EQ(game->cloth.random.State(), twin->cloth.random.State());
-        EXPECT_EQ(Client::Maps::Number(game->world.Runtime().map), map);
+        EXPECT_EQ(Client::Maps::Number(game->world.CurrentMap()), map);
     }
 }
 
@@ -709,7 +709,7 @@ public:
         ActorState& hero = m_game.Hero();
         m_hud.emplace(Client::Ui::GameHudContext{.world = m_game.world,
                                                  .random = cloth.random,
-                                                 .ownRecordDepth = runtime.ownRecordDepth,
+                                                 .ownRecordDepth = m_game.world.OwnRecordDepth(),
                                                  .cellXDepth = hero.cellXAccesses,
                                                  .cellYDepth = hero.cellYAccesses,
                                                  .hud = runtime.hud,

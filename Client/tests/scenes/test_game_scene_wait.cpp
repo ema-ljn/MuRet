@@ -125,7 +125,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
     ASSERT_NE(selectionTerrain->attributes, nullptr);
     // 0x633f4e loads the 54 into the world globals (0x61a560): the selection lends that terrain.
     ASSERT_EQ(selectionTerrain, &states.terrain.current);
-    ASSERT_EQ(Client::Maps::Number(world.Runtime().map), 54);
+    ASSERT_EQ(Client::Maps::Number(world.CurrentMap()), 54);
     ASSERT_TRUE(world.Runtime().drawingEnabled);
     auto& hero = world.Hero();
     ASSERT_FALSE(hero.alive);
@@ -225,7 +225,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
     EXPECT_EQ(online.session.State(), Client::FrontEnd::SessionState::EnteringWorld);
     EXPECT_EQ(world.Runtime().movement.warpCounter, Client::Kernel::WorldLoadingWait - 1);
     EXPECT_EQ(world.Runtime().movement.warpDepth, 0);
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
     EXPECT_EQ(cloth.logicSteps, before.logicSteps + 1);
     EXPECT_EQ(cloth.windBase, expected.windBase);
     EXPECT_EQ(cloth.wind, expected.wind);
@@ -253,7 +253,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
     EXPECT_EQ(selectionTerrain->attributes->cells[0] & Client::Pathfinding::CharacterWallBit, 0);
     EXPECT_TRUE(world.Map().objects.empty());
     EXPECT_EQ(selection.Terrain(), &states.terrain.current);
-    EXPECT_EQ(Client::Maps::Number(world.Runtime().map), 54);
+    EXPECT_EQ(Client::Maps::Number(world.CurrentMap()), 54);
     EXPECT_EQ(states.camera.trapezoid.x, polygon.x);
     EXPECT_EQ(states.camera.trapezoid.y, polygon.y);
     EXPECT_TRUE(manager.HoldsTheLastFrame());

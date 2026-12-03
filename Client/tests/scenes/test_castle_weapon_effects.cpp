@@ -80,7 +80,7 @@ protected:
     }
     void SetUp() override
     {
-        world->Runtime().hero = 42;
+        world->SetHero(42);
         world->Actors()[42].type = 0x20a;
     }
 };

@@ -11,7 +11,6 @@
 #include "Kernel/ActorState.h"
 #include "Pets/HelperStepParts.h"
 #include "Pets/HelperTable.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Effects/ModelEffects.h"
 #include "Particles/Particles.h"
@@ -140,7 +139,7 @@ Core::Expected<void, std::string> RaiseTheRidingDust(const Kernel::HelperState& 
     {
         return {};
     }
-    if (context.world.Runtime().map == IcarusMap || (rider.flags78 & RiderWithoutDust) != 0)
+    if (context.world.CurrentMap() == IcarusMap || (rider.flags78 & RiderWithoutDust) != 0)
     {
         return {};
     }
@@ -224,7 +223,7 @@ Core::Expected<void, std::string> RaiseTheIcarusFenrirDust(const Kernel::HelperS
 Core::Expected<void, std::string> RaiseTheFenrirDust(const Kernel::HelperState& helper, const Kernel::ActorState& rider,
                                                      const HelperStepContext& context)
 {
-    const Maps::MapId map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.CurrentMap();
     if (map == IcarusMap)
     {
         return RaiseTheIcarusFenrirDust(helper, context);
@@ -257,7 +256,7 @@ Core::Expected<void, std::string> StepRidingHelper(Kernel::HelperState& helper, 
         return {};
     }
     FadeWithTheRider(helper, rider);
-    const Maps::MapId map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.CurrentMap();
     helper.position = rider.position;
     if (helper.type == DinorantModel)
     {

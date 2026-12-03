@@ -270,10 +270,11 @@ Core::Expected<void, std::string> ApplySellResult(const Npc::SellResult& result,
         const Items::InventoryServices services = Items::InventoryServicesOf(resources);
         return Items::ReturnTheCursorItem(MovesOf(resources, services));
     }
-    runtime.cursorItemCount = 0;
-    runtime.cursorItem.occupied = 0;
+    resources.world.Cursor().count = 0;
+    resources.world.Cursor().item.occupied = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, resources.cloth.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(resources.world.OwnRecordDepth(), resources.cloth.random,
+                                        Models::OwnRecordCloseRandoms);
         resources.world.OwnCharacter().zen = result.money;
     }
     runtime.RequestSound(ItemSound);
@@ -288,7 +289,7 @@ Core::Expected<void, std::string> ApplyRepairResult(const Npc::RepairResult& res
     Kernel::WorldState& world = resources.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, resources.cloth.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random, Models::OwnRecordCloseRandoms);
         Kernel::OwnCharacterRecord& record = world.OwnCharacter();
         record.zen = result.money;
         auto recalculated =
@@ -296,9 +297,9 @@ Core::Expected<void, std::string> ApplyRepairResult(const Npc::RepairResult& res
                                                                         .itemSets = &world.ItemSets(),
                                                                         .items = resources.items,
                                                                         .publishedHero = world.Hero(),
-                                                                        .ownRecordAccesses = runtime.ownRecordDepth,
+                                                                        .ownRecordAccesses = world.OwnRecordDepth(),
                                                                         .random = resources.cloth.random,
-                                                                        .held = Player::HeldItemOf(runtime),
+                                                                        .held = Player::HeldItemOf(world.Cursor()),
                                                                         .scan505820 = runtime.fullSetScan});
         if (!recalculated.HasValue())
             return recalculated;
@@ -312,8 +313,8 @@ Core::Expected<void, std::string> ApplyWarehouseMoney(const Npc::WarehouseMoney&
 {
     if (money.result == 0)
         return {};
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    const Models::LogicalAccess own(runtime.ownRecordDepth, resources.cloth.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(resources.world.OwnRecordDepth(), resources.cloth.random,
+                                    Models::OwnRecordCloseRandoms);
     Kernel::OwnCharacterRecord& record = resources.world.OwnCharacter();
     record.warehouseZen = money.warehouseMoney;
     record.zen = money.inventoryMoney;
@@ -324,8 +325,8 @@ Core::Expected<void, std::string> ApplyNpcWindowClosed(const Npc::NpcWindowClose
                                                        const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    runtime.cursorItemCount = 0;
-    runtime.cursorItem.occupied = 0;
+    resources.world.Cursor().count = 0;
+    resources.world.Cursor().item.occupied = 0;
     if (runtime.dialogs.current != ClosedByTheServerDialog)
         return {};
     // 0x4e4831..0x4e485d.

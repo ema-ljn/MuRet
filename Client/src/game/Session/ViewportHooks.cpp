@@ -73,7 +73,7 @@ Core::Expected<void, std::string> ViewportHooks::CreateTheKalimaBeam(Kernel::Act
 
 Core::Expected<void, std::string> ViewportHooks::RefreshTheSiegePanel() const
 {
-    return CastleSiege::RefreshTheSiegePanel(m_resources.world.Runtime());
+    return CastleSiege::RefreshTheSiegePanel(m_resources.world.Runtime(), m_resources.world.CurrentMap());
 }
 
 std::uint8_t ViewportHooks::PublishedHeroClass() const

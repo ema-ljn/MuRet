@@ -101,12 +101,13 @@ TEST(ModelBodyTest, TheMonstersGoBackToRestWithoutRandom)
 {
     const Skeleton skeleton = EightActions();
     Client::Kernel::WorldRuntime runtime;
+    Client::Maps::MapId map = Client::Maps::NoMap;
     for (const std::uint8_t action : std::array<std::uint8_t, 4>{1, 3, 4, 5})
     {
         SCOPED_TRACE(static_cast<int>(action));
         ActorState actor = Monster(0x153, action);
         CrtRandom random(Seed);
-        const auto end = Client::Monsters::FinishTheModelAction(actor, skeleton, runtime, random);
+        const auto end = Client::Monsters::FinishTheModelAction(actor, skeleton, runtime, map, random);
         ASSERT_TRUE(end.HasValue()) << end.Error();
         EXPECT_EQ(end.Value(), ModelActionEnd::Done);
         EXPECT_EQ(actor.animation.action, 0);
@@ -117,17 +118,17 @@ TEST(ModelBodyTest, TheMonstersGoBackToRestWithoutRandom)
     {
         ActorState actor = Monster(0x1c9, action);
         CrtRandom random(Seed);
-        ASSERT_TRUE(Client::Monsters::FinishTheModelAction(actor, skeleton, runtime, random).HasValue());
+        ASSERT_TRUE(Client::Monsters::FinishTheModelAction(actor, skeleton, runtime, map, random).HasValue());
         EXPECT_EQ(actor.animation.action, action);
         EXPECT_EQ(random.State(), Seed);
     }
     ActorState dying = Monster(0x160, 6);
     CrtRandom random(Seed);
-    const auto left = Client::Monsters::FinishTheModelAction(dying, skeleton, runtime, random);
+    const auto left = Client::Monsters::FinishTheModelAction(dying, skeleton, runtime, map, random);
     ASSERT_TRUE(left.HasValue()) << left.Error();
     EXPECT_EQ(left.Value(), ModelActionEnd::LeaveRemains);
     EXPECT_EQ(dying.byte38a, 1);
-    const auto again = Client::Monsters::FinishTheModelAction(dying, skeleton, runtime, random);
+    const auto again = Client::Monsters::FinishTheModelAction(dying, skeleton, runtime, map, random);
     ASSERT_TRUE(again.HasValue()) << again.Error();
     EXPECT_EQ(again.Value(), ModelActionEnd::Done);
     EXPECT_EQ(dying.animation.action, 6);
@@ -141,6 +142,7 @@ TEST(ModelBodyTest, TheNpcsDrawTheirNextAction)
 {
     const Skeleton skeleton = EightActions();
     Client::Kernel::WorldRuntime runtime;
+    Client::Maps::MapId map = Client::Maps::NoMap;
     for (std::uint32_t seed = 1; seed < 40; ++seed)
     {
         SCOPED_TRACE(seed);
@@ -149,29 +151,29 @@ TEST(ModelBodyTest, TheNpcsDrawTheirNextAction)
         const int action = first < 12 ? 0 : 1 + expected.Next() % 2;
         ActorState smith = Monster(0x1ce, 3);
         CrtRandom random(seed);
-        ASSERT_TRUE(Client::Monsters::FinishTheModelAction(smith, skeleton, runtime, random).HasValue());
+        ASSERT_TRUE(Client::Monsters::FinishTheModelAction(smith, skeleton, runtime, map, random).HasValue());
         EXPECT_EQ(smith.animation.action, action);
         EXPECT_EQ(random.State(), expected.State());
 
         CrtRandom other(seed);
         const int otherAction = CrtRandom(seed).Next() % 2;
         ActorState girl = Monster(0x1cd, 3);
-        ASSERT_TRUE(Client::Monsters::FinishTheModelAction(girl, skeleton, runtime, other).HasValue());
+        ASSERT_TRUE(Client::Monsters::FinishTheModelAction(girl, skeleton, runtime, map, other).HasValue());
         EXPECT_EQ(girl.animation.action, otherAction);
         EXPECT_EQ(other.State(), Client::Tests::AfterDraws(seed, 1).State());
     }
     ActorState face = Monster(0xa9, 3);
     CrtRandom random(Seed);
-    ASSERT_TRUE(Client::Monsters::FinishTheModelAction(face, skeleton, runtime, random).HasValue());
+    ASSERT_TRUE(Client::Monsters::FinishTheModelAction(face, skeleton, runtime, map, random).HasValue());
     EXPECT_EQ(face.animation.action, 3);
     ActorState named = Monster(0xc5, 3);
-    ASSERT_TRUE(Client::Monsters::FinishTheModelAction(named, skeleton, runtime, random).HasValue());
+    ASSERT_TRUE(Client::Monsters::FinishTheModelAction(named, skeleton, runtime, map, random).HasValue());
     EXPECT_EQ(named.animation.action, 1);
     EXPECT_EQ(named.animation.frame, 4.0f);
     EXPECT_EQ(random.State(), Seed);
-    runtime.map = Client::Maps::MapId{1};
+    map = Client::Maps::MapId{1};
     ActorState statue = Monster(0x28, 3);
-    ASSERT_TRUE(Client::Monsters::FinishTheModelAction(statue, skeleton, runtime, random).HasValue());
+    ASSERT_TRUE(Client::Monsters::FinishTheModelAction(statue, skeleton, runtime, map, random).HasValue());
     EXPECT_EQ(statue.animation.action, 0);
     EXPECT_EQ(random.State(), Seed);
 }
@@ -183,11 +185,12 @@ TEST(ModelBodyTest, TheCastleObjectsFinishByTheirKind)
 {
     const Skeleton skeleton = EightActions();
     Client::Kernel::WorldRuntime runtime;
-    runtime.map = Client::Maps::MapId{30};
+    Client::Maps::MapId map = Client::Maps::NoMap;
+    map = Client::Maps::MapId{30};
     CrtRandom random(Seed);
     ActorState guard = Monster(0x1c0, 3);
     guard.word376 = 221;
-    auto end = Client::Monsters::FinishTheModelAction(guard, skeleton, runtime, random);
+    auto end = Client::Monsters::FinishTheModelAction(guard, skeleton, runtime, map, random);
     ASSERT_TRUE(end.HasValue()) << end.Error();
     EXPECT_EQ(end.Value(), ModelActionEnd::AdvanceAgain);
     EXPECT_EQ(guard.animation.action, 0);
@@ -195,12 +198,12 @@ TEST(ModelBodyTest, TheCastleObjectsFinishByTheirKind)
     ActorState carried = Monster(0x1c0, 3);
     carried.word376 = 277;
     carried.flags78 = 0x20000;
-    ASSERT_EQ(Client::Monsters::FinishTheModelAction(carried, skeleton, runtime, random).Value(),
+    ASSERT_EQ(Client::Monsters::FinishTheModelAction(carried, skeleton, runtime, map, random).Value(),
               ModelActionEnd::AdvanceAgain);
     EXPECT_EQ(carried.animation.action, 2);
     EXPECT_EQ(carried.byte42c, 0);
     carried.flags78 = 0;
-    ASSERT_EQ(Client::Monsters::FinishTheModelAction(carried, skeleton, runtime, random).Value(),
+    ASSERT_EQ(Client::Monsters::FinishTheModelAction(carried, skeleton, runtime, map, random).Value(),
               ModelActionEnd::AdvanceAgain);
     EXPECT_EQ(carried.animation.action, 0);
     EXPECT_EQ(carried.byte42c, 1);
@@ -209,7 +212,7 @@ TEST(ModelBodyTest, TheCastleObjectsFinishByTheirKind)
     gate.word376 = 286;
     gate.animation.previousAction = 1;
     gate.animation.previousKey = 7;
-    ASSERT_EQ(Client::Monsters::FinishTheModelAction(gate, skeleton, runtime, random).Value(),
+    ASSERT_EQ(Client::Monsters::FinishTheModelAction(gate, skeleton, runtime, map, random).Value(),
               ModelActionEnd::AdvanceAgain);
     EXPECT_EQ(gate.animation.action, 4);
     EXPECT_EQ(gate.animation.previousAction, 4);
@@ -221,14 +224,16 @@ TEST(ModelBodyTest, TheCastleObjectsFinishByTheirKind)
     // Action 3 is not 0x42d890's: it goes on to the monsters, which send it back to 0.
     gate.word376 = 287;
     gate.animation.action = 3;
-    ASSERT_EQ(Client::Monsters::FinishTheModelAction(gate, skeleton, runtime, random).Value(), ModelActionEnd::Done);
+    ASSERT_EQ(Client::Monsters::FinishTheModelAction(gate, skeleton, runtime, map, random).Value(),
+              ModelActionEnd::Done);
     EXPECT_EQ(gate.animation.action, 0);
     EXPECT_EQ(random.State(), Seed);
 
-    runtime.map = Client::Maps::MapId{0};
+    map = Client::Maps::MapId{0};
     ActorState outside = Monster(0x1c0, 2);
     outside.word376 = 221;
-    ASSERT_EQ(Client::Monsters::FinishTheModelAction(outside, skeleton, runtime, random).Value(), ModelActionEnd::Done);
+    ASSERT_EQ(Client::Monsters::FinishTheModelAction(outside, skeleton, runtime, map, random).Value(),
+              ModelActionEnd::Done);
     EXPECT_EQ(outside.animation.action, 2);
 }
 
@@ -469,7 +474,7 @@ TEST_F(MonsterStep, AMonsterThatEndsDyingBleedsOnceAtItsPublishedPosition)
 // its 0x505de0 case (0x507e63, the texture scroll, no rand()), after the & 7.
 TEST_F(MonsterStep, TheIceMonsterOfDeviasBreaksIntoShards)
 {
-    m_world->Runtime().map = Client::Maps::MapId{2};
+    m_world->CurrentMap() = Client::Maps::MapId{2};
     auto model = Client::Tests::SampleModel();
     {
         const auto first = model.actions.front();
@@ -523,7 +528,7 @@ TEST_F(MonsterStep, AModelThatIsNotLoadedOnlyBoxesItself)
     for (const std::int32_t map : {0, 2, 7})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         m_actor.type = 0x154;
         m_actor.animation = {};
         m_actor.animation.action = 1;
@@ -686,7 +691,7 @@ TEST_F(MonsterStep, AStanding1a7GoesPastItsTrailHelper)
     for (const std::int32_t map : {0, 2, 31})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         m_actor.type = 0x1a7;
         m_actor.animation.action = 0;
         m_actor.animation.frame = 3.0f;

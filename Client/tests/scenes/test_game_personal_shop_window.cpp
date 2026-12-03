@@ -193,7 +193,7 @@ protected:
     void SetUp() override
     {
         shop = std::make_unique<ShopWorld>();
-        Runtime().map = Client::Maps::MapId{GetParam()};
+        shop->world.CurrentMap() = Client::Maps::MapId{GetParam()};
         shop->world.Inventory().ClearForInventoryReply();
         sprites.Begin(Screen640);
     }

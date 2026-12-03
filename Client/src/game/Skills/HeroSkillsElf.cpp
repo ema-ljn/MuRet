@@ -158,7 +158,7 @@ Core::Expected<void, std::string> ElfBranch::SendTheMagicAttack(std::string_view
 // 0x57d790..0x57e12a: true if it continues to 0x57ce80, with the own record already closed.
 Core::Expected<bool, std::string> ElfBranch::PassesTheHead()
 {
-    const Models::LogicalAccess own(m_runtime.ownRecordDepth, m_context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(m_world.OwnRecordDepth(), m_context.random, Models::OwnRecordCloseRandoms);
     const auto cost = SkillCostOf(m_skill, m_context, "0x57d803");
     if (!cost.HasValue())
         return Core::Unexpected(cost.Error());
@@ -211,7 +211,7 @@ Core::Expected<void, std::string> ElfBranch::Use()
 // 0x57f252..0x57f9af: the summons. On map 10 or 18 to 23 (0x6c9dd0), nothing.
 Core::Expected<void, std::string> ElfBranch::Summon()
 {
-    const Maps::MapId map = m_runtime.map;
+    const Maps::MapId map = m_world.CurrentMap();
     if (map == SummonForbiddenMap || (map >= FirstChaosCastleMap && map <= LastChaosCastleMap))
         return {};
     if (auto sent = SendTheMagicAttack("0x57f2df"); !sent.HasValue())

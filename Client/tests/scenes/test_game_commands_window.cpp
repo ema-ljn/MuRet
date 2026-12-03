@@ -143,7 +143,7 @@ protected:
     GameCommandsWindowTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
     }
 
     Client::Kernel::WorldRuntime& Runtime()
@@ -172,7 +172,7 @@ protected:
         Client::Kernel::ActorState& hero = m_world->Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = m_world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = runtime.hud,
@@ -243,7 +243,7 @@ TEST_P(GameCommandsWindowTest, TheDLetterOpensTheCommands)
     EXPECT_EQ(Runtime().panels.delegated.commands, 0);
 
     auto chaosCastle = std::make_unique<WorldState>();
-    chaosCastle->Runtime().map = Client::Maps::MapId{ChaosCastle};
+    chaosCastle->CurrentMap() = Client::Maps::MapId{ChaosCastle};
     Client::Input::InputState input;
     input.Apply(
         Client::Input::InputEvent{.kind = Client::Input::InputEvent::Kind::KeyDown, .key = Client::Input::Key::D});
@@ -605,7 +605,7 @@ TEST_P(GameCommandsWindowTest, TheChosenPlayerGoesNextToTheMouse)
     EXPECT_EQ(m_text.texts.size(), 14U);
     for (const auto& [type, kind, chosen] : {std::tuple{std::uint16_t{0x10}, std::uint8_t{1}, Chosen},
                                              std::tuple{std::uint16_t{0x20a}, std::uint8_t{2}, Chosen},
-                                             std::tuple{std::uint16_t{0x20a}, std::uint8_t{1}, Runtime().hero}})
+                                             std::tuple{std::uint16_t{0x20a}, std::uint8_t{1}, m_world->HeroIndex()}})
     {
         SCOPED_TRACE(testing::Message() << type << ", " << int{kind} << ", " << chosen);
         player.type = type;

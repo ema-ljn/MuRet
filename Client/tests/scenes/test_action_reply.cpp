@@ -124,7 +124,7 @@ class ActionReplyTest : public ::testing::Test
 protected:
     ActionReplyTest()
     {
-        m_world->Runtime().map = Client::Maps::MapId{0};
+        m_world->CurrentMap() = Client::Maps::MapId{0};
         Other() = Client::Tests::UnarmedPlayer();
         Other().alive = true;
         Other().key = OtherKey;
@@ -365,13 +365,13 @@ TEST_F(ActionReplyTest, TheFirstAliveActorWithADuplicateKeyWins)
 TEST_F(ActionReplyTest, TheStrikeAttacksAndRemembersTheAttacker)
 {
     constexpr std::uint32_t OwnRecordDraws = 0xf08;
-    m_world->Runtime().heroSlot = 0x10007;
+    m_world->HeroSlot() = 0x10007;
     for (const std::int32_t map : {0, 2})
     {
         for (const std::uint8_t action : {std::uint8_t{0x78}, std::uint8_t{0x79}})
         {
             SCOPED_TRACE(testing::Message() << "mapa " << map << ", acción " << int{action});
-            m_world->Runtime().map = Client::Maps::MapId{map};
+            m_world->CurrentMap() = Client::Maps::MapId{map};
             m_world->Runtime().lastAttacker = 0;
             m_world->Runtime().lastSoundId.reset();
             Other().movement = 1;
@@ -404,7 +404,7 @@ TEST_F(ActionReplyTest, TheModelHeadTracksTheHeroSlotWrittenByAnAttackReply)
 {
     constexpr std::size_t StaleTargetSlot = 6;
     constexpr std::size_t HeroTargetSlot = 7;
-    m_world->Runtime().heroSlot = static_cast<std::uint16_t>(HeroTargetSlot);
+    m_world->HeroSlot() = static_cast<std::uint16_t>(HeroTargetSlot);
     Other().type = SmallModel;
     Other().attackTarget = static_cast<std::uint16_t>(StaleTargetSlot);
     ASSERT_TRUE(Apply(3, 0x78).HasValue());
@@ -513,7 +513,7 @@ TEST_F(ActionReplyTest, AStrikeOnTheSpareSlotCompletesTheAttackAndItsSuffix)
         EXPECT_EQ(spare.byte381, 1);
         EXPECT_EQ(spare.animation.action, 0x22);
         EXPECT_EQ(spare.animation.frame, 0.0f);
-        EXPECT_EQ(spare.attackTarget, static_cast<std::uint16_t>(m_world->Runtime().heroSlot));
+        EXPECT_EQ(spare.attackTarget, static_cast<std::uint16_t>(m_world->HeroSlot()));
         EXPECT_EQ(m_world->Runtime().lastAttacker, 400);
     }
 }
@@ -580,7 +580,7 @@ TEST_F(ActionReplyTest, TheStopActionsGoThroughSetActorStop)
 {
     for (const std::int32_t map : {0, 2})
     {
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         for (const std::uint8_t action : {std::uint8_t{0x7a}, std::uint8_t{0x7b}})
         {
             for (const std::uint8_t characterClass : {std::uint8_t{0}, ElfClass})
@@ -618,7 +618,7 @@ TEST_F(ActionReplyTest, ASittingActorSendsTheSitAction)
     Other().flags7c = SittingFlag;
     for (const std::int32_t map : {0, 2})
     {
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         m_sent.clear();
         Other().animation.action = 1;
         ASSERT_TRUE(Apply(3, 0x7a).HasValue());
@@ -658,7 +658,7 @@ TEST_F(ActionReplyTest, AMonsterTakesTheActionsOfItsLoadedModel)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         m_states.assets.fauna.Bind(&fauna);
         Other().type = SmallModel;
         Other().animation = {};

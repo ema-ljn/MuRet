@@ -189,8 +189,8 @@ public:
     // The hero published at PublishedSlot: an unarmed player on map 0.
     ActorState& PublishedHero()
     {
-        world.Runtime().map = Client::Maps::MapId{0};
-        world.Runtime().hero = PublishedSlot;
+        world.CurrentMap() = Client::Maps::MapId{0};
+        world.SetHero(PublishedSlot);
         ActorState& hero = world.Actors()[PublishedSlot];
         hero = Client::Tests::UnarmedPlayer();
         hero.alive = true;
@@ -325,7 +325,7 @@ TEST_F(InventoryReplyTest, ACountOfZeroStillEmpties)
     }
     EXPECT_EQ(tested.world.Inventory().secondCells.back().id, EmptyOwnItemId);
     EXPECT_EQ(hero.hands[0].model, ModelOf(Kris));
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     EXPECT_EQ(tested.cloth.random.State(), AfterDraws(Seed, OwnRecordClose).State());
 }
 
@@ -349,7 +349,7 @@ TEST_F(InventoryReplyTest, AnEquipmentSlotDressesThePublishedHero)
     EXPECT_EQ(hero.hands[0].model, ModelOf(Kris));
     EXPECT_EQ(hero.hands[0].level, 3);
     EXPECT_EQ(hero.hands[0].flags1b, 0x01);
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     EXPECT_EQ(tested.cloth.random.State(), AfterDraws(Seed, OwnRecordClose + EquipmentEntry).State());
 }
 
@@ -369,7 +369,7 @@ TEST_F(InventoryReplyTest, AnEmptiedSlotWithALeftoverBonusAddsNothing)
     EXPECT_EQ(tested.world.OwnCharacter().equipment[5].id, EmptyOwnItemId);
     EXPECT_EQ(tested.world.OwnCharacter().equipment[5].durability, 10);
     EXPECT_EQ(tested.world.OwnCharacter().equipment[5].flags1c, 4);
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
 }
 
 // 0x4c5e78..0x4c5e9f does not check whether a slot repeats: each entry runs whole, and the last one stays.
@@ -487,7 +487,7 @@ TEST_F(InventoryReplyTest, AfterTheGridTheRecordClosesOnlyWithSlot78a6758BelowTw
     Stage& closing = *closingOnHeap;
     const std::unique_ptr<Stage> skippingOnHeap = FreshOnTheHeap();
     Stage& skipping = *skippingOnHeap;
-    skipping.world.Runtime().slot78a6758 = 12;
+    skipping.world.Cursor().slot78a6758 = 12;
     constexpr std::uint16_t Untouched = 0x1234;
     closing.world.OwnCharacter().attackSpeed = Untouched;
 
@@ -534,7 +534,7 @@ TEST_F(InventoryReplyTest, ALateWeaponReadsTheLevelTheLastCloseLeft)
     left.world.OwnCharacter().level = 200;
     CrtRandom close = left.cloth.random;
     {
-        const Client::Models::LogicalAccess earlier(left.world.Runtime().ownRecordDepth, left.cloth.random,
+        const Client::Models::LogicalAccess earlier(left.world.OwnRecordDepth(), left.cloth.random,
                                                     Client::Models::OwnRecordCloseRandoms);
     }
     close.Discard(0xe);
@@ -554,7 +554,7 @@ TEST_F(InventoryReplyTest, ALateWeaponReadsTheLevelTheLastCloseLeft)
 
     const std::unique_ptr<Stage> heldOnHeap = FreshOnTheHeap();
     Stage& held = *heldOnHeap;
-    held.world.Runtime().ownRecordDepth = 1;
+    held.world.OwnRecordDepth() = 1;
     held.world.OwnCharacter().level = 200;
     const auto placed = Client::Items::PlaceInventoryItem(12, ItemBytes(Kris, 0, 20, 0x10), held.Resources());
     ASSERT_TRUE(placed.HasValue()) << placed.Error();
@@ -568,7 +568,7 @@ TEST_F(InventoryReplyTest, ALateWeaponReadsTheLevelTheLastCloseLeft)
         }
     }
     EXPECT_EQ(levelOption, std::optional<std::uint8_t>(static_cast<std::uint8_t>(200 / 20)));
-    EXPECT_EQ(held.world.Runtime().ownRecordDepth, 1);
+    EXPECT_EQ(held.world.OwnRecordDepth(), 1);
 }
 
 // 0x4225d0 from 0x54cc5c: the Dark Horse adds option 0x96 with 5 + agility / 20 + 2 · the horse's level ([0x72397c]).
@@ -588,7 +588,7 @@ TEST_F(InventoryReplyTest, TheDarkHorseInTheGridAddsItsDefenseOption)
     ASSERT_EQ(horse.optionCount, 1);
     EXPECT_EQ(horse.OptionTag(0), 0x96);
     EXPECT_EQ(horse.OptionValue(0), 205 / 20 + 2 * 3 + 5);
-    EXPECT_EQ(grid.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(grid.world.OwnRecordDepth(), 0);
     EXPECT_EQ(grid.cloth.random.State(), AfterDraws(Seed, 2 * OwnRecordClose).State());
 }
 
@@ -611,7 +611,7 @@ TEST_F(InventoryReplyTest, TheWornDarkHorseGetsItsOptionWithTheRecordAlreadyOpen
     ASSERT_EQ(horse.optionCount, 1);
     EXPECT_EQ(horse.OptionTag(0), 0x96);
     EXPECT_EQ(horse.OptionValue(0), 40 / 20 + 5);
-    EXPECT_EQ(worn.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(worn.world.OwnRecordDepth(), 0);
 }
 
 // 0x4225f2..0x422602: a 0x96 from the second option on gets the new value and the count does not change; one in the
@@ -620,7 +620,7 @@ TEST_F(InventoryReplyTest, TheWornDarkHorseGetsItsOptionWithTheRecordAlreadyOpen
 TEST_F(InventoryReplyTest, TheDarkHorseOptionSkipsAnEarlierOneInTheFirstPlace)
 {
     Stage tested = Fresh();
-    tested.world.Runtime().ownRecordDepth = 1;
+    tested.world.OwnRecordDepth() = 1;
     tested.world.OwnCharacter().agility = 0xffff;
     tested.world.Runtime().pets[Client::Kernel::DarkHorsePetStats].level = 200;
 
@@ -646,7 +646,7 @@ TEST_F(InventoryReplyTest, TheDarkHorseOptionSkipsAnEarlierOneInTheFirstPlace)
     EXPECT_EQ(first.OptionTag(1), 0x96);
     EXPECT_EQ(first.OptionValue(1), 97);
 
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 1);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 1);
     EXPECT_EQ(tested.cloth.random.State(), CrtRandom(Seed).State());
 }
 
@@ -669,7 +669,7 @@ TEST_F(InventoryReplyTest, AGuardianAngelOfSlot8IsCreatedWithTheSharedRandom)
     EXPECT_EQ(angel.type, 0x1c12u);
     EXPECT_EQ(angel.rider, PublishedSlot);
     EXPECT_EQ(angel.position, glm::vec3(764.0f, 1958.0f, 431.0f));
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     EXPECT_EQ(tested.cloth.random.State(), AfterDraws(Seed, EquipmentEntry + 3).State());
 }
 
@@ -678,7 +678,7 @@ TEST_F(InventoryReplyTest, InChaosCastleNeitherThePetNorTheRavenIsCreated)
 {
     Stage tested = Fresh();
     tested.PublishedHero();
-    tested.world.Runtime().map = Client::Maps::MapId{ChaosCastleMap};
+    tested.world.CurrentMap() = Client::Maps::MapId{ChaosCastleMap};
 
     const auto applied = ApplyInventory(ListOf({Entry(8, GuardianAngel), Entry(1, DarkRaven)}), tested.Resources());
 
@@ -765,13 +765,13 @@ TEST_F(InventoryReplyTest, TheDarkRavenOfSlot1ReplacesTheRavenAt420cf0)
     ASSERT_TRUE(hero.darkSpirit.has_value());
     EXPECT_EQ(hero.darkSpirit->state, 0);
     EXPECT_EQ(hero.darkSpirit->position, glm::vec3(13350.0f, 12750.0f, 300.0f));
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     EXPECT_EQ(tested.cloth.random.State(), AfterDraws(Seed, EquipmentEntry + RavenRandoms).State());
 
     const auto chaosStage = FreshOnTheHeap();
     Stage& chaos = *chaosStage;
     ActorState& rider = chaos.PublishedHero();
-    chaos.world.Runtime().map = Client::Maps::MapId{ChaosCastleMap};
+    chaos.world.CurrentMap() = Client::Maps::MapId{ChaosCastleMap};
     rider.darkSpirit.emplace();
 
     const auto inChaos = Client::Items::PlaceInventoryItem(1, ItemBytes(DarkRaven), chaos.Resources());
@@ -779,7 +779,7 @@ TEST_F(InventoryReplyTest, TheDarkRavenOfSlot1ReplacesTheRavenAt420cf0)
     const auto shieldedStage = FreshOnTheHeap();
     Stage& shielded = *shieldedStage;
     shielded.PublishedHero();
-    shielded.world.Runtime().map = Client::Maps::MapId{ChaosCastleMap};
+    shielded.world.CurrentMap() = Client::Maps::MapId{ChaosCastleMap};
     const auto withShield = Client::Items::PlaceInventoryItem(1, ItemBytes(SmallShield), shielded.Resources());
 
     ASSERT_TRUE(inChaos.HasValue()) << inChaos.Error();
@@ -798,7 +798,7 @@ TEST_F(InventoryReplyTest, AnEquipmentSlotInAtlansReadsTheHerosCellForTheStand)
     Stage& tested = *testedStage;
     tested.states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     ActorState& hero = tested.PublishedHero();
-    tested.world.Runtime().map = Client::Maps::MapId{AtlansMap};
+    tested.world.CurrentMap() = Client::Maps::MapId{AtlansMap};
     hero.position = {13350.0f, 12750.0f, 0.0f};
 
     const auto flying = Client::Items::PlaceInventoryItem(0, ItemBytes(Kris), tested.Resources());
@@ -872,7 +872,7 @@ TEST_F(InventoryReplyTest, WithoutItemBmdBothPathsStop)
 TEST_F(InventoryReplyTest, BeforeTheEntryTheEquipmentGoesToTheRecordOnly)
 {
     Stage tested = Fresh();
-    tested.world.Runtime().heroSlot = 7;
+    tested.world.HeroSlot() = 7;
     tested.world.Actors()[7] = Client::Tests::UnarmedPlayer();
 
     const auto applied = ApplyInventory(ListOf({Entry(0, Kris)}), tested.Resources());
@@ -918,8 +918,7 @@ TEST_F(InventoryReplyTest, TheFiveCableSlotsDressTheHeroInTheSamePoll)
     static_cast<void>(online.session.Poll());
 
     ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::InWorld);
-    const Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-    ASSERT_EQ(runtime.hero, static_cast<std::size_t>(runtime.heroSlot));
+    ASSERT_EQ(tested.world.HeroIndex(), static_cast<std::size_t>(tested.world.HeroSlot()));
     const ActorState& hero = tested.world.Hero();
     EXPECT_EQ(hero.hands[0].model, ModelOf(Kris));
     EXPECT_EQ(tested.world.OwnCharacter().equipment[0].id, Kris);
@@ -931,7 +930,7 @@ TEST_F(InventoryReplyTest, TheFiveCableSlotsDressTheHeroInTheSamePoll)
     EXPECT_EQ(tested.Cell(11).id, GuardianHelm);
     EXPECT_EQ(tested.Cell(20).id, GuardianHelm);
     EXPECT_EQ(tested.Cell(3).id, EmptyOwnItemId);
-    EXPECT_EQ(runtime.ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     // The entry with 0x512a30 whole (WorldEntryTest), and the F3 10 with everything closed: the common close, slot 0's
     // with what 0x512a30 does inside, and one per grid (P-C42).
     constexpr int GrassRandoms = 65536;
@@ -955,15 +954,15 @@ TEST_F(InventoryReplyTest, TheItemMoveResultPlacesTheItemOrPutsItBack)
     tested.PublishedHero();
     Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
     runtime.ui.field78abb39 = 1;
-    runtime.cursorItem.id = Apple;
-    runtime.cursorItem.occupied = 1;
-    runtime.cursorItemCount = 1;
+    tested.world.Cursor().item.id = Apple;
+    tested.world.Cursor().item.occupied = 1;
+    tested.world.Cursor().count = 1;
     const auto moved = Client::Items::In::ApplyItemMoveResult(
         Client::Protocol::Items::ItemMoveResult{.result = 0, .slot = 12 + 9, .item = ItemBytes(Apple)},
         tested.Resources(), &Client::Social::In::ApplyTradeResult);
     ASSERT_TRUE(moved.HasValue()) << moved.Error();
     EXPECT_EQ(runtime.ui.field78abb39, 0);
-    EXPECT_EQ(runtime.cursorItemCount, 0);
+    EXPECT_EQ(tested.world.Cursor().count, 0);
     EXPECT_EQ(tested.Cell(9).id, Apple);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
 
@@ -971,18 +970,18 @@ TEST_F(InventoryReplyTest, TheItemMoveResultPlacesTheItemOrPutsItBack)
     refused.PublishedHero();
     Client::Kernel::WorldRuntime& back = refused.world.Runtime();
     back.ui.field78abb39 = 1;
-    back.cursorItem.id = Apple;
-    back.cursorItem.gridColumn = 1;
-    back.cursorItem.occupied = 1;
-    back.cursorItemCount = 1;
-    back.cursorGrid = Client::Kernel::CursorGrid::Inventory;
-    back.slot78a6758 = 12 + 1;
+    refused.world.Cursor().item.id = Apple;
+    refused.world.Cursor().item.gridColumn = 1;
+    refused.world.Cursor().item.occupied = 1;
+    refused.world.Cursor().count = 1;
+    refused.world.Cursor().grid = Client::Kernel::CursorGrid::Inventory;
+    refused.world.Cursor().slot78a6758 = 12 + 1;
     const auto rejected = Client::Items::In::ApplyItemMoveResult(
         Client::Protocol::Items::ItemMoveResult{.result = 0xff, .slot = 0, .item = {}}, refused.Resources(),
         &Client::Social::In::ApplyTradeResult);
     ASSERT_TRUE(rejected.HasValue()) << rejected.Error();
     EXPECT_EQ(back.ui.field78abb39, 0);
-    EXPECT_EQ(back.cursorItemCount, 0);
+    EXPECT_EQ(refused.world.Cursor().count, 0);
     EXPECT_EQ(refused.Cell(1).id, Apple);
     EXPECT_EQ(refused.Cell(1).occupied, 1u);
 }
@@ -1076,7 +1075,7 @@ TEST_F(InventoryReplyTest, TheLifeRefillWritesTheRecordOrSpendsThePotion)
 
     expected = random;
     {
-        const Client::Models::LogicalAccess open(runtime.ownRecordDepth, random, Client::Models::OwnRecordCloseRandoms);
+        const Client::Models::LogicalAccess open(world.OwnRecordDepth(), random, Client::Models::OwnRecordCloseRandoms);
         ASSERT_TRUE(refill(Inventory::CurrentPlace, 80).HasValue());
         EXPECT_EQ(random.State(), expected.State());
     }
@@ -1162,11 +1161,11 @@ TEST_F(InventoryReplyTest, TheItemPutAndTheEquipmentOfOthers)
     Stage tested = Fresh();
     ActorState& hero = tested.PublishedHero();
     Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-    runtime.cursorItemCount = 1;
+    tested.world.Cursor().count = 1;
     const auto put = Client::Items::In::ApplyItemPut(
         Client::Protocol::Items::ItemPut{.slot = 12 + 4, .item = ItemBytes(Apple)}, tested.Resources());
     ASSERT_TRUE(put.HasValue()) << put.Error();
-    EXPECT_EQ(runtime.cursorItemCount, 0);
+    EXPECT_EQ(tested.world.Cursor().count, 0);
     EXPECT_EQ(tested.Cell(4).id, Apple);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x45});
 

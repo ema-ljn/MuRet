@@ -2061,7 +2061,7 @@ TEST_F(MonsterHelpersTest, The1b0SwingSparksInEveryPose)
         SCOPED_TRACE(map);
         ClearParticles();
         m_world->PoseCarry() = {};
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         ActorState& actor = Monster(0x1b0, 4, 6.0f);
         actor.angles = {0.0f, 0.0f, 90.0f};
         CrtRandom random(1);
@@ -2131,7 +2131,7 @@ TEST_F(MonsterHelpersTest, OtherSwingsEmitTheirRibbonSamplesAndKeepPoolLimits)
         if (value.effectPoolFull)
             FillModelEffects();
         m_world->PoseCarry() = {};
-        m_world->Runtime().map = Client::Maps::MapId{value.type % 2 == 0 ? Lorencia : Devias};
+        m_world->CurrentMap() = Client::Maps::MapId{value.type % 2 == 0 ? Lorencia : Devias};
         ActorState& actor = Monster(value.type, value.action, value.frame);
         actor.scale = 2.0f;
         actor.hands[0].bone = 7;

@@ -28,6 +28,7 @@
 #include "Assets/FaunaModels.h"
 #include "Audio/SoundId.h"
 
+#include "Kernel/CursorItem.h"
 #include "Maps/MapId.h"
 #include "support/LentWorld.h"
 #include "support/PlayerActors.h"
@@ -111,9 +112,9 @@ struct AttackWorld
 {
     AttackWorld()
     {
-        world.Runtime().map = Client::Maps::MapId{0};
-        world.Runtime().hero = HeroSlot;
-        world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
+        world.CurrentMap() = Client::Maps::MapId{0};
+        world.SetHero(HeroSlot);
+        world.HeroSlot() = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().ClearEquipmentForEntry();
         // The timers of 0x4fc450 far from 0: its helpers would read Item.bmd with a weapon in the own record.
         constexpr std::uint16_t FarTimer = 1000;
@@ -368,7 +369,7 @@ TEST(AttackStepTest, TheMapHelpersOfTheMonstersExitOrCut)
     {
         SCOPED_TRACE(probe.name);
         AttackWorld tested;
-        tested.world.Runtime().map = Client::Maps::MapId{probe.map};
+        tested.world.CurrentMap() = Client::Maps::MapId{probe.map};
         ActorState& monster = tested.Monster(OtherSlot, probe.type, probe.kind, HeroSlot);
         monster.byte381 = probe.counter;
         if (probe.completesAttack)
@@ -472,11 +473,10 @@ TEST(AttackStepTest, TheStrikeSoundFollowsTheOwnHands)
         equipment[1].id = probe.left;
         if (probe.cursor)
         {
-            auto& runtime = tested.world.Runtime();
-            runtime.cursorItemCount = 1;
-            runtime.cursorGrid = Client::Kernel::CursorGrid::Inventory;
-            runtime.slot78a6758 = probe.slot;
-            runtime.cursorItem.id = *probe.cursor;
+            tested.world.Cursor().count = 1;
+            tested.world.Cursor().grid = Client::Kernel::CursorGrid::Inventory;
+            tested.world.Cursor().slot78a6758 = probe.slot;
+            tested.world.Cursor().item.id = *probe.cursor;
         }
         ActorState& other = tested.Striker(OtherSlot, 0x23, HeroSlot);
         other.byte381 = 14;
@@ -631,11 +631,11 @@ TEST(AttackStepTest, TheChosenKeyIsTheHerosOnly)
              [](AttackWorld& tested)
              {
                  tested.Victim().pk = 6;
-                 tested.world.Runtime().cursorItemCount = 1;
+                 tested.world.Cursor().count = 1;
              },
              HeroSlot, -1},
-        Case{"Chaos Castle", [](AttackWorld& tested) { tested.world.Runtime().map = Client::Maps::MapId{18}; },
-             HeroSlot, Key},
+        Case{"Chaos Castle", [](AttackWorld& tested) { tested.world.CurrentMap() = Client::Maps::MapId{18}; }, HeroSlot,
+             Key},
         Case{"el duelo con otro",
              [](AttackWorld& tested)
              {
@@ -785,7 +785,7 @@ TEST(AttackStepTest, TheStatueWithDamageThrowsStones)
     {
         SCOPED_TRACE(map);
         AttackWorld tested;
-        tested.world.Runtime().map = Client::Maps::MapId{map};
+        tested.world.CurrentMap() = Client::Maps::MapId{map};
         tested.Victim().alive = true;
         tested.Victim().type = 0x18e;
         tested.Victim().damage = 12;
@@ -1080,7 +1080,7 @@ TEST(AttackStepTest, AKillOfEachClassSendsTheBeamsBackWithoutACut)
         {
             SCOPED_TRACE(::testing::Message() << "mapa " << Client::Maps::Number(map) << ", clase " << characterClass);
             AttackWorld tested;
-            tested.world.Runtime().map = Client::Maps::MapId{map};
+            tested.world.CurrentMap() = Client::Maps::MapId{map};
             tested.skeleton.actions[static_cast<std::size_t>(action)] =
                 ActionInfo{.repeats = false, .speed = 0.5f, .keyCount = 30, .lockPositions = false};
             tested.Hero().characterClass = static_cast<std::uint8_t>(characterClass);

@@ -129,7 +129,7 @@ struct WizardHero
     explicit WizardHero(std::uint8_t used, std::uint8_t heroClass = Wizard, std::int32_t map = 0) : skill(used)
     {
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         auto& hero = Hero();
         hero.alive = true;
@@ -904,7 +904,7 @@ TEST(HeroSkillsWizardTest, TeleportSendsTheTargetCell)
         void (*prepare)(WizardHero&);
     };
     const Case cases[] = {
-        {"cursor", [](WizardHero& hero) { hero.world.Runtime().cursorItemCount = 1; }},
+        {"cursor", [](WizardHero& hero) { hero.world.Cursor().count = 1; }},
         {"0x1000", [](WizardHero& hero) { hero.Hero().flags78 = 0x1000; }},
         {"action", [](WizardHero& hero) { hero.Hero().animation.action = 0x93; }},
         {"0x80", [](WizardHero& hero) { hero.Hero().byte80 = 2; }},

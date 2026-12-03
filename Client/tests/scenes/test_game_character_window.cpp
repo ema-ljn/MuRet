@@ -108,7 +108,7 @@ public:
     explicit SteppingCharacter(std::int32_t map)
     {
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.fullSetScan = Client::Kernel::Scan505820{};
         runtime.hud.characterX = WindowX;
         runtime.hud.characterY = WindowY;
@@ -208,7 +208,7 @@ TEST(GameCharacterWindowTest, TheLetterCOpensTheCharacterAndRecalculatesTheOwnSt
         EXPECT_EQ(sets.names[1][0], '\0');
         // 0x550d10's tail ran: +0xef8 is a WORD subtraction at 0.
         EXPECT_EQ(tested.world.OwnCharacter().wordef8, 0);
-        EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
         EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
         EXPECT_TRUE(tested.sent.empty());
     }
@@ -243,7 +243,7 @@ TEST(GameCharacterWindowTest, WithoutTheSetTablesTheOpeningIsTheCutOf0x40e1b0)
         const auto stepped = tested.Step(320, 240);
         ASSERT_FALSE(stepped.HasValue());
         EXPECT_NE(stepped.Error().find("0x40e1b0"), std::string::npos) << stepped.Error();
-        EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     }
 }
 

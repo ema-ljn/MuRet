@@ -108,7 +108,7 @@ protected:
         auto& frame = *m_frame;
         const auto models = frame.models.Load(m_dataRoot, frame.textures, frame.log);
         ASSERT_TRUE(models.HasValue()) << models.Error();
-        frame.world.Runtime().map = Client::Maps::MapId{0};
+        frame.world.CurrentMap() = Client::Maps::MapId{0};
         const auto loaded = Client::Session::LoadMap(
             0, {m_dataRoot, frame.world, frame.states.terrain, Client::Kernel::SceneId::Game, 0, frame.cloth.random});
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
@@ -302,7 +302,7 @@ TEST_F(GameSceneTailIntegrationTest, IntermediateDrawLeavesFloorJointLightingAnd
 TEST_F(GameSceneTailIntegrationTest, KalimaWaterRunsBothModesWithAnExplicitEmptyObjectTable)
 {
     auto& frame = *m_frame;
-    frame.world.Runtime().map = Client::Maps::MapId{24};
+    frame.world.CurrentMap() = Client::Maps::MapId{24};
     const auto loaded = Client::Session::LoadMap(
         24, {m_dataRoot, frame.world, frame.states.terrain, Client::Kernel::SceneId::Game, 0, frame.cloth.random});
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();

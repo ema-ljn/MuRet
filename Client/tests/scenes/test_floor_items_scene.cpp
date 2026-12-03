@@ -181,9 +181,8 @@ struct Stage
         models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
-        runtime.hero = HeroSlot;
+        world.CurrentMap() = Client::Maps::MapId{map};
+        world.SetHero(HeroSlot);
         Client::Kernel::ActorState& hero = world.Actors()[HeroSlot];
         hero = Client::Tests::UnarmedPlayer();
         hero.alive = true;
@@ -632,7 +631,7 @@ TEST(FloorItemsSceneTest, TheDropResultReturnsOrRemovesTheCursorItem)
 
     const auto rejected = Client::Items::In::ApplyDropResult({.result = 0, .slot = 22}, stage->Resources());
     ASSERT_TRUE(rejected.HasValue()) << rejected.Error();
-    EXPECT_EQ(stage->world.Runtime().cursorItemCount, 0);
+    EXPECT_EQ(stage->world.Cursor().count, 0);
     EXPECT_EQ(cell.id, Potion);
     EXPECT_EQ(stage->world.Runtime().items.floor.pendingDrop, -1);
 
@@ -640,8 +639,8 @@ TEST(FloorItemsSceneTest, TheDropResultReturnsOrRemovesTheCursorItem)
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(stage->Moves(), 10).HasValue());
     const auto dropped = Client::Items::In::ApplyDropResult({.result = 1, .slot = 22}, stage->Resources());
     ASSERT_TRUE(dropped.HasValue()) << dropped.Error();
-    EXPECT_EQ(stage->world.Runtime().cursorItemCount, 0);
-    EXPECT_EQ(stage->world.Runtime().cursorItem.occupied, 0u);
+    EXPECT_EQ(stage->world.Cursor().count, 0);
+    EXPECT_EQ(stage->world.Cursor().item.occupied, 0u);
     EXPECT_EQ(cell.id, Client::Kernel::EmptyOwnItemId);
 }
 
@@ -692,19 +691,19 @@ TEST(FloorItemsSceneTest, TheShortRepliesReleaseOnlyTheirWaits)
     for (const std::optional<std::uint8_t> result :
          {std::optional<std::uint8_t>{}, std::optional<std::uint8_t>{std::uint8_t{0}}})
     {
-        runtime.cursorItemCount = 1;
-        runtime.cursorItem.occupied = 1;
+        stage->world.Cursor().count = 1;
+        stage->world.Cursor().item.occupied = 1;
         runtime.items.floor.pendingDrop = 22;
         Client::Items::ApplyShortDropResult({.result = result}, stage->world);
         EXPECT_EQ(runtime.items.floor.pendingDrop, -1);
-        EXPECT_EQ(runtime.cursorItemCount, 1);
-        EXPECT_EQ(runtime.cursorItem.occupied, 1u);
+        EXPECT_EQ(stage->world.Cursor().count, 1);
+        EXPECT_EQ(stage->world.Cursor().item.occupied, 1u);
     }
     runtime.items.floor.pendingDrop = 22;
     Client::Items::ApplyShortDropResult({.result = std::uint8_t{1}}, stage->world);
     EXPECT_EQ(runtime.items.floor.pendingDrop, -1);
-    EXPECT_EQ(runtime.cursorItemCount, 0);
-    EXPECT_EQ(runtime.cursorItem.occupied, 0u);
+    EXPECT_EQ(stage->world.Cursor().count, 0);
+    EXPECT_EQ(stage->world.Cursor().item.occupied, 0u);
 }
 
 // 07 Q-C1240: the GameServer 0.97's C3 08 22 FE (the zen when buying, selling or repairing) carries the zen. 0x4d0cc0

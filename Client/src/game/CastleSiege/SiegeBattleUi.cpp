@@ -58,7 +58,7 @@ bool HasBattleRole(const Kernel::WorldRuntime& runtime, const Kernel::ActorState
 
 std::int32_t SkillIndex(Kernel::WorldState& world, Crt::CrtRandom& random, std::uint32_t skill)
 {
-    const Models::LogicalAccess access(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     constexpr std::size_t OwnSkillSlots = 64;
     for (std::size_t index = 0; index < OwnSkillSlots; ++index)
     {
@@ -79,9 +79,8 @@ bool SkillForPost(std::uint32_t skill, const Kernel::ActorState& hero, bool init
 
 Core::Expected<std::uint8_t, std::string> SkillCost(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::ActorState& hero = context.world.Hero();
-    const Models::LogicalAccess access(runtime.skillDepths[hero.byte371], context.random, 60);
+    const Models::LogicalAccess access(context.world.SkillDepths()[hero.byte371], context.random, 60);
     if (context.skills == nullptr)
         return Core::Unexpected(std::string("0x65243e: sin Skill.bmd para la habilidad del asedio"));
     const auto record = context.skills->Record(hero.byte371);
@@ -201,9 +200,9 @@ Core::Expected<void, std::string> StepGate(const Ui::GameUiContext& context)
 }
 } // namespace
 
-Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldRuntime& runtime)
+Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldRuntime& runtime, Maps::MapId map)
 {
-    if (runtime.map != CastleMap)
+    if (map != CastleMap)
     {
         runtime.castleSiege.siegePanelKind.reset();
         runtime.castleSiege.siegePanel = CastleSiege::SiegePanelState{};

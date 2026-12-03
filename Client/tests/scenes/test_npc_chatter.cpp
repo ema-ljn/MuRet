@@ -73,7 +73,7 @@ class NpcChatterTest : public ::testing::Test
 protected:
     NpcChatterTest()
     {
-        m_world->Runtime().map = Client::Maps::MapId{Devias};
+        m_world->CurrentMap() = Client::Maps::MapId{Devias};
         ActorState& npc = Npc();
         npc = Client::Tests::UnarmedPlayer();
         npc.alive = true;
@@ -242,7 +242,7 @@ TEST_F(NpcChatterTest, AnOddRandomOrAnotherKindSaysNothing)
 
     Npc().byte88 = 4;
     Npc().type = 0x1cd;
-    m_world->Runtime().map = Client::Maps::MapId{CastleSiege};
+    m_world->CurrentMap() = Client::Maps::MapId{CastleSiege};
     const std::uint32_t even = SeedWhere([](CrtRandom& random) { return random.Next() % 2 == 0; });
     UseTheSeed(even);
     ASSERT_TRUE(Client::Monsters::SayTheNpcLine(Npc(), NpcSlot, Context()).HasValue());
@@ -391,7 +391,7 @@ TEST_F(NpcChatterTest, TheRestingArcherDrawsItsNextAction)
                                (random.Next() % probe.oneIn == 0) == speaks;
                     });
                 m_world->Runtime().chat.bubbles = {};
-                m_world->Runtime().map = Client::Maps::MapId{map};
+                m_world->CurrentMap() = Client::Maps::MapId{map};
                 Npc().animation.action = 1;
                 UseTheSeed(seed);
 

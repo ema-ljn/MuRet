@@ -133,7 +133,7 @@ struct Stage
     // As after entering selection (0x5bbe10 from 0x633f20): the grids and the copy empty.
     Stage()
     {
-        world->Runtime().hero = 0;
+        world->SetHero(0);
         Client::Social::ClearTheTradeForSelection(world->Runtime().trade);
     }
     Client::Kernel::WorldEntryResources Resources()
@@ -199,7 +199,7 @@ protected:
     std::unique_ptr<Stage> MakeStage()
     {
         auto stage = std::make_unique<Stage>();
-        stage->Runtime().map = Client::Maps::MapId{GetParam()};
+        stage->world->CurrentMap() = Client::Maps::MapId{GetParam()};
         return stage;
     }
 };

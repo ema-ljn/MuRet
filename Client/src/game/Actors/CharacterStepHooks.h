@@ -66,8 +66,8 @@ public:
     virtual ~ICharacterStepHooks() = default;
 
     // 0x508f06: 0x412140, the siege's panel, before the loop.
-    [[nodiscard]] virtual Core::Expected<void, std::string>
-    RefreshTheSiegePanel(Kernel::WorldRuntime& runtime) const = 0;
+    [[nodiscard]] virtual Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldRuntime& runtime,
+                                                                                 Maps::MapId map) const = 0;
 
     // The body (0x4fd5f0).
     // 0x4fd603..0x4fd698: the 0xc5's name to 0x4381f0.
@@ -102,7 +102,7 @@ public:
     // 0x4fce5e: 0x4fcbb0, the end of another model's action.
     [[nodiscard]] virtual Core::Expected<ModelActionEnd, std::string>
     FinishTheModelAction(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldRuntime& runtime,
-                         Crt::CrtRandom& random) const = 0;
+                         Maps::MapId map, Crt::CrtRandom& random) const = 0;
 
     // The body again.
     // 0x4fd77b..0x4fd7dc: 0x4f5660, dying again.

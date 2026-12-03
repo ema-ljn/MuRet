@@ -177,7 +177,7 @@ bool PlayerNear(const Kernel::ActorState& object, std::span<const Kernel::ActorS
 Core::Expected<void, std::string> StepTheCastleObject(Kernel::ActorState& actor, const CastleObjectStep& step)
 {
     Kernel::WorldRuntime& runtime = step.runtime;
-    if (runtime.map != CastleMap)
+    if (step.map != CastleMap)
         return {};
     switch (actor.word376)
     {

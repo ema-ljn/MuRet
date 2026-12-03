@@ -102,7 +102,7 @@ Core::Expected<void, std::string> ResetAfterLogout(const Kernel::WorldEntryResou
     runtime.selectedTargets.fill(-1);
     runtime.ui.autoAttack = true;
     runtime.ui.hoveredItem = {}; // 0x4c253a
-    runtime.map = NoMap;
+    world.CurrentMap() = NoMap;
     // 0x4c2546→0x419900: primero cierra el byte de la misión; el resto del reset todavía no corrió.
     runtime.panels.delegated.quest = 0;
     if (resources.sendWindowClose)
@@ -119,7 +119,7 @@ Core::Expected<void, std::string> ResetAfterLogout(const Kernel::WorldEntryResou
     runtime.panels.overlayMode = 0;
     {
         // 0x4c2575..0x4c264b: cierre independiente de 3.848 rand() cuando no quedan accesos.
-        const Models::LogicalAccess access(runtime.ownRecordDepth, resources.cloth.random,
+        const Models::LogicalAccess access(world.OwnRecordDepth(), resources.cloth.random,
                                            Models::OwnRecordCloseRandoms);
         Kernel::OwnCharacterRecord& own = world.OwnCharacter();
         own.speedAdjustBits = 0;

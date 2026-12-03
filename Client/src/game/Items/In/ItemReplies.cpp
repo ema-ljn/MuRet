@@ -138,9 +138,9 @@ Core::Expected<void, std::string> PlaceTheMovedItem(const Protocol::Items::ItemM
         return ReturnTheCursorItem(
             InventoryMoveContext{.world = resources.world, .random = resources.cloth.random, .services = services});
     }
-    MoveTheShopPrice(runtime.personalShop, runtime.slot78a6758, result.slot);
-    runtime.cursorItemCount = 0;
-    runtime.cursorItem.occupied = 0;
+    MoveTheShopPrice(runtime.personalShop, resources.world.Cursor().slot78a6758, result.slot);
+    resources.world.Cursor().count = 0;
+    resources.world.Cursor().item.occupied = 0;
     switch (result.result)
     {
     case 0:
@@ -223,9 +223,9 @@ Core::Expected<void, std::string> ApplyItemDelete(const Protocol::Items::ItemDel
         {
             // 0x4c5eea..0x4c5f1d: otherwise, with the cursor item lifted from that shop cell (its column and its row +
             // 0x4c), 0x5be150 first.
-            const ItemState& cursor = runtime.cursorItem;
-            if (deleted.slot >= FirstSecondGridSlot && runtime.cursorItemCount > 0 &&
-                runtime.cursorGrid == Kernel::CursorGrid::PersonalShop &&
+            const ItemState& cursor = resources.world.Cursor().item;
+            if (deleted.slot >= FirstSecondGridSlot && resources.world.Cursor().count > 0 &&
+                resources.world.Cursor().grid == Kernel::CursorGrid::PersonalShop &&
                 deleted.slot == cursor.gridColumn + cursor.gridRow * Columns + FirstSecondSlot)
             {
                 if (auto returned = ReturnTheCursorItem(context); !returned.HasValue())
@@ -247,7 +247,7 @@ Core::Expected<void, std::string> ApplyDurability(const Protocol::Items::Durabil
     Kernel::WorldRuntime& runtime = world.Runtime();
     if (durability.slot < FirstInventoryGridSlot)
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, resources.cloth.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random, Models::OwnRecordCloseRandoms);
         world.OwnCharacter().equipment.at(durability.slot).durability = durability.durability;
     }
     else
@@ -281,7 +281,7 @@ Core::Expected<void, std::string> ApplyLifeRefill(const Protocol::Items::LifeRef
                                                   Crt::CrtRandom& random)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    const Models::LogicalAccess own(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     switch (refill.place)
     {
     case Protocol::Items::EndTheWaitPlace:
@@ -301,7 +301,7 @@ Core::Expected<void, std::string> ApplyLifeRefill(const Protocol::Items::LifeRef
 Core::Expected<void, std::string> ApplyManaRefill(const Protocol::Items::ManaRefill& refill, Kernel::WorldState& world,
                                                   Crt::CrtRandom& random)
 {
-    const Models::LogicalAccess own(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     Kernel::OwnCharacterRecord& record = world.OwnCharacter();
     switch (refill.place)
     {
@@ -323,8 +323,8 @@ Core::Expected<void, std::string> ApplyItemPut(const Protocol::Items::ItemPut& p
                                                const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    runtime.cursorItemCount = 0;
-    runtime.cursorItem.occupied = 0;
+    resources.world.Cursor().count = 0;
+    resources.world.Cursor().item.occupied = 0;
     if (auto placed = PlaceMovedItem(put.slot, put.item, resources); !placed.HasValue())
         return placed;
     runtime.RequestSound(ItemPutSound);
@@ -351,7 +351,7 @@ Core::Expected<void, std::string> ApplyDropResult(const Protocol::Items::DropRes
         // 0x4d10f2..0x4d13c5: all with the record open, also 0x512a30 and 0x443d40.
         const auto place = static_cast<std::size_t>(result.slot);
         Kernel::ActorState& hero = HeroOf(world);
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         ItemState& item = world.OwnCharacter().equipment.at(place);
         // 0x4d11b8..0x4d11df: the raven of +0x430.
         if (place == LeftHandSlot && item.id == DarkRaven)
@@ -363,13 +363,13 @@ Core::Expected<void, std::string> ApplyDropResult(const Protocol::Items::DropRes
         if (auto dressed = Dress(services, "0x4d11f9"); !dressed.HasValue())
             return dressed;
         if (place == PetSlot)
-            Kernel::TurnOffHelpersOf(world.Helpers(), runtime.hero);
+            Kernel::TurnOffHelpersOf(world.Helpers(), world.HeroIndex());
     }
     else if (auto removed = RemoveInventoryItem(context, result.slot); !removed.HasValue())
         return removed;
     // 0x4d13c7..0x4d13d1.
-    runtime.cursorItemCount = 0;
-    runtime.cursorItem.occupied = 0;
+    world.Cursor().count = 0;
+    world.Cursor().item.occupied = 0;
     runtime.items.floor.pendingDrop = -1;
     return {};
 }

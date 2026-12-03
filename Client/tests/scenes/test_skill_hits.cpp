@@ -62,9 +62,9 @@ struct HitsWorld
 {
     HitsWorld(std::int32_t map, std::uint8_t skill)
     {
-        world.Runtime().map = Client::Maps::MapId{map};
-        world.Runtime().hero = HeroSlot;
-        world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
+        world.CurrentMap() = Client::Maps::MapId{map};
+        world.SetHero(HeroSlot);
+        world.HeroSlot() = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().SetSkillAt(SkillPlace, skill);
         ActorState& hero = world.Actors()[HeroSlot];
         hero.alive = true;

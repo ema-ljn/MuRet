@@ -132,7 +132,7 @@ protected:
         m_sprites.Begin(screen);
         Client::Ui::GameHudContext context{.world = *m_world,
                                            .random = m_random,
-                                           .ownRecordDepth = runtime.ownRecordDepth,
+                                           .ownRecordDepth = m_world->OwnRecordDepth(),
                                            .cellXDepth = hero.cellXAccesses,
                                            .cellYDepth = hero.cellYAccesses,
                                            .hud = runtime.hud,
@@ -353,7 +353,7 @@ TEST_F(CastleWindowsTest, SeniorTaxArrowsModifyOnlyOnTheReleasedSignalDuringDraw
     auto& hero = m_world->Actors()[0];
     Client::Ui::GameHudContext context{.world = *m_world,
                                        .random = m_random,
-                                       .ownRecordDepth = runtime.ownRecordDepth,
+                                       .ownRecordDepth = m_world->OwnRecordDepth(),
                                        .cellXDepth = hero.cellXAccesses,
                                        .cellYDepth = hero.cellYAccesses,
                                        .hud = runtime.hud,
@@ -391,7 +391,7 @@ TEST_F(CastleWindowsTest, SeniorMoneyRunsFromItsButtonThroughTheSharedEditAndEnt
     auto& hero = m_world->Actors()[0];
     Client::Ui::GameHudContext hud{.world = *m_world,
                                    .random = m_random,
-                                   .ownRecordDepth = runtime.ownRecordDepth,
+                                   .ownRecordDepth = m_world->OwnRecordDepth(),
                                    .cellXDepth = hero.cellXAccesses,
                                    .cellYDepth = hero.cellYAccesses,
                                    .hud = runtime.hud,

@@ -114,9 +114,9 @@ struct SkillWorld
 {
     explicit SkillWorld(std::int32_t map = 0)
     {
-        world.Runtime().map = Client::Maps::MapId{map};
-        world.Runtime().hero = HeroSlot;
-        world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
+        world.CurrentMap() = Client::Maps::MapId{map};
+        world.SetHero(HeroSlot);
+        world.HeroSlot() = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().ClearEquipmentForEntry();
         Hero() = Player(1);
         Striker() = Player(0);
@@ -450,7 +450,7 @@ TEST(AttackSkillCasesTest, TheLightningRayLeavesFromTheHand)
     ActorState& striker = tested.Striker();
     striker.angles = {0.0f, 0.0f, 90.0f};
     striker.word8a = 0x1234;
-    tested.world.Runtime().hero = VictimSlot;
+    tested.world.SetHero(VictimSlot);
 
     ASSERT_TRUE(tested.Head(0x0c).HasValue());
 
@@ -472,8 +472,8 @@ TEST(AttackSkillCasesTest, TheLightningRayLeavesFromTheHand)
 TEST(AttackSkillCasesTest, AnOpenOwnRecordFindsTheSkillWithoutDraws)
 {
     SkillWorld tested;
-    tested.world.Runtime().ownRecordDepth = 1;
-    tested.world.Runtime().hero = VictimSlot;
+    tested.world.OwnRecordDepth() = 1;
+    tested.world.SetHero(VictimSlot);
 
     const auto stepped = tested.Head(0x0c);
 
@@ -544,7 +544,7 @@ TEST(AttackSkillCasesTest, TheFlameLightsItsJetOnTheSkillCell)
             SkillWorld tested(map);
             Flatten(tested.terrain);
             if (hero)
-                tested.world.Runtime().hero = StrikerSlot;
+                tested.world.SetHero(StrikerSlot);
             ActorState& striker = tested.Striker();
             striker.skillCellX = 120;
             striker.skillCellY = 33;
@@ -570,7 +570,7 @@ TEST(AttackSkillCasesTest, TheFlameLightsItsJetOnTheSkillCell)
             EXPECT_EQ(jet.byte89, 3);
             EXPECT_EQ(jet.word8c, 0x41);
             EXPECT_EQ(tested.world.OwnCharacter().bytef04, hero ? 0x42 : 0x41);
-            EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+            EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
             EXPECT_EQ(tested.sounds, (std::vector<std::int32_t>{0x79}));
         }
     }
@@ -582,7 +582,7 @@ TEST(AttackSkillCasesTest, TheFlameWithoutRoomOrGroundSkipsItsJet)
 {
     SkillWorld full;
     Flatten(full.terrain);
-    full.world.Runtime().hero = StrikerSlot;
+    full.world.SetHero(StrikerSlot);
     for (Client::Effects::ModelEffect& effect : full.world.Map().effects.Effects())
     {
         effect.alive = true;
@@ -1068,7 +1068,7 @@ TEST(AttackSkillCasesTest, TheStrikeAroundCutsWhereItReads)
         const auto skills = SkillsWithRange(3);
         SkillWorld tested;
         tested.skills = &skills;
-        tested.world.Runtime().skillDepths[0x4c] = 1;
+        tested.world.SkillDepths()[0x4c] = 1;
         tested.Monster(0, 10.0f);
         tested.Striker().skillTarget4c = -5;
         EXPECT_TRUE(HasError(tested.Head(0x4c), "0x5025b8"));
@@ -1633,8 +1633,8 @@ TEST(AttackSkillCasesTest, Skill0eRunsTheBurstBeforeTheNextCapability)
     // closes than without the hero, with the same burst.
     SkillWorld hero;
     hero.withParticles = true;
-    hero.world.Runtime().hero = StrikerSlot;
-    hero.world.Runtime().heroSlot = static_cast<std::int32_t>(StrikerSlot);
+    hero.world.SetHero(StrikerSlot);
+    hero.world.HeroSlot() = static_cast<std::int32_t>(StrikerSlot);
     hero.world.OwnCharacter().bytef04 = 0x41;
     const auto heroUsed = hero.Head(0x0e);
     ASSERT_TRUE(heroUsed.HasValue()) << heroUsed.Error();

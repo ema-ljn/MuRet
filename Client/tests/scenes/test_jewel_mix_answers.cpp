@@ -58,7 +58,7 @@ struct Stage
     explicit Stage(std::int32_t map, std::int32_t mode)
     {
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.dialogs.current = WaitingDialog;
         Client::ChaosMix::ChaosMixState& mix = runtime.chaosMix;
         mix.field6e5798 = 1;

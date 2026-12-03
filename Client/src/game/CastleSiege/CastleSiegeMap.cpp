@@ -20,7 +20,7 @@ Core::Expected<void, std::string> SetTheSiegeActive(std::uint8_t value, Kernel::
     runtime.castleFlags.previousSiegeActive = runtime.castleFlags.siegeActive;
     runtime.castleFlags.siegeActive = value != 0;
     constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
-    if (runtime.map != CastleMap)
+    if (world.CurrentMap() != CastleMap)
         return {};
     if (terrain == nullptr)
         return Core::Unexpected(std::string("0x4294c0: no hay terreno para los archivos del asedio"));

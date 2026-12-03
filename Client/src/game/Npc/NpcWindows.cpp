@@ -158,7 +158,7 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
         if (runtime.ui.field78abb39 != 0)
             return false;
         EmptyTheGrid(runtime.npcGrids.grid);
-        if (runtime.cursorItemCount > 0)
+        if (context.world.Cursor().count > 0)
         {
             const Items::InventoryMoveContext moves{
                 .world = context.world, .random = context.random, .services = context.services};
@@ -173,7 +173,7 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
     }
     case Ui::ChaosBoxPanel:
     {
-        if (!GridIsEmpty(runtime.npcGrids.chaosBox) || runtime.cursorItemCount > 0)
+        if (!GridIsEmpty(runtime.npcGrids.chaosBox) || context.world.Cursor().count > 0)
         {
             if (auto shown = ShowTheMessage(context.services, ChaosBoxNotEmptyText, ErrorMessage, "0x658959");
                 !shown.HasValue())

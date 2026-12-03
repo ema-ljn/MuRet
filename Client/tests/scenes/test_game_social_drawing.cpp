@@ -119,7 +119,7 @@ protected:
     GameSocialDrawingTest() : m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         Write(m_world->Hero().name, "Tejon");
         Write(Runtime().duel.rivalName, "Brezal");
     }

@@ -89,6 +89,7 @@ protected:
         if (m_withSender)
             send = Client::Tests::RecordingActions(m_sent);
         const ActorStopContext context{.runtime = m_runtime,
+                                       .map = m_map,
                                        .scene = m_scene,
                                        .playerSkeleton = m_skeleton,
                                        .items = m_withItems ? &m_items : nullptr,
@@ -108,12 +109,8 @@ protected:
         return actor.animation.action;
     }
 
-    Client::Kernel::WorldRuntime m_runtime = []
-    {
-        Client::Kernel::WorldRuntime runtime;
-        runtime.map = Client::Maps::MapId{0};
-        return runtime;
-    }();
+    Client::Kernel::WorldRuntime m_runtime{};
+    Client::Maps::MapId m_map = Client::Maps::MapId{0};
     SceneId m_scene = SceneId::Game;
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
     Client::Models::Skeleton m_actorModelSkeleton = Client::Tests::PlayerActionsSkeleton();
@@ -152,7 +149,7 @@ TEST_F(ActorStopTest, SafeZoneOrNoWeaponStands1Or2ForTheElf)
     for (const std::int32_t map : {0, 10, 30})
     {
         SCOPED_TRACE(map);
-        m_runtime.map = Client::Maps::MapId{map};
+        m_map = Client::Maps::MapId{map};
         EXPECT_EQ(StandOf(armedSafe), 1);
         armedSafe.characterClass = 2;
         EXPECT_EQ(StandOf(armedSafe), 2);
@@ -162,7 +159,7 @@ TEST_F(ActorStopTest, SafeZoneOrNoWeaponStands1Or2ForTheElf)
     for (const std::int32_t map : {11, 23})
     {
         SCOPED_TRACE(map);
-        m_runtime.map = Client::Maps::MapId{map};
+        m_map = Client::Maps::MapId{map};
         EXPECT_EQ(StandOf(armedSafe), 3);
     }
 }
@@ -327,7 +324,7 @@ TEST_F(ActorStopTest, FlyingMapsOfTheGameSceneAreAFrontier)
     for (const std::int32_t map : {7, 24, 29, 36})
     {
         SCOPED_TRACE(map);
-        m_runtime.map = Client::Maps::MapId{map};
+        m_map = Client::Maps::MapId{map};
         m_scene = SceneId::Game;
         ActorState hero = UnarmedPlayer();
         const auto stopped = Stop(hero);
@@ -342,7 +339,7 @@ TEST_F(ActorStopTest, FlyingMapsOfTheGameSceneAreAFrontier)
     for (const std::int32_t map : {6, 8, 23, 30, 35, 37})
     {
         SCOPED_TRACE(map);
-        m_runtime.map = Client::Maps::MapId{map};
+        m_map = Client::Maps::MapId{map};
         EXPECT_EQ(StandOf(UnarmedPlayer()), 1);
     }
 }

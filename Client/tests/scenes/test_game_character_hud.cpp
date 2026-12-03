@@ -267,7 +267,7 @@ TEST_F(GameCharacterHudTest, TheKnightWindowDrawsItsQuadsTextsAndRandomsInLorenc
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().hud.characterX = 0;
         sprites.Begin(Screen640);
         text.texts.clear();
@@ -278,7 +278,7 @@ TEST_F(GameCharacterHudTest, TheKnightWindowDrawsItsQuadsTextsAndRandomsInLorenc
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());
-        EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(world.OwnRecordDepth(), 0);
         EXPECT_EQ(world.Runtime().hud.characterX, Left);
         EXPECT_EQ(world.Runtime().hud.characterY, 0);
         EXPECT_EQ(SlotsOf(sprites), (std::vector<std::uint16_t>{0x104, 0x105, 0xf5, 0xf5, 0xf5, 0xf5, 0xf5, 0x118}));
@@ -362,7 +362,7 @@ TEST_F(GameCharacterHudTest, TheDarkLordAddsTheCommandAndItsButtonsInLorenciaAnd
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         sprites.Begin(Screen640);
         text.texts.clear();
         random = CrtRandom{Seed};
@@ -372,7 +372,7 @@ TEST_F(GameCharacterHudTest, TheDarkLordAddsTheCommandAndItsButtonsInLorenciaAnd
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());
-        EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(world.OwnRecordDepth(), 0);
         EXPECT_EQ(SlotsOf(sprites), (std::vector<std::uint16_t>{0x104, 0x105, 0xf5, 0xf5, 0xf5, 0xf5, 0xf5, 0xf5, 0x120,
                                                                 0x121, 0x120, 0x120, 0x120, 0x118}));
         ASSERT_EQ(text.texts.size(), 19u);
@@ -444,7 +444,7 @@ TEST_F(GameCharacterHudTest, TheWizardShowsTheMagicOfItsSkill)
 
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().skillDepths[Skill], 0);
+    EXPECT_EQ(world.SkillDepths()[Skill], 0);
     ASSERT_EQ(text.texts.size(), 17u);
     // min = 12 + 20 and max = 30 + 20 + 10, plus 10 each; the bonus, (0.5 − 0 · 0.5) · 60.
     const std::string magic = Sprintf(TextAt(215), 42, 70, 30);
@@ -676,7 +676,7 @@ TEST_F(GameCharacterHudTest, WhatMuRetDoesNotHaveStopsWithItsAddress)
     const auto zero = Window();
     ASSERT_FALSE(zero.HasValue());
     EXPECT_NE(zero.Error().find("0x5f08ac"), std::string::npos);
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 // The base state plus the window's closes, with no stop.
@@ -685,7 +685,7 @@ TEST_F(GameCharacterHudTest, TheHudWithTheCharacterOpenSpendsItsRandomsInLorenci
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         random = CrtRandom{Seed};
         sprites.Begin(Screen640);
         const CrtRandom expected = Advanced(random, HudBaseDraws + PlainWindowCloses * Own);
@@ -695,7 +695,7 @@ TEST_F(GameCharacterHudTest, TheHudWithTheCharacterOpenSpendsItsRandomsInLorenci
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());
-        EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(world.OwnRecordDepth(), 0);
         EXPECT_TRUE(NthQuadOf(sprites, 0x104).has_value());
         EXPECT_TRUE(NthQuadOf(sprites, 0x118).has_value());
     }

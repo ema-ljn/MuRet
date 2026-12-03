@@ -504,8 +504,8 @@ Core::Expected<void, std::string> DrawTheTooltips(Ui::GameHudContext& context)
         // 0x5f7dfe..0x5f7f12: with the sale's warning (0x78abb14 at 1, the 0x98 of 0x5df417) and the mouse over the
         // dialog's item, 0x5b2aa0(0x109, 0x78, the cursor's item, 0) with the own record open.
         const Models::LogicalAccess own(context.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
-        Kernel::ItemState projected = runtime.cursorItem;
-        Kernel::ItemState& item = context.projecting ? projected : runtime.cursorItem;
+        Kernel::ItemState projected = world.Cursor().item;
+        Kernel::ItemState& item = context.projecting ? projected : world.Cursor().item;
         const ItemTooltipContext body{.hud = context, .x = SaleItemTooltipX, .y = SaleItemTooltipY, .item = item};
         if (auto drawn = DrawTheItemTooltip(body); !drawn.HasValue())
             return drawn;

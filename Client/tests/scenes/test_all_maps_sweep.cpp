@@ -415,7 +415,7 @@ TEST_P(MapSweep, LoadsTheNominalIdentityOrStopsAtTheDeclaredBoundary)
     SeedThePreviousMap(m_world, m_terrain.current);
     SeedTheEffectPools(m_world);
     SeedTheActors(m_world);
-    m_world.Runtime().map = Client::Maps::MapId{probe.nominal};
+    m_world.CurrentMap() = Client::Maps::MapId{probe.nominal};
     const SceneId scene = SceneOf(probe.nominal);
 
     const auto loaded = Client::Session::LoadMap(probe.nominal, {.dataRoot = m_dataRoot,
@@ -430,7 +430,7 @@ TEST_P(MapSweep, LoadsTheNominalIdentityOrStopsAtTheDeclaredBoundary)
     {
         EXPECT_EQ(loaded.Error(), ExpectedError(probe.cut));
     }
-    EXPECT_EQ(Client::Maps::Number(m_world.Runtime().map), probe.effective);
+    EXPECT_EQ(Client::Maps::Number(m_world.CurrentMap()), probe.effective);
     EXPECT_EQ(static_cast<bool>(m_world.Map().kalima),
               loaded.HasValue() ? Client::Maps::IsKalimaMap(Client::Maps::MapId{probe.effective}) : true);
     if (m_world.Map().kalima)
@@ -444,7 +444,7 @@ TEST_P(MapSweep, LoadsTheNominalIdentityOrStopsAtTheDeclaredBoundary)
     ExpectActorCleanup(m_world, scene);
     if (loaded.HasValue())
     {
-        Client::Session::ArmEventMapObject(m_world.Runtime().map, m_world.Runtime());
+        Client::Session::ArmEventMapObject(m_world.CurrentMap(), m_world);
         EXPECT_EQ(m_world.Runtime().events.eventObject.has_value(), probe.eventObject);
     }
 }

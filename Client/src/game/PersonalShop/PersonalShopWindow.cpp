@@ -262,11 +262,11 @@ Core::Expected<void, std::string> SetThePrice(const Ui::GameUiContext& context,
         if (auto sent = SendInC3(context, Shop::WriteCloseShop(), "0x5dc81c"); !sent.HasValue())
             return sent;
     }
-    const auto slot = static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff);
+    const auto slot = static_cast<std::uint8_t>(context.world.Cursor().slot78a6758 & 0xff);
     const auto price = static_cast<std::uint32_t>(runtime.chatInput.typedMoney);
     // 0x5dcd3d..0x5dcd45: with an item on the cursor, the 3F 01, the 24 and the price at the target slot.
-    std::int32_t place = runtime.slot78a6758;
-    if (runtime.cursorItemCount > 0)
+    std::int32_t place = context.world.Cursor().slot78a6758;
+    if (context.world.Cursor().count > 0)
     {
         if (auto sent = SendInC3(context, Shop::WriteSetPrice(slot, price), "0x5dcd4b"); !sent.HasValue())
             return sent;
@@ -382,7 +382,7 @@ Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& cont
         const Kernel::PersonalShopState& shops = runtime.personalShop;
         if (shops.ownerKey == 0)
             return false;
-        const auto slot = static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff);
+        const auto slot = static_cast<std::uint8_t>(context.world.Cursor().slot78a6758 & 0xff);
         if (auto sent = SendInC3(context, Shop::WriteBuyItem(shops.ownerKey, shops.ownerName, slot), "0x5d9c9e");
             !sent.HasValue())
             return Core::Unexpected(std::move(sent).Error());

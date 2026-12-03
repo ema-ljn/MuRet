@@ -106,9 +106,9 @@ struct HeroWorld
 {
     HeroWorld()
     {
-        world.Runtime().map = Client::Maps::MapId{0};
-        world.Runtime().hero = HeroSlot;
-        world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
+        world.CurrentMap() = Client::Maps::MapId{0};
+        world.SetHero(HeroSlot);
+        world.HeroSlot() = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().SetSkillAt(SkillPlace, Skill);
         ActorState& hero = world.Actors()[HeroSlot];
         hero.alive = true;

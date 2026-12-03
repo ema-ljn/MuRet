@@ -44,7 +44,7 @@ struct BareWorld
     // (0x40c600).
     void ReadyForTransitions()
     {
-        world.Runtime().map = Client::Maps::MapId{0};
+        world.CurrentMap() = Client::Maps::MapId{0};
         states.terrain.current.attributes = std::make_unique<Data::Terrain::TerrainAttributes>();
         states.terrain.current.heights = std::make_unique<Data::Terrain::TerrainHeights>();
         items = std::make_unique<Tables::ItemTable>(ItemsMarking({}));

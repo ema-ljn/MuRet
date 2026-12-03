@@ -72,7 +72,7 @@ TEST(KalimaObjectStepTest, OwnRecordAndSeparateCellsCloseBeforeTheSelectorAndNat
         const auto result = Client::MapScripts::Kalima::StepKalimaObjectPrelude(*world, cloth);
         EXPECT_EQ(cloth.random.State(), expected.State());
         ASSERT_TRUE(result.HasValue()) << result.Error();
-        EXPECT_EQ(world->Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(world->OwnRecordDepth(), 0);
         EXPECT_EQ(hero.cellXAccesses, 0);
         EXPECT_EQ(hero.cellYAccesses, 0);
         EXPECT_EQ(world->Runtime().objectSelectionCount, 0);
@@ -108,7 +108,7 @@ TEST(KalimaObjectStepTest, ASelectedRetainedCountReturnsBeforeTheSpawnGuardAndDo
 {
     auto world = std::make_unique<Client::Kernel::WorldState>();
     world->OwnCharacter().level = 40;
-    world->Runtime().ownRecordDepth = 1;
+    world->OwnRecordDepth() = 1;
     world->Runtime().objectSelectionCount = 3;
     bool selected = false;
     for (std::uint32_t seed = 1; seed < 200 && !selected; ++seed)
@@ -123,7 +123,7 @@ TEST(KalimaObjectStepTest, ASelectedRetainedCountReturnsBeforeTheSpawnGuardAndDo
         EXPECT_EQ(result.Value(), selector);
         EXPECT_EQ(cloth.random.State(), expected.State());
         EXPECT_EQ(world->Runtime().objectSelectionCount, 3);
-        EXPECT_EQ(world->Runtime().ownRecordDepth, 1);
+        EXPECT_EQ(world->OwnRecordDepth(), 1);
         selected = true;
     }
     EXPECT_TRUE(selected);
@@ -164,7 +164,7 @@ TEST(KalimaObjectStepTest, RegionCellClosesStoreTheNativeRandomBytesOnlyAtDepthZ
             hero.cellXLeft = InitialLeft;
             hero.cellYLeft = InitialLeft;
             world->OwnCharacter().level = 0;
-            world->Runtime().ownRecordDepth = 1;
+            world->OwnRecordDepth() = 1;
             world->Runtime().objectSelectionCount = 3;
             const auto result = Client::MapScripts::Kalima::StepKalimaObjectPrelude(*world, cloth);
             ASSERT_TRUE(result.HasValue()) << result.Error();

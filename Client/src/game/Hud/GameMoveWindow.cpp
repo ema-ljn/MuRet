@@ -177,7 +177,7 @@ Core::Expected<void, std::string> StepTheMoveWindow(const Ui::GameUiContext& con
     std::int32_t rowTop = rowHeight + FirstRowTop;
     for (const Tables::MoveRequirement& move : runtime.tables.moves)
     {
-        const MoveCheck check = CheckTheMove(world, runtime.ownRecordDepth, context.random, move);
+        const MoveCheck check = CheckTheMove(world, world.OwnRecordDepth(), context.random, move);
         // 0x44876c..0x4487a9.
         if (check.allowed && x >= 3 && x < columns.width - 2 && y >= rowTop && y < rowTop + rowHeight &&
             runtime.mouse.leftHeld)

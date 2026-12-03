@@ -87,7 +87,7 @@ constexpr std::int64_t Height480 = 480;
 // MapScripts::CastleSiege::InTheCastleSiegeFog's rectangle. Each read rereads both.
 bool HeroInTheCastleSiegeFog(const Kernel::WorldState& world)
 {
-    return world.Runtime().map == CastleMap && MapScripts::CastleSiege::InTheCastleSiegeFog(world.Hero().position);
+    return world.CurrentMap() == CastleMap && MapScripts::CastleSiege::InTheCastleSiegeFog(world.Hero().position);
 }
 
 // 0x5f8928..0x5f8947: 0x6c9d58, which 0x5f87b0 turns on outside maps 18 to 23 and 30.
@@ -106,7 +106,7 @@ Terrain::TerrainView DrawnTerrainViewOf(GameFrame& frame)
     view.attributes = terrain.attributes.get();
     view.lighting = &FrameLighting(frame);
     view.tiles = frame.tiles.Sizes();
-    view.map = static_cast<std::uint8_t>(frame.context.world->Runtime().map);
+    view.map = static_cast<std::uint8_t>(frame.context.world->CurrentMap());
     view.fixedHeight = CameraState(frame).fixedHeight;
     // 0x5fa973: on map 7 the water goes with 0x5fa4b0 and the caustic of DAT_07d2d360's frame.
     view.waterFrame = FrameCloth(frame).waterTextureFrame;
@@ -126,7 +126,7 @@ float FrameMillisecondsOf(const Render::Frame::SceneCanvas& canvas)
 Core::Expected<void, std::string> DrawTheTerrainCells(GameFrame& frame, const Terrain::TerrainView& view)
 {
     Render::Frame::SceneCanvas& canvas = *frame.canvas;
-    const Maps::MapId map = frame.context.world->Runtime().map;
+    const Maps::MapId map = frame.context.world->CurrentMap();
     const Terrain::TerrainPolygon& polygon = frame.drawPolygon;
     if (Maps::IsChaosCastle(map))
     {
@@ -173,7 +173,7 @@ Core::Expected<void, std::string> DrawTheTerrainCells(GameFrame& frame, const Te
 // pass.
 Core::Expected<void, std::string> DrawTheGrass(GameFrame& frame, const Terrain::TerrainView& view)
 {
-    const Maps::MapId map = frame.context.world->Runtime().map;
+    const Maps::MapId map = frame.context.world->CurrentMap();
     if (!HasTheGrassPass(map) || map == AnimatedWaterMap)
         return {};
     const Terrain::TerrainGrass grass{.heights = frame.tiles.GrassHeights(),
@@ -207,7 +207,7 @@ Core::Expected<void, std::string> DrawTheGroundMarks(GameFrame& frame)
     if (auto marked = Terrain::DrawGroundMarks(models, frame.context.states->terrain.groundMarks,
                                                *MapTerrain(frame).heights, components);
         !marked.HasValue())
-        return Core::Unexpected(marked.Error() + ", en el " + MapText(frame.context.world->Runtime().map));
+        return Core::Unexpected(marked.Error() + ", en el " + MapText(frame.context.world->CurrentMap()));
     Render::ModelDrawState afterMarks = models.State();
     afterMarks.depthTest = true;
     models.SetState(afterMarks);
@@ -231,12 +231,12 @@ Kernel::GameObjectPass ObjectPassOf(GameFrame& frame)
     const auto systemTime = static_cast<std::uint32_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(frame.canvas->frameClock).count());
     return Kernel::GameObjectPass{
-        .map = static_cast<std::uint8_t>(world.Runtime().map),
+        .map = static_cast<std::uint8_t>(world.CurrentMap()),
         .originalFrame = frame.drawFrames > 0,
         .random = &FrameCloth(frame).random,
         .heroClass = hero.characterClass,
         .ownLevel = world.OwnCharacter().level,
-        .ownRecordDepth = frame.projectingFrame ? &frame.projection->ownRecordDepth : &world.Runtime().ownRecordDepth,
+        .ownRecordDepth = frame.projectingFrame ? &frame.projection->ownRecordDepth : &world.OwnRecordDepth(),
         .worldClock = FrameMillisecondsOf(*frame.canvas),
         .particles = &FrameParticles(frame),
         .onPose = [&frame](const Actors::Drawing::DrawnObject& drawn)
@@ -293,7 +293,7 @@ Core::Expected<void, std::string> DrawTheCharacterPass(GameFrame& frame)
     if (frame.models == nullptr)
     {
         return Actors::Drawing::DrawGameCharacters(
-            world.Actors(), world.Runtime().hero, MapTerrain(frame).attributes->cells, &world.Runtime(),
+            world.Actors(), world.HeroIndex(), MapTerrain(frame).attributes->cells, &world.Runtime(),
             frame.projectingFrame ? std::span(frame.projection->actorPickingBoxes)
                                   : std::span<Actors::ActorPickingBox>{});
     }
@@ -378,7 +378,7 @@ StageResult DrawTheTerrainPass(GameFrame& frame)
 {
     // 0x6374b2..0x6374c2: 0x437850() looks at the Kalima world (0x723c48), which MuRet does not create (MapLoad stops
     // on those maps): it is false. Map 10 does not draw the terrain.
-    if (FrameKalima(frame) != nullptr || frame.context.world->Runtime().map == WithoutTerrainMap)
+    if (FrameKalima(frame) != nullptr || frame.context.world->CurrentMap() == WithoutTerrainMap)
         return FrameFlow::Next;
     const Terrain::TerrainView view = DrawnTerrainViewOf(frame);
     // 0x5fc26b..0x5fc2c0: the water shift with the frame's clock; 0x5fc2de: 0x5fc190(0) with 0x7d0d31c at 0, the
@@ -393,7 +393,7 @@ StageResult DrawTheTerrainPass(GameFrame& frame)
 
 StageResult DrawTheObjects(GameFrame& frame)
 {
-    const Maps::MapId map = frame.context.world->Runtime().map;
+    const Maps::MapId map = frame.context.world->CurrentMap();
     // 0x6374ce: 0x6046a0, the .obj objects per sector.
     const bool knownObjects = HasTheObjectCases(map);
     if (!knownObjects &&
@@ -417,7 +417,7 @@ StageResult DrawTheObjects(GameFrame& frame)
 StageResult DrawTheGroundEffects(GameFrame& frame)
 {
     Render::Frame::SceneCanvas& canvas = *frame.canvas;
-    const Maps::MapId map = frame.context.world->Runtime().map;
+    const Maps::MapId map = frame.context.world->CurrentMap();
     // 0x6374d3: 0x52dc20, the ground effects, on 0x518cf0's table (WorldMap's).
     if (auto ground = frame.groundEffects.Draw(
             canvas.models, FrameEffects(frame).Effects(),
@@ -445,7 +445,7 @@ StageResult DrawTheCharacters(GameFrame& frame)
 {
     // 0x6374dd: 0x510d00, the characters, and at the end 0x42da60 with the TerrainWall.
     if (auto characters = DrawTheCharacterPass(frame); !characters.HasValue())
-        return Core::Unexpected(characters.Error() + ", en el " + MapText(frame.context.world->Runtime().map));
+        return Core::Unexpected(characters.Error() + ", en el " + MapText(frame.context.world->CurrentMap()));
     return FrameFlow::Next;
 }
 

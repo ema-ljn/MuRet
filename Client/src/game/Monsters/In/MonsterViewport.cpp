@@ -75,7 +75,7 @@ Core::Expected<void, std::string> CheckTheSiegeGate(Kernel::ActorState& actor,
                                                     const Kernel::WorldEntryResources& resources,
                                                     const Actors::IViewportHooks& hooks)
 {
-    if (resources.world.Runtime().map != CastleSiegeMap || actor.word376 != SiegeGateKind)
+    if (resources.world.CurrentMap() != CastleSiegeMap || actor.word376 != SiegeGateKind)
         return {};
     if ((actor.flags78 & GateOpenFlag) == GateOpenFlag)
         return hooks.SetTheCastleGateState(actor, true);
@@ -106,7 +106,6 @@ Core::Expected<void, std::string> ApplyMonsterRecord(const Protocol::Actors::Mon
                                                      const Actors::IViewportHooks& hooks)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     auto& random = resources.cloth.random;
     const auto created = CreateMonster(record.type, record.x, record.y, record.key, resources);
     if (!created.HasValue())
@@ -114,7 +113,7 @@ Core::Expected<void, std::string> ApplyMonsterRecord(const Protocol::Actors::Mon
     const std::size_t index = created.Value();
     Kernel::ActorState& actor = world.Actors()[index];
     // 0x4c9cee..0x4c9cf3.
-    if (auto flagged = Actors::ApplyEffectFlags(actor, record.effects, index == runtime.hero, resources);
+    if (auto flagged = Actors::ApplyEffectFlags(actor, record.effects, index == world.HeroIndex(), resources);
         !flagged.HasValue())
         return flagged;
     constexpr int DirectionShift = 4;
@@ -295,7 +294,7 @@ Core::Expected<void, std::string> ApplySummonRecord(const Protocol::Actors::Summ
     const std::size_t index = created.Value();
     Kernel::ActorState& actor = world.Actors()[index];
     // 0x4ca16d..0x4ca1a4.
-    if (auto flagged = Actors::ApplyEffectFlags(actor, record.effects, index == runtime.hero, resources);
+    if (auto flagged = Actors::ApplyEffectFlags(actor, record.effects, index == world.HeroIndex(), resources);
         !flagged.HasValue())
         return flagged;
     actor.angles.z = Actors::AngleOf(record.directionAndPk);
@@ -359,9 +358,8 @@ Core::Expected<void, std::string> ApplyObjectPlayer(const Protocol::Actors::Obje
                                                     const Actors::IHelperHooks& helpers)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     auto& random = resources.cloth.random;
-    const Actors::ActorConstructionContext construction{Kernel::TerrainOf(resources), runtime.map,
+    const Actors::ActorConstructionContext construction{Kernel::TerrainOf(resources), world.CurrentMap(),
                                                         Terrain::CullingScene::Game, resources.camera.fixedHeight};
     const auto created = Actors::CreateActor(world, record.key, Tables::PlayerSkeletonModel, {record.x, record.y, 0.0f},
                                              construction, resources.cloth);
@@ -379,7 +377,7 @@ Core::Expected<void, std::string> ApplyObjectPlayer(const Protocol::Actors::Obje
     actor.skin = 0;
     actor.pk = 0;
     actor.byte88 = ObjectClass;
-    if (auto flagged = Actors::ApplyEffectFlags(actor, record.effects, index == runtime.hero, resources);
+    if (auto flagged = Actors::ApplyEffectFlags(actor, record.effects, index == world.HeroIndex(), resources);
         !flagged.HasValue())
         return flagged;
     Actors::WriteTheCells(actor, record.x, record.y, random);
@@ -403,7 +401,6 @@ Core::Expected<void, std::string> ApplyObjectMonster(const Protocol::Actors::Obj
                                                      const Actors::IViewportHooks& hooks)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     auto& random = resources.cloth.random;
     constexpr int TypeHighShift = 8;
     const auto type = static_cast<std::int32_t>(record.classOrTypeHigh << TypeHighShift | record.typeLow);
@@ -412,7 +409,7 @@ Core::Expected<void, std::string> ApplyObjectMonster(const Protocol::Actors::Obj
         return Core::Unexpected(created.Error());
     const std::size_t index = created.Value();
     Kernel::ActorState& actor = world.Actors()[index];
-    if (auto flagged = Actors::ApplyEffectFlags(actor, record.effects, index == runtime.hero, resources);
+    if (auto flagged = Actors::ApplyEffectFlags(actor, record.effects, index == world.HeroIndex(), resources);
         !flagged.HasValue())
         return flagged;
     Actors::WriteTheCells(actor, record.x, record.y, random);

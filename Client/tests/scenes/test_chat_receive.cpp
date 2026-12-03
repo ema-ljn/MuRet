@@ -276,7 +276,7 @@ TEST_F(ChatReceiveTest, AWhisperClosesTheOwnRecordAndRemembersTheSender)
 TEST_F(ChatReceiveTest, AWhisperAtLevelTenWithTheRecordOpenTakesNoRandoms)
 {
     m_world->OwnCharacter().level = 10;
-    Runtime().ownRecordDepth = 1;
+    m_world->OwnRecordDepth() = 1;
     ASSERT_TRUE(Client::Chat::In::ApplyWhisper(SpokenBy<Whisper>("Benteveo", "psst"), Context()).HasValue());
 
     EXPECT_EQ(m_random.State(), After(0));

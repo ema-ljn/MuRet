@@ -100,7 +100,7 @@ struct Pets
     Pets()
     {
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.hero = HeroIndex;
+        world.SetHero(HeroIndex);
         runtime.fullSetScan = Client::Kernel::Scan505820{};
         runtime.items.hoveredCopy.id = 0xffff;
         ActorState lord = Client::Tests::UnarmedPlayer(4);
@@ -157,16 +157,17 @@ struct Pets
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
         const CrtRandom before = cloth.random;
         {
-            const Client::Models::LogicalAccess access(runtime.ownRecordDepth, cloth.random, OwnRecordCloseRandoms);
+            const Client::Models::LogicalAccess access(world.OwnRecordDepth(), cloth.random, OwnRecordCloseRandoms);
             const auto recalculated = Client::Player::RecalculateOwnStats(
-                world.OwnCharacter(), Client::Player::OwnStatsContext{.itemSetTables = sets,
-                                                                      .itemSets = &world.ItemSets(),
-                                                                      .items = &items,
-                                                                      .publishedHero = world.Hero(),
-                                                                      .ownRecordAccesses = runtime.ownRecordDepth,
-                                                                      .random = cloth.random,
-                                                                      .held = Client::Player::HeldItemOf(runtime),
-                                                                      .scan505820 = runtime.fullSetScan});
+                world.OwnCharacter(),
+                Client::Player::OwnStatsContext{.itemSetTables = sets,
+                                                .itemSets = &world.ItemSets(),
+                                                .items = &items,
+                                                .publishedHero = world.Hero(),
+                                                .ownRecordAccesses = world.OwnRecordDepth(),
+                                                .random = cloth.random,
+                                                .held = Client::Player::HeldItemOf(world.Cursor()),
+                                                .scan505820 = runtime.fullSetScan});
             EXPECT_TRUE(recalculated.HasValue()) << recalculated.Error();
         }
         return DrawsBetween(before, cloth.random.State());
@@ -217,7 +218,7 @@ TEST(PetStatsTest, TheRavenReplyFillsTheRavenOfTheHero)
     EXPECT_EQ(table.word10, 40);
     EXPECT_EQ(table.word12, 1000);
     EXPECT_EQ(tested->Draws(), 3 * OwnRecordCloseRandoms + std::make_unique<Pets>()->RecalculationDraws());
-    EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
 }
 
 // 0x421f62..0x421f6a: the hero's raven only with slot 1, and a class other than 0, 0xfe and 0xff does not touch it.
@@ -275,7 +276,7 @@ TEST(PetStatsTest, APetBeyondTheThirdIsDiscardedWhenItWrites)
         hovered->world.Runtime().items.hoveredCopy.id = 0x1a05;
         ASSERT_TRUE(hovered->Reply({.pet = pet, .kind = 0, .slot = 20, .level = 3, .experience = 9}).HasValue());
         EXPECT_EQ(hovered->Draws(), 0);
-        EXPECT_EQ(hovered->world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(hovered->world.OwnRecordDepth(), 0);
 
         auto open = std::make_unique<Pets>();
         open->world.Runtime().panels.delegated.pet = 2;
@@ -338,7 +339,7 @@ TEST(PetStatsTest, TheRavenSparksItsOrderJointsAfterItsInfo)
         EXPECT_FALSE(joints[static_cast<std::size_t>(count)].alive);
         EXPECT_EQ(tested->Draws(),
                   3 * OwnRecordCloseRandoms + 3 * count + std::make_unique<Pets>()->RecalculationDraws());
-        EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
     }
 }
 
@@ -421,7 +422,7 @@ TEST(PetStatsTest, WithoutTheSetTablesTheRecalculationCuts)
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x40e1b0"), std::string::npos) << cut.Error();
     EXPECT_EQ(tested->Pet(0).level, 7);
-    EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
 }
 
 // 0x420cd0: the tab, 0x723911 and the three pets at 0, without rand().

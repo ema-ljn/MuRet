@@ -45,6 +45,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -153,7 +154,7 @@ protected:
     // Like 0x4c41cf: the current world first, then 0x61a560.
     [[nodiscard]] Client::Core::Expected<void, std::string> Load(std::uint8_t map, SceneId scene = SceneId::Game)
     {
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         return LoadMap(map, MapLoadContext{.dataRoot = m_dataRoot,
                                            .world = world,
                                            .terrain = terrainState,
@@ -190,7 +191,7 @@ TEST_F(MapLoadTest, MapThirtyTwoLoadsWorldTenAsNine)
 {
     ASSERT_TRUE(Load(32).HasValue());
 
-    EXPECT_EQ(Client::Maps::Number(world.Runtime().map), 9);
+    EXPECT_EQ(Client::Maps::Number(world.CurrentMap()), 9);
     const auto worldTen = Client::Terrain::LoadWorldTerrain(m_dataRoot, 9);
     ASSERT_TRUE(worldTen.HasValue());
     EXPECT_EQ(terrainState.current.attributes->cells, worldTen.Value().attributes->cells);
@@ -258,10 +259,11 @@ TEST(MapLoadEventTest, AnEventMapArmsItsObjectAndTheOthersKeepThePreviousOne)
     for (std::int32_t map = 0; map <= 55; ++map)
     {
         SCOPED_TRACE(map);
-        WorldRuntime runtime;
-        runtime.map = Client::Maps::MapId{map};
+        const auto world = std::make_unique<WorldState>();
+        WorldRuntime& runtime = world->Runtime();
+        world->CurrentMap() = Client::Maps::MapId{map};
         runtime.events.chaosCastleArea = 3;
-        ArmEventMapObject(Client::Maps::MapId{map}, runtime);
+        ArmEventMapObject(Client::Maps::MapId{map}, *world);
         const bool devilSquare = map == 9;
         const bool bloodCastle = map >= 11 && map <= 17;
         const bool chaosCastle = map >= 18 && map <= 23;
@@ -281,12 +283,13 @@ TEST(MapLoadEventTest, AnEventMapArmsItsObjectAndTheOthersKeepThePreviousOne)
         EXPECT_EQ(armed.field2c, (std::array<std::int32_t, 0x42>{}));
     }
 
-    WorldRuntime leaving;
-    leaving.map = Client::Maps::MapId{11};
-    ArmEventMapObject(Client::Maps::MapId{11}, leaving);
+    const auto world = std::make_unique<WorldState>();
+    WorldRuntime& leaving = world->Runtime();
+    world->CurrentMap() = Client::Maps::MapId{11};
+    ArmEventMapObject(Client::Maps::MapId{11}, *world);
     leaving.events.eventObject->field0c = 7;
-    leaving.map = Client::Maps::MapId{0};
-    ArmEventMapObject(Client::Maps::MapId{0}, leaving);
+    world->CurrentMap() = Client::Maps::MapId{0};
+    ArmEventMapObject(Client::Maps::MapId{0}, *world);
     ASSERT_TRUE(leaving.events.eventObject.has_value());
     EXPECT_EQ(leaving.events.eventObject->kind, EventMapKind::BloodCastle);
     EXPECT_EQ(leaving.events.eventObject->field0c, 7);
@@ -296,17 +299,19 @@ TEST(MapLoadEventTest, AnEventMapArmsItsObjectAndTheOthersKeepThePreviousOne)
 // the argument. Blood Castle goes first.
 TEST(MapLoadEventTest, ChaosCastleReadsTheCurrentWorldInsteadOfTheArgument)
 {
-    WorldRuntime runtime;
-    runtime.map = Client::Maps::MapId{20};
-    ArmEventMapObject(Client::Maps::MapId{9}, runtime);
+    const auto world = std::make_unique<WorldState>();
+    WorldRuntime& runtime = world->Runtime();
+    world->CurrentMap() = Client::Maps::MapId{20};
+    ArmEventMapObject(Client::Maps::MapId{9}, *world);
     ASSERT_TRUE(runtime.events.eventObject.has_value());
     EXPECT_EQ(runtime.events.eventObject->kind, EventMapKind::ChaosCastle);
-    ArmEventMapObject(Client::Maps::MapId{12}, runtime);
+    ArmEventMapObject(Client::Maps::MapId{12}, *world);
     EXPECT_EQ(runtime.events.eventObject->kind, EventMapKind::BloodCastle);
 
-    WorldRuntime elsewhere;
-    elsewhere.map = Client::Maps::MapId{0};
-    ArmEventMapObject(Client::Maps::MapId{20}, elsewhere);
+    const auto other = std::make_unique<WorldState>();
+    WorldRuntime& elsewhere = other->Runtime();
+    other->CurrentMap() = Client::Maps::MapId{0};
+    ArmEventMapObject(Client::Maps::MapId{20}, *other);
     EXPECT_FALSE(elsewhere.events.eventObject.has_value());
     EXPECT_EQ(elsewhere.events.chaosCastleArea, 0xff);
 }
@@ -348,7 +353,7 @@ TEST_F(MapLoadTest, AMissingTerrainHeightNamesTheFile)
         ASSERT_TRUE(source.has_value());
         std::filesystem::copy_file(*source, worldOne / name);
     }
-    world.Runtime().map = Client::Maps::MapId{0};
+    world.CurrentMap() = Client::Maps::MapId{0};
 
     const auto loaded = LoadMap(0, MapLoadContext{.dataRoot = folder.Path(),
                                                   .world = world,
@@ -406,7 +411,7 @@ TEST_F(MapLoadTest, AKeyAbove7fffKillsEvenItsOwnerAndTheSelectionKillsNobody)
     actors[3].key = 0x8005;
     actors[4].alive = true;
     actors[4].key = 4;
-    world.Runtime().map = Client::Maps::MapId{0};
+    world.CurrentMap() = Client::Maps::MapId{0};
     const auto selection = LoadMap(0, MapLoadContext{.dataRoot = m_dataRoot,
                                                      .world = world,
                                                      .terrain = terrainState,
@@ -483,7 +488,7 @@ TEST_F(MapLoadTest, NoriaCreatesItsSpecialWithTheHeightAndYawInTheNativeArgument
 // 0x19f spearmen at (x, 11300, 270), before the .obj ones (06 § Los objetos de Castle Siege).
 TEST_F(MapLoadTest, CastleSiegeAsksForItsStateAndPlacesTheFiveSpearmen)
 {
-    world.Runtime().map = Client::Maps::MapId{30};
+    world.CurrentMap() = Client::Maps::MapId{30};
     world.Runtime().castleFlags.siegeMusicTime = 1234.0f;
     int requests = 0;
     const auto loaded = LoadMap(30, MapLoadContext{.dataRoot = m_dataRoot,
@@ -602,7 +607,7 @@ TEST_F(MapLoadTest, CrywolfReusesTerrainTablesAfterTheAttributeReaderRejectsTheM
         ASSERT_NE(retainedLight, nullptr);
         ASSERT_NE(oldHeights, nullptr);
         world.Runtime().crywolf.state = aliasExists ? 3 : 255;
-        world.Runtime().map = Client::Maps::MapId{34};
+        world.CurrentMap() = Client::Maps::MapId{34};
 
         const auto loaded = LoadMap(34, MapLoadContext{.dataRoot = folder.Path(),
                                                        .world = world,

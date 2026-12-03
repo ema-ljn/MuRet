@@ -117,7 +117,7 @@ protected:
         auto& hero = world->Hero();
         return {.world = *world,
                 .random = random,
-                .ownRecordDepth = runtime.ownRecordDepth,
+                .ownRecordDepth = world->OwnRecordDepth(),
                 .cellXDepth = hero.cellXAccesses,
                 .cellYDepth = hero.cellYAccesses,
                 .hud = runtime.hud,
@@ -180,43 +180,43 @@ CrtRandom After(CrtRandom random, std::int32_t count)
 TEST_F(SiegeUiTest, TheGuildPostSelectsAndPreservesTheSamePanelObject)
 {
     auto& runtime = world->Runtime();
-    runtime.map = Client::Maps::MapId{30};
+    world->CurrentMap() = Client::Maps::MapId{30};
     runtime.guild.heroGuildIndex = 0;
     constexpr std::array<std::array<std::uint8_t, 2>, 5> posts{{{0xff, 0}, {0, 1}, {0x20, 1}, {0x40, 1}, {0x80, 2}}};
     for (const auto& [post, kind] : posts)
     {
         runtime.guild.heroGuildStatus = post;
-        ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
         ASSERT_EQ(runtime.castleSiege.siegePanelKind, kind);
         runtime.castleSiege.siegePanel.page = 2;
         runtime.castleSiege.siegePanel.visible = 0;
         runtime.castleSiege.siegePanel.alpha = 0.6f;
-        ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.page, 2);
         EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 0);
         EXPECT_FLOAT_EQ(runtime.castleSiege.siegePanel.alpha, 0.6f);
     }
     runtime.guild.heroGuildStatus = 0x12;
-    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanelKind, 2);
-    runtime.map = Client::Maps::MapId{2};
-    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime).HasValue());
+    world->CurrentMap() = Client::Maps::MapId{2};
+    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
     EXPECT_FALSE(runtime.castleSiege.siegePanelKind.has_value());
 }
 
 TEST_F(SiegeUiTest, OnlyTheGuildMasterWithoutUnionOrLeadingItsUnionGetsTheCommanderPanel)
 {
     auto& runtime = world->Runtime();
-    runtime.map = Client::Maps::MapId{30};
+    world->CurrentMap() = Client::Maps::MapId{30};
     runtime.guild.heroGuildIndex = 0;
     runtime.guild.heroGuildStatus = 0x80;
     auto& guild = runtime.guild.table[0];
     std::ranges::copy(std::string_view("Robles"), guild.guildName.begin());
     std::ranges::copy(std::string_view("Pinos"), guild.unionName.begin());
-    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanelKind, 1);
     guild.unionName = guild.guildName;
-    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanelKind, 2);
     EXPECT_GE(runtime.castleSiege.siegePanel.members.capacity(), 1600u);
 }
@@ -471,7 +471,7 @@ TEST_F(SiegeUiTest, TheClockUsesOneMinuteBorrowAndTheOriginalTickWrap)
 {
     auto& runtime = world->Runtime();
     runtime.castleFlags.siegeActive = true;
-    runtime.map = Client::Maps::MapId{30};
+    world->CurrentMap() = Client::Maps::MapId{30};
     Client::CastleSiege::ResetSiegeClock(runtime);
     Client::CastleSiege::SetSiegeClock(runtime, 0, 0, 0xfffffff0u);
     auto context = DrawContext();

@@ -221,7 +221,7 @@ TEST_F(ReturnToSelectionTest, TheReturnReleasesTheGameAndKeepsTheTerrain)
             Client::Session::ApplyWorldEntry(ReplyAt(probe.map, probe.x, probe.y), PlayerKey, resources, publisher);
         ASSERT_TRUE(entered.HasValue()) << entered.Error();
         Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-        const std::size_t hero = runtime.hero;
+        const std::size_t hero = tested.world.HeroIndex();
         ASSERT_TRUE(tested.world.Actors()[hero].alive);
         ASSERT_FALSE(tested.world.Map().objects.empty());
         ASSERT_GT(tested.AliveEffects(), 0u);
@@ -260,16 +260,16 @@ TEST_F(ReturnToSelectionTest, TheReturnReleasesTheGameAndKeepsTheTerrain)
         EXPECT_FALSE(tested.world.Actors()[stranger].alive);
         EXPECT_TRUE(tested.world.Actors()[survivor].alive);
         EXPECT_TRUE(tested.world.Actors()[LastActor].alive);
-        EXPECT_EQ(runtime.hero, hero);
+        EXPECT_EQ(tested.world.HeroIndex(), hero);
         EXPECT_EQ(runtime.orderedScene, Client::Kernel::SceneId::CharacterSelect);
         EXPECT_FALSE(runtime.drawingEnabled);
-        EXPECT_EQ(Client::Maps::Number(runtime.map), -1);
+        EXPECT_EQ(Client::Maps::Number(tested.world.CurrentMap()), -1);
         EXPECT_EQ(tested.camera.level, 0);
         EXPECT_EQ(own.speedAdjustBits, 0);
         EXPECT_EQ(own.word3e, 0);
         EXPECT_EQ(own.word40, 0);
         EXPECT_EQ(own.word42, 0);
-        EXPECT_EQ(runtime.ownRecordDepth, 0);
+        EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
         EXPECT_EQ(tested.cloth.random.State(), Advanced(before, OwnRecordClose).State());
         EXPECT_EQ(tested.cameraInput.hero, tested.world.Actors()[hero].position);
         EXPECT_EQ(tested.selection.Terrain(), &tested.states.terrain.current);
@@ -282,14 +282,14 @@ TEST_F(ReturnToSelectionTest, TheReturnReleasesTheGameAndKeepsTheTerrain)
 TEST(ReturnToSelectionWithoutDataTest, WithTheOwnRecordOpenTheReturnDrawsNoRand)
 {
     Returning tested({}, Seed);
-    tested.world.Runtime().ownRecordDepth = 1;
+    tested.world.OwnRecordDepth() = 1;
     tested.world.OwnCharacter().word40 = 5;
     const CrtRandom before = tested.cloth.random;
 
     ASSERT_TRUE(ApplyReturnToSelection(tested.Resources()).HasValue());
 
     EXPECT_EQ(tested.cloth.random.State(), before.State());
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 1);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 1);
     EXPECT_EQ(tested.world.OwnCharacter().word40, 0);
     EXPECT_EQ(tested.world.Runtime().orderedScene, Client::Kernel::SceneId::CharacterSelect);
 }
@@ -678,7 +678,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
 {
     const auto tested = std::make_unique<Returning>(std::filesystem::path{}, Seed);
     auto& runtime = tested->world.Runtime();
-    runtime.map = Client::Maps::MapId{30};
+    tested->world.CurrentMap() = Client::Maps::MapId{30};
     runtime.movement.followTarget = 17;
     runtime.quest.current = 2;
     runtime.panels.delegated.quest = Client::Quests::QuestListWindow;
@@ -695,7 +695,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
     std::size_t closes = 0;
     resources.sendWindowClose = [&]
     {
-        EXPECT_EQ(Client::Maps::Number(runtime.map), -1);
+        EXPECT_EQ(Client::Maps::Number(tested->world.CurrentMap()), -1);
         EXPECT_EQ(runtime.panels.delegated.quest, 0);
         EXPECT_EQ(runtime.pets[1].level, 30);
         if (closes++ == 0)

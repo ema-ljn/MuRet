@@ -371,7 +371,7 @@ Core::Expected<bool, std::string> DrawTheStrength(Window& window)
         const auto access = OwnAccess(context);
     }
     const Player::OwnAttackDamage attack = Player::AttackDamageOf(
-        own, window.heroClass, Player::HeldItemOf(context.world.Runtime()), context.ownRecordDepth, context.random);
+        own, window.heroClass, Player::HeldItemOf(context.world.Cursor()), context.ownRecordDepth, context.random);
     {
         // Access 7 (0x5ef450..0x5ef55f).
         const auto access = OwnAccess(context);
@@ -504,7 +504,6 @@ Core::Expected<void, std::string> DrawTheMagic(Window& window)
     Ui::GameHudContext& context = window.context;
     const Kernel::OwnCharacterRecord& own = window.own;
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const std::optional<std::uint8_t> skill = own.SkillAt(window.hero.skillIndex);
     if (!skill)
         return Core::Unexpected(
@@ -517,7 +516,7 @@ Core::Expected<void, std::string> DrawTheMagic(Window& window)
         // Access 13, inside access 12: it draws nothing when it closes.
         const auto access = OwnAccess(context);
         auto magic =
-            Player::MagicDamageOf(own, *skill, context.skills, runtime.skillDepths[*skill], context.random, setOptions);
+            Player::MagicDamageOf(own, *skill, context.skills, world.SkillDepths()[*skill], context.random, setOptions);
         if (!magic.HasValue())
             return Core::Unexpected(magic.Error());
         damage = magic.Value();

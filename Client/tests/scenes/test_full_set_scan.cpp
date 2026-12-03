@@ -257,7 +257,7 @@ TEST(FullSetScanDrawingTest, EachOriginalFrameScansTheDrawnCharacter)
 
     const auto projected = Client::Actors::ScanTheDrawnCharacter(world, WearingPlus13(MagicGladiator, 9), random, 0);
     EXPECT_FALSE(world.Runtime().fullSetScan.has_value());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
     EXPECT_EQ(random.State(), CrtRandom(Seed).State());
     EXPECT_TRUE(projected.complete);
     EXPECT_EQ(projected.globals.dword743a178, 13);
@@ -269,7 +269,7 @@ TEST(FullSetScanDrawingTest, EachOriginalFrameScansTheDrawnCharacter)
     ASSERT_TRUE(world.Runtime().fullSetScan.has_value());
     EXPECT_EQ(world.Runtime().fullSetScan->dword743a178, 13);
     EXPECT_EQ(world.Runtime().fullSetScan->byte743a17c, 0);
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
     EXPECT_EQ(random.State(), AfterDraws(Seed, 2 * OwnRecordCloseRandoms).State());
 
     // The next one overwrites both.

@@ -113,14 +113,13 @@ Core::Expected<void, std::string> FloorItemNames(GameHoverContext& context)
 Core::Expected<void, std::string> DrawTheHover(GameHoverContext& context)
 {
     Kernel::WorldState& world = context.world;
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     const std::int32_t floorItem = context.targets[0];
     const std::int32_t npc = context.targets[1];
     const std::int32_t character = context.targets[2];
     const std::int32_t pickedOther = context.targets[4];
     // 0x5bbbc6..0x5bbc0a.
     const Kernel::ActorState& hero = world.Hero();
-    if (IsChaosCastle(runtime.map) && !Actors::ActorNameContains(hero, WebzenWord) &&
+    if (IsChaosCastle(world.CurrentMap()) && !Actors::ActorNameContains(hero, WebzenWord) &&
         (npc != NoTarget || character != NoTarget))
         return {};
     // 0x5bbc10..0x5bbc2c.

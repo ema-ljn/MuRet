@@ -171,7 +171,7 @@ protected:
         // The game arrives after 0x5bbe10: the chaos box has types 0xffff, not the BSS zero.
         Client::FrontEnd::ClearSelectionInventory(*world, random);
         world->Inventory().ClearForInventoryReply();
-        Runtime().map = Client::Maps::MapId{map};
+        world->CurrentMap() = Client::Maps::MapId{map};
         Runtime().panels.inventory = 1;
         sprites.Begin(Screen640);
         text.texts.clear();
@@ -190,7 +190,7 @@ protected:
         Client::Kernel::ActorState& hero = world->Hero();
         GameHudContext context{.world = *world,
                                .random = random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = runtime.hud,
@@ -235,7 +235,7 @@ protected:
     {
         auto other = std::make_unique<WorldState>();
         other->Runtime().panels = Runtime().panels;
-        other->Runtime().cursorItemCount = Runtime().cursorItemCount;
+        other->Cursor().count = world->Cursor().count;
         other->Runtime().npcGrids.chaosBox = Runtime().npcGrids.chaosBox;
         CrtRandom expected = random;
         Client::Ui::PanelRegistry panels(*other, expected);

@@ -259,7 +259,7 @@ Core::Expected<void, std::string> EatTheFruit(const Protocol::Items::StatFruit& 
     constexpr std::array<std::size_t, 5> StatTexts{168, 169, 167, 166, 1900};
     Kernel::WorldRuntime& runtime = world.Runtime();
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
         Kernel::OwnCharacterRecord& record = world.OwnCharacter();
         const std::array<std::uint16_t*, 5> stats{&record.energy, &record.vitality, &record.agility, &record.strength,
                                                   &record.leadership};
@@ -433,7 +433,7 @@ Core::Expected<void, std::string> ApplyPickUpResult(const Protocol::Items::PickU
         if (result.result == Protocol::Items::ZenPickedUp)
         {
             // 0x4d0ce0..0x4d0f5f: zen in +0xecc with the record open.
-            const Models::LogicalAccess own(runtime.ownRecordDepth, resources.cloth.random,
+            const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random,
                                             Models::OwnRecordCloseRandoms);
             world.OwnCharacter().zen = result.zen;
         }
@@ -461,7 +461,7 @@ Core::Expected<void, std::string> ApplyShortZenPickUp(const Protocol::Items::Sho
     Kernel::WorldRuntime& runtime = world.Runtime();
     {
         // 0x4d0ce0..0x4d0f5f: zen in +0xecc with the record open.
-        const Models::LogicalAccess own(runtime.ownRecordDepth, resources.cloth.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random, Models::OwnRecordCloseRandoms);
         world.OwnCharacter().zen = result.zen;
     }
     const Protocol::Items::PickUpResult zen{.result = Protocol::Items::ZenPickedUp, .zen = result.zen};

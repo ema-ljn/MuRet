@@ -276,6 +276,22 @@ test files that copied them.
 - [ ] This is AR6's largest part: 1,160 uses in 220 source files. Its PRs go by layer 9's order (Particles and Player
       first, Hud last), so each one leaves `main` complete.
 
+The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in parentheses):
+
+| Group | Modules | What moves |
+| --- | --- | --- |
+| AR6.4a | Kernel | the plain fields (`map`, `hero`, `heroSlot`, `heroCellLayer`, `ownRecordDepth`, `skillDepths` and the cursor's item, as `Kernel::CursorItem`) go to `GameContext`, read through `WorldState`; a context built from the world captures the map as `Maps::MapId map` |
+| AR6.4b | Player (4), Party (3), PetTrainer (3), Movement (3), MapScripts (3), Fauna (2), Assets (2), Hero, Maps, Tables, Warehouse, WorldObjects | the leaves |
+| AR6.4c | Chat (9), Guild (8), Social (6), PersonalShop (5), Messenger (5) | the social modules |
+| AR6.4d | Items (11), Pets (11), Quests (7), Npc (6), ChaosMix (5) | the items and the NPC windows |
+| AR6.4e | Skills (18), Effects (9), Combat (6) | the attacks |
+| AR6.4f | Actors (30), Monsters (18) | the characters |
+| AR6.4g | Events (17), CastleSiege (24) | the events |
+| AR6.4h | Hud (18), Tooltips (12), Ui (7), FrontEnd (6) | the drawing |
+| AR6.4i | Session (17), Scenes (22), App, Kernel (11) | `GameContext` owns the states; `WorldRuntime.h` is deleted |
+
+- [x] AR6.4a: the kernel's plain fields.
+
 **AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
 `WorldRuntime.h` is gone (if Decision 2 keeps it in).
 

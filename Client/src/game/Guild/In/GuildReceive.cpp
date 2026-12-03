@@ -632,7 +632,7 @@ Core::Expected<void, std::string> ApplyViewportGuild(const ViewportGuild& viewpo
             }
         }
         // 0x4d9772: the hero's, 0x412120(+0x1f2, +0x368).
-        if (index == world.Runtime().hero)
+        if (index == world.HeroIndex())
         {
             guild.heroGuildIndex = GuildIndexOf(actor);
             guild.heroGuildStatus = actor.guildStatus;

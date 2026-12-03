@@ -82,7 +82,7 @@ struct Replies
     Replies()
     {
         models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
-        world.Runtime().hero = 7;
+        world.SetHero(7);
         Hero().alive = true;
         Hero().key = PlayerKey;
         Hero().type = Client::Tables::PlayerSkeletonModel;
@@ -220,7 +220,7 @@ TEST(MovementRepliesTest, AChosenCrywolfAltarAlsoClearsTheGoalOfAnotherWalk)
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<Replies>();
         tested->states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-        tested->world.Runtime().map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         tested->world.Runtime().crywolf.stage = 4;
         tested->world.Runtime().chosenNpc.index = 9;
         tested->world.Actors()[9].type = 0x206;
@@ -323,7 +323,7 @@ TEST(MovementRepliesTest, OtherDamageConsumesTheCoinEvenWhenShockIsBlockedByTheM
 TEST(MovementRepliesTest, DamageFlagsCreateCopiesInPhysicalSlotsWithoutAdditionalRandom)
 {
     Replies tested;
-    tested.world.Runtime().ownRecordDepth = 1;
+    tested.world.OwnRecordDepth() = 1;
     ASSERT_TRUE(Client::Actors::In::ApplyDamageReply(
                     Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 2, true, true},
                     Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources(), Client::Tests::DamageCreators())
@@ -353,7 +353,7 @@ TEST(MovementRepliesTest, ShockSoundClassesPreserveTheirDistinctRandomCounts)
     {
         Replies tested;
         tested.Hero().characterClass = characterClass;
-        tested.world.Runtime().ownRecordDepth = 1;
+        tested.world.OwnRecordDepth() = 1;
         const auto seed = Client::Tests::FirstSeedWhere([](auto& random) { return random.Next() % 5 == 0; });
         tested.cloth.random = Client::Crt::CrtRandom(seed);
         ASSERT_TRUE(Client::Actors::In::ApplyDamageReply(
@@ -519,7 +519,7 @@ TEST(MovementRepliesTest, TheJumpingMonsterTakesTheActionsOfItsLoadedModel)
     {
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<Replies>();
-        tested->world.Runtime().map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         MovementModels fauna;
         tested->states.assets.fauna.Bind(&fauna);
         auto& other = tested->world.Actors()[8];
@@ -600,7 +600,7 @@ TEST(MovementRepliesTest, AFailedTransformedPathStopsWithItsLoadedModel)
 TEST(MovementRepliesTest, TheDamageStopsWithoutTheCombatCreators)
 {
     Replies tested;
-    tested.world.Runtime().ownRecordDepth = 1;
+    tested.world.OwnRecordDepth() = 1;
     tested.world.OwnCharacter().life = 40;
     const std::uint32_t before = tested.cloth.random.State();
     const auto result = Client::Actors::In::ApplyDamageReply(
@@ -615,7 +615,7 @@ TEST(MovementRepliesTest, TheDamageStopsWithoutTheCombatCreators)
 TEST(MovementRepliesTest, BitSixProducesTwoDimCopiesBeforeTheNormalNumberAtTheOriginalHeight)
 {
     Replies tested;
-    tested.world.Runtime().ownRecordDepth = 1;
+    tested.world.OwnRecordDepth() = 1;
     const auto result = Client::Actors::In::ApplyDamageReply(
         Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 0, false, true},
         Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources(), Client::Tests::DamageCreators());
@@ -636,7 +636,7 @@ TEST(MovementRepliesTest, BitSixProducesTwoDimCopiesBeforeTheNormalNumberAtTheOr
 TEST(MovementRepliesTest, BitSevenFallsThroughFromItsThirdNumberToTheFourthNormalNumber)
 {
     Replies tested;
-    tested.world.Runtime().ownRecordDepth = 1;
+    tested.world.OwnRecordDepth() = 1;
     const auto result = Client::Actors::In::ApplyDamageReply(
         Client::Protocol::Movement::Damage{Replies::PlayerKey, false, 30, 5, true, false},
         Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources(), Client::Tests::DamageCreators());
@@ -655,7 +655,7 @@ TEST(MovementRepliesTest, BitSevenFallsThroughFromItsThirdNumberToTheFourthNorma
 TEST(MovementRepliesTest, ShockTreatsAnUnorderedExistingFrameAsEqualForTheHitSound)
 {
     Replies tested;
-    tested.world.Runtime().ownRecordDepth = 1;
+    tested.world.OwnRecordDepth() = 1;
     tested.Hero().animation.action = 0xc2;
     tested.Hero().animation.frame = std::numeric_limits<float>::quiet_NaN();
     const auto result = Client::Actors::In::ApplyDamageReply(

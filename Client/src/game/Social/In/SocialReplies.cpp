@@ -369,7 +369,7 @@ ApplyTradeRequest(const Protocol::Social::TradeRequest& request, const Kernel::W
     trade.otherName.back() = std::byte{0};
     Copy(trade.otherName, request.name);
     Ui::PushDialog(runtime.dialogs, TradeRequestDialog);
-    if (runtime.cursorItemCount > 0)
+    if (world.Cursor().count > 0)
     {
         const Items::InventoryServices services = Items::InventoryServicesOf(resources);
         if (auto returned =
@@ -555,8 +555,8 @@ Core::Expected<void, std::string> ApplyTradeResult(const Protocol::Social::Trade
         Ui::PushDialog(runtime.dialogs, 0);
     }
     // 0x4d58ba: only the count (0x7879fbc); the cursor's item stays as it is.
-    runtime.cursorItemCount = 0;
-    runtime.cursorItem.occupied = 0;
+    world.Cursor().count = 0;
+    world.Cursor().item.occupied = 0;
     if (runtime.dialogs.current == MoneyDialog)
     {
         Ui::PushDialog(runtime.dialogs, 0);
@@ -728,7 +728,7 @@ void ApplyShopCreated(const Protocol::PersonalShop::ShopCreated& created, Kernel
     Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::PersonalShopState& shops = runtime.personalShop;
     shops.ownOpen = 1;
-    const std::size_t hero = runtime.hero;
+    const std::size_t hero = world.HeroIndex();
     const std::string title = shops.ownTitle;
     Social::AddShopTitle(world, static_cast<std::int32_t>(static_cast<std::int16_t>(world.Actors()[hero].key)), hero,
                          title);
@@ -743,7 +743,7 @@ void ApplyShopClosed(const Protocol::PersonalShop::ShopClosed& closed, Kernel::W
     if (index >= ShopKeysSearched)
         return;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    if (index == runtime.hero)
+    if (index == world.HeroIndex())
         runtime.personalShop.ownOpen = 0;
     Social::RemoveShopTitle(runtime.personalShop, index);
 }

@@ -106,7 +106,7 @@ Core::Expected<void, std::string> UseTheSkillItem(const InventoryMoveContext& co
                                                   const ItemState& hovered, std::int32_t cell)
 {
     Kernel::WorldState& world = context.world;
-    const Models::LogicalAccess own(world.Runtime().ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     if (context.services.items == nullptr)
         return Core::Unexpected(std::string("0x5c90c1: lee *[0x7758550] (Item.bmd) y no está cargado"));
     const auto record = context.services.items->Record(hovered.id);
@@ -137,7 +137,7 @@ Core::Expected<void, std::string> UseTheFruit(const InventoryMoveContext& contex
     Kernel::WorldRuntime& runtime = world.Runtime();
     std::uint16_t level = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         level = world.OwnCharacter().level;
     }
     if (level < FruitLevel)
@@ -149,7 +149,7 @@ Core::Expected<void, std::string> UseTheFruit(const InventoryMoveContext& contex
     bool unequipped = true;
     std::uint8_t heroClass = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         // 0x5c8219..0x5c8237: the twelve equipment slots, 0x48 apart from +0xb6c; 0x5c8245: the class (+0xb), whole.
         for (const ItemState& worn : world.OwnCharacter().equipment)
         {
@@ -172,7 +172,7 @@ Core::Expected<void, std::string> UseTheFruit(const InventoryMoveContext& contex
 Core::Expected<void, std::string> AimTheAutomaticMove(const InventoryMoveContext& context, bool inventory)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const auto footprint = ItemFootprintOf(context.services.items, runtime.cursorItem.id, "0x5c9e10");
+    const auto footprint = ItemFootprintOf(context.services.items, context.world.Cursor().item.id, "0x5c9e10");
     if (!footprint.HasValue())
         return Core::Unexpected(footprint.Error());
     constexpr std::int32_t WarehouseRows = 15;
@@ -207,8 +207,8 @@ Core::Expected<void, std::string> CopyIntoTheCursor(const InventoryMoveContext& 
                                                     UsedGrid grid, std::int32_t cell)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    runtime.cursorItem = grid.cells[static_cast<std::size_t>(cell)];
-    runtime.cursorGrid = grid.grid;
+    context.world.Cursor().item = grid.cells[static_cast<std::size_t>(cell)];
+    context.world.Cursor().grid = grid.grid;
     const bool inventory = grid.grid == Kernel::CursorGrid::Inventory;
     if (inventory)
         runtime.ui.field78abb28 = 1;
@@ -219,8 +219,8 @@ Core::Expected<void, std::string> CopyIntoTheCursor(const InventoryMoveContext& 
     }
     if (!runtime.ui.automaticMove)
     {
-        runtime.cursorItem = ItemState{};
-        runtime.cursorItemCount = 0;
+        context.world.Cursor().item = ItemState{};
+        context.world.Cursor().count = 0;
         return {};
     }
     const bool pendingClick = runtime.mouse.pendingClick;
@@ -271,7 +271,7 @@ Core::Expected<void, std::string> UseTheEventTicket(const InventoryMoveContext& 
         if (cell >= grid.cells.size())
             return Core::Unexpected(std::string("0x5c6c20: el origen de la entrada está fuera de la grilla"));
         Kernel::WorldRuntime& runtime = context.world.Runtime();
-        runtime.slot78a6758 = static_cast<std::int32_t>(cell) + FirstGridSlot;
+        context.world.Cursor().slot78a6758 = static_cast<std::int32_t>(cell) + FirstGridSlot;
         runtime.items.dialogItem = grid.cells[cell];
     }
     return {};

@@ -152,7 +152,7 @@ glm::vec3 HeroBodyColor(Kernel::WorldState& world, Crt::CrtRandom& random, bool 
     if (!originalFrame)
         return HeroColor(world.OwnCharacter().speedAdjustBits);
     // 0x50ccb5..0x50d219: one access, even with all the bits off.
-    const Models::LogicalAccess access(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     return HeroColor(world.OwnCharacter().speedAdjustBits);
 }
 
@@ -165,8 +165,7 @@ FullSetScan ScanTheActor(Kernel::WorldState& world, const Kernel::ActorState& ac
         return FullSetScan{};
     if (originalFrame)
     {
-        FullSetScan scan =
-            ScanFullSet(ScannedCharacterOf(actor), world.OwnCharacter(), world.Runtime().ownRecordDepth, random);
+        FullSetScan scan = ScanFullSet(ScannedCharacterOf(actor), world.OwnCharacter(), world.OwnRecordDepth(), random);
         world.Runtime().fullSetScan = scan.globals;
         return scan;
     }
@@ -451,7 +450,7 @@ Core::Expected<glm::vec3, std::string> LightTheBody(Kernel::WorldState& world, K
         return Core::Unexpected<std::string>("0x50cc55: falta el buffer dinámico de luz del terreno para 0x50ba30");
     const glm::vec3 terrainLight = Terrain::LightAt(*pass.dynamicLighting, actor.position.x, actor.position.y);
     actor.drawnLight = terrainLight + actor.light;
-    if (slot == world.Runtime().hero)
+    if (slot == world.HeroIndex())
         actor.drawnLight = HeroBodyColor(world, pass.clothWorld->random, originalFrame);
     return terrainLight;
 }
@@ -536,7 +535,7 @@ Core::Expected<void, std::string> DrawTheTail(Render::ModelBatch& batch, const M
     std::optional<Crt::CrtRandom> projectedRandom;
     Kernel::ActorState& drawn = originalFrame ? actor : projectedActor.emplace(actor);
     Crt::CrtRandom& random = originalFrame ? pass.clothWorld->random : projectedRandom.emplace(pass.clothWorld->random);
-    const Maps::MapId map = world.Runtime().map;
+    const Maps::MapId map = world.CurrentMap();
     const std::uint8_t heroByte1a1 = world.Hero().byte1a1;
     const float worldClock = static_cast<float>(std::chrono::duration<double, std::milli>(pass.frameClock).count());
     const GameHangingPass hangingPass{.batch = batch,
@@ -651,7 +650,7 @@ Core::Expected<void, std::string> DrawOne(Render::ModelBatch& batch, const Model
     }
     if (auto supported = CheckTheEarlyBranches(actor); !supported.HasValue())
         return supported;
-    const Maps::MapId map = world.Runtime().map;
+    const Maps::MapId map = world.CurrentMap();
     DrawnCharacter character = CharacterToDraw(actor, slot, cloth, pass, map);
     character.advanceCloth = originalFrame;
     const auto look = LookOfTheCloth(world, actor, map);
@@ -700,7 +699,7 @@ Core::Expected<void, std::string> DrawOne(Render::ModelBatch& batch, const Model
     if (!terrainLight.HasValue())
         return Core::Unexpected(terrainLight.Error());
     character.light = actor.drawnLight;
-    if (auto supported = DrawTheBody(batch, models, world, actor, character, pass, slot == world.Runtime().hero);
+    if (auto supported = DrawTheBody(batch, models, world, actor, character, pass, slot == world.HeroIndex());
         !supported.HasValue())
         return supported;
     // 0x50db94: the light of what hangs (+0x3b4), the terrain's, the PKs' red or Blood Castle's.
@@ -712,7 +711,7 @@ Core::Expected<void, std::string> DrawThePool(Render::ModelBatch& batch, const M
                                               Kernel::WorldState& world, const GameCharacterPass& pass,
                                               bool originalFrame)
 {
-    const std::size_t hero = world.Runtime().hero;
+    const std::size_t hero = world.HeroIndex();
     for (std::size_t slot = 0; slot < DrawnActorCount; ++slot)
     {
         Kernel::ActorState& actor = world.Actors()[slot];
@@ -723,7 +722,7 @@ Core::Expected<void, std::string> DrawThePool(Render::ModelBatch& batch, const M
             return Core::Unexpected(std::format("{}, en el personaje {}", drawn.Error(), slot));
         // 0x510ea9..0x510eb3: with the 0x20a, 0x42afe0, which only in map 30, with the siege and with +0x16c calls
         // 0x42ddb0(character, 380); without the siege it does nothing.
-        if (world.Runtime().map == Maps::CastleSiegeMap && actor.type == Tables::PlayerSkeletonModel &&
+        if (world.CurrentMap() == Maps::CastleSiegeMap && actor.type == Tables::PlayerSkeletonModel &&
             world.Runtime().castleFlags.siegeActive && actor.seen && originalFrame)
         {
             if (pass.clothWorld == nullptr || pass.particles == nullptr)

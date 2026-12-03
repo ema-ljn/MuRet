@@ -72,7 +72,7 @@ public:
     explicit UnmixingJewels(std::int32_t map)
     {
         auto& runtime = world->Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world->CurrentMap() = Client::Maps::MapId{map};
         runtime.dialogs.current = UnmixDialog;
         runtime.chaosMix.jewels.mode = 1;
         for (ItemState& cell : world->Inventory().cells)

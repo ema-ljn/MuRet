@@ -12,7 +12,6 @@
 #include "Actors/FullSetScan.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Player/OwnDerivedStats.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/ItemState.h"
 
 #include <cstddef>
@@ -140,7 +139,7 @@ void ClearCarried(Kernel::ActorState& actor)
 Core::Expected<void, std::string> Dress(Kernel::ActorState& actor, const ActorEquipmentContext& context)
 {
     ProjectBody(actor, context.own);
-    ArmForTheEventMaps(actor, context.stop.runtime.map);
+    ArmForTheEventMaps(actor, context.stop.map);
     ApplyHeadAndScale(actor);
     // 0x512eda..0x512eec: nobody reads what it returns. With another character, 0x550990 reads what the last call
     // left.
@@ -214,7 +213,7 @@ Core::Expected<ActorStopResult, std::string> ApplyActorEquipment(Kernel::ActorSt
                                           Models::OwnRecordCloseRandoms);
     ProjectCarried(actor, context.own);
     ActorStopResult stop;
-    if (CallsStop(actor, context.stop.runtime.map))
+    if (CallsStop(actor, context.stop.map))
     {
         auto stopped = SetActorStop(actor, context.stop);
         if (!stopped.HasValue())

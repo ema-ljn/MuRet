@@ -834,7 +834,7 @@ Core::Expected<void, std::string> DrawUiItem(Ui::GameHudContext& context, const 
                                              std::uint32_t level, std::uint8_t excellent, std::uint8_t set, bool always)
 {
     // 0x5e1486..0x5e1d69: under the mouse, the box's point and 0x620480 with it (no effects outside 0x7d36834).
-    const bool hovered = UiItemHovered(box, context.mouse, context.world.Runtime().cursorItemCount, always);
+    const bool hovered = UiItemHovered(box, context.mouse, context.world.Cursor().count, always);
     const auto anchor = UiItemAnchor(type, level, box);
     if (!anchor.HasValue())
         return Core::Unexpected(anchor.Error());

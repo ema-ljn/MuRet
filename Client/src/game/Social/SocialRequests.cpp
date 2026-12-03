@@ -229,8 +229,7 @@ CellDistance CellDistanceToTheHero(Kernel::WorldState& world, Crt::CrtRandom& ra
 bool CanBeAsked(const Kernel::WorldState& world, std::size_t index)
 {
     const Kernel::ActorState& actor = world.Actors()[index];
-    return actor.byte88 == PlayerKind && index != world.Runtime().hero &&
-           (actor.type == PlayerType || actor.byte3e3 != 0);
+    return actor.byte88 == PlayerKind && index != world.HeroIndex() && (actor.type == PlayerType || actor.byte3e3 != 0);
 }
 
 bool NextToTheHero(Kernel::WorldState& world, Crt::CrtRandom& random, std::size_t index)

@@ -131,6 +131,7 @@ Core::Expected<Actors::ActorStopContext, std::string> StopContextForActor(const 
     }
 
     return Actors::ActorStopContext{.runtime = context.world.Runtime(),
+                                    .map = context.world.CurrentMap(),
                                     .scene = Kernel::SceneId::Game,
                                     .playerSkeleton = *playerSkeleton,
                                     .items = context.items,
@@ -146,8 +147,7 @@ Core::Expected<void, std::string> CloseTheClickRecord(const HeroMovementContext&
     std::int16_t right = 0;
     std::int16_t left = 0;
     {
-        const Models::LogicalAccess own(context.world.Runtime().ownRecordDepth, context.random,
-                                        Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         right = std::bit_cast<std::int16_t>(context.world.OwnCharacter().equipment[0].id);
         left = std::bit_cast<std::int16_t>(context.world.OwnCharacter().equipment[1].id);
     }
@@ -156,7 +156,7 @@ Core::Expected<void, std::string> CloseTheClickRecord(const HeroMovementContext&
     // the C1 .. 24 that takes it to the right (0x59bf1c). With a weapon in the right it does none of that and goes on
     // with what is under the mouse (0x59cd23).
     const bool weaponOnTheLeft = (left >= 0 && left < 0x600) || (left >= 0xa00 && left < 0xc00);
-    if (context.world.Runtime().cursorItemCount <= 0 && right == -1 && weaponOnTheLeft)
+    if (context.world.Cursor().count <= 0 && right == -1 && weaponOnTheLeft)
     {
         static const Items::InventoryServices NoServices{};
         return Items::MoveTheLeftWeaponToTheRight(
@@ -337,20 +337,18 @@ Core::Expected<void, std::string> UseGroundClick(Kernel::ActorState& hero, const
 
 // 0x59b23d..0x59b258, 0x59b8a7..0x59b8b9 and 0x57d1bc..0x57d1d7: the auto attack (0x6c8e3c), outside map 6 and Chaos
 // Castle (18 to 23).
-bool AutoAttacksHere(const Kernel::WorldRuntime& runtime)
+bool AutoAttacksHere(const Kernel::WorldRuntime& runtime, Maps::MapId map)
 {
     constexpr Maps::MapId SpectatorMap = Maps::ArenaMap;
     using Maps::FirstChaosCastleMap;
     using Maps::LastChaosCastleMap;
-    return runtime.ui.autoAttack && runtime.map != SpectatorMap &&
-           (runtime.map < FirstChaosCastleMap || runtime.map > LastChaosCastleMap);
+    return runtime.ui.autoAttack && map != SpectatorMap && (map < FirstChaosCastleMap || map > LastChaosCastleMap);
 }
 
 // The own record's hands (+0xb6c and +0xbb4, MOVSX), in one access.
 std::pair<std::int32_t, std::int32_t> OwnHands(const HeroMovementContext& context)
 {
-    const Models::LogicalAccess own(context.world.Runtime().ownRecordDepth, context.random,
-                                    Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const auto& equipment = context.world.OwnCharacter().equipment;
     return {std::bit_cast<std::int16_t>(equipment[0].id), std::bit_cast<std::int16_t>(equipment[1].id)};
 }
@@ -666,7 +664,8 @@ Core::Expected<MoveHeroEnd, std::string> ProcessInput(Kernel::ActorState& hero, 
             mouse.pendingClick = false;
             clicked = true;
         }
-        if (AutoAttacksHere(runtime) && runtime.selectedTargets[4] == 1 && runtime.selectedTargets[2] != -1)
+        if (AutoAttacksHere(runtime, context.world.CurrentMap()) && runtime.selectedTargets[4] == 1 &&
+            runtime.selectedTargets[2] != -1)
             clicked = true;
         if (!clicked)
         {
@@ -755,8 +754,7 @@ Core::Expected<MoveHeroEnd, std::string> ProcessInput(Kernel::ActorState& hero, 
     return MoveHeroEnd::Continue;
 }
 
-void PublishHeroLayer(const Kernel::ActorState& hero, Kernel::WorldRuntime& runtime,
-                      const Terrain::WorldTerrain& terrain)
+void PublishHeroLayer(const Kernel::ActorState& hero, std::int32_t& heroCellLayer, const Terrain::WorldTerrain& terrain)
 {
     if (!terrain.mapping)
         return;
@@ -766,7 +764,7 @@ void PublishHeroLayer(const Kernel::ActorState& hero, Kernel::WorldRuntime& runt
         return;
     const auto raw = static_cast<std::int64_t>(*y / 100) * 256 + *x / 100;
     const auto index = static_cast<std::size_t>(std::clamp<std::int64_t>(raw, 0, 65535));
-    runtime.heroCellLayer = terrain.mapping->layer1[index];
+    heroCellLayer = terrain.mapping->layer1[index];
 }
 std::int32_t StepTheCounter(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
 {
@@ -818,10 +816,9 @@ Core::Expected<void, std::string> MoveTheHero(Kernel::ActorState& hero, const He
     hero.flags7c &= ~std::uint32_t{0x200000};
     if (!terrain.heights || !terrain.attributes)
         return Core::Unexpected(std::string("0x508a80: falta terreno para mover al héroe"));
-    return Actors::UpdateActorPosition(hero, {runtime, context.random, [&](float x, float y) {
-                                                  return Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes,
-                                                                                  x, y, context.fixedHeight);
-                                              }});
+    return Actors::UpdateActorPosition(
+        hero, {runtime, context.world.CurrentMap(), context.random, [&](float x, float y)
+               { return Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, x, y, context.fixedHeight); }});
 }
 
 // 0x59afdf..0x59b185, between the counter and the head: the right click (0x7d36880) on the chosen character
@@ -875,7 +872,7 @@ Core::Expected<void, std::string> NameTheChosen(Kernel::WorldState& world, const
     runtime.ui.rightClick = false;
     using Maps::FirstChaosCastleMap;
     using Maps::LastChaosCastleMap;
-    if (runtime.map >= FirstChaosCastleMap && runtime.map <= LastChaosCastleMap)
+    if (world.CurrentMap() >= FirstChaosCastleMap && world.CurrentMap() <= LastChaosCastleMap)
         return {};
     Ui::ChatInputState& input = runtime.chatInput;
     Ui::ChatBuffer& slot = input.whisperNames[static_cast<std::size_t>(input.whisperNameAt)];
@@ -927,7 +924,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
         return named;
     // 0x59b188: the world width, with its queries (2 rand() with the inventory open); half of it, signed.
     const std::int32_t center = context.hooks->WorldWidth(context) / 2;
-    const bool keepsTheHead = AutoAttacksHere(runtime) && runtime.selectedTargets[4] != -1;
+    const bool keepsTheHead = AutoAttacksHere(runtime, context.world.CurrentMap()) && runtime.selectedTargets[4] != -1;
     if (auto head = UpdateTheHead(hero, context.input, center, keepsTheHead); !head.HasValue())
         return head;
     if (hero.movement == 0)
@@ -969,7 +966,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
     // 0x59e255: 0x57cfc0, use the skill (CL9 milestone 4).
     if (auto used = context.hooks->UseTheHeroSkill(hero, context); !used.HasValue())
         return used;
-    PublishHeroLayer(hero, runtime, Terrain::TerrainOrEmpty(context.terrain));
+    PublishHeroLayer(hero, context.world.HeroCellLayer(), Terrain::TerrainOrEmpty(context.terrain));
     return {};
 }
 } // namespace Client::Movement

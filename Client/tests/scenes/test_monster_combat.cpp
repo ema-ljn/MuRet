@@ -150,8 +150,8 @@ struct Game
         hero = Client::Tests::UnarmedPlayer();
         hero.alive = true;
         hero.key = HeroKey;
-        world.Runtime().hero = 0;
-        world.Runtime().heroSlot = HeroSlot;
+        world.SetHero(0);
+        world.HeroSlot() = HeroSlot;
     }
     Client::Kernel::WorldEntryResources Resources()
     {
@@ -204,7 +204,7 @@ protected:
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, map);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = Client::Maps::MapId{map};
+        game->world.CurrentMap() = Client::Maps::MapId{map};
         game->dataRoot = m_dataRoot;
     }
 

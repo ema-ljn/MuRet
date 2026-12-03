@@ -56,7 +56,7 @@ struct Replies
 {
     Replies()
     {
-        world.Runtime().hero = 7;
+        world.SetHero(7);
         // 0x4ea030 and 0x4f2250 read the Player.bmd actions (the players of 0x513100).
         models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
         Hero().alive = true;

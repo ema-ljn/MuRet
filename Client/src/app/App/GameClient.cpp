@@ -414,7 +414,7 @@ Scenes::ScreenshotFrameContext GameClient::ScreenshotFrame()
 // 0x63835d..0x6384f5, the map's glClearColor for the frame's glClear.
 Core::Expected<void, std::string> GameClient::BeforeSceneDraw()
 {
-    m_devices.frame.SetBackground(Maps::FrameBackgroundOf(m_world.Runtime().map));
+    m_devices.frame.SetBackground(Maps::FrameBackgroundOf(m_world.CurrentMap()));
     return m_screenshots.BeforeTheDraw(ScreenshotFrame());
 }
 

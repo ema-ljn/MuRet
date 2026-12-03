@@ -19,7 +19,7 @@ bool CrywolfAltarGoal(const Kernel::WorldState& world)
 {
     // 0x4eac0a..0x4eac1a.
     const Kernel::WorldRuntime& runtime = world.Runtime();
-    if (!Protocol::Events::CrywolfIsReadyOrStarted(runtime.crywolf.stage) || runtime.map != Maps::CrywolfMap)
+    if (!Protocol::Events::CrywolfIsReadyOrStarted(runtime.crywolf.stage) || world.CurrentMap() != Maps::CrywolfMap)
         return false;
     // 0x4eac1c..0x4eac3f: [0x743a16c] + 0x438 · [0x6c8e54] + 2, with a signed 16-bit CMP.
     const std::int32_t chosen = runtime.chosenNpc.index;

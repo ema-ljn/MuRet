@@ -44,7 +44,7 @@ TEST(EventTicketsTest, TheRightClickRequestsEachEventAndKeepsOnlyTheChaosTicket)
         auto& runtime = world->Runtime();
         runtime.panels.inventory = 1;
         runtime.ui.rightClick = true;
-        runtime.slot78a6758 = 99;
+        world->Cursor().slot78a6758 = 99;
         runtime.items.dialogItem.id = 0x4321;
         auto& item = world->Inventory().cells[9];
         item.id = type;
@@ -70,7 +70,7 @@ TEST(EventTicketsTest, TheRightClickRequestsEachEventAndKeepsOnlyTheChaosTicket)
         EXPECT_TRUE(Client::Tests::SameBytes(decoded.Bytes(), Client::Tests::Bytes({0xc1, 4, 0x91, kind})));
         EXPECT_FALSE(runtime.ui.rightClick);
         EXPECT_EQ(item.id, type);
-        EXPECT_EQ(runtime.slot78a6758, kind == 4 ? 21 : 99);
+        EXPECT_EQ(world->Cursor().slot78a6758, kind == 4 ? 21 : 99);
         EXPECT_EQ(runtime.items.dialogItem.id, kind == 4 ? 0x1a1d : 0x4321);
         if (kind == 4)
         {

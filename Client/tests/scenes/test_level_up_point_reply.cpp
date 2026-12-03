@@ -54,7 +54,7 @@ struct Stage
         models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
-        world.Runtime().hero = HeroSlot;
+        world.SetHero(HeroSlot);
         world.Actors()[HeroSlot] = Client::Tests::UnarmedPlayer();
         world.Actors()[HeroSlot].alive = true;
         OwnCharacterRecord& own = world.OwnCharacter();
@@ -131,7 +131,7 @@ TEST(LevelUpPointReplyTest, EachStatTakesTheDistributedPoint)
         EXPECT_EQ(own.maxBp, 88) << int{tested.stat};
         EXPECT_EQ(own.life, 60);
         EXPECT_EQ(own.mana, 40);
-        EXPECT_EQ(stage->world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(stage->world.OwnRecordDepth(), 0);
     }
 }
 
@@ -161,16 +161,17 @@ TEST(LevelUpPointReplyTest, ANibbleAboveFourOnlyTakesThePointAndTheBp)
 void OpenRecalculateAndClose(Stage& stage)
 {
     Client::Kernel::WorldRuntime& runtime = stage.world.Runtime();
-    const Client::Models::LogicalAccess access(runtime.ownRecordDepth, stage.cloth.random, Own);
+    const Client::Models::LogicalAccess access(stage.world.OwnRecordDepth(), stage.cloth.random, Own);
     const auto recalculated = Client::Player::RecalculateOwnStats(
-        stage.world.OwnCharacter(), Client::Player::OwnStatsContext{.itemSetTables = &stage.sets,
-                                                                    .itemSets = &stage.world.ItemSets(),
-                                                                    .items = &stage.items,
-                                                                    .publishedHero = stage.world.Hero(),
-                                                                    .ownRecordAccesses = runtime.ownRecordDepth,
-                                                                    .random = stage.cloth.random,
-                                                                    .held = Client::Player::HeldItemOf(runtime),
-                                                                    .scan505820 = runtime.fullSetScan});
+        stage.world.OwnCharacter(),
+        Client::Player::OwnStatsContext{.itemSetTables = &stage.sets,
+                                        .itemSets = &stage.world.ItemSets(),
+                                        .items = &stage.items,
+                                        .publishedHero = stage.world.Hero(),
+                                        .ownRecordAccesses = stage.world.OwnRecordDepth(),
+                                        .random = stage.cloth.random,
+                                        .held = Client::Player::HeldItemOf(stage.world.Cursor()),
+                                        .scan505820 = runtime.fullSetScan});
     ASSERT_TRUE(recalculated.HasValue()) << recalculated.Error();
 }
 
@@ -190,7 +191,7 @@ TEST(LevelUpPointReplyTest, TheStatsAreRecalculatedEvenWithoutThePoint)
     EXPECT_EQ(own.levelUpPoints, 10);
     EXPECT_EQ(own.strength, 20);
     EXPECT_EQ(own.maxBp, 30);
-    EXPECT_EQ(stage->world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(stage->world.OwnRecordDepth(), 0);
 
     ASSERT_TRUE(
         Client::Player::In::ApplyLevelUpPointResult({.result = 0x10, .maxBp = 31}, stage->Resources()).HasValue());

@@ -76,7 +76,7 @@ Render::Camera3D CameraOfTheFrame(GameFrame& frame, Render::Frame::SceneCanvas& 
     // What 0x635ae0 reads from the globals: the published hero (0x743a170), the world (0x6c9dd0) and the world clock
     // (0x5767b88, in ms, for map 5).
     input.hero = hero.position;
-    input.map = static_cast<std::uint8_t>(runtime.map);
+    input.map = static_cast<std::uint8_t>(world.CurrentMap());
     input.scene = Terrain::CullingScene::Game;
     // 0x635b3d: the hero's name, with 0x576960 (Q-C152).
     input.webzen = Actors::ActorNameContains(hero, "webzen");
@@ -112,10 +112,9 @@ Core::Expected<Terrain::TerrainPolygon, std::string> PolygonOfTheFrame(GameFrame
                                                                        const glm::vec3& target, std::int32_t worldWidth,
                                                                        int frames)
 {
-    const Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     Terrain::TerrainPolygonInput input;
     input.scene = static_cast<std::int32_t>(Terrain::CullingScene::Game);
-    input.map = runtime.map;
+    input.map = frame.context.world->CurrentMap();
     input.translation = target;
     // The map 30 selector, like TerrainPolygonOf.
     input.objectPosition = glm::vec2(target.x, target.y);
@@ -164,11 +163,11 @@ StageResult PulseTheItemGlow(GameFrame& frame)
 
 StageResult CheckTheLoadedMap(GameFrame& frame)
 {
-    const Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     const Terrain::WorldTerrain& terrain = MapTerrain(frame);
     if (!terrain.mapping || !terrain.heights || !terrain.attributes || !terrain.lighting)
-        return Core::Unexpected("0x6371a0: el " + MapText(runtime.map) + " no está cargado (0x61a560)");
-    return Then(UploadTheTiles(frame, static_cast<std::uint8_t>(runtime.map)));
+        return Core::Unexpected("0x6371a0: el " + MapText(frame.context.world->CurrentMap()) +
+                                " no está cargado (0x61a560)");
+    return Then(UploadTheTiles(frame, static_cast<std::uint8_t>(frame.context.world->CurrentMap())));
 }
 
 StageResult PlaceTheCamera(GameFrame& frame)
@@ -182,13 +181,12 @@ StageResult PlaceTheCamera(GameFrame& frame)
 StageResult CutTheTrapezoid(GameFrame& frame)
 {
     Render::Frame::SceneCanvas& canvas = *frame.canvas;
-    const Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     const Render::Camera3D& camera = frame.drawnCamera;
     // 0x63726f..0x637337: on map 6 with "webzen" in the name (0x576960; the "webzen2" search changes nothing, Q-C152),
     // the fixed point (6400, 15400) with the hero's z; otherwise, 0x44dc60's and, with the camera tour running
     // (0x637324, 0x4033d0), its position (0x4034b0), like this frame's camera.
     const Camera::GameCameraInput& cameraInput = CameraInputState(frame);
-    const glm::vec3 target = runtime.map == NamedCameraMap && cameraInput.webzen
+    const glm::vec3 target = frame.context.world->CurrentMap() == NamedCameraMap && cameraInput.webzen
                                  ? glm::vec3(SpectatorTargetX, SpectatorTargetY, cameraInput.hero.z)
                                  : Camera::FollowedPointOf(cameraInput);
     // 0x63733e: 0x5bb8d0, the world width, with the frame's rand() calls (the trade and shop queries with the inventory

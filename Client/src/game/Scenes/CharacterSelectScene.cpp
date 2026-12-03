@@ -420,7 +420,7 @@ bool CharacterSelectScene::PrepareTheCharacters()
         return false;
     }
     const Actors::ActorConstructionContext construction{.terrain = *terrain,
-                                                        .map = m_context.world->Runtime().map,
+                                                        .map = m_context.world->CurrentMap(),
                                                         .scene = Terrain::CullingScene::CharacterSelect,
                                                         .fixedHeight = CameraState().fixedHeight};
     constexpr std::uint8_t DefaultPreviewClass = Kernel::ClassNumberOf(Kernel::CharacterClass::DarkKnight);
@@ -457,7 +457,7 @@ bool CharacterSelectScene::PrepareTheCharacters()
     // 0x5bc107..0x5bc13f: then it empties the trade.
     Social::ClearTheTradeForSelection(m_context.world->Runtime().trade);
     // 0x634049..0x634177: the partial reset, with the close of 0x4fc450's same record.
-    const Models::LogicalAccess access(m_context.world->Runtime().ownRecordDepth, m_context.cloth->random,
+    const Models::LogicalAccess access(m_context.world->OwnRecordDepth(), m_context.cloth->random,
                                        Models::OwnRecordCloseRandoms);
     m_context.world->OwnCharacter().ResetForSelection();
     m_charactersPrepared = true;
@@ -934,7 +934,7 @@ StageResult CharacterSelectScene::LightTheTerrain(StepFrame& /*step*/)
     if (HasTheWorld() && m_context.clock != nullptr)
     {
         m_world.StepWaves(m_context.clock->Now(), m_context.states->terrain.dynamicLight.Range(),
-                          static_cast<std::uint8_t>(m_context.world->Runtime().map));
+                          static_cast<std::uint8_t>(m_context.world->CurrentMap()));
     }
     return FrameFlow::Next;
 }
@@ -1039,7 +1039,7 @@ StageResult CharacterSelectScene::StepTheObjects(StepFrame& step)
 {
     if (!step.world)
         return FrameFlow::Next;
-    const auto map = static_cast<std::uint8_t>(m_context.world->Runtime().map);
+    const auto map = static_cast<std::uint8_t>(m_context.world->CurrentMap());
     if (auto loaded = m_world.Load(m_context.dataRoot, map, m_gameSlots, &m_models); !loaded.HasValue())
         return Core::Unexpected(loaded.Error());
     return Then(m_world.StepObjects(*m_context.world, m_context.states->terrain.current,
@@ -1664,7 +1664,7 @@ Actors::Drawing::DrawnCharacter CharacterSelectScene::DrawnCharacterOf(const Dra
                                                                        const Kernel::CharacterAppearance& appearance)
 {
     const Protocol::FrontEnd::CharacterEntry* chosen = m_session != nullptr ? m_session->ChosenCharacter() : nullptr;
-    const std::size_t hero = m_context.world != nullptr ? m_context.world->Runtime().hero : 0;
+    const std::size_t hero = m_context.world != nullptr ? m_context.world->HeroIndex() : 0;
     Actors::Drawing::DrawnCharacter drawn;
     drawn.appearance = appearance;
     if (actor != nullptr)
@@ -1743,11 +1743,11 @@ void CharacterSelectScene::DrawInTheWorld(DrawFrame& draw, const Character& char
     // 0x50cca9..0x50d211: the published hero (0x743a170, slot 0 since WinMain) opens and closes the own record for its
     // color, even with the bits off, also in scene 4, which then gives it 0.5 plus +0xf4 (0x50d219): 3848 rand() on
     // closing it, every original frame.
-    if (static_cast<std::size_t>(character.slot) == m_context.world->Runtime().hero)
+    if (static_cast<std::size_t>(character.slot) == m_context.world->HeroIndex())
     {
         for (int frame = 0; frame < draw.scanFrames; ++frame)
         {
-            const Models::LogicalAccess access(m_context.world->Runtime().ownRecordDepth, m_context.cloth->random,
+            const Models::LogicalAccess access(m_context.world->OwnRecordDepth(), m_context.cloth->random,
                                                Models::OwnRecordCloseRandoms);
         }
     }
@@ -1764,7 +1764,7 @@ void CharacterSelectScene::DrawInTheWorld(DrawFrame& draw, const Character& char
                                                            .modelState = m_world.FrameModelState(),
                                                            .joints = m_world.FrameTail().joints,
                                                            .effects = m_world.FrameEffects(),
-                                                           .map = m_context.world->Runtime().map,
+                                                           .map = m_context.world->CurrentMap(),
                                                            .originalFrame = draw.scanFrames > 0,
                                                            .glowDetail = m_context.world->Runtime().ui.glowDetail};
     Actors::Drawing::FillItemDrawContexts(special, itemContext, itemResources);
@@ -1952,7 +1952,7 @@ bool CharacterSelectScene::HasTheWorld() const
     constexpr Maps::MapId SelectionWorldMap = Maps::CharacterSelectMap;
     return m_context.world != nullptr && m_context.cloth != nullptr && m_context.selection != nullptr &&
            m_context.states != nullptr && m_context.selection->IsInitialized() &&
-           m_context.selection->Terrain() != nullptr && m_context.world->Runtime().map == SelectionWorldMap;
+           m_context.selection->Terrain() != nullptr && m_context.world->CurrentMap() == SelectionWorldMap;
 }
 
 std::function<double(float, float)> CharacterSelectScene::TerrainHeight()
@@ -1984,7 +1984,7 @@ void CharacterSelectScene::DrawTheTail(Render::Frame::SceneCanvas& canvas, Kerne
 {
     Kernel::WorldState& world = *m_context.world;
     constexpr std::uint8_t RedPk = 6;
-    const float base = slot == world.Runtime().hero ? HeroLight : CharacterLight;
+    const float base = slot == world.HeroIndex() ? HeroLight : CharacterLight;
     actor.drawnLight = actor.pk >= RedPk ? glm::vec3{1.0f, 0.1f, 0.1f} : glm::vec3(base) + actor.light;
     const Actors::Drawing::GameCharacterPass pass{.dynamicLighting = &m_world.FrameLighting(),
                                                   .clothWorld = &m_world.FrameCloth(),
@@ -2071,7 +2071,7 @@ void CharacterSelectScene::StepThePreview()
         if (m_context.world != nullptr && m_context.cloth != nullptr && m_context.selection != nullptr)
         {
             const Actors::ActorConstructionContext construction{.terrain = *m_context.selection->Terrain(),
-                                                                .map = m_context.world->Runtime().map,
+                                                                .map = m_context.world->CurrentMap(),
                                                                 .scene = Terrain::CullingScene::CharacterSelect,
                                                                 .fixedHeight = CameraState().fixedHeight};
             if (auto rebuilt = FrontEnd::RebuildPreview(Preview(), m_create.ChosenClass(), m_selectionModels,

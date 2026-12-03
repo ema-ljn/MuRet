@@ -144,8 +144,7 @@ struct SkillHero
 {
     explicit SkillHero(std::uint8_t skill, std::uint8_t heroClass = Knight, std::int32_t map = 0)
     {
-        auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         auto& hero = Hero();
         hero.alive = true;
@@ -660,7 +659,7 @@ TEST(HeroSkillsTest, AKnightAimsAtTheChosenAndAsksForTheWeaponSkill)
             EXPECT_EQ(movement.weaponSkill.active, 1u);
             EXPECT_EQ(movement.weaponSkill.slot, 0u);
             EXPECT_EQ(movement.weaponSkill.target, static_cast<std::int32_t>(ChosenSlot));
-            EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+            EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
         }
     }
     // 0x57d617: a chosen one that 0x558bb0 does not let be attacked (an NPC) goes as −1.

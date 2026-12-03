@@ -10,7 +10,6 @@
 #include "Audio/SoundId.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "ChaosMix/ChaosMixState.h"
-#include "Maps/MapId.h"
 #include "Ui/ChatInput.h"
 #include "Ui/ChatLog.h"
 #include "Chat/ChatRuntime.h"
@@ -27,7 +26,6 @@
 #include "Kernel/GameContext.h"
 #include "Kernel/GuildBattle.h"
 #include "Kernel/ISoundRequests.h"
-#include "Kernel/ItemState.h"
 #include "Kernel/ModelSounds.h"
 #include "Kernel/MouseState.h"
 #include "Kernel/NpcGrids.h"
@@ -66,7 +64,6 @@
 #include "MapScripts/Crywolf/CrywolfObjectState.h"
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <memory>
@@ -130,16 +127,12 @@ struct RuntimeStates
     std::array<std::int32_t, 5> selectedTargets{-1, -1, -1, -1, -1};
     Kernel::ChosenNpc chosenNpc{};
     Kernel::WorldTextQueue worldTexts{};
-    Kernel::ItemState cursorItem{};
-    std::int32_t cursorItemCount = 0;
-    Kernel::CursorGrid cursorGrid = Kernel::CursorGrid::None;
     std::optional<Audio::SoundId> lastSoundId{};
     std::int32_t objectSelectionCount = 0;
     Kernel::CrywolfGlobals crywolf{};
     Kernel::CameraTour cameraTour{};
     Kernel::ObjectCollapse objectCollapse{};
     bool serialEntry = false;
-    Maps::MapId map = Maps::NoMap;
     Kernel::CastleSiegeFlags castleFlags{};
     Kernel::GuildBattle guildBattle{};
     Kernel::NpcGrids npcGrids{};
@@ -147,14 +140,8 @@ struct RuntimeStates
     bool drawingEnabled = false;
     std::optional<Kernel::SceneId> orderedScene{};
     std::uint8_t loadingOnceFlag = 0;
-    std::uint8_t ownRecordDepth = 0;
-    std::array<std::uint8_t, 256> skillDepths{};
     std::array<Kernel::PetStats, Kernel::PetStatsCount> pets{};
     Kernel::PetTooltipQuery petTooltipQuery{};
-    std::int32_t heroSlot = 0;
-    std::size_t hero = 0;
-    std::int32_t slot78a6758 = 0;
-    std::int32_t heroCellLayer = 0;
     std::int32_t lastAttacker = 0;
     std::uint32_t lastShotSkill = 0;
     Kernel::ModelSoundTable modelSounds{};
@@ -294,18 +281,15 @@ WorldRuntime::~WorldRuntime() = default;
 WorldRuntime::WorldRuntime(std::unique_ptr<Session::RuntimeStates> states)
     : RuntimeModules(std::move(states)), fatalDataMessage(States().fatalDataMessage), hud(States().hud),
       mouse(States().mouse), selectedTargets(States().selectedTargets), chosenNpc(States().chosenNpc),
-      worldTexts(States().worldTexts), cursorItem(States().cursorItem), cursorItemCount(States().cursorItemCount),
-      cursorGrid(States().cursorGrid), lastSoundId(States().lastSoundId),
+      worldTexts(States().worldTexts), lastSoundId(States().lastSoundId),
       objectSelectionCount(States().objectSelectionCount), crywolf(States().crywolf), cameraTour(States().cameraTour),
-      objectCollapse(States().objectCollapse), serialEntry(States().serialEntry), map(States().map),
-      castleFlags(States().castleFlags), guildBattle(States().guildBattle), npcGrids(States().npcGrids),
-      warehouseLock(States().warehouseLock), drawingEnabled(States().drawingEnabled),
-      orderedScene(States().orderedScene), loadingOnceFlag(States().loadingOnceFlag),
-      ownRecordDepth(States().ownRecordDepth), skillDepths(States().skillDepths), pets(States().pets),
-      petTooltipQuery(States().petTooltipQuery), heroSlot(States().heroSlot), hero(States().hero),
-      slot78a6758(States().slot78a6758), heroCellLayer(States().heroCellLayer), lastAttacker(States().lastAttacker),
-      lastShotSkill(States().lastShotSkill), modelSounds(States().modelSounds), healthBars(States().healthBars),
-      namedBones(States().namedBones), audio(States().audio), sounds(States().sounds), music(States().music)
+      objectCollapse(States().objectCollapse), serialEntry(States().serialEntry), castleFlags(States().castleFlags),
+      guildBattle(States().guildBattle), npcGrids(States().npcGrids), warehouseLock(States().warehouseLock),
+      drawingEnabled(States().drawingEnabled), orderedScene(States().orderedScene),
+      loadingOnceFlag(States().loadingOnceFlag), pets(States().pets), petTooltipQuery(States().petTooltipQuery),
+      lastAttacker(States().lastAttacker), lastShotSkill(States().lastShotSkill), modelSounds(States().modelSounds),
+      healthBars(States().healthBars), namedBones(States().namedBones), audio(States().audio), sounds(States().sounds),
+      music(States().music)
 {
 }
 

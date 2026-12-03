@@ -10,7 +10,6 @@
 #include "Skills/HeroSkills.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
 #include "Protocol/Skills/Skill.h"
 #include "Actors/WalkPath.h"
 #include "Data/Terrain/TerrainAttributes.h"
@@ -163,7 +162,7 @@ Core::Expected<void, std::string> StrikeTheTarget(std::uint8_t skill, const Kern
 std::uint8_t ReadTheSlotSkill(const HeroSkillContext& context, std::size_t slot)
 {
     Kernel::WorldState& world = context.world;
-    const Models::LogicalAccess own(world.Runtime().ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     return Kernel::OwnSkillByte(world.OwnCharacter(), slot);
 }
 

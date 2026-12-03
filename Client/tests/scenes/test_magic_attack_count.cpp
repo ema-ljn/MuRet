@@ -146,8 +146,7 @@ class MagicAttackCountTest : public ::testing::Test
 protected:
     MagicAttackCountTest()
     {
-        auto& runtime = m_world->Runtime();
-        runtime.hero = HeroSlot;
+        m_world->SetHero(HeroSlot);
         Caster() = Client::Tests::UnarmedPlayer();
         Caster().alive = true;
         Caster().key = CasterKey;
@@ -308,7 +307,7 @@ TEST_F(MagicAttackCountTest, ThePlayerLosesItsLifeDownToZero)
     m_cloth.random = Client::Crt::CrtRandom(seed);
     ASSERT_TRUE(Apply({PlayerKey}).HasValue());
     EXPECT_EQ(m_world->OwnCharacter().life, 100 - 0x30);
-    EXPECT_EQ(m_world->Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(m_world->OwnRecordDepth(), 0);
     Client::Crt::CrtRandom expected(seed);
     expected.Discard(SkillCloseRandoms + 1 + OwnRecordCloseRandoms);
     EXPECT_EQ(m_cloth.random.State(), expected.State());
@@ -329,7 +328,7 @@ TEST_F(MagicAttackCountTest, AnUnknownCasterIsTheGhostSlot)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         m_world->DrawTail().damage = {};
         m_world->Actors()[Ghost] = ActorState{};
         Target(FirstSlot).animation.action = 0;
@@ -367,7 +366,7 @@ TEST_F(MagicAttackCountTest, AMonsterCasterTakesTheActionOfItsModel)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         Caster().type = MonsterModel;
         Caster().animation = {};
         Caster().byte381 = 0;

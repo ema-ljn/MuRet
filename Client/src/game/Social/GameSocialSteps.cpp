@@ -108,7 +108,7 @@ Core::Expected<void, std::string> PressTheOkButton(const Ui::GameUiContext& cont
     Kernel::TradeState& trade = runtime.trade;
     runtime.mouse.pendingClick = false;
     runtime.RequestSound(ButtonSound);
-    if (runtime.cursorItemCount != 0)
+    if (context.world.Cursor().count != 0)
         return {};
     if (trade.changed != 0 && trade.ownOk == 0)
     {
@@ -128,7 +128,7 @@ Core::Expected<void, std::string> PressTheCancelButton(const Ui::GameUiContext& 
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     runtime.mouse.pendingClick = false;
     runtime.RequestSound(ButtonSound);
-    if (runtime.cursorItemCount != 0)
+    if (context.world.Cursor().count != 0)
         return {};
     runtime.trade.changed = 0;
     if (auto sent = SendInC3(context, Protocol::Social::WriteTradeCancel(), "0x5ed525"); !sent.HasValue())
@@ -158,7 +158,7 @@ Core::Expected<void, std::string> StepTheTradeWindow(const Ui::GameUiContext& co
         PressTheMoneyButton(context);
     if (trade.okWait > 0)
         --trade.okWait;
-    if (trade.okWait == 0 && runtime.cursorItemCount == 0 && OnTheButton(context, x, y, OkButtonLeft) &&
+    if (trade.okWait == 0 && context.world.Cursor().count == 0 && OnTheButton(context, x, y, OkButtonLeft) &&
         runtime.mouse.pendingClick)
     {
         if (auto pressed = PressTheOkButton(context); !pressed.HasValue())

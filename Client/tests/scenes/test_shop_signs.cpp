@@ -134,7 +134,7 @@ class ShopSignsTest : public ::testing::TestWithParam<std::int32_t>
 protected:
     ShopSignsTest() : m_text(m_sprites)
     {
-        Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         UseTheScreen(Screen640);
         Actor(Seller, glm::vec3(100.0f, 7.0f, 10.0f));
         Actor(Buyer, glm::vec3(100.0f, 7.0f, 10.0f));

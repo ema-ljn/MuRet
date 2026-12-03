@@ -560,7 +560,7 @@ private:
         if (packet.type != AreaAttributes)
             return {};
         // 0x4dabfc..0x4dac18: in Blood Castle, attribute 8 requests the collapse.
-        const Maps::MapId map = m_runtime.map;
+        const Maps::MapId map = m_world.CurrentMap();
         if (map >= FirstBloodCastleMap && map <= LastBloodCastleMap && packet.attribute == BloodCastleGateAttribute)
             RequestTheCollapse(map, BloodCastleCollapseType, 0, CollapseDelay);
         // 0x4dac2c..0x4dac53: 0x5f8750(x1, y1, x2 − x1 + 1, y2 − y1 + 1, attribute, 1 − pkt[5]) with the subtraction's
@@ -582,7 +582,7 @@ private:
     {
         // 0x4d69ad..0x4d69d1: with the hero's key, nothing.
         const std::size_t owner = Kernel::ActorWithKey(m_world, packet.key);
-        if (owner == m_runtime.hero)
+        if (owner == m_world.HeroIndex())
             return {};
         // 0x4d6a09..0x4d6a3e: the prefix, with sprintf into the first buffer.
         std::string line;
@@ -941,7 +941,8 @@ private:
             return {};
         case 3:
             // 0x40c221: the gate's collapse.
-            RequestTheCollapse(m_runtime.map, BloodCastleCollapseType, BloodCastleCollapseCounter, CollapseDelay);
+            RequestTheCollapse(m_world.CurrentMap(), BloodCastleCollapseType, BloodCastleCollapseCounter,
+                               CollapseDelay);
             return {};
         default:
             return {};
@@ -978,7 +979,7 @@ private:
             // 0x404ecd..0x404f0f.
             ResetThePlayState(event);
             Stop(ChaosCastleMusic);
-            const Maps::MapId map = m_runtime.map;
+            const Maps::MapId map = m_world.CurrentMap();
             if (map >= FirstChaosCastleMap && map <= LastChaosCastleMap)
             {
                 Play(ChaosCastleWaitMusic, true);
@@ -1002,7 +1003,7 @@ private:
         if (m_runtime.events.chaosCastleArea != ChaosCastleCollapseAreas[step])
             return {};
         m_runtime.events.chaosCastleArea = static_cast<std::uint8_t>(ChaosCastleCollapseAreas[step] + 1);
-        RequestTheCollapse(m_runtime.map, ChaosCastleCollapseType, ChaosCastleCollapseCounter, CollapseDelay);
+        RequestTheCollapse(m_world.CurrentMap(), ChaosCastleCollapseType, ChaosCastleCollapseCounter, CollapseDelay);
         for (const Terrain::TerrainArea& area : ChaosCastleCollapses[step])
         {
             if (auto marked = MarkTheArea(area, ChaosCastleCollapseAttribute, true, "0x405056"); !marked.HasValue())

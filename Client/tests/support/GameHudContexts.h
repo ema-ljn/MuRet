@@ -23,7 +23,7 @@ inline Ui::GameHudContext HudContextOf(Kernel::WorldState& world, Crt::CrtRandom
     Kernel::ActorState& hero = world.Hero();
     return Ui::GameHudContext{.world = world,
                               .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
+                              .ownRecordDepth = world.OwnRecordDepth(),
                               .cellXDepth = hero.cellXAccesses,
                               .cellYDepth = hero.cellYAccesses,
                               .hud = runtime.hud,

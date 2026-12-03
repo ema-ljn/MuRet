@@ -80,7 +80,7 @@ struct Picking
 {
     Picking()
     {
-        world->Runtime().hero = 0;
+        world->SetHero(0);
         Place(*world, 0, 500.0f, Players);
     }
     std::unique_ptr<WorldState> world = std::make_unique<WorldState>();
@@ -266,7 +266,7 @@ TEST(CharacterPickingTest, TheUpperFloorsCountOnlyOnTheHerosLayer)
         SCOPED_TRACE(tried.map);
         Picking tested;
         WorldState& world = *tested.world;
-        world.Runtime().map = Client::Maps::MapId{tried.map};
+        world.CurrentMap() = Client::Maps::MapId{tried.map};
         auto& mapping = tested.terrain.mapping;
         mapping = std::make_unique<Client::Data::Terrain::TerrainMapping>();
         Place(world, 1, 1250.0f, Players);
@@ -274,11 +274,11 @@ TEST(CharacterPickingTest, TheUpperFloorsCountOnlyOnTheHerosLayer)
         // The first one's cell (12, 10).
         mapping->layer1[Client::Data::Terrain::CellIndex(12, 10)] = tried.upper;
         EXPECT_EQ(PickTheCharacter(world, tested.terrain, Players, Ray.origin, Ray), 2);
-        world.Runtime().heroCellLayer = tried.upper;
+        world.HeroCellLayer() = tried.upper;
         EXPECT_EQ(PickTheCharacter(world, tested.terrain, Players, Ray.origin, Ray), 1);
         // On another map the layer does not count.
-        world.Runtime().heroCellLayer = 0;
-        world.Runtime().map = Client::Maps::MapId{1};
+        world.HeroCellLayer() = 0;
+        world.CurrentMap() = Client::Maps::MapId{1};
         EXPECT_EQ(PickTheCharacter(world, tested.terrain, Players, Ray.origin, Ray), 1);
     }
 }
@@ -288,14 +288,14 @@ struct Frame
 {
     Frame()
     {
-        world->Runtime().hero = 0;
+        world->SetHero(0);
         Place(*world, 0, 500.0f, Players);
     }
     Client::Core::Expected<void, std::string> Pick(bool alt = false)
     {
         return Client::Hud::PickInTheFrame({.world = *world,
                                             .random = random,
-                                            .ownRecordDepth = world->Runtime().ownRecordDepth,
+                                            .ownRecordDepth = world->OwnRecordDepth(),
                                             .targets = world->Runtime().selectedTargets,
                                             .altDown = alt,
                                             .ray = Ray,
@@ -352,7 +352,7 @@ TEST(CharacterPickingTest, ThePlayersFindTheirPartySlotsWhilePicking)
         SCOPED_TRACE(map);
         Picking tested;
         WorldState& world = *tested.world;
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         Name(world.Actors()[0].name, "Tejon");
         Place(world, 3, 2000.0f, Players);
         Name(world.Actors()[3].name, "Brezal");
@@ -389,7 +389,7 @@ TEST(CharacterPickingTest, IsInThePartyComparesTheNameAsAPrefix)
         SCOPED_TRACE(map);
         Picking tested;
         WorldState& world = *tested.world;
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         Client::Kernel::ActorState& actor = world.Actors()[3];
         Name(actor.name, "Brezal");
         EXPECT_FALSE(Client::Party::IsInTheParty(world, actor));
@@ -415,7 +415,7 @@ TEST(CharacterPickingTest, OverTheUiOnlyThePartyIsLookedFor)
 {
     Frame tested;
     WorldState& world = *tested.world;
-    world.Runtime().map = Client::Maps::MapId{2};
+    world.CurrentMap() = Client::Maps::MapId{2};
     world.Runtime().ui.mouseOnUi = 1;
     Name(world.Actors()[0].name, "Tejon");
     Place(world, 3, 2000.0f, Players);
@@ -455,7 +455,7 @@ TEST(CharacterPickingTest, AltOverAFloorItemAlsoLooksForTheParty)
         }
         ASSERT_TRUE(Client::Hud::PickInTheFrame({.world = world,
                                                  .random = tested.random,
-                                                 .ownRecordDepth = world.Runtime().ownRecordDepth,
+                                                 .ownRecordDepth = world.OwnRecordDepth(),
                                                  .targets = world.Runtime().selectedTargets,
                                                  .altDown = true,
                                                  .ray = Ray,
@@ -512,7 +512,7 @@ TEST(CharacterPickingTest, WithNobodyUnderTheMouseTheObjectsArePicked)
                 Place(world, 4, 3000.0f, Npcs);
             ASSERT_TRUE(Client::Hud::PickInTheFrame({.world = world,
                                                      .random = tested.random,
-                                                     .ownRecordDepth = world.Runtime().ownRecordDepth,
+                                                     .ownRecordDepth = world.OwnRecordDepth(),
                                                      .targets = world.Runtime().selectedTargets,
                                                      .altDown = alt,
                                                      .ray = Ray,
@@ -533,7 +533,7 @@ TEST(CharacterPickingTest, TheSiegeLeavesTheObjectsUnpicked)
 {
     Frame tested;
     WorldState& world = *tested.world;
-    world.Runtime().map = Client::Maps::MapId{30};
+    world.CurrentMap() = Client::Maps::MapId{30};
     world.Runtime().castleFlags.siegeActive = true;
     world.Runtime().selectedTargets[3] = 2;
     std::vector<Client::Kernel::WorldObject> objects(1);
@@ -543,7 +543,7 @@ TEST(CharacterPickingTest, TheSiegeLeavesTheObjectsUnpicked)
     world.Map().registrations.entries[2] = {.active = 1, .object = 5};
     ASSERT_TRUE(Client::Hud::PickInTheFrame({.world = world,
                                              .random = tested.random,
-                                             .ownRecordDepth = world.Runtime().ownRecordDepth,
+                                             .ownRecordDepth = world.OwnRecordDepth(),
                                              .targets = world.Runtime().selectedTargets,
                                              .ray = Ray,
                                              .mouse = tested.mouse,
@@ -563,7 +563,7 @@ TEST(CharacterPickingTest, TheListOnTheRightPicksAMember)
         SCOPED_TRACE(map);
         Frame tested;
         WorldState& world = *tested.world;
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Actors()[0].characterClass = 2;
         world.Actors()[0].type = 0x20a;
         world.OwnCharacter().words6c[0] = 0x1a;

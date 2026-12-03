@@ -370,7 +370,7 @@ Core::Expected<void, std::string> CommandATrade(const Ui::GameUiContext& context
     Ui::DelegatedPanels& delegated = runtime.panels.delegated;
     std::uint16_t level = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         level = world.OwnCharacter().level;
     }
     if (level < Chat::DefaultTradeLevel)

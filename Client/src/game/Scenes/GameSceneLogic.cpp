@@ -168,7 +168,7 @@ Effects::ModelEffectStepServices ModelEffectServicesOf(GameFrame& frame,
         // 0x5f8290/0x7d0d348 and 0x6c9dd0: the cell and the map the earthquake 0xfa reads for its cracks.
         .terrainAttributes = StepTerrain(frame).attributes.get(),
         .attributeNeighbours = Terrain::TerrainAttributeNeighboursOf(StepTerrain(frame)),
-        .map = &frame.context.world->Runtime().map,
+        .map = &frame.context.world->CurrentMap(),
         // 0x5227ca: the crack 0xfb writes the logic step's camera shake.
         .cameraShake = &CameraInputState(frame).shake,
         // 0x41ed10(id, 0, 0): RequestSound dispatches it without taking rand().
@@ -204,7 +204,7 @@ Effects::ModelEffectStepServices ModelEffectServicesOf(GameFrame& frame,
                                                 .extra = 0});
         },
         // The own record (0x7681eb4) of the 0xf4 that the 0xf3's step drops (Effects/BlastModelEffects).
-        .ownRecordDepth = &frame.context.world->Runtime().ownRecordDepth,
+        .ownRecordDepth = &frame.context.world->OwnRecordDepth(),
         .ownRecordCount = &frame.context.world->OwnCharacter().bytef04};
 }
 
@@ -392,7 +392,8 @@ Core::Expected<void, std::string> StepTheJoints(GameFrame& frame)
     { return Effects::HitTheArrow(arrow, ArrowContext(frame, terrainHeight)); };
     // 0x53b548: the 0x61c/0 compares its owner with the hero ([0x743a170]).
     const auto actors = frame.context.world->Actors();
-    const Kernel::ActorState* hero = runtime.hero < actors.size() ? &actors[runtime.hero] : nullptr;
+    const Kernel::ActorState* hero =
+        frame.context.world->HeroIndex() < actors.size() ? &actors[frame.context.world->HeroIndex()] : nullptr;
     // 0x539a50..0x539add and 0x53b569..0x53b5b1: the 0x613 of width 80 and the hero's 0x61c/0 read the siege and
     // 0x5f82c0's attribute and send the hero's targets.
     const Joints::JointKernels::VolleyServices volley{.siegeActive = runtime.castleFlags.siegeActive,
@@ -412,12 +413,13 @@ Core::Expected<void, std::string> StepTheParticles(GameFrame& frame)
     auto& runtime = frame.context.world->Runtime();
     Kernel::WorldState& world = *frame.context.world;
     return Effects::StepGameParticles(
-        world.Particles(), frame.context.cloth->random, runtime.map, TerrainHeightOf(frame), frame.worldClock,
-        Effects::ParticleOwnersAmong(world.Map().objects), Effects::ParticleActorActionsAmong(world.Actors()),
-        Effects::ParticleTextureHeightsOf(frame.worldModels), &DynamicLight(frame).Lighting(),
-        Effects::ParticleActorHandsAmong(world.Actors(), runtime.hero), Effects::ParticleOwnerBonesOf(world),
-        [&](Audio::SoundId sound) { runtime.RequestSound(sound); }, Effects::ParticleOwnerStatesOf(world),
-        &frame.sprites);
+        world.Particles(), frame.context.cloth->random, frame.context.world->CurrentMap(), TerrainHeightOf(frame),
+        frame.worldClock, Effects::ParticleOwnersAmong(world.Map().objects),
+        Effects::ParticleActorActionsAmong(world.Actors()), Effects::ParticleTextureHeightsOf(frame.worldModels),
+        &DynamicLight(frame).Lighting(),
+        Effects::ParticleActorHandsAmong(world.Actors(), frame.context.world->HeroIndex()),
+        Effects::ParticleOwnerBonesOf(world), [&](Audio::SoundId sound) { runtime.RequestSound(sound); },
+        Effects::ParticleOwnerStatesOf(world), &frame.sprites);
 }
 
 Core::Expected<void, std::string> StepTheCameraTour(GameFrame& frame)

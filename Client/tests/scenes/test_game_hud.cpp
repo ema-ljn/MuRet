@@ -594,8 +594,8 @@ TEST_F(GameHudTest, TheLorenciaFrameDrawsTheQuadsOfTheTrace)
     for (std::size_t i = 0; i < quads.size(); ++i)
         ExpectTheTraceQuad(quads[i], trace[i]);
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
-    EXPECT_EQ(world.Runtime().skillDepths[0x2c], 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
+    EXPECT_EQ(world.SkillDepths()[0x2c], 0);
     // Life below 20 %: the sound 0x22 of 0x5a97c3.
     EXPECT_EQ(sound, Client::Audio::SoundId{0x22});
     // The only text is the helper's name, which ends at x = 575 + 50.
@@ -614,7 +614,7 @@ TEST_F(GameHudTest, TheBaseStateSpendsTheRandomsOfItsAccessesAndLeavesTheTextCol
 
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
     EXPECT_EQ(Hero().cellXAccesses, 0);
     EXPECT_EQ(Hero().cellYAccesses, 0);
     EXPECT_TRUE(text.texts.empty());
@@ -657,7 +657,7 @@ TEST_F(GameHudTest, TheLifeAndTheManaPacketsMoveTheOrbs)
 // one, with the clock's u: ((int) T % 100000) · speed.
 TEST_F(GameHudTest, TarkanSlidesItsTwoSandsWithTheClock)
 {
-    world.Runtime().map = Client::Maps::MapId{8};
+    world.CurrentMap() = Client::Maps::MapId{8};
     worldClock = 123456.75f;
     ASSERT_TRUE(Hud().HasValue());
 
@@ -678,7 +678,7 @@ TEST_F(GameHudTest, TarkanSlidesItsTwoSandsWithTheClock)
 // slow one additive, and 0x576353c at 0.
 TEST_F(GameHudTest, CrywolfDrawsItsSmokeOnce)
 {
-    world.Runtime().map = Client::Maps::MapId{34};
+    world.CurrentMap() = Client::Maps::MapId{34};
     world.Runtime().crywolf.sandOverlay = 1;
     ASSERT_TRUE(Hud().HasValue());
 
@@ -855,7 +855,7 @@ TEST_F(GameHudTest, TheOpenSkillListDrawsTheNativeRowsColorsAndAccesses)
     EXPECT_EQ(icons.back().color, (Color{1.0f, 0.9f, 0.8f, 1.0f}));
     const int listDraws = 44 * 60 + 43 * SkillIconDraws;
     EXPECT_EQ(random.State(), Advanced(CrtRandom(Seed), HudBaseDraws + SkillIconDraws + listDraws).State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 TEST_F(GameHudTest, TheOpenListAddsRavenCommandsOnlyWhenTheRavenExists)
@@ -930,7 +930,7 @@ TEST_F(GameHudTest, TheEighteenthChildDrawsThePartyAndTheCommands)
     {
         SCOPED_TRACE(map);
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().panels.party = 1;
         sprites.Begin(Screen640);
         const auto party = Hud();
@@ -944,7 +944,7 @@ TEST_F(GameHudTest, TheEighteenthChildDrawsThePartyAndTheCommands)
         EXPECT_EQ(world.Runtime().hud.partyX, 0x1c2);
 
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().panels.delegated.commands = 1;
         sprites.Begin(Screen640);
         const auto commands = Hud();
@@ -972,7 +972,7 @@ TEST_F(GameHudTest, TheNpcWindowsAndTheKeypadAreDrawn)
     {
         SCOPED_TRACE(map);
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().panels.npcShop = 1;
         sprites.Begin(Screen640);
         const auto shop = Hud();
@@ -983,7 +983,7 @@ TEST_F(GameHudTest, TheNpcWindowsAndTheKeypadAreDrawn)
         EXPECT_EQ(world.Runtime().ui.npcWindowX, 0x104);
 
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().panels.warehouse = 1;
         world.Runtime().ui.field78abb20 = 1;
         sprites.Begin(Screen640);
@@ -1004,7 +1004,7 @@ TEST_F(GameHudTest, TheHudDrawsThePanel2000ThroughItsWindowPass)
     {
         SCOPED_TRACE(map);
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().panels.panel2000 = 1;
         sprites.Begin(Screen640);
         const auto drawn = Hud();
@@ -1115,7 +1115,7 @@ TEST_F(GameHudTest, TheThirteenthChildDrawsTheShopSigns)
     {
         SCOPED_TRACE(map);
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         Client::Kernel::ActorState& owner = world.Actors()[4];
         owner.alive = true;
         owner.seen = true;
@@ -1189,7 +1189,7 @@ TEST_F(GameHudTest, TheEventObjectsWithoutTheirPacketsDrawNothing)
                                     std::pair{18, Client::Events::EventMapKind::ChaosCastle}})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = Client::Maps::MapId{static_cast<std::int32_t>(map)};
+        world.CurrentMap() = Client::Maps::MapId{static_cast<std::int32_t>(map)};
         world.Runtime().events.eventObject = Client::Events::EventMapObject{.kind = kind};
         const auto drawn = Hud();
         EXPECT_TRUE(drawn.HasValue()) << drawn.Error();
@@ -1224,7 +1224,7 @@ TEST_F(GameHudTest, TheCastleObjectsDrawTheirPointsAndTime)
         {
             SCOPED_TRACE(projecting);
             world.Runtime() = Client::Kernel::WorldRuntime{};
-            world.Runtime().map = Client::Maps::MapId{probe.map};
+            world.CurrentMap() = Client::Maps::MapId{probe.map};
             world.Runtime().events.eventObject = Client::Events::EventMapObject{
                 .kind = probe.kind, .field10 = probe.state, .field14 = {900, 1000, 70, 42}};
             text.texts.clear();
@@ -1267,7 +1267,7 @@ TEST_F(GameHudTest, TheEventCountdownDrawsTheSecondsLeftAndExpires)
     {
         SCOPED_TRACE(map);
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().events.eventObject = Client::Events::EventMapObject{.field08 = 12, .field0c = 1000};
         tickCount = 1000 + 12345;
         text.texts.clear();
@@ -1295,7 +1295,7 @@ TEST_F(GameHudTest, TheCrywolfNoticeIsDrawnOnAnyMap)
     {
         SCOPED_TRACE(map);
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         const auto countOf = [this](std::uint16_t slot)
         {
             const std::vector<DrawnQuad> quads = QuadsOf(sprites);
@@ -1417,7 +1417,7 @@ TEST_F(GameHudTest, TheChosenObjectDrawsTheLeanOrTheSitCursor)
     for (const Case object : {Case{0, 0x85, 8}, Case{1, 0x3c, 8}, Case{2, 0x5b, 8}, Case{3, 0x26, 8}, Case{0, 0x3c, 9},
                               Case{1, 0x85, 9}, Case{3, 8, 9}, Case{7, 0x27, 9}, Case{30, 0x4d, 9}})
     {
-        runtime.map = Client::Maps::MapId{object.map};
+        world.CurrentMap() = Client::Maps::MapId{object.map};
         map.objects[1].type = object.type;
         sprites.Begin(Screen640);
         const auto drawn = Cursor();
@@ -1469,7 +1469,7 @@ TEST_F(GameHudTest, TheAttackCursorFollowsWhetherTheChosenCanBeAttacked)
     for (const Case& test : Cases)
     {
         SCOPED_TRACE(test.map);
-        runtime.map = Client::Maps::MapId{test.map};
+        world.CurrentMap() = Client::Maps::MapId{test.map};
         chosen.byte88 = test.object;
         controlDown = test.control;
         sprites.Begin(Screen640);
@@ -1479,7 +1479,7 @@ TEST_F(GameHudTest, TheAttackCursorFollowsWhetherTheChosenCanBeAttacked)
         EXPECT_EQ(quads[0].slot, test.slot);
     }
     // The mouse over the UI does not attack.
-    runtime.map = Client::Maps::MapId{0};
+    world.CurrentMap() = Client::Maps::MapId{0};
     chosen.byte88 = 2;
     runtime.ui.mouseOnUi = 1;
     sprites.Begin(Screen640);
@@ -1509,7 +1509,7 @@ TEST_F(GameHudTest, TheMouseOverAStatusIconShowsItsHelp)
     const auto drawn = Hud();
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_EQ(random.State(), away.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
     const auto record = data.skills->Record(0xcc);
     ASSERT_TRUE(record.has_value());
     std::string name;
@@ -1565,7 +1565,7 @@ TEST_F(GameHudTest, TheMainBarDrawsTheFriendAndLetterIcons)
     {
         SCOPED_TRACE(map);
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         Client::Ui::OldWindowManager& windows = world.Runtime().oldWindows;
         windows.windowList.list.waiting.push_back(7);
         windows.windowList.list.newLetter = 1;
@@ -1650,7 +1650,7 @@ TEST_F(GameHudTest, TheSwitchHoldersDrawOneLinePerShownHalfInsideTheZone)
     {
         SCOPED_TRACE(map);
         world.Runtime() = Client::Kernel::WorldRuntime{};
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().castleSiege.castleSiegeInfo = SwitchHolders();
         Hero().cellX = 150;
         Hero().cellY = 230;

@@ -64,13 +64,13 @@ Movement::GateDecision DecideGate(std::size_t index, const Tables::GateRecord& g
     const Kernel::OwnCharacterRecord& own = context.world.OwnCharacter();
     const Movement::GateCheckState state{.x = hero.cellX,
                                          .y = hero.cellY,
-                                         .map = runtime.map,
+                                         .map = context.world.CurrentMap(),
                                          .level = own.level,
                                          .characterClass = hero.characterClass,
                                          .mount = static_cast<std::int16_t>(own.equipment[MountSlot].id),
                                          .wings = static_cast<std::int16_t>(own.equipment[WingsSlot].id),
                                          .alternateMount = context.alternateMount,
-                                         .alternateMountActive = runtime.cursorItemCount > 0,
+                                         .alternateMountActive = context.world.Cursor().count > 0,
                                          .warpCounter = runtime.movement.warpCounter,
                                          .elapsedMs = context.ticksMs - runtime.movement.lastTeleportMs,
                                          .heroGateBlocked = hero.byte399 != 0,
@@ -86,8 +86,7 @@ bool PassesSilentLevelCheck(std::size_t index, const Tables::GateRecord& gate, c
     {
         return true;
     }
-    const Models::LogicalAccess access(context.world.Runtime().ownRecordDepth, context.random,
-                                       Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const Movement::GateDecision decision = DecideGate(index, gate, context);
     // At gate 28 only an insufficient level produces none of these effects.
     return decision.request.has_value() || decision.clearWarpPending || decision.waitSteps != 0 ||
@@ -132,7 +131,7 @@ Core::Expected<Movement::GateDecision, std::string> ApplyEligibleGate(std::size_
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     // 0x59a172..0x59adc7: stays open during the send, counter and resets, and closes at the end.
-    const Models::LogicalAccess access(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     Movement::GateDecision decision = DecideGate(index, gate, context);
     if (decision.waitSteps != 0)
     {
@@ -177,8 +176,7 @@ void AppendDecision(Movement::GateDecision& result, const Movement::GateDecision
 
 Core::Expected<Movement::GateDecision, std::string> CheckGameGates(const GameGateContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.hero >= context.world.Actors().size())
+    if (context.world.HeroIndex() >= context.world.Actors().size())
     {
         return Core::Unexpected(std::string("0x599ef0: el héroe publicado no está en el pool"));
     }
@@ -187,7 +185,7 @@ Core::Expected<Movement::GateDecision, std::string> CheckGameGates(const GameGat
     for (std::size_t index = 0; index < Tables::GateCount && index < context.gates.Count(); ++index)
     {
         const auto gate = Tables::ReadGateRecord(context.gates, index);
-        if (!gate || gate->flag != 1 || Maps::MapId{gate->map} != runtime.map ||
+        if (!gate || gate->flag != 1 || Maps::MapId{gate->map} != context.world.CurrentMap() ||
             !ContainsWithAccesses(*gate, hero, context))
         {
             continue;

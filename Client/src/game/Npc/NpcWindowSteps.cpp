@@ -289,7 +289,7 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
     ChaosMix::ChaosMixState& mix = runtime.chaosMix;
     std::uint32_t zen = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         zen = context.world.OwnCharacter().zen;
     }
     if (mix.mixPrice >= zen)
@@ -344,7 +344,7 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
                 return shown;
             break;
         }
-        if (runtime.cursorItemCount > 0)
+        if (context.world.Cursor().count > 0)
             break;
         runtime.trade.warningKind = MixChoice;
         runtime.trade.warningByte = NoAnswerYet;
@@ -427,7 +427,7 @@ Core::Expected<void, std::string> PriceTheRepairOfEverything(Kernel::WorldState&
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
     runtime.npcWindows.repairAllPrice = 0;
-    const Models::LogicalAccess own(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     const auto table = [items]() -> Core::Expected<const Tables::ItemTable*, std::string>
     {
         if (items == nullptr)
@@ -548,8 +548,9 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
         if (yes)
         {
             // 0x5d8e0d..0x5d905d: C1 04 33 with [0x78a6758] in C3.
-            if (auto sent = Ui::SendInC3(context, Npc::WriteSell(static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff)),
-                                         "0x5d8e1a: el C1 04 33");
+            if (auto sent = Ui::SendInC3(
+                    context, Npc::WriteSell(static_cast<std::uint8_t>(context.world.Cursor().slot78a6758 & 0xff)),
+                    "0x5d8e1a: el C1 04 33");
                 !sent.HasValue())
                 return sent;
             return {};
@@ -585,7 +586,7 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
 Core::Expected<bool, std::string> SellTheCursorItem(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const Kernel::ItemState& cursor = runtime.cursorItem;
+    const Kernel::ItemState& cursor = context.world.Cursor().item;
     // 0x5deca7..0x5ded0e: the level is read before the IsOpen, which draws its rand().
     if (!panels.IsOpen(Ui::NpcShopPanel))
         return false;
@@ -609,8 +610,9 @@ Core::Expected<bool, std::string> SellTheCursorItem(const Ui::GameUiContext& con
     // 0x5dee7f..0x5df416.
     runtime.trade.warningByte = NoAnswerYet;
     runtime.trade.warningKind = 0;
-    if (auto sent = Ui::SendInC3(context, Npc::WriteSell(static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff)),
-                                 "0x5dee8e: el C1 04 33");
+    if (auto sent =
+            Ui::SendInC3(context, Npc::WriteSell(static_cast<std::uint8_t>(context.world.Cursor().slot78a6758 & 0xff)),
+                         "0x5dee8e: el C1 04 33");
         !sent.HasValue())
         return Core::Unexpected(std::move(sent).Error());
     return true;
@@ -624,7 +626,7 @@ Core::Expected<void, std::string> MoveTheWarehouseMoney(const Ui::GameUiContext&
     Ui::DialogState& dialogs = runtime.dialogs;
     const std::int32_t money = runtime.chatInput.typedMoney;
     // 0x6270ed..0x62820a: with the own record open, which closes at the end (3848 rand()).
-    const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const Kernel::OwnCharacterRecord& record = world.OwnCharacter();
     const auto amount = static_cast<std::uint32_t>(money);
     if (runtime.trade.field78abacc == 0)

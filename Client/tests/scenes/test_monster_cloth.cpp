@@ -21,7 +21,6 @@
 #include "Assets/FaunaModels.h"
 #include "Actors/Drawing/GameCharacters.h"
 #include "Kernel/DrawTailState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Particles/Sprites.h"
 #include "Terrain/TerrainLighting.h"
@@ -193,8 +192,8 @@ protected:
     {
         m_world = std::make_unique<Client::Kernel::WorldState>();
         m_faunaModels.Bind(&m_models);
-        m_world->Runtime().map = Client::Maps::MapId{0};
-        m_world->Runtime().hero = 42;
+        m_world->CurrentMap() = Client::Maps::MapId{0};
+        m_world->SetHero(42);
         m_terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         m_terrain.attributes->cells.fill(0);
         m_light = std::make_unique<Client::Terrain::TerrainLighting>();
@@ -329,7 +328,7 @@ TEST_F(MonsterClothTest, ALorenciaFrameBuildsTheClothOnMeshTwoAndStepsItFiveTime
 
 TEST_F(MonsterClothTest, ADeviasClothPersistsAcrossFrames)
 {
-    m_world->Runtime().map = Client::Maps::MapId{2};
+    m_world->CurrentMap() = Client::Maps::MapId{2};
     ActorState& monster = Monster(Spider);
     ClothWorld expectedWorld = m_clothWorld;
 
@@ -354,7 +353,7 @@ TEST_F(MonsterClothTest, ADeviasClothPersistsAcrossFrames)
 // particles.
 TEST_F(MonsterClothTest, InBloodCastleTheMagicSkeletonStepsItsClothBeforeTheBodyCase)
 {
-    m_world->Runtime().map = Client::Maps::MapId{11};
+    m_world->CurrentMap() = Client::Maps::MapId{11};
     Monster(MagicSkeleton);
 
     const auto result = Draw(Pass());

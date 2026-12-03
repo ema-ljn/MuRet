@@ -125,7 +125,7 @@ TEST_F(SelectionStateTest, TheListEndsTheWarAndMarksTheHerosGuild)
     guild.warType = 1;
     guild.rivalIndex = 4;
     guild.rival = {'R', 'i', 'v', 'a', 'l', '\0', '\0', '\0', '\0'};
-    m_world.Runtime().hero = 7;
+    m_world.SetHero(7);
     m_world.Actors()[7].alive = true;
     m_world.Actors()[7].word1f2 = 2;
     auto& partner = m_world.Actors()[20];
@@ -414,14 +414,14 @@ TEST_F(SelectionStateTest, DrawingWritesAllFiveHeightsAndLeavesTheirPositionsAnd
 // outside them, the construction does not move it and the draw does not give it the selection's Z.
 TEST_F(SelectionStateTest, TheCameraFollowsAHeroPublishedByTheGame)
 {
-    m_world.Runtime().hero = 4;
+    m_world.SetHero(4);
     m_input.hero = {7.0f, 8.0f, 9.0f};
     ASSERT_TRUE(ApplyList(List({Entry(0), Entry(4)})).HasValue());
     EXPECT_EQ(m_input.hero, m_state.Slots()[4].position);
     m_state.DrawSelection(m_input);
     EXPECT_EQ(m_input.hero.z, 163.0f);
 
-    m_world.Runtime().hero = 237;
+    m_world.SetHero(237);
     m_input.hero = {7.0f, 8.0f, 9.0f};
     ASSERT_TRUE(ApplyList(List({Entry(0), Entry(4)})).HasValue());
     EXPECT_EQ(m_input.hero, (glm::vec3{7.0f, 8.0f, 9.0f}));
@@ -495,12 +495,12 @@ TEST_F(SelectionStateTest, TheFiveSlotsAreTheFirstRecordsOfTheDurablePool)
 // leave it in the pool's WorldRuntime, not in a copy of the selection.
 TEST_F(SelectionStateTest, TheTablesWriteTheLiveMapOfTheWorldState)
 {
-    EXPECT_EQ(Client::Maps::Number(m_world.Runtime().map), 55);
+    EXPECT_EQ(Client::Maps::Number(m_world.CurrentMap()), 55);
     m_state.BorrowTerrain(Client::Maps::MapId{8}, nullptr);
-    EXPECT_EQ(Client::Maps::Number(m_world.Runtime().map), 8);
+    EXPECT_EQ(Client::Maps::Number(m_world.CurrentMap()), 8);
     EXPECT_EQ(Client::Maps::Number(m_state.Map()), 8);
     m_state.RetainTerrain(Client::Maps::MapId{54}, TerrainOf(100.0f));
-    EXPECT_EQ(Client::Maps::Number(m_world.Runtime().map), 54);
+    EXPECT_EQ(Client::Maps::Number(m_world.CurrentMap()), 54);
     EXPECT_EQ(Client::Maps::Number(m_state.Map()), 54);
 }
 
@@ -676,7 +676,7 @@ TEST_F(GoldenSelectionStateTest, TheFirstListUsesLoginTablesAndOnlyTheNextConstr
     ASSERT_TRUE(state.IsInitialized());
     EXPECT_EQ(Client::Maps::Number(state.Map()), 54);
     // 0x633f20 leaves the 54 as the WorldState's current world (06, "Al entrar").
-    EXPECT_EQ(Client::Maps::Number(world.Runtime().map), 54);
+    EXPECT_EQ(Client::Maps::Number(world.CurrentMap()), 54);
     EXPECT_EQ(input.map, 54u);
     EXPECT_EQ(input.hero.z, 987.0f);
     EXPECT_EQ(state.Slots()[0].revision, 1u);

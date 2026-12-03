@@ -5,13 +5,11 @@
 #include "Audio/SoundId.h"
 #include "GameApi.h"
 #include "Kernel/ISoundRequests.h"
-#include "Maps/MapId.h"
 #include "Render/PackedColor.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/TextStyle.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldTextQueue.h"
-#include "Kernel/ItemState.h"
 #include "Kernel/ChosenNpc.h"
 #include "Kernel/MouseState.h"
 #include "Kernel/HeldModules.h"
@@ -192,23 +190,6 @@ struct HudState : HudModules
     glm::vec3 uiItemAngles{};
 };
 
-// 0x78ab9b8, the cursor item's grid: a pointer in the .bss (0 at start). Picking up from a grid (0x5c52e2, with that
-// grid) and from the equipment, and MoveHero (0x5c2d37 and 0x59bf32, with 0x78a9bb0) write it. MuRet picks up from the
-// inventory, the trade and personal shop grids (CL9 milestone 7, 0x5c4110) and the NPC shop, warehouse, chaos box and
-// trainer grids (CL9 milestone 6). 0x5be150 returns the item to the own trade grid and to the shop's (0x5be191 and
-// 0x5be3eb); the other's (0x78a5a20) has no branch and goes on like the inventory's.
-enum class CursorGrid : std::uint8_t
-{
-    None,         // 0
-    Inventory,    // 0x78a9bb0
-    OwnTrade,     // 0x78a92a8
-    OtherTrade,   // 0x78a5a20
-    PersonalShop, // 0x78ab0b8
-    NpcGrid,      // 0x78a7070
-    ChaosBox,     // 0x7d2d380
-    TrainerBox,   // 0x723c80
-};
-
 // The pets of 0x723960 (CL9 milestone 4): 0x14 bytes per type, three (0x420cd0 zeroes fifteen dwords).
 inline constexpr std::size_t PetStatsCount = 3;
 inline constexpr std::size_t RavenPetStats = 0;
@@ -287,13 +268,6 @@ struct GAME_API WorldRuntime : RuntimeModules
     // 0x723c18: the 3D texts' queue (WorldTexts.h). 0x4381f0 fills it from the characters' body (0x4fd603, the 0xc5)
     // and its drawing (0x4383f0) empties it each game frame.
     WorldTextQueue& worldTexts;
-    // 0x7879f80: the cursor item, a 0x48-byte ItemState in the .bss. 0x5f7b10 draws it (CL8 milestone 4).
-    Kernel::ItemState& cursorItem;
-    // 0x7879fbc, cursorItem's +0x3c (occupied): above 0 with an item on the cursor. MuRet keeps it apart, and whoever
-    // picks up or drops the item writes both.
-    std::int32_t& cursorItemCount;
-    // 0x78ab9b8: the grid the cursor item came from (CL8 milestone 4).
-    CursorGrid& cursorGrid;
     std::optional<Audio::SoundId>& lastSoundId;
     // 0x7d365a0, .bss 0. 0x6061c0 reads the retained count before 0x60657a; 0x6063d0 produces it only for Icarus,
     // Chaos Castle and the siege. Kalima keeps 0 after the successful pass's reset.
@@ -308,13 +282,6 @@ struct GAME_API WorldRuntime : RuntimeModules
     // and its window's close button (0x5e74b6); 94 with another type leaves it as it is. Read by the WndProc's Enter
     // (0x4b5616 and 0x4b8888) and, with 0x6c7b8c at 0, its keys (Events/EventChipWindow.h).
     bool& serialEntry;
-    // DAT_006c9dd0, the current world. Whoever calls 0x61a560 writes it just before (05, "La carpeta de cada mapa"):
-    // the login with 55 (06, "El login, al entrar") and the selection with 54 in 0x633f20 (06, "Al entrar"). That 54
-    // stays in the world's load and in scene 5's wait, which runs with what the selection left until the F3 03 reply
-    // writes the game's (06, "La entrada al mundo", step 1 and row 1).
-    // The −1 before the first write is the one MuRet already used; the original's initial value is unread. With −1,
-    // 0x511290 does not add the pet's shift (06, CL7.3 B).
-    Maps::MapId& map;
     CastleSiegeFlags& castleFlags;
     GuildBattle& guildBattle;
     // The NPC windows' grids (the shop's and the warehouse's, the chaos box and the trainer's box) and the chaos box's
@@ -336,34 +303,12 @@ struct GAME_API WorldRuntime : RuntimeModules
     // selection clears it just before going to scene 3 (0x633efe, 0x634469, 0x634631) and 0x6356f0 sets it
     // (0x635980). Nothing else writes it.
     std::uint8_t& loadingOnceFlag;
-    // How many accesses hold the own record open ([0x7681eb4], 0xf08 bytes).
-    std::uint8_t& ownRecordDepth;
-    // How many accesses hold each Skill.bmd entry open, by skill.
-    std::array<std::uint8_t, 256>& skillDepths;
     // 0x723960: what the A9 writes for each pet (0x421db0 and 0x4221d0, Protocol/Pets/PetInfo.h), by type: 0 the
     // raven and 1 the horse. 0x420cd0 zeroes the three. The horse's level ([0x72397c]) is read by 0x4225d0 (the low
     // byte) and 0x422930; the raven's ([0x723968]) by the leadership requirement of 0x1a5 (0x5bf027) and 0x422930.
     std::array<PetStats, PetStatsCount>& pets;
     // 0x723914, 0x723918 and 0x72391c: which item the pets' tooltip (0x422990) asked the A9 for.
     PetTooltipQuery& petTooltipQuery;
-    // DAT_057678b0: the pool place the F3 03 reply picks for the hero, rand() % 400 (0x4c44d4, the only write; 06,
-    // "La entrada al mundo", row 3). Each reply draws it again.
-    std::int32_t& heroSlot;
-    // DAT_0743a170, the published hero, as a pool place: WinMain leaves it at 0 (0x4bafdf) and the F3 03 reply moves
-    // it to heroSlot's only after dressing it with 0x512a30 (0x4c4725). Nothing else writes it: on a second reply,
-    // until then it is the previous hero, and after the return to the selection it stays on the game's place (Q-C213).
-    std::size_t& hero;
-    // [0x78a6758], in the .bss: 0 at start. 0x5bc740, after putting an item in one of the inventory grids, compares it
-    // signed with 12 (0x5bcd0b and 0x5bd08b) and, if lower, opens the own record for the speeds (0x54fe10). Fifteen
-    // places of the inventory and game interface write it (0x44add8, 0x561b6d, 0x561bf7, 0x59bf3c, 0x5c2d5c, 0x5c5131,
-    // 0x5c5154, 0x5c51c3, 0x5c51f8, 0x5c5277, 0x5c5301, 0x5c5330, 0x5c6c15, 0x5c8edd and 0x5c8f53; *static*). MuRet has
-    // the inventory's: picking up from the grid (0x5c5301) and from the equipment (0x5c2d5c) and MoveHero (0x59bf3c),
-    // the place the cursor item came from.
-    std::int32_t& slot78a6758;
-    // 0x77f36d0, layer 1 of the hero's cell, in the .bss: 0 at start. MoveHero writes it (0x59e2ba), after the
-    // counter. The objects' step (the roofs of 0x604ab0, 0x604bc4 and 0x604c06) and the leaves' (0x637082..0x6370e5)
-    // read it, among others.
-    std::int32_t& heroCellLayer;
     // [0x5767964] (.bss, 0): the place of the last one that hit. The 18 with actions 0x78 and 0x79 (0x4cb849), the
     // 0x19 (0x4cce7d) and the 0x69 (0x4cc2e1) write it with the source, but only if they find the target (0x4cce68,
     // 0x4cc2c0), and the 0x1A (0x4cedf7) always; the place they write is 400 if they do not find whom they look for.

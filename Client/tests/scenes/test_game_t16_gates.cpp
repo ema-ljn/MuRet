@@ -39,7 +39,7 @@ TEST_P(GameT16GateTransport, EveryArchivedEntrySendsItsOwnEncryptedRequestBefore
     ASSERT_EQ(record->flag, 1);
     const auto destination = Client::Tables::ReadGateRecord(*m_data->gates, record->target);
     ASSERT_TRUE(destination.has_value());
-    m_world->Runtime().map = Client::Maps::MapId{record->map};
+    m_world->CurrentMap() = Client::Maps::MapId{record->map};
     m_world->Runtime().movement.warpCounter = 0;
     Hero().cellX = record->x1;
     Hero().cellY = record->y1;

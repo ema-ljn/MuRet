@@ -238,7 +238,7 @@ TEST(WinMainLoopTest, CrywolfAtStageFiveRequestsItsSound)
     {
         LoopTail tail;
         auto& runtime = tail.world->Runtime();
-        runtime.map = Client::Maps::MapId{CrywolfMap};
+        tail.world->CurrentMap() = Client::Maps::MapId{CrywolfMap};
         runtime.crywolf.stage = CrywolfResultStage;
         runtime.crywolf.ui.dword6c73dc = banner;
 
@@ -252,7 +252,7 @@ TEST(WinMainLoopTest, OutsideTheGameSceneTheMusicDoesNotStep)
 {
     LoopTail tail;
     auto& runtime = tail.world->Runtime();
-    runtime.map = Client::Maps::MapId{CrywolfMap};
+    tail.world->CurrentMap() = Client::Maps::MapId{CrywolfMap};
     runtime.crywolf.stage = CrywolfResultStage;
     runtime.crywolf.ui.dword6c73dc = SuccessBanner;
 
@@ -269,7 +269,7 @@ TEST(WinMainLoopTest, TheGameMusicStepsBeforeTheFrameCounterCloses)
     constexpr std::int32_t NoriaMap = 3;
     constexpr std::int32_t ForestSound = 2;
     LoopTail tail(SeedOfAForestSound);
-    tail.world->Runtime().map = Client::Maps::MapId{NoriaMap};
+    tail.world->CurrentMap() = Client::Maps::MapId{NoriaMap};
 
     tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, true);
 
@@ -288,7 +288,7 @@ TEST(WinMainLoopTest, TheCrywolfSoundNeedsItsMapAndItsStage)
     {
         LoopTail tail;
         auto& runtime = tail.world->Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        tail.world->CurrentMap() = Client::Maps::MapId{map};
         runtime.crywolf.stage = stage;
 
         tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, true);
@@ -310,8 +310,7 @@ TEST(WinMainLoopTest, TheMapMusicReadsTheDeviasChurchWithTheLoopsRandom)
     for (const auto [safeZone, draws] : {Case{1, 16 + 9}, Case{0, 9}})
     {
         LoopTail tail;
-        auto& runtime = tail.world->Runtime();
-        runtime.map = Client::Maps::MapId{DeviasMap};
+        tail.world->CurrentMap() = Client::Maps::MapId{DeviasMap};
         auto& hero = tail.world->Hero();
         hero.safeZone = safeZone;
         hero.cellX = 205;

@@ -146,7 +146,7 @@ FullSetScan ScanTheDrawnCharacter(Kernel::WorldState& world, const ScannedCharac
     FullSetScan scan;
     for (int frame = 0; frame < frames; ++frame)
     {
-        scan = ScanFullSet(character, world.OwnCharacter(), runtime.ownRecordDepth, random);
+        scan = ScanFullSet(character, world.OwnCharacter(), world.OwnRecordDepth(), random);
         runtime.fullSetScan = scan.globals;
     }
     return scan;

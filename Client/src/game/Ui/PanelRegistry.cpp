@@ -4,7 +4,6 @@
 #include "Crt/CrtRandom.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/CharacterClass.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Maps/MapId.h"
 #include "Models/LogicalAccess.h"
@@ -335,12 +334,12 @@ PanelRegistry::PanelRegistry(const GameUiContext& frame) : PanelRegistry(frame.w
 
 IPanel* PanelRegistry::PanelOf(PanelId id) const
 {
-    return m_world.Runtime().panelTable.PanelOf(id);
+    return m_world.PanelTable().PanelOf(id);
 }
 
 PanelDialogAnswer PanelRegistry::DialogAnswer() const
 {
-    IPanelDialog* dialog = m_world.Runtime().panelTable.Dialog();
+    IPanelDialog* dialog = m_world.PanelTable().Dialog();
     if (dialog == nullptr)
         return {};
     return [dialog](PanelDialogOwner owner, std::uint32_t reason) { return dialog->Answer(owner, reason); };
@@ -988,7 +987,7 @@ Core::Expected<void, std::string> PanelRegistry::StepTheObjectPanels()
 {
     if (PanelDialogHandle(m_state.delegated.panelDialog) != 0)
     {
-        IPanelDialog* dialog = m_world.Runtime().panelTable.Dialog();
+        IPanelDialog* dialog = m_world.PanelTable().Dialog();
         if (dialog == nullptr || m_frame == nullptr)
             return Core::Unexpected(
                 std::string("0x6605b0: el paso del diálogo de los paneles sin el mouse ni el reloj"));
@@ -1012,7 +1011,7 @@ Core::Expected<void, std::string> PanelRegistry::StepTheObjectPanels()
 
 Core::Expected<void, std::string> PanelRegistry::DrawTheWindows(GameHudContext& context)
 {
-    const PanelTable& table = m_world.Runtime().panelTable;
+    const PanelTable& table = m_world.PanelTable();
     for (const PanelId window : WindowsInDrawOrder)
     {
         IPanel* panel = table.WindowOf(window);

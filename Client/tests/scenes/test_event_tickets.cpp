@@ -11,6 +11,7 @@
 #include "Kernel/WorldState.h"
 #include "Kernel/ItemState.h"
 
+#include "Session/SessionContexts.h"
 #include "support/Bytes.h"
 #include "support/ItemFiles.h"
 #include "support/SameBytes.h"
@@ -63,7 +64,8 @@ TEST(EventTicketsTest, TheRightClickRequestsEachEventAndKeepsOnlyTheChaosTicket)
                                                          .input = input,
                                                          .mouseX = world->Hud().inventoryX + 15 + 20 + 5,
                                                          .mouseY = world->Hud().inventoryY + 200 + 20 + 5,
-                                                         .inventory = &services});
+                                                         .inventory = &services},
+                                                        Client::Session::HudModuleStatesOf(*world));
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         ASSERT_EQ(sent.size(), 1u);
         const auto decoded = Client::Network::Xor32Decode(sent[0].packet);

@@ -119,7 +119,7 @@ struct GameClient::Online
 GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& devices, GameClientOptions options,
                        std::optional<GameClientServer> server)
     : m_data(data), m_devices(devices), m_sounds(devices.playback), m_options(std::move(options)),
-      m_cloth{.random = Crt::CrtRandom(m_options.crtSeed)}, m_selection(m_world),
+      m_cloth{.random = Crt::CrtRandom(m_options.crtSeed)}, m_selection(m_world, m_world.Runtime().guild),
       m_onScreenMessages(m_world, m_world.Runtime().chat, devices.textMeasure, devices.screen),
       m_worldEntry{.world = m_world,
                    .selection = m_selection,

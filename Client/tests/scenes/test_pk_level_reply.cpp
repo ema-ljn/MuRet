@@ -80,7 +80,7 @@ struct Stage
     }
 
     Client::Kernel::WorldState world;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput cameraInput;
     Client::Models::ClothWorld cloth{.random = CrtRandom(0x1357)};

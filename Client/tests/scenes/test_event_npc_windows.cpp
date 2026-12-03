@@ -186,7 +186,7 @@ protected:
     void Open(std::uint8_t kind)
     {
         // Each synthetic world has already gone through the selection (0x5bbe10), like the real game.
-        Client::FrontEnd::ClearSelectionInventory(*world, random);
+        Client::FrontEnd::ClearSelectionInventory(*world, world->Runtime().chaosMix, random);
         world->Panels().eventNpc = 1;
         world->Panels().eventNpcKind = kind;
         world->Panels().inventory = 1;

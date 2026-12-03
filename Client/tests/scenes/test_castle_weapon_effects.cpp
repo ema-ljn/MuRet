@@ -1,4 +1,5 @@
 #include "Crt/CrtRandom.h"
+#include "Kernel/WorldRuntime.h"
 #include "Network/Xor32Packet.h"
 #include "Models/IModelLibrary.h"
 #include "CastleSiege/CastleWeaponEffects.h"
@@ -59,7 +60,7 @@ class CastleWeaponEffectsTest : public testing::Test
 {
 protected:
     std::unique_ptr<Client::Kernel::WorldState> world = std::make_unique<Client::Kernel::WorldState>();
-    Client::FrontEnd::SelectionState selection{*world};
+    Client::FrontEnd::SelectionState selection{*world, world->Runtime().guild};
     Client::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom{}};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;

@@ -100,7 +100,7 @@ struct Replies
     static constexpr std::uint16_t HeroKey = 0x21;
     static constexpr std::uint16_t OtherKey = 0x1234;
     Client::Kernel::WorldState world;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth;

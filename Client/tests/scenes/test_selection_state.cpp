@@ -92,7 +92,7 @@ protected:
 
     WorldState m_world;
     Client::Terrain::TerrainState m_terrain;
-    SelectionState m_state{m_world};
+    SelectionState m_state{m_world, m_world.Runtime().guild};
     Client::Camera::GameCamera m_camera;
     Client::Camera::GameCameraInput m_input;
 };
@@ -323,7 +323,7 @@ TEST_F(SelectionStateTest, TheOffsetUsesTheExactWorldGuardAndWorldEightOrTen)
     {
         SCOPED_TRACE(test.map);
         WorldState world;
-        SelectionState state(world);
+        SelectionState state(world, world.Runtime().guild);
         state.BeginSelection();
         state.RetainTerrain(Client::Maps::MapId{test.map}, TerrainOf(100.0f));
         ASSERT_TRUE(state.ApplyCharacterList(List({Entry(0, true)}), m_camera, m_input).HasValue());
@@ -507,7 +507,7 @@ TEST_F(SelectionStateTest, TheTablesWriteTheLiveMapOfTheWorldState)
 TEST_F(SelectionStateTest, MissingTablesFailExplicitlyEvenWhenTheSceneSkipsHeight)
 {
     WorldState world;
-    SelectionState state(world);
+    SelectionState state(world, world.Runtime().guild);
     state.SetScene(CullingScene::Other);
     const CharacterList events = List({Entry()});
     const auto applied = state.ApplyCharacterList(events, m_camera, m_input);
@@ -662,7 +662,7 @@ TEST_F(GoldenSelectionStateTest, TheFirstListUsesLoginTablesAndOnlyTheNextConstr
 {
     WorldState world;
     Client::Terrain::TerrainState terrain;
-    SelectionState state(world);
+    SelectionState state(world, world.Runtime().guild);
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     state.BeginSelection();
@@ -691,7 +691,7 @@ TEST_F(GoldenSelectionStateTest, AnEmptyListLoads54WithoutInventingHeroConstruct
 {
     WorldState world;
     Client::Terrain::TerrainState terrain;
-    SelectionState state(world);
+    SelectionState state(world, world.Runtime().guild);
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     input.hero = {7.0f, 8.0f, 9.0f};

@@ -69,6 +69,7 @@ struct MovementSpeedSharedState;
 namespace Client::Actors::Drawing
 {
 class CharacterCloth;
+struct GameItemRenderState;
 } // namespace Client::Actors::Drawing
 
 namespace Client::Fauna
@@ -94,6 +95,7 @@ struct DialogState;
 struct GameUiState;
 struct OldWindowManager;
 struct PanelState;
+class PanelTable;
 } // namespace Client::Ui
 
 namespace Client::Weather
@@ -182,6 +184,9 @@ public:
     [[nodiscard]] const MouseState& Mouse() const;
     [[nodiscard]] Ui::PanelState& Panels();
     [[nodiscard]] const Ui::PanelState& Panels() const;
+    // The session's panel owners (Session::GamePanelSet registers them): which module answers each panel id.
+    [[nodiscard]] Ui::PanelTable& PanelTable();
+    [[nodiscard]] const Ui::PanelTable& PanelTable() const;
     [[nodiscard]] Ui::DialogState& Dialogs();
     [[nodiscard]] const Ui::DialogState& Dialogs() const;
     [[nodiscard]] Ui::DialogBoxState& DialogBox();
@@ -282,6 +287,9 @@ public:
     // 0x7d3a0d0 and 0x7d3a0d4, Fenrir's speed: one for all characters.
     [[nodiscard]] Actors::MovementSpeedSharedState& MovementSpeed();
     [[nodiscard]] const Actors::MovementSpeedSharedState& MovementSpeed() const;
+    // The items' floor angles, glow pulse and set selections, which every drawing of an item reads and writes.
+    [[nodiscard]] Actors::Drawing::GameItemRenderState& ItemRender();
+    [[nodiscard]] const Actors::Drawing::GameItemRenderState& ItemRender() const;
     [[nodiscard]] Fauna::FaunaState& Fauna();
     [[nodiscard]] const Fauna::FaunaState& Fauna() const;
     [[nodiscard]] PoseBuffer& PoseCarry();

@@ -15,6 +15,7 @@
 #include "Camera/GameCamera.h"
 #include "Audio/SoundId.h"
 
+#include "Kernel/WorldRuntime.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
 
@@ -75,7 +76,7 @@ struct Ravens
     }
 
     Client::Kernel::WorldState world;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth;

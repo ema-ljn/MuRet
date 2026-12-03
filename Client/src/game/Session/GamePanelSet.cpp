@@ -48,9 +48,10 @@ GamePanelSet::GamePanelSet(const Kernel::WorldEntryResources& resources, GamePan
                resources.cloth.random, resources.texts, wires.send),
       m_pets(resources.world.Runtime().petWindow, wires.send), m_party(resources.world, wires.send),
       m_eventNpcs(resources.world.Runtime().events, resources.world.Runtime().tables, wires.send),
-      m_hud(resources.world, resources.cloth.random, resources.items, resources.itemSetTables)
+      m_hud(resources.world, HudModuleStatesOf(resources.world), resources.cloth.random, resources.items,
+            resources.itemSetTables)
 {
-    Ui::PanelTable& table = m_world.Runtime().panelTable;
+    Ui::PanelTable& table = m_world.PanelTable();
     table.Register(Guild::GuildPanels::Ids, m_guild);
     table.Register(CastleSiege::CastlePanels::Ids, m_castle);
     table.Register(Npc::NpcPanels::Ids, m_npc);
@@ -74,7 +75,7 @@ GamePanelSet::GamePanelSet(const Kernel::WorldEntryResources& resources, GamePan
 
 GamePanelSet::~GamePanelSet()
 {
-    Ui::PanelTable& table = m_world.Runtime().panelTable;
+    Ui::PanelTable& table = m_world.PanelTable();
     if (table.Dialog() == &m_guild)
         table.RegisterTheDialog(nullptr);
     for (const Ui::IPanel* panel :

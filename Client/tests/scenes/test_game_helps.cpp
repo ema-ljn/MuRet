@@ -4,6 +4,7 @@
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
 #include "Kernel/HudState.h"
+#include "Session/SessionContexts.h"
 #include "Tables/TextTable.h"
 #include "Render/SpriteBatch.h"
 #include "Render/SpriteVertex.h"
@@ -124,7 +125,7 @@ protected:
     Client::Core::Expected<void, std::string> Overlays(bool projecting = false)
     {
         GameHudContext context = Context(projecting);
-        return Client::Hud::DrawTheOverlays(context);
+        return Client::Hud::DrawTheOverlays(context, Client::Session::HudModuleStatesOf(context.world));
     }
 
     [[nodiscard]] std::int32_t& Mode()

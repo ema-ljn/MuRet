@@ -129,7 +129,7 @@ struct Transition
     std::filesystem::path dataRoot;
     Client::Kernel::WorldState world;
     Client::Session::ModuleStates states;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth;
@@ -744,7 +744,7 @@ TEST(WorldTransitionsTest, TransitionClosersKeepSeniorBusyAsALocalWarningWithout
     resources.textMeasure = &letters;
     resources.texts = &texts;
     Client::Crt::CrtRandom setupRandom(1);
-    Client::FrontEnd::ClearSelectionInventory(tested->world, setupRandom);
+    Client::FrontEnd::ClearSelectionInventory(tested->world, tested->world.Runtime().chaosMix, setupRandom);
     auto& runtime = tested->world.Runtime();
     tested->world.Panels().delegated.castleSiegeList = 1;
     tested->world.NpcGrids().chaosBox[0].id = 1;

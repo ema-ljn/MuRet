@@ -334,6 +334,16 @@ The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in pa
       events', the chat's and the chaos box's states and the tables, `ObjectCollapseContext` the world and the events'
       state, and the event NPC panels get the events' state and the tables when they are built. The guild hands the
       castle's owners of the panels' dialog to the castle with its `CastleData`; its own cancels only see the guild's.
+- [x] AR6.4j: the drawing. The HUD's steps and drawings take the other modules' states as one `Hud::ModuleStates`
+      (the chat, the chaos box, the inventory, the castle, the guild, the NPC windows, the events, the confirmation
+      box, the quests, the pet window, the walk and the tables), which `Session::HudModuleStatesOf` builds from the
+      world and `HudPanels` gets when it is built; the hover, the friends window and the old windows' hooks take the
+      chat state, the slides and the options the chat state, the move window the tables and the commands window the
+      guild. `GameHudContext` carries the tables, the castle's taxes and the inventory's state for the tooltips (without
+      one, the tooltip that reads it stops). The panels' owners and the actors' item render state, which every drawing
+      of an item reads, go through the world (`WorldState::PanelTable`, `WorldState::ItemRender`); the selection's world
+      takes the objects' and the events' states, the selection state the guild's and the selection's inventory reset
+      the chaos box's.
 
 **AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
 `WorldRuntime.h` is gone (if Decision 2 keeps it in).

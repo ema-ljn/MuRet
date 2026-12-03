@@ -16,6 +16,7 @@
 #include "Pets/GamePetWindow.h"
 #include "Protocol/Outgoing.h"
 #include "Quests/Quests.h"
+#include "Session/SessionContexts.h"
 #include "Ui/PanelRegistry.h"
 #include "support/NpcStates.h"
 
@@ -32,7 +33,7 @@ class WindowPanels
 public:
     WindowPanels(Kernel::WorldState& world, Crt::CrtRandom& random)
         : m_world(world), m_party(world, std::function<void(Protocol::Outgoing)>{}),
-          m_hud(world, random, nullptr, nullptr),
+          m_hud(world, Session::HudModuleStatesOf(world), random, nullptr, nullptr),
           m_npc(world, NpcStatesOf(world), random, Items::InventoryServices{}, Npc::NpcWindowSender{}),
           m_castle(world,
                    CastleSiege::CastleStates{.castle = world.Runtime().castleSiege, .chat = world.Runtime().chat},
@@ -44,7 +45,7 @@ public:
           m_guild(world, world.Runtime().guild, world.Runtime().castleSiege.data, world.Runtime().chat,
                   Guild::GuildSender{})
     {
-        Ui::PanelTable& table = m_world.Runtime().panelTable;
+        Ui::PanelTable& table = m_world.PanelTable();
         table.RegisterTheWindows(Party::PartyPanels::Windows, m_party);
         table.RegisterTheWindows(Hud::HudPanels::Windows, m_hud);
         table.RegisterTheWindows(Npc::NpcPanels::Windows, m_npc);
@@ -61,7 +62,7 @@ public:
     WindowPanels& operator=(WindowPanels&&) = delete;
     ~WindowPanels()
     {
-        Ui::PanelTable& table = m_world.Runtime().panelTable;
+        Ui::PanelTable& table = m_world.PanelTable();
         if (table.Dialog() == &m_guild)
             table.RegisterTheDialog(nullptr);
         for (const Ui::IPanel* panel : std::initializer_list<const Ui::IPanel*>{

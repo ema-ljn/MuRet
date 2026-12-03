@@ -183,7 +183,7 @@ struct Game
     Client::Session::ModuleStates states;
     Client::Session::CharacterStepHooks stepHooks;
     std::filesystem::path dataRoot;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};

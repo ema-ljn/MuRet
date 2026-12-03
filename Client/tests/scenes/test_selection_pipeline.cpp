@@ -208,7 +208,7 @@ protected:
     Client::Models::ClothWorld m_cloth;
     Client::Kernel::WorldState m_world;
     Client::Session::ModuleStates m_states;
-    Client::FrontEnd::SelectionState m_state{m_world};
+    Client::FrontEnd::SelectionState m_state{m_world, m_world.Runtime().guild};
     Client::Tests::RecordingSink m_entrySink;
     Client::Core::Log m_entryLog{m_entrySink, Client::Core::LogLevel::Debug};
     Client::Kernel::WorldEntryResources m_resources{.world = m_world,

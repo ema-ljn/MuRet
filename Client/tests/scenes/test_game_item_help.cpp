@@ -5,6 +5,7 @@
 #include "Crt/CrtRandom.h"
 #include "Kernel/HudState.h"
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "Tables/ItemSetTables.h"
 #include "Tables/ItemTable.h"
 #include "Tables/TextTable.h"
@@ -252,7 +253,7 @@ protected:
         m_text.texts.clear();
         m_sprites.Begin(m_sprites.Screen());
         GameHudContext context = Context();
-        return Client::Hud::DrawTheOverlays(context);
+        return Client::Hud::DrawTheOverlays(context, Client::Session::HudModuleStatesOf(context.world));
     }
 
     [[nodiscard]] Client::Kernel::HudState& Hud()

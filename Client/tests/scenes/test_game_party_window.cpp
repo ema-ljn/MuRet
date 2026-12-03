@@ -33,6 +33,7 @@
 #include "Network/Packet.h"
 #include "Protocol/Outgoing.h"
 #include "Audio/SoundId.h"
+#include "Session/SessionContexts.h"
 
 #include <gtest/gtest.h>
 
@@ -220,7 +221,7 @@ protected:
         if (requests != nullptr)
             send = [requests](Client::Protocol::Outgoing packet) { requests->SendGamePacket(std::move(packet)); };
         const Client::Tests::RegisteredPanel<Client::Party::PartyPanels> party(*m_world, std::move(send));
-        return Client::Hud::StepTheGameUi(UiContext(x, y, requests));
+        return Client::Hud::StepTheGameUi(UiContext(x, y, requests), Client::Session::HudModuleStatesOf(*m_world));
     }
 
     Client::Core::Expected<void, std::string> Draw(std::int32_t x, std::int32_t y)

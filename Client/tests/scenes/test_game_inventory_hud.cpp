@@ -19,6 +19,7 @@
 #include "Actors/Drawing/CharacterDrawing.h"
 #include "Events/EventChipWindow.h"
 #include "Kernel/PoseBuffer.h"
+#include "Session/SessionContexts.h"
 #include "Tables/GameData.h"
 #include "Hud/GameHud.h"
 #include "Actors/Drawing/GameItemSpecialDrawing.h"
@@ -813,7 +814,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     const CrtRandom unchanged = random;
     {
         GameHudContext context = Context();
-        ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, 2000.0f).HasValue());
+        ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, context.world.Runtime().items, 2000.0f).HasValue());
     }
     EXPECT_EQ(random.State(), unchanged.State());
 
@@ -821,7 +822,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     const CrtRandom sold = Advanced(random, 2);
     {
         GameHudContext context = Context();
-        ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, 2000.0f).HasValue());
+        ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, context.world.Runtime().items, 2000.0f).HasValue());
     }
     EXPECT_EQ(random.State(), sold.State());
 
@@ -831,7 +832,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     world.Trade().warningKind = 0;
     const CrtRandom priced = Advanced(random, 2);
     GameHudContext context = Context();
-    ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, 2000.0f).HasValue());
+    ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, context.world.Runtime().items, 2000.0f).HasValue());
     EXPECT_EQ(random.State(), priced.State());
 }
 
@@ -854,7 +855,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemDrawsInItsFixedBox)
         {
             GameHudContext context = Context();
             context.uiItems = &resources;
-            const auto drawn = Client::Hud::DrawTheDialogItem(context, 3200.0f);
+            const auto drawn = Client::Hud::DrawTheDialogItem(context, context.world.Runtime().items, 3200.0f);
             ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         }
 
@@ -891,7 +892,7 @@ TEST_F(GameInventoryHudTest, TheCursorItemWaitsWhileItsDialogIsOpen)
         const CrtRandom expected =
             Advanced(random, HudBaseDraws + WindowDraws + Own + 2 * WorldWidthDraws + tested.cursorRandoms);
         GameHudContext context = Context();
-        const auto drawn = Client::Hud::DrawTheHud(context);
+        const auto drawn = Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world));
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());
     }
@@ -911,7 +912,7 @@ TEST_F(GameInventoryHudTest, TheHudWithTheInventoryOpenSpendsItsRandomsInLorenci
         const CrtRandom expected = Advanced(random, HudBaseDraws + WindowDraws + Own + 2 * WorldWidthDraws);
 
         GameHudContext context = Context();
-        const auto drawn = Client::Hud::DrawTheHud(context);
+        const auto drawn = Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world));
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());
@@ -1091,7 +1092,7 @@ TEST_F(GameInventoryHudTest, TheHudDrawsTheUiItemsBetweenItsTwoDimensionalParts)
 
         GameHudContext context = Context();
         context.uiItems = &resources;
-        const auto drawn = Client::Hud::DrawTheHud(context);
+        const auto drawn = Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world));
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());

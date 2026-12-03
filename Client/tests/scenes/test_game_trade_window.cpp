@@ -231,7 +231,7 @@ struct Game
     }
     Client::Kernel::WorldState world;
     Client::Session::ModuleStates states;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
@@ -340,7 +340,7 @@ protected:
     {
         Client::Ui::PanelRegistry panels(game->world, random);
         GameHudContext context = Context();
-        return Client::Hud::DrawTheTradeWindow(context, panels);
+        return Client::Hud::DrawTheTradeWindow(context, context.world.Runtime().guild, panels);
     }
 
     Client::Core::Expected<void, std::string> GridItems()

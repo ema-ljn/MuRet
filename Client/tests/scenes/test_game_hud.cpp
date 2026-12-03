@@ -5,6 +5,7 @@
 #include "Crt/CrtRandom.h"
 #include "Kernel/QueuedHealthBar.h"
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
 #include "Protocol/Items/Inventory.h"
@@ -509,13 +510,13 @@ protected:
     Client::Core::Expected<void, std::string> Hud(bool projecting = false)
     {
         GameHudContext context = Context(projecting);
-        return Client::Hud::DrawTheHud(context);
+        return Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world));
     }
 
     Client::Core::Expected<void, std::string> Cursor()
     {
         GameHudContext context = Context();
-        return Client::Hud::DrawTheGameCursor(context);
+        return Client::Hud::DrawTheGameCursor(context, Client::Session::HudModuleStatesOf(context.world));
     }
 
     Client::Kernel::ActorState& Hero()
@@ -836,7 +837,7 @@ TEST_F(GameHudTest, TheOpenSkillListDrawsTheNativeRowsColorsAndAccesses)
     auto context = Context();
     context.skills = &skills;
 
-    const auto drawn = Client::Hud::DrawTheHud(context);
+    const auto drawn = Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world));
 
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     std::vector<DrawnQuad> icons;
@@ -868,7 +869,7 @@ TEST_F(GameHudTest, TheOpenListAddsRavenCommandsOnlyWhenTheRavenExists)
     world.GameUi().skillListOpen = 1;
     auto context = Context();
     context.skills = &skills;
-    const auto drawn = Client::Hud::DrawTheHud(context);
+    const auto drawn = Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world));
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     std::vector<DrawnQuad> commands;
     for (const auto& quad : QuadsOf(sprites))
@@ -886,7 +887,7 @@ TEST_F(GameHudTest, TheOpenListAddsRavenCommandsOnlyWhenTheRavenExists)
               Advanced(CrtRandom(Seed), HudBaseDraws + OwnRecordCloseRandoms + 5 * SkillIconDraws).State());
     Hero().darkSpirit.reset();
     sprites.Begin(Screen640);
-    ASSERT_TRUE(Client::Hud::DrawTheHud(context).HasValue());
+    ASSERT_TRUE(Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world)).HasValue());
     for (const auto& quad : QuadsOf(sprites))
         EXPECT_FALSE(quad.slot == 300 && std::abs(quad.first.y - 150.0f) < 0.001f);
 }
@@ -902,7 +903,7 @@ TEST_F(GameHudTest, TheOrdinarySkillDrawsTheHotkeyOfTheChosenCharacter)
     auto context = Context();
     context.skills = &skills;
     context.chosenSlot = std::uint8_t{3};
-    ASSERT_TRUE(Client::Hud::DrawTheHud(context).HasValue());
+    ASSERT_TRUE(Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world)).HasValue());
     const auto quads = QuadsOf(sprites);
     const auto key = std::ranges::find_if(quads,
                                           [](const DrawnQuad& quad)
@@ -1606,7 +1607,7 @@ TEST_F(GameHudTest, AnIntermediateDrawBlinksTheCopyOfTheIcons)
     GameHudContext context = Context(true);
     context.oldWindows = &copy;
 
-    const auto drawn = Client::Hud::DrawTheHud(context);
+    const auto drawn = Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world));
 
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     // On the 11th of every 24, lit, one more blink; with the sixth, the new letter turns off and the count goes back to
@@ -1761,7 +1762,7 @@ TEST_F(GameHudTest, TheEighteenthChildAsksTheWindowsInTheirOrderAndTheDialogLast
 {
     using namespace Client::Ui;
     RecordingWindows recorder;
-    PanelTable& table = world.Runtime().panelTable;
+    PanelTable& table = world.PanelTable();
     table.RegisterTheWindows(AllPanels, recorder);
     table.RegisterTheDialog(&recorder);
     const auto drawn = Hud();
@@ -1780,7 +1781,7 @@ TEST_F(GameHudTest, AWindowWithoutItsPanelStopsTheWindows)
 {
     using namespace Client::Ui;
     RecordingWindows recorder;
-    PanelTable& table = world.Runtime().panelTable;
+    PanelTable& table = world.PanelTable();
     RecordingWindows gone;
     table.RegisterTheWindows(AllPanels, recorder);
     table.RegisterTheWindows(QuestPanel, gone);
@@ -1887,7 +1888,7 @@ TEST_F(GameHudTest, TheEighteenthChildDrawsTheWindowsInItsOrder)
     panels.delegated.panelDialog.lines[0] = "?";
     GameHudContext context = Context();
     context.chosenServer = std::uint16_t{1};
-    const auto drawn = Client::Hud::DrawTheHud(context);
+    const auto drawn = Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world));
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_EQ(QuadsOf(sprites).size(), 654u);
     EXPECT_EQ(text.texts.size(), 152u);

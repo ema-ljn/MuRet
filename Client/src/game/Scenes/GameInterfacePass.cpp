@@ -6,6 +6,7 @@
 #include "Actors/Drawing/GameItemSpecialDrawing.h"
 #include "Actors/Drawing/PosePublishing.h"
 #include "Audio/SoundId.h"
+#include "CastleSiege/CastleSiegeState.h"
 #include "Chat/GameChat.h"
 #include "Chat/GameMessages.h"
 #include "Core/Expected.h"
@@ -16,12 +17,14 @@
 #include "Hud/GameInventoryHud.h"
 #include "Hud/GameUi.h"
 #include "Hud/MapBanner.h"
+#include "Hud/ModuleStates.h"
 #include "Hud/WorldTexts.h"
 #include "Input/Key.h"
 #include "Items/UiItemDrawing.h"
 #include "Kernel/FaithfulPacer.h"
 #include "Kernel/GameProjection.h"
 #include "Kernel/MouseState.h"
+#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Math/HalfLifeMath.h"
 #include "Messenger/GameFriends.h"
@@ -34,6 +37,7 @@
 #include "Scenes/GameStages.h"
 #include "Scenes/SceneContext.h"
 #include "Scenes/SceneUiRequests.h"
+#include "Session/SessionContexts.h"
 #include "Social/GameSocialDrawing.h"
 #include "Tooltips/GameTooltips.h"
 #include "Ui/ChatInput.h"
@@ -64,6 +68,7 @@ struct GameInterface
 {
     GameFrame& frame;
     Ui::GameHudContext& hud;
+    const Hud::ModuleStates& states;
     Actors::Drawing::ItemDrawContext& itemContext;
     const Kernel::GameProjection* projection;
 };
@@ -153,6 +158,7 @@ Ui::GameHudContext HudContextOf(GameFrame& frame, const Kernel::GameProjection* 
     Render::Frame::SceneCanvas& canvas = *frame.canvas;
     const Input::InputState& input = DrawInputOf(frame);
     Kernel::ActorState& hero = frame.context.world->Hero();
+    Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     Ui::GameHudContext hud{
         .world = *frame.context.world,
         .random = FrameCloth(frame).random,
@@ -180,6 +186,9 @@ Ui::GameHudContext HudContextOf(GameFrame& frame, const Kernel::GameProjection* 
         .skills = frame.skills,
         .setOptions = frame.chatTables.setOptions,
         .setTypes = frame.chatTables.itemSetTables != nullptr ? &frame.chatTables.itemSetTables->types : nullptr,
+        .tables = &runtime.tables,
+        .taxes = &runtime.castleSiege.taxes,
+        .itemsState = &runtime.items,
         .worldClock = static_cast<float>(std::chrono::duration<double, std::milli>(canvas.frameClock).count()),
         .tickCount = Kernel::TickCountMs(canvas.frameClock),
         .mouse = Ui::MouseIn640x480(input, canvas.screen),
@@ -339,7 +348,7 @@ Ui::OldWindowStepView OldWindowStepViewOf(GameInterface& ui, Ui::GameUiState& dr
                                             .requests = &parts.requests,
                                             .worldEntry = frame.context.worldEntry,
                                             .terrain = &MapTerrain(frame)},
-                          !frame.projectingFrame);
+                          ui.states.chat, !frame.projectingFrame);
     step.field78abaac = drawUi.field78abaac;
     return step;
 }
@@ -364,6 +373,7 @@ StageResult DrawTheHover(GameInterface& ui)
     // 0x637650: 0x5bbbc0, the hover and Alt.
     Hud::GameHoverContext hover{
         .world = *frame.context.world,
+        .chat = ui.states.chat,
         .tail = FrameTail(frame),
         .random = FrameCloth(frame).random,
         .targets = frame.projectingFrame ? frame.projectedTargets : frame.context.world->SelectedTargets(),
@@ -383,7 +393,7 @@ StageResult DrawTheHover(GameInterface& ui)
 StageResult DrawTheHud(GameInterface& ui)
 {
     // 0x637660: 0x5a7320(1), the HUD, with 0x7d36899 at 0.
-    return Then(Hud::DrawTheHud(ui.hud));
+    return Then(Hud::DrawTheHud(ui.hud, ui.states));
 }
 
 StageResult DrawTheEventTime(GameInterface& ui)
@@ -463,7 +473,7 @@ StageResult DrawTheDuelRequest(GameInterface& ui)
 StageResult DrawTheDialogs(GameInterface& ui)
 {
     // 0x637696: 0x62db60, the dialogs, in scene 5.
-    return Then(Hud::Dialogs::DrawTheGameDialogs(ui.hud));
+    return Then(Hud::Dialogs::DrawTheGameDialogs(ui.hud, ui.states));
 }
 
 StageResult DrawTheTooltips(GameInterface& ui)
@@ -476,15 +486,15 @@ StageResult DrawTheMessages(GameInterface& ui)
 {
     // 0x6376a0..0x6376b6: the notices and, with the chat record in its window, the old area.
     const Render::Frame::SceneCanvas& canvas = *ui.frame.canvas;
-    Chat::DrawTheMessages(*ui.frame.context.world, ui.frame.context.world->Runtime().chat, ui.hud.hud, canvas.sprites,
-                          canvas.text, ui.hud.mouse, true);
+    Chat::DrawTheMessages(*ui.frame.context.world, ui.states.chat, ui.hud.hud, canvas.sprites, canvas.text,
+                          ui.hud.mouse, true);
     return FrameFlow::Next;
 }
 
 StageResult DrawTheOverlays(GameInterface& ui)
 {
     // 0x6376bb: 0x5b0550, the overlays.
-    return Then(Hud::DrawTheOverlays(ui.hud));
+    return Then(Hud::DrawTheOverlays(ui.hud, ui.states));
 }
 
 StageResult DrawTheSetLabel(GameInterface& ui)
@@ -497,13 +507,13 @@ StageResult DrawTheSetLabel(GameInterface& ui)
 StageResult DrawTheCursor(GameInterface& ui)
 {
     // 0x6376d7: 0x5ac2d0, the cursor, and 0x6376e1: the cursor again, the same quad.
-    return Then(Hud::DrawTheGameCursor(ui.hud));
+    return Then(Hud::DrawTheGameCursor(ui.hud, ui.states));
 }
 
 StageResult DrawTheDialogItem(GameInterface& ui)
 {
     // 0x6376dc: 0x633110, the dialog's 3D item, with this frame's world far (0x6d5d44).
-    return Then(Hud::DrawTheDialogItem(ui.hud, ui.frame.drawnCamera.farPlane));
+    return Then(Hud::DrawTheDialogItem(ui.hud, ui.states.items, ui.frame.drawnCamera.farPlane));
 }
 
 // 0x637646..0x6376e6: the 2D pass, in this order (06 § El dibujo del juego).
@@ -564,7 +574,8 @@ StageResult DrawThe2D(GameFrame& frame)
         hud.send = WorldSendOf(frame.session);
     // 0x637646: 0x6219b0 starts the 2D (gluOrtho2D and identity MODELVIEW, with push): SceneCanvas's batch. 0x6376e6:
     // 0x621a90 and 0x620fc0 close it: whoever presents the frame draws the batch.
-    GameInterface ui{.frame = frame, .hud = hud, .itemContext = itemContext, .projection = projected};
+    const Hud::ModuleStates states = Session::HudModuleStatesOf(*frame.context.world);
+    GameInterface ui{.frame = frame, .hud = hud, .states = states, .itemContext = itemContext, .projection = projected};
     return Then(RunTheStages(GameInterfaceStages(), ui));
 }
 } // namespace Client::Scenes

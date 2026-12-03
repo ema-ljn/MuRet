@@ -87,7 +87,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
     Client::Tests::FakeTextureStore textures;
     Client::Models::ClothWorld cloth{.random = Client::Crt::CrtRandom(0x1234)};
     Client::Kernel::WorldState world;
-    Client::FrontEnd::SelectionState selection(world);
+    Client::FrontEnd::SelectionState selection(world, world.Runtime().guild);
     Client::Session::ModuleStates states;
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput cameraInput;

@@ -1734,3 +1734,4 @@ engine/Crt/Atoi.h	14	engine/Crt	engine/Crt	high	the MSVC 6 atoi (0x6a0c01) that 
 engine/Crt/Atoi.cpp	25	engine/Crt	engine/Crt	high	the MSVC 6 atoi (0x6a0c01) that the chat, the shops and the warehouse read numbers with (AR6.1)
 game/Ui/WindowSends.h	30	game/Ui	game/Ui	high	what the windows send through the senders the session fills (AR6.1)
 game/Ui/WindowSends.cpp	41	game/Ui	game/Ui	high	what the windows send through the senders the session fills (AR6.1)
+game/Hud/ModuleStates.h	81	game/Hud	game/Hud	high	the other modules' states that the HUD steps and draws (AR6.4j)

@@ -4,6 +4,7 @@
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
 #include "Models/LogicalAccess.h"
@@ -690,7 +691,7 @@ TEST_F(GameCharacterHudTest, TheHudWithTheCharacterOpenSpendsItsRandomsInLorenci
         const CrtRandom expected = Advanced(random, HudBaseDraws + PlainWindowCloses * Own);
 
         GameHudContext context = Context();
-        const auto drawn = Client::Hud::DrawTheHud(context);
+        const auto drawn = Client::Hud::DrawTheHud(context, Client::Session::HudModuleStatesOf(context.world));
 
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());

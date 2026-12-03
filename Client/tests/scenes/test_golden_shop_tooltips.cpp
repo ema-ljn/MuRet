@@ -660,7 +660,7 @@ protected:
     }
 
     Client::Kernel::WorldState m_world;
-    Client::FrontEnd::SelectionState m_selection{m_world};
+    Client::FrontEnd::SelectionState m_selection{m_world, m_world.Runtime().guild};
     Client::Camera::GameCamera m_camera;
     Client::Camera::GameCameraInput m_cameraInput;
     Client::Models::ClothWorld m_cloth{.random = CrtRandom(0x1357)};

@@ -3,6 +3,7 @@
 #include "CastleSiege/CastleSiegeState.h"
 #include "Core/Expected.h"
 #include "Events/EventsState.h"
+#include "Hud/ModuleStates.h"
 #include "Kernel/FaithfulPacer.h"
 #include "Core/IClock.h"
 #include "Core/PixelSize.h"
@@ -106,6 +107,23 @@ Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world
 {
     return Guild::AnswerThePanelDialog(world, world.Runtime().guild, world.Runtime().castleSiege.data, send, owner,
                                        reason);
+}
+
+Hud::ModuleStates HudModuleStatesOf(Kernel::WorldState& world)
+{
+    Kernel::WorldRuntime& runtime = world.Runtime();
+    return Hud::ModuleStates{.chat = runtime.chat,
+                             .chaosMix = runtime.chaosMix,
+                             .items = runtime.items,
+                             .castle = runtime.castleSiege,
+                             .guild = runtime.guild,
+                             .npcWindows = runtime.npcWindows,
+                             .events = runtime.events,
+                             .social = runtime.social,
+                             .quest = runtime.quest,
+                             .petWindow = runtime.petWindow,
+                             .movement = runtime.movement,
+                             .tables = runtime.tables};
 }
 
 CastleSiege::CastleReceiveContext CastleContextOf(const Kernel::WorldEntryResources& resources,

@@ -26,6 +26,7 @@
 #include "Scenes/SceneContext.h"
 #include "Session/ModuleStates.h"
 #include "Session/ServerSession.h"
+#include "Session/SessionContexts.h"
 #include "Skills/SkillDelays.h"
 #include "Social/PersonalShopTitles.h"
 #include "Terrain/DynamicWorldLight.h"
@@ -229,7 +230,8 @@ StageResult StepTheFunctionKeys(GameFrame& frame)
                                                            .inventory = &inventory,
                                                            .fixedHeight = CameraState(frame).fixedHeight,
                                                            .worldEntry = frame.context.worldEntry,
-                                                           .terrain = &MapTerrain(frame)}));
+                                                           .terrain = &MapTerrain(frame)},
+                                         Session::HudModuleStatesOf(*frame.context.world)));
 }
 
 // 0x636290 and, then, 0x637700's part for the cloth: the wind (0x637cec) and the step counter (0x637f8c) go after the

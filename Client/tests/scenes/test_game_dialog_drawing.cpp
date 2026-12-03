@@ -31,6 +31,7 @@
 #include "Audio/SoundId.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -144,7 +145,7 @@ public:
                                .texts = &texts,
                                .mouse = mouse,
                                .arrowHeld = arrowHeld};
-        return Client::Hud::Dialogs::DrawTheGameDialogs(context);
+        return Client::Hud::Dialogs::DrawTheGameDialogs(context, Client::Session::HudModuleStatesOf(context.world));
     }
 
     [[nodiscard]] std::vector<std::string> Texts() const

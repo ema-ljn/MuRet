@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Session/SessionContexts.h"
 #include "Tables/MoveRequirements.h"
 #include "Tables/TextTable.h"
 #include "Input/InputState.h"
@@ -146,7 +147,8 @@ protected:
                                                             .mouseY = y,
                                                             .screen = Screen640,
                                                             .chat = withChat ? &chat : nullptr,
-                                                            .texts = &m_texts});
+                                                            .texts = &m_texts},
+                                              m_world->Runtime().tables);
     }
 
     Client::Core::Expected<void, std::string> Draw(std::int32_t x, std::int32_t y)
@@ -164,7 +166,7 @@ protected:
                                .text = m_text,
                                .texts = m_drawnTexts,
                                .mouse = {.x = x, .y = y}};
-        return Client::Hud::DrawTheOverlays(context);
+        return Client::Hud::DrawTheOverlays(context, Client::Session::HudModuleStatesOf(context.world));
     }
 
     void HoldTheButton()

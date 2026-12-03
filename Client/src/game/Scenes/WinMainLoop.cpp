@@ -173,7 +173,7 @@ void FinishTheWinMainLoop(WinMainLoopState& loop, Kernel::WorldState& world, Crt
         if (gameScene)
             StepTheGameMusic(world, random);
         CloseTheFrameCounter(random);
-        Hud::RunTheSlideTimer(world, random, systemTime, gameScene);
+        Hud::RunTheSlideTimer(world, world.Runtime().chat, random, systemTime, gameScene);
         StepTheWinMainLoop(loop.counters, random);
     }
 }

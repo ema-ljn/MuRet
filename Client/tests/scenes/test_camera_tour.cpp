@@ -24,6 +24,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Kernel/WorldRuntime.h"
 #include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
@@ -142,7 +143,7 @@ struct Tour
     Client::Kernel::WorldState world;
     Client::Session::ModuleStates states;
     std::filesystem::path dataRoot;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};

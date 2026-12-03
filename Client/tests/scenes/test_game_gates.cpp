@@ -304,7 +304,7 @@ TEST(GameGatesTest, SiegeDestinationsSaveOptionsAndMacrosBeforeCleaningTheTarget
             EXPECT_EQ(world.SelectedTargets()[0], 9);
             EXPECT_EQ(runtime.movement.movementTarget, 8);
             EXPECT_EQ(tested.random.State(), AfterDraws(1, 28).State());
-            auto body = Client::Hud::Dialogs::OptionBodyOf(world, tested.random, std::uint8_t{0});
+            auto body = Client::Hud::Dialogs::OptionBodyOf(world, world.Runtime().chat, tested.random, std::uint8_t{0});
             if (!body.HasValue())
                 return Client::Core::Unexpected(std::move(body).Error());
             options.push_back(Client::Protocol::Player::WriteOptionData(body.Value()));

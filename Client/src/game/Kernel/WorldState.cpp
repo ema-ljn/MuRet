@@ -220,6 +220,16 @@ const Ui::PanelState& WorldState::Panels() const
     return m_context.Runtime().panels;
 }
 
+Ui::PanelTable& WorldState::PanelTable()
+{
+    return m_context.Runtime().panelTable;
+}
+
+const Ui::PanelTable& WorldState::PanelTable() const
+{
+    return m_context.Runtime().panelTable;
+}
+
 Ui::DialogState& WorldState::Dialogs()
 {
     return m_context.Runtime().dialogs;
@@ -458,6 +468,16 @@ Actors::MovementSpeedSharedState& WorldState::MovementSpeed()
 const Actors::MovementSpeedSharedState& WorldState::MovementSpeed() const
 {
     return m_context.Runtime().movementSpeed;
+}
+
+Actors::Drawing::GameItemRenderState& WorldState::ItemRender()
+{
+    return m_context.Runtime().itemRender;
+}
+
+const Actors::Drawing::GameItemRenderState& WorldState::ItemRender() const
+{
+    return m_context.Runtime().itemRender;
 }
 
 Kernel::PetTooltipQuery& WorldState::PetTooltipQuery()

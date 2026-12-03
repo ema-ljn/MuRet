@@ -21,6 +21,8 @@
 #include "Effects/WizardModelEffects.h"
 #include "Terrain/WorldTerrain.h"
 #include "Assets/FaunaModels.h"
+#include "Audio/SoundId.h"
+#include "Protocol/Outgoing.h"
 
 #include <algorithm>
 #include <cmath>

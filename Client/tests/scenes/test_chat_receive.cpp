@@ -330,16 +330,16 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeyChatOpensTheSecondGuildWindow)
     ActorState& hero = m_world->Hero();
     hero.guildStatus = 0x80;
     hero.word1f2 = 0xffff;
-    Client::Ui::ChatInputState& input = Runtime().chatInput;
-    Runtime().ui.chatOpen = true;
+    Client::Ui::ChatInputState& input = m_world->ChatInput();
+    m_world->GameUi().chatOpen = true;
     input.fieldCount = 2;
     Client::Ui::CopyIntoTheBuffer(input.messageBuffer, "algo");
     input.messageLength = 4;
     ASSERT_TRUE(Client::Chat::In::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, Context()).HasValue());
 
-    EXPECT_EQ(Runtime().panels.delegated.secondGuild, 1);
+    EXPECT_EQ(m_world->Panels().delegated.secondGuild, 1);
     EXPECT_TRUE(input.dialogFieldOn);
-    EXPECT_FALSE(Runtime().ui.chatOpen);
+    EXPECT_FALSE(m_world->GameUi().chatOpen);
     EXPECT_EQ(input.fieldCount, 0);
     EXPECT_EQ(input.messageLength, 0);
     EXPECT_EQ(input.messageBuffer[0], '\0');
@@ -361,7 +361,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
     m_world->Hero().guildStatus = 0x80;
     for (int kind = 0; kind < 5; ++kind)
     {
-        auto& delegated = Runtime().panels.delegated;
+        auto& delegated = m_world->Panels().delegated;
         delegated = {};
         delegated.castleSiegeList = kind == 0 ? 1 : 0;
         delegated.secondCastleSiege = kind == 1 ? 1 : 0;
@@ -407,7 +407,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
     }
 
     // 0x659933→0x661b90: even occupied=0 blocks CanOpen if the WORD of the Senior's box is not 0xffff.
-    auto& delegated = Runtime().panels.delegated;
+    auto& delegated = m_world->Panels().delegated;
     delegated = {};
     delegated.castleSiegeList = 1;
     auto& ghost = Runtime().npcGrids.chaosBox[31];
@@ -453,7 +453,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefuses
                                                   .cameraInput = cameraInput,
                                                   .models = models,
                                                   .log = log};
-    Runtime().panels.warehouse = 1;
+    m_world->Panels().warehouse = 1;
     Runtime().warehouseLock.locked = 1;
     Runtime().npcGrids.grid[0].id = 3;
     Runtime().npcGrids.grid[0].occupied = 1;
@@ -476,14 +476,14 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefuses
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(sent.empty());
-    EXPECT_EQ(Runtime().panels.warehouse, 1);
+    EXPECT_EQ(m_world->Panels().warehouse, 1);
     EXPECT_EQ(Runtime().warehouseLock.locked, 1);
     EXPECT_EQ(Runtime().npcGrids.grid[0].id, 3);
     EXPECT_EQ(Runtime().npcGrids.grid[0].occupied, 1u);
-    EXPECT_EQ(Runtime().panels.delegated.secondGuild, 0);
-    EXPECT_TRUE(Runtime().chatInput.dialogFieldOn);
-    EXPECT_FALSE(Runtime().ui.chatOpen);
-    EXPECT_EQ(Runtime().chatInput.fieldCount, 0);
+    EXPECT_EQ(m_world->Panels().delegated.secondGuild, 0);
+    EXPECT_TRUE(m_world->ChatInput().dialogFieldOn);
+    EXPECT_FALSE(m_world->GameUi().chatOpen);
+    EXPECT_EQ(m_world->ChatInput().fieldCount, 0);
     EXPECT_EQ(m_random.State(), expected.State());
 }
 
@@ -501,7 +501,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheHerosGuild)
     hero.word1f2 = 12;
     ASSERT_TRUE(Client::Chat::In::ApplyKeyChat(KeyChat{.key = 0x0042, .text = "hola"}, Context()).HasValue());
     EXPECT_EQ(hero.word1f2, 12);
-    EXPECT_EQ(Runtime().panels.delegated.secondGuild, 1);
+    EXPECT_EQ(m_world->Panels().delegated.secondGuild, 1);
 }
 
 // 0x4c65b0: the 0 to the centered notice; the 1 to the chat outside the selection.
@@ -571,7 +571,7 @@ TEST_F(ChatReceiveTest, AfterTheBarsReleaseTheNextSystemNoticeReplacesTheStrip)
 // 0x46b720(pkt[4], pkt[6..7], text, type − 10, pkt[0xc] · 0.1f, pkt[8..0xb]), without rand().
 TEST_F(ChatReceiveTest, TheSlideNoticeQueuesOnlyInTheGame)
 {
-    const auto& slides = m_world->Runtime().hud.slides;
+    const auto& slides = m_world->Hud().slides;
     EXPECT_TRUE(Client::Chat::In::ApplyNotice(Notice{.type = 11, .byte4 = 1, .text = "evento"},
                                               Context(SceneId::CharacterSelect))
                     .HasValue());
@@ -625,12 +625,12 @@ TEST_F(ChatReceiveTest, TheOptionDataFillsTheKeysAndTheOptions)
     EXPECT_EQ(keys[2], 2);
     EXPECT_EQ(keys[3], 0xff);
     EXPECT_EQ(own.skillKeys[0][2], 0);
-    EXPECT_TRUE(Runtime().ui.autoAttack);
+    EXPECT_TRUE(m_world->GameUi().autoAttack);
     EXPECT_FALSE(Runtime().chat.noticeSound);
     EXPECT_FALSE(Runtime().chat.slidesOn);
-    EXPECT_EQ(Runtime().hud.quickSlots.types[0], 0x1c01);
-    EXPECT_EQ(Runtime().hud.quickSlots.types[2], 0x1c09);
-    EXPECT_EQ(Runtime().ui.chatModes.placement, 1);
+    EXPECT_EQ(m_world->Hud().quickSlots.types[0], 0x1c01);
+    EXPECT_EQ(m_world->Hud().quickSlots.types[2], 0x1c09);
+    EXPECT_EQ(m_world->GameUi().chatModes.placement, 1);
     EXPECT_EQ(Runtime().chat.log.rows, 9);
     EXPECT_EQ(Runtime().chat.log.alpha, 0.7f);
 }
@@ -638,15 +638,15 @@ TEST_F(ChatReceiveTest, TheOptionDataFillsTheKeysAndTheOptions)
 // Without lines, the log leaves its window and the lines stay.
 TEST_F(ChatReceiveTest, ZeroRowsTakeTheLogOutOfItsWindow)
 {
-    Runtime().ui.chatModes.placement = 1;
+    m_world->GameUi().chatModes.placement = 1;
     OptionData data;
     data.skillKeys.fill(0xff);
     data.chatWindow = 0x04;
     ASSERT_TRUE(Client::Chat::In::ApplyOptionData(data, Context()).HasValue());
 
-    EXPECT_EQ(Runtime().ui.chatModes.placement, 0);
+    EXPECT_EQ(m_world->GameUi().chatModes.placement, 0);
     EXPECT_EQ(Runtime().chat.log.rows, 6);
-    EXPECT_FALSE(Runtime().ui.autoAttack);
+    EXPECT_FALSE(m_world->GameUi().autoAttack);
     EXPECT_TRUE(Runtime().chat.slidesOn);
 }
 

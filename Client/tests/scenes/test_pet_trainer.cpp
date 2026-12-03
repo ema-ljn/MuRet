@@ -116,8 +116,8 @@ public:
     {
         auto& runtime = world->Runtime();
         world->CurrentMap() = Client::Maps::MapId{map};
-        runtime.panels.delegated.trainer = mode;
-        runtime.panels.delegated.field724584 = 7;
+        world->Panels().delegated.trainer = mode;
+        world->Panels().delegated.field724584 = 7;
         runtime.items.field78abb10 = 1;
         runtime.pets[Client::Kernel::DarkHorsePetStats].level = 3;
         runtime.pets[Client::Kernel::RavenPetStats].level = 2;
@@ -150,7 +150,7 @@ public:
 
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y, bool click = true)
     {
-        Client::Kernel::MouseState& mouse = world->Runtime().mouse;
+        Client::Kernel::MouseState& mouse = world->Mouse();
         mouse.pendingClick = click;
         mouse.leftHeld = click;
         Client::Core::Expected<void, std::string> stepped{};
@@ -259,16 +259,16 @@ TEST(PetTrainerTest, TheHorseButtonSendsTheRepairOfThePetSlotAndClosesTheTrainer
         EXPECT_EQ(trainer.sent[1].delivery, Delivery::Clear);
         EXPECT_TRUE(SameBytes(trainer.sent[1].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
         auto& runtime = trainer.Runtime();
-        EXPECT_EQ(runtime.panels.delegated.trainer, 0);
-        EXPECT_EQ(runtime.panels.delegated.field724584, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
         EXPECT_EQ(runtime.items.field78abb10, 0);
         EXPECT_EQ(runtime.petTooltipQuery.key, 0x12345678u);
         EXPECT_EQ(runtime.petTooltipQuery.type, 0);
         EXPECT_EQ(runtime.petTooltipQuery.scalar, 0u);
         EXPECT_EQ(runtime.pets[0].experience, 987u);
-        EXPECT_EQ(runtime.ui.mouseOnUi, 1);
-        EXPECT_FALSE(runtime.mouse.pendingClick);
-        EXPECT_FALSE(runtime.mouse.leftHeld);
+        EXPECT_EQ(trainer.world->GameUi().mouseOnUi, 1);
+        EXPECT_FALSE(trainer.world->Mouse().pendingClick);
+        EXPECT_FALSE(trainer.world->Mouse().leftHeld);
         EXPECT_EQ(trainer.world->OwnRecordDepth(), 0);
     }
 }
@@ -290,7 +290,7 @@ TEST(PetTrainerTest, TheRavenButtonSendsTheLeftHandAndPaysDoubleWithoutDurabilit
         ASSERT_EQ(trainer.sent.size(), 2u);
         EXPECT_TRUE(
             SameBytes(trainer.Plain(0).Bytes(), Bytes({0xc1, 0x05, 0x34, 0x01, static_cast<int>(price & 0xffu)})));
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
     }
 }
 
@@ -308,8 +308,8 @@ TEST(PetTrainerTest, WithoutEnoughZenNothingIsSent)
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
         EXPECT_TRUE(trainer.sent.empty());
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, 2);
-        EXPECT_FALSE(trainer.Runtime().mouse.pendingClick);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, 2);
+        EXPECT_FALSE(trainer.world->Mouse().pendingClick);
     }
 }
 
@@ -326,7 +326,7 @@ TEST(PetTrainerTest, WithoutThePetTheButtonOnlySpendsTheRecordCloses)
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
         EXPECT_TRUE(trainer.sent.empty());
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, 2);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, 2);
     }
 }
 
@@ -346,7 +346,7 @@ TEST(PetTrainerTest, AFullPetSendsAZeroPrice)
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
         ASSERT_EQ(trainer.sent.size(), 2u);
         EXPECT_TRUE(SameBytes(trainer.Plain(0).Bytes(), Bytes({0xc1, 0x05, 0x34, 0x08, 0x00})));
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
     }
 }
 
@@ -363,9 +363,9 @@ TEST(PetTrainerTest, TheCloseButtonClosesWithTheClearWindowClose)
         ASSERT_EQ(trainer.sent.size(), 1u);
         EXPECT_EQ(trainer.sent[0].delivery, Delivery::Clear);
         EXPECT_TRUE(SameBytes(trainer.sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, 0);
-        EXPECT_EQ(trainer.Runtime().panels.delegated.field724584, 0);
-        EXPECT_FALSE(trainer.Runtime().mouse.leftHeld);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
+        EXPECT_FALSE(trainer.world->Mouse().leftHeld);
     }
 }
 
@@ -377,16 +377,16 @@ TEST(PetTrainerTest, WithoutTheClickOrOutsideTheButtonsNothingHappens)
     trainer.world->OwnCharacter().equipment[HorseSlot] = ItemState{.id = Horse, .durability = 1, .occupied = 1};
     const CrtRandom expected = trainer.random;
     ASSERT_TRUE(trainer.Step(ButtonX, HorseY, false).HasValue());
-    EXPECT_EQ(trainer.Runtime().ui.mouseOnUi, 1);
+    EXPECT_EQ(trainer.world->GameUi().mouseOnUi, 1);
     ASSERT_TRUE(trainer.Step(0x17b, HorseY).HasValue());
     ASSERT_TRUE(trainer.Step(ButtonX, HorseY + 0x16).HasValue());
-    EXPECT_TRUE(trainer.Runtime().mouse.pendingClick);
+    EXPECT_TRUE(trainer.world->Mouse().pendingClick);
     EXPECT_EQ(trainer.random.State(), expected.State());
     EXPECT_TRUE(trainer.sent.empty());
-    EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, 2);
-    trainer.Runtime().ui.mouseOnUi = 0;
+    EXPECT_EQ(trainer.world->Panels().delegated.trainer, 2);
+    trainer.world->GameUi().mouseOnUi = 0;
     ASSERT_TRUE(trainer.Step(0xd4, 0x5a, false).HasValue());
-    EXPECT_EQ(trainer.Runtime().ui.mouseOnUi, 0);
+    EXPECT_EQ(trainer.world->GameUi().mouseOnUi, 0);
 }
 
 // 0x44b4e0: with 0, 4 or outside 1..3 it does nothing, not even the UI's mouse.
@@ -400,9 +400,9 @@ TEST(PetTrainerTest, TheIdleModesDoNothing)
         ASSERT_TRUE(trainer.Step(MixX, MixY).HasValue()) << mode;
         EXPECT_EQ(trainer.random.State(), expected.State()) << mode;
         EXPECT_TRUE(trainer.sent.empty()) << mode;
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, mode);
-        EXPECT_EQ(trainer.Runtime().ui.mouseOnUi, 0) << mode;
-        EXPECT_TRUE(trainer.Runtime().mouse.pendingClick) << mode;
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, mode);
+        EXPECT_EQ(trainer.world->GameUi().mouseOnUi, 0) << mode;
+        EXPECT_TRUE(trainer.world->Mouse().pendingClick) << mode;
     }
 }
 
@@ -416,10 +416,10 @@ TEST(PetTrainerTest, TheFirstMenuButtonGoesToTheRecovery)
         const auto stepped = trainer.Step(ButtonX + 0x77, MenuY + 0x15);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, Client::PetTrainer::TrainerRecoveryMode);
-        EXPECT_EQ(trainer.Runtime().ui.mouseOnUi, 1);
-        EXPECT_FALSE(trainer.Runtime().mouse.pendingClick);
-        EXPECT_FALSE(trainer.Runtime().mouse.leftHeld);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerRecoveryMode);
+        EXPECT_EQ(trainer.world->GameUi().mouseOnUi, 1);
+        EXPECT_FALSE(trainer.world->Mouse().pendingClick);
+        EXPECT_FALSE(trainer.world->Mouse().leftHeld);
         EXPECT_TRUE(trainer.sent.empty());
     }
 }
@@ -436,10 +436,10 @@ TEST(PetTrainerTest, TheSecondMenuButtonOpensTheBoxWithTheInventory)
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
         auto& runtime = trainer.Runtime();
-        EXPECT_EQ(runtime.panels.delegated.trainer, Client::PetTrainer::TrainerBoxMode);
-        EXPECT_EQ(runtime.panels.inventory, 1);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerBoxMode);
+        EXPECT_EQ(trainer.world->Panels().inventory, 1);
         EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
-        EXPECT_FALSE(runtime.mouse.pendingClick);
+        EXPECT_FALSE(trainer.world->Mouse().pendingClick);
         EXPECT_TRUE(trainer.sent.empty());
         trainer.WithThePanels([](Client::Ui::PanelRegistry& panels)
                               { EXPECT_TRUE(panels.IsOpen(Client::Ui::TrainerPanel)); });
@@ -455,7 +455,7 @@ TEST(PetTrainerTest, TheDarkLordInventoryStillCuts)
     const auto stepped = trainer.Step(ButtonX, MenuY + MenuStep);
     ASSERT_FALSE(stepped.HasValue());
     EXPECT_NE(stepped.Error().find("0x65c039"), std::string::npos);
-    EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, Client::PetTrainer::TrainerBoxMode);
+    EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerBoxMode);
 }
 
 // 0x44b57b..0x44b5a8 walks three buttons: the third, which the drawing does not show, only spends the click (Q-C957).
@@ -467,13 +467,13 @@ TEST(PetTrainerTest, TheHiddenThirdMenuButtonOnlyEatsTheClick)
         const CrtRandom expected = trainer.random;
         ASSERT_TRUE(trainer.Step(ButtonX, MenuY + 2 * MenuStep).HasValue());
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, Client::PetTrainer::TrainerMenuMode);
-        EXPECT_FALSE(trainer.Runtime().mouse.pendingClick);
-        EXPECT_FALSE(trainer.Runtime().mouse.leftHeld);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerMenuMode);
+        EXPECT_FALSE(trainer.world->Mouse().pendingClick);
+        EXPECT_FALSE(trainer.world->Mouse().leftHeld);
         EXPECT_TRUE(trainer.sent.empty());
         // Below (0xb4 + 0x3c + 0x16) there is no button: the click stays.
         ASSERT_TRUE(trainer.Step(ButtonX, MenuY + 2 * MenuStep + 0x16).HasValue());
-        EXPECT_TRUE(trainer.Runtime().mouse.pendingClick);
+        EXPECT_TRUE(trainer.world->Mouse().pendingClick);
     }
 }
 
@@ -489,8 +489,8 @@ TEST(PetTrainerTest, TheMenuCloseButtonClosesUnlessTheBoxHasItems)
         EXPECT_TRUE(trainer.sent.empty());
         ASSERT_EQ(trainer.messages.size(), 1u);
         EXPECT_EQ(trainer.messages[0], (std::pair<std::size_t, std::int32_t>{BoxNotEmptyText, 2}));
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, Client::PetTrainer::TrainerMenuMode);
-        EXPECT_FALSE(trainer.Runtime().mouse.pendingClick);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerMenuMode);
+        EXPECT_FALSE(trainer.world->Mouse().pendingClick);
 
         trainer.Runtime().npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
         const CrtRandom expected = trainer.random;
@@ -499,8 +499,8 @@ TEST(PetTrainerTest, TheMenuCloseButtonClosesUnlessTheBoxHasItems)
         ASSERT_EQ(trainer.sent.size(), 1u);
         EXPECT_EQ(trainer.sent[0].delivery, Delivery::Clear);
         EXPECT_TRUE(SameBytes(trainer.sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, 0);
-        EXPECT_EQ(trainer.Runtime().panels.delegated.field724584, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
     }
 }
 
@@ -516,17 +516,16 @@ TEST(PetTrainerTest, TheBoxScanFindsTheHorseMixAndComparesTheZen)
         const CrtRandom expected = Advanced(trainer.random, Own);
         ASSERT_TRUE(trainer.Step(0, 0, false).HasValue());
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
-        auto& runtime = trainer.Runtime();
-        EXPECT_EQ(runtime.panels.delegated.field724584, 1);
-        EXPECT_EQ(runtime.panels.delegated.trainerZenShort, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.field724584, 1);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainerZenShort, 0);
         EXPECT_EQ(trainer.world->OwnRecordDepth(), 0);
-        EXPECT_EQ(runtime.ui.mouseOnUi, 0);
+        EXPECT_EQ(trainer.world->GameUi().mouseOnUi, 0);
 
         trainer.world->OwnCharacter().zen = 4'999'999;
         ASSERT_TRUE(trainer.Step(0x104, 0, false).HasValue());
-        EXPECT_EQ(runtime.panels.delegated.field724584, 1);
-        EXPECT_EQ(runtime.panels.delegated.trainerZenShort, 1);
-        EXPECT_EQ(runtime.ui.mouseOnUi, 1);
+        EXPECT_EQ(trainer.world->Panels().delegated.field724584, 1);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainerZenShort, 1);
+        EXPECT_EQ(trainer.world->GameUi().mouseOnUi, 1);
         EXPECT_EQ(Client::PetTrainer::TrainerMixPrice(1), 5'000'000u);
     }
 }
@@ -542,12 +541,12 @@ TEST(PetTrainerTest, TheBoxScanFindsTheRavenMix)
         const CrtRandom expected = Advanced(trainer.random, Own);
         ASSERT_TRUE(trainer.Step(0, 0, false).HasValue());
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
-        EXPECT_EQ(trainer.Runtime().panels.delegated.field724584, 2);
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainerZenShort, 1);
+        EXPECT_EQ(trainer.world->Panels().delegated.field724584, 2);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainerZenShort, 1);
 
         trainer.world->OwnCharacter().zen = 0x80000000u;
         ASSERT_TRUE(trainer.Step(0, 0, false).HasValue());
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainerZenShort, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainerZenShort, 0);
         EXPECT_EQ(Client::PetTrainer::TrainerMixPrice(2), 1'000'000u);
         EXPECT_EQ(Client::PetTrainer::TrainerMixPrice(0), 0u);
     }
@@ -563,23 +562,23 @@ TEST(PetTrainerTest, TheBoxScanNeedsTheExactJewels)
     // One soul too many.
     trainer.FillTheHorseMix();
     trainer.Put(20, Soul, 1);
-    runtime.panels.delegated.field724584 = 9;
-    runtime.panels.delegated.trainerZenShort = 1;
+    trainer.world->Panels().delegated.field724584 = 9;
+    trainer.world->Panels().delegated.trainerZenShort = 1;
     ASSERT_TRUE(trainer.Step(0, 0, false).HasValue());
-    EXPECT_EQ(runtime.panels.delegated.field724584, 0);
-    EXPECT_EQ(runtime.panels.delegated.trainerZenShort, 0);
+    EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
+    EXPECT_EQ(trainer.world->Panels().delegated.trainerZenShort, 0);
     // The level-2 spirit.
     runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
     trainer.FillTheHorseMix();
     runtime.npcGrids.trainerBox[0].scalar1Low = 2u << 3;
     ASSERT_TRUE(trainer.Step(0, 0, false).HasValue());
-    EXPECT_EQ(runtime.panels.delegated.field724584, 0);
+    EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
     // The chaos jewel with +0x3c at 0.
     runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
     trainer.FillTheHorseMix();
     runtime.npcGrids.trainerBox[12].occupied = 0;
     ASSERT_TRUE(trainer.Step(0, 0, false).HasValue());
-    EXPECT_EQ(runtime.panels.delegated.field724584, 0);
+    EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
     EXPECT_EQ(trainer.random.State(), unchanged.State());
     // The life jewel and a sword change nothing: the horse's stays.
     runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
@@ -587,7 +586,7 @@ TEST(PetTrainerTest, TheBoxScanNeedsTheExactJewels)
     trainer.Put(20, Life, 3);
     trainer.Put(25, 0x0001, 1);
     ASSERT_TRUE(trainer.Step(0, 0, false).HasValue());
-    EXPECT_EQ(runtime.panels.delegated.field724584, 1);
+    EXPECT_EQ(trainer.world->Panels().delegated.field724584, 1);
 }
 
 // 0x44d063..0x44d608: the mix button sends the 86 of the mix the previous step left (0x724584), with the XOR32 and in
@@ -600,8 +599,8 @@ TEST(PetTrainerTest, TheMixButtonSendsTheMixOfThePreviousStep)
         {
             PetTrainer trainer(map, Client::PetTrainer::TrainerBoxMode);
             trainer.world->OwnCharacter().zen = 0;
-            trainer.Runtime().panels.delegated.field724584 = static_cast<std::uint8_t>(kind);
-            trainer.Runtime().panels.delegated.trainerZenShort = 1;
+            trainer.world->Panels().delegated.field724584 = static_cast<std::uint8_t>(kind);
+            trainer.world->Panels().delegated.trainerZenShort = 1;
             const CrtRandom expected = trainer.random;
             const auto stepped = trainer.Step(MixX + 0x2b, MixY + 0x1f);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
@@ -609,10 +608,10 @@ TEST(PetTrainerTest, TheMixButtonSendsTheMixOfThePreviousStep)
             ASSERT_EQ(trainer.sent.size(), 1u);
             EXPECT_EQ(trainer.sent[0].delivery, Delivery::Clear);
             EXPECT_TRUE(SameBytes(trainer.Plain(0).Bytes(), Bytes({0xc1, 0x04, 0x86, code})));
-            EXPECT_FALSE(trainer.Runtime().mouse.pendingClick);
-            EXPECT_FALSE(trainer.Runtime().mouse.leftHeld);
-            EXPECT_EQ(trainer.Runtime().panels.delegated.field724584, 0);
-            EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, Client::PetTrainer::TrainerBoxMode);
+            EXPECT_FALSE(trainer.world->Mouse().pendingClick);
+            EXPECT_FALSE(trainer.world->Mouse().leftHeld);
+            EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
+            EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerBoxMode);
         }
     }
 }
@@ -623,10 +622,10 @@ TEST(PetTrainerTest, TheMixButtonWithoutAMixOnlyEatsTheClick)
     for (const std::uint8_t kind : {std::uint8_t{0}, std::uint8_t{3}})
     {
         PetTrainer trainer(2, Client::PetTrainer::TrainerBoxMode);
-        trainer.Runtime().panels.delegated.field724584 = kind;
+        trainer.world->Panels().delegated.field724584 = kind;
         ASSERT_TRUE(trainer.Step(MixX, MixY).HasValue());
         EXPECT_TRUE(trainer.sent.empty());
-        EXPECT_FALSE(trainer.Runtime().mouse.pendingClick);
+        EXPECT_FALSE(trainer.world->Mouse().pendingClick);
     }
 }
 
@@ -638,16 +637,16 @@ TEST(PetTrainerTest, TheBoxCloseButtonClosesThePanelAndTheInventory)
     {
         PetTrainer trainer(map, Client::PetTrainer::TrainerBoxMode);
         auto& runtime = trainer.Runtime();
-        runtime.panels.inventory = 1;
+        trainer.world->Panels().inventory = 1;
         trainer.Put(3, Bless, 1);
         const CrtRandom expected = trainer.random;
         ASSERT_TRUE(trainer.Step(BoxCloseX, BoxCloseY).HasValue());
         EXPECT_TRUE(trainer.sent.empty());
         ASSERT_EQ(trainer.messages.size(), 1u);
         EXPECT_EQ(trainer.messages[0], (std::pair<std::size_t, std::int32_t>{BoxNotEmptyText, 2}));
-        EXPECT_EQ(runtime.panels.delegated.trainer, Client::PetTrainer::TrainerBoxMode);
-        EXPECT_EQ(runtime.panels.inventory, 1);
-        EXPECT_FALSE(runtime.mouse.pendingClick);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerBoxMode);
+        EXPECT_EQ(trainer.world->Panels().inventory, 1);
+        EXPECT_FALSE(trainer.world->Mouse().pendingClick);
 
         runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
         runtime.lastSoundId = Client::Audio::SoundId{0};
@@ -657,8 +656,8 @@ TEST(PetTrainerTest, TheBoxCloseButtonClosesThePanelAndTheInventory)
         ASSERT_EQ(trainer.sent.size(), 1u);
         EXPECT_EQ(trainer.sent[0].delivery, Delivery::Clear);
         EXPECT_TRUE(SameBytes(trainer.sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
-        EXPECT_EQ(runtime.panels.delegated.trainer, 0);
-        EXPECT_EQ(runtime.panels.inventory, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
+        EXPECT_EQ(trainer.world->Panels().inventory, 0);
         EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
     }
 }
@@ -672,7 +671,7 @@ TEST(PetTrainerTest, OpeningThePanelStartsTheMenuWithAnEmptyBox)
         PetTrainer trainer(map, 0);
         auto& runtime = trainer.Runtime();
         trainer.Put(0, Bless, 4);
-        runtime.panels.character = 1;
+        trainer.world->Panels().character = 1;
         const CrtRandom expected = Advanced(trainer.random, PanelOpen);
         trainer.WithThePanels(
             [](Client::Ui::PanelRegistry& panels)
@@ -682,10 +681,10 @@ TEST(PetTrainerTest, OpeningThePanelStartsTheMenuWithAnEmptyBox)
                 EXPECT_TRUE(opened.Value());
             });
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
-        EXPECT_EQ(runtime.panels.delegated.trainer, Client::PetTrainer::TrainerMenuMode);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerMenuMode);
         EXPECT_FALSE(Client::PetTrainer::TrainerBoxHasItems(*trainer.world));
-        EXPECT_EQ(runtime.panels.character, 0);
-        EXPECT_EQ(runtime.panels.inventory, 0);
+        EXPECT_EQ(trainer.world->Panels().character, 0);
+        EXPECT_EQ(trainer.world->Panels().inventory, 0);
         EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
         EXPECT_TRUE(trainer.sent.empty());
     }
@@ -700,14 +699,14 @@ TEST(PetTrainerTest, ClosingAllPanelsKeepsTheTrainerWithItemsInTheBox)
         PetTrainer trainer(map, Client::PetTrainer::TrainerMenuMode);
         trainer.Put(31, Chaos, 1);
         trainer.WithThePanels([](Client::Ui::PanelRegistry& panels) { ASSERT_TRUE(panels.CloseAll().HasValue()); });
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, Client::PetTrainer::TrainerMenuMode);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerMenuMode);
         ASSERT_EQ(trainer.messages.size(), 1u);
         EXPECT_EQ(trainer.messages[0].first, BoxNotEmptyText);
         EXPECT_TRUE(trainer.sent.empty());
 
         trainer.Runtime().npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
         trainer.WithThePanels([](Client::Ui::PanelRegistry& panels) { ASSERT_TRUE(panels.CloseAll().HasValue()); });
-        EXPECT_EQ(trainer.Runtime().panels.delegated.trainer, 0);
+        EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
         ASSERT_EQ(trainer.sent.size(), 1u);
         EXPECT_TRUE(SameBytes(trainer.sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
     }

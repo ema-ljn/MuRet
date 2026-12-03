@@ -181,26 +181,26 @@ constexpr std::int32_t SuccessBanner = 0xb;
 TEST(WinMainLoopTest, ATurnOutsideTheGameClosesTheFrameAndStartsTheNextTurn)
 {
     LoopTail tail;
-    tail.world->Runtime().ui.enterPressed = true;
+    tail.world->GameUi().enterPressed = true;
 
     tail.FinishAt(FirstTurn);
 
     EXPECT_EQ(tail.random.State(), After(9).State());
     EXPECT_EQ(tail.loop.counters.loops, 1);
-    EXPECT_FALSE(tail.world->Runtime().ui.enterPressed);
+    EXPECT_FALSE(tail.world->GameUi().enterPressed);
 }
 
 TEST(WinMainLoopTest, ATurnShorterThanAnOriginalFrameRunsNoTail)
 {
     LoopTail tail;
     tail.FinishAt(FirstTurn);
-    tail.world->Runtime().ui.enterPressed = true;
+    tail.world->GameUi().enterPressed = true;
 
     tail.FinishAt(std::chrono::milliseconds(10));
 
     EXPECT_EQ(tail.random.State(), After(9).State());
     EXPECT_EQ(tail.loop.counters.loops, 1);
-    EXPECT_FALSE(tail.world->Runtime().ui.enterPressed);
+    EXPECT_FALSE(tail.world->GameUi().enterPressed);
 }
 
 TEST(WinMainLoopTest, ATurnOfTwoOriginalFramesRunsTheTailTwice)
@@ -331,7 +331,7 @@ TEST(WinMainLoopTest, TheSlideTimerRunsBetweenTheFrameCounterAndTheNextTurn)
     constexpr std::uint32_t Period = 60'000;
     constexpr int UntilThePick = 9 + 4 + 1 + Client::Models::OwnRecordCloseRandoms;
     LoopTail tail;
-    auto& banner = tail.world->Runtime().hud.slides;
+    auto& banner = tail.world->Hud().slides;
     banner.maxLevels[0] = 15;
     banner.counts[0] = Texts;
     for (int text = 0; text < Texts; ++text)
@@ -353,7 +353,7 @@ TEST(WinMainLoopTest, TheSlideTimerRunsBetweenTheFrameCounterAndTheNextTurn)
 TEST(WinMainLoopTest, OutsideTheGameADueSlideTimerOnlyReadsTheFocus)
 {
     LoopTail tail;
-    auto& banner = tail.world->Runtime().hud.slides;
+    auto& banner = tail.world->Hud().slides;
     banner.maxLevels[0] = 15;
     banner.counts[0] = 1;
     banner.texts[0].emplace_back("text");

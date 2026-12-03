@@ -87,7 +87,7 @@ bool NoShopOpen(const SocialRequestContext& context)
 Core::Expected<std::optional<std::size_t>, std::string> TheChosen(const Kernel::WorldState& world,
                                                                   std::string_view where)
 {
-    const std::int32_t chosen = world.Runtime().selectedTargets[ChosenTarget];
+    const std::int32_t chosen = world.SelectedTargets()[ChosenTarget];
     if (chosen == -1)
         return std::optional<std::size_t>{};
     if (chosen < 0 || static_cast<std::size_t>(chosen) >= Kernel::ActorPoolSize)
@@ -191,14 +191,14 @@ NoticeWithTheName(const SocialRequestContext& context, std::size_t text, std::ui
 bool AnotherLeadsTheParty(const Kernel::WorldState& world)
 {
     const Kernel::WorldRuntime& runtime = world.Runtime();
-    return runtime.hud.partyCount > 0 && NameUntilZero(runtime.party.slots[0].name) != Actors::ChatNameOf(world.Hero());
+    return world.Hud().partyCount > 0 && NameUntilZero(runtime.party.slots[0].name) != Actors::ChatNameOf(world.Hero());
 }
 
 bool IsInTheParty(const Kernel::WorldState& world, std::size_t index)
 {
     const Kernel::WorldRuntime& runtime = world.Runtime();
     const std::string name = Actors::ChatNameOf(world.Actors()[index]);
-    for (std::int32_t member = 0; member < runtime.hud.partyCount; ++member)
+    for (std::int32_t member = 0; member < world.Hud().partyCount; ++member)
     {
         const auto slot = static_cast<std::size_t>(member);
         if (slot >= runtime.party.slots.size())
@@ -331,7 +331,7 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RequestAParty(const Social
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::ActorState& hero = context.world.Hero();
     // 0x56f13f..0x56f1b0. strcmp: the hero's name runs on into +0x1e3 if it fills the ten bytes.
-    if (runtime.hud.partyCount > 0 && NameUntilZero(runtime.party.slots[0].name) != Actors::ChatNameOf(hero))
+    if (context.world.Hud().partyCount > 0 && NameUntilZero(runtime.party.slots[0].name) != Actors::ChatNameOf(hero))
         return Handled({Chat::ChatCommandNotice{.text = NotTheLeaderText, .type = Ui::SystemMessage}});
     auto chosen = TheChosen(context.world, "0x56f1b1");
     if (!chosen.HasValue())

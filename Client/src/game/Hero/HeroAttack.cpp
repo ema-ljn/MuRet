@@ -123,9 +123,8 @@ Core::Expected<void, std::string> HitTheTarget(Kernel::ActorState& hero, std::in
                                                const HeroArrivalContext& context)
 {
     Kernel::WorldState& world = context.combat.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     auto& random = context.combat.random;
-    runtime.mouse.updateTime = runtime.mouse.updateTimeMax;
+    world.Mouse().updateTime = world.Mouse().updateTimeMax;
     if (auto attacked = Combat::SetActorAttack(hero, context.combat); !attacked.HasValue())
         return attacked;
     hero.byte381 = 1;
@@ -506,8 +505,8 @@ Core::Expected<void, std::string> UseTheObjectOnArrival(Kernel::ActorState& hero
             : std::abs(ReadTheCell(published.cellYAccesses, published.cellY, random) - targetY);
     if (distance > 1)
         return {};
-    const std::int32_t type = runtime.chosenNpc.type;
-    const auto objectAngle = std::bit_cast<float>(runtime.chosenNpc.angle);
+    const std::int32_t type = world.ChosenNpc().type;
+    const auto objectAngle = std::bit_cast<float>(world.ChosenNpc().angle);
     // 0x5698fd..0x56a187: Noria's 0x26 faces it, seats the hero and sends the 18 with 0x82, without the D3 or the
     // sound.
     if (world.CurrentMap() == Maps::NoriaMap && type == NoriaSeat)
@@ -562,7 +561,7 @@ Core::Expected<void, std::string> UseTheObjectOnArrival(Kernel::ActorState& hero
             !sent.HasValue())
             return sent;
     }
-    runtime.RequestSound(ObjectSound, published.position);
+    world.RequestSound(ObjectSound, published.position);
     return {};
 }
 

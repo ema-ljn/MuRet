@@ -247,7 +247,7 @@ TEST_F(NpcWindowRepliesTest, TheDefaultOpensTheNpcShopWithTheRandomOfItsProtecte
     const auto talked = Talk(0);
     ASSERT_TRUE(talked.HasValue()) << talked.Error();
     EXPECT_EQ(stage->cloth.random.State(), expected.State());
-    const Client::Ui::PanelState& state = stage->world.Runtime().panels;
+    const Client::Ui::PanelState& state = stage->world.Panels();
     EXPECT_EQ(state.npcShop, 1);
     EXPECT_EQ(state.npcShopDepth, 0);
     EXPECT_EQ(state.inventory, 1);
@@ -272,7 +272,7 @@ TEST_F(NpcWindowRepliesTest, SeniorTalkWritesTheCloseModeBeforeOpeningAndRequest
             [&](Client::Protocol::Outgoing packet)
             {
                 EXPECT_EQ(stage->world.Runtime().castleSiege.senior.closeWith87, mode == 1);
-                EXPECT_EQ(stage->world.Runtime().panels.delegated.castleSiegeList, 1);
+                EXPECT_EQ(stage->world.Panels().delegated.castleSiegeList, 1);
                 checkedBeforeSend = true;
                 stage->sent.push_back(std::move(packet));
             },
@@ -297,7 +297,7 @@ TEST_F(NpcWindowRepliesTest, CastleGuardTalkClosesTheCurrentNpcBeforeRequestingC
     ASSERT_EQ(stage->sent.size(), 2u);
     EXPECT_TRUE(SameBytes(stage->Plain(0).Bytes(), Bytes({0xc1, 3, 0x31})));
     EXPECT_TRUE(SameBytes(stage->Plain(1).Bytes(), Bytes({0xc1, 4, 0xb2, 0})));
-    EXPECT_EQ(stage->world.Runtime().panels.npcShop, 0);
+    EXPECT_EQ(stage->world.Panels().npcShop, 0);
     EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
 }
 
@@ -305,13 +305,13 @@ TEST_F(NpcWindowRepliesTest, CastleGuardTalkClosesTheCurrentNpcBeforeRequestingC
 // the XOR32, in the clear), opens dialog 0x8e and copies the rates.
 TEST_F(NpcWindowRepliesTest, TheWarehouseAndTheChaosBoxOpenWithTheInventory)
 {
-    stage->world.Runtime().ui.field78abb20 = 5;
+    stage->world.GameUi().field78abb20 = 5;
     Lock().locked = 1;
     ASSERT_TRUE(Talk(2).HasValue());
-    EXPECT_EQ(stage->world.Runtime().panels.warehouse, 1);
-    EXPECT_EQ(stage->world.Runtime().panels.inventory, 1);
+    EXPECT_EQ(stage->world.Panels().warehouse, 1);
+    EXPECT_EQ(stage->world.Panels().inventory, 1);
     EXPECT_EQ(Lock().locked, 0);
-    EXPECT_EQ(stage->world.Runtime().ui.field78abb20, 0);
+    EXPECT_EQ(stage->world.GameUi().field78abb20, 0);
 
     Grids().chaosMixState = 2;
     const auto chaos = Talk(3);
@@ -321,9 +321,9 @@ TEST_F(NpcWindowRepliesTest, TheWarehouseAndTheChaosBoxOpenWithTheInventory)
     EXPECT_TRUE(SameBytes(stage->sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x82})));
     EXPECT_EQ(stage->sent[1].delivery, Delivery::Clear);
     EXPECT_TRUE(SameBytes(stage->Plain(1).Bytes(), Bytes({0xc1, 0x04, 0xbd, 0x09})));
-    EXPECT_EQ(stage->world.Runtime().panels.warehouse, 0);
-    EXPECT_EQ(stage->world.Runtime().panels.chaosBox, 1);
-    EXPECT_EQ(stage->world.Runtime().dialogs.current, 0x8e);
+    EXPECT_EQ(stage->world.Panels().warehouse, 0);
+    EXPECT_EQ(stage->world.Panels().chaosBox, 1);
+    EXPECT_EQ(stage->world.Dialogs().current, 0x8e);
     EXPECT_EQ(Grids().chaosMixState, 0);
     EXPECT_EQ(Mix().chaosRates, (std::array<std::int32_t, 6>{10, 20, 30, 40, 0, 0}));
 }
@@ -338,9 +338,9 @@ TEST_F(NpcWindowRepliesTest, TheTrainerOpensItsMenuWithoutTheInventory)
     const auto talked = Talk(7);
     ASSERT_TRUE(talked.HasValue()) << talked.Error();
     EXPECT_EQ(stage->cloth.random.State(), expected.State());
-    EXPECT_EQ(runtime.panels.delegated.trainer, 1);
+    EXPECT_EQ(stage->world.Panels().delegated.trainer, 1);
     EXPECT_EQ(runtime.npcGrids.trainerBox[4].id, 0xffff);
-    EXPECT_EQ(runtime.panels.inventory, 0);
+    EXPECT_EQ(stage->world.Panels().inventory, 0);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
     EXPECT_TRUE(Npc().cursorWarpRequested);
     EXPECT_TRUE(stage->sent.empty());
@@ -355,9 +355,9 @@ TEST_F(NpcWindowRepliesTest, TheFifthTalkResultOpensPanel2000WithoutTheInventory
         stage->world.CurrentMap() = Client::Maps::MapId{map};
         const auto talked = Talk(5);
         ASSERT_TRUE(talked.HasValue()) << talked.Error();
-        EXPECT_EQ(stage->world.Runtime().panels.panel2000, 1);
-        EXPECT_EQ(stage->world.Runtime().panels.inventory, 0);
-        EXPECT_EQ(stage->world.Runtime().panels.field78abb08, 0);
+        EXPECT_EQ(stage->world.Panels().panel2000, 1);
+        EXPECT_EQ(stage->world.Panels().inventory, 0);
+        EXPECT_EQ(stage->world.Panels().field78abb08, 0);
         EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
         EXPECT_TRUE(Npc().cursorWarpRequested);
         EXPECT_TRUE(stage->sent.empty());
@@ -387,8 +387,8 @@ TEST_F(NpcWindowRepliesTest, ClosingTheShopSends31AndEmptiesTheGrid)
     WithThePanels([](Client::Ui::PanelRegistry& panels)
                   { ASSERT_TRUE(panels.Close(Client::Ui::NpcShopPanel).HasValue()); });
     EXPECT_EQ(stage->cloth.random.State(), expected.State());
-    EXPECT_EQ(stage->world.Runtime().panels.npcShop, 0);
-    EXPECT_EQ(stage->world.Runtime().panels.inventory, 0);
+    EXPECT_EQ(stage->world.Panels().npcShop, 0);
+    EXPECT_EQ(stage->world.Panels().inventory, 0);
     ASSERT_EQ(stage->sent.size(), 1u);
     EXPECT_TRUE(SameBytes(stage->sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
     EXPECT_EQ(Grids().grid[5].id, Client::Kernel::EmptyOwnItemId);
@@ -400,8 +400,8 @@ TEST_F(NpcWindowRepliesTest, ClosingTheShopSends31AndEmptiesTheGrid)
 TEST_F(NpcWindowRepliesTest, TheLockAndAFullChaosBoxKeepTheirWindowsOpen)
 {
     ASSERT_TRUE(Talk(2).HasValue());
-    stage->world.Runtime().ui.field78abb39 = 1;
-    stage->world.Runtime().panels.party = 1;
+    stage->world.GameUi().field78abb39 = 1;
+    stage->world.Panels().party = 1;
     WithThePanels(
         [](Client::Ui::PanelRegistry& panels)
         {
@@ -409,8 +409,8 @@ TEST_F(NpcWindowRepliesTest, TheLockAndAFullChaosBoxKeepTheirWindowsOpen)
             ASSERT_TRUE(closed.HasValue());
             EXPECT_FALSE(closed.Value());
         });
-    EXPECT_EQ(stage->world.Runtime().panels.warehouse, 1);
-    EXPECT_EQ(stage->world.Runtime().panels.party, 0);
+    EXPECT_EQ(stage->world.Panels().warehouse, 1);
+    EXPECT_EQ(stage->world.Panels().party, 0);
     EXPECT_TRUE(stage->sent.empty());
 
     stage = std::make_unique<Stage>();
@@ -420,7 +420,7 @@ TEST_F(NpcWindowRepliesTest, TheLockAndAFullChaosBoxKeepTheirWindowsOpen)
     Grids().chaosBox[3].occupied = 1;
     WithThePanels([](Client::Ui::PanelRegistry& panels)
                   { ASSERT_TRUE(panels.Close(Client::Ui::ChaosBoxPanel).HasValue()); });
-    EXPECT_EQ(stage->world.Runtime().panels.chaosBox, 1);
+    EXPECT_EQ(stage->world.Panels().chaosBox, 1);
     EXPECT_TRUE(stage->sent.empty());
     ASSERT_FALSE(stage->world.Runtime().chat.log.entries.empty());
     EXPECT_EQ(stage->world.Runtime().chat.log.entries.back().text, "la caja tiene algo");
@@ -428,8 +428,8 @@ TEST_F(NpcWindowRepliesTest, TheLockAndAFullChaosBoxKeepTheirWindowsOpen)
     Grids().chaosBox[3].id = Client::Kernel::EmptyOwnItemId;
     WithThePanels([](Client::Ui::PanelRegistry& panels)
                   { ASSERT_TRUE(panels.Close(Client::Ui::ChaosBoxPanel).HasValue()); });
-    EXPECT_EQ(stage->world.Runtime().panels.chaosBox, 0);
-    EXPECT_EQ(stage->world.Runtime().dialogs.current, 0);
+    EXPECT_EQ(stage->world.Panels().chaosBox, 0);
+    EXPECT_EQ(stage->world.Dialogs().current, 0);
     ASSERT_EQ(stage->sent.size(), 1u);
     EXPECT_TRUE(SameBytes(stage->sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x87})));
 }
@@ -560,7 +560,7 @@ TEST_F(NpcWindowRepliesTest, StoringAndTakingZenSends81WhenThePasswordIsAccepted
         EXPECT_EQ(stage->sent.size(), 1u);
     }
     ASSERT_TRUE(Client::Npc::In::ApplyWarehouseState({.state = 0xb}, stage->Resources()).HasValue());
-    EXPECT_EQ(stage->world.Runtime().dialogs.current, 0x86);
+    EXPECT_EQ(stage->world.Dialogs().current, 0x86);
 }
 
 // The 83 with 0xc and an item waiting (0x4e47b0..0x4e47c6): 0x449d80 with the four stored values, the cursor item's
@@ -572,16 +572,15 @@ TEST_F(NpcWindowRepliesTest, TakingAnItemSends24WhenThePasswordIsAccepted)
     {
         SCOPED_TRACE(alreadyMoving);
         stage = std::make_unique<Stage>();
-        auto& runtime = stage->world.Runtime();
         ASSERT_TRUE(Client::Npc::In::ApplyWarehouseState({.state = 1}, stage->Resources()).HasValue());
         Lock().pendingMove = {.slot = 2, .second = 17, .third = 0, .fourth = 30};
         stage->world.Cursor().item = Client::Kernel::ItemState{.id = Shield, .scalar1Low = 2u << 3, .durability = 9};
         stage->world.Cursor().count = 1;
-        runtime.ui.field78abb39 = alreadyMoving ? 1 : 0;
+        stage->world.GameUi().field78abb39 = alreadyMoving ? 1 : 0;
         const CrtRandom expected = Advanced(stage->cloth.random, alreadyMoving ? 0 : 2);
         ASSERT_TRUE(Client::Npc::In::ApplyWarehouseState({.state = 0xc}, stage->Resources()).HasValue());
         EXPECT_EQ(stage->cloth.random.State(), expected.State());
-        EXPECT_EQ(runtime.ui.field78abb39, 1);
+        EXPECT_EQ(stage->world.GameUi().field78abb39, 1);
         EXPECT_EQ(Lock().locked, 1);
         EXPECT_EQ(Lock().field78abb1c, 1);
         if (alreadyMoving)
@@ -658,7 +657,7 @@ TEST_F(NpcWindowRepliesTest, MovingAnItemPastAnyNpcGridDiscardsItsWholeFootprint
     {
         SCOPED_TRACE(grid);
         stage->world.Cursor().count = 1;
-        stage->world.Runtime().ui.field78abb39 = 1;
+        stage->world.GameUi().field78abb39 = 1;
         const std::uint8_t bad = grid == 2 ? 119 : 31;
         auto& retained = grid == 2 ? Grids().grid[bad] : grid == 3 ? Grids().chaosBox[bad] : Grids().trainerBox[bad];
         retained.id = Jewel;
@@ -672,7 +671,7 @@ TEST_F(NpcWindowRepliesTest, MovingAnItemPastAnyNpcGridDiscardsItsWholeFootprint
                         : std::span<const Client::Kernel::ItemState>(Grids().trainerBox);
         EXPECT_EQ(cells[bad].id, Jewel);
         EXPECT_EQ(stage->world.Cursor().count, 1);
-        EXPECT_EQ(stage->world.Runtime().ui.field78abb39, 1);
+        EXPECT_EQ(stage->world.GameUi().field78abb39, 1);
         ASSERT_FALSE(stage->sink.lines.empty());
         EXPECT_NE(stage->sink.lines.back().find("Q-C200"), std::string::npos);
     }
@@ -826,9 +825,9 @@ TEST_F(NpcWindowRepliesTest, BothEventTalkResultsOpenTheirNativeWindowWithTheInv
         const auto talked = Talk(result);
         ASSERT_TRUE(talked.HasValue()) << talked.Error();
         const auto& runtime = stage->world.Runtime();
-        EXPECT_EQ(runtime.panels.eventNpc, 1);
-        EXPECT_EQ(runtime.panels.eventNpcKind, result == 4 ? 0 : 1);
-        EXPECT_EQ(runtime.panels.inventory, 1);
+        EXPECT_EQ(stage->world.Panels().eventNpc, 1);
+        EXPECT_EQ(stage->world.Panels().eventNpcKind, result == 4 ? 0 : 1);
+        EXPECT_EQ(stage->world.Panels().inventory, 1);
         EXPECT_EQ(stage->cloth.random.State(), expected.State());
         EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
         EXPECT_TRUE(Npc().cursorWarpRequested);

@@ -253,11 +253,11 @@ Core::Expected<void, std::string> DrawTheNpcShop(Ui::GameHudContext& context, Ui
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::HudState& hud = context.hud;
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const Ui::PanelState& state = runtime.panels;
-    runtime.ui.npcWindowX = ShopLeft;
-    runtime.ui.npcWindowY = ShopTop;
-    const std::int32_t x = runtime.ui.npcWindowX;
-    const std::int32_t y = runtime.ui.npcWindowY;
+    const Ui::PanelState& state = context.world.Panels();
+    context.world.GameUi().npcWindowX = ShopLeft;
+    context.world.GameUi().npcWindowY = ShopTop;
+    const std::int32_t x = context.world.GameUi().npcWindowX;
+    const std::int32_t y = context.world.GameUi().npcWindowY;
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
     Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), runtime.npcGrids.grid,
                                         GridColumns, GridRows);
@@ -301,7 +301,7 @@ Core::Expected<void, std::string> DrawTheNpcShop(Ui::GameHudContext& context, Ui
     Quad(sprites, RepairSlot, repairAllLeft, footTop, ButtonSize, ButtonSize, ButtonUv, ButtonUv);
     if (MouseOnTheButton(context, repairAllLeft, footTop))
     {
-        bool& click = runtime.mouse.pendingClick;
+        bool& click = context.world.Mouse().pendingClick;
         if (click)
         {
             if (!context.projecting)
@@ -341,10 +341,10 @@ Core::Expected<void, std::string> DrawTheWarehouse(Ui::GameHudContext& context, 
     Kernel::HudState& hud = context.hud;
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    runtime.ui.npcWindowX = ShopLeft;
-    runtime.ui.npcWindowY = ShopTop;
-    const std::int32_t x = runtime.ui.npcWindowX;
-    const std::int32_t y = runtime.ui.npcWindowY;
+    world.GameUi().npcWindowX = ShopLeft;
+    world.GameUi().npcWindowY = ShopTop;
+    const std::int32_t x = world.GameUi().npcWindowX;
+    const std::int32_t y = world.GameUi().npcWindowY;
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
     Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), runtime.npcGrids.grid,
                                         GridColumns, GridRows);
@@ -429,7 +429,7 @@ Core::Expected<void, std::string> DrawTheWarehouse(Ui::GameHudContext& context, 
             hud.textColors = Render::Text::TextColors{.text = Render::PackedColor{0xffffffffu}};
         }
         // 0x5f5889..0x5f58c4: the lock, also pressed with the password keypad open (0x78abb20).
-        if (button == LockButton && runtime.ui.field78abb20 != 0)
+        if (button == LockButton && world.GameUi().field78abb20 != 0)
             Quad(sprites, WarehousePressedSlots[look], left, buttonTop, ButtonSize, ButtonSize, ButtonUv, ButtonUv);
     }
     sprites.SetColor(White);
@@ -454,7 +454,7 @@ Core::Expected<void, std::string> DrawThePanel2000(Ui::GameHudContext& context, 
     SelectFont(context, FontKind::Bold);
     if (auto written = DrawPanel2000Instructions(context); !written.HasValue())
         return written;
-    const bool accepted = context.world.Runtime().panels.field78abb08 != 0;
+    const bool accepted = context.world.Panels().field78abb08 != 0;
     Quad(sprites, accepted ? 0x123 : 0x122, Left + 25, 240, 16, 16, 0.75f, 0.75f);
     hud.textColors.text = Render::PackedColor{accepted ? 0xff0096d4u : 0xff67bfdfu};
     auto label = TextOf(context, 447, "0x5f7379");

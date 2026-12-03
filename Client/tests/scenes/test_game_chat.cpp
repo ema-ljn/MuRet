@@ -177,12 +177,12 @@ protected:
 
     Client::Ui::ChatInputState& Input()
     {
-        return world.Runtime().chatInput;
+        return world.ChatInput();
     }
 
     Client::Ui::OldEdit& FocusAnOldEdit()
     {
-        auto& manager = world.Runtime().oldWindows;
+        auto& manager = world.OldWindows();
         Client::Ui::OldWindow box;
         box.kind = Client::Ui::OldWindowKind::AddFriendBox;
         box.base.id = 10;
@@ -221,15 +221,15 @@ TEST_F(GameChat, EnterOpensAndClosesTheEmptyField)
 {
     const auto before = random.State();
     ASSERT_TRUE(Type("abc\r").HasValue());
-    EXPECT_TRUE(world.Runtime().ui.chatOpen);
+    EXPECT_TRUE(world.GameUi().chatOpen);
     EXPECT_TRUE(Input().shown);
     EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Message);
-    EXPECT_EQ(world.Runtime().ui.focusedList, Client::Ui::ChatMessageEditId);
+    EXPECT_EQ(world.GameUi().focusedList, Client::Ui::ChatMessageEditId);
     // What was there before opening was dropped by the game window.
     EXPECT_EQ(Input().message.text.Value(), "");
 
     ASSERT_TRUE(Type("\r").HasValue());
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
     EXPECT_FALSE(Input().shown);
     EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Game);
     EXPECT_TRUE(sent.empty());
@@ -254,12 +254,12 @@ protected:
 // 0x4b5515..0x4b554d: opening the chat leaves the field's length at 0x2a and turns off the zen mode (0x77f3b6a).
 TEST_P(GameChatOnTheMaps, OpeningTheChatLeavesTheMoneyMode)
 {
-    world.Runtime().chatInput.moneyField = 1;
-    world.Runtime().chatInput.dialogFieldLimit = 8;
+    world.ChatInput().moneyField = 1;
+    world.ChatInput().dialogFieldLimit = 8;
     ASSERT_TRUE(Type("\r").HasValue());
-    EXPECT_TRUE(world.Runtime().ui.chatOpen);
-    EXPECT_EQ(world.Runtime().chatInput.moneyField, 0);
-    EXPECT_EQ(world.Runtime().chatInput.dialogFieldLimit, 0x2a);
+    EXPECT_TRUE(world.GameUi().chatOpen);
+    EXPECT_EQ(world.ChatInput().moneyField, 0);
+    EXPECT_EQ(world.ChatInput().dialogFieldLimit, 0x2a);
 }
 
 // 0x4b54e1..0x4b5513: with the field closed, the EDIT of [0x5763504] empty (what is read) and the dialog 0x73, Enter
@@ -267,14 +267,14 @@ TEST_P(GameChatOnTheMaps, OpeningTheChatLeavesTheMoneyMode)
 // back, 0x6308b8).
 TEST_P(GameChatOnTheMaps, TheMoneyDialogEmptiesItsEdit)
 {
-    world.Runtime().dialogs.current = MoneyDialog;
+    world.Dialogs().current = MoneyDialog;
     Input().focus = Client::Ui::ChatFocus::Dialog;
     const auto before = random.State();
     ASSERT_TRUE(Type("\r").HasValue());
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
     EXPECT_EQ(Input().dialogEdit.text.Value(), "");
     EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Game);
-    EXPECT_EQ(world.Runtime().dialogs.current, MoneyDialog);
+    EXPECT_EQ(world.Dialogs().current, MoneyDialog);
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(random.State(), before);
 }
@@ -282,17 +282,17 @@ TEST_P(GameChatOnTheMaps, TheMoneyDialogEmptiesItsEdit)
 // 0x4b5397..0x4b5435: with the field closed, what is read is the dialog's EDIT; with the zen mode, through atoi.
 TEST_P(GameChatOnTheMaps, TheDialogEditIsReadWithTheFieldClosed)
 {
-    world.Runtime().dialogs.current = MoneyDialog;
-    world.Runtime().chatInput.moneyField = 1;
+    world.Dialogs().current = MoneyDialog;
+    world.ChatInput().moneyField = 1;
     Input().dialogEdit.text.SetText("250");
     Input().dialogEdit.base.state = Client::Ui::ShownWindow;
     Input().focus = Client::Ui::ChatFocus::Dialog;
     ASSERT_TRUE(Type("\r").HasValue());
-    EXPECT_EQ(world.Runtime().chatInput.typedMoney, 250);
+    EXPECT_EQ(world.ChatInput().typedMoney, 250);
     EXPECT_EQ(Input().dialogEdit.text.Value(), "");
     EXPECT_EQ(Input().dialogEdit.base.state, Client::Ui::HiddenWindow);
     EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Game);
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
     EXPECT_TRUE(sent.empty());
 }
 
@@ -306,17 +306,17 @@ TEST_P(GameChatOnTheMaps, TheTypedMoneyGoesThroughAtoiAndIsNotSaid)
     {
         Client::Ui::ClearTheChatFields(Input());
         Client::Ui::ResetTheTextBuffers(Input(), false);
-        world.Runtime().ui.chatOpen = false;
+        world.GameUi().chatOpen = false;
         ASSERT_TRUE(Type("\r").HasValue());
-        world.Runtime().chatInput.moneyField = 1;
+        world.ChatInput().moneyField = 1;
         Input().dialogEdit.text.SetText("7");
         Input().dialogEdit.base.state = Client::Ui::ShownWindow;
         const auto before = random.State();
         ASSERT_TRUE(Type(typed).HasValue());
-        EXPECT_EQ(world.Runtime().chatInput.typedMoney, money) << typed;
+        EXPECT_EQ(world.ChatInput().typedMoney, money) << typed;
         EXPECT_EQ(Input().dialogEdit.text.Value(), "") << typed;
         EXPECT_EQ(Input().dialogEdit.base.state, Client::Ui::HiddenWindow) << typed;
-        EXPECT_FALSE(world.Runtime().ui.chatOpen) << typed;
+        EXPECT_FALSE(world.GameUi().chatOpen) << typed;
         EXPECT_TRUE(sent.empty());
         EXPECT_EQ(random.State(), before);
     }
@@ -331,7 +331,7 @@ TEST_P(GameChatOnTheMaps, TheShopTitleModeKeepsOrRefusesTheTitle)
     shop.dialogMode = 1;
     ASSERT_TRUE(Type("Tienda inventada\r").HasValue());
     EXPECT_EQ(shop.ownTitle, "Tienda inventada");
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
     EXPECT_TRUE(sent.empty());
 
     // Two blanks in a row at the end: 0x5ebbd0 does not allow it and the title stays.
@@ -388,7 +388,7 @@ TEST_F(GameChat, EnterSaysWhatWasTyped)
     EXPECT_EQ(Input().brake, 0x46);
     EXPECT_EQ(Input().history.said.front(), "hola");
     EXPECT_EQ(world.Runtime().chat.area.firstShown, Client::Ui::FirstShownRow);
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
     EXPECT_FALSE(Input().shown);
     EXPECT_EQ(Input().message.text.Value(), "");
     EXPECT_EQ(Input().messageLength, 0);
@@ -501,7 +501,7 @@ TEST_F(GameChat, TabKeepsBothChatTextsAndSelectsTheNewFieldBeforeWhispering)
     ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), edited).HasValue());
     EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Whisper);
     EXPECT_EQ(Input().whisper.text.Selected(), "Destino");
-    EXPECT_EQ(world.Runtime().ui.focusedList, Client::Ui::ChatWhisperEditId);
+    EXPECT_EQ(world.GameUi().focusedList, Client::Ui::ChatWhisperEditId);
     EXPECT_EQ(Input().message.text.Value(), "nuevo");
     ASSERT_TRUE(Type("\r").HasValue());
     ASSERT_EQ(sent.size(), 1u);
@@ -861,7 +861,7 @@ TEST_F(GameChat, FocusLossCancellationAllowsBackspaceAndEnterAfterRefocus)
     ASSERT_TRUE(Client::Chat::TypeTheGameInput(Context(), keys).HasValue());
 
     EXPECT_EQ(edit.text.Value(), "a");
-    const auto& parentQueue = world.Runtime().oldWindows.windows.at(10).base.queue;
+    const auto& parentQueue = world.OldWindows().windows.at(10).base.queue;
     ASSERT_EQ(parentQueue.size(), 1u);
     EXPECT_EQ(parentQueue.front().type, Client::Ui::EnterMessage);
 }
@@ -971,7 +971,7 @@ TEST_F(GameChat, OldEditUpDownTabAndEnterResetBlinkWithoutChangingTextDuringComp
     EXPECT_TRUE(edit.text.Value() == "abc");
     EXPECT_EQ(edit.text.Cursor(), 1u);
     EXPECT_EQ(edit.draws, 0);
-    EXPECT_TRUE(world.Runtime().oldWindows.queue.empty());
+    EXPECT_TRUE(world.OldWindows().queue.empty());
     EXPECT_TRUE(sent.empty());
 }
 
@@ -1040,7 +1040,7 @@ TEST_F(GameChat, OrderedEnterKeyUsesTheLegacyGameChatExactlyOnce)
 
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_TRUE(Decode(sent.front()).text == "hola");
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
 }
 
 // 0x4b56cc and 0x576eb0: an emote in what was said, with the hero standing, animates it and sends two equal C1 05 18
@@ -1258,7 +1258,7 @@ TEST_F(GameChat, ADyingHeroDoesNotSayMove)
     world.Hero().dying = 1;
     ASSERT_TRUE(Type("\r/mover\r").HasValue());
     EXPECT_TRUE(sent.empty());
-    EXPECT_EQ(world.Runtime().panels.overlayMode, Client::Ui::MoveOverlayMode);
+    EXPECT_EQ(world.Panels().overlayMode, Client::Ui::MoveOverlayMode);
 }
 
 // 0x622b40 with 1: what has a Filter.bmd word goes out as the text 570.
@@ -1286,11 +1286,11 @@ TEST_F(GameChat, ChaosCastleAndSomeDialogsBlockEnter)
 {
     world.CurrentMap() = Client::Maps::MapId{18};
     ASSERT_TRUE(Type("\r").HasValue());
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
     world.CurrentMap() = Client::Maps::MapId{0};
-    world.Runtime().dialogs.current = 0x7d;
+    world.Dialogs().current = 0x7d;
     ASSERT_TRUE(Type("\r").HasValue());
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
 }
 
 // CL9 milestone 11: with the focus on the EDIT of [0x5763504] (the serial number input), the subclass 0x467b10
@@ -1299,7 +1299,7 @@ TEST_F(GameChat, ChaosCastleAndSomeDialogsBlockEnter)
 // reaches the chat fields.
 TEST_F(GameChat, TheSerialEditFiltersWhatIsTyped)
 {
-    world.Runtime().panels.field78abb00 = 3;
+    world.Panels().field78abb00 = 3;
     world.Runtime().serialEntry = true;
     Input().focus = Client::Ui::ChatFocus::Dialog;
     Input().dialogEdit.filter = Client::Ui::UppercaseLettersAndDigitsEdit;
@@ -1308,8 +1308,8 @@ TEST_F(GameChat, TheSerialEditFiltersWhatIsTyped)
     EXPECT_EQ(Input().dialogEdit.text.Value(), "AB1Z9");
     EXPECT_EQ(Input().message.text.Value(), "");
     EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Dialog);
-    EXPECT_TRUE(world.Runtime().ui.enterPressed);
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_TRUE(world.GameUi().enterPressed);
+    EXPECT_FALSE(world.GameUi().chatOpen);
     EXPECT_TRUE(sent.empty());
 }
 
@@ -1321,7 +1321,7 @@ TEST_F(GameChat, WithTheFieldClosedEnterSaysTheSerialEdit)
     ASSERT_TRUE(Type("\r").HasValue());
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Decode(sent[0]).text, "AB12");
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
     EXPECT_EQ(Input().dialogEdit.text.Value(), "AB12");
 }
 
@@ -1330,17 +1330,17 @@ TEST_F(GameChat, WithTheFieldClosedEnterSaysTheSerialEdit)
 // close the field.
 TEST_F(GameChat, AStuckSerialEntrySwallowsEnter)
 {
-    world.Runtime().panels.field78abb00 = 1;
+    world.Panels().field78abb00 = 1;
     world.Runtime().serialEntry = true;
     ASSERT_TRUE(Type("\rhola").HasValue());
-    ASSERT_TRUE(world.Runtime().ui.chatOpen);
+    ASSERT_TRUE(world.GameUi().chatOpen);
     Input().field = 1;
     Input().focus = Client::Ui::ChatFocus::Message;
     const auto before = random.State();
     ASSERT_TRUE(Type("\r").HasValue());
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(Input().field, Client::Ui::MessageField);
-    EXPECT_TRUE(world.Runtime().ui.chatOpen);
+    EXPECT_TRUE(world.GameUi().chatOpen);
     EXPECT_EQ(std::string_view(Input().messageBuffer.data()), "hola");
     EXPECT_EQ(Input().message.text.Value(), "hola");
     EXPECT_EQ(random.State(), before);
@@ -1354,7 +1354,7 @@ TEST_F(GameChat, AHandledCommandOnlyClosesTheField)
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(Input().macros[0], "hola");
     EXPECT_EQ(world.Runtime().chat.area.firstShown, 0);
-    EXPECT_FALSE(world.Runtime().ui.chatOpen);
+    EXPECT_FALSE(world.GameUi().chatOpen);
     EXPECT_EQ(world.Runtime().lastSoundId, Client::Ui::ChatButtonSound);
 }
 
@@ -1372,7 +1372,7 @@ TEST_F(GameChat, TradeWithTheChosenSaysWhoWasAsked)
     for (std::size_t i = 0; i < 6; ++i)
         other.name[i] = static_cast<std::byte>("Brezal"[i]);
     other.cellX = 1;
-    runtime.selectedTargets[2] = static_cast<std::int32_t>(world.HeroIndex() + 1);
+    world.SelectedTargets()[2] = static_cast<std::int32_t>(world.HeroIndex() + 1);
     ASSERT_TRUE(Type("\r/comerciar\r").HasValue());
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Client::Network::Xor32Decode(sent[0].packet).Bytes()[2], std::byte{0x36});
@@ -1393,7 +1393,7 @@ TEST_F(GameChat, TheMacrosSayTheirTextAndLock)
     ASSERT_TRUE(said.HasValue()) << said.Error();
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Decode(sent[0]).text, "uno");
-    EXPECT_EQ(world.Runtime().hud.macroTime, Client::Ui::MacroLockSteps);
+    EXPECT_EQ(world.Hud().macroTime, Client::Ui::MacroLockSteps);
     EXPECT_EQ(random.State(), before);
 }
 
@@ -1407,6 +1407,6 @@ TEST_F(GameChat, FromAMacroTheNumbersAreNotCommands)
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Decode(sent[0]).text, "/1x");
     EXPECT_EQ(Input().macros[0], "/1x");
-    EXPECT_EQ(world.Runtime().hud.macroTime, Client::Ui::MacroLockSteps);
+    EXPECT_EQ(world.Hud().macroTime, Client::Ui::MacroLockSteps);
 }
 } // namespace

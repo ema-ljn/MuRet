@@ -448,7 +448,7 @@ Core::Expected<void, std::string> DrawTheBox(Ui::GameHudContext& context)
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::HudState& hud = context.hud;
     const Kernel::NpcGrids& grids = context.world.Runtime().npcGrids;
-    const std::uint8_t kind = context.world.Runtime().panels.delegated.field724584;
+    const std::uint8_t kind = context.world.Panels().delegated.field724584;
     // 0x44d913: with another mix there is no name, and the price reads past 0x6b8c68 and [EBP − 0x88] unwritten.
     if (kind > 2)
         return Core::Unexpected(
@@ -537,7 +537,7 @@ Core::Expected<void, std::string> DrawTheBox(Ui::GameHudContext& context)
 
 Core::Expected<void, std::string> DrawTheTrainer(Ui::GameHudContext& context)
 {
-    switch (context.world.Runtime().panels.delegated.trainer)
+    switch (context.world.Panels().delegated.trainer)
     {
     case TrainerMenuMode:
         return DrawTheMenu(context);

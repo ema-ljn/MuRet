@@ -38,7 +38,7 @@ constexpr int ParticleSpread = 800;
 void PlayKalimaSound(Kernel::WorldState& world, Audio::SoundId sound)
 {
     world.Fauna().Sound(sound.Value(), nullptr);
-    world.Runtime().RequestSound(sound);
+    world.RequestSound(sound);
 }
 
 void RegionSoundOf(Kernel::WorldState& world, Models::ClothWorld& cloth)

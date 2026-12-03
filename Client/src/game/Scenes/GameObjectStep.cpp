@@ -161,7 +161,7 @@ Core::Expected<void, std::string> StepTheCastleSiegePrelude(GameFrame& frame)
     MapScripts::CastleSiege::CastleSiegePrelude prelude{
         .siegeActive = world.Runtime().castleFlags.siegeActive,
         .musicTime = &world.Runtime().castleFlags.siegeMusicTime,
-        .sound = [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); },
+        .sound = [&world](Audio::SoundId id) { world.RequestSound(id); },
         .random = &frame.context.cloth->random,
         .logicSteps = frame.context.cloth->logicSteps,
         .heroPosition = world.Hero().position,
@@ -241,9 +241,9 @@ Kernel::ObjectStepGlobals ObjectStepGlobalsOf(GameFrame& frame, float worldClock
         .dynamicLighting = &DynamicLight(frame).Lighting(),
         .particles = &world.Particles(),
         .heroPosition = &hero.position,
-        .sound = [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); },
+        .sound = [&world](Audio::SoundId id) { world.RequestSound(id); },
         // The 9's ambience sounds in a loop (0x41ed10(1, 0, 1)).
-        .loopedSound = [&world](Audio::SoundId id) { world.Runtime().RequestSound(id, std::nullopt, true); },
+        .loopedSound = [&world](Audio::SoundId id) { world.RequestSound(id, std::nullopt, true); },
         .modelState = &world.Runtime().worldObjects.modelState,
         .effects = &world.Map().effects,
         .ownRecordDepth = &world.OwnRecordDepth(),
@@ -269,7 +269,7 @@ Core::Expected<void, std::string> StepTheCastleSeenObject(Kernel::WorldState& wo
                     return Core::Unexpected(created.Error());
                 return {};
             },
-            .sound = [&world](Audio::SoundId sound) { world.Runtime().RequestSound(sound); }});
+            .sound = [&world](Audio::SoundId sound) { world.RequestSound(sound); }});
 }
 
 // What 0x6063d0 runs after each seen object, by map.

@@ -219,8 +219,7 @@ Core::Expected<void, std::string> FruitBox(Kernel::WorldState& world, const Tabl
     const auto line = TextOf(texts, text, where);
     if (!line.HasValue())
         return Core::Unexpected(line.Error());
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    Ui::OpenMessageBox(runtime.dialogBox, runtime.dialogs, line.Value());
+    Ui::OpenMessageBox(world.DialogBox(), world.Dialogs(), line.Value());
     return {};
 }
 
@@ -231,8 +230,7 @@ Core::Expected<void, std::string> FormattedFruitBox(Kernel::WorldState& world, c
     const auto line = TextOf(texts, text, where);
     if (!line.HasValue())
         return Core::Unexpected(line.Error());
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    Ui::OpenMessageBox(runtime.dialogBox, runtime.dialogs, Crt::Sprintf(line.Value()));
+    Ui::OpenMessageBox(world.DialogBox(), world.Dialogs(), Crt::Sprintf(line.Value()));
     return {};
 }
 
@@ -246,8 +244,7 @@ Core::Expected<void, std::string> FruitFailureBox(Kernel::WorldState& world, con
         return Core::Unexpected(format.Error());
     if (!argument.HasValue())
         return Core::Unexpected(argument.Error());
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    Ui::OpenMessageBox(runtime.dialogBox, runtime.dialogs, Crt::Sprintf(format.Value(), argument.Value()));
+    Ui::OpenMessageBox(world.DialogBox(), world.Dialogs(), Crt::Sprintf(format.Value(), argument.Value()));
     return {};
 }
 
@@ -257,7 +254,6 @@ Core::Expected<void, std::string> EatTheFruit(const Protocol::Items::StatFruit& 
 {
     // 0x4deb74 and 0x4deb88: the slot's stat and its text (energy, vitality, agility, strength and command).
     constexpr std::array<std::size_t, 5> StatTexts{168, 169, 167, 166, 1900};
-    Kernel::WorldRuntime& runtime = world.Runtime();
     {
         const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
         Kernel::OwnCharacterRecord& record = world.OwnCharacter();
@@ -288,7 +284,7 @@ Core::Expected<void, std::string> EatTheFruit(const Protocol::Items::StatFruit& 
     if (!tail.HasValue())
         return Core::Unexpected(tail.Error());
     Ui::OpenMessageBox(
-        runtime.dialogBox, runtime.dialogs,
+        world.DialogBox(), world.Dialogs(),
         Crt::Sprintf(format.Value(), statName.Value(), static_cast<std::int32_t>(fruit.points), tail.Value()));
     return {};
 }
@@ -447,7 +443,7 @@ Core::Expected<void, std::string> ApplyPickUpResult(const Protocol::Items::PickU
             return said;
         // 0x4d1051..0x4d10b1: the sound by the type in pkt[4]'s bytes, also with zen.
         const std::int32_t type = Protocol::Items::InventoryItemType(InventoryItemBytes(result.item));
-        runtime.RequestSound(IsAJewel(type, true) ? JewelSound : ItemPickUpSound);
+        world.RequestSound(IsAJewel(type, true) ? JewelSound : ItemPickUpSound);
     }
     // 0x4d10b9.
     runtime.items.floor.pendingPickUp = -1;
@@ -520,13 +516,13 @@ Core::Expected<void, std::string> ApplyStatFruit(const Protocol::Items::StatFrui
         break;
     }
     // 0x4de7e4, 0x4de802, 0x4de838, 0x4dea4c, 0x4dea6a, 0x4deaa0 and 0x4deb0e: the wait, on every path.
-    world.Runtime().ui.field5767954 = 0;
+    world.GameUi().field5767954 = 0;
     return shown;
 }
 
 void ApplyShortStatFruit(Kernel::WorldState& world)
 {
     // 0x4de7e4, 0x4de802, 0x4de838, 0x4dea4c, 0x4dea6a, 0x4deaa0 and 0x4deb0e.
-    world.Runtime().ui.field5767954 = 0;
+    world.GameUi().field5767954 = 0;
 }
 } // namespace Client::Items::In

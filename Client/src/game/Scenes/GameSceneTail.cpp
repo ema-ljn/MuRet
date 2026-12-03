@@ -140,7 +140,7 @@ void FillTheItemContexts(GameFrame& frame, Actors::Drawing::ItemSpecialDrawConte
                                                            .effects = FrameEffects(frame),
                                                            .map = frame.context.world->CurrentMap(),
                                                            .originalFrame = frames > 0,
-                                                           .glowDetail = frame.context.world->Runtime().ui.glowDetail};
+                                                           .glowDetail = frame.context.world->GameUi().glowDetail};
     Actors::Drawing::FillItemDrawContexts(special, item, itemResources);
     Session::FillItemCreators(item, itemResources);
 }

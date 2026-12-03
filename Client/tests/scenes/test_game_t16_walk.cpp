@@ -195,7 +195,7 @@ protected:
         ASSERT_NE(walk, clicked.packets.end())
             << "target=" << m_world->Runtime().movement.targetX << "," << m_world->Runtime().movement.targetY
             << " hero=" << static_cast<int>(Hero().cellX) << "," << static_cast<int>(Hero().cellY)
-            << " window=" << m_world->Runtime().mouse.updateTime << " max=" << m_world->Runtime().mouse.updateTimeMax;
+            << " window=" << m_world->Mouse().updateTime << " max=" << m_world->Mouse().updateTimeMax;
         // Literal oracle from 04 § Caminar: the two chosen stretches are straight on real Data.
         const auto expected = gate == 23 ? Client::Tests::Bytes({0xc1, 7, 0xd3, 215, 244, 0x52, 0x55})
                                          : Client::Tests::Bytes({0xc1, 8, 0xd3, 151, 6, 0x13, 0x11, 0x10});
@@ -599,8 +599,8 @@ TEST_P(GameT16KalimaWalk, RealPickingLiteralD3AndEchoAdvanceTheHeroAndEmitNative
                                            { return packet.Opcode() == Client::Network::Opcode{0xd3}; });
     ASSERT_NE(walk, sent.packets.end()) << "picked=" << m_world->Runtime().movement.targetX << ","
                                         << m_world->Runtime().movement.targetY
-                                        << " time=" << m_world->Runtime().mouse.updateTime << "/"
-                                        << m_world->Runtime().mouse.updateTimeMax
+                                        << " time=" << m_world->Mouse().updateTime << "/"
+                                        << m_world->Mouse().updateTimeMax
                                         << " block=" << m_world->Runtime().movement.movementBlocked
                                         << " walls=" << m_states->terrain.current.attributes->cells[64 * 256 + 64]
                                         << "," << m_states->terrain.current.attributes->cells[64 * 256 + 65] << ","

@@ -180,7 +180,7 @@ void GameClient::AttachTheAudio()
     {
         runtime.audio = m_devices.playback;
         runtime.sounds = &m_sounds;
-        runtime.SetSoundVolume(static_cast<std::uint8_t>(runtime.ui.volume));
+        m_world.SetSoundVolume(static_cast<std::uint8_t>(m_world.GameUi().volume));
     }
 }
 
@@ -189,7 +189,7 @@ void GameClient::KeepTheTables(const Tables::GameData& data)
 {
     Kernel::WorldRuntime& runtime = m_world.Runtime();
     // 0x61ee30 → 0x61c1c0: Data\Macro.txt in 0x77f1db0.
-    runtime.chatInput.macros = data.macros;
+    m_world.ChatInput().macros = data.macros;
     // 0x61ec8f: 0x448440 keeps movereq.bmd in the list of 0x723c68.
     runtime.tables.moves = data.moves;
     // 0x61eb69 and 0x61eb7c: Dialog.bmd in 0x7688ac0, quest.bmd in the records of [0x710148].
@@ -204,7 +204,7 @@ void GameClient::KeepTheTables(const Tables::GameData& data)
     // 0x61ed18: 0x46b3b0 keeps Slide.bmd in the banner of [0x5763528].
     if (data.slides)
     {
-        Ui::LoadTheSlides(runtime.hud.slides, *data.slides);
+        Ui::LoadTheSlides(m_world.Hud().slides, *data.slides);
     }
 }
 
@@ -393,7 +393,7 @@ Core::Expected<void, std::string> GameClient::AfterSceneStep()
     {
         return clocks;
     }
-    return m_screenshots.StepTheKey(m_world.Runtime().ui, m_devices.input);
+    return m_screenshots.StepTheKey(m_world.GameUi(), m_devices.input);
 }
 
 // 0x638303: Shift is GetAsyncKeyState(0x10).

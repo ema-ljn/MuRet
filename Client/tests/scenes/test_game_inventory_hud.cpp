@@ -157,7 +157,7 @@ protected:
         own.mana = 100;
         own.maxMana = 100;
         world.Inventory().ClearForInventoryReply();
-        world.Runtime().panels.inventory = 1;
+        world.Panels().inventory = 1;
         sprites.Begin(Screen640);
     }
 
@@ -315,8 +315,8 @@ TEST_F(GameInventoryHudTest, TheWindowDrawsItsQuadsAndSpendsItsRandomsInLorencia
         slots.insert(slots.end(), 64, std::uint16_t{0x115});
         slots.insert(slots.end(), {0x10f, 0x118, 0x652});
         EXPECT_EQ(SlotsOf(sprites), slots);
-        EXPECT_EQ(world.Runtime().hud.inventoryX, 0x1c2);
-        EXPECT_EQ(world.Runtime().hud.inventoryY, 0);
+        EXPECT_EQ(world.Hud().inventoryX, 0x1c2);
+        EXPECT_EQ(world.Hud().inventoryY, 0);
     }
     // The top background: 190 × 256 from (450, 0); the first cell at (465, 200); the zen at (500, 367.7).
     const auto back = NthQuadOf(sprites, 0x104);
@@ -389,7 +389,7 @@ TEST_F(GameInventoryHudTest, TheTitleFillsItsWholeBoxInThreeResolutions)
             SCOPED_TRACE(testing::Message()
                          << "mapa " << map << ", " << probe.screen.width << " de ancho, party " << int{probe.party});
             world.CurrentMap() = Client::Maps::MapId{map};
-            world.Runtime().panels.party = probe.party;
+            world.Panels().party = probe.party;
             sprites.Begin(probe.screen);
             text.texts.clear();
 
@@ -409,11 +409,11 @@ TEST_F(GameInventoryHudTest, TheTitleFillsItsWholeBoxInThreeResolutions)
 // With the character or the party open, the window goes at x = 0x104.
 TEST_F(GameInventoryHudTest, TheWindowMovesLeftWithThePartyOpen)
 {
-    world.Runtime().panels.party = 1;
+    world.Panels().party = 1;
 
     ASSERT_TRUE(Window().HasValue());
 
-    EXPECT_EQ(world.Runtime().hud.inventoryX, 0x104);
+    EXPECT_EQ(world.Hud().inventoryX, 0x104);
     const auto back = NthQuadOf(sprites, 0x104);
     ASSERT_TRUE(back.has_value());
     EXPECT_FLOAT_EQ(back->first.x, 260.0f);
@@ -468,7 +468,7 @@ TEST_F(GameInventoryHudTest, TheFootButtonsFollowTheLevel)
     {
         SCOPED_TRACE(probe.level);
         world.OwnCharacter().level = probe.level;
-        world.Runtime().panels.repairMode = probe.repairMode;
+        world.Panels().repairMode = probe.repairMode;
         sprites.Begin(Screen640);
         ASSERT_TRUE(Window().HasValue());
         const std::vector<std::uint16_t> slots = SlotsOf(sprites);
@@ -610,12 +610,12 @@ TEST_F(GameInventoryHudTest, TheWingsOfDarknessHangTheirJointsFromTheUiLocalObje
 // either.
 TEST_F(GameInventoryHudTest, TheShopAndWarehouseGridsSpendTheRandomsOfTheirItems)
 {
-    world.Runtime().ui.npcWindowX = 0x104;
+    world.GameUi().npcWindowX = 0x104;
     for (const bool shop : {true, false})
     {
         SCOPED_TRACE(shop ? "la tienda" : "el almacén");
-        world.Runtime().panels.npcShop = shop ? 1 : 0;
-        world.Runtime().panels.warehouse = shop ? 0 : 1;
+        world.Panels().npcShop = shop ? 1 : 0;
+        world.Panels().warehouse = shop ? 0 : 1;
         world.Runtime().npcGrids.grid = {};
         const CrtRandom before = random;
         ASSERT_TRUE(GridItems().HasValue());
@@ -636,9 +636,9 @@ TEST_F(GameInventoryHudTest, TheShopAndWarehouseGridsSpendTheRandomsOfTheirItems
 // 50) from the NPC corner.
 TEST_F(GameInventoryHudTest, TheShopAndWarehouseNumbersStartAtTheNpcCorner)
 {
-    world.Runtime().panels.inventory = 0;
-    world.Runtime().ui.npcWindowX = 0x104;
-    world.Runtime().ui.npcWindowY = 0;
+    world.Panels().inventory = 0;
+    world.GameUi().npcWindowX = 0x104;
+    world.GameUi().npcWindowY = 0;
     ItemState& potion = world.Runtime().npcGrids.grid[3 * 8 + 2];
     potion.id = 0x1c00;
     potion.durability = 3;
@@ -646,8 +646,8 @@ TEST_F(GameInventoryHudTest, TheShopAndWarehouseNumbersStartAtTheNpcCorner)
     for (const bool shop : {true, false})
     {
         SCOPED_TRACE(shop ? "la tienda" : "el almacén");
-        world.Runtime().panels.npcShop = shop ? 1 : 0;
-        world.Runtime().panels.warehouse = shop ? 0 : 1;
+        world.Panels().npcShop = shop ? 1 : 0;
+        world.Panels().warehouse = shop ? 0 : 1;
         sprites.Begin(Screen640);
 
         ASSERT_TRUE(GridNumbers().HasValue());
@@ -664,7 +664,7 @@ TEST_F(GameInventoryHudTest, TheShopAndWarehouseNumbersStartAtTheNpcCorner)
 // (7 × 8, 14 to the right), in (1, 0.9, 0.7) and with alpha blending.
 TEST_F(GameInventoryHudTest, TheNumbersShowThePotionsAndTheJewelBundles)
 {
-    world.Runtime().hud.inventoryX = 0x1c2;
+    world.Hud().inventoryX = 0x1c2;
     PutItem(0, 0x1c00, 1, 1, 3);
     PutItem(1, 0x181e, 1, 1, 0, 2u << 3u);
     PutItem(2, 0x1c00, 1, 1, 1);
@@ -694,10 +694,10 @@ TEST_F(GameInventoryHudTest, TheChaosBoxGridDrawsFromTheNpcWindowCorner)
         SCOPED_TRACE(map);
         auto& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
-        runtime.panels.inventory = 0;
-        runtime.panels.chaosBox = 1;
-        runtime.ui.npcWindowX = 0x104;
-        runtime.ui.npcWindowY = 0;
+        world.Panels().inventory = 0;
+        world.Panels().chaosBox = 1;
+        world.GameUi().npcWindowX = 0x104;
+        world.GameUi().npcWindowY = 0;
         auto& box = runtime.npcGrids.chaosBox;
         for (ItemState& cell : box)
             cell = ItemState{.id = 0xffff};
@@ -729,10 +729,10 @@ TEST_F(GameInventoryHudTest, TheTrainerBoxGridDrawsAtItsFixedCorner)
         SCOPED_TRACE(map);
         auto& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
-        runtime.panels.inventory = 0;
-        runtime.panels.delegated.trainer = 3;
-        runtime.ui.npcWindowX = 0x40;
-        runtime.ui.npcWindowY = 0x20;
+        world.Panels().inventory = 0;
+        world.Panels().delegated.trainer = 3;
+        world.GameUi().npcWindowX = 0x40;
+        world.GameUi().npcWindowY = 0x20;
         auto& box = runtime.npcGrids.trainerBox;
         for (ItemState& cell : box)
             cell = ItemState{.id = 0xffff};
@@ -754,7 +754,7 @@ TEST_F(GameInventoryHudTest, TheTrainerBoxGridDrawsAtItsFixedCorner)
         EXPECT_FALSE(NthQuadOf(sprites, DigitSlot, 1).has_value());
 
         // With mode 2, only the rand() of the shop and trade IsOpen.
-        runtime.panels.delegated.trainer = 2;
+        world.Panels().delegated.trainer = 2;
         const CrtRandom protectedOnly = Advanced(random, 2);
         ASSERT_TRUE(GridItems().HasValue());
         EXPECT_EQ(random.State(), protectedOnly.State());
@@ -810,7 +810,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     Client::Kernel::WorldRuntime& runtime = world.Runtime();
     world.Cursor().item.id = 0x0c0e;
     world.Cursor().count = 0;
-    runtime.dialogs.current = 0x98;
+    world.Dialogs().current = 0x98;
     runtime.trade.warningKind = 2;
     const CrtRandom unchanged = random;
     {
@@ -829,7 +829,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
 
     world.Cursor().item.id = 0xffff;
     runtime.items.dialogItem.id = 0x0c0e;
-    runtime.dialogs.current = 0x99;
+    world.Dialogs().current = 0x99;
     runtime.trade.warningKind = 0;
     const CrtRandom priced = Advanced(random, 2);
     GameHudContext context = Context();
@@ -844,7 +844,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemDrawsInItsFixedBox)
 {
     Client::Kernel::WorldRuntime& runtime = world.Runtime();
     world.Cursor().item.id = 0x000e;
-    runtime.dialogs.current = 0x98;
+    world.Dialogs().current = 0x98;
     runtime.trade.warningKind = 1;
     mouse = {260, 140};
     worldClock = 4321.0f;
@@ -929,7 +929,7 @@ TEST_F(GameInventoryHudTest, TheHudWithTheInventoryOpenSpendsItsRandomsInLorenci
 // size: 1 × 3, 2 × 3 and 1 × 4 cells), and the rand() are the same as without drawing.
 TEST_F(GameInventoryHudTest, TheGridItemsDrawInTheUiPassInTwoMapsAndTwoResolutions)
 {
-    world.Runtime().hud.inventoryX = 0x1c2;
+    world.Hud().inventoryX = 0x1c2;
     PutItem(0, 0x000e, 1, 3);
     PutItem(1, 0x0c0e, 2, 3);
     PutItem(5, 0x0a05, 1, 4);
@@ -947,7 +947,7 @@ TEST_F(GameInventoryHudTest, TheGridItemsDrawInTheUiPassInTwoMapsAndTwoResolutio
             const CrtRandom withoutModels = random;
 
             random = CrtRandom{Seed};
-            world.Runtime().hud.uiItemAngles = {};
+            world.Hud().uiItemAngles = {};
             models.Begin(Client::Render::Pass3D{});
             events.clear();
             Client::Items::UiItemResources resources = UiItems(screen);
@@ -971,7 +971,7 @@ TEST_F(GameInventoryHudTest, TheGridItemsDrawInTheUiPassInTwoMapsAndTwoResolutio
                 PlacedAt(screen, 0x0a05, 0, {.x = 565.0f, .y = 200.0f, .width = 20.0f, .height = 80.0f}, false, angles),
             };
             EXPECT_EQ(TriangleOrigins(), expected);
-            EXPECT_EQ(world.Runtime().hud.uiItemAngles, angles);
+            EXPECT_EQ(world.Hud().uiItemAngles, angles);
         }
     }
 }
@@ -1024,7 +1024,7 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
     {
         auto glow = std::make_unique<Client::Particles::FrameSprites>();
         special.sprites = glow.get();
-        world.Runtime().hud.uiItemAngles = {};
+        world.Hud().uiItemAngles = {};
         models.Begin(Client::Render::Pass3D{});
         Client::Items::UiItemResources resources = UiItems(Screen640);
         GameHudContext context = Context();
@@ -1041,7 +1041,7 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
         {
             SCOPED_TRACE(testing::Message() << map << " " << probe.window);
             world.CurrentMap() = Client::Maps::MapId{map};
-            world.Runtime().panels.field78abb00 = probe.window;
+            world.Panels().field78abb00 = probe.window;
             const auto chips = [](GameHudContext& context) { return Client::Events::DrawTheEventChipItems(context); };
             static_cast<void>(pass(chips));
 

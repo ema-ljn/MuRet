@@ -505,7 +505,7 @@ TEST_F(WorldEntryTest, TheEntryShowsTheMapBannerAndTheWelcomeLine)
 
     ASSERT_TRUE(entered.HasValue()) << entered.Error();
     const Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-    const Client::Hud::MapBanner& banner = runtime.hud.mapBanner;
+    const Client::Hud::MapBanner& banner = tested.world.Hud().mapBanner;
     EXPECT_EQ(banner.state, Client::Hud::MapBannerState::FadingIn);
     EXPECT_EQ(banner.shownMap, 0);
     ASSERT_TRUE(banner.pendingImage.has_value());

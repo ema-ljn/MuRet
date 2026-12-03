@@ -28,6 +28,11 @@ protected:
         return m_world->Runtime();
     }
 
+    Client::Kernel::WorldState& World()
+    {
+        return *m_world;
+    }
+
 private:
     std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
 };
@@ -39,21 +44,21 @@ TEST_F(OldWindowRuntimeTest, NoTextFieldIsBusyAtFirst)
 
 TEST_F(OldWindowRuntimeTest, TheOpenChatIsBusy)
 {
-    Runtime().ui.chatOpen = true;
+    World().GameUi().chatOpen = true;
 
     EXPECT_TRUE(Client::Ui::GameTextInputBusy(Runtime()));
 }
 
 TEST_F(OldWindowRuntimeTest, AFocusOtherThanTheGameIsBusy)
 {
-    Runtime().chatInput.focus = ChatFocus::OldWindow;
+    World().ChatInput().focus = ChatFocus::OldWindow;
 
     EXPECT_TRUE(Client::Ui::GameTextInputBusy(Runtime()));
 }
 
 TEST_F(OldWindowRuntimeTest, TheDialogsFieldIsBusy)
 {
-    Runtime().chatInput.dialogFieldOn = true;
+    World().ChatInput().dialogFieldOn = true;
 
     EXPECT_TRUE(Client::Ui::GameTextInputBusy(Runtime()));
 }
@@ -61,7 +66,7 @@ TEST_F(OldWindowRuntimeTest, TheDialogsFieldIsBusy)
 // The panels' dialog is busy only open and with its text field.
 TEST_F(OldWindowRuntimeTest, ThePanelDialogIsBusyOnlyOpenWithItsTextField)
 {
-    Client::Ui::PanelDialogState& dialog = Runtime().panels.delegated.panelDialog;
+    Client::Ui::PanelDialogState& dialog = World().Panels().delegated.panelDialog;
     dialog.flags = Client::Ui::PanelDialogTextField;
     EXPECT_FALSE(Client::Ui::GameTextInputBusy(Runtime()));
 

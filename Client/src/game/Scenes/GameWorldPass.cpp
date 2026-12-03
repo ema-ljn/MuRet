@@ -261,7 +261,7 @@ Kernel::GameObjectPass ObjectPassOf(GameFrame& frame)
             if (frame.drawFrames > 0 && !frame.projectingFrame)
             {
                 frame.context.world->Fauna().Sound(sound.Value(), nullptr);
-                frame.context.world->Runtime().RequestSound(sound);
+                frame.context.world->RequestSound(sound);
             }
         },
         .effects = &FrameEffects(frame),
@@ -310,8 +310,8 @@ Core::Expected<void, std::string> DrawTheCharacterPass(GameFrame& frame)
             .originalFrames = frames,
             // 0x510d00 outlines the chosen ones the previous draw's picking left (0x59ec80 runs after the characters):
             // 0x6c8e30 and 0x6c8e2c.
-            .hovered = world.Runtime().selectedTargets[2],
-            .targeted = world.Runtime().selectedTargets[1],
+            .hovered = world.SelectedTargets()[2],
+            .targeted = world.SelectedTargets()[1],
             .cloths = world.ActorCloths(),
             .sprites = &FrameSpritesForDraw(frame),
             .poseCarry = &FramePoseCarry(frame),

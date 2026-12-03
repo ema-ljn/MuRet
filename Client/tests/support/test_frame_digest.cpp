@@ -82,7 +82,7 @@ TEST_F(FrameDigestTest, StateFollowsTheOwnCharacterTheMapThePanelsAndTheChat)
     EXPECT_TRUE(changes([this] { m_world->OwnCharacter().life = 70; }));
     EXPECT_TRUE(changes([this] { m_world->OwnCharacter().zen = 2000; }));
     EXPECT_TRUE(changes([this] { m_world->CurrentMap() = Client::Maps::MapId{0}; }));
-    EXPECT_TRUE(changes([this] { m_world->Runtime().panels.inventory = 1; }));
+    EXPECT_TRUE(changes([this] { m_world->Panels().inventory = 1; }));
     EXPECT_TRUE(changes(
         [this]
         {

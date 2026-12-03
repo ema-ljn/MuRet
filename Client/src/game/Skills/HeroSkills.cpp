@@ -195,8 +195,7 @@ Core::Expected<bool, std::string> UseTheRavenOrder(const Kernel::ActorState& her
     constexpr std::uint8_t AttackCommand = 3;
     constexpr std::uint8_t PlayerObject = 1;
     constexpr std::uint8_t MonsterObject = 2;
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::GameUiState& ui = runtime.ui;
+    Ui::GameUiState& ui = context.world.GameUi();
     if (!hero.darkSpirit || (!ui.rightClick && !ui.rightDown) || !InRange(slot, FirstOrderSlot, AttackOrderSlot))
         return false;
     std::optional<Protocol::Pets::PetCommand> command;
@@ -209,7 +208,7 @@ Core::Expected<bool, std::string> UseTheRavenOrder(const Kernel::ActorState& her
         if (attackable.Value())
         {
             const Kernel::ActorState& chosen =
-                context.world.Actors()[static_cast<std::size_t>(runtime.selectedTargets[2])];
+                context.world.Actors()[static_cast<std::size_t>(context.world.SelectedTargets()[2])];
             if (chosen.byte88 == MonsterObject || chosen.byte88 == PlayerObject)
                 command = Protocol::Pets::PetCommand{
                     .pet = Protocol::Pets::RavenPet, .command = AttackCommand, .key = chosen.key};
@@ -317,7 +316,7 @@ Core::Expected<bool, std::string> UseTheWeaponSkills(Kernel::ActorState& hero, C
                 const auto attackable = Combat::IsAttackable(context.world, context.controlDown);
                 if (!attackable.HasValue())
                     return Core::Unexpected(attackable.Error());
-                request.target = attackable.Value() ? runtime.selectedTargets[2] : -1;
+                request.target = attackable.Value() ? context.world.SelectedTargets()[2] : -1;
                 const auto used = UseTheWeaponSkill(hero, context.world.OwnCharacter().equipment[hand], context);
                 if (!used.HasValue() || used.Value())
                     return used;
@@ -367,7 +366,7 @@ enum class RightButton : std::uint8_t
 
 RightButton StepTheRightButton(Kernel::ActorState& hero, std::uint8_t& skill, Kernel::WorldState& world)
 {
-    Ui::GameUiState& ui = world.Runtime().ui;
+    Ui::GameUiState& ui = world.GameUi();
     if (ui.rightHoldFrames != 0)
     {
         if (!ui.rightReleased)
@@ -401,8 +400,8 @@ Core::Expected<void, std::string> UseTheHeroSkill(Kernel::ActorState& hero, cons
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
     Movement::GameMovementState& state = runtime.movement;
-    Kernel::MouseState& mouse = runtime.mouse;
-    Ui::GameUiState& ui = runtime.ui;
+    Kernel::MouseState& mouse = world.Mouse();
+    Ui::GameUiState& ui = world.GameUi();
     // 0x57cfe2..0x57d00f.
     if (state.inputBlocked || ui.mouseOnUi != 0 || (hero.flags78 & FrozenHeroFlag) == FrozenHeroFlag)
         return {};
@@ -442,8 +441,8 @@ Core::Expected<void, std::string> UseTheHeroSkill(Kernel::ActorState& hero, cons
             return {};
         uses = right == RightButton::Uses;
         // 0x57d1bc..0x57d1ef: auto attack with the other choice (0x6c8e38) at 2 and a chosen target.
-        if (AutoAttacksHere(runtime, world.CurrentMap()) && runtime.selectedTargets[4] == 2 &&
-            runtime.selectedTargets[2] != -1)
+        if (AutoAttacksHere(runtime, world.CurrentMap()) && world.SelectedTargets()[4] == 2 &&
+            world.SelectedTargets()[2] != -1)
             uses = true;
         if (!uses)
         {
@@ -493,7 +492,7 @@ Core::Expected<void, std::string> UseTheHeroSkill(Kernel::ActorState& hero, cons
             return {};
     }
     if (AutoAttacksHere(runtime, world.CurrentMap()))
-        runtime.selectedTargets[4] = AutoTargetOf(heroClass, skill);
+        world.SelectedTargets()[4] = AutoTargetOf(heroClass, skill);
     switch (GateOfTheAction(hero))
     {
     case ActionGate::Passes:

@@ -198,7 +198,7 @@ TEST_P(CastleBattleReceiveTest, OwnerMarkUnpacksTheNibblesHighFirst)
 TEST_P(CastleBattleReceiveTest, HuntZoneInfoWritesTheWindowBeforeOpeningIt)
 {
     Apply(Battle::HuntZoneInfo{.mode = 2, .allowed = 9, .fee = 7000, .at0c = 11, .at10 = 22});
-    EXPECT_EQ(m_world->Runtime().panels.delegated.secondCastleSiege, 1);
+    EXPECT_EQ(m_world->Panels().delegated.secondCastleSiege, 1);
     const auto& window = Castle().huntZone;
     EXPECT_EQ(window.mode, 2);
     EXPECT_EQ(window.allowed, 1);
@@ -213,7 +213,7 @@ TEST_P(CastleBattleReceiveTest, HuntZoneInfoAndEntryWithZeroOpenTheFailureDialog
 {
     Castle().huntZone.fee = 5;
     Apply(Battle::HuntZoneInfo{.mode = 0});
-    auto& dialog = m_world->Runtime().panels.delegated.panelDialog;
+    auto& dialog = m_world->Panels().delegated.panelDialog;
     EXPECT_EQ(dialog.lines[0], "denegado");
     EXPECT_EQ(dialog.flags, Client::Ui::PanelDialogOk);
     EXPECT_EQ(Castle().huntZone.fee, 5u);
@@ -353,14 +353,14 @@ TEST_P(CastleBattleReceiveTest, CrownRegistrationKeepsUnsignedDurationWrapAndThe
     for (const auto& [elapsed, duration] : cases)
     {
         Apply(Battle::CrownRegistration{.result = 0, .elapsed = elapsed});
-        const auto& dialog = m_world->Runtime().panels.delegated.panelDialog;
+        const auto& dialog = m_world->Panels().delegated.panelDialog;
         EXPECT_EQ(dialog.timerMs, duration);
         EXPECT_EQ(dialog.owner, Client::Ui::PanelDialogOwner::CastleCrownRegistration);
         EXPECT_EQ(dialog.flags, Client::Ui::PanelDialogTimed);
         EXPECT_EQ(dialog.placed, 0);
     }
     Apply(Battle::CrownRegistration{.result = 255});
-    EXPECT_EQ(m_world->Runtime().panels.delegated.panelDialog.opened, 0u);
+    EXPECT_EQ(m_world->Panels().delegated.panelDialog.opened, 0u);
     ExpectNoRandom();
 }
 

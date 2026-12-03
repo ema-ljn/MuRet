@@ -94,8 +94,7 @@ Core::Expected<void, std::string> Notice(const InventoryMoveContext& context, st
     const std::optional<std::string_view> text = Ui::TextAt(context.services.texts, index);
     if (!text)
         return Core::Unexpected(std::format("{}: falta el texto {} de Text.bmd", where, index));
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::OpenMessageBox(runtime.dialogBox, runtime.dialogs, *text);
+    Ui::OpenMessageBox(context.world.DialogBox(), context.world.Dialogs(), *text);
     return {};
 }
 
@@ -164,7 +163,7 @@ Core::Expected<void, std::string> UseTheFruit(const InventoryMoveContext& contex
     if (hovered.scalar1Low == CommandFruitBits && heroClass != CommandFruitClass)
         return Notice(context, FruitClassText, "0x5c83be");
     // 0x5c83e7..0x5c83f3: dialog 0x96 names the item copied from 0x78a59c8.
-    return Ui::OpenTextDialog(runtime.dialogBox, runtime.dialogs, context.services.texts, FruitDialogLines,
+    return Ui::OpenTextDialog(world.DialogBox(), world.Dialogs(), context.services.texts, FruitDialogLines,
                               FruitDialogText, Ui::ItemNameDialog, &runtime.items.dialogItem);
 }
 
@@ -185,15 +184,16 @@ Core::Expected<void, std::string> AimTheAutomaticMove(const InventoryMoveContext
                                                        : std::span<const ItemState>(context.world.Inventory().cells);
     const auto free =
         FindFreeGridCell(destination, Columns, inventory ? WarehouseRows : InventoryRows, footprint.Value());
-    runtime.ui.automaticMove = free.has_value();
+    context.world.GameUi().automaticMove = free.has_value();
     if (free)
     {
-        const std::int32_t left = (inventory ? runtime.ui.npcWindowX : runtime.hud.inventoryX) + GridLeft;
-        const std::int32_t top =
-            inventory ? runtime.ui.npcWindowY + WarehouseTop : runtime.hud.inventoryY + InventoryTop;
-        runtime.ui.automaticMouseX =
+        const std::int32_t left =
+            (inventory ? context.world.GameUi().npcWindowX : context.world.Hud().inventoryX) + GridLeft;
+        const std::int32_t top = inventory ? context.world.GameUi().npcWindowY + WarehouseTop
+                                           : context.world.Hud().inventoryY + InventoryTop;
+        context.world.GameUi().automaticMouseX =
             Math::FtolLow(left + Ui::ItemCellPixels * (free->column + (footprint.Value().width - 1) * 0.5));
-        runtime.ui.automaticMouseY =
+        context.world.GameUi().automaticMouseY =
             Math::FtolLow(top + Ui::ItemCellPixels * (free->row + (footprint.Value().height - 1) * 0.5));
     }
     return {};
@@ -206,35 +206,34 @@ Core::Expected<void, std::string> AimTheAutomaticMove(const InventoryMoveContext
 Core::Expected<void, std::string> CopyIntoTheCursor(const InventoryMoveContext& context, Ui::PanelRegistry& panels,
                                                     UsedGrid grid, std::int32_t cell)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     context.world.Cursor().item = grid.cells[static_cast<std::size_t>(cell)];
     context.world.Cursor().grid = grid.grid;
     const bool inventory = grid.grid == Kernel::CursorGrid::Inventory;
     if (inventory)
-        runtime.ui.field78abb28 = 1;
+        context.world.GameUi().field78abb28 = 1;
     if (panels.IsOpen(Ui::WarehousePanel))
     {
         if (auto aimed = AimTheAutomaticMove(context, inventory); !aimed.HasValue())
             return aimed;
     }
-    if (!runtime.ui.automaticMove)
+    if (!context.world.GameUi().automaticMove)
     {
         context.world.Cursor().item = ItemState{};
         context.world.Cursor().count = 0;
         return {};
     }
-    const bool pendingClick = runtime.mouse.pendingClick;
+    const bool pendingClick = context.world.Mouse().pendingClick;
     const auto picked = inventory ? PickUpFromTheGrid(context, static_cast<std::size_t>(cell))
                         : grid.grid == Kernel::CursorGrid::OwnTrade
                             ? PickUpFromTheTradeGrid(context, static_cast<std::size_t>(cell))
                             : PickUpFromOtherGrid(context, grid.grid, static_cast<std::size_t>(cell));
-    runtime.mouse.pendingClick = pendingClick;
+    context.world.Mouse().pendingClick = pendingClick;
     if (inventory)
-        runtime.ui.field78abb28 = 1;
+        context.world.GameUi().field78abb28 = 1;
     if (!picked.HasValue())
         return picked;
     constexpr Audio::SoundId ItemMoveSound = Sound::GetItemSound; // 0x5c8f7a.
-    runtime.RequestSound(ItemMoveSound);
+    context.world.RequestSound(ItemMoveSound);
     return {};
 }
 } // namespace

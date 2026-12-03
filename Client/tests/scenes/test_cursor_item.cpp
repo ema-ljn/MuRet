@@ -107,8 +107,8 @@ protected:
     {
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
-        world.Runtime().hud.inventoryX = Left - 15;
-        world.Runtime().hud.inventoryY = Top - 200;
+        world.Hud().inventoryX = Left - 15;
+        world.Hud().inventoryY = Top - 200;
         services = InventoryServices{.items = &items,
                                      .dressTheHero =
                                          [this]
@@ -267,8 +267,8 @@ TEST_F(CursorItemTest, AnItemFitsWhereItsWholeFootprintIsFree)
 TEST_F(CursorItemTest, PickingUpFromTheGridAndReturningItRestoresTheFootprint)
 {
     Put(Sword, 2, 1);
-    world.Runtime().mouse.pendingClick = true;
-    world.Runtime().ui.hoveredItem =
+    world.Mouse().pendingClick = true;
+    world.GameUi().hoveredItem =
         Client::Ui::HoveredItem{.place = Client::Ui::HoveredItem::Place::InventoryCell, .index = 2 * 8 + 2};
     const CrtRandom before = random;
 
@@ -280,8 +280,8 @@ TEST_F(CursorItemTest, PickingUpFromTheGridAndReturningItRestoresTheFootprint)
     EXPECT_EQ(world.Cursor().count, 1);
     EXPECT_EQ(world.Cursor().slot78a6758, 12 + 1 * 8 + 2);
     EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::Inventory);
-    EXPECT_FALSE(runtime.mouse.pendingClick);
-    EXPECT_EQ(runtime.ui.hoveredItem.place, Client::Ui::HoveredItem::Place::None);
+    EXPECT_FALSE(world.Mouse().pendingClick);
+    EXPECT_EQ(world.GameUi().hoveredItem.place, Client::Ui::HoveredItem::Place::None);
     EXPECT_EQ(runtime.items.hoveredCopy.id, EmptyOwnItemId);
     for (const std::int32_t row : {1, 2, 3})
     {
@@ -320,8 +320,8 @@ TEST_F(CursorItemTest, TheTrainerBoxTakesOnlyItsJewels)
         outside = Outside{};
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
-        runtime.ui.field78abb39 = 0;
-        runtime.panels.delegated.trainer = 3;
+        world.GameUi().field78abb39 = 0;
+        world.Panels().delegated.trainer = 3;
         runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
         const auto drop = [&](std::int32_t column, std::int32_t row)
         {
@@ -334,9 +334,9 @@ TEST_F(CursorItemTest, TheTrainerBoxTakesOnlyItsJewels)
         };
 
         Put(Jewel, 0, 0);
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         const CrtRandom sent = Advanced(random, SendRandoms);
         const auto dropped = drop(3, 1);
         ASSERT_TRUE(dropped.HasValue()) << dropped.Error();
@@ -350,12 +350,12 @@ TEST_F(CursorItemTest, TheTrainerBoxTakesOnlyItsJewels)
         EXPECT_EQ(outside.sent[0].targetFlag, 5);
         EXPECT_EQ(outside.sent[0].targetSlot, 11);
 
-        runtime.ui.field78abb39 = 0;
+        world.GameUi().field78abb39 = 0;
         world.Cursor().count = 0;
         Put(Sword, 2, 0);
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 2).HasValue());
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         const CrtRandom refused = random;
         const auto kept = drop(5, 0);
         ASSERT_TRUE(kept.HasValue()) << kept.Error();
@@ -379,9 +379,9 @@ TEST_F(CursorItemTest, TheTrainerBoxItemGoesBackOrToTheInventory)
         outside = Outside{};
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
-        runtime.ui.field78abb39 = 0;
+        world.GameUi().field78abb39 = 0;
         world.Cursor().count = 0;
-        runtime.panels.delegated.trainer = 3;
+        world.Panels().delegated.trainer = 3;
         auto& box = runtime.npcGrids.trainerBox;
         box = Client::Kernel::EmptyTrainerBox();
         for (const std::size_t cell : {10u, 18u, 26u})
@@ -392,7 +392,7 @@ TEST_F(CursorItemTest, TheTrainerBoxItemGoesBackOrToTheInventory)
             box[cell].occupied = cell == 10 ? 1u : 0u;
         }
         const CrtRandom before = random;
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromOtherGrid(Moves(), Client::Kernel::CursorGrid::TrainerBox, 18).HasValue());
         EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::TrainerBox);
         EXPECT_EQ(world.Cursor().item.id, Sword);
@@ -409,9 +409,9 @@ TEST_F(CursorItemTest, TheTrainerBoxItemGoesBackOrToTheInventory)
         }
         EXPECT_EQ(random.State(), before.State());
 
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromOtherGrid(Moves(), Client::Kernel::CursorGrid::TrainerBox, 10).HasValue());
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         const CrtRandom sent = Advanced(random, SendRandoms);
         const auto dropped = Client::Items::DropOnTheInventoryGrid(
             Moves(),
@@ -433,9 +433,9 @@ TEST_F(CursorItemTest, TheTrainerBoxItemGoesBackOrToTheInventory)
 TEST_F(CursorItemTest, DroppingOnAFreePlaceOfTheGridSendsTheMove)
 {
     Put(Sword, 2, 1);
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 2 * 8 + 2).HasValue());
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     const CrtRandom expected = Advanced(random, SendRandoms);
 
     const auto dropped = Client::Items::DropOnTheInventoryGrid(
@@ -444,7 +444,7 @@ TEST_F(CursorItemTest, DroppingOnAFreePlaceOfTheGridSendsTheMove)
 
     ASSERT_TRUE(dropped.HasValue()) << dropped.Error();
     EXPECT_TRUE(dropped.Value());
-    EXPECT_EQ(world.Runtime().ui.field78abb39, 1);
+    EXPECT_EQ(world.GameUi().field78abb39, 1);
     EXPECT_EQ(world.Runtime().items.moveTarget, 12 + 4 * 8 + 6);
     EXPECT_EQ(random.State(), expected.State());
     ASSERT_EQ(outside.sent.size(), 1u);
@@ -466,9 +466,9 @@ TEST_F(CursorItemTest, TheGridRefusesOccupiedPlacesAndTakesItsOwnPlaceBack)
 {
     Put(Sword, 2, 1);
     Put(Shield, 5, 5);
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 2 * 8 + 2).HasValue());
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     const auto drop = [&](std::int32_t column, std::int32_t row, bool open)
     {
         return Client::Items::DropOnTheInventoryGrid(Moves(), Client::Items::GridDrop{.mouseX = MouseX(column, 1),
@@ -512,9 +512,9 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         outside = Outside{};
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
-        runtime.ui.field78abb39 = 0;
+        world.GameUi().field78abb39 = 0;
         world.Cursor().count = 0;
-        runtime.panels.delegated.trainer = 3;
+        world.Panels().delegated.trainer = 3;
         world.Actors()[0].characterClass = DarkKnight;
         const auto place = [](std::span<ItemState> cells, std::uint16_t type, std::initializer_list<std::size_t> at)
         {
@@ -528,12 +528,12 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         };
         const auto pickUp = [&](Client::Kernel::CursorGrid grid, std::size_t cell)
         {
-            runtime.ui.field78abb39 = 0;
+            world.GameUi().field78abb39 = 0;
             world.Cursor().count = 0;
-            runtime.mouse.pendingClick = true;
+            world.Mouse().pendingClick = true;
             ASSERT_TRUE(Client::Items::PickUpFromOtherGrid(Moves(), grid, cell).HasValue());
             EXPECT_EQ(world.Cursor().grid, grid);
-            runtime.mouse.pendingClick = true;
+            world.Mouse().pendingClick = true;
         };
 
         place(runtime.npcGrids.grid, Helm, {9, 10, 17, 18});
@@ -542,8 +542,8 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         auto dropped = Client::Items::DropOnTheEquipment(Moves(), HeadSlot);
         ASSERT_TRUE(dropped.HasValue()) << dropped.Error();
         EXPECT_EQ(random.State(), sent.State());
-        EXPECT_EQ(runtime.ui.field78abaac, 1);
-        EXPECT_EQ(runtime.ui.field78abb39, 1);
+        EXPECT_EQ(world.GameUi().field78abaac, 1);
+        EXPECT_EQ(world.GameUi().field78abb39, 1);
         ASSERT_EQ(outside.sent.size(), 1u);
         EXPECT_EQ(outside.sent[0].sourceFlag, 2);
         EXPECT_EQ(outside.sent[0].sourceSlot, 9);
@@ -556,7 +556,7 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         runtime.warehouseLock.locked = 1;
         runtime.warehouseLock.field78abb1c = 0;
         runtime.warehouseLock.typedNumber.fill(0x37);
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         CrtRandom shuffled = random;
         std::array<std::uint16_t, Client::Kernel::WarehouseKeyCount> keys{};
         Client::Items::ShuffleTheKeypad(shuffled, keys);
@@ -569,11 +569,11 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         EXPECT_EQ(runtime.warehouseLock.pendingMove.second, 9);
         EXPECT_EQ(runtime.warehouseLock.pendingMove.third, 0);
         EXPECT_EQ(runtime.warehouseLock.pendingMove.fourth, HeadSlot);
-        EXPECT_EQ(runtime.ui.field78abb20, 1);
+        EXPECT_EQ(world.GameUi().field78abb20, 1);
         EXPECT_EQ(runtime.warehouseLock.typedNumber, (std::array<std::uint8_t, 11>{}));
         EXPECT_EQ(outside.sent.size(), 1u);
         runtime.warehouseLock.locked = 0;
-        runtime.ui.field78abb20 = 0;
+        world.GameUi().field78abb20 = 0;
 
         place(runtime.npcGrids.chaosBox, Sword, {3, 11, 19});
         pickUp(Client::Kernel::CursorGrid::ChaosBox, 11);
@@ -601,8 +601,8 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         EXPECT_EQ(outside.sent[2].targetSlot, 1);
 
         world.Cursor().grid = Client::Kernel::CursorGrid::None;
-        runtime.ui.field78abb39 = 0;
-        runtime.mouse.pendingClick = true;
+        world.GameUi().field78abb39 = 0;
+        world.Mouse().pendingClick = true;
         const CrtRandom before = random;
         const auto droppedOther = Client::Items::DropOnTheEquipment(Moves(), 1);
         ASSERT_TRUE(droppedOther.HasValue()) << droppedOther.Error();
@@ -627,8 +627,8 @@ TEST_F(CursorItemTest, TradeAndShopItemsUseTheTradeSourceWhenDroppedOnEquipment)
                 world.Cursor().item = Invented(Helm);
                 world.Cursor().slot78a6758 = 0x109;
                 world.Cursor().count = 1;
-                runtime.ui.field78abb39 = locked;
-                runtime.mouse.pendingClick = true;
+                world.GameUi().field78abb39 = locked;
+                world.Mouse().pendingClick = true;
                 runtime.trade.ownOk = ownOk;
                 runtime.trade.okWait = 7;
                 outside.sent.clear();
@@ -643,7 +643,7 @@ TEST_F(CursorItemTest, TradeAndShopItemsUseTheTradeSourceWhenDroppedOnEquipment)
                 ASSERT_TRUE(dropped.HasValue()) << dropped.Error();
                 EXPECT_EQ(runtime.trade.okWait, ownOk == 0 ? 150 : 7);
                 EXPECT_EQ(random.State(), Advanced(before, locked == 0 ? SendRandoms : 0).State());
-                EXPECT_EQ(runtime.ui.field78abb39, 1);
+                EXPECT_EQ(world.GameUi().field78abb39, 1);
                 if (locked != 0)
                 {
                     EXPECT_TRUE(outside.sent.empty());
@@ -668,7 +668,7 @@ TEST_F(CursorItemTest, TheEquipmentTakesWhatGoesThere)
 {
     world.Actors()[0].characterClass = DarkKnight;
     Put(Helm, 0, 0);
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
 
     ASSERT_TRUE(Client::Items::DropOnTheEquipment(Moves(), 0).HasValue());
@@ -677,28 +677,28 @@ TEST_F(CursorItemTest, TheEquipmentTakesWhatGoesThere)
     EXPECT_EQ(world.OwnCharacter().equipment[HeadSlot].warning, 2);
     EXPECT_TRUE(outside.sent.empty());
 
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     const CrtRandom expected = Advanced(random, SendRandoms);
     ASSERT_TRUE(Client::Items::DropOnTheEquipment(Moves(), HeadSlot).HasValue());
-    EXPECT_FALSE(world.Runtime().mouse.pendingClick);
-    EXPECT_EQ(world.Runtime().ui.field78abaac, 1);
+    EXPECT_FALSE(world.Mouse().pendingClick);
+    EXPECT_EQ(world.GameUi().field78abaac, 1);
     EXPECT_EQ(world.Runtime().items.moveTarget, HeadSlot);
     EXPECT_EQ(random.State(), expected.State());
     ASSERT_EQ(outside.sent.size(), 1u);
     EXPECT_EQ(outside.sent.front().sourceSlot, 12);
     EXPECT_EQ(outside.sent.front().targetSlot, HeadSlot);
 
-    world.Runtime().ui.field78abb39 = 0;
-    world.Runtime().mouse.pendingClick = true;
+    world.GameUi().field78abb39 = 0;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::DropOnTheEquipment(Moves(), 0).HasValue());
     EXPECT_EQ(world.Cursor().count, 0);
     EXPECT_EQ(Cell(0, 0).id, Helm);
     EXPECT_EQ(outside.sent.size(), 1u);
 
     Put(Sword, 4, 0);
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 4).HasValue());
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::DropOnTheEquipment(Moves(), 1).HasValue());
     EXPECT_EQ(world.Runtime().items.moveTarget, 0);
     ASSERT_EQ(outside.sent.size(), 2u);
@@ -787,7 +787,7 @@ TEST_F(CursorItemTest, PickingUpFromTheEquipmentEmptiesThePlace)
     ItemState& helm = world.OwnCharacter().equipment[HeadSlot];
     helm = Invented(Helm);
     helm.occupied = 1;
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
 
     ASSERT_TRUE(Client::Items::PickUpFromTheEquipment(Moves(), HeadSlot).HasValue());
 
@@ -799,12 +799,12 @@ TEST_F(CursorItemTest, PickingUpFromTheEquipmentEmptiesThePlace)
     EXPECT_EQ(helm.occupied, 1u);
     EXPECT_EQ(outside.dressed, 1);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
-    EXPECT_FALSE(runtime.mouse.pendingClick);
+    EXPECT_FALSE(world.Mouse().pendingClick);
 
     world.Cursor().count = 0;
     world.CurrentMap() = Client::Maps::MapId{10};
     world.OwnCharacter().equipment[WingSlot] = Invented(Wings);
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheEquipment(Moves(), WingSlot).HasValue());
     EXPECT_EQ(world.OwnCharacter().equipment[WingSlot].id, Wings);
     EXPECT_EQ(world.Cursor().count, 0);
@@ -822,11 +822,11 @@ TEST_F(CursorItemTest, HoveringTheEquipmentMarksWhatTheHeroCannotUse)
     Client::Items::HoverTheEquipment(Moves(), HeadSlot, 300, 46, 40.0f);
 
     EXPECT_EQ(helm.warning, 3);
-    EXPECT_EQ(world.Runtime().ui.hoveredItem.place, Client::Ui::HoveredItem::Place::Equipment);
-    EXPECT_EQ(world.Runtime().ui.hoveredItem.index, HeadSlot);
+    EXPECT_EQ(world.GameUi().hoveredItem.place, Client::Ui::HoveredItem::Place::Equipment);
+    EXPECT_EQ(world.GameUi().hoveredItem.index, HeadSlot);
     EXPECT_EQ(world.Runtime().items.hoveredCopy.id, Helm);
-    EXPECT_EQ(world.Runtime().ui.skillTooltipX, 320);
-    EXPECT_EQ(world.Runtime().ui.skillTooltipY, 46);
+    EXPECT_EQ(world.GameUi().skillTooltipX, 320);
+    EXPECT_EQ(world.GameUi().skillTooltipY, 46);
 
     world.OwnCharacter().strength = 20;
     Client::Items::HoverTheEquipment(Moves(), HeadSlot, 300, 46, 40.0f);
@@ -841,7 +841,7 @@ TEST_F(CursorItemTest, WhatCannotBeDroppedGoesBackWithItsWarning)
     const auto hold = [&](std::uint16_t type)
     {
         Put(type, 0, 0);
-        world.Runtime().mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
     };
     const auto ground = [&](std::int32_t mouseX, bool open) {
@@ -880,7 +880,7 @@ TEST_F(CursorItemTest, WhatCannotBeDroppedGoesBackWithItsWarning)
 TEST_F(CursorItemTest, TheDropSendsTheCellAndTheSlotByteByByte)
 {
     Put(Shield, 2, 1);
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 1 * 8 + 2).HasValue());
     ASSERT_EQ(world.Cursor().slot78a6758, 12 + 10);
     std::vector<Drop> sent;
@@ -893,7 +893,7 @@ TEST_F(CursorItemTest, TheDropSendsTheCellAndTheSlotByteByByte)
     Client::Ui::PanelRegistry panels(world, random);
     // IsOpen(0x10000) and IsOpen(0x20) of the windows, the own record, IsOpen(0x20) again and the send.
     const CrtRandom expected = Advanced(random, 1 + 1 + Own + 1 + SendRandoms);
-    world.Runtime().mouse.updateTime = 3;
+    world.Mouse().updateTime = 3;
 
     const auto dropped = Client::Items::DropOnTheGround(
         Moves(), Client::Items::GroundDrop{.mouseX = 100, .inventoryOpen = false, .panels = &panels});
@@ -904,8 +904,8 @@ TEST_F(CursorItemTest, TheDropSendsTheCellAndTheSlotByteByByte)
     const auto packet = Client::Protocol::Items::WriteDrop(sent.front());
     EXPECT_TRUE(SameBytes(Xor32Decode(packet.packet).Bytes(), Bytes({0xc1, 0x06, 0x23, 130, 121, 22})));
     EXPECT_EQ(world.Runtime().items.floor.pendingDrop, 22);
-    EXPECT_EQ(world.Runtime().mouse.updateTime, 0);
-    EXPECT_EQ(world.Runtime().mouse.updateTimeMax, 6);
+    EXPECT_EQ(world.Mouse().updateTime, 0);
+    EXPECT_EQ(world.Mouse().updateTimeMax, 6);
     // The item stays on the cursor until the 23.
     EXPECT_EQ(world.Cursor().count, 1);
     EXPECT_EQ(Cell(2, 1).id, EmptyOwnItemId);
@@ -916,7 +916,7 @@ TEST_F(CursorItemTest, TheDropSendsTheCellAndTheSlotByteByByte)
 TEST_F(CursorItemTest, WithoutGroundOrOverTheInventoryNothingIsDropped)
 {
     Put(Potion, 0, 0);
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
     int sent = 0;
     services.sendDrop = [&sent](const Drop&)
@@ -954,13 +954,13 @@ TEST_F(CursorItemTest, WithTheTradeOpenTheItemGoesBackWithOrWithoutTheWindow)
         return Expected<void, std::string>{};
     };
     services.pickTheGround = [] { return Expected<std::optional<PathCell>, std::string>(PathCell{130, 121}); };
-    world.Runtime().panels.trade = 1;
-    world.Runtime().hud.tradeX = 0x104;
+    world.Panels().trade = 1;
+    world.Hud().tradeX = 0x104;
     Client::Ui::PanelRegistry panels(world, random);
     const auto drawsOf = [this](std::int32_t mouseX, Client::Ui::PanelRegistry& registry)
     {
         Put(Potion, 0, 0);
-        world.Runtime().mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         EXPECT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
         const CrtRandom start = random;
         const auto dropped =
@@ -1003,7 +1003,7 @@ TEST_F(CursorItemTest, TheWizardsRingAsksForItsLevelBeforeBeingDropped)
     {
         Put(WizardsRing, 0, 0);
         Cell(0, 0).scalar1Low = level << 3u;
-        world.Runtime().mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
         ASSERT_TRUE(Client::Items::DropOnTheGround(Moves(), Client::Items::GroundDrop{.mouseX = 100, .panels = &panels})
                         .HasValue());
@@ -1021,14 +1021,13 @@ TEST_F(CursorItemTest, NpcWindowsKeepTheDropOnlyOnTheirSideOfTheScreen)
     {
         for (const std::int32_t mouseX : {259, 260})
         {
-            auto& runtime = world.Runtime();
-            runtime.panels.npcShop = kind == 0 ? 1 : 0;
-            runtime.panels.warehouse = kind == 1 ? 1 : 0;
-            runtime.panels.chaosBox = kind == 2 ? 1 : 0;
-            runtime.panels.delegated.trainer = kind == 3 ? 3 : 0;
-            runtime.ui.npcWindowX = 260;
+            world.Panels().npcShop = kind == 0 ? 1 : 0;
+            world.Panels().warehouse = kind == 1 ? 1 : 0;
+            world.Panels().chaosBox = kind == 2 ? 1 : 0;
+            world.Panels().delegated.trainer = kind == 3 ? 3 : 0;
+            world.GameUi().npcWindowX = 260;
             Put(Potion, 0, 0);
-            runtime.mouse.pendingClick = true;
+            world.Mouse().pendingClick = true;
             ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
             std::vector<Drop> sent;
             services.sendDrop = [&sent](const Drop& drop)
@@ -1067,17 +1066,16 @@ TEST_F(CursorItemTest, TheSeniorCraftWindowKeepsTheDropWithItsNativeSignedGuildM
                                          {0, 0x80, 3, 259, false}}};
     for (const Case& given : cases)
     {
-        auto& runtime = world.Runtime();
         world.Cursor().count = 0;
-        runtime.ui.field78abb39 = 0;
-        runtime.panels.delegated.castleSiegeList = 1;
-        runtime.panels.delegated.castleSiegeListMode = given.mode;
-        runtime.ui.npcWindowX = 260;
+        world.GameUi().field78abb39 = 0;
+        world.Panels().delegated.castleSiegeList = 1;
+        world.Panels().delegated.castleSiegeListMode = given.mode;
+        world.GameUi().npcWindowX = 260;
         auto& hero = world.Hero();
         hero.word1f2 = given.mark;
         hero.guildStatus = given.guildStatus;
         Put(Potion, 0, 0);
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
         std::vector<Drop> sent;
         services.sendDrop = [&sent](const Drop& drop)
@@ -1128,14 +1126,13 @@ TEST_F(CursorItemTest, EntryTicketsRespectTheNativeThresholdMapAndSafeZone)
     };
     for (const Case& entry : Cases)
     {
-        auto& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{entry.map};
         world.Hero().characterClass = entry.characterClass;
         world.Hero().safeZone = entry.safeZone;
         world.OwnCharacter().level = entry.heroLevel;
         Put(EntryTicket, 0, 0);
         Cell(0, 0).scalar1Low = entry.itemLevel << 3;
-        runtime.mouse.pendingClick = true;
+        world.Mouse().pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
         std::vector<Drop> sent;
         services.sendDrop = [&sent](const Drop& drop)
@@ -1186,7 +1183,7 @@ TEST_F(CursorItemTest, MoveHeroSendsTheLeftWeaponToTheRight)
     EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::Inventory);
     EXPECT_EQ(world.Cursor().slot78a6758, 1);
     EXPECT_EQ(runtime.items.moveTarget, 0);
-    EXPECT_EQ(runtime.ui.field78abb39, 1);
+    EXPECT_EQ(world.GameUi().field78abb39, 1);
     EXPECT_EQ(random.State(), expected.State());
     ASSERT_EQ(outside.sent.size(), 1u);
     EXPECT_EQ(outside.sent.front().sourceSlot, 1);
@@ -1237,7 +1234,7 @@ TEST_F(CursorItemTest, AnElfWithABowTakesTheArrowsOfTheLastColumnIntoTheRightHan
     EXPECT_EQ(world.Cursor().count, 1);
     EXPECT_EQ(world.Cursor().slot78a6758, 12 + 2 * 8 + 6);
     EXPECT_EQ(runtime.items.moveTarget, 0);
-    EXPECT_EQ(runtime.ui.field78abb39, 1);
+    EXPECT_EQ(world.GameUi().field78abb39, 1);
     EXPECT_EQ(Cell(6, 2).id, EmptyOwnItemId);
     EXPECT_EQ(Cell(3, 5).id, Arrows);
     ASSERT_EQ(outside.sent.size(), 1u);
@@ -1258,7 +1255,7 @@ TEST_F(CursorItemTest, AnElfWithACrossbowTakesTheBoltsIntoTheLeftHand)
     Put(Arrows, 5, 0);
     Put(Bolts, 1, 4);
     Client::Kernel::WorldRuntime& runtime = world.Runtime();
-    runtime.ui.field78abb39 = 1;
+    world.GameUi().field78abb39 = 1;
     const Client::Models::LogicalAccess caller(world.OwnRecordDepth(), random, Client::Models::OwnRecordCloseRandoms);
     const CrtRandom expected = random;
 
@@ -1398,7 +1395,7 @@ TEST_F(CursorItemTest, WithoutItsServicesAMoveStopsWithItsAddress)
 {
     Put(Sword, 2, 1);
     services.sendItemMove = {};
-    world.Runtime().mouse.pendingClick = true;
+    world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 2 * 8 + 2).HasValue());
     const CrtRandom expected = Advanced(random, SendRandoms);
     const auto sent = Client::Items::SendTheCursorItem(Moves(), 30);

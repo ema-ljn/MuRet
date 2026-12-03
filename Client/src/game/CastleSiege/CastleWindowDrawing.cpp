@@ -95,7 +95,7 @@ Core::Expected<void, std::string> CastleDraw::Close(Ui::GameHudContext& context,
 Core::Expected<void, std::string> DrawTheCastleWindows(Ui::GameHudContext& context)
 {
     auto& runtime = context.world.Runtime();
-    const auto& delegated = runtime.panels.delegated;
+    const auto& delegated = context.world.Panels().delegated;
     if (delegated.castleSiege == 0 && delegated.castleSiegeList == 0 && delegated.secondCastleSiege == 0)
         return {};
     // The original's draws write bounds, enabled and scroll; MuRet's own intermediate frame uses a copy.

@@ -644,9 +644,8 @@ protected:
     // horse and the raven ask for the pet in the first (0x4229d4) and are drawn in the second.
     Client::Core::Expected<void, std::string> Hover(Client::Ui::HoveredItem::Place place, std::uint8_t fromTheShop)
     {
-        Client::Kernel::WorldRuntime& runtime = m_world.Runtime();
-        runtime.panels.npcShop = 1;
-        Client::Ui::GameUiState& ui = runtime.ui;
+        m_world.Panels().npcShop = 1;
+        Client::Ui::GameUiState& ui = m_world.GameUi();
         for (int frame = 0; frame < 2; ++frame)
         {
             ui.hoveredItem = Client::Ui::HoveredItem{.place = place, .index = 0};
@@ -728,7 +727,7 @@ TEST_F(GoldenShopTooltipsTest, EveryShopItemDrawsItsTooltipFromTheGridAndFromThe
     ASSERT_NE(ring, ShopItems.end());
     ASSERT_TRUE(Placed(*ring).HasValue());
     ASSERT_TRUE(Hover(Client::Ui::HoveredItem::Place::NpcGridCell, 1).HasValue());
-    const auto& text = m_world.Runtime().hud.tooltip.text;
+    const auto& text = m_world.Hud().tooltip.text;
     EXPECT_NE(std::ranges::find(text, std::string("Giant Anillo de transformacion")), text.end());
 }
 // The same sweep with the repo's models: each item in the open shop's grid, drawn as the UI's 3D pass draws it
@@ -759,7 +758,7 @@ TEST_F(GoldenShopTooltipsTest, EveryShopItemDrawsItsModelInTheShopGrid)
         ++joints;
         return Client::Core::Expected<void, std::string>{};
     };
-    m_world.Runtime().panels.npcShop = 1;
+    m_world.Panels().npcShop = 1;
     std::ostringstream failures;
     int failed = 0;
     for (const ShopItem& entry : ShopItems)

@@ -185,9 +185,9 @@ protected:
     {
         // Each synthetic world has already gone through the selection (0x5bbe10), like the real game.
         Client::FrontEnd::ClearSelectionInventory(*world, random);
-        Runtime().panels.eventNpc = 1;
-        Runtime().panels.eventNpcKind = kind;
-        Runtime().panels.inventory = 1;
+        world->Panels().eventNpc = 1;
+        world->Panels().eventNpcKind = kind;
+        world->Panels().inventory = 1;
     }
 
     void PutItem(std::size_t cell, std::uint16_t type, std::uint32_t level)
@@ -298,7 +298,7 @@ TEST_F(EventNpcWindowTest, TheDevilSquareWindowDrawsItsSquares)
             EXPECT_EQ(text.texts[7 + line].style.colors.text, PackedColor{0xffffffffu});
         }
         EXPECT_EQ(random.State(), expected.State());
-        EXPECT_EQ(Runtime().ui.npcWindowX, 0x104);
+        EXPECT_EQ(world->GameUi().npcWindowX, 0x104);
         EXPECT_EQ(Runtime().events.devilSquareLevels[3][0], probe.characterClass == 3 ? 211 : 231);
         EXPECT_EQ(Runtime().events.devilSquareLevels[3][1], 400);
     }
@@ -316,7 +316,7 @@ TEST_F(EventNpcWindowTest, TheDevilSquareWindowWithAnItemOrProjecting)
         if (quad.slot == 0xf0)
             ExpectColor(quad.color, Color{0.9f, 0.8f, 0.7f, 1.0f});
     }
-    EXPECT_EQ(Runtime().ui.npcWindowX, 0);
+    EXPECT_EQ(world->GameUi().npcWindowX, 0);
     EXPECT_EQ(Runtime().events.devilSquareLevels[0][1], 0);
 }
 
@@ -380,16 +380,16 @@ TEST_F(EventNpcWindowTest, TheDevilSquareStepSendsTheEntry)
     ASSERT_TRUE(Step(300, 232).HasValue());
     EXPECT_TRUE(sent.empty());
 
-    Runtime().mouse.pendingClick = true;
+    world->Mouse().pendingClick = true;
     const CrtRandom expected = Advanced(random, OwnRecordCloseRandoms);
     const auto stepped = Step(300, 232);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_FALSE(Runtime().mouse.pendingClick);
+    EXPECT_FALSE(world->Mouse().pendingClick);
     ASSERT_EQ(sent.size(), 1u);
     const Client::Protocol::Outgoing entry = Client::Protocol::Events::WriteDevilSquareEntry(1, 20 + 0x18);
     EXPECT_TRUE(Client::Tests::SameBytes(sent[0].packet.Bytes(), entry.packet.Bytes()));
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(Runtime().ui.npcWindowX, 0x104);
+    EXPECT_EQ(world->GameUi().npcWindowX, 0x104);
 }
 
 // Outside the level, 0x65cae0(0x4000000, 0) closes the inventory and with it panel 0x1000, which sends C1 03 31
@@ -406,36 +406,36 @@ TEST_F(EventNpcWindowTest, TheDevilSquareStepWarns)
         Open(0);
         world->OwnCharacter().level = level;
         Runtime().events.devilSquareLevels[1] = {131, 180};
-        Runtime().mouse.pendingClick = true;
+        world->Mouse().pendingClick = true;
         const auto stepped = Step(300, 232);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         ASSERT_EQ(sent.size(), 1u);
         EXPECT_TRUE(Client::Tests::SameBytes(sent[0].packet.Bytes(),
                                              Client::Protocol::Session::WriteWindowClose().packet.Bytes()));
-        EXPECT_EQ(Runtime().panels.eventNpc, 0);
-        EXPECT_EQ(Runtime().panels.inventory, 0);
-        EXPECT_EQ(Runtime().dialogs.current, Client::Ui::MessageBoxDialog);
-        EXPECT_EQ(std::string_view(Runtime().dialogBox.rows.data()), warning);
+        EXPECT_EQ(world->Panels().eventNpc, 0);
+        EXPECT_EQ(world->Panels().inventory, 0);
+        EXPECT_EQ(world->Dialogs().current, Client::Ui::MessageBoxDialog);
+        EXPECT_EQ(std::string_view(world->DialogBox().rows.data()), warning);
     }
     sent.clear();
     world = std::make_unique<WorldState>();
     Open(0);
     world->OwnCharacter().level = 150;
     Runtime().events.devilSquareLevels[1] = {131, 180};
-    Runtime().mouse.pendingClick = true;
+    world->Mouse().pendingClick = true;
     const auto stepped = Step(300, 232);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_TRUE(sent.empty());
-    EXPECT_EQ(Runtime().dialogs.current, Client::Ui::MessageBoxDialog);
-    EXPECT_EQ(std::string_view(Runtime().dialogBox.rows.data()), "sin invitacion");
+    EXPECT_EQ(world->Dialogs().current, Client::Ui::MessageBoxDialog);
+    EXPECT_EQ(std::string_view(world->DialogBox().rows.data()), "sin invitacion");
 
     world = std::make_unique<WorldState>();
     Open(0);
     world->Cursor().count = 1;
-    Runtime().mouse.pendingClick = true;
+    world->Mouse().pendingClick = true;
     ASSERT_TRUE(Step(300, 232).HasValue());
-    EXPECT_FALSE(Runtime().mouse.pendingClick);
-    EXPECT_EQ(Runtime().dialogs.current, 0);
+    EXPECT_FALSE(world->Mouse().pendingClick);
+    EXPECT_EQ(world->Dialogs().current, 0);
 }
 
 // The Blood Castle step: each bridge opens and closes the own record up to the chosen one; a bridge not of the level
@@ -446,17 +446,17 @@ TEST_F(EventNpcWindowTest, TheBloodCastleStepSendsTheEntry)
     Open(1);
     world->OwnCharacter().level = 100;
     PutItem(5, 0x1a12, 2);
-    Runtime().mouse.pendingClick = true;
+    world->Mouse().pendingClick = true;
     // Bridge 1 (15-80) is not of the level: the seven accesses and the click goes on.
     CrtRandom expected = Advanced(random, 7u * OwnRecordCloseRandoms);
     ASSERT_TRUE(Step(300, 180).HasValue());
-    EXPECT_TRUE(Runtime().mouse.pendingClick);
+    EXPECT_TRUE(world->Mouse().pendingClick);
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(random.State(), expected.State());
 
     expected = Advanced(random, 2u * OwnRecordCloseRandoms);
     ASSERT_TRUE(Step(300, 210).HasValue());
-    EXPECT_FALSE(Runtime().mouse.pendingClick);
+    EXPECT_FALSE(world->Mouse().pendingClick);
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_TRUE(Client::Tests::SameBytes(sent[0].packet.Bytes(),
                                          Client::Protocol::Events::WriteBloodCastleEntry(2, 5 + 12).packet.Bytes()));
@@ -465,7 +465,7 @@ TEST_F(EventNpcWindowTest, TheBloodCastleStepSendsTheEntry)
     sent.clear();
     world->OwnCharacter().level = 350;
     PutItem(5, 0x1a12, 6);
-    Runtime().mouse.pendingClick = true;
+    world->Mouse().pendingClick = true;
     ASSERT_TRUE(Step(300, 170 + 6 * 35 + 1).HasValue());
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_TRUE(Client::Tests::SameBytes(sent[0].packet.Bytes(),
@@ -473,9 +473,9 @@ TEST_F(EventNpcWindowTest, TheBloodCastleStepSendsTheEntry)
 
     sent.clear();
     world->Inventory().cells[5].occupied = 0;
-    Runtime().mouse.pendingClick = true;
+    world->Mouse().pendingClick = true;
     ASSERT_TRUE(Step(300, 170 + 6 * 35 + 1).HasValue());
     EXPECT_TRUE(sent.empty());
-    EXPECT_EQ(std::string_view(Runtime().dialogBox.rows.data()), "sin capa");
+    EXPECT_EQ(std::string_view(world->DialogBox().rows.data()), "sin capa");
 }
 } // namespace

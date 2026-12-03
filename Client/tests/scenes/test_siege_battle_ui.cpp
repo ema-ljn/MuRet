@@ -120,7 +120,7 @@ protected:
                 .ownRecordDepth = world->OwnRecordDepth(),
                 .cellXDepth = hero.cellXAccesses,
                 .cellYDepth = hero.cellYAccesses,
-                .hud = runtime.hud,
+                .hud = world->Hud(),
                 .crywolfSandOverlay = runtime.crywolf.sandOverlay,
                 .sound = runtime.lastSoundId,
                 .projecting = projecting,
@@ -131,8 +131,8 @@ protected:
     }
     void Click()
     {
-        world->Runtime().mouse.pendingClick = true;
-        world->Runtime().mouse.leftHeld = true;
+        world->Mouse().pendingClick = true;
+        world->Mouse().leftHeld = true;
     }
     void BattleRole()
     {
@@ -262,35 +262,35 @@ TEST_F(SiegeUiTest, ResettingTheClockPreservesTheRawServerTimeAndTick)
 TEST_F(SiegeUiTest, TheWeaponChoiceAndConfirmationProduceTheLiteralB7Then31)
 {
     auto& runtime = world->Runtime();
-    runtime.panels.delegated.siegeWeapon = 1;
+    world->Panels().delegated.siegeWeapon = 1;
     runtime.castleSiege.siegeBattleUi.weaponKey = 0xabcd;
     Click();
     ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(528, 140)).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.weaponChoice, 2);
-    EXPECT_FALSE(runtime.mouse.pendingClick);
+    EXPECT_FALSE(world->Mouse().pendingClick);
     EXPECT_TRUE(requests.packets.empty());
     Click();
     ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(620, 378)).HasValue());
     ASSERT_EQ(requests.packets.size(), 2u);
     ExpectPacket(0, Bytes({0xc1, 7, 0xb7, 1, 0xab, 0xcd, 2}));
     ExpectPacket(1, Bytes({0xc1, 3, 0x31}), false);
-    EXPECT_EQ(runtime.panels.delegated.siegeWeapon, 0);
+    EXPECT_EQ(world->Panels().delegated.siegeWeapon, 0);
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.weaponChoice, 0);
     // 0x44e444..0x44e6a8: confirming does not consume the click, unlike choosing and cancelling.
-    EXPECT_TRUE(runtime.mouse.pendingClick);
+    EXPECT_TRUE(world->Mouse().pendingClick);
 }
 
 TEST_F(SiegeUiTest, CancelTheWeaponConsumesTheClickAndSendsOnly31)
 {
     auto& runtime = world->Runtime();
-    runtime.panels.delegated.siegeWeapon = 2;
+    world->Panels().delegated.siegeWeapon = 2;
     runtime.castleSiege.siegeBattleUi.weaponChoice = 3;
     Click();
     ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(470, 395)).HasValue());
     ASSERT_EQ(requests.packets.size(), 1u);
     ExpectPacket(0, Bytes({0xc1, 3, 0x31}), false);
-    EXPECT_EQ(runtime.panels.delegated.siegeWeapon, 0);
-    EXPECT_FALSE(runtime.mouse.pendingClick);
+    EXPECT_EQ(world->Panels().delegated.siegeWeapon, 0);
+    EXPECT_FALSE(world->Mouse().pendingClick);
 }
 
 TEST_F(SiegeUiTest, OpeningTheGateReadsTheActorAndTheWideActionRectangleUsesStrictRightBorder)
@@ -308,9 +308,9 @@ TEST_F(SiegeUiTest, OpeningTheGateReadsTheActorAndTheWideActionRectangleUsesStri
     ASSERT_EQ(requests.packets.size(), 2u);
     ExpectPacket(0, Bytes({0xc1, 7, 0xb2, 1, 0, 0x12, 0x34}));
     ExpectPacket(1, Bytes({0xc1, 3, 0x31}), false);
-    EXPECT_FALSE(runtime.mouse.pendingClick);
+    EXPECT_FALSE(world->Mouse().pendingClick);
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.gateKey, 0);
-    EXPECT_EQ(runtime.panels.delegated.siegeGate, 0);
+    EXPECT_EQ(world->Panels().delegated.siegeGate, 0);
 }
 
 TEST_F(SiegeUiTest, TheCommanderChoosesAnOrderThenSendsCoordinatesFromTheLastMapCrop)
@@ -335,7 +335,7 @@ TEST_F(SiegeUiTest, TheCommanderChoosesAnOrderThenSendsCoordinatesFromTheLastMap
     EXPECT_EQ(panel.targetTtl, 100);
     EXPECT_EQ(panel.command, 3);
     EXPECT_EQ(panel.selected, 0);
-    EXPECT_FALSE(runtime.mouse.pendingClick);
+    EXPECT_FALSE(world->Mouse().pendingClick);
 }
 
 TEST_F(SiegeUiTest, ARightClickOnTheCommanderRowCancelsWithoutConsumingTheRightClick)
@@ -344,11 +344,11 @@ TEST_F(SiegeUiTest, ARightClickOnTheCommanderRowCancelsWithoutConsumingTheRightC
     runtime.castleSiege.siegePanelKind = std::uint8_t{2};
     runtime.castleSiege.siegePanel.selected = 3;
     runtime.castleSiege.siegePanel.command = 0;
-    runtime.ui.rightClick = true;
+    world->GameUi().rightClick = true;
     ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(492, 308)).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanel.selected, 0);
     EXPECT_EQ(runtime.castleSiege.siegePanel.command, 3);
-    EXPECT_TRUE(runtime.ui.rightClick);
+    EXPECT_TRUE(world->GameUi().rightClick);
     EXPECT_TRUE(requests.packets.empty());
 }
 
@@ -356,7 +356,7 @@ TEST_F(SiegeUiTest, WarAloneDoesNotReadTheSkillTableOrChangeTheWheel)
 {
     auto& runtime = world->Runtime();
     runtime.castleFlags.siegeActive = true;
-    runtime.ui.wheel = 120;
+    world->GameUi().wheel = 120;
     const auto before = random.State();
     auto step = StepContext();
     step.skills = nullptr;
@@ -365,7 +365,7 @@ TEST_F(SiegeUiTest, WarAloneDoesNotReadTheSkillTableOrChangeTheWheel)
     auto draw = DrawContext();
     draw.skills = nullptr;
     ASSERT_TRUE(Client::CastleSiege::DrawTheBattleSkill(draw, Client::Tooltips::DrawTheSkillTooltip).HasValue());
-    EXPECT_EQ(runtime.ui.wheel, 120);
+    EXPECT_EQ(world->GameUi().wheel, 120);
     EXPECT_EQ(random.State(), before);
     EXPECT_TRUE(sprites.Vertices().empty());
 }
@@ -683,8 +683,8 @@ TEST_F(SiegeUiTest, TheOpacityClickRestoresOneOnTheNativeUnorderedComparison)
         ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(494, 287)).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.alpha, 1.0f);
         EXPECT_EQ(runtime.castleSiege.siegePanel.page, 1);
-        EXPECT_FALSE(runtime.mouse.pendingClick);
-        EXPECT_FALSE(runtime.mouse.leftHeld);
+        EXPECT_FALSE(world->Mouse().pendingClick);
+        EXPECT_FALSE(world->Mouse().leftHeld);
         EXPECT_TRUE(requests.packets.empty());
         EXPECT_EQ(random.State(), before);
     }

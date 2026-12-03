@@ -353,7 +353,7 @@ Core::Expected<void, std::string> StepTheKickButtons(const Ui::GameUiContext& co
 {
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    const std::int32_t count = runtime.hud.partyCount;
+    const std::int32_t count = world.Hud().partyCount;
     if (count <= 0)
         return {};
     if (count > static_cast<std::int32_t>(Kernel::PartySlots))
@@ -367,13 +367,13 @@ Core::Expected<void, std::string> StepTheKickButtons(const Ui::GameUiContext& co
         const Kernel::PartySlot& slot = party.slots[static_cast<std::size_t>(at)];
         if (hero != leader && hero != NameView(slot.name))
             continue;
-        const std::int32_t left = runtime.hud.partyX + KickLeft;
-        const std::int32_t top = runtime.hud.partyY + KickTop + at * KickStep;
+        const std::int32_t left = world.Hud().partyX + KickLeft;
+        const std::int32_t top = world.Hud().partyY + KickTop + at * KickStep;
         if (context.mouseX < left || context.mouseX >= left + KickSize || context.mouseY < top ||
-            context.mouseY >= top + KickSize || !runtime.mouse.pendingClick)
+            context.mouseY >= top + KickSize || !world.Mouse().pendingClick)
             continue;
-        runtime.mouse.pendingClick = false;
-        runtime.RequestSound(KickSound);
+        world.Mouse().pendingClick = false;
+        world.RequestSound(KickSound);
         if (context.requests == nullptr)
             return Core::Unexpected(std::string("0x5e3ded: echar de la party (C1 04 43) sin el cable"));
         context.requests->SendGamePacket(Protocol::Party::WritePartyLeave(slot.number));
@@ -386,24 +386,23 @@ Core::Expected<void, std::string> StepThePartyWindow(const Ui::GameUiContext& co
 {
     if (!panels.IsOpen(Ui::PartyPanel))
         return {};
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const std::int32_t x = runtime.hud.partyX;
-    const std::int32_t y = runtime.hud.partyY;
+    const std::int32_t x = context.world.Hud().partyX;
+    const std::int32_t y = context.world.Hud().partyY;
     const std::int32_t mouseX = context.mouseX;
     const std::int32_t mouseY = context.mouseY;
     if (mouseX >= x && mouseX < x + WindowWidth && mouseY >= y && mouseY < y + WindowHeight)
-        runtime.ui.mouseOnUi = 1;
+        context.world.GameUi().mouseOnUi = 1;
     // 0x5e3cf0..0x5e40b6: with members, each one's kick button, if the hero is the first (the leader) or that member:
     // it spends the click, plays the sound and sends the C1 04 43 with its number, with the XOR32 and without C3. The
     // loop goes on with the click spent.
     if (auto kicked = StepTheKickButtons(context); !kicked.HasValue())
         return kicked;
     if (mouseX < x + CloseLeft || mouseX >= x + CloseLeft + CloseSize || mouseY < y + CloseTop ||
-        mouseY >= y + CloseTop + CloseSize || !runtime.mouse.pendingClick)
+        mouseY >= y + CloseTop + CloseSize || !context.world.Mouse().pendingClick)
         return {};
-    runtime.mouse.pendingClick = false;
-    runtime.mouse.updateTime = 0;
-    runtime.mouse.updateTimeMax = CloseMouseUpdateTimeMax;
+    context.world.Mouse().pendingClick = false;
+    context.world.Mouse().updateTime = 0;
+    context.world.Mouse().updateTimeMax = CloseMouseUpdateTimeMax;
     auto closed = panels.Close(Ui::PartyPanel);
     if (!closed.HasValue())
         return Core::Unexpected(std::move(closed).Error());
@@ -530,7 +529,7 @@ Core::Expected<void, std::string> PartyPanels::Opened(Ui::PanelId /*id*/, std::u
 {
     if (!m_send)
         return Core::Unexpected(std::string("0x659aa0: abrir la party pide la lista (C1 03 42) sin el cable"));
-    m_world.Runtime().hud.partyCount = 0;
+    m_world.Hud().partyCount = 0;
     m_send(Protocol::Party::WritePartyListRequest());
     return {};
 }

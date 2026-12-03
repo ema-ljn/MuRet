@@ -158,7 +158,7 @@ protected:
 
     [[nodiscard]] Client::Ui::OldWindowManager& Manager()
     {
-        return Runtime().oldWindows;
+        return m_world->OldWindows();
     }
 
     [[nodiscard]] static std::uint32_t After(std::uint32_t count)
@@ -255,10 +255,10 @@ TEST_F(GameFriendsTest, AtLevelSixOpeningBuildsTheWindowAndTheHelpBanner)
     EXPECT_EQ(m_random.State(), After(Client::Models::OwnRecordCloseRandoms));
     EXPECT_NE(Manager().friends, 0);
     EXPECT_EQ(Manager().windows.at(Manager().friends).frame.title, std::optional<std::string>("Amigos"));
-    ASSERT_EQ(Runtime().hud.slides.normal.entries.size(), 1u);
-    EXPECT_EQ(Runtime().hud.slides.normal.entries.begin()->second.text, "ayuda de amigos");
-    EXPECT_EQ(Runtime().hud.slides.normal.entries.begin()->second.kind, 1);
-    EXPECT_TRUE(Runtime().hud.slides.bold.entries.empty());
+    ASSERT_EQ(m_world->Hud().slides.normal.entries.size(), 1u);
+    EXPECT_EQ(m_world->Hud().slides.normal.entries.begin()->second.text, "ayuda de amigos");
+    EXPECT_EQ(m_world->Hud().slides.normal.entries.begin()->second.kind, 1);
+    EXPECT_TRUE(m_world->Hud().slides.bold.entries.empty());
     EXPECT_TRUE(Runtime().chat.log.entries.empty());
 }
 
@@ -346,7 +346,7 @@ TEST_F(GameFriendsTest, TheAddFailuresOpenANoticeBox)
                                 Case{5, "no a uno mismo"}, Case{6, "el otro sin nivel"}, Case{2, ""}})
     {
         SCOPED_TRACE(failure.result);
-        Client::Ui::ResetTheOldWindows(Manager(), m_world->Runtime().ui.pressedButton);
+        Client::Ui::ResetTheOldWindows(Manager(), m_world->GameUi().pressedButton);
         const auto applied = Client::Messenger::In::ApplyFriendAddResult(
             FriendAddResult{.result = failure.result, .name = "Hornero", .state = 0}, Context());
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
@@ -372,14 +372,14 @@ TEST_F(GameFriendsTest, AReceivedNoticeReleasesTheReusedButtonWhenItsCascadeAbor
     const std::int32_t buttonId = Manager().windows.at(firstId).box.buttons.front().base.id;
     BlockTheFactoryCascade();
     const std::size_t windowCount = Manager().windows.size();
-    Runtime().ui.pressedButton = buttonId;
+    m_world->GameUi().pressedButton = buttonId;
     Manager().lastId = firstId - 1;
 
     const auto received = Client::Messenger::In::ApplyFriendAddResult(
         FriendAddResult{.result = 3, .name = "Hornero", .state = 0}, Context());
 
     ASSERT_TRUE(received.HasValue()) << received.Error();
-    EXPECT_EQ(Runtime().ui.pressedButton, 0);
+    EXPECT_EQ(m_world->GameUi().pressedButton, 0);
     EXPECT_EQ(Manager().windows.size(), windowCount);
     EXPECT_EQ(Manager().order.size(), windowCount);
     EXPECT_EQ(BoxLines(), std::vector<std::string>{"Hornero no existe"});

@@ -179,7 +179,7 @@ Core::Expected<void, std::string> CreateTheArrowTrail(Effects::ModelEffect& arro
             return Core::Unexpected("0x51a08a/aa/cd/ed: " + made.Error());
     }
     constexpr Audio::SoundId TrailSound = Sound::AquaFlashSound;
-    world.Runtime().RequestSound(TrailSound);
+    world.RequestSound(TrailSound);
     trail.transform.scale = 1.0f; // 0x51a101, after the four attempts, even with the table full.
     return {};
 }
@@ -658,7 +658,7 @@ Core::Expected<void, std::string> BurstAt(const glm::vec3& position, const Arrow
         return Core::Unexpected(std::format("0x51fe9e: el estallido de 0x51fe10 falla con error {}",
                                             static_cast<unsigned>(created.Error())));
     if (created.Value())
-        context.world.Runtime().RequestSound(BurstSound);
+        context.world.RequestSound(BurstSound);
     return {};
 }
 
@@ -1388,7 +1388,7 @@ Core::Expected<void, std::string> CreateCombatBurstAt(const glm::vec3& position,
     if (!created.Value())
         return {};
     constexpr Audio::SoundId BurstSound = Sound::ExplosionSound;
-    context.world.Runtime().RequestSound(BurstSound);
+    context.world.RequestSound(BurstSound);
     if (context.soundRequest)
         context.soundRequest(BurstSound);
     return {};

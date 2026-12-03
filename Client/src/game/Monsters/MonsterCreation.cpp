@@ -384,7 +384,7 @@ private:
             return Create(step);
         case MonsterStepKind::Sound:
             // 0x4410eb → 0x41ed10
-            m_resources.world.Runtime().RequestSound(Audio::SoundId{static_cast<std::int32_t>(step.value)});
+            m_resources.world.RequestSound(Audio::SoundId{static_cast<std::int32_t>(step.value)});
             return {};
         case MonsterStepKind::Joint:
             // 0x515f9c and the other normal cases use the same contract as 349: Actor owner and 618/2,3. 0x5165d1, NPC

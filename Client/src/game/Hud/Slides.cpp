@@ -43,7 +43,7 @@ std::uint32_t TimerPeriod(std::int32_t seconds)
 void QueueATimedSlide(Kernel::WorldState& world, Crt::CrtRandom& random, bool gameScene)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    Ui::SlideBanner& banner = runtime.hud.slides;
+    Ui::SlideBanner& banner = world.Hud().slides;
     if (!gameScene || !runtime.chat.slidesOn || banner.normal.alpha > 0)
         return;
     // 0x46b115..0x46b372: opens the own record's entry, reads +0xe and closes it.
@@ -60,7 +60,7 @@ void QueueATimedSlide(Kernel::WorldState& world, Crt::CrtRandom& random, bool ga
 
 void StartTheSlides(Kernel::WorldState& world, Crt::CrtRandom& random, std::uint32_t now)
 {
-    Ui::SlideBanner& banner = world.Runtime().hud.slides;
+    Ui::SlideBanner& banner = world.Hud().slides;
     Ui::ResetTheSlideQueues(banner, now);
     banner.timerPeriod = TimerPeriod(banner.periodSeconds);
     banner.timerDue = now + banner.timerPeriod;
@@ -69,7 +69,7 @@ void StartTheSlides(Kernel::WorldState& world, Crt::CrtRandom& random, std::uint
 
 void RunTheSlideTimer(Kernel::WorldState& world, Crt::CrtRandom& random, std::uint32_t now, bool gameScene)
 {
-    Ui::SlideBanner& banner = world.Runtime().hud.slides;
+    Ui::SlideBanner& banner = world.Hud().slides;
     // The signed difference: the 32-bit ms clock wraps around, like timeGetTime.
     if (!banner.timerDue || static_cast<std::int32_t>(now - *banner.timerDue) < 0)
         return;

@@ -112,7 +112,7 @@ Core::Expected<void, std::string> Send(const Ui::GameUiContext& context, Protoco
 Core::Expected<void, std::string> CloseGate(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    runtime.panels.delegated.siegeGate = 0;
+    context.world.Panels().delegated.siegeGate = 0;
     runtime.castleSiege.siegeBattleUi.gateKey = 0;
     return Send(context, Protocol::Session::WriteWindowClose());
 }
@@ -120,7 +120,7 @@ Core::Expected<void, std::string> CloseGate(const Ui::GameUiContext& context)
 Core::Expected<void, std::string> CloseWeapon(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    runtime.panels.delegated.siegeWeapon = 0;
+    context.world.Panels().delegated.siegeWeapon = 0;
     runtime.castleSiege.siegeBattleUi.weaponChoice = 0;
     return Send(context, Protocol::Session::WriteWindowClose());
 }
@@ -128,32 +128,32 @@ Core::Expected<void, std::string> CloseWeapon(const Ui::GameUiContext& context)
 Core::Expected<void, std::string> StepWeapon(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const std::uint8_t mode = runtime.panels.delegated.siegeWeapon;
+    const std::uint8_t mode = context.world.Panels().delegated.siegeWeapon;
     if (mode == 0)
         return {};
     const std::int32_t x = context.mouseX;
     const std::int32_t y = context.mouseY;
     if (450 <= x && x < 640 && 0 <= y && y < 400)
-        runtime.ui.mouseOnUi = 1;
+        context.world.GameUi().mouseOnUi = 1;
     const std::int32_t count = mode == 1 ? 3 : mode == 2 ? 2 : 0;
     const std::int32_t stride = mode == 1 ? 58 : 95;
     const std::int32_t width = mode == 1 ? 32 : 54;
     const std::int32_t bottom = mode == 1 ? 172 : 182;
     for (std::int32_t index = 0; index < count; ++index)
     {
-        if (runtime.mouse.pendingClick &&
+        if (context.world.Mouse().pendingClick &&
             InsideInclusive(x, y, 470 + index * stride, 140, 470 + index * stride + width, bottom))
         {
             runtime.castleSiege.siegeBattleUi.weaponChoice = static_cast<std::uint8_t>(index + 1);
             ConsumeLeft(runtime);
         }
     }
-    if (count != 0 && runtime.mouse.pendingClick && InsideInclusive(x, y, 500, 200, 590, 264))
+    if (count != 0 && context.world.Mouse().pendingClick && InsideInclusive(x, y, 500, 200, 590, 264))
     {
         runtime.castleSiege.siegeBattleUi.weaponChoice = static_cast<std::uint8_t>(count + 1);
         ConsumeLeft(runtime);
     }
-    if (runtime.mouse.pendingClick && runtime.castleSiege.siegeBattleUi.weaponChoice != 0 &&
+    if (context.world.Mouse().pendingClick && runtime.castleSiege.siegeBattleUi.weaponChoice != 0 &&
         InsideInclusive(x, y, 470, 330, 620, 378))
     {
         auto sent = Send(context, Protocol::CastleSiege::WriteWeapon(runtime.castleSiege.siegeBattleUi.weaponKey,
@@ -163,7 +163,7 @@ Core::Expected<void, std::string> StepWeapon(const Ui::GameUiContext& context)
         if (auto closed = CloseWeapon(context); !closed.HasValue())
             return closed;
     }
-    if (runtime.mouse.pendingClick && 470 <= x && x < 494 && 395 <= y && y < 419)
+    if (context.world.Mouse().pendingClick && 470 <= x && x < 494 && 395 <= y && y < 419)
     {
         ConsumeLeft(runtime);
         return CloseWeapon(context);
@@ -174,13 +174,13 @@ Core::Expected<void, std::string> StepWeapon(const Ui::GameUiContext& context)
 Core::Expected<void, std::string> StepGate(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.panels.delegated.siegeGate == 0)
+    if (context.world.Panels().delegated.siegeGate == 0)
         return {};
     const std::int32_t x = context.mouseX;
     const std::int32_t y = context.mouseY;
     if (450 <= x && x < 640 && 0 <= y && y < 400)
-        runtime.ui.mouseOnUi = 1;
-    if (runtime.mouse.pendingClick && 470 <= x && x < 683 && 325 <= y && y < 389)
+        context.world.GameUi().mouseOnUi = 1;
+    if (context.world.Mouse().pendingClick && 470 <= x && x < 683 && 325 <= y && y < 389)
     {
         ConsumeLeft(runtime);
         auto sent =
@@ -191,7 +191,7 @@ Core::Expected<void, std::string> StepGate(const Ui::GameUiContext& context)
             return sent;
         return CloseGate(context);
     }
-    if (runtime.mouse.pendingClick && 470 <= x && x < 494 && 395 <= y && y < 419)
+    if (context.world.Mouse().pendingClick && 470 <= x && x < 494 && 395 <= y && y < 419)
     {
         ConsumeLeft(runtime);
         return CloseGate(context);
@@ -277,20 +277,20 @@ void OpenTheSiegeGate(Kernel::WorldState& world, std::uint16_t key)
     Kernel::WorldRuntime& runtime = world.Runtime();
     runtime.castleSiege.siegeBattleUi.gateKey = key;
     runtime.castleSiege.siegeBattleUi.gateState = world.Actors()[Kernel::ActorWithKey(world, key)].flags78;
-    runtime.panels.delegated.siegeGate = 1;
+    world.Panels().delegated.siegeGate = 1;
 }
 
 Core::Expected<void, std::string> ApplySiegeWeaponOpen(const CastleReceiveContext& context, std::uint16_t key,
                                                        std::uint8_t mode)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    runtime.panels.delegated.siegeWeapon = 0;
+    context.world.Panels().delegated.siegeWeapon = 0;
     runtime.castleSiege.siegeBattleUi.weaponChoice = 0;
     runtime.castleSiege.siegeBattleUi.weaponKey = key;
     Ui::PanelRegistry panels(context.world, context.random);
     if (auto closed = panels.CloseAll(); !closed.HasValue())
         return closed;
-    runtime.panels.delegated.siegeWeapon = mode;
+    context.world.Panels().delegated.siegeWeapon = mode;
     runtime.castleSiege.siegeBattleUi.weaponChoice = 0;
     return {};
 }
@@ -353,23 +353,23 @@ Core::Expected<void, std::string> StepTheBattleSkillChoice(const Ui::GameUiConte
         return {};
     const std::int32_t x = context.mouseX;
     const std::int32_t y = context.mouseY;
-    if ((x < 0 || x >= 128 || y < 0 || y >= 32) && runtime.ui.wheel == 0)
+    if ((x < 0 || x >= 128 || y < 0 || y >= 32) && context.world.GameUi().wheel == 0)
         return {};
     std::uint8_t& pressed = runtime.castleSiege.siegeBattleUi.skillPressed;
-    if (runtime.ui.wheel > 0 || (43 <= x && x < 56 && 4 <= y && y < 15 && runtime.mouse.leftHeld))
+    if (context.world.GameUi().wheel > 0 || (43 <= x && x < 56 && 4 <= y && y < 15 && context.world.Mouse().leftHeld))
     {
         ConsumeLeft(runtime);
         pressed = 1;
     }
-    if (runtime.ui.wheel < 0 || (43 <= x && x < 56 && 17 <= y && y < 29 && runtime.mouse.leftHeld))
+    if (context.world.GameUi().wheel < 0 || (43 <= x && x < 56 && 17 <= y && y < 29 && context.world.Mouse().leftHeld))
     {
         ConsumeLeft(runtime);
         pressed = 2;
     }
-    if (runtime.ui.wheel == 0 && pressed == 0)
+    if (context.world.GameUi().wheel == 0 && pressed == 0)
         return {};
-    if (runtime.ui.wheel != 0)
-        pressed = runtime.ui.wheel > 0 ? 1 : 2;
+    if (context.world.GameUi().wheel != 0)
+        pressed = context.world.GameUi().wheel > 0 ? 1 : 2;
     const std::uint32_t original = hero.byte371;
     std::uint32_t candidate = original;
     if (pressed == 2)
@@ -396,7 +396,7 @@ Core::Expected<void, std::string> StepTheBattleSkillChoice(const Ui::GameUiConte
             }
         } while (std::bit_cast<std::int32_t>(candidate) > 0x42);
     }
-    runtime.ui.wheel = 0;
+    context.world.GameUi().wheel = 0;
     return {};
 }
 } // namespace Client::CastleSiege

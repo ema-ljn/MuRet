@@ -136,7 +136,7 @@ public:
                                .ownRecordDepth = world.OwnRecordDepth(),
                                .cellXDepth = cellDepth,
                                .cellYDepth = cellDepth,
-                               .hud = runtime.hud,
+                               .hud = world.Hud(),
                                .crywolfSandOverlay = runtime.crywolf.sandOverlay,
                                .sound = sound,
                                .projecting = projecting,
@@ -218,15 +218,15 @@ public:
 TEST(GameDialogDrawingTest, WithoutADialogItOnlyLeavesTheState)
 {
     DrawingDialogs tested(Lorencia);
-    tested.world.Runtime().hud.textColors = {.text = PackedColor{0xff00ff00u}, .background = PackedColor{0x80000000u}};
+    tested.world.Hud().textColors = {.text = PackedColor{0xff00ff00u}, .background = PackedColor{0x80000000u}};
     tested.sprites.SetColor({0.5f, 0.5f, 0.5f, 1.0f});
 
     ASSERT_TRUE(tested.Draw().HasValue());
     EXPECT_TRUE(tested.sprites.Vertices().empty());
     EXPECT_EQ(tested.sprites.Blend(), BlendMode::Alpha);
-    EXPECT_EQ(tested.world.Runtime().hud.textColors.text, PackedColor{0xffffffffu});
-    EXPECT_EQ(tested.world.Runtime().hud.textColors.background, PackedColor{});
-    EXPECT_EQ(tested.world.Runtime().hud.dcFont, Client::Render::Text::FontKind::Normal);
+    EXPECT_EQ(tested.world.Hud().textColors.text, PackedColor{0xffffffffu});
+    EXPECT_EQ(tested.world.Hud().textColors.background, PackedColor{});
+    EXPECT_EQ(tested.world.Hud().dcFont, Client::Render::Text::FontKind::Normal);
 }
 
 // 0x62dbcf: the 5 buttons, the mouse's one again in additive with (0.8, 0.6, 0.4), and the centered texts.
@@ -235,7 +235,7 @@ TEST(GameDialogDrawingTest, TheEscapeMenuDrawsItsButtonsAndItsTexts)
     for (const std::int32_t map : {Lorencia, Devias})
     {
         DrawingDialogs tested(map);
-        tested.world.Runtime().dialogs.current = Client::Ui::EscapeMenuDialog;
+        tested.world.Dialogs().current = Client::Ui::EscapeMenuDialog;
         tested.mouse = {0x110, 95};
 
         ASSERT_TRUE(tested.Draw().HasValue());
@@ -260,7 +260,7 @@ TEST(GameDialogDrawingTest, TheEscapeMenuDrawsItsButtonsAndItsTexts)
         EXPECT_EQ(texts[3].y, 0x9b);
         EXPECT_EQ(texts[4].y, 0xb9);
         // 0x554180 leaves the size of the last text.
-        EXPECT_EQ(tested.world.Runtime().hud.arrowsTextWidth, 6 * LetterWidth);
+        EXPECT_EQ(tested.world.Hud().arrowsTextWidth, 6 * LetterWidth);
         EXPECT_EQ(tested.sprites.Blend(), BlendMode::Alpha);
     }
 }
@@ -272,12 +272,12 @@ TEST(GameDialogDrawingTest, TheOptionsDrawTheVolumeBarAndTheGlow)
     {
         DrawingDialogs tested(map);
         Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-        runtime.dialogs.current = Client::Ui::OptionsDialog;
-        runtime.ui.autoAttack = true;
+        tested.world.Dialogs().current = Client::Ui::OptionsDialog;
+        tested.world.GameUi().autoAttack = true;
         runtime.chat.noticeSound = false;
         runtime.chat.slidesOn = true;
-        runtime.ui.volume = 3;
-        runtime.ui.glowDetail = 1;
+        tested.world.GameUi().volume = 3;
+        tested.world.GameUi().glowDetail = 1;
 
         ASSERT_TRUE(tested.Draw().HasValue());
         const std::vector<std::string> expected{"opciones",     "ataque  On", "aviso  Off", "volumen",
@@ -287,8 +287,8 @@ TEST(GameDialogDrawingTest, TheOptionsDrawTheVolumeBarAndTheGlow)
         const int volumeX = -((7 * LetterWidth + 0x36) / 2);
         EXPECT_EQ(tested.text.texts[3].x, volumeX + 0x140);
         EXPECT_EQ(tested.text.texts[3].y, 0x7d);
-        EXPECT_EQ(runtime.ui.volumeBarX, volumeX + 0x144 + 7 * LetterWidth);
-        EXPECT_EQ(runtime.ui.volumeBarY, 0x7f);
+        EXPECT_EQ(tested.world.GameUi().volumeBarX, volumeX + 0x144 + 7 * LetterWidth);
+        EXPECT_EQ(tested.world.GameUi().volumeBarY, 0x7f);
 
         const std::vector<DrawnQuad> quads = QuadsOf(tested.sprites);
         // 7 rows, 3 of the bar, 2 of the glow's frame, 5 boxes and the digits 5, 7, 9, 1 1 and 1 3.
@@ -297,7 +297,7 @@ TEST(GameDialogDrawingTest, TheOptionsDrawTheVolumeBarAndTheGlow)
         EXPECT_FLOAT_EQ(quads[6].y, 232.0f);
         const DrawnQuad& fill = quads[9];
         EXPECT_FALSE(fill.slot.has_value());
-        EXPECT_FLOAT_EQ(fill.x, static_cast<float>(runtime.ui.volumeBarX + 1));
+        EXPECT_FLOAT_EQ(fill.x, static_cast<float>(tested.world.GameUi().volumeBarX + 1));
         // The boxes up to 1 lit; the digits of the unlit ones, in color.
         EXPECT_FLOAT_EQ(quads[12].color.red, 0.8f);
         EXPECT_FLOAT_EQ(quads[13].color.red, 0.8f);
@@ -311,11 +311,10 @@ TEST(GameDialogDrawingTest, TheOptionsDrawTheVolumeBarAndTheGlow)
 TEST(GameDialogDrawingTest, AnIntermediateDrawDoesNotMoveTheVolumeBar)
 {
     DrawingDialogs tested(Devias);
-    Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-    runtime.dialogs.current = Client::Ui::OptionsDialog;
+    tested.world.Dialogs().current = Client::Ui::OptionsDialog;
     ASSERT_TRUE(tested.Draw(true).HasValue());
-    EXPECT_EQ(runtime.ui.volumeBarX, 0);
-    EXPECT_EQ(runtime.ui.volumeBarY, 0);
+    EXPECT_EQ(tested.world.GameUi().volumeBarX, 0);
+    EXPECT_EQ(tested.world.GameUi().volumeBarY, 0);
 }
 
 // 0x630e14: the short frame of 0x8a, the button with its state and the lines centered from y = ((7 − 2) · 0x12) / 2
@@ -325,10 +324,9 @@ TEST(GameDialogDrawingTest, TheMessageBoxDrawsItsFrameButtonAndRows)
     for (const std::int32_t map : {Lorencia, Devias})
     {
         DrawingDialogs tested(map);
-        Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-        Client::Ui::OpenMessageBox(runtime.dialogBox, runtime.dialogs,
+        Client::Ui::OpenMessageBox(tested.world.DialogBox(), tested.world.Dialogs(),
                                    "una caja con un texto bastante largo para dos renglones");
-        runtime.dialogBox.buttons[0].state = 2;
+        tested.world.DialogBox().buttons[0].state = 2;
 
         ASSERT_TRUE(tested.Draw().HasValue());
         const std::vector<DrawnQuad> quads = QuadsOf(tested.sprites);
@@ -354,17 +352,16 @@ TEST(GameDialogDrawingTest, TheMessageBoxDrawsItsFrameButtonAndRows)
 TEST(GameDialogDrawingTest, ThePagedArrowsTakeTheClick)
 {
     DrawingDialogs tested(Lorencia);
-    Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-    runtime.dialogs.current = Client::Ui::PagedDialog;
-    runtime.dialogBox.page = 0;
-    runtime.dialogBox.lastPage = 2;
-    runtime.mouse.pendingClick = true;
+    tested.world.Dialogs().current = Client::Ui::PagedDialog;
+    tested.world.DialogBox().page = 0;
+    tested.world.DialogBox().lastPage = 2;
+    tested.world.Mouse().pendingClick = true;
     tested.mouse = {0x180, 0xd0};
 
     ASSERT_TRUE(tested.Draw(true).HasValue());
-    EXPECT_TRUE(runtime.mouse.pendingClick);
+    EXPECT_TRUE(tested.world.Mouse().pendingClick);
     ASSERT_TRUE(tested.Draw().HasValue());
-    EXPECT_FALSE(runtime.mouse.pendingClick);
+    EXPECT_FALSE(tested.world.Mouse().pendingClick);
 
     const std::vector<DrawnQuad> quads = QuadsOf(tested.sprites);
     // The frame (6) and the two arrows, twice.
@@ -389,7 +386,7 @@ TEST(GameDialogDrawingTest, TheEventBoxesDrawTheTextOfTheEventObject)
         SCOPED_TRACE(map);
         DrawingDialogs tested(map);
         Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-        runtime.dialogs.current = 0x97;
+        tested.world.Dialogs().current = 0x97;
         ASSERT_TRUE(tested.Draw().HasValue());
         EXPECT_EQ(QuadsOf(tested.sprites).size(), 9u);
         EXPECT_TRUE(tested.text.texts.empty());
@@ -409,8 +406,7 @@ TEST(GameDialogDrawingTest, TheGenericOkDrawsItsTexts)
     for (const std::int32_t map : {Lorencia, Devias})
     {
         DrawingDialogs tested(map);
-        Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-        runtime.dialogs.current = Client::Ui::DisconnectDialog;
+        tested.world.Dialogs().current = Client::Ui::DisconnectDialog;
         tested.mouse = {0x11c, 0x76};
 
         ASSERT_TRUE(tested.Draw().HasValue());
@@ -425,7 +421,7 @@ TEST(GameDialogDrawingTest, TheGenericOkDrawsItsTexts)
 
         tested.sprites.Begin(Screen640);
         tested.text.texts.clear();
-        runtime.dialogs.current = 0x6f;
+        tested.world.Dialogs().current = 0x6f;
         tested.mouse = {0x162, 0x76};
         ASSERT_TRUE(tested.Draw().HasValue());
         EXPECT_EQ(QuadsOf(tested.sprites)[1].slot, 0xf1);
@@ -446,7 +442,7 @@ TEST(GameDialogDrawingTest, TheKeypadDialogsAreGenericOks)
         {
             SCOPED_TRACE(id);
             DrawingDialogs tested(map);
-            tested.world.Runtime().dialogs.current = id;
+            tested.world.Dialogs().current = id;
 
             ASSERT_TRUE(tested.Draw().HasValue());
             const std::vector<DrawnQuad> quads = QuadsOf(tested.sprites);
@@ -476,7 +472,7 @@ TEST(GameDialogDrawingTest, TheMoneyAndWarehouseNoticesAreGenericOks)
         {
             SCOPED_TRACE(id);
             DrawingDialogs tested(map);
-            tested.world.Runtime().dialogs.current = id;
+            tested.world.Dialogs().current = id;
 
             ASSERT_TRUE(tested.Draw().HasValue());
             const std::vector<DrawnQuad> quads = QuadsOf(tested.sprites);
@@ -497,7 +493,7 @@ TEST(GameDialogDrawingTest, TheMoneyAndWarehouseNoticesAreGenericOks)
 TEST(GameDialogDrawingTest, TheServerMoveErrorDrawsTheStringOfTheData)
 {
     DrawingDialogs tested(Lorencia);
-    tested.world.Runtime().dialogs.current = 0x90;
+    tested.world.Dialogs().current = 0x90;
 
     ASSERT_TRUE(tested.Draw().HasValue());
     const std::vector<DrawnQuad> quads = QuadsOf(tested.sprites);
@@ -520,7 +516,6 @@ TEST(GameDialogDrawingTest, TheGuildCreationNoticesDrawLikeTheGenericOk)
     {
         SCOPED_TRACE(map);
         DrawingDialogs tested(map);
-        Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
         for (const auto& [id, rows] :
              std::to_array<std::pair<std::int32_t, std::vector<std::string>>>({{0x72, {"nombre", "no permitido"}},
                                                                                {0x79, {"nombre corto"}},
@@ -530,7 +525,7 @@ TEST(GameDialogDrawingTest, TheGuildCreationNoticesDrawLikeTheGenericOk)
             SCOPED_TRACE(id);
             tested.sprites.Begin(Screen640);
             tested.text.texts.clear();
-            runtime.dialogs.current = id;
+            tested.world.Dialogs().current = id;
             tested.mouse = {0x11c, 0x76};
             const auto drawn = tested.Draw();
             ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
@@ -561,7 +556,7 @@ TEST(GameDialogDrawingTest, ThePartyInvitationNamesWhoInvites)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0x77;
+        tested->world.Dialogs().current = 0x77;
         Client::Kernel::ActorState& dead = tested->world.Actors()[3];
         dead.key = 0x8456;
         Name(dead.name, "Zorzal");
@@ -613,7 +608,7 @@ TEST(GameDialogDrawingTest, TheTradeRequestNamesTheOther)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0x78;
+        tested->world.Dialogs().current = 0x78;
         Name(runtime.trade.otherName, "Brezal");
         tested->mouse = {0x193, 0x62};
 
@@ -630,7 +625,7 @@ TEST(GameDialogDrawingTest, TheTradeRequestNamesTheOther)
         EXPECT_EQ(tested->text.texts[1].x, CenteredX("comerciar?"));
         EXPECT_EQ(tested->text.texts[1].y, 75 + 11);
         EXPECT_EQ(tested->text.texts[1].style.font, Client::Render::Text::FontKind::Normal);
-        EXPECT_EQ(runtime.hud.dcFont, Client::Render::Text::FontKind::Normal);
+        EXPECT_EQ(tested->world.Hud().dcFont, Client::Render::Text::FontKind::Normal);
     }
 }
 
@@ -644,7 +639,7 @@ TEST(GameDialogDrawingTest, TheWarRequestNamesTheRivalAndAsksByWarType)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0x7f;
+        tested->world.Dialogs().current = 0x7f;
         runtime.guild.rival = {'T', 'e', 'r', 'o', 's', '\0', 'x', 'x', '\0'};
         tested->mouse = {0xea, 0x62};
 
@@ -691,10 +686,9 @@ TEST(GameDialogDrawingTest, TheLeaveNumberDrawsItsEditAndTheNarrowButtons)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
-        Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0x7d;
-        runtime.ui.focusedList = -3;
-        Client::Ui::ChatInputState& input = runtime.chatInput;
+        tested->world.Dialogs().current = 0x7d;
+        tested->world.GameUi().focusedList = -3;
+        Client::Ui::ChatInputState& input = tested->world.ChatInput();
         input.numberField.text.Type("12");
         tested->mouse = {0x16a, 0x76};
 
@@ -708,7 +702,7 @@ TEST(GameDialogDrawingTest, TheLeaveNumberDrawsItsEditAndTheNarrowButtons)
         EXPECT_EQ(field.base.width, 0x46);
         EXPECT_EQ(field.base.height, 0xe);
         EXPECT_EQ(input.focus, Client::Ui::ChatFocus::NumberField);
-        EXPECT_EQ(runtime.ui.focusedList, Client::Ui::NumberFieldId);
+        EXPECT_EQ(tested->world.GameUi().focusedList, Client::Ui::NumberFieldId);
         EXPECT_EQ(field.draws, 1);
 
         const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
@@ -739,7 +733,7 @@ TEST(GameDialogDrawingTest, TheLeaveNumberDrawsItsEditAndTheNarrowButtons)
         EXPECT_EQ(tested->text.texts[1].style.colors.text, PackedColor{0xff0000ffu});
         EXPECT_EQ(tested->text.texts[2].x, CenteredX("seguro?"));
         EXPECT_EQ(tested->text.texts[2].y, 75 + 6);
-        EXPECT_EQ(runtime.hud.textColors.text, PackedColor{0xff0000ffu});
+        EXPECT_EQ(tested->world.Hud().textColors.text, PackedColor{0xff0000ffu});
         EXPECT_EQ(tested->sprites.Blend(), BlendMode::Alpha);
 
         // Limit 7 (EM_LIMITTEXT) stops what is typed from now on. Each WM_CHAR goes through the subclass (0x467b10),
@@ -773,9 +767,8 @@ TEST(GameDialogDrawingTest, AHeldArrowLightsTheDialogCaretAtOnce)
     {
         SCOPED_TRACE(dialog);
         auto tested = std::make_unique<DrawingDialogs>(Lorencia);
-        Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = dialog;
-        Client::Ui::ChatInputState& input = runtime.chatInput;
+        tested->world.Dialogs().current = dialog;
+        Client::Ui::ChatInputState& input = tested->world.ChatInput();
         Client::Ui::OldEdit& edit = dialog == 0x7d ? input.numberField : input.dialogEdit;
         // The caret at the start: at the end of the text it would be outside the bitmap.
         edit.text.Type("12");
@@ -811,7 +804,7 @@ TEST(GameDialogDrawingTest, TheConfirmBoxDrawsItsTwoButtonsAndItsRows)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0x9c;
+        tested->world.Dialogs().current = 0x9c;
         runtime.social.confirmBox = {.id = 1000, .type = 2, .lines = {"abrir la tienda con", "estos precios"}};
         constexpr int Height = 2 * (12 + 2);
         tested->mouse = {0x133, Height + 156};
@@ -843,7 +836,7 @@ TEST(GameDialogDrawingTest, TheConfirmBoxDrawsItsTwoButtonsAndItsRows)
         EXPECT_EQ(tested->text.texts[1].style.font, Client::Render::Text::FontKind::Normal);
         EXPECT_EQ(tested->text.texts[1].style.colors.text, PackedColor{0xffffffffu});
         EXPECT_EQ(tested->sprites.Blend(), BlendMode::Alpha);
-        EXPECT_EQ(runtime.dialogs.current, 0x9c);
+        EXPECT_EQ(tested->world.Dialogs().current, 0x9c);
     }
 }
 
@@ -855,7 +848,7 @@ TEST(GameDialogDrawingTest, TheConfirmBoxLightsTheButtonUnderTheMouse)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0x9c;
+        tested->world.Dialogs().current = 0x9c;
         runtime.social.confirmBox = {.id = 1000, .type = 2, .lines = {"una"}};
         constexpr int Height = 12 + 2;
         tested->mouse = {0x17e, Height + 140};
@@ -883,7 +876,7 @@ TEST(GameDialogDrawingTest, TheConfirmBoxWithOneButtonOrNone)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0x9c;
+        tested->world.Dialogs().current = 0x9c;
         runtime.social.confirmBox = {.id = 7, .type = 1, .lines = {"una"}};
         constexpr int Height = 12 + 2;
         tested->mouse = {0x127, Height + 150};
@@ -936,12 +929,12 @@ TEST(GameDialogDrawingTest, TheMoneyDialogDrawsItsFrameItsEditAndItsText)
             SCOPED_TRACE(mark);
             auto tested = std::make_unique<DrawingDialogs>(map);
             Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-            runtime.dialogs.current = 0x73;
+            tested->world.Dialogs().current = 0x73;
             runtime.trade.field78abacc = mark;
-            Client::Ui::OldEdit& edit = runtime.chatInput.dialogEdit;
+            Client::Ui::OldEdit& edit = tested->world.ChatInput().dialogEdit;
             edit.text.SetText("150");
             edit.base.state = Client::Ui::HiddenWindow;
-            runtime.chatInput.focus = Client::Ui::ChatFocus::Game;
+            tested->world.ChatInput().focus = Client::Ui::ChatFocus::Game;
             tested->mouse = {0x11c, 0x76};
 
             ASSERT_TRUE(tested->Draw().HasValue());
@@ -952,8 +945,8 @@ TEST(GameDialogDrawingTest, TheMoneyDialogDrawsItsFrameItsEditAndItsText)
             EXPECT_EQ(edit.base.width, 0x46);
             EXPECT_EQ(edit.base.height, 0xe);
             EXPECT_EQ(edit.draws, 1);
-            EXPECT_EQ(runtime.chatInput.focus, Client::Ui::ChatFocus::Dialog);
-            EXPECT_EQ(runtime.ui.focusedList, Client::Ui::DialogFieldId);
+            EXPECT_EQ(tested->world.ChatInput().focus, Client::Ui::ChatFocus::Dialog);
+            EXPECT_EQ(tested->world.GameUi().focusedList, Client::Ui::DialogFieldId);
 
             const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
             ASSERT_EQ(quads.size(), 3u);
@@ -986,15 +979,14 @@ TEST(GameDialogDrawingTest, TheMoneyDialogDrawsItsFrameItsEditAndItsText)
 TEST(GameDialogDrawingTest, TheProjectingPassLeavesTheDialogEdit)
 {
     auto tested = std::make_unique<DrawingDialogs>(Lorencia);
-    Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-    runtime.dialogs.current = 0x73;
-    Client::Ui::OldEdit& edit = runtime.chatInput.dialogEdit;
+    tested->world.Dialogs().current = 0x73;
+    Client::Ui::OldEdit& edit = tested->world.ChatInput().dialogEdit;
     edit.base.state = Client::Ui::HiddenWindow;
-    runtime.chatInput.focus = Client::Ui::ChatFocus::Game;
+    tested->world.ChatInput().focus = Client::Ui::ChatFocus::Game;
     ASSERT_TRUE(tested->Draw(true).HasValue());
     EXPECT_EQ(edit.base.state, Client::Ui::HiddenWindow);
     EXPECT_EQ(edit.draws, 0);
-    EXPECT_EQ(runtime.chatInput.focus, Client::Ui::ChatFocus::Game);
+    EXPECT_EQ(tested->world.ChatInput().focus, Client::Ui::ChatFocus::Game);
 }
 
 // 0x91 (0x6304f2..0x630813): the frame (0xfc at (213, 100), 0xfb at 105 and 145, 0xfc at 185), the EDIT that 0x5eba70
@@ -1013,9 +1005,9 @@ TEST(GameDialogDrawingTest, TheShopDialogDrawsItsBoxItsEditAndItsButtons)
             SCOPED_TRACE(mode);
             auto tested = std::make_unique<DrawingDialogs>(map);
             Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-            runtime.dialogs.current = 0x91;
+            tested->world.Dialogs().current = 0x91;
             runtime.personalShop.dialogMode = mode;
-            Client::Ui::OldEdit& edit = runtime.chatInput.dialogEdit;
+            Client::Ui::OldEdit& edit = tested->world.ChatInput().dialogEdit;
             edit.base.state = Client::Ui::ShownWindow;
             edit.filter = 0xc;
             edit.backgroundColor = PackedColor{};
@@ -1024,12 +1016,12 @@ TEST(GameDialogDrawingTest, TheShopDialogDrawsItsBoxItsEditAndItsButtons)
             edit.base.width = 0x85;
             edit.base.height = 0xa;
             edit.text.SetText("Puesto");
-            runtime.chatInput.focus = Client::Ui::ChatFocus::Game;
+            tested->world.ChatInput().focus = Client::Ui::ChatFocus::Game;
             tested->mouse = {0x133, 0xb0};
 
             ASSERT_TRUE(tested->Draw().HasValue());
-            EXPECT_EQ(runtime.chatInput.focus, Client::Ui::ChatFocus::Dialog);
-            EXPECT_EQ(runtime.ui.focusedList, Client::Ui::DialogFieldId);
+            EXPECT_EQ(tested->world.ChatInput().focus, Client::Ui::ChatFocus::Dialog);
+            EXPECT_EQ(tested->world.GameUi().focusedList, Client::Ui::DialogFieldId);
             EXPECT_EQ(edit.base.x, 0xfd);
             EXPECT_EQ(edit.draws, 1);
             const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
@@ -1086,9 +1078,8 @@ TEST(GameDialogDrawingTest, TheShopDialogLightsTheButtonUnderTheMouse)
               std::tuple<Client::Ui::Point, std::uint16_t, std::uint16_t>{{0xff, 0xa0}, 0xf2, 0xf3}})
         {
             auto tested = std::make_unique<DrawingDialogs>(map);
-            Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-            runtime.dialogs.current = 0x91;
-            runtime.chatInput.dialogEdit.base.state = Client::Ui::ShownWindow;
+            tested->world.Dialogs().current = 0x91;
+            tested->world.ChatInput().dialogEdit.base.state = Client::Ui::ShownWindow;
             tested->mouse = mouse;
             ASSERT_TRUE(tested->Draw().HasValue());
             const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
@@ -1124,14 +1115,14 @@ TEST(GameDialogDrawingTest, TheAnswersDialogDrawsItsTextAndItsAnswers)
     constexpr Color Yellow{1.0f, 1.0f, 0.0f, 1.0f};
     constexpr Color Red{1.0f, 0.0f, 0.0f, 1.0f};
     const auto tested = std::make_unique<DrawingDialogs>(Lorencia);
-    Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
     Client::Tables::DialogTable table(Client::Tables::DialogCount);
     std::ranges::copy(std::string_view("hola viajero"), table[3].text.begin());
     table[3].answerCount = 2;
     std::ranges::copy(std::string_view("seguir"), table[3].answers[0].begin());
     std::ranges::copy(std::string_view("chau"), table[3].answers[1].begin());
     ASSERT_TRUE(
-        Client::Ui::OpenTheAnswersDialog(runtime.dialogBox, runtime.dialogs, &table, &tested->texts, 3).HasValue());
+        Client::Ui::OpenTheAnswersDialog(tested->world.DialogBox(), tested->world.Dialogs(), &table, &tested->texts, 3)
+            .HasValue());
     tested->mouse = {0x13f - 0x6a, 150};
 
     ASSERT_TRUE(tested->Draw().HasValue());
@@ -1151,7 +1142,7 @@ TEST(GameDialogDrawingTest, TheAnswersDialogDrawsItsTextAndItsAnswers)
     tested->sprites.Begin(Screen640);
     tested->text.texts.clear();
     tested->mouse = {0x13f + 0x6b, 150};
-    runtime.dialogBox.answers[0] = '\0';
+    tested->world.DialogBox().answers[0] = '\0';
     ASSERT_TRUE(tested->Draw().HasValue());
     EXPECT_EQ(tested->Texts(), (std::vector<std::string>{"hola viajero", "2) chau"}));
     EXPECT_EQ(tested->text.texts[1].y, 130);
@@ -1163,11 +1154,10 @@ TEST(GameDialogDrawingTest, TheAnswersDialogDrawsItsTextAndItsAnswers)
 TEST(GameDialogDrawingTest, TheAnswersDialogGrowsWithItsRows)
 {
     const auto tested = std::make_unique<DrawingDialogs>(Lorencia);
-    Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-    runtime.dialogs.current = Client::Ui::AnswersDialog;
-    runtime.dialogBox.lineCount = 7;
-    runtime.dialogBox.answerCount = 3;
-    std::ranges::copy(std::string_view("arriba"), runtime.dialogBox.rows.begin());
+    tested->world.Dialogs().current = Client::Ui::AnswersDialog;
+    tested->world.DialogBox().lineCount = 7;
+    tested->world.DialogBox().answerCount = 3;
+    std::ranges::copy(std::string_view("arriba"), tested->world.DialogBox().rows.begin());
     ASSERT_TRUE(tested->Draw().HasValue());
     const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
     ASSERT_EQ(quads.size(), 7u);
@@ -1179,7 +1169,7 @@ TEST(GameDialogDrawingTest, TheAnswersDialogGrowsWithItsRows)
     // The 0x8a also goes down with the answers left (0x632472 is the same stretch), without the minimum.
     tested->sprites.Begin(Screen640);
     tested->text.texts.clear();
-    runtime.dialogs.current = Client::Ui::MessageBoxDialog;
+    tested->world.Dialogs().current = Client::Ui::MessageBoxDialog;
     ASSERT_TRUE(tested->Draw().HasValue());
     ASSERT_EQ(tested->Texts(), (std::vector<std::string>{"arriba"}));
     EXPECT_EQ(tested->text.texts[0].y, 49);
@@ -1302,15 +1292,15 @@ TEST(GameDialogDrawingTest, TheYesNoButtonsGoFromOneToFour)
     const auto tested = std::make_unique<DrawingDialogs>(Noria);
     Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
     OpenYesNo(runtime, 0x98);
-    runtime.dialogBox.buttons[0].state = 5;
-    runtime.dialogBox.buttons[1].state = 4;
+    tested->world.DialogBox().buttons[0].state = 5;
+    tested->world.DialogBox().buttons[1].state = 4;
     ASSERT_TRUE(tested->Draw().HasValue());
     std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
     ASSERT_EQ(quads.size(), 6u);
     EXPECT_EQ(quads[5].slot, 0xf4);
 
     tested->sprites.Begin(Screen640);
-    runtime.dialogBox.buttons[1].state = 0;
+    tested->world.DialogBox().buttons[1].state = 0;
     ASSERT_TRUE(tested->Draw().HasValue());
     EXPECT_EQ(QuadsOf(tested->sprites).size(), 5u);
 }
@@ -1326,7 +1316,7 @@ TEST(GameDialogDrawingTest, TheYesNoRowsAreBoldAndOrange)
         const auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
         OpenYesNo(runtime, 0x94);
-        SetRows(runtime.dialogBox, {"una pregunta", "larga"});
+        SetRows(tested->world.DialogBox(), {"una pregunta", "larga"});
 
         ASSERT_TRUE(tested->Draw().HasValue());
         ASSERT_EQ(tested->Texts(), (std::vector<std::string>{"una pregunta", "larga"}));
@@ -1337,7 +1327,7 @@ TEST(GameDialogDrawingTest, TheYesNoRowsAreBoldAndOrange)
         for (const Client::Tests::RecordedText& recorded : tested->text.texts)
             EXPECT_EQ(recorded.style.font, Client::Render::Text::FontKind::Bold);
         EXPECT_EQ(TextColorsOf(tested->sprites), (std::vector<Color>{Orange, Orange}));
-        EXPECT_EQ(runtime.hud.dcFont, Client::Render::Text::FontKind::Bold);
+        EXPECT_EQ(tested->world.Hud().dcFont, Client::Render::Text::FontKind::Bold);
     }
 }
 
@@ -1407,7 +1397,7 @@ TEST(GameDialogDrawingTest, TheCursorChoiceMovesAndPaintsTheYesNoRows)
             Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
             OpenYesNo(runtime, expected.id);
             runtime.trade.warningKind = expected.choice;
-            SetRows(runtime.dialogBox, {"uno", "dos", "tres", "cuatro"});
+            SetRows(tested->world.DialogBox(), {"uno", "dos", "tres", "cuatro"});
 
             ASSERT_TRUE(tested->Draw().HasValue());
             ASSERT_EQ(tested->text.texts.size(), 4u);
@@ -1478,7 +1468,7 @@ TEST(GameDialogDrawingTest, TheMixTitleGoesBeforeTheRows)
                 runtime.trade.warningKind = 2;
                 runtime.chaosMix.mixKind = expected.kind;
                 runtime.chaosMix.mixCapeKind = expected.cape;
-                SetRows(runtime.dialogBox, {"mezclar", "seguro"});
+                SetRows(tested->world.DialogBox(), {"mezclar", "seguro"});
                 const std::uint32_t before = tested->random.State();
 
                 ASSERT_TRUE(tested->Draw().HasValue());
@@ -1517,7 +1507,7 @@ TEST(GameDialogDrawingTest, TheMixTitleCutsWhatTheOriginalCannotWrite)
         runtime.trade.warningKind = 2;
         runtime.chaosMix.mixKind = kind;
         runtime.chaosMix.mixCapeKind = cape;
-        SetRows(runtime.dialogBox, {"mezclar"});
+        SetRows(tested->world.DialogBox(), {"mezclar"});
         const auto drawn = tested->Draw();
         ASSERT_FALSE(drawn.HasValue());
         EXPECT_NE(drawn.Error().find(address), std::string::npos) << drawn.Error();
@@ -1537,7 +1527,7 @@ TEST(GameDialogDrawingTest, TheJewelMixQuestionGoesLower)
         const auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
         OpenYesNo(runtime, 0xa3);
-        SetRows(runtime.dialogBox, {"juntar", "diez"});
+        SetRows(tested->world.DialogBox(), {"juntar", "diez"});
 
         ASSERT_TRUE(tested->Draw().HasValue());
         const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
@@ -1575,7 +1565,7 @@ TEST(GameDialogDrawingTest, TheChaosCastleQuestionShowsTheMissingItem)
             OpenYesNo(runtime, 0x9a);
             runtime.items.dialogItem.scalar1Low = item;
             runtime.trade.warningKind = 3;
-            SetRows(runtime.dialogBox, {"entrar", "al castillo"});
+            SetRows(tested->world.DialogBox(), {"entrar", "al castillo"});
 
             ASSERT_TRUE(tested->Draw().HasValue());
             const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
@@ -1602,12 +1592,11 @@ TEST(GameDialogDrawingTest, TheLuckQuestionDrawsItsThreeButtons)
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<DrawingDialogs>(map);
         tested->texts = Client::Tests::MakeTextTable({{229, "cerrar"}, {1412, "suerte"}, {1903, "sin"}});
-        Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0xa8;
-        runtime.dialogBox.buttons[0] = {.state = 2, .x = 0x16, .y = 0x5c, .width = 0x31, .height = 0x10};
-        runtime.dialogBox.buttons[1] = {.state = 3, .x = 0x52, .y = 0x5c, .width = 0x31, .height = 0x10};
-        runtime.dialogBox.thirdButton = {.state = 0, .x = 0x8e, .y = 0x5c, .width = 0x31, .height = 0x10};
-        SetRows(runtime.dialogBox, {"el item"});
+        tested->world.Dialogs().current = 0xa8;
+        tested->world.DialogBox().buttons[0] = {.state = 2, .x = 0x16, .y = 0x5c, .width = 0x31, .height = 0x10};
+        tested->world.DialogBox().buttons[1] = {.state = 3, .x = 0x52, .y = 0x5c, .width = 0x31, .height = 0x10};
+        tested->world.DialogBox().thirdButton = {.state = 0, .x = 0x8e, .y = 0x5c, .width = 0x31, .height = 0x10};
+        SetRows(tested->world.DialogBox(), {"el item"});
         const std::uint32_t before = tested->random.State();
 
         ASSERT_TRUE(tested->Draw().HasValue());
@@ -1654,7 +1643,7 @@ TEST(GameDialogDrawingTest, TheNoticeQuestionUsesTheBoxRows)
         const auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
         OpenYesNo(runtime, 0xaa);
-        SetRows(runtime.dialogBox, {"una pregunta", "del servidor"});
+        SetRows(tested->world.DialogBox(), {"una pregunta", "del servidor"});
 
         ASSERT_TRUE(tested->Draw().HasValue());
         EXPECT_EQ(QuadsOf(tested->sprites).size(), 7u);
@@ -1678,7 +1667,7 @@ TEST(GameDialogDrawingTest, TheBlessRowsAreYellow)
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
         OpenYesNo(runtime, 0xa9);
         runtime.trade.warningKind = 6;
-        SetRows(runtime.dialogBox, {"bendecir", "este item"});
+        SetRows(tested->world.DialogBox(), {"bendecir", "este item"});
 
         ASSERT_TRUE(tested->Draw().HasValue());
         ASSERT_EQ(tested->Texts(), (std::vector<std::string>{"bendecir", "este item"}));
@@ -1687,7 +1676,7 @@ TEST(GameDialogDrawingTest, TheBlessRowsAreYellow)
         EXPECT_EQ(tested->text.texts[1].y, 163);
         EXPECT_EQ(tested->text.texts[1].style.font, Client::Render::Text::FontKind::Bold);
         EXPECT_EQ(TextColorsOf(tested->sprites), (std::vector<Color>{Yellow, Yellow}));
-        EXPECT_EQ(runtime.hud.dcFont, Client::Render::Text::FontKind::Normal);
+        EXPECT_EQ(tested->world.Hud().dcFont, Client::Render::Text::FontKind::Normal);
     }
 }
 
@@ -1700,7 +1689,7 @@ TEST(GameDialogDrawingTest, TheOtherDialogsAreCut)
              {0x15, "0x62db60", "CL9"},
          }))
     {
-        tested.world.Runtime().dialogs.current = id;
+        tested.world.Dialogs().current = id;
         const auto drawn = tested.Draw();
         ASSERT_FALSE(drawn.HasValue());
         EXPECT_NE(drawn.Error().find(address), std::string::npos) << drawn.Error();
@@ -1725,7 +1714,7 @@ TEST(GameDialogDrawingTest, TheChaosMixModesDrawTheirButtonsAndNotes)
                                                       {872, "alas"},
                                                       {873, "caballo"},
                                                       {1923, "mas"}});
-        tested->world.Runtime().dialogs.current = 0x8e;
+        tested->world.Dialogs().current = 0x8e;
         // On the bottom edge of the second: y = 275 + 35.
         tested->mouse = {395, 310};
         ASSERT_TRUE(tested->Draw().HasValue());
@@ -1760,7 +1749,7 @@ TEST(GameDialogDrawingTest, TheChaosMixModesDrawTheirButtonsAndNotes)
         EXPECT_EQ(drawn[7].x, CenteredX("elegir"));
         EXPECT_EQ(drawn[7].y, 135);
         EXPECT_EQ(drawn[7].style.colors.text, PackedColor{0xff0080ffu});
-        EXPECT_EQ(tested->world.Runtime().hud.dcFont, Client::Render::Text::FontKind::Bold);
+        EXPECT_EQ(tested->world.Hud().dcFont, Client::Render::Text::FontKind::Bold);
     }
 }
 
@@ -1804,7 +1793,7 @@ TEST(GameDialogDrawingTest, TheJewelMenuDrawsItsTwoButtonsAndTheCancel)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
         tested->texts = JewelTexts();
-        tested->world.Runtime().dialogs.current = 0xa1;
+        tested->world.Dialogs().current = 0xa1;
         tested->mouse = {395, 290};
         ASSERT_TRUE(tested->Draw().HasValue());
         const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
@@ -1857,7 +1846,7 @@ TEST(GameDialogDrawingTest, TheJewelChoiceMarksTheChosenKindAndItsBundles)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
         tested->texts = JewelTexts();
-        tested->world.Runtime().dialogs.current = 0xa2;
+        tested->world.Dialogs().current = 0xa2;
         tested->world.Runtime().chaosMix.jewels.kind = 0;
         tested->mouse = {405, 210};
         ASSERT_TRUE(tested->Draw().HasValue());
@@ -1898,7 +1887,7 @@ TEST(GameDialogDrawingTest, TheJewelChoiceMarksTheChosenKindAndItsBundles)
 
         auto unchosen = std::make_unique<DrawingDialogs>(map);
         unchosen->texts = JewelTexts();
-        unchosen->world.Runtime().dialogs.current = 0xa2;
+        unchosen->world.Dialogs().current = 0xa2;
         unchosen->mouse = {300, 240};
         ASSERT_TRUE(unchosen->Draw().HasValue());
         quads = QuadsOf(unchosen->sprites);
@@ -1924,7 +1913,7 @@ TEST(GameDialogDrawingTest, TheJewelUnmixWithoutAKindDrawsTheCancel)
         {
             auto tested = std::make_unique<DrawingDialogs>(map);
             tested->texts = JewelTexts();
-            tested->world.Runtime().dialogs.current = 0xa4;
+            tested->world.Dialogs().current = 0xa4;
             tested->mouse = {mouseX, 200};
             ASSERT_TRUE(tested->Draw().HasValue());
             const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
@@ -1965,7 +1954,7 @@ TEST(GameDialogDrawingTest, TheJewelUnmixWithAKindDrawsTheListAndItsButtons)
         auto tested = std::make_unique<DrawingDialogs>(map);
         tested->texts = JewelTexts();
         auto& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0xa4;
+        tested->world.Dialogs().current = 0xa4;
         runtime.chaosMix.jewels.kind = 1;
         for (const std::size_t cell : {3u, 9u, 63u})
             tested->world.Inventory().cells[cell].id = 0xffff;
@@ -2027,7 +2016,7 @@ TEST(GameDialogDrawingTest, TheJewelUnmixOkIsGreyWithoutAChoice)
         auto tested = std::make_unique<DrawingDialogs>(map);
         tested->texts = JewelTexts();
         auto& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0xa4;
+        tested->world.Dialogs().current = 0xa4;
         runtime.chaosMix.jewels.kind = 0;
         ASSERT_TRUE(tested->Draw().HasValue());
         const std::vector<DrawnQuad> quads = QuadsOf(tested->sprites);
@@ -2054,7 +2043,7 @@ TEST(GameDialogDrawingTest, TheJewelWaitAndResultDrawTheirTexts)
         SCOPED_TRACE(map);
         auto waiting = std::make_unique<DrawingDialogs>(map);
         waiting->texts = JewelTexts();
-        waiting->world.Runtime().dialogs.current = 0xa5;
+        waiting->world.Dialogs().current = 0xa5;
         ASSERT_TRUE(waiting->Draw().HasValue());
         EXPECT_EQ(QuadsOf(waiting->sprites).size(), 4u);
         ASSERT_EQ(waiting->Texts(), std::vector<std::string>{"esperando"});
@@ -2067,7 +2056,7 @@ TEST(GameDialogDrawingTest, TheJewelWaitAndResultDrawTheirTexts)
         {
             auto result = std::make_unique<DrawingDialogs>(map);
             result->texts = JewelTexts();
-            result->world.Runtime().dialogs.current = 0xa6;
+            result->world.Dialogs().current = 0xa6;
             result->world.Runtime().chaosMix.jewels.mode = mode;
             result->mouse = mode == 0 ? Client::Ui::Point{352, 195} : Client::Ui::Point{353, 195};
             ASSERT_TRUE(result->Draw().HasValue());
@@ -2084,7 +2073,7 @@ TEST(GameDialogDrawingTest, TheJewelWaitAndResultDrawTheirTexts)
             EXPECT_EQ(result->text.texts[0].style.colors.text, PackedColor{0xffffffffu});
             EXPECT_EQ(result->text.texts[1].y, 0xb2);
             EXPECT_EQ(result->text.texts[1].style.colors.text, PackedColor{0xfffff0c8u});
-            EXPECT_EQ(result->world.Runtime().hud.dcFont, Client::Render::Text::FontKind::Normal);
+            EXPECT_EQ(result->world.Hud().dcFont, Client::Render::Text::FontKind::Normal);
         }
     }
 }
@@ -2095,7 +2084,7 @@ TEST(GameDialogDrawingTest, TheJewelResultCutsALongText)
     auto tested = std::make_unique<DrawingDialogs>(Devias);
     tested->texts =
         Client::Tests::MakeTextTable({{228, "listo"}, {858, "fin"}, {1801, "juntar"}, {1816, std::string(250, 'x')}});
-    tested->world.Runtime().dialogs.current = 0xa6;
+    tested->world.Dialogs().current = 0xa6;
     const auto drawn = tested->Draw();
     ASSERT_FALSE(drawn.HasValue());
     EXPECT_NE(drawn.Error().find("0x62fd43"), std::string::npos) << drawn.Error();
@@ -2118,9 +2107,9 @@ TEST(GameDialogDrawingTest, TheTradeWarningDrawsItsBoxAndItsRows)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<DrawingDialogs>(map);
         Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0x94;
+        tested->world.Dialogs().current = 0x94;
         runtime.trade.warningKind = 3;
-        Client::Ui::DialogBoxState& box = runtime.dialogBox;
+        Client::Ui::DialogBoxState& box = tested->world.DialogBox();
         box.buttons = {Client::Ui::DialogButton{2, 0x15, 0x5a, 0x46, 0x15},
                        Client::Ui::DialogButton{3, 0x78, 0x5a, 0x46, 0x15}};
         const std::vector<std::string> rows{"el otro", "cambio", "sus items", "cuidado"};
@@ -2174,9 +2163,9 @@ TEST(GameDialogDrawingTest, TheBuyWarningCentersItsRowFurtherRight)
 {
     auto tested = std::make_unique<DrawingDialogs>(Lorencia);
     Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-    runtime.dialogs.current = 0x94;
+    tested->world.Dialogs().current = 0x94;
     runtime.trade.warningKind = 5;
-    Client::Ui::DialogBoxState& box = runtime.dialogBox;
+    Client::Ui::DialogBoxState& box = tested->world.DialogBox();
     box.buttons = {Client::Ui::DialogButton{0, 0x15, 0x5a, 0x46, 0x15},
                    Client::Ui::DialogButton{5, 0x78, 0x5a, 0x46, 0x15}};
     PutRow(box, 0, "comprar?");
@@ -2194,9 +2183,9 @@ TEST(GameDialogDrawingTest, TheLowPriceWarningDrawsLikeTheWarning)
 {
     auto tested = std::make_unique<DrawingDialogs>(Devias);
     Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-    runtime.dialogs.current = Client::Ui::MoneyTextDialog;
+    tested->world.Dialogs().current = Client::Ui::MoneyTextDialog;
     runtime.trade.warningKind = 6;
-    Client::Ui::DialogBoxState& box = runtime.dialogBox;
+    Client::Ui::DialogBoxState& box = tested->world.DialogBox();
     box.buttons = {Client::Ui::DialogButton{1, 0x15, 0x5a, 0x46, 0x15},
                    Client::Ui::DialogButton{3, 0x78, 0x5a, 0x46, 0x15}};
     const std::vector<std::string> rows{"precio 1,000 zen", "vender?"};
@@ -2232,9 +2221,8 @@ TEST(GameDialogDrawingTest, TheWarehouseConfirmationDrawsItsNumberEditAndBothIns
     for (const std::int32_t map : {Lorencia, Devias, 3})
     {
         auto tested = std::make_unique<DrawingDialogs>(map);
-        auto& runtime = tested->world.Runtime();
-        runtime.dialogs.current = 0x95;
-        runtime.chatInput.numberField.text.Type("12");
+        tested->world.Dialogs().current = 0x95;
+        tested->world.ChatInput().numberField.text.Type("12");
         tested->texts = Client::Tests::MakeTextTable({{443, "clave"}, {444, "confirmo"}});
         const auto before = tested->random;
         const auto drawn = tested->Draw();
@@ -2243,10 +2231,10 @@ TEST(GameDialogDrawingTest, TheWarehouseConfirmationDrawsItsNumberEditAndBothIns
         EXPECT_EQ(tested->text.texts[1].y, 69);
         EXPECT_EQ(tested->text.texts[2].y, 81);
         EXPECT_EQ(tested->text.texts[1].style.colors.text, PackedColor{0xff0000ffu});
-        EXPECT_EQ(runtime.chatInput.numberField.base.x, 243);
-        EXPECT_EQ(runtime.chatInput.numberField.base.y, 98);
-        EXPECT_EQ(runtime.chatInput.numberField.draws, 1);
-        EXPECT_EQ(runtime.ui.focusedList, Client::Ui::NumberFieldId);
+        EXPECT_EQ(tested->world.ChatInput().numberField.base.x, 243);
+        EXPECT_EQ(tested->world.ChatInput().numberField.base.y, 98);
+        EXPECT_EQ(tested->world.ChatInput().numberField.draws, 1);
+        EXPECT_EQ(tested->world.GameUi().focusedList, Client::Ui::NumberFieldId);
         const auto quads = QuadsOf(tested->sprites);
         ASSERT_EQ(quads.size(), 5u);
         EXPECT_EQ(quads[3].x, 323);

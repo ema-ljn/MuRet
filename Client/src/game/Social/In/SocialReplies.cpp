@@ -368,7 +368,7 @@ ApplyTradeRequest(const Protocol::Social::TradeRequest& request, const Kernel::W
     Kernel::TradeState& trade = runtime.trade;
     trade.otherName.back() = std::byte{0};
     Copy(trade.otherName, request.name);
-    Ui::PushDialog(runtime.dialogs, TradeRequestDialog);
+    Ui::PushDialog(world.Dialogs(), TradeRequestDialog);
     if (world.Cursor().count > 0)
     {
         const Items::InventoryServices services = Items::InventoryServicesOf(resources);
@@ -442,7 +442,7 @@ Core::Expected<void, std::string> ApplyTradeItemRemoved(const Protocol::Social::
         }
         runtime.trade = std::move(trade);
     }
-    runtime.RequestSound(TradeItemSound);
+    resources.world.RequestSound(TradeItemSound);
     return {};
 }
 
@@ -487,7 +487,7 @@ Core::Expected<void, std::string> ApplyTradeItemAdded(const Protocol::Social::Tr
         }
     }
     runtime.trade = std::move(trade);
-    runtime.RequestSound(TradeItemSound);
+    resources.world.RequestSound(TradeItemSound);
     return {};
 }
 
@@ -512,7 +512,7 @@ void ApplyTradeOkState(const Protocol::Social::TradeOkState& state, Kernel::Worl
         trade.otherOk = 1;
     else if (state.state == OwnOkOff)
         trade.ownOk = 0;
-    runtime.RequestSound(TradeOkSound);
+    world.RequestSound(TradeOkSound);
 }
 
 Core::Expected<void, std::string> ApplyTradeResult(const Protocol::Social::TradeResult& result,
@@ -521,7 +521,7 @@ Core::Expected<void, std::string> ApplyTradeResult(const Protocol::Social::Trade
     Kernel::WorldState& world = resources.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::TradeState& trade = runtime.trade;
-    if (runtime.ui.field78abb39 != 0)
+    if (world.GameUi().field78abb39 != 0)
     {
         // 0x4d57fc..0x4d581f: the first that arrives with the lock is stored; the rest are lost.
         if (trade.resultDeferred == 0)
@@ -552,19 +552,19 @@ Core::Expected<void, std::string> ApplyTradeResult(const Protocol::Social::Trade
     {
         if (auto shown = GameMessage(resources, TradeTimeText, Ui::ErrorMessage, "0x4d58a6"); !shown.HasValue())
             return shown;
-        Ui::PushDialog(runtime.dialogs, 0);
+        Ui::PushDialog(world.Dialogs(), 0);
     }
     // 0x4d58ba: only the count (0x7879fbc); the cursor's item stays as it is.
     world.Cursor().count = 0;
     world.Cursor().item.occupied = 0;
-    if (runtime.dialogs.current == MoneyDialog)
+    if (world.Dialogs().current == MoneyDialog)
     {
-        Ui::PushDialog(runtime.dialogs, 0);
-        Ui::ResetTheTextBuffers(runtime.chatInput, false);
-        runtime.chatInput.dialogFieldLimit = ClosedDialogFieldLimit;
-        runtime.chatInput.fieldCount = Ui::ChatFieldCount;
-        runtime.chatInput.moneyField = 0;
-        runtime.ui.chatOpen = false;
+        Ui::PushDialog(world.Dialogs(), 0);
+        Ui::ResetTheTextBuffers(world.ChatInput(), false);
+        world.ChatInput().dialogFieldLimit = ClosedDialogFieldLimit;
+        world.ChatInput().fieldCount = Ui::ChatFieldCount;
+        world.ChatInput().moneyField = 0;
+        world.GameUi().chatOpen = false;
     }
     Ui::PanelRegistry panels(world, resources.cloth.random);
     auto closed = panels.Close(Ui::TradePanel, true);
@@ -577,7 +577,7 @@ void ApplyPartyRequest(const Protocol::Party::PartyRequest& request, Kernel::Wor
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
     runtime.party.requestKey = request.key;
-    Ui::PushDialog(runtime.dialogs, PartyRequestDialog);
+    Ui::PushDialog(world.Dialogs(), PartyRequestDialog);
 }
 
 Core::Expected<void, std::string> ApplyPartyRequestResult(const Protocol::Party::PartyRequestResult& result,
@@ -589,7 +589,7 @@ Core::Expected<void, std::string> ApplyPartyRequestResult(const Protocol::Party:
             !shown.HasValue())
             return shown;
     }
-    Ui::PushDialog(resources.world.Runtime().dialogs, 0);
+    Ui::PushDialog(resources.world.Dialogs(), 0);
     return {};
 }
 
@@ -604,7 +604,7 @@ void ApplyPartyList(const Protocol::Party::PartyList& list, Kernel::WorldState& 
                     list.members.size());
         return;
     }
-    runtime.hud.partyCount = static_cast<std::int32_t>(list.members.size());
+    world.Hud().partyCount = static_cast<std::int32_t>(list.members.size());
     for (std::size_t at = 0; at < list.members.size(); ++at)
     {
         const Protocol::Party::PartyMember& member = list.members[at];
@@ -624,7 +624,7 @@ Core::Expected<void, std::string> ApplyPartyLeft(const Protocol::Party::PartyLef
                                                  const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    runtime.hud.partyCount = 0;
+    resources.world.Hud().partyCount = 0;
     if (auto shown = GameMessage(resources, PartyLeftText, Ui::ErrorMessage, "0x4e40b1"); !shown.HasValue())
         return shown;
     // 0x4e40b6..0x4e415e: with the count already at 0, the name search does not run and 0x6c8e50 stays at −1.
@@ -676,7 +676,7 @@ Core::Expected<void, std::string> ApplyDuelStart(const Protocol::Social::DuelSta
         !shown.HasValue())
         return shown;
     if (start.result != 0)
-        runtime.RequestSound(DuelStartSound);
+        resources.world.RequestSound(DuelStartSound);
     return {};
 }
 
@@ -699,14 +699,14 @@ Core::Expected<void, std::string> ApplyDuelEnd(const Protocol::Social::DuelEnd& 
 void ApplyDuelRequest(const Protocol::Social::DuelRequest& request, Kernel::WorldState& world)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    if (runtime.dialogs.current == DuelBusyDialog)
+    if (world.Dialogs().current == DuelBusyDialog)
         return;
     Kernel::DuelState& duel = runtime.duel;
     duel.rivalKey = request.key;
     CopyUpToTheZero(duel.rivalName, request.name);
     duel.rivalName.back() = std::byte{0};
-    runtime.ui.field78abad9 = 1;
-    runtime.RequestSound(DuelRequestSound);
+    world.GameUi().field78abad9 = 1;
+    world.RequestSound(DuelRequestSound);
 }
 
 void ApplyShopTitles(const Protocol::PersonalShop::ShopTitles& titles, Kernel::WorldState& world)

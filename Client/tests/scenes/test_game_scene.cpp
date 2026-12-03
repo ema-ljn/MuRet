@@ -341,27 +341,26 @@ TEST_P(GameSceneNpcDialogCloseTest, EscapeSendsTheNpcCloseThroughTheSceneSession
     ASSERT_EQ(online->session.State(), SessionState::EnteringWorld);
     online->socket.sent.clear();
 
-    auto& runtime = tested->Runtime();
     const std::uint8_t kind = GetParam();
     if (kind == 0)
-        runtime.panels.warehouse = 1;
+        tested->world.Panels().warehouse = 1;
     else if (kind == 1)
-        runtime.panels.chaosBox = 1;
+        tested->world.Panels().chaosBox = 1;
     else if (kind == 2)
-        runtime.panels.delegated.trainer = 1;
+        tested->world.Panels().delegated.trainer = 1;
     else
-        runtime.panels.npcShop = 1;
+        tested->world.Panels().npcShop = 1;
     Client::Input::InputState input;
     input.Apply({.kind = Client::Input::InputEvent::Kind::KeyDown, .key = Client::Input::Key::Escape});
 
     tested->scene.Step(input);
 
     EXPECT_EQ(tested->scene.Failure(), std::nullopt);
-    EXPECT_EQ(runtime.panels.warehouse, 0);
-    EXPECT_EQ(runtime.panels.chaosBox, 0);
-    EXPECT_EQ(runtime.panels.delegated.trainer, 0);
-    EXPECT_EQ(runtime.panels.npcShop, 0);
-    EXPECT_EQ(runtime.dialogs.current, 0);
+    EXPECT_EQ(tested->world.Panels().warehouse, 0);
+    EXPECT_EQ(tested->world.Panels().chaosBox, 0);
+    EXPECT_EQ(tested->world.Panels().delegated.trainer, 0);
+    EXPECT_EQ(tested->world.Panels().npcShop, 0);
+    EXPECT_EQ(tested->world.Dialogs().current, 0);
     Client::Network::PacketSerials serials;
     const auto received = Client::Tests::AsTheGameServerReceives(online->socket.sent, serials);
     ASSERT_EQ(received.packets.size(), 1u);
@@ -381,7 +380,7 @@ TEST(GameSceneTest, TheFirstStepEmptiesTheChat)
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
     Harness tested(log);
     WorldRuntime& runtime = tested.Runtime();
-    runtime.ui.chatOpen = true;
+    tested.world.GameUi().chatOpen = true;
     runtime.chat.log.entries.push_back(Client::Ui::ChatEntry{.name = "Ana", .text = "hola", .type = 0});
     runtime.chat.log.filter[0] = "dragon";
     runtime.chat.area.rows[0].text = "viejo";
@@ -391,7 +390,7 @@ TEST(GameSceneTest, TheFirstStepEmptiesTheChat)
     tested.scene.Step(tested.input);
 
     ASSERT_FALSE(tested.scene.Failure().has_value()) << *tested.scene.Failure();
-    EXPECT_FALSE(runtime.ui.chatOpen);
+    EXPECT_FALSE(tested.world.GameUi().chatOpen);
     EXPECT_TRUE(runtime.chat.log.entries.empty());
     EXPECT_TRUE(runtime.chat.log.filter[0].empty());
     EXPECT_EQ(runtime.chat.area.rows[0].text, "");
@@ -413,7 +412,7 @@ TEST(GameSceneTest, ALostConnectionOpensTheDisconnectDialogOnEveryStep)
     Harness tested(online.log, &online.session, &texts);
     ASSERT_TRUE(tested.scene.Enter().HasValue());
     tested.scene.Step(tested.input);
-    ASSERT_EQ(tested.Runtime().dialogs.current, 0);
+    ASSERT_EQ(tested.world.Dialogs().current, 0);
 
     online.socket.peerClosed = true;
     static_cast<void>(online.session.Poll());
@@ -421,10 +420,10 @@ TEST(GameSceneTest, ALostConnectionOpensTheDisconnectDialogOnEveryStep)
 
     ASSERT_EQ(tested.scene.Failure(), std::nullopt);
     EXPECT_EQ(online.session.State(), SessionState::Failed);
-    EXPECT_EQ(tested.Runtime().dialogs.current, Client::Ui::DisconnectDialog);
-    tested.Runtime().dialogs = {};
+    EXPECT_EQ(tested.world.Dialogs().current, Client::Ui::DisconnectDialog);
+    tested.world.Dialogs() = {};
     tested.scene.Step(tested.input);
-    EXPECT_EQ(tested.Runtime().dialogs.current, Client::Ui::DisconnectDialog);
+    EXPECT_EQ(tested.world.Dialogs().current, Client::Ui::DisconnectDialog);
     EXPECT_EQ(tested.scene.Next(), std::nullopt);
     EXPECT_FALSE(tested.scene.WantsToQuit());
 }

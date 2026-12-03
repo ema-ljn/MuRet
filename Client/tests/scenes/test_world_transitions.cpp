@@ -187,7 +187,7 @@ TEST(WorldTransitionsTest, SameMapGateClearsOthersAndItemsButPreservesTheHeroAnd
     tested.world.DrawTail().floorItems[3].alive = true;
     tested.world.Runtime().movement.warpCounter = 9999999;
     tested.world.Runtime().events.storm = 3;
-    tested.world.Runtime().selectedTargets.fill(42);
+    tested.world.SelectedTargets().fill(42);
     tested.camera.level = 9;
     tested.Hero().alpha = 1.0f;
     publisher.onConfirm = [&]
@@ -211,9 +211,9 @@ TEST(WorldTransitionsTest, SameMapGateClearsOthersAndItemsButPreservesTheHeroAnd
     EXPECT_EQ(tested.Hero().alpha, 0.0f);
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, 30);
     EXPECT_EQ(tested.camera.level, 9);
-    EXPECT_EQ(tested.world.Runtime().mouse.updateTimeMax, 6);
+    EXPECT_EQ(tested.world.Mouse().updateTimeMax, 6);
     EXPECT_EQ(tested.world.Runtime().events.storm, 0);
-    EXPECT_EQ(tested.world.Runtime().selectedTargets[0], -1);
+    EXPECT_EQ(tested.world.SelectedTargets()[0], -1);
 }
 // 0x4c830c..0x4c831c: the 1C with a gate (pkt[3]) triggers 0x65dc30 after 0x4f2250, with the map of 0x6c9dd0;
 // without a gate (the magic teleport), it does not.
@@ -224,7 +224,7 @@ TEST(WorldTransitionsTest, AGateTeleportShowsTheMapBannerAndAMagicOneDoesNot)
     const auto gated = Client::Session::ApplyTeleport(Client::Protocol::Movement::Teleport{23, 0, 30, 31, 0},
                                                       Transition::PlayerKey, gate->Resources(), publisher);
     ASSERT_TRUE(gated.HasValue()) << gated.Error();
-    const Client::Hud::MapBanner& shown = gate->world.Runtime().hud.mapBanner;
+    const Client::Hud::MapBanner& shown = gate->world.Hud().mapBanner;
     EXPECT_EQ(shown.state, Client::Hud::MapBannerState::FadingIn);
     EXPECT_EQ(shown.shownMap, 0);
     ASSERT_TRUE(shown.pendingImage.has_value());
@@ -234,7 +234,7 @@ TEST(WorldTransitionsTest, AGateTeleportShowsTheMapBannerAndAMagicOneDoesNot)
     const auto moved = Client::Session::ApplyTeleport(Client::Protocol::Movement::Teleport{0, 0, 30, 31, 0},
                                                       Transition::PlayerKey, magic->Resources(), publisher);
     ASSERT_TRUE(moved.HasValue()) << moved.Error();
-    const Client::Hud::MapBanner& quiet = magic->world.Runtime().hud.mapBanner;
+    const Client::Hud::MapBanner& quiet = magic->world.Hud().mapBanner;
     EXPECT_EQ(quiet.state, Client::Hud::MapBannerState::Off);
     EXPECT_FALSE(quiet.pendingImage.has_value());
 }
@@ -247,7 +247,7 @@ TEST(WorldTransitionsTest, RegenShowsTheMapBanner)
         Client::Session::ApplyRegen(Client::Protocol::Movement::Regen{30, 31, 0, 0, 70, 80, 90, 100, 110},
                                     Transition::PlayerKey, tested->Resources());
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    const Client::Hud::MapBanner& banner = tested->world.Runtime().hud.mapBanner;
+    const Client::Hud::MapBanner& banner = tested->world.Hud().mapBanner;
     EXPECT_EQ(banner.state, Client::Hud::MapBannerState::FadingIn);
     EXPECT_EQ(banner.shownMap, 0);
     ASSERT_TRUE(banner.pendingImage.has_value());
@@ -670,7 +670,7 @@ TEST(WorldTransitionsTest, UnportedOpenWindowsKeepTheConfirmedWaitPrefixAndStopB
     Transition tested;
     Publisher publisher;
     // The event NPC (0x1000), which CL9.5 closes.
-    tested.world.Runtime().panels.eventNpc = 1;
+    tested.world.Panels().eventNpc = 1;
     tested.world.Runtime().movement.warpCounter = 9999999;
     tested.Hero().alpha = 1.0f;
     const auto result = Client::Session::ApplyTeleport(Client::Protocol::Movement::Teleport{23, 0, 30, 31, 0},
@@ -691,7 +691,7 @@ TEST_F(WorldTransitionsMapsTest, LeavingChaosCastleResetsTheCommandsAndContinues
     tested.dataRoot = m_dataRoot;
     tested.world.CurrentMap() = Client::Maps::MapId{18};
     tested.world.Runtime().movement.warpCounter = 9999999;
-    auto& commands = tested.world.Runtime().panels.delegated;
+    auto& commands = tested.world.Panels().delegated;
     commands.commands = 1;
     commands.commandsWindow.target = 23;
     commands.commandsWindow.chosen = 7;
@@ -746,7 +746,7 @@ TEST(WorldTransitionsTest, TransitionClosersKeepSeniorBusyAsALocalWarningWithout
     Client::Crt::CrtRandom setupRandom(1);
     Client::FrontEnd::ClearSelectionInventory(tested->world, setupRandom);
     auto& runtime = tested->world.Runtime();
-    runtime.panels.delegated.castleSiegeList = 1;
+    tested->world.Panels().delegated.castleSiegeList = 1;
     runtime.npcGrids.chaosBox[0].id = 1;
     runtime.npcGrids.chaosBox[0].occupied = 0; // 661b90 mira type, no occupied.
     const Client::Session::GamePanelSet panels(resources, {});
@@ -754,7 +754,7 @@ TEST(WorldTransitionsTest, TransitionClosersKeepSeniorBusyAsALocalWarningWithout
     auto result = Client::Session::CloseTransitionWindows(resources);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_EQ(runtime.panels.delegated.castleSiegeList, 1);
+    EXPECT_EQ(tested->world.Panels().delegated.castleSiegeList, 1);
     ASSERT_FALSE(runtime.chat.log.entries.empty());
     EXPECT_EQ(runtime.chat.log.entries.back().text, "la caja sigue ocupada");
     EXPECT_EQ(runtime.chat.log.entries.back().type, Client::Ui::ErrorMessage); // 0x65cb89: push 2.
@@ -766,7 +766,7 @@ TEST(WorldTransitionsTest, TransitionClosersPreserveTheNpcTransportsFailureBefor
     auto tested = std::make_unique<Transition>();
     auto resources = tested->Resources();
     auto& runtime = tested->world.Runtime();
-    runtime.panels.warehouse = 1;
+    tested->world.Panels().warehouse = 1;
     runtime.npcGrids.grid[0].id = 1;
     int npcPackets = 0;
     int genericPackets = 0;
@@ -785,7 +785,7 @@ TEST(WorldTransitionsTest, TransitionClosersPreserveTheNpcTransportsFailureBefor
     EXPECT_EQ(npcPackets, 1);
     EXPECT_EQ(genericPackets, 0);
     EXPECT_EQ(runtime.npcGrids.grid[0].id, 0xffff);
-    EXPECT_EQ(runtime.panels.warehouse, 1);
+    EXPECT_EQ(tested->world.Panels().warehouse, 1);
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(1, 1).State());
 }
 
@@ -814,15 +814,15 @@ TEST_F(WorldTransitionsMapsTest, TheChaosCastlePrefixHidesTheOldWindowsWithoutNo
         runtime.movement.warpCounter = 9999999;
         const Letters letters;
         const auto box = Client::Ui::CreateTheOldWindow(
-            runtime.oldWindows,
+            tested.world.OldWindows(),
             Client::Ui::OldWindowRequest{
                 .kind = Client::Ui::QuestionCase, .x = -1, .y = -1, .data = "Seguro?", .aux = 0, .flags = 0},
             Client::Ui::OldWindowTexts{.notice = "Aviso", .question = "Pregunta", .yes = "Si", .no = "No"},
             Client::Ui::OldWindowMeasure{
                 .measure = letters, .dcFont = Client::Render::Text::FontKind::Normal, .screen = {640, 480}});
         ASSERT_TRUE(box.HasValue()) << box.Error();
-        runtime.oldWindows.focus = box.Value();
-        runtime.chatInput.focus = Client::Ui::ChatFocus::Message;
+        tested.world.OldWindows().focus = box.Value();
+        tested.world.ChatInput().focus = Client::Ui::ChatFocus::Message;
         const auto result =
             Client::Session::ApplyTeleport(Client::Protocol::Movement::Teleport{23, pass.to, 133, 127, 0},
                                            Transition::PlayerKey, tested.Resources(), publisher);
@@ -832,10 +832,12 @@ TEST_F(WorldTransitionsMapsTest, TheChaosCastlePrefixHidesTheOldWindowsWithoutNo
         const bool fromChaos = pass.from >= 18 && pass.from <= 23;
         const bool toChaos = pass.to >= 18 && pass.to <= 23;
         const bool crossesChaos = fromChaos || toChaos;
-        EXPECT_EQ(runtime.oldWindows.windows.at(box.Value()).base.state, crossesChaos ? Client::Ui::HiddenWindow : 0);
-        EXPECT_TRUE(runtime.oldWindows.hidden.empty());
-        EXPECT_EQ(runtime.oldWindows.focus, crossesChaos ? 0 : box.Value());
-        EXPECT_EQ(runtime.chatInput.focus, crossesChaos ? Client::Ui::ChatFocus::Game : Client::Ui::ChatFocus::Message);
+        EXPECT_EQ(tested.world.OldWindows().windows.at(box.Value()).base.state,
+                  crossesChaos ? Client::Ui::HiddenWindow : 0);
+        EXPECT_TRUE(tested.world.OldWindows().hidden.empty());
+        EXPECT_EQ(tested.world.OldWindows().focus, crossesChaos ? 0 : box.Value());
+        EXPECT_EQ(tested.world.ChatInput().focus,
+                  crossesChaos ? Client::Ui::ChatFocus::Game : Client::Ui::ChatFocus::Message);
         std::vector<std::string> expected;
         if (crossesChaos)
             expected.push_back("play-loop:158");

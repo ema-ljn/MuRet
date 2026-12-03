@@ -399,7 +399,6 @@ Core::Expected<void, std::string> RebuildTheHelper(LetterPortrait& portrait,
 Actors::CharacterStepContext StepContextOf(const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const float worldClock =
         resources.clock != nullptr
             ? static_cast<float>(std::chrono::duration<double, std::milli>(resources.clock->Now()).count())
@@ -420,8 +419,8 @@ Actors::CharacterStepContext StepContextOf(const Kernel::WorldEntryResources& re
         .counter = resources.cloth.logicSteps,
         .actionSpeeds = &world.ActionSpeeds(),
         .fixedHeight = resources.camera.fixedHeight,
-        .soundRequest = [&runtime](Audio::SoundId sound) { runtime.RequestSound(sound); },
-        .soundAt = [&runtime](Audio::SoundId sound, const glm::vec3& origin) { runtime.RequestSound(sound, origin); },
+        .soundRequest = [&world](Audio::SoundId sound) { world.RequestSound(sound); },
+        .soundAt = [&world](Audio::SoundId sound, const glm::vec3& origin) { world.RequestSound(sound, origin); },
         .groundMarks = terrain != nullptr ? &terrain->groundMarks : nullptr,
         .trapezoid = camera != nullptr ? &camera->trapezoid : nullptr,
         .dynamicLighting = Kernel::DynamicLightingOf(resources),

@@ -166,7 +166,7 @@ Core::Expected<void, std::string> FollowTheLostConnection(GameFrame& frame)
                 return added;
         }
     }
-    Ui::PushDialog(runtime.dialogs, Ui::DisconnectDialog);
+    Ui::PushDialog(frame.context.world->Dialogs(), Ui::DisconnectDialog);
     return {};
 }
 
@@ -186,29 +186,29 @@ Core::Expected<void, std::string> StepEntry(GameFrame& frame)
         if (frame.context.world != nullptr)
         {
             Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
-            Ui::ChatInputState& input = runtime.chatInput;
+            Ui::ChatInputState& input = frame.context.world->ChatInput();
             Ui::ResetTheTextBuffers(input, true);
-            runtime.ui.chatOpen = false;
+            frame.context.world->GameUi().chatOpen = false;
             input.otherInput = false;
             input.fieldCount = Ui::ChatFieldCount;
             if (auto emptied = Chat::AddTheEmptyMessages(runtime, frame.context.textMeasure); !emptied.HasValue())
                 return emptied;
-            Ui::ResetTheChatInput(input, &runtime.ui.focusedList);
+            Ui::ResetTheChatInput(input, &frame.context.world->GameUi().focusedList);
             input.focus = Ui::ChatFocus::Game;
-            Ui::ClearTheLog(runtime.chat.log, runtime.ui.chatModes);
+            Ui::ClearTheLog(runtime.chat.log, frame.context.world->GameUi().chatModes);
             Ui::ClearTheChatFilter(runtime.chat.log);
             // 0x6368f9..0x636915: the old windows (0x48ea50), the friends (0x49bac0) and the letters (0x49f260: the
             // list and, with 0x4a0560, the copies of 0x4a03c0).
-            Ui::ResetTheOldWindows(runtime.oldWindows, runtime.ui.pressedButton);
-            Ui::ClearTheFriends(runtime.oldWindows.friendModel);
-            Ui::ClearTheLetters(runtime.oldWindows.letterModel);
+            Ui::ResetTheOldWindows(frame.context.world->OldWindows(), frame.context.world->GameUi().pressedButton);
+            Ui::ClearTheFriends(frame.context.world->OldWindows().friendModel);
+            Ui::ClearTheLetters(frame.context.world->OldWindows().letterModel);
             // 0x636920: 0x46b010, the queues of the Slide.bmd banner, its timer 0x3eb and 0x46b0e0 (the own record and
             // a Slide.bmd text, with their rand() calls).
             const std::uint32_t now = SystemTimeOf(frame);
             if (frame.context.cloth != nullptr)
                 Hud::StartTheSlides(*frame.context.world, frame.context.cloth->random, now);
             // 0x636925..0x63692b: 0x65dc00, the map name banner off and without a map.
-            Hud::ResetTheMapBanner(runtime.hud.mapBanner, now);
+            Hud::ResetTheMapBanner(frame.context.world->Hud().mapBanner, now);
             // 0x636935: the guild table (0x447ae0). F1 00 (0x4c1e54) and the character list (0x4c1f14) also empty it,
             // but before there is a world: entering the game leaves the same.
             Kernel::ResetTheGuildTable(runtime.guildDirectory);
@@ -371,7 +371,7 @@ std::optional<Kernel::SceneId> GameScene::Next() const
 // 0x62828e: the OK of dialogs 0x70, 0x6f, 0x1a and 0x1c sends WM_DESTROY to the window.
 bool GameScene::WantsToQuit() const
 {
-    return m_frame->context.world != nullptr && m_frame->context.world->Runtime().ui.destroyRequested;
+    return m_frame->context.world != nullptr && m_frame->context.world->GameUi().destroyRequested;
 }
 
 std::optional<Core::PixelPoint> GameScene::TakeCursorWarp()
@@ -387,10 +387,9 @@ bool GameScene::WantsTextInput() const
     // The open chat, the EDIT of an old window with the focus (CL9 milestone 9) or one of the dialogs' two: that of
     // [0x5763504] (milestone 11 and CL9 milestone 8) or that of [0x5763508] (CL9 milestone 8). The one with the Windows
     // focus receives the WM_CHAR.
-    const Kernel::WorldRuntime& runtime = m_frame->context.world->Runtime();
-    const Ui::ChatFocus focus = runtime.chatInput.focus;
-    return runtime.ui.chatOpen || focus == Ui::ChatFocus::OldWindow || focus == Ui::ChatFocus::Dialog ||
-           focus == Ui::ChatFocus::NumberField;
+    const Ui::ChatFocus focus = m_frame->context.world->ChatInput().focus;
+    return m_frame->context.world->GameUi().chatOpen || focus == Ui::ChatFocus::OldWindow ||
+           focus == Ui::ChatFocus::Dialog || focus == Ui::ChatFocus::NumberField;
 }
 
 bool GameScene::HoldsTheLastFrame() const

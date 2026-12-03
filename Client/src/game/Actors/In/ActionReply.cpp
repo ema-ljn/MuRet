@@ -155,7 +155,7 @@ Core::Expected<void, std::string> ApplyActionReply(const Protocol::Movement::Act
     }
     // 0x4cb864: 0x41ed10(0x6f, 0, 0).
     if (action == ShieldAction)
-        resources.world.Runtime().RequestSound(ShieldSound);
+        resources.world.RequestSound(ShieldSound);
     return {};
 }
 

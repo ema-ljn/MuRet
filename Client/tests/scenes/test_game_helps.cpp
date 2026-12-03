@@ -129,12 +129,12 @@ protected:
 
     [[nodiscard]] std::int32_t& Mode()
     {
-        return m_world->Runtime().panels.overlayMode;
+        return m_world->Panels().overlayMode;
     }
 
     [[nodiscard]] Client::Kernel::HudState& Hud()
     {
-        return m_world->Runtime().hud;
+        return m_world->Hud();
     }
 
     std::unique_ptr<WorldState> m_world;
@@ -247,7 +247,7 @@ TEST_F(GameHelpsTest, TheItemHelpClosesForArrowsAndUnknownItems)
     for (const std::int32_t item : {0x807, 0x80f, 0x1800, 0x1dff, 0x2000, -1})
     {
         Mode() = Client::Ui::ItemHelpMode;
-        m_world->Runtime().panels.helpItem = item;
+        m_world->Panels().helpItem = item;
         ASSERT_TRUE(Overlays().HasValue()) << item;
         EXPECT_EQ(Mode(), 0) << item;
     }
@@ -264,7 +264,7 @@ TEST_F(GameHelpsTest, TheItemHelpClosesForArrowsAndUnknownItems)
 TEST_F(GameHelpsTest, TheItemHelpCutsWhereItDraws)
 {
     Mode() = Client::Ui::ItemHelpMode;
-    m_world->Runtime().panels.helpItem = 0x10;
+    m_world->Panels().helpItem = 0x10;
     const auto drawn = Overlays();
     ASSERT_FALSE(drawn.HasValue());
     EXPECT_NE(drawn.Error().find("0x5b098f"), std::string::npos);
@@ -274,7 +274,7 @@ TEST_F(GameHelpsTest, TheItemHelpCutsWhereItDraws)
     ASSERT_FALSE(divided.HasValue());
     EXPECT_NE(divided.Error().find("0x5b097b"), std::string::npos);
 
-    m_world->Runtime().panels.helpItem = 0x1e05;
+    m_world->Panels().helpItem = 0x1e05;
     const auto fifth = Overlays();
     ASSERT_FALSE(fifth.HasValue());
     EXPECT_NE(fifth.Error().find("0x5b098f"), std::string::npos);

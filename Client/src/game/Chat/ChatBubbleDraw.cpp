@@ -246,7 +246,7 @@ Core::Expected<void, std::string> DrawTheBubble(ChatBubbleDrawContext& context, 
     const std::int32_t right = Add(Wrapped(Bits(bubble.width) * Bits(DesignWidth) / Bits(screen.width)), bubble.x);
     const std::int32_t bottom = Add(Wrapped(Bits(bubble.height) * Bits(DesignHeight) / Bits(screen.height)), bubble.y);
     if (bubble.x <= context.mouse.x && context.mouse.x < right && bubble.y <= context.mouse.y &&
-        context.mouse.y < bottom && runtime.ui.chatOpen && hero.safeZone != 0 &&
+        context.mouse.y < bottom && context.world.GameUi().chatOpen && hero.safeZone != 0 &&
         CString(bubble.name) != Actors::ChatNameOf(hero) && context.blink % BlinkCycle < BlinkSwapped)
     {
         std::swap(text, background);

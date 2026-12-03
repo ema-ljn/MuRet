@@ -112,27 +112,26 @@ private:
 
 StageResult PickInTheFrame(GameFrame& frame)
 {
-    Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     const Input::InputState& input = DrawInputOf(frame);
     // 0x637641: 0x59ec80, the frame's picking. A MuRet intermediate draw runs it on the copies: the rand(), the own
     // record's depth and the chosen ones, which its hover reads.
-    frame.projectedTargets = runtime.selectedTargets;
+    frame.projectedTargets = frame.context.world->SelectedTargets();
     ProjectionTintRestore tintRestore(frame.context.world->Actors(), frame.projectingFrame);
-    auto picked = Hud::PickInTheFrame(
-        Hud::FramePickingContext{.world = *frame.context.world,
-                                 .random = FrameCloth(frame).random,
-                                 .ownRecordDepth = frame.projectingFrame ? frame.projection->ownRecordDepth
-                                                                         : frame.context.world->OwnRecordDepth(),
-                                 .targets = frame.projectingFrame ? frame.projectedTargets : runtime.selectedTargets,
-                                 .altDown = input.IsDown(Input::Key::Alt),
-                                 .ray = frame.mouseRay,
-                                 .mouse = Ui::MouseIn640x480(input, frame.canvas->screen),
-                                 .cameraPosition = frame.drawnCamera.position,
-                                 .pickingBoxes = frame.projectingFrame ? std::span(frame.projection->actorPickingBoxes)
-                                                                       : std::span<Actors::ActorPickingBox>{},
-                                 .floorItems = FrameTail(frame).floorItems,
-                                 .objects = FrameObjects(frame),
-                                 .terrain = &MapTerrain(frame)});
+    auto picked = Hud::PickInTheFrame(Hud::FramePickingContext{
+        .world = *frame.context.world,
+        .random = FrameCloth(frame).random,
+        .ownRecordDepth =
+            frame.projectingFrame ? frame.projection->ownRecordDepth : frame.context.world->OwnRecordDepth(),
+        .targets = frame.projectingFrame ? frame.projectedTargets : frame.context.world->SelectedTargets(),
+        .altDown = input.IsDown(Input::Key::Alt),
+        .ray = frame.mouseRay,
+        .mouse = Ui::MouseIn640x480(input, frame.canvas->screen),
+        .cameraPosition = frame.drawnCamera.position,
+        .pickingBoxes = frame.projectingFrame ? std::span(frame.projection->actorPickingBoxes)
+                                              : std::span<Actors::ActorPickingBox>{},
+        .floorItems = FrameTail(frame).floorItems,
+        .objects = FrameObjects(frame),
+        .terrain = &MapTerrain(frame)});
     tintRestore.Restore();
     return Then(std::move(picked));
 }
@@ -141,8 +140,8 @@ StageResult UploadTheMapBanner(GameFrame& frame)
 {
     // The image 0x65dc30 loaded into slot 0x66a on reaching the map (0x63bd00): the packet has no GPU, so the first
     // draw that follows uploads it, on the real banner and not on an intermediate draw's copy.
-    return Then(Hud::UploadTheMapBanner(frame.context.world->Runtime().hud.mapBanner, frame.context.dataRoot,
-                                        frame.context.textures));
+    return Then(
+        Hud::UploadTheMapBanner(frame.context.world->Hud().mapBanner, frame.context.dataRoot, frame.context.textures));
 }
 
 namespace
@@ -162,15 +161,16 @@ Ui::GameHudContext HudContextOf(GameFrame& frame, const Kernel::GameProjection* 
             frame.projectingFrame ? frame.projection->ownRecordDepth : frame.context.world->OwnRecordDepth(),
         .cellXDepth = frame.projectingFrame ? frame.projection->heroXDepth : hero.cellXAccesses,
         .cellYDepth = frame.projectingFrame ? frame.projection->heroYDepth : hero.cellYAccesses,
-        .hud = frame.projectingFrame ? frame.projection->hud : runtime.hud,
+        .hud = frame.projectingFrame ? frame.projection->hud : frame.context.world->Hud(),
         .crywolfSandOverlay =
             frame.projectingFrame ? frame.projection->crywolfSandOverlay : runtime.crywolf.sandOverlay,
         .crywolfInterface = frame.projectingFrame ? &frame.projection->crywolfInterface : &runtime.crywolf.ui,
         .sound = frame.projectingFrame ? frame.projection->sound : runtime.lastSoundId,
-        .soundRequest = !frame.projectingFrame ? std::function<void(Audio::SoundId)>{[&runtime](Audio::SoundId sound)
-                                                                                     { runtime.RequestSound(sound); }}
-                                               : std::function<void(Audio::SoundId)>{},
-        .oldWindows = frame.projectingFrame ? &frame.projection->oldWindows : &runtime.oldWindows,
+        .soundRequest = !frame.projectingFrame
+                            ? std::function<void(Audio::SoundId)>{[&world = *frame.context.world](Audio::SoundId sound)
+                                                                  { world.RequestSound(sound); }}
+                            : std::function<void(Audio::SoundId)>{},
+        .oldWindows = frame.projectingFrame ? &frame.projection->oldWindows : &frame.context.world->OldWindows(),
         .projecting = frame.projectingFrame,
         .projection = projection,
         .sprites = canvas.sprites,
@@ -286,9 +286,10 @@ Ui::OldWindowGlobals OldWindowGlobalsOf(GameFrame& frame, const OldWindowState& 
         .doubleClick = state.ui.doubleClick,
         .mouseUpdateTime = &state.mouse.updateTime,
         .mouseUpdateTimeMax = &state.mouse.updateTimeMax,
-        .soundRequest = !frame.projectingFrame ? std::function<void(Audio::SoundId)>{[&runtime](Audio::SoundId sound)
-                                                                                     { runtime.RequestSound(sound); }}
-                                               : std::function<void(Audio::SoundId)>{}};
+        .soundRequest = !frame.projectingFrame
+                            ? std::function<void(Audio::SoundId)>{[&world = *frame.context.world](Audio::SoundId sound)
+                                                                  { world.RequestSound(sound); }}
+                            : std::function<void(Audio::SoundId)>{}};
 }
 
 // What the old windows' draw can do as the step does: the keys, the friends' packets and the game's hooks.
@@ -361,22 +362,22 @@ StageResult DrawTheHover(GameInterface& ui)
 {
     GameFrame& frame = ui.frame;
     Render::Frame::SceneCanvas& canvas = *frame.canvas;
-    Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     // 0x637650: 0x5bbbc0, the hover and Alt.
-    Hud::GameHoverContext hover{.world = *frame.context.world,
-                                .tail = FrameTail(frame),
-                                .random = FrameCloth(frame).random,
-                                .targets = frame.projectingFrame ? frame.projectedTargets : runtime.selectedTargets,
-                                .hud = ui.hud.hud,
-                                .altLatch = frame.projectingFrame ? frame.projection->altLatch
-                                                                  : runtime.ui.keyLatches[Ui::AltVirtualKey],
-                                .altNames = frame.projectingFrame ? frame.projection->altNames : runtime.ui.altNames,
-                                .altDown = DrawInputOf(frame).IsDown(Input::Key::Alt),
-                                .sprites = canvas.sprites,
-                                .text = canvas.text,
-                                .projecting = frame.projectingFrame,
-                                .texts = frame.texts,
-                                .names = &ui.hud};
+    Hud::GameHoverContext hover{
+        .world = *frame.context.world,
+        .tail = FrameTail(frame),
+        .random = FrameCloth(frame).random,
+        .targets = frame.projectingFrame ? frame.projectedTargets : frame.context.world->SelectedTargets(),
+        .hud = ui.hud.hud,
+        .altLatch = frame.projectingFrame ? frame.projection->altLatch
+                                          : frame.context.world->GameUi().keyLatches[Ui::AltVirtualKey],
+        .altNames = frame.projectingFrame ? frame.projection->altNames : frame.context.world->GameUi().altNames,
+        .altDown = DrawInputOf(frame).IsDown(Input::Key::Alt),
+        .sprites = canvas.sprites,
+        .text = canvas.text,
+        .projecting = frame.projectingFrame,
+        .texts = frame.texts,
+        .names = &ui.hud};
     return Then(Hud::DrawTheHover(hover));
 }
 
@@ -396,10 +397,10 @@ StageResult DrawTheOldWindows(GameInterface& ui)
 {
     GameFrame& frame = ui.frame;
     Render::Frame::SceneCanvas& canvas = *frame.canvas;
-    Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     // 0x637673: 0x490390, the old windows, and 0x637680: the window list, always. A MuRet intermediate draw draws them
     // on its copy.
-    Ui::OldWindowManager& oldWindows = frame.projectingFrame ? frame.projection->oldWindows : runtime.oldWindows;
+    Ui::OldWindowManager& oldWindows =
+        frame.projectingFrame ? frame.projection->oldWindows : frame.context.world->OldWindows();
     const Ui::OldWindowDrawContext windowContext{.sprites = canvas.sprites,
                                                  .text = canvas.text,
                                                  .dcFont = ui.hud.hud.dcFont,
@@ -411,7 +412,7 @@ StageResult DrawTheOldWindows(GameInterface& ui)
     // (GetFocus() of 0x468320: the old windows' one, with ChatFocus::OldWindow) and where the chat record goes
     // (0x6c7a88).
     const Ui::OldWindowTexts friendTexts = Messenger::OldWindowTextsOf(frame.texts);
-    const bool editFocused = runtime.chatInput.focus == Ui::ChatFocus::OldWindow;
+    const bool editFocused = frame.context.world->ChatInput().focus == Ui::ChatFocus::OldWindow;
     std::optional<std::string> portraitPoseFailure;
     std::optional<Messenger::LetterPortraitDraw> portraitDraw = LetterPortraitDrawOf(ui, portraitPoseFailure);
     std::function<Core::Expected<void, std::string>(Ui::OldPortraitPart&)> drawThePortrait;
@@ -424,12 +425,13 @@ StageResult DrawTheOldWindows(GameInterface& ui)
             return drawn;
         };
     // An intermediate pass starts from the same state as its copy of the manager and publishes no network effects.
-    Ui::GameUiState projectedUi = runtime.ui;
-    Kernel::MouseState projectedMouse = runtime.mouse;
-    Ui::ChatFocus projectedFocus = runtime.chatInput.focus;
-    const OldWindowState drawState{.ui = frame.projectingFrame ? projectedUi : runtime.ui,
-                                   .mouse = frame.projectingFrame ? projectedMouse : runtime.mouse,
-                                   .focus = frame.projectingFrame ? projectedFocus : runtime.chatInput.focus};
+    Ui::GameUiState projectedUi = frame.context.world->GameUi();
+    Kernel::MouseState projectedMouse = frame.context.world->Mouse();
+    Ui::ChatFocus projectedFocus = frame.context.world->ChatInput().focus;
+    const OldWindowState drawState{.ui = frame.projectingFrame ? projectedUi : frame.context.world->GameUi(),
+                                   .mouse = frame.projectingFrame ? projectedMouse : frame.context.world->Mouse(),
+                                   .focus =
+                                       frame.projectingFrame ? projectedFocus : frame.context.world->ChatInput().focus};
     const Ui::OldWindowGlobals drawGlobals = OldWindowGlobalsOf(frame, drawState);
     const Ui::OldWindowMeasure drawMeasure{
         .measure = canvas.text, .dcFont = ui.hud.hud.dcFont, .screen = canvas.screen};
@@ -439,12 +441,12 @@ StageResult DrawTheOldWindows(GameInterface& ui)
         OldWindowStepViewOf(ui, drawState.ui, {friendTexts, drawMeasure, drawRequests, drawChat});
     const Ui::OldWindowDrawView windowView{.mouseX = ui.hud.mouse.x,
                                            .mouseY = ui.hud.mouse.y,
-                                           .leftClick = runtime.mouse.pendingClick,
+                                           .leftClick = frame.context.world->Mouse().pendingClick,
                                            .friendsOpen = panels.IsOpen(Ui::FriendsPanel),
                                            .texts = &friendTexts,
-                                           .focusedList = runtime.ui.focusedList,
+                                           .focusedList = frame.context.world->GameUi().focusedList,
                                            .focusedEdit = editFocused ? oldWindows.focusedEdit : 0,
-                                           .chatPlacement = runtime.ui.chatModes.placement,
+                                           .chatPlacement = frame.context.world->GameUi().chatModes.placement,
                                            .portrait = drawThePortrait,
                                            .globals = &drawGlobals,
                                            .stepView = &drawStep};

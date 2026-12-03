@@ -4,8 +4,11 @@
 
 #include "Tables/PlayerModels.h"
 
+#include "Audio/SoundId.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/ChosenNpc.h"
 #include "Kernel/CursorItem.h"
+#include "Kernel/MouseState.h"
 #include "Maps/MapId.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Models/LogicalAccess.h"
@@ -160,6 +163,121 @@ WorldRuntime& WorldState::Runtime()
 const WorldRuntime& WorldState::Runtime() const
 {
     return m_context.Runtime();
+}
+
+Ui::GameUiState& WorldState::GameUi()
+{
+    return m_context.Runtime().ui;
+}
+
+const Ui::GameUiState& WorldState::GameUi() const
+{
+    return m_context.Runtime().ui;
+}
+
+MouseState& WorldState::Mouse()
+{
+    return m_context.Runtime().mouse;
+}
+
+const MouseState& WorldState::Mouse() const
+{
+    return m_context.Runtime().mouse;
+}
+
+Ui::PanelState& WorldState::Panels()
+{
+    return m_context.Runtime().panels;
+}
+
+const Ui::PanelState& WorldState::Panels() const
+{
+    return m_context.Runtime().panels;
+}
+
+Ui::DialogState& WorldState::Dialogs()
+{
+    return m_context.Runtime().dialogs;
+}
+
+const Ui::DialogState& WorldState::Dialogs() const
+{
+    return m_context.Runtime().dialogs;
+}
+
+Ui::DialogBoxState& WorldState::DialogBox()
+{
+    return m_context.Runtime().dialogBox;
+}
+
+const Ui::DialogBoxState& WorldState::DialogBox() const
+{
+    return m_context.Runtime().dialogBox;
+}
+
+Ui::ChatInputState& WorldState::ChatInput()
+{
+    return m_context.Runtime().chatInput;
+}
+
+const Ui::ChatInputState& WorldState::ChatInput() const
+{
+    return m_context.Runtime().chatInput;
+}
+
+Ui::OldWindowManager& WorldState::OldWindows()
+{
+    return m_context.Runtime().oldWindows;
+}
+
+const Ui::OldWindowManager& WorldState::OldWindows() const
+{
+    return m_context.Runtime().oldWindows;
+}
+
+HudState& WorldState::Hud()
+{
+    return m_context.Runtime().hud;
+}
+
+const HudState& WorldState::Hud() const
+{
+    return m_context.Runtime().hud;
+}
+
+std::array<std::int32_t, 5>& WorldState::SelectedTargets()
+{
+    return m_context.Runtime().selectedTargets;
+}
+
+const std::array<std::int32_t, 5>& WorldState::SelectedTargets() const
+{
+    return m_context.Runtime().selectedTargets;
+}
+
+Kernel::ChosenNpc& WorldState::ChosenNpc()
+{
+    return m_context.Runtime().chosenNpc;
+}
+
+const Kernel::ChosenNpc& WorldState::ChosenNpc() const
+{
+    return m_context.Runtime().chosenNpc;
+}
+
+void WorldState::RequestSound(Audio::SoundId id, std::optional<glm::vec3> origin, bool loop)
+{
+    m_context.Runtime().RequestSound(id, origin, loop);
+}
+
+void WorldState::StopSound(Audio::SoundId id, bool rewind)
+{
+    m_context.Runtime().StopSound(id, rewind);
+}
+
+void WorldState::SetSoundVolume(std::uint8_t level)
+{
+    m_context.Runtime().SetSoundVolume(level);
 }
 
 WorldMap& WorldState::Map()

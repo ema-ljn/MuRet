@@ -1,9 +1,12 @@
 #pragma once
 
+#include "Audio/SoundId.h"
 #include "GameApi.h"
 #include "Kernel/GameContext.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Kernel/ActorState.h"
+#include "Kernel/ChosenNpc.h"
+#include "Kernel/MouseState.h"
 #include "Kernel/CursorItem.h"
 #include "Kernel/HelperTable.h"
 #include "Kernel/PoseBuffer.h"
@@ -56,6 +59,16 @@ namespace Client::Player
 {
 struct ItemSetState;
 } // namespace Client::Player
+
+namespace Client::Ui
+{
+struct ChatInputState;
+struct DialogBoxState;
+struct DialogState;
+struct GameUiState;
+struct OldWindowManager;
+struct PanelState;
+} // namespace Client::Ui
 
 namespace Client::Weather
 {
@@ -135,6 +148,32 @@ public:
     [[nodiscard]] const OwnInventory& Inventory() const;
     [[nodiscard]] WorldRuntime& Runtime();
     [[nodiscard]] const WorldRuntime& Runtime() const;
+    // The states every module reads: the UI's, the mouse's, the panels', the dialogs', the chat input's, the old
+    // windows', the HUD's, the five mouse selectors and the chosen NPC.
+    [[nodiscard]] Ui::GameUiState& GameUi();
+    [[nodiscard]] const Ui::GameUiState& GameUi() const;
+    [[nodiscard]] MouseState& Mouse();
+    [[nodiscard]] const MouseState& Mouse() const;
+    [[nodiscard]] Ui::PanelState& Panels();
+    [[nodiscard]] const Ui::PanelState& Panels() const;
+    [[nodiscard]] Ui::DialogState& Dialogs();
+    [[nodiscard]] const Ui::DialogState& Dialogs() const;
+    [[nodiscard]] Ui::DialogBoxState& DialogBox();
+    [[nodiscard]] const Ui::DialogBoxState& DialogBox() const;
+    [[nodiscard]] Ui::ChatInputState& ChatInput();
+    [[nodiscard]] const Ui::ChatInputState& ChatInput() const;
+    [[nodiscard]] Ui::OldWindowManager& OldWindows();
+    [[nodiscard]] const Ui::OldWindowManager& OldWindows() const;
+    [[nodiscard]] HudState& Hud();
+    [[nodiscard]] const HudState& Hud() const;
+    [[nodiscard]] std::array<std::int32_t, 5>& SelectedTargets();
+    [[nodiscard]] const std::array<std::int32_t, 5>& SelectedTargets() const;
+    [[nodiscard]] Kernel::ChosenNpc& ChosenNpc();
+    [[nodiscard]] const Kernel::ChosenNpc& ChosenNpc() const;
+    // 0x41ed10 and the stop and volume requests, through the runtime's sound port.
+    void RequestSound(Audio::SoundId id, std::optional<glm::vec3> origin = std::nullopt, bool loop = false);
+    void StopSound(Audio::SoundId id, bool rewind);
+    void SetSoundVolume(std::uint8_t level);
     // What the last map load (0x61a560) left on the CPU.
     [[nodiscard]] WorldMap& Map();
     [[nodiscard]] const WorldMap& Map() const;

@@ -94,7 +94,7 @@ Core::Expected<void, std::string> CloseThePersonalShop(Kernel::WorldState& world
             send(Shop::WriteViewClosed(shops.ownerKey, shops.ownerName));
         }
     }
-    Ui::DialogState& dialogs = runtime.dialogs;
+    Ui::DialogState& dialogs = world.Dialogs();
     if (dialogs.current == ShopPriceDialog ||
         (dialogs.current == ShopWarningDialog && runtime.trade.warningKind == ShopWarningKind))
         Ui::PushDialog(dialogs, 0);

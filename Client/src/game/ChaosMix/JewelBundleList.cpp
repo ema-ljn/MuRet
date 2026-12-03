@@ -459,9 +459,9 @@ std::optional<ChaosMix::JewelBundleList::Row> ChosenBundle(ChaosMix::JewelBundle
 BundleListStep StepTheBundleList(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::GameUiState& ui = runtime.ui;
+    Ui::GameUiState& ui = context.world.GameUi();
     ChaosMix::JewelBundleList& list = runtime.chaosMix.jewels.bundles;
-    bool& click = runtime.mouse.pendingClick;
+    bool& click = context.world.Mouse().pendingClick;
     ui.capture = list.id;
     // 0x45aa8c..0x45aab1: the queue, in order. vtable + 0x24 (0x45abc0) only handles 8, and + 0x1c (0x403160) does
     // nothing.
@@ -530,7 +530,7 @@ Core::Expected<void, std::string> DrawTheBundleList(Ui::GameHudContext& context,
     list.x = x;
     list.y = y;
     Render::SpriteBatch& sprites = context.sprites;
-    DrawTheFrame(sprites, list, runtime.mouse.pendingClick, context.mouse);
+    DrawTheFrame(sprites, list, context.world.Mouse().pendingClick, context.mouse);
     // 0x4832ef..0x483312: glColor3f(1, 1, 1) and the normal font in the DC.
     sprites.SetColor(White);
     context.hud.dcFont = Render::Text::FontKind::Normal;

@@ -317,16 +317,16 @@ TEST_F(ChatBubblesTest, TheRightClickOnABubbleWhispersToItsOwner)
     Bubbles()[0].height = 20;
     auto& runtime = m_world->Runtime();
     m_world->Hero().safeZone = 1;
-    runtime.ui.chatOpen = true;
-    runtime.ui.rightClick = true;
+    m_world->GameUi().chatOpen = true;
+    m_world->GameUi().rightClick = true;
 
     const Client::Chat::ChatBubbleStepInput input{.mouseX = 110, .mouseY = 60, .screen = {640, 480}};
     ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, input).HasValue());
 
-    EXPECT_EQ(Client::Ui::CStringOf(runtime.chatInput.whisperBuffer), "Tordo");
-    EXPECT_EQ(runtime.chatInput.whisperLength, 5);
-    EXPECT_EQ(runtime.chatInput.whisper.text.Value(), "Tordo");
-    EXPECT_FALSE(runtime.ui.rightClick);
+    EXPECT_EQ(Client::Ui::CStringOf(m_world->ChatInput().whisperBuffer), "Tordo");
+    EXPECT_EQ(m_world->ChatInput().whisperLength, 5);
+    EXPECT_EQ(m_world->ChatInput().whisper.text.Value(), "Tordo");
+    EXPECT_FALSE(m_world->GameUi().rightClick);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
 }
 

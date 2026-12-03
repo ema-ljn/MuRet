@@ -58,9 +58,9 @@ Core::Expected<std::uint32_t, std::string> Popup(const Ui::GameUiContext& contex
         return Core::Unexpected(std::string("0x6600d0: el diálogo del castillo sin medidor"));
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Chat::ChatMessages messages(runtime, *context.measure, [screen = context.screen] { return screen; });
-    return Ui::PopUpThePanelDialog(runtime.panels.delegated.panelDialog,
+    return Ui::PopUpThePanelDialog(context.world.Panels().delegated.panelDialog,
                                    {.lines = lines, .flags = flags, .owner = owner, .placed = placed}, *context.measure,
-                                   runtime.hud.dcFont, messages, context.systemTime);
+                                   context.world.Hud().dcFont, messages, context.systemTime);
 }
 
 Core::Expected<std::uint32_t, std::string> PopupAt(const Ui::GameUiContext& context,
@@ -85,7 +85,7 @@ Core::Expected<void, std::string> CancelPopup(Kernel::WorldState& world, const C
     if (answer != nullptr)
         answerer = [&world, &send, answer](Ui::PanelDialogOwner owner, std::uint32_t reason)
         { return answer(world, send, owner, reason); };
-    return Ui::CancelThePanelDialog(world.Runtime().panels.delegated.panelDialog, answerer);
+    return Ui::CancelThePanelDialog(world.Panels().delegated.panelDialog, answerer);
 }
 
 void ConsumeClick(Kernel::WorldRuntime& runtime)

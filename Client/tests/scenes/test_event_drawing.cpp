@@ -153,8 +153,8 @@ protected:
     // A new frame: the batch empty and the text globals as the HUD leaves them.
     void Restart()
     {
-        world->Runtime().hud.dcFont = FontKind::Normal;
-        world->Runtime().hud.textColors = {};
+        world->Hud().dcFont = FontKind::Normal;
+        world->Hud().textColors = {};
         text.texts.clear();
         sprites.Begin(Screen640);
     }
@@ -185,8 +185,8 @@ TEST_F(EventDrawingTest, TheEventTimeDrawsNothingWithoutTimeOrPastTenMinutes)
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_TRUE(text.texts.empty());
         EXPECT_EQ(random.State(), before);
-        EXPECT_EQ(world->Runtime().hud.dcFont, FontKind::Normal);
-        EXPECT_EQ(world->Runtime().hud.textColors.text, WhiteText);
+        EXPECT_EQ(world->Hud().dcFont, FontKind::Normal);
+        EXPECT_EQ(world->Hud().textColors.text, WhiteText);
     }
 }
 
@@ -242,8 +242,8 @@ TEST_F(EventDrawingTest, TheEventTimeDrawsTwiceCenteredOnTheWorld)
             EXPECT_EQ(second.style.colors.text, WhiteText);
             EXPECT_EQ(random.State(), expected.State());
             // 0x5a7ff4..0x5a8006: the normal font and the white text.
-            EXPECT_EQ(world->Runtime().hud.dcFont, FontKind::Normal);
-            EXPECT_EQ(world->Runtime().hud.textColors.text, WhiteText);
+            EXPECT_EQ(world->Hud().dcFont, FontKind::Normal);
+            EXPECT_EQ(world->Hud().textColors.text, WhiteText);
         }
     }
 }
@@ -321,7 +321,7 @@ TEST_F(EventDrawingTest, TheCastleTimeDrawsNothingOutsideItsMaps)
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_TRUE(text.texts.empty());
         ExpectColor(ColorNow(sprites), Color{0.25f, 0.5f, 0.75f, 1.0f});
-        EXPECT_EQ(world->Runtime().hud.textColors.text, WhiteText);
+        EXPECT_EQ(world->Hud().textColors.text, WhiteText);
         EXPECT_EQ(world->Runtime().events.chaosCastleArea, 0xff);
     }
 }
@@ -345,7 +345,7 @@ TEST_F(EventDrawingTest, TheCastleColorsAreSetBeforeTheStateIsRead)
         SCOPED_TRACE(static_cast<int>(probe.state));
         Restart();
         world->CurrentMap() = Client::Maps::MapId{probe.map};
-        world->Runtime().hud.textColors = {.text = WhiteText, .background = PackedColor{0x80000000u}};
+        world->Hud().textColors = {.text = WhiteText, .background = PackedColor{0x80000000u}};
         sprites.SetColor(Color{0.25f, 0.5f, 0.75f, 1.0f});
         sprites.SetBlend(BlendMode::Opaque);
         EventMapObject event = Castle(probe.kind, probe.state, probe.remaining, 10, 41);
@@ -355,8 +355,8 @@ TEST_F(EventDrawingTest, TheCastleColorsAreSetBeforeTheStateIsRead)
         EXPECT_TRUE(text.texts.empty());
         EXPECT_EQ(sprites.Blend(), BlendMode::Alpha);
         ExpectColor(ColorNow(sprites), White);
-        EXPECT_EQ(world->Runtime().hud.textColors.text, PackedColor{0xff0096ffu});
-        EXPECT_EQ(world->Runtime().hud.textColors.background, PackedColor{});
+        EXPECT_EQ(world->Hud().textColors.text, PackedColor{0xff0096ffu});
+        EXPECT_EQ(world->Hud().textColors.background, PackedColor{});
         EXPECT_EQ(world->Runtime().events.chaosCastleArea, 0xff);
     }
 }

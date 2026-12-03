@@ -366,7 +366,7 @@ Core::Expected<void, std::string> EquipTheArrows(const InventoryMoveContext& con
     if (auto removed = RemoveInventoryItem(context, index + FirstGridSlot); !removed.HasValue())
         return removed;
     runtime.items.moveTarget = target;
-    if (runtime.ui.field78abb39 == 0)
+    if (context.world.GameUi().field78abb39 == 0)
     {
         if (auto sent = SendTheCursorItem(context, target); !sent.HasValue())
             return sent;
@@ -608,19 +608,18 @@ Core::Expected<void, std::string> UseInventoryItem(const InventoryMoveContext& c
 Core::Expected<void, std::string> UseInventoryItemOn(const InventoryMoveContext& context, Ui::PanelRegistry& panels,
                                                      const InventoryUse& use)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     // 0x5af520 (or inlined): !IsOpen(0x40) && !IsOpen(0x80) && !IsOpen(0x20), in that order.
     if (panels.IsOpen(Ui::WarehousePanel) || panels.IsOpen(Ui::ClosedPanel) || panels.IsOpen(Ui::TradePanel))
         return Message(context.services, UseRefusedText, Ui::ErrorMessage, use.where);
-    if (runtime.ui.field5767954 > 0)
+    if (context.world.GameUi().field5767954 > 0)
         return {};
-    runtime.ui.field5767954 = UseWait;
+    context.world.GameUi().field5767954 = UseWait;
     context.random.Discard(2);
     if (!context.services.sendUseItem)
         return Core::Unexpected(std::format("{}: el C1 06 26 (como 0x5a30dc y 0x5c5e4a) sin la sesión", use.where));
     const Protocol::Items::UseItem packet{.slot = static_cast<std::uint8_t>(use.slot & 0xff),
                                           .target = static_cast<std::uint8_t>(use.target & 0xff),
-                                          .kind = runtime.ui.field78abb26};
+                                          .kind = context.world.GameUi().field78abb26};
     if (auto sent = context.services.sendUseItem(packet); !sent.HasValue())
         return sent;
     // 0x5a3296..0x5a32c9 (and 0x5c6030, 0x5d8c9a): the type of the cell slot − 12 after the send. With a slot outside
@@ -632,9 +631,9 @@ Core::Expected<void, std::string> UseInventoryItemOn(const InventoryMoveContext&
         return {};
     const std::int32_t type = Signed(cells[static_cast<std::size_t>(cell)].id);
     if (type == FirstPotion)
-        runtime.RequestSound(FirstPotionSound);
+        context.world.RequestSound(FirstPotionSound);
     else if (type > FirstPotion && type <= LastSoundedPotion)
-        runtime.RequestSound(PotionSound);
+        context.world.RequestSound(PotionSound);
     return {};
 }
 
@@ -800,32 +799,31 @@ Core::Expected<bool, std::string> FitsTheSlot(const InventoryMoveContext& contex
 // 0x5df58b..0x5df6c8: the windows keep the item when the mouse is to their right.
 bool WindowKeepsTheItem(const Kernel::WorldState& world, Ui::PanelRegistry& panels, const GroundDrop& drop)
 {
-    const Kernel::WorldRuntime& runtime = world.Runtime();
-    bool over = drop.inventoryOpen && drop.mouseX >= runtime.hud.inventoryX;
-    if (panels.IsOpen(Ui::NpcShopPanel) && drop.mouseX >= runtime.ui.npcWindowX)
+    bool over = drop.inventoryOpen && drop.mouseX >= world.Hud().inventoryX;
+    if (panels.IsOpen(Ui::NpcShopPanel) && drop.mouseX >= world.GameUi().npcWindowX)
         over = true;
-    if (panels.IsOpen(Ui::WarehousePanel) && drop.mouseX >= runtime.ui.npcWindowX)
+    if (panels.IsOpen(Ui::WarehousePanel) && drop.mouseX >= world.GameUi().npcWindowX)
         over = true;
     if (panels.IsOpen(Ui::ChaosBoxPanel))
     {
-        if (drop.mouseX >= runtime.ui.npcWindowX)
+        if (drop.mouseX >= world.GameUi().npcWindowX)
             over = true;
     }
     else if (panels.IsOpen(Ui::CastleSiegeListPanel) &&
-             runtime.panels.delegated.castleSiegeListMode == CastleSiegeListMode)
+             world.Panels().delegated.castleSiegeListMode == CastleSiegeListMode)
     {
         // 0x6689d0: the signed WORD mark and the published hero's guild master state.
         const Kernel::ActorState& hero = world.Hero();
         constexpr std::uint8_t GuildMaster = 0x80;
         if (std::bit_cast<std::int16_t>(hero.word1f2) >= 0 && hero.guildStatus == GuildMaster &&
-            drop.mouseX >= runtime.ui.npcWindowX)
+            drop.mouseX >= world.GameUi().npcWindowX)
             over = true;
     }
-    if (panels.IsOpen(Ui::TradePanel) && drop.mouseX >= runtime.hud.tradeX)
+    if (panels.IsOpen(Ui::TradePanel) && drop.mouseX >= world.Hud().tradeX)
         over = true;
     if (panels.IsOpen(Ui::PersonalShopPanel) || panels.IsOpen(Ui::OtherShopPanel))
         over = true;
-    if (panels.IsOpen(Ui::TrainerPanel) && drop.mouseX >= runtime.ui.npcWindowX)
+    if (panels.IsOpen(Ui::TrainerPanel) && drop.mouseX >= world.GameUi().npcWindowX)
         over = true;
     return over;
 }
@@ -949,8 +947,8 @@ Core::Expected<void, std::string> ThrowToTheGround(const InventoryMoveContext& c
         return sent;
     // 0x5e0685..0x5e069d.
     runtime.items.floor.pendingDrop = context.world.Cursor().slot78a6758;
-    runtime.mouse.updateTime = 0;
-    runtime.mouse.updateTimeMax = DropMouseUpdateTimeMax;
+    context.world.Mouse().updateTime = 0;
+    context.world.Mouse().updateTimeMax = DropMouseUpdateTimeMax;
     return {};
 }
 } // namespace
@@ -1148,7 +1146,7 @@ Core::Expected<void, std::string> ReturnTheCursorItem(const InventoryMoveContext
     context.world.Cursor().item.occupied = 0;
     if (auto dressed = Dress(context.services, "0x5be150 (0x5bebea)"); !dressed.HasValue())
         return dressed;
-    runtime.RequestSound(ItemMoveSound);
+    context.world.RequestSound(ItemMoveSound);
     return {};
 }
 
@@ -1164,10 +1162,9 @@ Core::Expected<void, std::string> SendTheCursorItemBetween(const InventoryMoveCo
                                                            std::uint8_t sourceSlot, std::uint8_t targetGrid,
                                                            std::uint8_t targetSlot)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.ui.field78abb39 != 0)
+    if (context.world.GameUi().field78abb39 != 0)
         return {};
-    runtime.ui.field78abb39 = 1;
+    context.world.GameUi().field78abb39 = 1;
     // The C3's padding and serial (0x40b0a0).
     context.random.Discard(2);
     const ItemState& cursor = context.world.Cursor().item;
@@ -1201,7 +1198,7 @@ Core::Expected<void, std::string> PickUpFromTheGrid(const InventoryMoveContext& 
 {
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    runtime.mouse.pendingClick = false;
+    world.Mouse().pendingClick = false;
     const ItemState& hovered = world.Inventory().cells.at(cell);
     const std::int32_t topLeft = hovered.gridRow * Columns + hovered.gridColumn;
     auto source = CellAt(world.Inventory().cells, topLeft, "0x5c52b1");
@@ -1219,7 +1216,7 @@ Core::Expected<void, std::string> PickUpFromOtherGrid(const InventoryMoveContext
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const std::span<ItemState> cells = OtherGridCells(runtime.npcGrids, grid);
-    runtime.mouse.pendingClick = false;
+    context.world.Mouse().pendingClick = false;
     const ItemState& hovered = cells[cell];
     const std::int32_t topLeft = hovered.gridRow * Columns + hovered.gridColumn;
     auto source = CellAt(cells, topLeft, "0x5c52b1");
@@ -1237,7 +1234,7 @@ Core::Expected<void, std::string> PickUpFromOtherGrid(const InventoryMoveContext
 Core::Expected<void, std::string> PickUpFromTheTradeGrid(const InventoryMoveContext& context, std::size_t cell)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    runtime.mouse.pendingClick = false;
+    context.world.Mouse().pendingClick = false;
     const std::span<ItemState> cells(runtime.trade.ownGrid);
     if (cell >= cells.size())
         return Core::Unexpected(std::format("0x5c52b1: la casilla {} está fuera de la grilla del comercio", cell));
@@ -1260,8 +1257,7 @@ Core::Expected<void, std::string> PickUpForTheShop(const InventoryMoveContext& c
                                                    Kernel::CursorGrid grid)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    runtime.mouse.pendingClick = false;
+    world.Mouse().pendingClick = false;
     // 0x5c5200..0x5c5213: the copy of the cell of 0x5c4110's grid (the shop's or the inventory's).
     auto source = slot >= FirstSecondSlot
                       ? CellAt(world.Inventory().secondCells, slot - FirstSecondSlot, "0x5c5110 (0x5c520b)")
@@ -1278,10 +1274,10 @@ Core::Expected<void, std::string> PickUpFromTheEquipment(const InventoryMoveCont
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
     ItemState& item = world.OwnCharacter().equipment.at(slot);
-    if (runtime.panels.repairMode != 0)
+    if (world.Panels().repairMode != 0)
         return Core::Unexpected(
             std::format("0x5c2dd5: el caller debe reparar el {:#x} del lugar {} antes de levantarlo", item.id, slot));
-    runtime.mouse.pendingClick = false;
+    world.Mouse().pendingClick = false;
     const std::int32_t type = Signed(item.id);
     const auto isWingOrCape = [](std::int32_t id) { return InRange(id, FirstWing, LastWing) || id == CapeOfLord; };
     if (world.CurrentMap() == IcarusMap)
@@ -1305,11 +1301,11 @@ Core::Expected<void, std::string> PickUpFromTheEquipment(const InventoryMoveCont
     item.flags1c = 0;
     if (auto dressed = Dress(context.services, "0x5c2d62"); !dressed.HasValue())
         return dressed;
-    runtime.ui.hoveredItem = {};
+    world.GameUi().hoveredItem = {};
     runtime.items.hoveredCopy.id = Kernel::EmptyOwnItemId;
-    runtime.ui.field78abb28 = 0;
-    runtime.ui.field78abb2c = static_cast<std::int32_t>(slot) + FirstGridSlot;
-    runtime.RequestSound(ItemMoveSound);
+    world.GameUi().field78abb28 = 0;
+    world.GameUi().field78abb2c = static_cast<std::int32_t>(slot) + FirstGridSlot;
+    world.RequestSound(ItemMoveSound);
     if (slot == PetSlot)
         Kernel::TurnOffHelpersOf(world.Helpers(), world.HeroIndex());
     else if (slot == LeftHandSlot && world.Cursor().item.id == DarkRaven)
@@ -1336,7 +1332,7 @@ Core::Expected<void, std::string> MoveTheLeftWeaponToTheRight(const InventoryMov
     world.Cursor().grid = Kernel::CursorGrid::Inventory;
     world.Cursor().slot78a6758 = static_cast<std::int32_t>(LeftHandSlot);
     runtime.items.moveTarget = 0;
-    if (runtime.ui.field78abb39 != 0)
+    if (world.GameUi().field78abb39 != 0)
         return {};
     return SendTheCursorItem(context, static_cast<std::uint8_t>(RightHandSlot));
 }
@@ -1400,14 +1396,14 @@ void HoverTheEquipment(const InventoryMoveContext& context, std::size_t slot, st
     const bool missing =
         item.word26 > strength || item.word20 > agility || item.word22 > energy || item.word1e > strength;
     item.warning = missing ? RefusedMark : FitsMark;
-    runtime.ui.hoveredItem = Ui::HoveredItem{.place = Ui::HoveredItem::Place::Equipment, .index = slot};
-    runtime.ui.field78aba27 = 0;
+    world.GameUi().hoveredItem = Ui::HoveredItem{.place = Ui::HoveredItem::Place::Equipment, .index = slot};
+    world.GameUi().field78aba27 = 0;
     runtime.items.hoveredCopy = item;
-    runtime.ui.field78abb28 = 0;
-    runtime.ui.field78abb2c = static_cast<std::int32_t>(slot);
+    world.GameUi().field78abb28 = 0;
+    world.GameUi().field78abb2c = static_cast<std::int32_t>(slot);
     // 0x5c3acc..0x5c3ae3: _ftol of the width, / 2 signed.
-    runtime.ui.skillTooltipX = left + Math::FtolLow(static_cast<double>(width)) / 2;
-    runtime.ui.skillTooltipY = top;
+    world.GameUi().skillTooltipX = left + Math::FtolLow(static_cast<double>(width)) / 2;
+    world.GameUi().skillTooltipY = top;
 }
 
 namespace
@@ -1436,7 +1432,7 @@ Core::Expected<void, std::string> DropFromOtherGridOnTheEquipment(const Inventor
                                                             .third = InventoryMoveGrid,
                                                             .fourth = runtime.items.moveTarget};
             ShuffleTheKeypad(context.random, lock.keypad);
-            runtime.ui.field78abb20 = 1;
+            context.world.GameUi().field78abb20 = 1;
             lock.typedNumber = {};
             return {};
         }
@@ -1467,19 +1463,19 @@ Core::Expected<void, std::string> DropOnTheEquipment(const InventoryMoveContext&
     {
         // 0x5bf0ba..0x5bf0e7.
         place.warning = RefusedMark;
-        if (!runtime.mouse.pendingClick)
+        if (!world.Mouse().pendingClick)
             return {};
-        runtime.mouse.pendingClick = false;
-        if (runtime.ui.field78abb39 != 0)
+        world.Mouse().pendingClick = false;
+        if (world.GameUi().field78abb39 != 0)
             return {};
         return ReturnTheCursorItem(context);
     }
     // 0x5bf1e1..0x5bf294.
     place.warning = FitsMark;
-    if (!runtime.mouse.pendingClick)
+    if (!world.Mouse().pendingClick)
         return {};
-    runtime.ui.field78abaac = 1;
-    runtime.mouse.pendingClick = false;
+    world.GameUi().field78abaac = 1;
+    world.Mouse().pendingClick = false;
     runtime.items.moveTarget = static_cast<std::int32_t>(slot);
     const ItemState& cursor = world.Cursor().item;
     const std::int32_t type = Signed(cursor.id);
@@ -1500,7 +1496,7 @@ Core::Expected<void, std::string> DropOnTheEquipment(const InventoryMoveContext&
         if (auto warned = Message(context.services, FenrirText, Ui::ErrorMessage, "0x5bf279"); !warned.HasValue())
             return warned;
     }
-    if (runtime.ui.field78abb39 != 0)
+    if (world.GameUi().field78abb39 != 0)
         return {};
     return SendTheCursorItem(context, static_cast<std::uint8_t>(runtime.items.moveTarget & 0xff));
 }
@@ -1528,10 +1524,10 @@ Core::Expected<void, std::string> UseTheJewel(const InventoryMoveContext& contex
         if (type == BlessDialogType && under.durability != BlessDialogDurability)
         {
             // 0x5d8335..0x5d8372: the jewel's cell and the target for the dialog, which 0x6282dc uses.
-            runtime.dialogBox.jewelCell = context.world.Cursor().slot78a6758 - FirstGridSlot;
-            runtime.dialogBox.jewelTarget = target;
-            return Ui::OpenTextDialog(runtime.dialogBox, runtime.dialogs, context.services.texts, 1, BlessDialogText,
-                                      BlessDialog);
+            context.world.DialogBox().jewelCell = context.world.Cursor().slot78a6758 - FirstGridSlot;
+            context.world.DialogBox().jewelTarget = target;
+            return Ui::OpenTextDialog(context.world.DialogBox(), context.world.Dialogs(), context.services.texts, 1,
+                                      BlessDialogText, BlessDialog);
         }
     }
     else if (jewel == JewelOfSoul && level >= SoulLevelEnd)
@@ -1566,7 +1562,7 @@ Core::Expected<void, std::string> CloseTheOwnShop(const InventoryMoveContext& co
 Core::Expected<bool, std::string> FromTheTradeGrid(const InventoryMoveContext& context, std::int32_t target)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.ui.field78abb39 == 0)
+    if (context.world.GameUi().field78abb39 == 0)
     {
         if (auto sent =
                 SendTheCursorItem(context, static_cast<std::uint8_t>(target & 0xff), TradeGridFlag, InventoryGridFlag);
@@ -1592,7 +1588,7 @@ Core::Expected<bool, std::string> FromTheShopGrid(const InventoryMoveContext& co
         if (auto closed = CloseTheOwnShop(context, "0x5cc2f7"); !closed.HasValue())
             return Core::Unexpected(closed.Error());
     }
-    if (runtime.ui.field78abb39 != 0)
+    if (context.world.GameUi().field78abb39 != 0)
         return true;
     if (auto sent =
             SendTheCursorItem(context, static_cast<std::uint8_t>(target & 0xff), ShopGridFlag, InventoryGridFlag);
@@ -1653,18 +1649,18 @@ Core::Expected<bool, std::string> DropOnTheInventoryGrid(const InventoryMoveCont
     const auto footprint = ItemFootprintOf(context.services.items, cursor.id, "0x5ca250 (0x5ca295)");
     if (!footprint.HasValue())
         return Core::Unexpected(footprint.Error());
-    const GridCell cell = CellUnderTheMouse(runtime.ui.automaticMove ? runtime.ui.automaticMouseX : drop.mouseX,
-                                            runtime.ui.automaticMove ? runtime.ui.automaticMouseY : drop.mouseY,
+    const GridCell cell = CellUnderTheMouse(world.GameUi().automaticMove ? world.GameUi().automaticMouseX : drop.mouseX,
+                                            world.GameUi().automaticMove ? world.GameUi().automaticMouseY : drop.mouseY,
                                             drop.left, drop.top, footprint.Value());
     if (cell.column < 0 || cell.row < 0)
         return false;
-    const AutomaticMoveReset reset{runtime.ui.automaticMove};
+    const AutomaticMoveReset reset{world.GameUi().automaticMove};
     // 0x5ca339..0x5ca364: with 0x724580 at 3, 0x44acd0 lets any grid other than the trainer's through.
     std::span<ItemState> cells(world.Inventory().cells);
     const bool fits = ItemFitsInTheGrid(cursor, cells, Columns, Rows, cell, footprint.Value());
     const bool jewelMark = MarkTheFootprint(cursor, cells, Rows, cell, footprint.Value(), fits);
     // 0x5ca456..0x5ca46c: the click or the warehouse's automatic move.
-    if (!runtime.mouse.pendingClick && !runtime.ui.automaticMove)
+    if (!world.Mouse().pendingClick && !world.GameUi().automaticMove)
         return fits;
     if (!fits)
     {
@@ -1697,7 +1693,7 @@ Core::Expected<bool, std::string> DropOnTheInventoryGrid(const InventoryMoveCont
                                                             .third = InventoryMoveGrid,
                                                             .fourth = target};
             ShuffleTheKeypad(context.random, lock.keypad);
-            runtime.ui.field78abb20 = 1;
+            world.GameUi().field78abb20 = 1;
             lock.typedNumber = {};
             return true;
         }
@@ -1758,7 +1754,7 @@ Core::Expected<bool, std::string> DropOnTheInventoryGrid(const InventoryMoveCont
             return Core::Unexpected(returned.Error());
         return true;
     }
-    if (runtime.ui.field78abb39 != 0)
+    if (world.GameUi().field78abb39 != 0)
         return true;
     if (auto sent = SendTheCursorItem(context, static_cast<std::uint8_t>(target & 0xff)); !sent.HasValue())
         return Core::Unexpected(sent.Error());
@@ -1781,12 +1777,12 @@ Core::Expected<bool, std::string> DropOnOtherGrid(const InventoryMoveContext& co
     const auto footprint = ItemFootprintOf(context.services.items, cursor.id, "0x5ca250 (0x5ca295)");
     if (!footprint.HasValue())
         return Core::Unexpected(footprint.Error());
-    const GridCell cell = CellUnderTheMouse(runtime.ui.automaticMove ? runtime.ui.automaticMouseX : drop.mouseX,
-                                            runtime.ui.automaticMove ? runtime.ui.automaticMouseY : drop.mouseY,
+    const GridCell cell = CellUnderTheMouse(world.GameUi().automaticMove ? world.GameUi().automaticMouseX : drop.mouseX,
+                                            world.GameUi().automaticMove ? world.GameUi().automaticMouseY : drop.mouseY,
                                             drop.left, drop.top, footprint.Value());
     if (cell.column < 0 || cell.row < 0)
         return false;
-    const AutomaticMoveReset reset{runtime.ui.automaticMove};
+    const AutomaticMoveReset reset{world.GameUi().automaticMove};
     // 0x5ca314..0x5ca364: with 0x724580 at 3, 0x44acd0 with a grid other than the chaos box; if it does not allow it,
     // no 0x5c9b40.
     bool allowed = true;
@@ -1794,10 +1790,10 @@ Core::Expected<bool, std::string> DropOnOtherGrid(const InventoryMoveContext& co
     {
         // 0x5ca31d..0x5ca337: with the mix not at 0 and the Castle Siege list closed, [ebp − 0x2d] at 0 without
         // 0x5c9b40: it does not fit and the footprint stays marked (Q-C921).
-        if (grids.chaosMixState != 0 && runtime.panels.delegated.castleSiegeList == 0)
+        if (grids.chaosMixState != 0 && world.Panels().delegated.castleSiegeList == 0)
             allowed = false;
     }
-    else if (runtime.panels.delegated.trainer == TrainerWithBox && trainerBox)
+    else if (world.Panels().delegated.trainer == TrainerWithBox && trainerBox)
         allowed = std::ranges::find(TrainerBoxItems, cursor.id) != TrainerBoxItems.end();
     const bool fits =
         allowed && ItemFitsInTheGrid(cursor, cells, Kernel::NpcGridColumns, rows, cell, footprint.Value());
@@ -1815,7 +1811,7 @@ Core::Expected<bool, std::string> DropOnOtherGrid(const InventoryMoveContext& co
         }
     }
     // 0x5ca456..0x5ca471: without the click, or without fitting (the jewel on an item is only for type 0, 0x5d8266).
-    if (!runtime.mouse.pendingClick && !runtime.ui.automaticMove)
+    if (!world.Mouse().pendingClick && !world.GameUi().automaticMove)
         return fits;
     if (!fits)
         return false;
@@ -1845,12 +1841,12 @@ Core::Expected<bool, std::string> DropOnTheTradeGrid(const InventoryMoveContext&
     const auto footprint = ItemFootprintOf(context.services.items, cursor.id, "0x5ca250 (0x5ca295)");
     if (!footprint.HasValue())
         return Core::Unexpected(footprint.Error());
-    const GridCell cell = CellUnderTheMouse(runtime.ui.automaticMove ? runtime.ui.automaticMouseX : drop.mouseX,
-                                            runtime.ui.automaticMove ? runtime.ui.automaticMouseY : drop.mouseY,
+    const GridCell cell = CellUnderTheMouse(world.GameUi().automaticMove ? world.GameUi().automaticMouseX : drop.mouseX,
+                                            world.GameUi().automaticMove ? world.GameUi().automaticMouseY : drop.mouseY,
                                             drop.left, drop.top, footprint.Value());
     if (cell.column < 0 || cell.row < 0)
         return false;
-    const AutomaticMoveReset reset{runtime.ui.automaticMove};
+    const AutomaticMoveReset reset{world.GameUi().automaticMove};
     // 0x5ca339..0x5ca364: with 0x724580 at 3, 0x44acd0 lets any grid other than the trainer's through.
     // 0x5c9b40 with 0x78a92a8 (0x5c9c5c): no stacking.
     const std::span<ItemState> cells(runtime.trade.ownGrid);
@@ -1858,7 +1854,7 @@ Core::Expected<bool, std::string> DropOnTheTradeGrid(const InventoryMoveContext&
         TheFootprintIsEmpty(cells, Kernel::TradeGridColumns, Kernel::TradeGridRows, cell, footprint.Value());
     static_cast<void>(MarkTheFootprint(cursor, cells, Kernel::TradeGridRows, cell, footprint.Value(), fits));
     // 0x5ca456..0x5ca46c: the click or the warehouse's automatic move.
-    if (!runtime.mouse.pendingClick && !runtime.ui.automaticMove)
+    if (!world.Mouse().pendingClick && !world.GameUi().automaticMove)
         return fits;
     // 0x5d825b: the jewel on an item is only for the inventory (the last argument at 0); 0x5d8cd7 gives false.
     if (!fits)
@@ -1882,7 +1878,7 @@ Core::Expected<bool, std::string> DropOnTheTradeGrid(const InventoryMoveContext&
         if (!context.services.sendGamePacket)
             return Core::Unexpected(std::string("0x5cf438: el C1 04 3C sin la sesión"));
         context.services.sendGamePacket(Protocol::Social::WriteTradeOkButton(0));
-        if (runtime.ui.field78abb39 != 0)
+        if (world.GameUi().field78abb39 != 0)
             return true;
         if (auto sent = SendTheCursorItem(context, targetSlot, InventoryGridFlag, TradeGridFlag); !sent.HasValue())
             return Core::Unexpected(sent.Error());
@@ -1890,7 +1886,7 @@ Core::Expected<bool, std::string> DropOnTheTradeGrid(const InventoryMoveContext&
     }
     // 0x5d07fa..0x5d1657: from the same grid (or another with no branch of its own), only the lock and the 24 from grid
     // 1 to 1.
-    if (runtime.ui.field78abb39 != 0)
+    if (world.GameUi().field78abb39 != 0)
         return true;
     if (auto sent = SendTheCursorItem(context, targetSlot, TradeGridFlag, TradeGridFlag); !sent.HasValue())
         return Core::Unexpected(sent.Error());
@@ -1906,18 +1902,18 @@ Core::Expected<bool, std::string> DropOnTheShopGrid(const InventoryMoveContext& 
     const auto footprint = ItemFootprintOf(context.services.items, cursor.id, "0x5ca250 (0x5ca295)");
     if (!footprint.HasValue())
         return Core::Unexpected(footprint.Error());
-    const GridCell cell = CellUnderTheMouse(runtime.ui.automaticMove ? runtime.ui.automaticMouseX : drop.mouseX,
-                                            runtime.ui.automaticMove ? runtime.ui.automaticMouseY : drop.mouseY,
+    const GridCell cell = CellUnderTheMouse(world.GameUi().automaticMove ? world.GameUi().automaticMouseX : drop.mouseX,
+                                            world.GameUi().automaticMove ? world.GameUi().automaticMouseY : drop.mouseY,
                                             drop.left, drop.top, footprint.Value());
     if (cell.column < 0 || cell.row < 0)
         return false;
-    const AutomaticMoveReset reset{runtime.ui.automaticMove};
+    const AutomaticMoveReset reset{world.GameUi().automaticMove};
     // 0x5ca339..0x5ca364: with 0x724580 at 3, 0x44acd0 lets any grid other than the trainer's through.
     // 0x5c9b40 with 0x78ab0b8: no stacking.
     const std::span<ItemState> cells(world.Inventory().secondCells);
     const bool fits = TheFootprintIsEmpty(cells, ShopGridColumns, ShopGridRows, cell, footprint.Value());
     static_cast<void>(MarkTheFootprint(cursor, cells, ShopGridRows, cell, footprint.Value(), fits));
-    if (!runtime.mouse.pendingClick && !runtime.ui.automaticMove)
+    if (!world.Mouse().pendingClick && !world.GameUi().automaticMove)
         return fits;
     // 0x5d825b: the jewel on an item is only for the inventory; 0x5d8cd7 gives false.
     if (!fits)
@@ -1956,7 +1952,7 @@ Core::Expected<bool, std::string> DropOnTheShopGrid(const InventoryMoveContext& 
             return Core::Unexpected(closed.Error());
     }
     // 0x5d5608..: with the lock released, the 24 from grid 4 to 4.
-    if (runtime.ui.field78abb39 != 0)
+    if (world.GameUi().field78abb39 != 0)
         return true;
     if (auto sent = SendTheCursorItem(context, static_cast<std::uint8_t>(target & 0xff), ShopGridFlag, ShopGridFlag);
         !sent.HasValue())
@@ -1966,7 +1962,6 @@ Core::Expected<bool, std::string> DropOnTheShopGrid(const InventoryMoveContext& 
 
 Core::Expected<void, std::string> DropOnTheGround(const InventoryMoveContext& context, const GroundDrop& drop)
 {
-    const Kernel::WorldRuntime& runtime = context.world.Runtime();
     const ItemState& cursor = context.world.Cursor().item;
     const std::int32_t type = Signed(cursor.id);
     const std::uint32_t level = LevelOf(cursor);
@@ -1997,7 +1992,7 @@ Core::Expected<void, std::string> DropOnTheGround(const InventoryMoveContext& co
     // to its right, only 0x5be150; otherwise, the same notice 269 first.
     if (cursor.id == BlessBundle || cursor.id == SoulBundle || cursor.id == JewelOfGuardian)
     {
-        if (!drop.inventoryOpen || drop.mouseX <= runtime.hud.inventoryX)
+        if (!drop.inventoryOpen || drop.mouseX <= context.world.Hud().inventoryX)
         {
             if (auto warned = Message(context.services, KeptText, Ui::ErrorMessage, "0x5e0701 (0x5e06d9)");
                 !warned.HasValue())

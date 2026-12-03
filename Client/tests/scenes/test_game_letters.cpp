@@ -369,7 +369,7 @@ protected:
 
     [[nodiscard]] Client::Ui::OldWindowManager& Manager()
     {
-        return Runtime().oldWindows;
+        return m_world->OldWindows();
     }
 
     [[nodiscard]] static std::uint32_t After(std::uint32_t count)
@@ -457,21 +457,21 @@ TEST_F(GameLettersTest, AChatWithAFriendInvitesAnother)
     // look at the focus but at the EDIT's +0xb4 (0x49455e), which only the closed chat sets.
     Client::Ui::PostToTheWindow(Manager(), chatId, Client::Ui::RaisedMessage, 0, 0);
     ASSERT_TRUE(Step().HasValue());
-    EXPECT_EQ(Runtime().chatInput.focus, Client::Ui::ChatFocus::OldWindow);
+    EXPECT_EQ(m_world->ChatInput().focus, Client::Ui::ChatFocus::OldWindow);
     EXPECT_EQ(Manager().focusedEdit, chat->chat.edit.base.id);
     // 0x461f00 on Calandria's row (13 high, 3 above its y): the click chooses it and the double click is the 0xd to the
     // chat, which 0x4944d9 turns into the 10 with 2.
     chat = &Manager().windows.at(chatId);
     const std::int32_t rowX = chat->chat.invite.base.x + 4;
     const std::int32_t rowY = Client::Ui::ListRowY(chat->chat.invite, chat->chat.invitable.size(), 0) + 3;
-    Runtime().mouse.pendingClick = true;
+    m_world->Mouse().pendingClick = true;
     ASSERT_TRUE(Step(rowX, rowY).HasValue());
     chat = &Manager().windows.at(chatId);
     EXPECT_EQ(Client::Ui::SelectedInTheList(chat->chat.invite, chat->chat.invitable.size()),
               std::optional<std::size_t>(0));
     EXPECT_EQ(chat->chat.invitable[0].selected, 1);
     EXPECT_EQ(m_sent.size(), 1u);
-    Runtime().ui.doubleClick = true;
+    m_world->GameUi().doubleClick = true;
     ASSERT_TRUE(Step(rowX, rowY).HasValue());
     ASSERT_TRUE(Step().HasValue());
     ASSERT_EQ(m_sent.size(), 2u);
@@ -1071,7 +1071,7 @@ TEST_P(GameLettersMapsTest, TheChatAndItsRowInTheWindowListAreDrawnInEveryMap)
     const Client::Ui::OldWindowDrawContext context{
         .sprites = sprites, .text = text, .dcFont = font, .textColors = colors};
     const Client::Ui::OldWindowDrawView view{
-        .friendsOpen = true, .texts = &m_oldTexts, .chatPlacement = Runtime().ui.chatModes.placement};
+        .friendsOpen = true, .texts = &m_oldTexts, .chatPlacement = m_world->GameUi().chatModes.placement};
     const auto windows = Client::Ui::DrawTheOldWindows(Manager(), context, view);
     ASSERT_TRUE(windows.HasValue()) << windows.Error();
     const auto list = Client::Ui::DrawTheWindowList(Manager(), context, view);
@@ -1138,7 +1138,7 @@ TEST_P(GameLettersMapsTest, TheLongLinesOfAChatAndOfALetterAreWrappedInEveryMap)
     const Client::Ui::OldWindowDrawContext context{
         .sprites = sprites, .text = text, .dcFont = font, .textColors = colors};
     const Client::Ui::OldWindowDrawView drawView{
-        .friendsOpen = true, .texts = &m_oldTexts, .chatPlacement = Runtime().ui.chatModes.placement};
+        .friendsOpen = true, .texts = &m_oldTexts, .chatPlacement = m_world->GameUi().chatModes.placement};
     const auto windows = Client::Ui::DrawTheOldWindows(Manager(), context, drawView);
     ASSERT_TRUE(windows.HasValue()) << windows.Error();
     const auto drawn = [&](std::string_view what)

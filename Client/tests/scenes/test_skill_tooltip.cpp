@@ -281,7 +281,7 @@ protected:
 
     TooltipLines& Lines()
     {
-        return world.Runtime().hud.tooltip;
+        return world.Hud().tooltip;
     }
 
     // The lines empty, and the colors, the bolds and the counters with what was there before.
@@ -553,7 +553,7 @@ TEST_F(SkillTooltipTest, ThePetAndThePartySkillsWriteTheirNotes)
     EXPECT_EQ(Lines().text[4], "Con grupo");
     EXPECT_EQ(Lines().colors[4], 5);
 
-    world.Runtime().hud.partyCount = 2;
+    world.Hud().partyCount = 2;
     ASSERT_TRUE(Draw(Party).HasValue());
     EXPECT_EQ(Lines().text[4], "\n");
 }
@@ -686,7 +686,7 @@ TEST_F(SkillTooltipTest, WhatMuRetLacksStopsWithItsAddress)
 TEST_F(SkillTooltipTest, TheTooltipsDrawTheSkillOfTheHoveredSlot)
 {
     SkillIn(4, Slash);
-    Client::Ui::GameUiState& ui = world.Runtime().ui;
+    Client::Ui::GameUiState& ui = world.GameUi();
     ui.skillTooltip = 4;
     ui.skillTooltipX = 320;
     ui.skillTooltipY = 300;

@@ -206,7 +206,7 @@ Core::Expected<bool, std::string> DrawTheAskedItems(Ui::GameHudContext& context,
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const QuestState& quest = runtime.quest;
-    if (runtime.panels.delegated.quest == 0 || quest.currentState != state)
+    if (context.world.Panels().delegated.quest == 0 || quest.currentState != state)
         return false;
     float y = ItemsTop;
     bool result = true;
@@ -268,7 +268,7 @@ void DrawTheQuestText(Ui::GameHudContext& context, bool withAnswers)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const QuestState& quest = runtime.quest;
-    const Ui::DialogBoxState& box = runtime.dialogBox;
+    const Ui::DialogBoxState& box = context.world.DialogBox();
     Render::SpriteBatch& sprites = context.sprites;
     context.hud.textColors = TextColors{.text = BodyText};
     sprites.SetBlend(BlendMode::Alpha);
@@ -283,7 +283,7 @@ void DrawTheQuestText(Ui::GameHudContext& context, bool withAnswers)
     }
     if (withAnswers)
     {
-        if (quest.currentState != QuestInProgress && runtime.panels.delegated.quest == QuestDialogWindow)
+        if (quest.currentState != QuestInProgress && context.world.Panels().delegated.quest == QuestDialogWindow)
             top = TextTopWithoutTheQuest;
         // 0x41b72e..0x41b74c: the signed division, which truncates toward 0.
         const std::int32_t hovered = (context.mouse.y - top) / Ui::DialogLineStep;
@@ -332,7 +332,7 @@ Core::Expected<void, std::string> DrawTheQuestDialog(Ui::GameHudContext& context
         const float button = F32(static_cast<double>(left) + 35.0);
         const auto mouseX = static_cast<double>(context.mouse.x);
         const auto mouseY = static_cast<double>(context.mouse.y);
-        Kernel::MouseState& mouse = runtime.mouse;
+        Kernel::MouseState& mouse = context.world.Mouse();
         if (mouseX >= static_cast<double>(button) && mouseX < static_cast<double>(button) + 120.0 && mouseY >= 355.0 &&
             mouseY < 379.0 && mouse.pendingClick)
         {
@@ -580,7 +580,7 @@ Core::Expected<void, std::string> DrawTheQuestWindow(Ui::GameHudContext& context
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const QuestState& quest = runtime.quest;
-    const std::uint8_t window = runtime.panels.delegated.quest;
+    const std::uint8_t window = context.world.Panels().delegated.quest;
     if (window == QuestDialogWindow)
     {
         if (auto dialog = DrawTheQuestDialog(context); !dialog.HasValue())
@@ -612,7 +612,7 @@ Core::Expected<void, std::string> DrawTheQuestItems(Ui::GameHudContext& context)
 {
     const Kernel::WorldRuntime& runtime = context.world.Runtime();
     const QuestState& quest = runtime.quest;
-    const std::uint8_t window = runtime.panels.delegated.quest;
+    const std::uint8_t window = context.world.Panels().delegated.quest;
     Core::Expected<bool, std::string> drawn = false;
     if (window == QuestDialogWindow)
         drawn = DrawTheAskedItems(context, QuestInProgress, false);

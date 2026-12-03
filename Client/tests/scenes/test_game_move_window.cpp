@@ -122,7 +122,7 @@ protected:
     {
         m_sprites.Begin(Screen640);
         Client::Kernel::WorldRuntime& runtime = m_world->Runtime();
-        runtime.panels.overlayMode = Client::Ui::MoveOverlayMode;
+        m_world->Panels().overlayMode = Client::Ui::MoveOverlayMode;
         // Three destinations: the first passes; the second asks for more level; the third, more zen.
         runtime.tables.moves = {Destination(1, "Campo", 10, 100), Destination(2, "Bosque", 50, 100),
                                 Destination(3, "Lago", 10, 1000)};
@@ -157,7 +157,7 @@ protected:
                                .ownRecordDepth = m_world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
-                               .hud = runtime.hud,
+                               .hud = m_world->Hud(),
                                .crywolfSandOverlay = runtime.crywolf.sandOverlay,
                                .sound = m_sound,
                                .sprites = m_sprites,
@@ -169,13 +169,13 @@ protected:
 
     void HoldTheButton()
     {
-        m_world->Runtime().mouse.leftHeld = true;
-        m_world->Runtime().mouse.pendingClick = true;
+        m_world->Mouse().leftHeld = true;
+        m_world->Mouse().pendingClick = true;
     }
 
     [[nodiscard]] std::int32_t Mode() const
     {
-        return m_world->Runtime().panels.overlayMode;
+        return m_world->Panels().overlayMode;
     }
 
     // What the chat sends with "/mover " and the name, with the hero's name.
@@ -201,7 +201,7 @@ protected:
 // button, each destination opens and closes the own record and nothing more.
 TEST_F(GameMoveWindowTest, TheMouseOverTheWindowIsOfTheUi)
 {
-    Client::Ui::GameUiState& ui = m_world->Runtime().ui;
+    Client::Ui::GameUiState& ui = m_world->GameUi();
     ASSERT_TRUE(Step(190, 102).HasValue());
     EXPECT_EQ(ui.mouseOnUi, 1);
     ui.mouseOnUi = 0;
@@ -222,9 +222,9 @@ TEST_F(GameMoveWindowTest, AClickOnAnAllowedDestinationSaysIt)
     ASSERT_TRUE(Step(50, 40).HasValue());
     EXPECT_TRUE(Said("/mover Campo"));
     EXPECT_EQ(Mode(), 0);
-    EXPECT_FALSE(m_world->Runtime().mouse.leftHeld);
-    EXPECT_FALSE(m_world->Runtime().mouse.pendingClick);
-    EXPECT_EQ(m_world->Runtime().chatInput.lastSaid, "/mover Campo");
+    EXPECT_FALSE(m_world->Mouse().leftHeld);
+    EXPECT_FALSE(m_world->Mouse().pendingClick);
+    EXPECT_EQ(m_world->ChatInput().lastSaid, "/mover Campo");
     EXPECT_EQ(m_random.State(), Advanced(OwnRecordRandoms).State());
 }
 
@@ -236,7 +236,7 @@ TEST_F(GameMoveWindowTest, TheLevelIsTwoThirdsForTheThirdAndFourthClasses)
     ASSERT_TRUE(Step(50, 60).HasValue());
     EXPECT_TRUE(m_sent.empty());
     EXPECT_EQ(Mode(), Client::Ui::MoveOverlayMode);
-    EXPECT_TRUE(m_world->Runtime().mouse.leftHeld);
+    EXPECT_TRUE(m_world->Mouse().leftHeld);
 
     m_world->OwnCharacter().characterClass = 0x23;
     ASSERT_TRUE(Step(50, 60).HasValue());
@@ -270,8 +270,8 @@ TEST_F(GameMoveWindowTest, TheBottomRowClosesTheWindow)
     EXPECT_EQ(Mode(), Client::Ui::MoveOverlayMode);
     ASSERT_TRUE(Step(50, 82).HasValue());
     EXPECT_EQ(Mode(), 0);
-    EXPECT_FALSE(m_world->Runtime().mouse.leftHeld);
-    EXPECT_FALSE(m_world->Runtime().mouse.pendingClick);
+    EXPECT_FALSE(m_world->Mouse().leftHeld);
+    EXPECT_FALSE(m_world->Mouse().pendingClick);
     EXPECT_TRUE(m_sent.empty());
 }
 
@@ -341,7 +341,7 @@ TEST_F(GameMoveWindowTest, TheWindowDrawsItsDestinations)
 
     EXPECT_EQ(m_random.State(), Advanced(3 * OwnRecordRandoms).State());
     EXPECT_EQ(m_sprites.Blend(), BlendMode::Opaque);
-    EXPECT_EQ(m_world->Runtime().hud.dcFont, Client::Render::Text::FontKind::Normal);
+    EXPECT_EQ(m_world->Hud().dcFont, Client::Render::Text::FontKind::Normal);
 }
 
 // Without the highlight: a destination that does not pass, or someone who grabbed the mouse (0x5762eb4). The zen goes
@@ -353,7 +353,7 @@ TEST_F(GameMoveWindowTest, TheHighlightNeedsAnAllowedRowAndAFreeMouse)
     EXPECT_EQ(ColorQuadsOf(m_sprites).size(), 2U);
     EXPECT_EQ(m_text.texts[9].text, "-2147483648");
 
-    m_world->Runtime().ui.capture = 1;
+    m_world->GameUi().capture = 1;
     m_sprites.Begin(Screen640);
     ASSERT_TRUE(Draw(50, 45).HasValue());
     EXPECT_EQ(ColorQuadsOf(m_sprites).size(), 2U);

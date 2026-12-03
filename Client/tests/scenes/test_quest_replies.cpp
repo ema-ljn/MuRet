@@ -139,7 +139,7 @@ TEST(QuestRepliesTest, TheListSetsTheStateTheWindowReads)
     EXPECT_EQ(quest.current, 1);
     EXPECT_EQ(quest.reached, 1);
     EXPECT_EQ(quest.refreshClass, 1);
-    EXPECT_EQ(tested->world.Runtime().panels.delegated.quest, 0);
+    EXPECT_EQ(tested->world.Panels().delegated.quest, 0);
 }
 
 // Q-C1126: an A0 with more bytes than the object (up to +0x21398) writes what falls inside and discards the rest with
@@ -162,18 +162,18 @@ TEST(QuestRepliesTest, TheStateClosesTheListAndOpensTheDialog)
 {
     auto tested = MakeReplies();
     auto& runtime = tested->world.Runtime();
-    runtime.panels.delegated.quest = Client::Quests::QuestListWindow;
+    tested->world.Panels().delegated.quest = Client::Quests::QuestListWindow;
     ASSERT_TRUE(
         Client::Quests::In::ApplyQuestState(Quest::QuestStateChange{1, 0b01'00}, tested->Resources()).HasValue());
     EXPECT_EQ(tested->windowCloses, 1);
-    EXPECT_EQ(runtime.panels.delegated.quest, Client::Quests::QuestDialogWindow);
+    EXPECT_EQ(tested->world.Panels().delegated.quest, Client::Quests::QuestDialogWindow);
     EXPECT_EQ(runtime.quest.current, 1);
     EXPECT_EQ(runtime.quest.states[0], 0b01'00);
     EXPECT_EQ(runtime.quest.currentState, Client::Quests::QuestInProgress);
     EXPECT_EQ(runtime.quest.dialog, 41);
-    EXPECT_EQ(runtime.dialogBox.dialogIndex, 41);
-    EXPECT_EQ(Client::Ui::DialogRow(runtime.dialogBox, 0), "Una misión inventada");
-    EXPECT_EQ(Client::Ui::DialogAnswer(runtime.dialogBox, 0), "1) Cerrar");
+    EXPECT_EQ(tested->world.DialogBox().dialogIndex, 41);
+    EXPECT_EQ(Client::Ui::DialogRow(tested->world.DialogBox(), 0), "Una misión inventada");
+    EXPECT_EQ(Client::Ui::DialogAnswer(tested->world.DialogBox(), 0), "1) Cerrar");
 }
 
 // 0x4ddb40: with pkt[4] other than 0, nothing; with 0, like the A1 with pkt[5].
@@ -184,11 +184,11 @@ TEST(QuestRepliesTest, TheSetQuestResultActsOnlyOnZero)
     ASSERT_TRUE(
         Client::Quests::In::ApplySetQuestResult(Quest::SetQuestResult{1, 1, 0b01'00}, tested->Resources()).HasValue());
     EXPECT_EQ(runtime.quest.states[0], 0);
-    EXPECT_EQ(runtime.panels.delegated.quest, 0);
+    EXPECT_EQ(tested->world.Panels().delegated.quest, 0);
     ASSERT_TRUE(
         Client::Quests::In::ApplySetQuestResult(Quest::SetQuestResult{1, 0, 0b01'00}, tested->Resources()).HasValue());
     EXPECT_EQ(runtime.quest.states[0], 0b01'00);
-    EXPECT_EQ(runtime.panels.delegated.quest, Client::Quests::QuestDialogWindow);
+    EXPECT_EQ(tested->world.Panels().delegated.quest, Client::Quests::QuestDialogWindow);
     EXPECT_EQ(tested->windowCloses, 0);
     // 0x657a90 closes with the two protected bytes of 0x6594a3 and 0x6597f9: one rand() each.
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(Seed, 2).State());
@@ -212,8 +212,8 @@ TEST(QuestRepliesTest, AQuestOutsideTheRecordsIsDiscardedFromThePacket)
                 : Client::Quests::In::ApplyQuestState(Quest::QuestStateChange{0, 0b01}, tested->Resources());
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
         EXPECT_EQ(runtime.quest.current, 255);
-        EXPECT_EQ(runtime.panels.delegated.quest, Client::Quests::QuestDialogWindow);
-        EXPECT_EQ(runtime.dialogBox.dialogIndex, -1);
+        EXPECT_EQ(tested->world.Panels().delegated.quest, Client::Quests::QuestDialogWindow);
+        EXPECT_EQ(tested->world.DialogBox().dialogIndex, -1);
         ASSERT_EQ(tested->sink.lines.size(), 1u);
         EXPECT_EQ(tested->sink.levels[0], Client::Core::LogLevel::Warning);
         EXPECT_NE(tested->sink.lines[0].find("Q-C842"), std::string::npos) << tested->sink.lines[0];
@@ -232,7 +232,7 @@ TEST(QuestRepliesTest, AnA1PastTheTwoHundredWritesTheObject)
     EXPECT_EQ(runtime.quest.current, 210);
     EXPECT_EQ(runtime.quest.reached, 210);
     EXPECT_EQ(runtime.quest.currentState, Client::Quests::QuestNotStarted);
-    EXPECT_EQ(runtime.panels.delegated.quest, Client::Quests::QuestDialogWindow);
+    EXPECT_EQ(tested->world.Panels().delegated.quest, Client::Quests::QuestDialogWindow);
 }
 
 // The prize joints that a reply leaves, in order from slot `first`: fifteen 0x60f/0 at the character's position with

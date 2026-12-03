@@ -215,7 +215,7 @@ Core::Expected<Items::RepairPrice, std::string> RepairTheWornItem(Ui::GameHudCon
 {
     Kernel::WorldRuntime& runtime = hud.world.Runtime();
     if (!hud.projecting)
-        runtime.panels.repairMode = 2;
+        hud.world.Panels().repairMode = 2;
     const Items::PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
                                      .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
     auto price = Items::ItemPrice(item, *hud.items, Items::RepairPriceMode, pets);
@@ -343,7 +343,7 @@ Core::Expected<void, std::string> DrawTheRepairTooltip(const ItemTooltipContext&
     {
         lines.PrintText(RepairPriceText, std::string_view(FullDurabilityPrice));
         if (!hud.projecting)
-            hud.world.Runtime().panels.repairMode = 1;
+            hud.world.Panels().repairMode = 1;
     }
     lines.Color(color);
     lines.Bold(1);

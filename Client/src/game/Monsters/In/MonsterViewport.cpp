@@ -66,7 +66,7 @@ Core::Expected<void, std::string> RiseWithActionOne(Kernel::ActorState& actor, s
     actor.animation.previousAction = 1;
     actor.alpha = 1.0f;
     if (sound)
-        resources.world.Runtime().RequestSound(Audio::SoundId{*sound}); // (CL10)
+        resources.world.RequestSound(Audio::SoundId{*sound}); // (CL10)
     return {};
 }
 
@@ -284,7 +284,6 @@ Core::Expected<void, std::string> ApplySummonRecord(const Protocol::Actors::Summ
                                                     const Actors::IViewportHooks& hooks)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     auto& random = resources.cloth.random;
     const bool summon = IsSummonType(record.type);
     const auto created = summon ? CreateSummon(record, resources)
@@ -335,7 +334,7 @@ Core::Expected<void, std::string> ApplySummonRecord(const Protocol::Actors::Summ
             constexpr Audio::SoundId SummonSound = Sound::WallFallSound;
             actor.animation.frame = 0.0f;
             actor.animation.previousKey = 0;
-            runtime.RequestSound(SummonSound);
+            world.RequestSound(SummonSound);
         }
         return {};
     }
@@ -442,7 +441,7 @@ Core::Expected<void, std::string> ArriveAsNew(Kernel::ActorState& actor, const K
     case 0x72:
     case 0x78:
     case 0x7e:
-        runtime.RequestSound(Audio::SoundId{0x173}); // (CL10) 0x4c9876
+        resources.world.RequestSound(Audio::SoundId{0x173}); // (CL10) 0x4c9876
         return {};
     case 0x154:
     case 0x155:

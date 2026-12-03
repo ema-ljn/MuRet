@@ -249,8 +249,8 @@ TEST_F(PetTrainerDrawingTest, TheMenuCloseHelpIsOneColumnRightOfTheStep)
     EXPECT_EQ(help.y, 0xfc);
     // 0x44b8ec writes a 0xff000000 background, which 0x554340 overwrites at 0x55450f.
     EXPECT_EQ(help.style.colors.background, PackedColor{});
-    EXPECT_EQ(Runtime().hud.textColors.background, PackedColor{});
-    EXPECT_EQ(Runtime().hud.dcFont, FontKind::Normal);
+    EXPECT_EQ(m_world->Hud().textColors.background, PackedColor{});
+    EXPECT_EQ(m_world->Hud().dcFont, FontKind::Normal);
 
     for (const auto& [x, y] : {std::pair{0x189, 0x109}, std::pair{0x1a2, 0x109}, std::pair{0x18a, 0x121}})
     {
@@ -288,7 +288,7 @@ TEST_F(PetTrainerDrawingTest, TheRecoveryQuotesEachPetWithItsRecordCloses)
         EXPECT_EQ(m_text.texts[3].style.colors.background, PackedColor{0xc80000ffu});
         ExpectCentered(m_text.texts[4], 0x13f, 0xd7, "cuervo", PackedColor{0xff1933ffu}, FontKind::Normal);
         ExpectCentered(m_text.texts[5], 0x13f, 0xf0, "no esta", PackedColor{0xffffffffu}, FontKind::Normal);
-        EXPECT_EQ(Runtime().hud.textColors.background, PackedColor{});
+        EXPECT_EQ(m_world->Hud().textColors.background, PackedColor{});
     }
 }
 
@@ -325,7 +325,7 @@ TEST_F(PetTrainerDrawingTest, TheBoxWithoutAMixShowsTheEmptyName)
         m_world->CurrentMap() = Client::Maps::MapId{map};
         Runtime().npcGrids.trainerBox[1] = ItemState{.id = 0x1c0d, .occupied = 1};
         Runtime().castleSiege.taxes.chaosBox = 4;
-        Runtime().panels.delegated.field724584 = 0;
+        m_world->Panels().delegated.field724584 = 0;
         ASSERT_TRUE(Draw(3).HasValue());
         EXPECT_EQ(m_random.State(), Seed);
         const std::vector<int> quads = QuadsOf(m_sprites);
@@ -356,7 +356,7 @@ TEST_F(PetTrainerDrawingTest, TheBoxWithoutAMixShowsTheEmptyName)
 TEST_F(PetTrainerDrawingTest, TheBoxShowsTheMixOfTheLastStep)
 {
     Runtime().castleSiege.taxes.chaosBox = 4;
-    Runtime().panels.delegated.field724584 = 1;
+    m_world->Panels().delegated.field724584 = 1;
     ASSERT_TRUE(Draw(3).HasValue());
     ASSERT_EQ(m_text.texts.size(), 7u);
     ExpectCentered(m_text.texts[2], 0x163, 0x32, "caballo mezcla", PackedColor{0xff19ccffu}, FontKind::Bold);
@@ -365,13 +365,13 @@ TEST_F(PetTrainerDrawingTest, TheBoxShowsTheMixOfTheLastStep)
     EXPECT_EQ(m_text.texts[5].y, 215);
 
     Restart();
-    Runtime().panels.delegated.field724584 = 2;
+    m_world->Panels().delegated.field724584 = 2;
     ASSERT_TRUE(Draw(3).HasValue());
     ExpectCentered(m_text.texts[2], 0x163, 0x32, "cuervo mezcla", PackedColor{0xff19ccffu}, FontKind::Bold);
     ExpectCentered(m_text.texts[4], 0x163, 80, "zen 1,040,000 (1,000,000)", PackedColor{0xffdcdcdcu}, FontKind::Bold);
 
     Restart();
-    Runtime().panels.delegated.field724584 = 3;
+    m_world->Panels().delegated.field724584 = 3;
     const auto cut = Draw(3);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x44da59"), std::string::npos);
@@ -403,7 +403,7 @@ TEST_F(PetTrainerDrawingTest, TheBoxButtonsShowTheirHelp)
     EXPECT_EQ(help.text, "cerrar");
     EXPECT_EQ(help.x, 0x118);
     EXPECT_EQ(help.y, 0x17e);
-    EXPECT_EQ(Runtime().hud.dcFont, FontKind::Normal);
+    EXPECT_EQ(m_world->Hud().dcFont, FontKind::Normal);
 
     Restart();
     ASSERT_TRUE(Draw(3, 304, 418).HasValue());

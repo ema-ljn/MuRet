@@ -1707,13 +1707,13 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
     CastleSiege::DrawTheBattleClock(context);
     // 17. [[0x576350c]] + 0x14: the chat log (0x479080).
     Chat::DrawTheChatLog(
-        runtime.chat.log, hud.chatFrame, runtime.ui.chatModes,
+        runtime.chat.log, hud.chatFrame, world.GameUi().chatModes,
         Chat::ChatLogDrawContext{
             .sprites = context.sprites, .text = context.text, .dcFont = hud.dcFont, .textColors = hud.textColors},
         Chat::ChatLogDrawView{.mouseX = context.mouse.x,
                               .mouseY = context.mouse.y,
                               .leftDown = context.leftDown,
-                              .chatOpen = runtime.ui.chatOpen,
+                              .chatOpen = world.GameUi().chatOpen,
                               .crywolfStage = runtime.crywolf.stage,
                               .texts = context.texts});
     // 18. 0x5f7440.
@@ -1758,7 +1758,7 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
 Core::Expected<void, std::string> DrawTheOverlays(Ui::GameHudContext& context)
 {
     Kernel::WorldState& world = context.world;
-    const std::int32_t& mode = world.Runtime().panels.overlayMode;
+    const std::int32_t& mode = world.Panels().overlayMode;
     // 0x5b0559..0x5b06ac: the first F1 help, and the mode again.
     if (mode == Ui::FirstHelpMode)
     {
@@ -1780,7 +1780,6 @@ Core::Expected<void, std::string> DrawTheGameCursor(Ui::GameHudContext& context)
 {
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     sprites.SetBlend(BlendMode::Alpha);
     sprites.SetColor(White);
     // 0x5ac2ee..0x5ac33a: the talk cursor's frame, ftol(T · 0.01) % 6, in quarters of the texture.
@@ -1790,12 +1789,12 @@ Core::Expected<void, std::string> DrawTheGameCursor(Ui::GameHudContext& context)
     const float x = F32(static_cast<double>(context.mouse.x) - 2.0);
     const float y = F32(static_cast<double>(context.mouse.y) - 2.0);
     const auto cursor = [&](std::uint16_t slot) { Quad(sprites, slot, x, y, 24.0f, 24.0f, 0.0f, 0.0f, 1.0f, 1.0f); };
-    if (runtime.ui.field78abb20 != 0 || runtime.dialogs.current != 0)
+    if (world.GameUi().field78abb20 != 0 || world.Dialogs().current != 0)
     {
         cursor(2);
         return {};
     }
-    const std::array<std::int32_t, 5>& targets = runtime.selectedTargets;
+    const std::array<std::int32_t, 5>& targets = world.SelectedTargets();
     if (targets[0] != -1)
     {
         cursor(5);
@@ -1826,7 +1825,7 @@ Core::Expected<void, std::string> DrawTheGameCursor(Ui::GameHudContext& context)
         const auto attackable = Combat::IsAttackable(world, context.controlDown);
         if (!attackable.HasValue())
             return Core::Unexpected(attackable.Error());
-        if (attackable.Value() && runtime.ui.mouseOnUi == 0)
+        if (attackable.Value() && world.GameUi().mouseOnUi == 0)
         {
             cursor(world.CurrentMap() == CastleSiegeMap ? 0x68d : 4);
             return {};
@@ -1839,7 +1838,7 @@ Core::Expected<void, std::string> DrawTheGameCursor(Ui::GameHudContext& context)
         cursor(0x65a);
         return {};
     }
-    const std::int32_t repairMode = runtime.panels.repairMode;
+    const std::int32_t repairMode = world.Panels().repairMode;
     if (repairMode == 1)
     {
         cursor(7);

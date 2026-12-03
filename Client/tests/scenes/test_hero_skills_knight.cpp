@@ -342,12 +342,12 @@ TEST(HeroSkillsKnightTest, Skill2aSendsTheRelativeCellOrForgetsTheTarget)
     }
     const auto tested = AKnight(0x2a);
     tested->Movement().selectedSkillRange = 2.0f;
-    tested->world.Runtime().selectedTargets[4] = 2;
+    tested->world.SelectedTargets()[4] = 2;
     const CrtRandom expected = Advanced(tested->random, PaidDraws);
     ASSERT_TRUE(tested->Use().HasValue());
     EXPECT_EQ(tested->random.State(), expected.State());
     EXPECT_TRUE(tested->sent.empty());
-    EXPECT_EQ(tested->world.Runtime().selectedTargets[4], -1);
+    EXPECT_EQ(tested->world.SelectedTargets()[4], -1);
     EXPECT_EQ(tested->Hero().animation.action, 1);
 }
 
@@ -405,10 +405,10 @@ TEST(HeroSkillsKnightTest, Skill38OnlyOnFootAndInRange)
     }
     const auto tested = AKnight(0x38);
     tested->Movement().selectedSkillRange = 2.0f;
-    tested->world.Runtime().selectedTargets[4] = 2;
+    tested->world.SelectedTargets()[4] = 2;
     ASSERT_TRUE(tested->Use().HasValue());
     EXPECT_TRUE(tested->sent.empty());
-    EXPECT_EQ(tested->world.Runtime().selectedTargets[4], 2);
+    EXPECT_EQ(tested->world.SelectedTargets()[4], 2);
 }
 
 // 0x586436..0x587317: 0x41 sends the target's cell against the hero's in byte 7 and 0x4e9920's in byte 8; the action
@@ -536,7 +536,7 @@ TEST(HeroSkillsKnightTest, TheLordSkillsSendThe19)
             SCOPED_TRACE(map);
             const auto tested = AKnight(skill, Lord, map);
             tested->Hero().hands[0].model = Client::Kernel::NoItemModel;
-            tested->world.Runtime().hud.partyCount = 2;
+            tested->world.Hud().partyCount = 2;
             tested->Hero().movement = 1;
             const CrtRandom expected = Advanced(tested->random, PaidDraws + EntryDraws + C3Draws);
             ASSERT_TRUE(tested->Use().HasValue());
@@ -629,11 +629,11 @@ TEST(HeroSkillsKnightTest, Skill4cOutOfRangeWalks)
         tested->Hero().pet.model = 0x1c37;
         tested->Movement().selectedSkillRange = 2.0f;
         tested->Movement().weaponSkill.target = -1;
-        tested->world.Runtime().selectedTargets[4] = 2;
+        tested->world.SelectedTargets()[4] = 2;
         const CrtRandom expected = Advanced(tested->random, PaidDraws);
         ASSERT_TRUE(tested->Use().HasValue());
         EXPECT_EQ(tested->random.State(), expected.State());
-        EXPECT_EQ(tested->world.Runtime().selectedTargets[4], -1);
+        EXPECT_EQ(tested->world.SelectedTargets()[4], -1);
         EXPECT_EQ(tested->Hero().movement, 0);
     }
 }
@@ -715,7 +715,7 @@ TEST(HeroSkillsKnightTest, TheCostsGateTheSkill)
         ASSERT_EQ(tested->sent.size(), 1u);
         EXPECT_EQ(tested->Sent(0), (std::vector<std::uint8_t>{0xc1, 6, 0x26, 24, 0, 0}));
         EXPECT_EQ(tested->random.State(), potionExpected.State());
-        EXPECT_EQ(tested->world.Runtime().ui.field5767954, 10);
+        EXPECT_EQ(tested->world.GameUi().field5767954, 10);
         EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x20});
         EXPECT_EQ(tested->world.OwnCharacter().mana, 100);
     }
@@ -861,7 +861,7 @@ TEST(HeroSkillsKnightTest, TheApproachWalksTheSameWithACrywolfAltar)
         tested->Movement().targetX = 190;
         tested->Movement().targetY = 115;
         tested->world.Runtime().crywolf.stage = 3;
-        tested->world.Runtime().chosenNpc.index = 30;
+        tested->world.ChosenNpc().index = 30;
         tested->world.Actors()[30].type = chosenType;
         const auto expected = Advanced(tested->random, PaidDraws + CellsDraws);
         const auto used = tested->Use();

@@ -317,12 +317,12 @@ TEST(SessionWorldTest, TheLeaveWireLetsGoOfAnotherThroughTheRealSession)
     auto& other = tested->world.Actors()[8];
     other.alive = true;
     other.key = 0x45;
-    tested->world.Runtime().oldWindows.chatRooms.orders.push_back(
+    tested->world.OldWindows().chatRooms.orders.push_back(
         Client::Ui::ChatRoomOrder{.kind = Client::Ui::ChatRoomOrder::Kind::Ping, .room = 0x0304, .text = {}});
     online.socket.reads = {Client::Tests::Bytes({0xc1, 6, 0x14, 1, 0x80, 0x45})};
     ASSERT_TRUE(online.session.Poll().HasValue());
     EXPECT_FALSE(other.alive);
-    EXPECT_TRUE(tested->world.Runtime().oldWindows.chatRooms.orders.empty());
+    EXPECT_TRUE(tested->world.OldWindows().chatRooms.orders.empty());
     EXPECT_NE(online.session.State(), Client::FrontEnd::SessionState::Failed);
 }
 // The skills reach their appliers through the real session, in wire order: the F3 11 without Skill.bmd stops at the
@@ -345,7 +345,7 @@ TEST(SessionWorldTest, TheSkillsReachTheirAppliers)
 
     ASSERT_FALSE(polled.HasValue());
     EXPECT_NE(polled.Error().find("0x4c54ed"), std::string::npos) << polled.Error();
-    EXPECT_EQ(tested->world.Runtime().hud.summonLife, 0x42);
+    EXPECT_EQ(tested->world.Hud().summonLife, 0x42);
     EXPECT_TRUE(std::ranges::none_of(online.sink.lines, [](const std::string& line)
                                      { return line.find("no llegó cifrada") != std::string::npos; }));
 }
@@ -385,7 +385,7 @@ TEST(SessionWorldTest, ADiscardedEventPacketIsLoggedAndTheSessionGoesOn)
     const auto result = Client::Session::In::ReceiveEventPacket(event, online.session, tested->resources);
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_EQ(tested->world.Runtime().panels.field78abb00, 1);
+    EXPECT_EQ(tested->world.Panels().field78abb00, 1);
     ASSERT_EQ(tested->sink.lines.size(), 1u);
     EXPECT_EQ(tested->sink.levels[0], Client::Core::LogLevel::Warning);
     EXPECT_NE(tested->sink.lines[0].find("0x4dd92c"), std::string::npos) << tested->sink.lines[0];
@@ -485,7 +485,7 @@ TEST(SessionWorldTest, ALogoutResponseReleasesOnlyThePendingRequest)
     const auto tested = std::make_unique<SessionWorld>();
     Client::Tests::LoggedInSession online(&tested->resources);
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
-    tested->world.Runtime().ui.logoutRequested = true;
+    tested->world.GameUi().logoutRequested = true;
     tested->world.Runtime().drawingEnabled = true;
     tested->world.CurrentMap() = Client::Maps::MapId{2};
     Client::Network::PacketSerials serials;
@@ -493,7 +493,7 @@ TEST(SessionWorldTest, ALogoutResponseReleasesOnlyThePendingRequest)
 
     ASSERT_TRUE(online.session.Poll().HasValue());
 
-    EXPECT_FALSE(tested->world.Runtime().ui.logoutRequested);
+    EXPECT_FALSE(tested->world.GameUi().logoutRequested);
     EXPECT_TRUE(tested->world.Runtime().drawingEnabled);
     EXPECT_EQ(Client::Maps::Number(tested->world.CurrentMap()), 2);
 }

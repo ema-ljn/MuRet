@@ -712,7 +712,7 @@ public:
                                                  .ownRecordDepth = m_game.world.OwnRecordDepth(),
                                                  .cellXDepth = hero.cellXAccesses,
                                                  .cellYDepth = hero.cellYAccesses,
-                                                 .hud = runtime.hud,
+                                                 .hud = m_game.world.Hud(),
                                                  .crywolfSandOverlay = runtime.crywolf.sandOverlay,
                                                  .sound = sound,
                                                  .sprites = sprites,
@@ -945,7 +945,7 @@ TEST_F(LetterPortraitTest, TheWholePortraitDrawsTheModelAndThenItsHelp)
                 EXPECT_EQ(text.firstColumn, 0);
                 EXPECT_EQ(text.columns, 86);
             }
-            EXPECT_EQ(game->world.Runtime().hud.tooltip.next, 3);
+            EXPECT_EQ(game->world.Hud().tooltip.next, 3);
         }
     }
 }
@@ -1008,7 +1008,7 @@ protected:
     {
         Client::Ui::OldWindowStepView view{.texts = &m_oldTexts, .measure = &m_oldMeasure};
         view.portrait = Client::Messenger::LetterPortraitHook(resources);
-        view.field78abaac = game.world.Runtime().ui.field78abaac;
+        view.field78abaac = game.world.GameUi().field78abaac;
         view.heroName = "Benteveo";
         return view;
     }
@@ -1019,14 +1019,14 @@ protected:
         auto view = View(game, resources);
         auto globals = Client::Ui::OldWindowGlobalsOf(game.world.Runtime());
         auto created = Client::Ui::CreateTheOldWindow(
-            game.world.Runtime().oldWindows,
+            game.world.OldWindows(),
             Client::Ui::OldWindowRequest{
                 .kind = Client::Ui::LetterWriteCase, .x = 100, .y = 100, .data = "Carta", .aux = 0, .flags = 0},
             m_oldTexts, m_oldMeasure, &globals, &view);
         EXPECT_TRUE(created.HasValue()) << created.Error();
         if (!created.HasValue())
             return nullptr;
-        return &game.world.Runtime().oldWindows.windows.at(created.Value());
+        return &game.world.OldWindows().windows.at(created.Value());
     }
 
     static LetterPortrait& PortraitOf(Client::Ui::OldWindow& window)
@@ -1088,7 +1088,7 @@ TEST_F(LetterPortraitWindowsTest, ReceivingALetterDressesThePortrait)
         auto game = Load(map);
         auto twin = Load(map);
         const auto resources = game->Resources();
-        Client::Ui::OldWindowManager& manager = game->world.Runtime().oldWindows;
+        Client::Ui::OldWindowManager& manager = game->world.OldWindows();
         Client::Ui::AddALetter(manager.letterModel, 7, "Tordo", "Saludos", "2026/11/13", "10:20", 0);
         Equipment equipment = NothingWorn();
         equipment[4] = std::byte{0xfe};
@@ -1147,9 +1147,9 @@ TEST_F(LetterPortraitWindowsTest, TheStepFollowsZoomsAndTurns)
     Client::Ui::OldWindow* write = OpenTheWriteWindow(*game, resources);
     ASSERT_NE(write, nullptr);
     Client::Ui::OldPortraitPart& part = write->letter.portrait;
-    Client::Ui::OldWindowManager& manager = game->world.Runtime().oldWindows;
+    Client::Ui::OldWindowManager& manager = game->world.OldWindows();
     game->Hero().byte360 = 4;
-    game->world.Runtime().ui.field78abaac = 1;
+    game->world.GameUi().field78abaac = 1;
     const auto globals = Client::Ui::OldWindowGlobalsOf(game->world.Runtime());
     auto view = View(*game, resources);
     view.mouseX = part.base.x + part.base.width / 2;

@@ -245,7 +245,7 @@ Core::Expected<double, std::string> ClockSine(const MonsterHelperPass& pass, flo
 void Sound(const MonsterHelperPass& pass, Audio::SoundId sound)
 {
     if (pass.originalFrame)
-        pass.world.Runtime().RequestSound(sound);
+        pass.world.RequestSound(sound);
 }
 
 void SoundOnce(const MonsterHelperPass& pass, std::int32_t sound, bool pair)

@@ -113,8 +113,7 @@ Core::Expected<void, std::string> OpenTheBox(const Kernel::WorldEntryResources& 
     const std::optional<std::string_view> found = Ui::TextAt(resources.texts, text);
     if (!found)
         return Core::Unexpected(std::format("0x632e30: sin el texto {} de Text.bmd", text));
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    Ui::OpenMessageBox(runtime.dialogBox, runtime.dialogs, *found);
+    Ui::OpenMessageBox(resources.world.DialogBox(), resources.world.Dialogs(), *found);
     return {};
 }
 
@@ -167,7 +166,7 @@ Core::Expected<void, std::string> ApplyTalkResult(const Npc::TalkResult& talk,
     case TalkBloodCastle:
         // 0x4d259d..0x4d25b4: without opening anything.
         if (runtime.chaosMix.field6e5798 == 0)
-            Ui::PushDialog(runtime.dialogs, BloodCastleDialog);
+            Ui::PushDialog(resources.world.Dialogs(), BloodCastleDialog);
         break;
     case TalkCastleSiegeList:
         // 0x4d25bc: the byte is written BEFORE the open; only the 1 selects the 87 on closing.
@@ -186,8 +185,8 @@ Core::Expected<void, std::string> ApplyTalkResult(const Npc::TalkResult& talk,
     if (!done.HasValue())
         return done;
     // 0x4d2893..0x4d28f6: the two sounds and the SetCursorPos.
-    runtime.RequestSound(FirstTalkSound);
-    runtime.RequestSound(SecondTalkSound);
+    resources.world.RequestSound(FirstTalkSound);
+    resources.world.RequestSound(SecondTalkSound);
     runtime.npcWindows.cursorWarpRequested = true;
     return {};
 }
@@ -199,8 +198,8 @@ Core::Expected<void, std::string> ApplyItemList(const Npc::ItemList& list, const
     if (list.grid == ChaosBoxGrid)
     {
         grids.chaosMixState = MixReady;
-        runtime.RequestSound(FirstChaosSound);
-        runtime.RequestSound(ChaosListSound);
+        resources.world.RequestSound(FirstChaosSound);
+        resources.world.RequestSound(ChaosListSound);
         EmptyTheGrid(grids.chaosBox);
     }
     else if (list.grid == TrainerGrid)
@@ -211,8 +210,8 @@ Core::Expected<void, std::string> ApplyItemList(const Npc::ItemList& list, const
                 ShowTheMessage(Items::InventoryServicesOf(resources), TrainerListText, ErrorMessage, "0x4c5fc0");
             !shown.HasValue())
             return shown;
-        runtime.RequestSound(FirstChaosSound);
-        runtime.RequestSound(ChaosListSound);
+        resources.world.RequestSound(FirstChaosSound);
+        resources.world.RequestSound(ChaosListSound);
         EmptyTheGrid(grids.trainerBox);
     }
     else
@@ -255,7 +254,7 @@ Core::Expected<void, std::string> ApplyBuyResult(const Npc::BuyResult& result,
             runtime.npcWindows.buyLock = 0;
             return placed;
         }
-        runtime.RequestSound(ItemSound);
+        resources.world.RequestSound(ItemSound);
     }
     runtime.npcWindows.buyLock = 0;
     return {};
@@ -264,7 +263,6 @@ Core::Expected<void, std::string> ApplyBuyResult(const Npc::BuyResult& result,
 Core::Expected<void, std::string> ApplySellResult(const Npc::SellResult& result,
                                                   const Kernel::WorldEntryResources& resources)
 {
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
     if (result.result == 0)
     {
         const Items::InventoryServices services = Items::InventoryServicesOf(resources);
@@ -277,7 +275,7 @@ Core::Expected<void, std::string> ApplySellResult(const Npc::SellResult& result,
                                         Models::OwnRecordCloseRandoms);
         resources.world.OwnCharacter().zen = result.money;
     }
-    runtime.RequestSound(ItemSound);
+    resources.world.RequestSound(ItemSound);
     return {};
 }
 
@@ -304,7 +302,7 @@ Core::Expected<void, std::string> ApplyRepairResult(const Npc::RepairResult& res
         if (!recalculated.HasValue())
             return recalculated;
     }
-    runtime.RequestSound(RepairSound);
+    world.RequestSound(RepairSound);
     return {};
 }
 
@@ -324,18 +322,17 @@ Core::Expected<void, std::string> ApplyWarehouseMoney(const Npc::WarehouseMoney&
 Core::Expected<void, std::string> ApplyNpcWindowClosed(const Npc::NpcWindowClosed&,
                                                        const Kernel::WorldEntryResources& resources)
 {
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
     resources.world.Cursor().count = 0;
     resources.world.Cursor().item.occupied = 0;
-    if (runtime.dialogs.current != ClosedByTheServerDialog)
+    if (resources.world.Dialogs().current != ClosedByTheServerDialog)
         return {};
     // 0x4e4831..0x4e485d.
-    Ui::PushDialog(runtime.dialogs, 0);
-    Ui::ResetTheTextBuffers(runtime.chatInput, false);
-    runtime.chatInput.dialogFieldLimit = ClosedFieldLimit;
-    runtime.chatInput.fieldCount = ClosedChatFieldCount;
-    runtime.chatInput.moneyField = 0;
-    runtime.ui.chatOpen = false;
+    Ui::PushDialog(resources.world.Dialogs(), 0);
+    Ui::ResetTheTextBuffers(resources.world.ChatInput(), false);
+    resources.world.ChatInput().dialogFieldLimit = ClosedFieldLimit;
+    resources.world.ChatInput().fieldCount = ClosedChatFieldCount;
+    resources.world.ChatInput().moneyField = 0;
+    resources.world.GameUi().chatOpen = false;
     return {};
 }
 
@@ -352,13 +349,13 @@ Core::Expected<void, std::string> ApplyWarehouseState(const Npc::WarehouseState&
         lock.field78abb1c = 0;
         return {};
     case WarehouseFirstDialog:
-        Ui::PushDialog(runtime.dialogs, FirstWarehouseDialog);
+        Ui::PushDialog(resources.world.Dialogs(), FirstWarehouseDialog);
         return {};
     case WarehouseSecondDialog:
-        Ui::PushDialog(runtime.dialogs, SecondWarehouseDialog);
+        Ui::PushDialog(resources.world.Dialogs(), SecondWarehouseDialog);
         return {};
     case WarehouseThirdDialog:
-        Ui::PushDialog(runtime.dialogs, ThirdWarehouseDialog);
+        Ui::PushDialog(resources.world.Dialogs(), ThirdWarehouseDialog);
         return {};
     case WarehousePasswordAccepted:
         break;
@@ -425,8 +422,8 @@ Core::Expected<void, std::string> ApplyChaosMixResult(const Npc::ChaosMixResult&
                                                       "0x4da310, 0x5bc740(0x7d2d380)");
             !placed.HasValue())
             return placed;
-        runtime.RequestSound(FirstChaosSound);
-        runtime.RequestSound(ChaosSuccessSound);
+        resources.world.RequestSound(FirstChaosSound);
+        resources.world.RequestSound(ChaosSuccessSound);
         return {};
     }
     case MixRefused:

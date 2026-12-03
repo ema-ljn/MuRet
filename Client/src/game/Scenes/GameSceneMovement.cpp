@@ -82,7 +82,7 @@ Core::Expected<void, std::string> SaveTheOptionsAndMacros(GameFrame& frame)
         frame.context.log.Warning("no se manda el F3 30: no hay servidor");
     else if (auto sent = Player::Out::SendOptionData(frame.session->WorldSender(), body.Value()); !sent.HasValue())
         frame.context.log.Warning("no se manda el F3 30: {}", sent.Error());
-    return Tables::WriteMacroFile(frame.context.dataRoot, Tables::WrittenMacros(world.Runtime().chatInput.macros));
+    return Tables::WriteMacroFile(frame.context.dataRoot, Tables::WrittenMacros(world.ChatInput().macros));
 }
 
 // 0x57ceea: the skill without a chosen target aims at the terrain under the mouse: 0x5fc260(1), the sweep, and

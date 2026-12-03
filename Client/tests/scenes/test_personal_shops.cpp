@@ -233,7 +233,7 @@ TEST_P(PersonalShopsTest, TheItemListsReadTheirEntries)
 // so does 0x451770, on view.
 TEST_P(PersonalShopsTest, TheTitlesGoToThePlayersOfTheirKeys)
 {
-    m_world->Runtime().hud.dcFont = Client::Render::Text::FontKind::BigBold;
+    m_world->Hud().dcFont = Client::Render::Text::FontKind::BigBold;
     Client::Social::In::ApplyShopTitles(
         Shop::ShopTitles{
             {{SellerKey, "Espadas baratas"}, {MonsterKey, "Pieles"}, {0x0777, "Nadie"}, {BuyerKey, "Compro joyas"}}},
@@ -243,7 +243,7 @@ TEST_P(PersonalShopsTest, TheTitlesGoToThePlayersOfTheirKeys)
     EXPECT_EQ(Shops().titles.at(Seller).name, "Brezal");
     EXPECT_EQ(Shops().titles.at(Seller).title, "Espadas baratas");
     EXPECT_EQ(Shops().titles.at(Buyer).title, "Compro joyas");
-    EXPECT_EQ(m_world->Runtime().hud.dcFont, Client::Render::Text::FontKind::Normal);
+    EXPECT_EQ(m_world->Hud().dcFont, Client::Render::Text::FontKind::Normal);
     EXPECT_TRUE(Client::Kernel::HasShopTitle(Shops(), Seller));
     EXPECT_FALSE(Client::Kernel::HasShopTitle(Shops(), Monster));
     EXPECT_TRUE(Client::Social::ShopTitleShown(Shops(), Seller));

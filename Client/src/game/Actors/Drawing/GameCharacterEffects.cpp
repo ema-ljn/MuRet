@@ -329,7 +329,7 @@ Core::Expected<AfterTheActions, std::string> Actions(Tail& tail)
                                                      *tail.pass.world, tail.pass.random, tail.pass.worldClock);
         if (!made.HasValue())
             return Core::Unexpected(std::format("0x50f9b3: {}", made.Error()));
-        tail.pass.world->Runtime().RequestSound(GlowSound);
+        tail.pass.world->RequestSound(GlowSound);
     }
     // 0x50f9c9: below 2 (also with NaN, like the fcomp) and with a party (0x78aba48 above 0), 0x59e680. Outside the
     // party it jumps to 0x510a7a, without the flags, the counter or the set, also between frames. In the party, two

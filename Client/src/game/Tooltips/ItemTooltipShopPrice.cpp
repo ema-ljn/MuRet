@@ -69,7 +69,7 @@ Core::Expected<void, std::string> WriteThePersonalShopPrice(Ui::GameHudContext& 
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     // 0x5b2f7f: only with the personal shop grid's item under the mouse (0x78abaa4, 0x5c4110).
-    if (runtime.ui.shopGridHovered == 0)
+    if (context.world.GameUi().shopGridHovered == 0)
         return {};
     const Kernel::PersonalShopState& shops = runtime.personalShop;
     const std::int32_t place = item.gridColumn + item.gridRow * ShopColumns + FirstShopPlace;

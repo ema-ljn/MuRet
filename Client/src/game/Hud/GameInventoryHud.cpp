@@ -266,7 +266,6 @@ Core::Expected<void, std::string> DrawTheInventory(Ui::GameHudContext& context, 
         return {};
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::HudState& hud = context.hud;
     std::int32_t x = 0x1c2;
     if (panels.IsOpen(Ui::CharacterPanel) || panels.IsOpen(Ui::PartyPanel))
@@ -312,7 +311,7 @@ Core::Expected<void, std::string> DrawTheInventory(Ui::GameHudContext& context, 
     hud.textColors.text = Ui::ZenColor(zen);
     DrawText(context, textX + 10, textY, amount);
     // 0x5f27ff..0x5f28f5: close, without the trade and without the trainer's box.
-    const Ui::DelegatedPanels& delegated = runtime.panels.delegated;
+    const Ui::DelegatedPanels& delegated = world.Panels().delegated;
     const float footY = F32(static_cast<double>(y) + 395.0);
     if (!panels.IsOpen(Ui::TradePanel) && delegated.trainer != TrainerWithBox)
     {
@@ -331,9 +330,9 @@ Core::Expected<void, std::string> DrawTheInventory(Ui::GameHudContext& context, 
     if (!panels.IsOpen(Ui::TradePanel) && !panels.IsOpen(Ui::NpcShopPanel) && !panels.IsOpen(Ui::WarehousePanel) &&
         !panels.IsOpen(Ui::ChaosBoxPanel) && !panels.IsOpen(Ui::CastleSiegeListPanel) &&
         !panels.IsOpen(Ui::EventNpcPanel) && !panels.IsOpen(Ui::SecondEventNpcPanel) &&
-        delegated.trainer != TrainerWithBox && runtime.panels.field78abb00 == 0 && level > 0x31)
+        delegated.trainer != TrainerWithBox && world.Panels().field78abb00 == 0 && level > 0x31)
     {
-        const std::uint16_t slot = runtime.panels.repairMode == 0 ? 0x11e : 0x11f;
+        const std::uint16_t slot = world.Panels().repairMode == 0 ? 0x11e : 0x11f;
         if (auto repair = DrawFootButton(context, slot, F32(static_cast<double>(x) + 48.0), footY, RepairHelpText, 12,
                                          "0x5f2d8a");
             !repair.HasValue())
@@ -344,7 +343,7 @@ Core::Expected<void, std::string> DrawTheInventory(Ui::GameHudContext& context, 
     if (!panels.IsOpen(Ui::TradePanel) && !panels.IsOpen(Ui::NpcShopPanel) && delegated.trainer != TrainerWithBox &&
         !panels.IsOpen(Ui::WarehousePanel) && !panels.IsOpen(Ui::ChaosBoxPanel) &&
         !panels.IsOpen(Ui::CastleSiegeListPanel) && !panels.IsOpen(Ui::EventNpcPanel) &&
-        !panels.IsOpen(Ui::SecondEventNpcPanel) && runtime.panels.field78abb00 == 0 && level > 5)
+        !panels.IsOpen(Ui::SecondEventNpcPanel) && world.Panels().field78abb00 == 0 && level > 5)
     {
         const bool shopOpen = panels.IsOpen(Ui::PersonalShopPanel) || panels.IsOpen(Ui::OtherShopPanel);
         Quad(sprites, shopOpen ? 0x658 : 0x657, shopX, footY, 24.0f, 24.0f, 0.75f, 0.75f);
@@ -403,12 +402,12 @@ constexpr std::size_t NpcWindowGridRows = 15;
 
 float NpcGridLeft(const Ui::GameHudContext& context)
 {
-    return F32(static_cast<double>(context.world.Runtime().ui.npcWindowX) + 15.0);
+    return F32(static_cast<double>(context.world.GameUi().npcWindowX) + 15.0);
 }
 
 float NpcGridTop(const Ui::GameHudContext& context)
 {
-    return F32(static_cast<double>(context.world.Runtime().ui.npcWindowY) + 50.0);
+    return F32(static_cast<double>(context.world.GameUi().npcWindowY) + 50.0);
 }
 
 // 0x5e3760(x, y, grid, columns, rows, 0): each top-left cell's item (+0x3c > 0), in the cell
@@ -478,12 +477,12 @@ constexpr std::size_t ChaosBoxGridRows = 4;
 
 float ChaosBoxGridLeft(const Ui::GameHudContext& context)
 {
-    return F32(static_cast<double>(context.world.Runtime().ui.npcWindowX) + 15.0);
+    return F32(static_cast<double>(context.world.GameUi().npcWindowX) + 15.0);
 }
 
 float ChaosBoxGridTop(const Ui::GameHudContext& context)
 {
-    return F32(static_cast<double>(context.world.Runtime().ui.npcWindowY) + 110.0);
+    return F32(static_cast<double>(context.world.GameUi().npcWindowY) + 110.0);
 }
 
 // 0x44ad40(numbers): with 0x724580 at 3, 0x5e3760(275.0, 110.0, 0x723c80, 8, 4, numbers), the trainer's box at its
@@ -496,7 +495,7 @@ Core::Expected<void, std::string> DrawTheGridItems(Ui::GameHudContext& context, 
 {
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    const Ui::DelegatedPanels& delegated = runtime.panels.delegated;
+    const Ui::DelegatedPanels& delegated = world.Panels().delegated;
     if (panels.IsOpen(Ui::InventoryPanel))
     {
         // 0x5e2fc0: the equipment, with the own record open around it (each slot's accesses, 0x4e79a0 and 0x40f370 or
@@ -592,7 +591,7 @@ Core::Expected<void, std::string> DrawTheGridItems(Ui::GameHudContext& context, 
 Core::Expected<void, std::string> DrawTheGridNumbers(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldState& world = context.world;
-    const Ui::DelegatedPanels& delegated = world.Runtime().panels.delegated;
+    const Ui::DelegatedPanels& delegated = world.Panels().delegated;
     // 0x5f7849..0x5f78e4: returns with no grid open, in this order.
     bool any = panels.IsOpen(Ui::InventoryPanel) || panels.IsOpen(Ui::NpcShopPanel) ||
                panels.IsOpen(Ui::WarehousePanel) || panels.IsOpen(Ui::ChaosBoxPanel) || panels.IsOpen(Ui::TradePanel);
@@ -688,7 +687,7 @@ DialogItemSource DialogItemOf(std::int32_t dialog, std::int32_t warningKind)
 Core::Expected<void, std::string> DrawTheDialogItem(Ui::GameHudContext& context, float farPlane)
 {
     const Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const DialogItemSource source = DialogItemOf(runtime.dialogs.current, runtime.trade.warningKind);
+    const DialogItemSource source = DialogItemOf(context.world.Dialogs().current, runtime.trade.warningKind);
     if (source == DialogItemSource::None)
         return {};
     // 0x633222..0x633247 the cursor's and 0x633249..0x63326e the dialogs': the signed WORD, the DWORD +4, the byte

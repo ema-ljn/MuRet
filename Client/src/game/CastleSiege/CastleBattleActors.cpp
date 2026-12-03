@@ -89,7 +89,7 @@ Core::Expected<void, std::string> SetTheCastleGate(Kernel::ActorState& cellsActo
     gate.flags78 = open ? OpenGate : 0;
     if (auto wall = ChangeTheGateWall(cellsActor, open, resources); !wall.HasValue())
         return wall;
-    resources.world.Runtime().RequestSound(GateSound);
+    resources.world.RequestSound(GateSound);
     return {};
 }
 

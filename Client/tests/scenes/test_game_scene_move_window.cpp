@@ -94,7 +94,7 @@ TEST(GameSceneMoveWindowTest, AClickOnADestinationSaysTheMoveTextOfTheScene)
     // [3, 188) and y in [40, 54) at 640 wide (test_game_move_window).
     Client::Kernel::WorldRuntime& runtime = world->Runtime();
     runtime.drawingEnabled = true;
-    runtime.panels.overlayMode = Client::Ui::MoveOverlayMode;
+    world->Panels().overlayMode = Client::Ui::MoveOverlayMode;
     runtime.tables.moves = {Client::Tables::MoveRequirement{
         .index = 1, .name = "Campo", .searchName = {}, .level = 10, .zen = 100, .gate = 0}};
     world->OwnCharacter().level = 20;
@@ -111,7 +111,7 @@ TEST(GameSceneMoveWindowTest, AClickOnADestinationSaysTheMoveTextOfTheScene)
     scene.Step(input);
 
     ASSERT_FALSE(scene.Failure().has_value()) << *scene.Failure();
-    EXPECT_NE(runtime.panels.overlayMode, Client::Ui::MoveOverlayMode);
+    EXPECT_NE(world->Panels().overlayMode, Client::Ui::MoveOverlayMode);
     Client::Network::PacketSerials serials;
     const auto received =
         Client::Tests::AsTheGameServerReceives(std::span(online.socket.sent).subspan(sentBefore), serials);

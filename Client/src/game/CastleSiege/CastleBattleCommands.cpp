@@ -68,14 +68,14 @@ Core::Expected<void, std::string> Popup(const CastleReceiveContext& context, std
                                         Ui::PanelDialogOwner owner = Ui::PanelDialogOwner::None)
 {
     auto& runtime = context.world.Runtime();
-    runtime.panels.delegated.panelDialog.timerMs = duration;
+    context.world.Panels().delegated.panelDialog.timerMs = duration;
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x6600d0: falta el medidor del diálogo de la batalla"));
     Chat::ChatMessages messages(runtime, *context.measure, [screen = context.screen] { return screen; });
     auto opened =
-        Ui::PopUpThePanelDialog(runtime.panels.delegated.panelDialog,
+        Ui::PopUpThePanelDialog(context.world.Panels().delegated.panelDialog,
                                 {.lines = lines, .flags = Ui::PanelDialogTimed, .owner = owner, .placed = placed},
-                                *context.measure, runtime.hud.dcFont, messages, context.tick);
+                                *context.measure, context.world.Hud().dcFont, messages, context.tick);
     if (!opened.HasValue())
         return Core::Unexpected(std::move(opened).Error());
     return {};
@@ -124,7 +124,7 @@ Core::Expected<void, std::string> CrownRegistration(const Battle::CrownRegistrat
     {
         duration = crown.result == 0 ? 30000u - crown.elapsed : 3000u;
         // 0x6602a0 comes before sprintf; the timer change stays even if the source is missing.
-        context.world.Runtime().panels.delegated.panelDialog.timerMs = duration;
+        context.world.Panels().delegated.panelDialog.timerMs = duration;
         const std::size_t textIndex = crown.result == 0 ? 1489 : 1491;
         auto label = Text(context, textIndex);
         if (!label.HasValue())
@@ -186,7 +186,7 @@ Core::Expected<void, std::string> CastleOwner(const Battle::CastleOwner& owner, 
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x554610: falta el medidor del anuncio del castillo"));
     auto& runtime = context.world.Runtime();
-    Ui::AddNotice(runtime.chat.area, *context.measure, runtime.hud.dcFont, message.Value(), 1);
+    Ui::AddNotice(runtime.chat.area, *context.measure, context.world.Hud().dcFont, message.Value(), 1);
     return {};
 }
 
@@ -259,9 +259,9 @@ Core::Expected<void, std::string> ApplyCastleBattleCommand(const Battle::CastleB
                     if (actor.word376 != 0x115)
                         return {};
                 }
-                else if (received.open != 0 && runtime.selectedTargets[2] == static_cast<std::int32_t>(index) &&
-                         runtime.selectedTargets[4] != -1)
-                    runtime.selectedTargets[4] = -1;
+                else if (received.open != 0 && world.SelectedTargets()[2] == static_cast<std::int32_t>(index) &&
+                         world.SelectedTargets()[4] != -1)
+                    world.SelectedTargets()[4] = -1;
                 if (context.entryResources == nullptr)
                     return Core::Unexpected(std::string("0x44f340/0x44f560: faltan los recursos de la puerta"));
                 return SetTheCastleGate(actor, actor, received.open != 0, *context.entryResources);

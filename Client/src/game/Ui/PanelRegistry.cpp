@@ -328,8 +328,7 @@ bool HeroCanCraftAtTheCastle(const Kernel::WorldState& world)
 }
 
 PanelRegistry::PanelRegistry(Kernel::WorldState& world, Crt::CrtRandom& random, const GameUiContext* frame)
-    : m_world(world), m_random(random), m_frame(frame), m_state(world.Runtime().panels),
-      m_dialogs(world.Runtime().dialogs)
+    : m_world(world), m_random(random), m_frame(frame), m_state(world.Panels()), m_dialogs(world.Dialogs())
 {
 }
 
@@ -381,7 +380,7 @@ bool PanelRegistry::IsOpen(PanelId id)
     case FriendsPanel:
     {
         // 0x490a00(old+0x48): the friends window in the old manager.
-        Ui::OldWindowManager& oldWindows = m_world.Runtime().oldWindows;
+        Ui::OldWindowManager& oldWindows = m_world.OldWindows();
         return FindTheOldWindow(oldWindows, oldWindows.friends) != nullptr;
     }
     case MovePanel:
@@ -459,7 +458,7 @@ bool PanelRegistry::CanOpen(PanelId id)
 
 Core::Expected<bool, std::string> PanelRegistry::Open(PanelId id, std::uint32_t auxiliary)
 {
-    if (IsOpen(id) || !CanOpen(id) || m_world.Runtime().ui.logoutRequested)
+    if (IsOpen(id) || !CanOpen(id) || m_world.GameUi().logoutRequested)
         return false;
     if (m_dialogs.current != PanelFriendlyDialog)
         PushDialog(m_dialogs, 0);
@@ -871,8 +870,8 @@ Core::Expected<bool, std::string> PanelRegistry::CloseByMask(PanelId mask, bool 
         case FriendsPanel:
         {
             // 0x6584e5: 0x4914e0.
-            Kernel::WorldRuntime& runtime = m_world.Runtime();
-            if (auto closed = DropTheFriendsWindow(runtime.oldWindows, runtime.ui.pressedButton); !closed.HasValue())
+            if (auto closed = DropTheFriendsWindow(m_world.OldWindows(), m_world.GameUi().pressedButton);
+                !closed.HasValue())
                 return Core::Unexpected(std::move(closed).Error());
             break;
         }
@@ -1072,8 +1071,7 @@ std::int32_t PanelRegistry::WorldWidth()
 
 void PanelRegistry::PlayTheSounds() const
 {
-    Kernel::WorldRuntime& runtime = m_world.Runtime();
-    runtime.RequestSound(FirstPanelSound);
-    runtime.RequestSound(SecondPanelSound);
+    m_world.RequestSound(FirstPanelSound);
+    m_world.RequestSound(SecondPanelSound);
 }
 } // namespace Client::Ui

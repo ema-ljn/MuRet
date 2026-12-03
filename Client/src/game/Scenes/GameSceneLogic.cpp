@@ -96,7 +96,6 @@ Core::Expected<void, std::string> StepTheFloorItems(GameFrame& frame)
 
 Core::Expected<void, std::string> StepTheCharacters(GameFrame& frame)
 {
-    auto& runtime = frame.context.world->Runtime();
     const Models::Skeleton* player =
         frame.models != nullptr ? frame.models->SkeletonOf(Tables::PlayerSkeletonModelId) : nullptr;
     const Session::CharacterStepHooks hooks{frame.context.states != nullptr ? &frame.context.states->monsters
@@ -118,8 +117,9 @@ Core::Expected<void, std::string> StepTheCharacters(GameFrame& frame)
         .counter = frame.context.cloth->logicSteps,
         .actionSpeeds = &frame.context.world->ActionSpeeds(),
         .fixedHeight = CameraState(frame).fixedHeight,
-        .soundRequest = [&](Audio::SoundId sound) { runtime.RequestSound(sound); },
-        .soundAt = [&](Audio::SoundId sound, const glm::vec3& origin) { runtime.RequestSound(sound, origin); },
+        .soundRequest = [&](Audio::SoundId sound) { frame.context.world->RequestSound(sound); },
+        .soundAt = [&](Audio::SoundId sound, const glm::vec3& origin)
+        { frame.context.world->RequestSound(sound, origin); },
         .send = WorldSendOf(frame.session),
         .controlDown = frame.input->IsDown(Input::Key::Ctrl),
         .texts = frame.texts,
@@ -172,7 +172,7 @@ Effects::ModelEffectStepServices ModelEffectServicesOf(GameFrame& frame,
         // 0x5227ca: the crack 0xfb writes the logic step's camera shake.
         .cameraShake = &CameraInputState(frame).shake,
         // 0x41ed10(id, 0, 0): RequestSound dispatches it without taking rand().
-        .sound = [&frame](Audio::SoundId id) { frame.context.world->Runtime().RequestSound(id); },
+        .sound = [&frame](Audio::SoundId id) { frame.context.world->RequestSound(id); },
         .joint = [&frame](const Kernel::JointRequest& request) -> Core::Expected<void, std::string>
         {
             const auto created =
@@ -189,7 +189,7 @@ Effects::ModelEffectStepServices ModelEffectServicesOf(GameFrame& frame,
             frame.context.world->PlaceModel(type, placement);
         },
         .soundAt = [&frame](Audio::SoundId id, const glm::vec3& origin)
-        { frame.context.world->Runtime().RequestSound(id, origin); },
+        { frame.context.world->RequestSound(id, origin); },
         // 0x52ae2a: the Flame jet with the hero as owner sends the targets with 0x517a20(+0x89, the position, 150, the
         // byte +0x8c, +0x8a, 0), like the hit of the skill arrows.
         .hero = &frame.context.world->Hero(),
@@ -219,8 +219,7 @@ Effects::WizardEffectServices WizardServicesOf(GameFrame& frame)
                                   .terrain = &StepTerrain(frame),
                                   .fixedHeight = CameraState(frame).fixedHeight,
                                   .cameraShake = &CameraInputState(frame).shake,
-                                  .sound = [&frame](Audio::SoundId id)
-                                  { frame.context.world->Runtime().RequestSound(id); },
+                                  .sound = [&frame](Audio::SoundId id) { frame.context.world->RequestSound(id); },
                                   .send = WorldSendOf(frame.session),
                                   .models = frame.models,
                                   .dynamicLighting = &DynamicLight(frame).Lighting(),
@@ -378,7 +377,7 @@ Effects::ArrowStepContext ArrowContext(GameFrame& frame, const std::function<dou
                                      .terrain = &StepTerrain(frame),
                                      .terrainHeight = terrainHeight,
                                      .soundRequest = [&frame](Audio::SoundId id)
-                                     { frame.context.world->Runtime().RequestSound(id); },
+                                     { frame.context.world->RequestSound(id); },
                                      .send = WorldSendOf(frame.session)};
 }
 
@@ -404,13 +403,12 @@ Core::Expected<void, std::string> StepTheJoints(GameFrame& frame)
     return Joints::StepJoints(
         frame.context.world->DrawTail().joints, frame.context.cloth->random, frame.context.cloth,
         &frame.context.world->Particles(), frame.worldClock, &frame.sprites, &DynamicLight(frame).Lighting(),
-        [&](Audio::SoundId sound) { runtime.RequestSound(sound); }, terrainHeight, actors, arrowHit,
+        [&](Audio::SoundId sound) { frame.context.world->RequestSound(sound); }, terrainHeight, actors, arrowHit,
         &frame.context.world->Map().effects, hero, frame.context.world, &volley, frame.models);
 }
 
 Core::Expected<void, std::string> StepTheParticles(GameFrame& frame)
 {
-    auto& runtime = frame.context.world->Runtime();
     Kernel::WorldState& world = *frame.context.world;
     return Effects::StepGameParticles(
         world.Particles(), frame.context.cloth->random, frame.context.world->CurrentMap(), TerrainHeightOf(frame),
@@ -418,7 +416,7 @@ Core::Expected<void, std::string> StepTheParticles(GameFrame& frame)
         Effects::ParticleActorActionsAmong(world.Actors()), Effects::ParticleTextureHeightsOf(frame.worldModels),
         &DynamicLight(frame).Lighting(),
         Effects::ParticleActorHandsAmong(world.Actors(), frame.context.world->HeroIndex()),
-        Effects::ParticleOwnerBonesOf(world), [&](Audio::SoundId sound) { runtime.RequestSound(sound); },
+        Effects::ParticleOwnerBonesOf(world), [&](Audio::SoundId sound) { frame.context.world->RequestSound(sound); },
         Effects::ParticleOwnerStatesOf(world), &frame.sprites);
 }
 

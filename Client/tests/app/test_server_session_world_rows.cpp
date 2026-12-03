@@ -109,7 +109,7 @@ TEST(ServerSessionTest, TheEncryptedSkillsAreReadByTheirRows)
     ASSERT_TRUE(polled.HasValue()) << polled.Error();
     EXPECT_EQ(tested.RoutedReceptions(), 8u);
     EXPECT_EQ(tested.CountLogged(LogLevel::Warning, "no se puede leer"), 0u);
-    EXPECT_EQ(world->world.Runtime().hud.summonLife, 0x42);
+    EXPECT_EQ(world->world.Hud().summonLife, 0x42);
     // The encrypted 73 does nothing (0x4d5b10).
     EXPECT_EQ(tested.GameServerReads().packets.size(), sentBefore);
     EXPECT_EQ(tested.session.State(), SessionState::LoggedIn);
@@ -268,7 +268,7 @@ TEST(ServerSessionTest, TheGuildMastersKeyChatOpensTheSecondGuildWindow)
     const auto polled = tested.session.Poll();
     ASSERT_TRUE(polled.HasValue()) << polled.Error();
     EXPECT_EQ(tested.RoutedReceptions(), 1u);
-    EXPECT_EQ(world->world.Runtime().panels.delegated.secondGuild, 1);
+    EXPECT_EQ(world->world.Panels().delegated.secondGuild, 1);
     EXPECT_EQ(hero.word1f2, 1999);
 }
 
@@ -280,7 +280,7 @@ TEST(ServerSessionTest, TheCrownRegistrationRefusesAnOpenGuildJoin)
     ASSERT_NO_FATAL_FAILURE(tested.ReachLoggedIn());
     Client::Kernel::WorldRuntime& runtime = world->world.Runtime();
     runtime.guild.requester = 0x0456;
-    Client::Ui::PanelDialogState& dialog = runtime.panels.delegated.panelDialog;
+    Client::Ui::PanelDialogState& dialog = world->world.Panels().delegated.panelDialog;
     dialog.opened = 1;
     dialog.owner = Client::Ui::PanelDialogOwner::GuildJoin;
     dialog.flags = Client::Ui::PanelDialogConfirm;
@@ -581,7 +581,7 @@ TEST(ServerSessionTest, TheShortFloorItemRepliesStillReleaseTheirWaits)
     Client::Kernel::WorldRuntime& runtime = world->world.Runtime();
     runtime.items.floor.pendingPickUp = 5;
     runtime.items.floor.pendingDrop = 22;
-    runtime.ui.field5767954 = 10;
+    world->world.GameUi().field5767954 = 10;
     world->world.Cursor().count = 1;
     world->world.Cursor().item.occupied = 1;
     tested.socket.reads = {
@@ -599,7 +599,7 @@ TEST(ServerSessionTest, TheShortFloorItemRepliesStillReleaseTheirWaits)
     EXPECT_EQ(runtime.items.floor.pendingDrop, -1);
     EXPECT_EQ(world->world.Cursor().count, 0);
     EXPECT_EQ(world->world.Cursor().item.occupied, 0u);
-    EXPECT_EQ(runtime.ui.field5767954, 0);
+    EXPECT_EQ(world->world.GameUi().field5767954, 0);
     EXPECT_EQ(tested.session.State(), SessionState::LoggedIn);
 }
 
@@ -647,7 +647,7 @@ TEST(ServerSessionTest, TheItemSpecialTimeIsReadByItsRowAndTheClearOneIsAnswered
 {
     const auto world = std::make_unique<BareWorld>();
     world->world.OwnCharacter().ClearEquipmentForEntry();
-    world->world.Runtime().ui.field5767954 = 10;
+    world->world.GameUi().field5767954 = 10;
     Harness tested(IdentityObfuscation::Shared(), Settings(), &world->resources);
     ASSERT_NO_FATAL_FAILURE(tested.ReachLoggedIn());
     tested.socket.reads = {Join({FromTheGameServer(Bytes({0xc1, 0x06, 0x29, 0x00, 0x50, 0x00}), tested.gameServerSends),
@@ -657,9 +657,9 @@ TEST(ServerSessionTest, TheItemSpecialTimeIsReadByItsRowAndTheClearOneIsAnswered
     EXPECT_EQ(tested.CountLogged(LogLevel::Warning, "ignoring the item's time (29): no se puede leer"), 1u);
     EXPECT_EQ(world->world.OwnCharacter().word3e, 80 * 0x18);
     EXPECT_EQ(world->world.OwnCharacter().speedAdjustBits, 0x01);
-    EXPECT_EQ(world->world.Runtime().ui.field5767954, 0);
+    EXPECT_EQ(world->world.GameUi().field5767954, 0);
 
-    world->world.Runtime().ui.field5767954 = 10;
+    world->world.GameUi().field5767954 = 10;
     Client::Crt::CrtRandom expected = world->cloth.random;
     static_cast<void>(expected.Next());
     static_cast<void>(expected.Next());
@@ -675,7 +675,7 @@ TEST(ServerSessionTest, TheItemSpecialTimeIsReadByItsRowAndTheClearOneIsAnswered
                                  "the item's time (29) did not arrive encrypted: se le avisa al GameServer (F1 03)"),
               1u);
     EXPECT_EQ(world->world.OwnCharacter().word42, 0);
-    EXPECT_EQ(world->world.Runtime().ui.field5767954, 10);
+    EXPECT_EQ(world->world.GameUi().field5767954, 10);
 }
 
 // The F3 08 (0x4d3b50, 0x4e30cd in the F3 sub-dispatcher), the PK state the server sends on entering the world, is

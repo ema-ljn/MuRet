@@ -532,14 +532,14 @@ TEST_F(CrywolfInterfaceTest, TheContractStepOnlyLeavesTheTitleColorInTheDefense)
             SCOPED_TRACE(map);
             SCOPED_TRACE(static_cast<int>(stage));
             Enter(map, stage);
-            world->Runtime().hud.textColors = before;
+            world->Hud().textColors = before;
             sprites.Begin(Screen640);
             GameHudContext context = Context();
             ASSERT_TRUE(Client::Events::Crywolf::DrawTheCrywolfContract(context).HasValue());
             EXPECT_TRUE(QuadsOf(sprites).empty());
             const bool defense = map == CrywolfMap && stage != 2;
-            EXPECT_EQ(world->Runtime().hud.textColors.text, defense ? PackedColor{0xff1594ffu} : before.text);
-            EXPECT_EQ(world->Runtime().hud.textColors.background, defense ? PackedColor{} : before.background);
+            EXPECT_EQ(world->Hud().textColors.text, defense ? PackedColor{0xff1594ffu} : before.text);
+            EXPECT_EQ(world->Hud().textColors.background, defense ? PackedColor{} : before.background);
         }
     }
     for (const std::int32_t map : {0, 2})
@@ -590,7 +590,7 @@ TEST_F(CrywolfInterfaceTest, TheQuestionDrawsBothButtonsAndCloses)
     EXPECT_EQ(text.texts[0].y, 0xe3);
     EXPECT_EQ(text.texts[1].text, "firmas?");
     EXPECT_EQ(text.texts[1].y, 0xee);
-    EXPECT_EQ(world->Runtime().hud.textColors.text, PackedColor{0xff1594ffu});
+    EXPECT_EQ(world->Hud().textColors.text, PackedColor{0xff1594ffu});
 
     mouse = {0x14b, 0xfb};
     draw();

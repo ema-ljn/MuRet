@@ -502,7 +502,7 @@ private:
         const Kernel::WorldState& world = m_client.World();
         const Kernel::WorldRuntime& runtime = world.Runtime();
         const Kernel::OwnCharacterRecord& own = world.OwnCharacter();
-        const Ui::PanelState& panels = runtime.panels;
+        const Ui::PanelState& panels = world.Panels();
         std::string trace = std::format("\n  map {} life {} mana {} zen {} panels inventory {} npc shop {} event {}",
                                         Client::Maps::Number(world.CurrentMap()), own.life, own.mana, own.zen,
                                         panels.inventory, panels.npcShop, panels.eventNpc);

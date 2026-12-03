@@ -126,10 +126,9 @@ std::uint8_t HorseDurability(const HeroSkillContext& context)
 // 0x58197f..0x581b6c: [ebp−0x3d], whether it can be used, before the mana.
 bool UsableHere(std::uint8_t skill, const Kernel::ActorState& published, const HeroSkillContext& context)
 {
-    const Kernel::WorldRuntime& runtime = context.world.Runtime();
     bool usable = true;
     if (skill == 0x3f)
-        usable = runtime.hud.partyCount > 0;
+        usable = context.world.Hud().partyCount > 0;
     else if (skill == 0x4c)
         usable = published.pet.model == FenrirModel;
     else if (skill == 0x3e && HorseDurability(context) == 0)
@@ -359,7 +358,7 @@ Core::Expected<void, std::string> ActAndStop(Kernel::ActorState& hero, std::uint
 // 0x58977e: out of reach, the other choice (0x6c8e38) at −1.
 Core::Expected<void, std::string> ForgetTheOtherTarget(const HeroSkillContext& context)
 {
-    context.world.Runtime().selectedTargets[4] = -1;
+    context.world.SelectedTargets()[4] = -1;
     return {};
 }
 
@@ -512,7 +511,7 @@ Core::Expected<void, std::string> UseSkill3eOr41(Kernel::ActorState& hero, std::
     {
         if (auto put = PutTheAction(hero, 0x53, context); !put.HasValue())
             return put;
-        context.world.Runtime().RequestSound(Audio::SoundId{0x1ce}); // 0x41ed10(0x1ce, 0, 0) (CL10)
+        context.world.RequestSound(Audio::SoundId{0x1ce}); // 0x41ed10(0x1ce, 0, 0) (CL10)
         hero.movement = 0;
         return {};
     }

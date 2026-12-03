@@ -488,9 +488,8 @@ Core::Expected<void, std::string> DrawThePanelDialog(Ui::GameHudContext& context
         Quad(sprites, 0x10f, static_cast<float>(320 - width / 2), y, static_cast<float>(width), 18, 0.8828125f,
              0.5625f);
         y = F32(static_cast<double>(y) + 7.0);
-        auto& runtime = context.world.Runtime();
-        Ui::OldEdit projected = runtime.chatInput.dialogEdit;
-        auto& edit = context.projecting ? projected : runtime.chatInput.dialogEdit;
+        Ui::OldEdit projected = context.world.ChatInput().dialogEdit;
+        auto& edit = context.projecting ? projected : context.world.ChatInput().dialogEdit;
         edit.base.state = Ui::ShownWindow;
         edit.filter = dialog.inputFilter;
         edit.backgroundColor = Render::PackedColor{};
@@ -501,8 +500,8 @@ Core::Expected<void, std::string> DrawThePanelDialog(Ui::GameHudContext& context
         edit.base.y = static_cast<std::int32_t>(y);
         if (!context.projecting)
         {
-            Ui::FocusTheDialogField(runtime.chatInput);
-            runtime.ui.focusedList = edit.base.id;
+            Ui::FocusTheDialogField(context.world.ChatInput());
+            context.world.GameUi().focusedList = edit.base.id;
         }
         Ui::OldDraw::DrawTheOldEdit({.sprites = sprites,
                                      .text = context.text,

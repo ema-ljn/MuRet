@@ -210,7 +210,7 @@ protected:
     // The click on key `key` (0 to 12), inside what 0x5e7b50 hits.
     Client::Core::Expected<bool, std::string> Press(int key)
     {
-        Client::Kernel::LatchTheLeftButton(Runtime().mouse, true, true);
+        Client::Kernel::LatchTheLeftButton(m_world->Mouse(), true, true);
         if (key == OkKey || key == CancelKey)
             return Step(0x109 + 0x4e * (key - OkKey) + 5, 0xeb + 5);
         return Step((key % 5) * 40 + 0xdf + 5, (key / 5) * 40 + 0x96 + 5);
@@ -283,7 +283,7 @@ TEST_P(WarehouseKeypadTest, ClosedItDrawsNothing)
 // centered on 320, the keys with their number and the OK and cancel. No rand().
 TEST_P(WarehouseKeypadTest, ThePasswordModeDrawsTheFrameTheBarAndTheKeys)
 {
-    Runtime().ui.field78abb20 = 1;
+    m_world->GameUi().field78abb20 = 1;
 
     ASSERT_TRUE(Draw(0, 0).HasValue());
 
@@ -333,7 +333,7 @@ TEST_P(WarehouseKeypadTest, ThePasswordModeDrawsTheFrameTheBarAndTheKeys)
 // 4 + 294; with seven (modes 2, 3 and 6), the 91 bar and 7 − _ftol(−274.5) = 281.
 TEST_P(WarehouseKeypadTest, TheTypedDigitsAreStars)
 {
-    Runtime().ui.field78abb20 = 1;
+    m_world->GameUi().field78abb20 = 1;
     Type("1234");
     ASSERT_TRUE(Draw(0, 0).HasValue());
     ASSERT_GE(m_text.texts.size(), 3U);
@@ -342,7 +342,7 @@ TEST_P(WarehouseKeypadTest, TheTypedDigitsAreStars)
     EXPECT_EQ(m_text.texts[2].style.font, FontKind::BigBold);
     EXPECT_EQ(m_text.texts[2].style.colors.text, PackedColor{0xffc48080u});
 
-    Runtime().ui.field78abb20 = 2;
+    m_world->GameUi().field78abb20 = 2;
     Type("98765");
     ASSERT_TRUE(Draw(0, 0).HasValue());
     const std::vector<DrawnQuad> quads = TexturedQuadsOf(m_sprites);
@@ -364,7 +364,7 @@ TEST_P(WarehouseKeypadTest, TheModeChoosesTheTitleAndThePrompt)
           std::tuple{4, "Nueva", "Cuatro"}, std::tuple{5, "Repetir", "Otra vez"}, std::tuple{6, "Cambiar", "Siete"}})
     {
         SCOPED_TRACE(mode);
-        Runtime().ui.field78abb20 = mode;
+        m_world->GameUi().field78abb20 = mode;
         ASSERT_TRUE(Draw(0, 0).HasValue());
         ASSERT_GE(m_text.texts.size(), 2U);
         EXPECT_EQ(m_text.texts[0].text, title);
@@ -377,7 +377,7 @@ TEST_P(WarehouseKeypadTest, TheModeChoosesTheTitleAndThePrompt)
 // y = 0x9a + 38 = 192 and is hit from y = 190.
 TEST_P(WarehouseKeypadTest, TheKeyUnderTheMouseLightsUpAndPresses)
 {
-    Runtime().ui.field78abb20 = 1;
+    m_world->GameUi().field78abb20 = 1;
     const int key = 8;
     const int mouseX = 0xdf + 3 * 40;
     const int mouseY = 0x96 + 40;
@@ -406,7 +406,7 @@ TEST_P(WarehouseKeypadTest, TheKeyUnderTheMouseLightsUpAndPresses)
 // go up one when hovered.
 TEST_P(WarehouseKeypadTest, TheEraseKeyAndTheButtonsLightUp)
 {
-    Runtime().ui.field78abb20 = 5;
+    m_world->GameUi().field78abb20 = 5;
     ASSERT_TRUE(Draw(0xdf, 0x96 + 80).HasValue());
     std::vector<DrawnQuad> quads = TexturedQuadsOf(m_sprites);
     ASSERT_EQ(quads.size(), KeypadQuads);
@@ -431,7 +431,7 @@ TEST_P(WarehouseKeypadTest, TheEraseKeyAndTheButtonsLightUp)
 
 TEST_P(WarehouseKeypadTest, AMissingTextStopsWithItsAddress)
 {
-    Runtime().ui.field78abb20 = 3;
+    m_world->GameUi().field78abb20 = 3;
     m_drawnTexts = nullptr;
 
     const auto drawn = Draw(0, 0);
@@ -443,14 +443,14 @@ TEST_P(WarehouseKeypadTest, AMissingTextStopsWithItsAddress)
 // 0x5e7c12..0x5e7c19: with the mode at 0 it returns 0 without touching the click, and 0x5ee140 goes on.
 TEST_P(WarehouseKeypadTest, ClosedTheStepLetsTheClickThrough)
 {
-    Client::Kernel::LatchTheLeftButton(Runtime().mouse, true, true);
+    Client::Kernel::LatchTheLeftButton(m_world->Mouse(), true, true);
 
     const auto stepped = Step(0xdf + 5, 0x96 + 5);
 
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_FALSE(stepped.Value());
-    EXPECT_TRUE(Runtime().mouse.pendingClick);
-    EXPECT_TRUE(Runtime().mouse.leftHeld);
+    EXPECT_TRUE(m_world->Mouse().pendingClick);
+    EXPECT_TRUE(m_world->Mouse().leftHeld);
     EXPECT_EQ(Runtime().npcWindows.keypadPressed, 0);
     EXPECT_FALSE(Runtime().lastSoundId.has_value());
 }
@@ -460,14 +460,14 @@ TEST_P(WarehouseKeypadTest, ClosedTheStepLetsTheClickThrough)
 // also returns 1, and the released button releases the key. No rand().
 TEST_P(WarehouseKeypadTest, TheKeysTypeEraseAndPress)
 {
-    Runtime().ui.field78abb20 = 1;
+    m_world->GameUi().field78abb20 = 1;
 
     PressDigits("90");
     EXPECT_EQ(Typed(), "90");
     EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
     EXPECT_EQ(Runtime().npcWindows.keypadPressed, 1);
-    EXPECT_FALSE(Runtime().mouse.pendingClick);
-    EXPECT_FALSE(Runtime().mouse.leftHeld);
+    EXPECT_FALSE(m_world->Mouse().pendingClick);
+    EXPECT_FALSE(m_world->Mouse().leftHeld);
 
     PressDigits("123");
     EXPECT_EQ(Typed(), "9012");
@@ -479,19 +479,19 @@ TEST_P(WarehouseKeypadTest, TheKeysTypeEraseAndPress)
     ASSERT_TRUE(Press(EraseKey).HasValue());
     EXPECT_EQ(Typed(), "");
 
-    Runtime().mouse.releasedClick = true;
+    m_world->Mouse().releasedClick = true;
     const auto released = Step(0, 0);
     ASSERT_TRUE(released.HasValue()) << released.Error();
     EXPECT_TRUE(released.Value());
     EXPECT_EQ(Runtime().npcWindows.keypadPressed, 0);
-    EXPECT_EQ(Runtime().ui.field78abb20, 1);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 1);
 
     // The click outside the keys also presses it and is spent.
-    Runtime().mouse.releasedClick = false;
-    Client::Kernel::LatchTheLeftButton(Runtime().mouse, true, true);
+    m_world->Mouse().releasedClick = false;
+    Client::Kernel::LatchTheLeftButton(m_world->Mouse(), true, true);
     ASSERT_TRUE(Step(0, 0).HasValue());
     EXPECT_EQ(Runtime().npcWindows.keypadPressed, 1);
-    EXPECT_FALSE(Runtime().mouse.pendingClick);
+    EXPECT_FALSE(m_world->Mouse().pendingClick);
     EXPECT_EQ(m_random.State(), Seed);
     EXPECT_TRUE(m_sent.empty());
 }
@@ -500,14 +500,14 @@ TEST_P(WarehouseKeypadTest, TheKeysTypeEraseAndPress)
 // typed digits.
 TEST_P(WarehouseKeypadTest, OkWaitsForEveryDigitAndCancelCloses)
 {
-    Runtime().ui.field78abb20 = 2;
+    m_world->GameUi().field78abb20 = 2;
     PressDigits("123456");
     ASSERT_TRUE(Press(OkKey).HasValue());
-    EXPECT_EQ(Runtime().ui.field78abb20, 2);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 2);
     EXPECT_TRUE(m_sent.empty());
 
     ASSERT_TRUE(Press(CancelKey).HasValue());
-    EXPECT_EQ(Runtime().ui.field78abb20, 0);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 0);
     EXPECT_EQ(Typed(), "123456");
     EXPECT_TRUE(m_sent.empty());
     EXPECT_EQ(m_random.State(), Seed);
@@ -517,16 +517,16 @@ TEST_P(WarehouseKeypadTest, OkWaitsForEveryDigitAndCancelCloses)
 // the chat message buffer (0x7798bf8), with the XOR32 and in C3 (its 2 rand()), and leaves the mode at 0.
 TEST_P(WarehouseKeypadTest, UnlockingSends83WithTheChatBuffer)
 {
-    Runtime().ui.field78abb20 = 1;
+    m_world->GameUi().field78abb20 = 1;
     constexpr std::string_view Chat = "hola mundo, chau";
-    std::ranges::copy(Chat, Runtime().chatInput.messageBuffer.begin());
+    std::ranges::copy(Chat, m_world->ChatInput().messageBuffer.begin());
     PressDigits("4821");
     const CrtRandom expected = Advanced(m_random, C3);
 
     ASSERT_TRUE(Press(OkKey).HasValue());
 
     EXPECT_EQ(m_random.State(), expected.State());
-    EXPECT_EQ(Runtime().ui.field78abb20, 0);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 0);
     ASSERT_EQ(m_sent.size(), 1U);
     EXPECT_EQ(m_sent[0].delivery, Delivery::Encrypted);
     EXPECT_TRUE(SameBytes(Plain(0).Bytes(), Bytes({0xc1, 0x10, 0x83, 0x00, 0xd5, 0x12, 'h', 'o', 'l', 'a', ' ', 'm',
@@ -538,19 +538,19 @@ TEST_P(WarehouseKeypadTest, UnlockingSends83WithTheChatBuffer)
 // keypad; with the personal number's seven, they are not checked.
 TEST_P(WarehouseKeypadTest, FourEqualDigitsOpenTheDialog)
 {
-    Runtime().ui.field78abb20 = 4;
+    m_world->GameUi().field78abb20 = 4;
     PressDigits("5555");
     ASSERT_TRUE(Press(OkKey).HasValue());
-    EXPECT_EQ(Runtime().dialogs.current, 0x87);
-    EXPECT_EQ(Runtime().ui.field78abb20, 4);
+    EXPECT_EQ(m_world->Dialogs().current, 0x87);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 4);
     EXPECT_EQ(Typed(), "");
     EXPECT_EQ(m_random.State(), Seed);
 
-    Runtime().dialogs.current = 0;
-    Runtime().ui.field78abb20 = 3;
+    m_world->Dialogs().current = 0;
+    m_world->GameUi().field78abb20 = 3;
     PressDigits("5555555");
     ASSERT_TRUE(Press(OkKey).HasValue());
-    EXPECT_EQ(Runtime().dialogs.current, 0);
+    EXPECT_EQ(m_world->Dialogs().current, 0);
     ASSERT_EQ(m_sent.size(), 1U);
 }
 
@@ -559,7 +559,7 @@ TEST_P(WarehouseKeypadTest, FourEqualDigitsOpenTheDialog)
 // C1 10 83 01 with the password and the ten bytes of the typed digits, with the XOR32 and in C3.
 TEST_P(WarehouseKeypadTest, SettingAPasswordSends83WithOne)
 {
-    Runtime().ui.field78abb20 = 4;
+    m_world->GameUi().field78abb20 = 4;
     PressDigits("2580");
     CrtRandom keys = m_random;
     std::array<std::uint16_t, Client::Kernel::WarehouseKeyCount> keypad{};
@@ -568,7 +568,7 @@ TEST_P(WarehouseKeypadTest, SettingAPasswordSends83WithOne)
     ASSERT_TRUE(Press(OkKey).HasValue());
     EXPECT_EQ(m_random.State(), keys.State());
     EXPECT_EQ(Runtime().warehouseLock.keypad, keypad);
-    EXPECT_EQ(Runtime().ui.field78abb20, 5);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 5);
     EXPECT_EQ(Typed(), "");
     EXPECT_EQ(Runtime().npcWindows.newPassword, (std::array<std::uint8_t, 4>{'2', '5', '8', '0'}));
 
@@ -576,7 +576,7 @@ TEST_P(WarehouseKeypadTest, SettingAPasswordSends83WithOne)
     ASSERT_TRUE(Press(OkKey).HasValue());
     EXPECT_EQ(m_random.State(), keys.State());
     EXPECT_EQ(Runtime().warehouseLock.keypad, keypad);
-    EXPECT_EQ(Runtime().ui.field78abb20, 2);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 2);
     EXPECT_EQ(Runtime().npcWindows.warehousePassword, 2580);
     EXPECT_EQ(Typed(), "");
 
@@ -584,7 +584,7 @@ TEST_P(WarehouseKeypadTest, SettingAPasswordSends83WithOne)
     const CrtRandom expected = Advanced(m_random, C3);
     ASSERT_TRUE(Press(OkKey).HasValue());
     EXPECT_EQ(m_random.State(), expected.State());
-    EXPECT_EQ(Runtime().ui.field78abb20, 0);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 0);
     ASSERT_EQ(m_sent.size(), 1U);
     EXPECT_EQ(m_sent[0].delivery, Delivery::Encrypted);
     EXPECT_TRUE(SameBytes(Plain(0).Bytes(), Bytes({0xc1, 0x10, 0x83, 0x01, 0x14, 0x0a, '1', '2', '3', '4', '5', '6',
@@ -594,14 +594,14 @@ TEST_P(WarehouseKeypadTest, SettingAPasswordSends83WithOne)
 // 0x5e7e7e..0x5e7e8b: a different repeated password opens the 0x88 with the keypad already closed.
 TEST_P(WarehouseKeypadTest, ADifferentRepeatOpensTheDialog)
 {
-    Runtime().ui.field78abb20 = 5;
+    m_world->GameUi().field78abb20 = 5;
     Runtime().npcWindows.newPassword = {'2', '5', '8', '0'};
     PressDigits("2581");
 
     ASSERT_TRUE(Press(OkKey).HasValue());
 
-    EXPECT_EQ(Runtime().dialogs.current, 0x88);
-    EXPECT_EQ(Runtime().ui.field78abb20, 0);
+    EXPECT_EQ(m_world->Dialogs().current, 0x88);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 0);
     EXPECT_EQ(Runtime().npcWindows.warehousePassword, 0);
     EXPECT_EQ(Typed(), "2581");
     EXPECT_TRUE(m_sent.empty());
@@ -611,7 +611,7 @@ TEST_P(WarehouseKeypadTest, ADifferentRepeatOpensTheDialog)
 // 0x5e8c02..0x5e931a: mode 3 (the lock) sends C1 10 83 02 with the password at 0 and the typed digits.
 TEST_P(WarehouseKeypadTest, RemovingThePasswordSends83WithTwo)
 {
-    Runtime().ui.field78abb20 = 3;
+    m_world->GameUi().field78abb20 = 3;
     Runtime().npcWindows.warehousePassword = 2580;
     PressDigits("7654321");
     const CrtRandom expected = Advanced(m_random, C3);
@@ -629,9 +629,9 @@ TEST_P(WarehouseKeypadTest, RemovingThePasswordSends83WithTwo)
 // sends its C1 03 82) and sends C1 0D 99 with the typed digits, with the XOR32 and in C3.
 TEST_P(WarehouseKeypadTest, ThePersonalNumberClosesEverythingAndSends99)
 {
-    Runtime().ui.field78abb20 = 6;
-    Runtime().panels.warehouse = 1;
-    Runtime().panels.inventory = 1;
+    m_world->GameUi().field78abb20 = 6;
+    m_world->Panels().warehouse = 1;
+    m_world->Panels().inventory = 1;
     PressDigits("1112223");
     const CrtRandom expected = Advanced(m_random, CloseAllRandoms + C3);
 
@@ -639,9 +639,9 @@ TEST_P(WarehouseKeypadTest, ThePersonalNumberClosesEverythingAndSends99)
 
     ASSERT_TRUE(pressed.HasValue()) << pressed.Error();
     EXPECT_EQ(m_random.State(), expected.State());
-    EXPECT_EQ(Runtime().ui.field78abb20, 0);
-    EXPECT_EQ(Runtime().panels.warehouse, 0);
-    EXPECT_EQ(Runtime().panels.inventory, 0);
+    EXPECT_EQ(m_world->GameUi().field78abb20, 0);
+    EXPECT_EQ(m_world->Panels().warehouse, 0);
+    EXPECT_EQ(m_world->Panels().inventory, 0);
     ASSERT_EQ(m_sent.size(), 3U);
     EXPECT_EQ(m_sent[0].delivery, Delivery::Clear);
     EXPECT_TRUE(SameBytes(m_sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));

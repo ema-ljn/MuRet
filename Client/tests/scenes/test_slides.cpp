@@ -36,7 +36,7 @@ protected:
         table.periodSeconds = 60;
         table.speed = 2.5f;
         table.groups[0] = {.maxLevel = 15, .count = 1, .texts = {"un consejo inventado"}};
-        Client::Ui::LoadTheSlides(m_world->Runtime().hud.slides, table);
+        Client::Ui::LoadTheSlides(m_world->Hud().slides, table);
         m_world->OwnCharacter().level = 3;
     }
 
@@ -49,7 +49,7 @@ protected:
 
     [[nodiscard]] Client::Ui::SlideBanner& Banner()
     {
-        return m_world->Runtime().hud.slides;
+        return m_world->Hud().slides;
     }
 
     std::unique_ptr<WorldState> m_world;

@@ -240,7 +240,7 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
                                             .worldClock = worldClock,
                                             .dynamicLighting = &dynamicLighting,
                                             .particles = &world.Particles(),
-                                            .sound = [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); },
+                                            .sound = [&world](Audio::SoundId id) { world.RequestSound(id); },
                                             .modelState = &world.Runtime().worldObjects.modelState};
     if (auto stepped = WorldObjects::StepGameWorldObjects(objects, map, m_models, random, globals, {}, collapse);
         !stepped.HasValue())
@@ -263,7 +263,7 @@ Core::Expected<void, std::string> SelectionWorld::StepEffects(Kernel::WorldState
         .effects = &world.Map().effects,
         .lighting = &dynamicLighting,
         .systemTime = [systemTime]() { return systemTime; },
-        .sound = [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); },
+        .sound = [&world](Audio::SoundId id) { world.RequestSound(id); },
         .joint = [&world, &cloth](const Kernel::JointRequest& request) -> Core::Expected<void, std::string>
         {
             const auto created = Joints::CreateFaunaJoint(world.DrawTail().joints, request, cloth.random);
@@ -278,7 +278,7 @@ Core::Expected<void, std::string> SelectionWorld::StepEffects(Kernel::WorldState
             placement.action = action;
             world.PlaceModel(type, placement);
         },
-        .soundAt = [&world](Audio::SoundId id, const glm::vec3& origin) { world.Runtime().RequestSound(id, origin); }};
+        .soundAt = [&world](Audio::SoundId id, const glm::vec3& origin) { world.RequestSound(id, origin); }};
     const Joints::EffectSpawner spawner;
     for (Effects::ModelEffect& effect : world.Map().effects.Effects())
     {
@@ -312,8 +312,8 @@ Core::Expected<void, std::string> SelectionWorld::StepEffects(Kernel::WorldState
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
     if (auto stepped = Joints::StepJoints(
             world.DrawTail().joints, cloth.random, &cloth, &world.Particles(), worldClock, &m_sprites, &dynamicLighting,
-            [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); }, height, actors, {}, &world.Map().effects,
-            hero, &world);
+            [&world](Audio::SoundId id) { world.RequestSound(id); }, height, actors, {}, &world.Map().effects, hero,
+            &world);
         !stepped.HasValue())
     {
         return Core::Unexpected(stepped.Error() + ", en la selección (0x53c670)");
@@ -333,8 +333,7 @@ Core::Expected<void, std::string> SelectionWorld::StepParticles(Kernel::WorldSta
         Effects::ParticleOwnersAmong(world.Map().objects), Effects::ParticleActorActionsAmong(actors),
         Effects::ParticleTextureHeightsOf(m_models), dynamicLighting,
         Effects::ParticleActorHandsAmong(actors, world.HeroIndex()), Effects::ParticleOwnerBonesOf(world),
-        [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); }, Effects::ParticleOwnerStatesOf(world),
-        &m_sprites);
+        [&world](Audio::SoundId id) { world.RequestSound(id); }, Effects::ParticleOwnerStatesOf(world), &m_sprites);
     if (!stepped.HasValue())
         return Core::Unexpected(std::format("0x634315 → 0x5446e0: el paso de las partículas falla con error {}",
                                             static_cast<unsigned>(stepped.Error())));

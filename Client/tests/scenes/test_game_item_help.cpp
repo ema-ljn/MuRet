@@ -225,9 +225,8 @@ protected:
     GameItemHelpTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        Client::Kernel::WorldRuntime& runtime = m_world->Runtime();
         m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
-        runtime.panels.overlayMode = Client::Ui::ItemHelpMode;
+        m_world->Panels().overlayMode = Client::Ui::ItemHelpMode;
         m_world->Hero().characterClass = 0;
         Client::Kernel::OwnCharacterRecord& own = m_world->OwnCharacter();
         own.level = 10;
@@ -249,7 +248,7 @@ protected:
 
     Client::Core::Expected<void, std::string> Help(std::uint16_t item)
     {
-        m_world->Runtime().panels.helpItem = item;
+        m_world->Panels().helpItem = item;
         m_text.texts.clear();
         m_sprites.Begin(m_sprites.Screen());
         GameHudContext context = Context();
@@ -258,7 +257,7 @@ protected:
 
     [[nodiscard]] Client::Kernel::HudState& Hud()
     {
-        return m_world->Runtime().hud;
+        return m_world->Hud();
     }
 
     [[nodiscard]] const ItemHelpLevels& Levels()

@@ -175,7 +175,7 @@ protected:
         own.attackSpeed = 7;
         own.magicSpeed = 9;
         world.Inventory().ClearForInventoryReply();
-        world.Runtime().panels.character = 1;
+        world.Panels().character = 1;
         SetClass(KnightClass);
         Hero().pk = 3;
         sprites.Begin(Screen640);
@@ -268,7 +268,7 @@ TEST_F(GameCharacterHudTest, TheKnightWindowDrawsItsQuadsTextsAndRandomsInLorenc
     {
         SCOPED_TRACE(map);
         world.CurrentMap() = Client::Maps::MapId{map};
-        world.Runtime().hud.characterX = 0;
+        world.Hud().characterX = 0;
         sprites.Begin(Screen640);
         text.texts.clear();
         random = CrtRandom{Seed};
@@ -279,8 +279,8 @@ TEST_F(GameCharacterHudTest, TheKnightWindowDrawsItsQuadsTextsAndRandomsInLorenc
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(random.State(), expected.State());
         EXPECT_EQ(world.OwnRecordDepth(), 0);
-        EXPECT_EQ(world.Runtime().hud.characterX, Left);
-        EXPECT_EQ(world.Runtime().hud.characterY, 0);
+        EXPECT_EQ(world.Hud().characterX, Left);
+        EXPECT_EQ(world.Hud().characterY, 0);
         EXPECT_EQ(SlotsOf(sprites), (std::vector<std::uint16_t>{0x104, 0x105, 0xf5, 0xf5, 0xf5, 0xf5, 0xf5, 0x118}));
         ASSERT_EQ(text.texts.size(), 17u);
         const std::string server = Sprintf(TextAt(461), std::string_view(TextAt(540)), 2);

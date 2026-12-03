@@ -271,8 +271,8 @@ Core::Expected<void, std::string> StopTheHero(const Kernel::WorldEntryResources&
         return closed;
     Kernel::WorldRuntime& runtime = resources.world.Runtime();
     runtime.session.byte6c8e4d = 0xff;
-    runtime.selectedTargets.fill(-1);
-    runtime.panels.repairMode = 0;
+    resources.world.SelectedTargets().fill(-1);
+    resources.world.Panels().repairMode = 0;
     runtime.items.field78abb10 = 0;
     hero.movement = 0;
     const auto stopped = Actors::SetActorStop(hero, StopContextOf(resources, player));
@@ -309,7 +309,7 @@ Core::Expected<WorldEntryResult, std::string> ApplyWorldEntry(const Protocol::Fr
         return Core::Unexpected(player.Error());
     }
     // 0x4c405a: el latch izquierdo en cero antes de los stats.
-    resources.world.Runtime().mouse.pendingClick = false;
+    resources.world.Mouse().pendingClick = false;
     ApplyTheStats(reply, resources);
     if (auto loaded = LoadTheWorld(reply.map, playerKey, resources); !loaded.HasValue())
     {
@@ -356,7 +356,7 @@ SettleWorldEntry(WorldEntryResult result, const Kernel::WorldEntryResources& res
     AskForTheSounds(resources.world.CurrentMap(), resources.world.Runtime(), result);
     // 0x4c4a19..0x4c4b0e, el chequeo de ResourceGuard, no hace nada (Q-C147). 0x4c4b22..0x4c4b28: 0x65dc30, el cartel
     // con el nombre del mapa.
-    Hud::ShowTheMapBanner(resources.world.Runtime().hud.mapBanner, resources.world.CurrentMap());
+    Hud::ShowTheMapBanner(resources.world.Hud().mapBanner, resources.world.CurrentMap());
     // 0x4c4b2d..0x4c4b60: el renglón de bienvenida, con el formato 0x6c83e0 y el nombre 0x5767978.
     if (auto welcome = AddTheWelcomeLine(resources); !welcome.HasValue())
     {

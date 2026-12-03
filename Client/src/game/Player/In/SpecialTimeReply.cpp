@@ -3,7 +3,6 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Models/LogicalAccess.h"
 #include "Player/ItemSetOptionList.h"
@@ -76,7 +75,6 @@ Core::Expected<void, std::string> ApplyItemSpecialTime(const Protocol::Player::I
         return Core::Unexpected(std::format("0x4d47f5: timer {} of the 29 writes +0x{:x} of the own record", time.timer,
                                             FirstTimerOffset + 2 * time.timer));
     }
-    Kernel::WorldRuntime& runtime = world.Runtime();
     {
         // 0x4d475f..0x4d47d4 opens the record and 0x4d47fa..0x4d483e closes it.
         const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
@@ -87,7 +85,7 @@ Core::Expected<void, std::string> ApplyItemSpecialTime(const Protocol::Player::I
         return turnedOn;
     }
     // 0x4d4a2b
-    runtime.ui.field5767954 = 0;
+    world.GameUi().field5767954 = 0;
     return {};
 }
 

@@ -1630,7 +1630,7 @@ TEST(LoginSceneSessionTest, AnAccountReplyHoldsTheLoginUntilANoticeOpensTheAccou
 
     tested.Tap(Key::Enter);
     EXPECT_EQ(Harness::QuadsOf(tested.Frame(), NoticeBoxSlot), 1u);
-    EXPECT_EQ(tested.session.AccountReplyState(), std::optional<std::uint8_t>{0x0b});
+    EXPECT_EQ(tested.session.AccountReplyState(), std::optional<std::uint8_t>{std::uint8_t{0x0b}});
     tested.Tap(Key::Enter);
     EXPECT_EQ(tested.session.AccountReplyState(), std::nullopt);
     tested.TypeTheCredentials();

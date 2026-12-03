@@ -55,7 +55,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
 
 // The GameServer's login through ServerSession (FrontEnd/In/LoginReplies.cpp): the hello, the credentials, the
@@ -384,8 +383,13 @@ TEST(ServerSessionTest, TheAccountRepliesLeaveTheirState)
     Harness tested(IdentityObfuscation::Shared());
     ASSERT_NO_FATAL_FAILURE(tested.ReachWaitingCredentials());
     EXPECT_EQ(tested.session.AccountReplyState(), std::nullopt);
-    const std::array<std::pair<std::uint8_t, std::uint8_t>, 4> replies{
-        {{0x12, 0x0c}, {0x03, 0x3f}, {0x04, 0x41}, {0x05, 0x45}}};
+    // A struct and not a std::pair, which MSVC warns about (C4242) when built from int literals.
+    struct Reply
+    {
+        std::uint8_t subcode;
+        std::uint8_t state;
+    };
+    const std::array<Reply, 4> replies{{{0x12, 0x0c}, {0x03, 0x3f}, {0x04, 0x41}, {0x05, 0x45}}};
 
     for (const auto& [subcode, state] : replies)
     {
@@ -429,7 +433,7 @@ TEST(ServerSessionTest, TheNextStateWriteReplacesTheAccountReply)
     ASSERT_NO_FATAL_FAILURE(tested.ReachLoginResult());
     tested.socket.reads = {Bytes({0xC1, 0x05, 0xF1, 0x05, 0x01})};
     static_cast<void>(tested.session.Poll());
-    ASSERT_EQ(tested.session.AccountReplyState(), std::optional<std::uint8_t>{0x44});
+    ASSERT_EQ(tested.session.AccountReplyState(), std::optional<std::uint8_t>{std::uint8_t{0x44}});
 
     tested.socket.reads = {FromTheGameServer(LoginResult(1), tested.gameServerSends)};
     static_cast<void>(tested.session.Poll());
@@ -438,7 +442,7 @@ TEST(ServerSessionTest, TheNextStateWriteReplacesTheAccountReply)
 
     tested.socket.reads = {Bytes({0xC1, 0x05, 0xF1, 0x05, 0x01})};
     static_cast<void>(tested.session.Poll());
-    ASSERT_EQ(tested.session.AccountReplyState(), std::optional<std::uint8_t>{0x44});
+    ASSERT_EQ(tested.session.AccountReplyState(), std::optional<std::uint8_t>{std::uint8_t{0x44}});
     tested.session.Start();
     EXPECT_EQ(tested.session.AccountReplyState(), std::nullopt);
 }

@@ -227,9 +227,9 @@ TEST(LoginRepliesTest, TheCreationAndTheChangeResultsOnlyLeaveTheirState)
     replies.session.state = SessionState::WaitingCredentials;
 
     ASSERT_NO_FATAL_FAILURE(replies.Receive(OnAccountCreationResult, Bytes({0xC1, 0x05, 0xF1, 0x12, 0x01}), false));
-    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{0x0b});
+    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{std::uint8_t{0x0b}});
     ASSERT_NO_FATAL_FAILURE(replies.Receive(OnPasswordChangeResult, Bytes({0xC1, 0x05, 0xF1, 0x05, 0x02}), true));
-    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{0x46});
+    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{std::uint8_t{0x46}});
 
     EXPECT_EQ(replies.session.state, SessionState::WaitingCredentials);
     EXPECT_TRUE(replies.session.trace.empty());
@@ -245,12 +245,12 @@ TEST(LoginRepliesTest, TheQuestionAndTheAnswerKeepTheirTexts)
 
     ASSERT_NO_FATAL_FAILURE(
         replies.Receive(OnPasswordQuestion, WithTheText(Bytes({0xC1, 0, 0xF1, 0x03, 0x01}), "Mascota?", 30), false));
-    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{0x3e});
+    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{std::uint8_t{0x3e}});
     ASSERT_NO_FATAL_FAILURE(
         replies.Receive(OnPasswordAnswer, WithTheText(Bytes({0xC1, 0, 0xF1, 0x04, 0x01}), "clave", 10), false));
-    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{0x40});
+    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{std::uint8_t{0x40}});
     ASSERT_NO_FATAL_FAILURE(replies.Receive(OnPasswordQuestion, Bytes({0xC1, 0x05, 0xF1, 0x03, 0x00}), false));
-    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{0x3f});
+    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{std::uint8_t{0x3f}});
 
     EXPECT_EQ(replies.flow.passwordQuestion, "Mascota?");
     EXPECT_EQ(replies.flow.passwordAnswer, "clave");
@@ -267,7 +267,7 @@ TEST(LoginRepliesTest, AnAccountReplyWithoutACaseOrThatDoesNotReadLeavesTheState
     ASSERT_NO_FATAL_FAILURE(replies.Receive(OnPasswordAnswer, Bytes({0xC1, 0x05, 0xF1, 0x04, 0x04}), false));
     ASSERT_NO_FATAL_FAILURE(replies.Receive(OnPasswordChangeResult, Bytes({0xC1, 0x04, 0xF1, 0x05}), false));
 
-    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{0x0c});
+    EXPECT_EQ(replies.flow.accountReplyState, std::optional<std::uint8_t>{std::uint8_t{0x0c}});
     EXPECT_EQ(replies.session.sink.lines,
               Lines{"[warning] ignoring the password change's result (F1 05): no se puede leer"});
 }

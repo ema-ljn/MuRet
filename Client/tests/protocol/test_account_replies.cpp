@@ -48,9 +48,20 @@ std::vector<std::byte> WithTheText(std::vector<std::byte> head, std::string_view
     return head;
 }
 
-template <typename Read>
-void ExpectTheStates(Read read, std::uint8_t subcode,
-                     std::initializer_list<std::pair<std::uint8_t, std::optional<std::uint8_t>>> cases)
+// A struct and not a std::pair, which MSVC warns about (C4242) when built from int literals.
+struct StateCase
+{
+    std::uint8_t result;
+    std::optional<std::uint8_t> state;
+};
+
+// The byte as the case's state: built from an int literal, std::optional warns too.
+constexpr std::optional<std::uint8_t> State(std::uint8_t value)
+{
+    return value;
+}
+
+template <typename Read> void ExpectTheStates(Read read, std::uint8_t subcode, std::initializer_list<StateCase> cases)
 {
     for (const auto& [result, state] : cases)
     {
@@ -64,19 +75,21 @@ void ExpectTheStates(Read read, std::uint8_t subcode,
 // 0x4e2d9c: 0 gives 0x0c, 1 gives 0x0b and 2 gives 0x0d; another result writes nothing (0x4e2dac).
 TEST(AccountRepliesTest, TheCreationResultGivesItsState)
 {
-    ExpectTheStates(&ReadAccountCreationResult, 0x12, {{0, 0x0c}, {1, 0x0b}, {2, 0x0d}, {3, std::nullopt}});
+    ExpectTheStates(&ReadAccountCreationResult, 0x12,
+                    {{0, State(0x0c)}, {1, State(0x0b)}, {2, State(0x0d)}, {3, std::nullopt}});
 }
 
 // 0x4e2f24, by the table of 0x4e5fe8: 1 gives 0x44, 0 gives 0x45, 2 gives 0x46 and 3 gives 0x47; above 3, nothing.
 TEST(AccountRepliesTest, ThePasswordChangeResultGivesItsState)
 {
-    ExpectTheStates(&ReadPasswordChangeResult, 0x05, {{1, 0x44}, {0, 0x45}, {2, 0x46}, {3, 0x47}, {4, std::nullopt}});
+    ExpectTheStates(&ReadPasswordChangeResult, 0x05,
+                    {{1, State(0x44)}, {0, State(0x45)}, {2, State(0x46)}, {3, State(0x47)}, {4, std::nullopt}});
 }
 
 // 0x4e2df4: 0 gives 0x3f without a text; another result but 1 writes nothing (0x4e2dff).
 TEST(AccountRepliesTest, ThePasswordQuestionWithoutItsTextGivesItsState)
 {
-    ExpectTheStates(&ReadPasswordQuestion, 0x03, {{0, 0x3f}, {2, std::nullopt}});
+    ExpectTheStates(&ReadPasswordQuestion, 0x03, {{0, State(0x3f)}, {2, std::nullopt}});
 }
 
 // 0x4e2e05..0x4e2e55: with 1, the 30 bytes at pkt[5] with the XOR of 0x6c82e4 and the text up to its first 0, and the
@@ -86,7 +99,7 @@ TEST(AccountRepliesTest, ThePasswordQuestionDecodesItsThirtyBytes)
     const auto reply = ReadPasswordQuestion(PacketOf(WithTheText(Bytes({0xc1, 0, 0xf1, 0x03, 1}), "Mascota?", 30)));
 
     ASSERT_TRUE(reply.HasValue());
-    EXPECT_EQ(reply.Value().state, std::optional<std::uint8_t>{0x3e});
+    EXPECT_EQ(reply.Value().state, std::optional<std::uint8_t>{std::uint8_t{0x3e}});
     EXPECT_EQ(reply.Value().text, std::optional<std::string>{"Mascota?"});
 }
 
@@ -110,7 +123,8 @@ TEST(AccountRepliesTest, AQuestionWithoutItsZeroGoesOnWithWhatFollows)
 // 0x4e2e74, by the table of 0x4e5fd8: 0 gives 0x41, 2 gives 0x42 and 3 gives 0x43; above 3, nothing.
 TEST(AccountRepliesTest, ThePasswordAnswerWithoutItsTextGivesItsState)
 {
-    ExpectTheStates(&ReadPasswordAnswer, 0x04, {{0, 0x41}, {2, 0x42}, {3, 0x43}, {4, std::nullopt}});
+    ExpectTheStates(&ReadPasswordAnswer, 0x04,
+                    {{0, State(0x41)}, {2, State(0x42)}, {3, State(0x43)}, {4, std::nullopt}});
 }
 
 // 0x4e2e89..0x4e2ed9: with 1, the 10 bytes at pkt[5] with the same XOR and the text, and the state 0x40.
@@ -119,7 +133,7 @@ TEST(AccountRepliesTest, ThePasswordAnswerDecodesItsTenBytes)
     const auto reply = ReadPasswordAnswer(PacketOf(WithTheText(Bytes({0xc1, 0, 0xf1, 0x04, 1}), "clave", 10)));
 
     ASSERT_TRUE(reply.HasValue());
-    EXPECT_EQ(reply.Value().state, std::optional<std::uint8_t>{0x40});
+    EXPECT_EQ(reply.Value().state, std::optional<std::uint8_t>{std::uint8_t{0x40}});
     EXPECT_EQ(reply.Value().text, std::optional<std::string>{"clave"});
 }
 

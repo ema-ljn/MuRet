@@ -45,7 +45,6 @@
 #include "Scenes/SceneContext.h"
 #include "Kernel/SceneId.h"
 #include "Actors/SkillHits.h"
-#include "Kernel/WorldRuntime.h"
 #include "Effects/GroundEffectDrawing.h"
 #include "Effects/WizardEffects.h"
 #include "Kernel/WorldState.h"
@@ -383,7 +382,6 @@ Effects::ArrowStepContext ArrowContext(GameFrame& frame, const std::function<dou
 
 Core::Expected<void, std::string> StepTheJoints(GameFrame& frame)
 {
-    auto& runtime = frame.context.world->Runtime();
     const auto& terrain = StepTerrain(frame);
     const std::function<double(float, float)> terrainHeight = TerrainHeightOf(frame);
     // 0x53ae6d: the 0x60f/0xb of the arrow 0xf8 with skill 1 makes it hit from the joints' step.
@@ -395,7 +393,7 @@ Core::Expected<void, std::string> StepTheJoints(GameFrame& frame)
         frame.context.world->HeroIndex() < actors.size() ? &actors[frame.context.world->HeroIndex()] : nullptr;
     // 0x539a50..0x539add and 0x53b569..0x53b5b1: the 0x613 of width 80 and the hero's 0x61c/0 read the siege and
     // 0x5f82c0's attribute and send the hero's targets.
-    const Joints::JointKernels::VolleyServices volley{.siegeActive = runtime.castleFlags.siegeActive,
+    const Joints::JointKernels::VolleyServices volley{.siegeActive = frame.context.world->CastleFlags().siegeActive,
                                                       .attributes = terrain.attributes.get(),
                                                       .neighbours = Terrain::TerrainAttributeNeighboursOf(terrain),
                                                       .skillHits = [&frame](const Actors::SkillHitsRequest& request)

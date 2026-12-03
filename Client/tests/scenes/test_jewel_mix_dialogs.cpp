@@ -161,7 +161,7 @@ TEST(JewelMixDialogsTest, TheChaosMixModeButtonsLeaveTheModeAndClose)
         EXPECT_EQ(runtime.chaosMix.chaosMixMode, 1);
         EXPECT_EQ(tested.world->Dialogs().current, 0);
         EXPECT_TRUE(tested.world->Mouse().pendingClick);
-        EXPECT_FALSE(runtime.lastSoundId.has_value());
+        EXPECT_FALSE(tested.world->LastSoundId().has_value());
         tested.world->Dialogs().current = 0x8e;
         tested.world->Dialogs().pending = 0x94;
         ASSERT_TRUE(tested.Click(395, 180).HasValue());
@@ -245,9 +245,9 @@ TEST(JewelMixDialogsTest, ChoosingTheSoulAndTwentyAsksAndTheYesSendsBc00)
 
         ASSERT_TRUE(tested.Click(YesX, AnswerY).HasValue());
         EXPECT_EQ(tested.world->Dialogs().current, 0xa5);
-        EXPECT_EQ(runtime.trade.warningByte, 1);
+        EXPECT_EQ(tested.world->Trade().warningByte, 1);
         EXPECT_EQ(runtime.chaosMix.field6e5798, 1);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+        EXPECT_EQ(tested.world->LastSoundId(), Client::Audio::SoundId{0x19});
         ASSERT_EQ(tested.sent.size(), 1u);
         EXPECT_EQ(tested.sent[0].delivery, Client::Network::Delivery::Clear);
         EXPECT_TRUE(SameBytes(Xor32Decode(tested.sent[0].packet).Bytes(), Bytes({0xc1, 0x06, 0xbc, 0x00, 0x01, 0x01})));
@@ -262,7 +262,6 @@ TEST(JewelMixDialogsTest, MissingJewelsWarnAndTheNoReturnsToTheChoice)
     for (const std::int32_t map : Maps)
     {
         JewelMixDialogs tested(map);
-        auto& runtime = tested.Runtime();
         tested.Fill(BlessJewel, 0, 12);
         tested.world->Dialogs().current = 0xa2;
         tested.Jewels().kind = 0;
@@ -278,7 +277,7 @@ TEST(JewelMixDialogsTest, MissingJewelsWarnAndTheNoReturnsToTheChoice)
         EXPECT_EQ(tested.world->Dialogs().current, Client::Ui::ServerTimeDialog);
         EXPECT_EQ(tested.Jewels().price, 500000);
         ASSERT_TRUE(tested.Click(NoX, AnswerY).HasValue());
-        EXPECT_EQ(runtime.trade.warningByte, 2);
+        EXPECT_EQ(tested.world->Trade().warningByte, 2);
         EXPECT_EQ(tested.world->Dialogs().current, 0xa2);
         EXPECT_TRUE(tested.sent.empty());
 

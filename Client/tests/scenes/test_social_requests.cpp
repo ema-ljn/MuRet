@@ -120,7 +120,7 @@ struct Game
         hero.byte88 = 1;
         Name(hero.name, "Tejon");
         world.SetHero(0);
-        world.Runtime().drawingEnabled = true;
+        world.DrawingEnabled() = true;
     }
     Client::Kernel::WorldEntryResources Resources()
     {
@@ -313,7 +313,7 @@ TEST_P(SocialRequestsTest, AFarChosenOrAnOpenShopSendsNoTrade)
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 4 * CellRandoms).State());
 
     game->world.Panels().personalShop = 0;
-    game->world.Runtime().drawingEnabled = false;
+    game->world.DrawingEnabled() = false;
     outcome = Client::Social::RequestATrade(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().notices.empty());
@@ -330,7 +330,7 @@ TEST_P(SocialRequestsTest, PartyInvitesTheChosenAndKeepsItsKey)
     ASSERT_EQ(outcome.Value().notices.size(), 1U);
     EXPECT_EQ(outcome.Value().notices[0].formatted, "invitaste a Brezal");
     ExpectSent(0, {0xc1, 5, 0x40, 0x04, 0x56});
-    EXPECT_EQ(game->world.Runtime().party.requestKey, NearKey);
+    EXPECT_EQ(game->world.Party().requestKey, NearKey);
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 4 * CellRandoms + C3Randoms).State());
 }
 
@@ -338,10 +338,9 @@ TEST_P(SocialRequestsTest, PartyInvitesTheChosenAndKeepsItsKey)
 TEST_P(SocialRequestsTest, OnlyTheLeaderInvites)
 {
     Choose(1);
-    auto& runtime = game->world.Runtime();
     game->world.Hud().partyCount = 2;
-    Name(runtime.party.slots[0].name, "Zorzal");
-    Name(runtime.party.slots[1].name, "Tejon");
+    Name(game->world.Party().slots[0].name, "Zorzal");
+    Name(game->world.Party().slots[1].name, "Tejon");
     auto outcome = Client::Social::RequestAParty(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_EQ(outcome.Value().notices,
@@ -350,7 +349,7 @@ TEST_P(SocialRequestsTest, OnlyTheLeaderInvites)
     EXPECT_TRUE(m_sent.empty());
     EXPECT_EQ(m_random.State(), CrtRandom(Seed).State());
 
-    Name(runtime.party.slots[0].name, "Tejon");
+    Name(game->world.Party().slots[0].name, "Tejon");
     outcome = Client::Social::RequestAParty(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_EQ(m_sent.size(), 1U);
@@ -616,8 +615,8 @@ TEST_P(CommandsWindowTest, ThePartyCommandsInviteOrFollow)
 
     Client::Kernel::WorldRuntime& runtime = game->world.Runtime();
     game->world.Hud().partyCount = 2;
-    Name(runtime.party.slots[0].name, "Tejon");
-    Name(runtime.party.slots[1].name, "Brezal");
+    Name(game->world.Party().slots[0].name, "Tejon");
+    Name(game->world.Party().slots[1].name, "Brezal");
     ASSERT_TRUE(RightClick(3, 1).HasValue());
     EXPECT_EQ(Window().states[3], 0);
     EXPECT_EQ(m_sent.size(), 1U);
@@ -635,7 +634,7 @@ TEST_P(CommandsWindowTest, TheWhisperAndTheDuelCommands)
 
     ASSERT_TRUE(RightClick(11, 1).HasValue());
     ExpectSent(0, {0xc1, 0x0f, 0xaa, 0x04, 0x56, 'B', 'r', 'e', 'z', 'a', 'l', 0, 0, 0, 0});
-    Client::Kernel::DuelState& duel = game->world.Runtime().duel;
+    Client::Kernel::DuelState& duel = game->world.Duel();
     duel.active = 1;
     Name(duel.rivalName, "Brezal");
     ASSERT_TRUE(RightClick(11, 1).HasValue());
@@ -831,7 +830,7 @@ TEST_P(GuildCommandsTest, TheGuildChatCommandAsksTheChosenOrTheOneInFront)
     ExpectSentInTheClear(1, {0xc1, 0x05, 0x50, 0x04, 0x56});
     EXPECT_EQ(game->world.Runtime().guild.requester, 0x0456);
 
-    game->world.Runtime().drawingEnabled = false;
+    game->world.DrawingEnabled() = false;
     asked = Client::Hud::RequestAGuildJoin(ChatContext());
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     EXPECT_TRUE(asked.Value().handled);

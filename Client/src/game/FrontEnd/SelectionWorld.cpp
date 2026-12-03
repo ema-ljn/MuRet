@@ -485,7 +485,7 @@ SelectionWorld::DrawObjects(Kernel::WorldState& world, const SelectionWorldFrame
                                       .systemTime = [systemTime]() { return systemTime; },
                                       .scene = SelectionScene,
                                       .objectDrawCounter = &world.Runtime().worldObjects.drawCounter,
-                                      .crywolf = &world.Runtime().crywolf};
+                                      .crywolf = &world.Crywolf()};
     if (auto drawn = WorldObjects::DrawGameWorldObjects(frame.batch, m_models, FrameObjects(), frame.polygon,
                                                         &FrameLighting(), frame.frameClock, pass);
         !drawn.HasValue())

@@ -39,12 +39,12 @@
 #include "Session/ModuleStates.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "Kernel/ItemState.h"
 #include "Effects/ModelEffects.h"
 
+#include "Kernel/PetStats.h"
 #include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Audio/SoundId.h"
@@ -578,7 +578,7 @@ TEST_F(InventoryReplyTest, TheDarkHorseInTheGridAddsItsDefenseOption)
 {
     Stage grid = Fresh();
     grid.world.OwnCharacter().agility = 205;
-    grid.world.Runtime().pets[Client::Kernel::DarkHorsePetStats].level = 3;
+    grid.world.PetStats()[Client::Kernel::DarkHorsePetStats].level = 3;
 
     const auto placed = Client::Items::PlaceInventoryItem(12, ItemBytes(DarkHorse), grid.Resources());
 
@@ -622,7 +622,7 @@ TEST_F(InventoryReplyTest, TheDarkHorseOptionSkipsAnEarlierOneInTheFirstPlace)
     Stage tested = Fresh();
     tested.world.OwnRecordDepth() = 1;
     tested.world.OwnCharacter().agility = 0xffff;
-    tested.world.Runtime().pets[Client::Kernel::DarkHorsePetStats].level = 200;
+    tested.world.PetStats()[Client::Kernel::DarkHorsePetStats].level = 200;
 
     ItemState second;
     second.id = DarkHorse;
@@ -952,7 +952,6 @@ TEST_F(InventoryReplyTest, TheItemMoveResultPlacesTheItemOrPutsItBack)
     const std::unique_ptr<Stage> testedOnHeap = FreshOnTheHeap();
     Stage& tested = *testedOnHeap;
     tested.PublishedHero();
-    Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
     tested.world.GameUi().field78abb39 = 1;
     tested.world.Cursor().item.id = Apple;
     tested.world.Cursor().item.occupied = 1;
@@ -964,7 +963,7 @@ TEST_F(InventoryReplyTest, TheItemMoveResultPlacesTheItemOrPutsItBack)
     EXPECT_EQ(tested.world.GameUi().field78abb39, 0);
     EXPECT_EQ(tested.world.Cursor().count, 0);
     EXPECT_EQ(tested.Cell(9).id, Apple);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x1d});
 
     Stage refused = Fresh();
     refused.PublishedHero();
@@ -1157,14 +1156,13 @@ TEST_F(InventoryReplyTest, TheItemPutAndTheEquipmentOfOthers)
 {
     Stage tested = Fresh();
     ActorState& hero = tested.PublishedHero();
-    Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
     tested.world.Cursor().count = 1;
     const auto put = Client::Items::In::ApplyItemPut(
         Client::Protocol::Items::ItemPut{.slot = 12 + 4, .item = ItemBytes(Apple)}, tested.Resources());
     ASSERT_TRUE(put.HasValue()) << put.Error();
     EXPECT_EQ(tested.world.Cursor().count, 0);
     EXPECT_EQ(tested.Cell(4).id, Apple);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x45});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x45});
 
     hero.key = 0x1234;
     const auto nobody = Client::Items::In::ApplyEquipmentChange(

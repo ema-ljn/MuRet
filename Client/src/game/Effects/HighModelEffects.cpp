@@ -30,7 +30,6 @@
 #include "Actors/SkillHits.h"
 #include "Effects/WaveEffects.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Effects/GameModelEffects.h"
 #include "Effects/ColoredDecals.h"
@@ -582,8 +581,7 @@ Core::Expected<void, std::string> StepTheSiegeAura(Effects::ModelEffect& effect,
     const double clock = D(context.worldClock);
     if (owner != nullptr && owner->alive)
     {
-        effect.objectState.hiddenMesh =
-            context.world.Runtime().castleFlags.siegeActive ? std::int16_t{-1} : std::int16_t{-2};
+        effect.objectState.hiddenMesh = context.world.CastleFlags().siegeActive ? std::int16_t{-1} : std::int16_t{-2};
         effect.life = HeldLife;
         const auto wave = Math::Detail::SineProductPC53(clock * WaveRate, WaveDepth);
         if (!wave)

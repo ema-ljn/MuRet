@@ -219,7 +219,7 @@ TEST(ServerSessionTest, TheCrywolfPacketsAreReadByTheirRows)
     ASSERT_TRUE(tested.session.Poll().HasValue());
     EXPECT_EQ(tested.RoutedReceptions(), 3u);
     EXPECT_EQ(tested.CountLogged(LogLevel::Warning, "se ignora el paquete de evento BD: no se puede leer"), 1u);
-    const auto& ui = world->world.Runtime().crywolf.ui;
+    const auto& ui = world->world.Crywolf().ui;
     EXPECT_EQ(ui.light, 7);
     EXPECT_EQ(ui.altars, (std::array<std::uint8_t, 5>{0x11, 0x12, 0x13, 0x14, 0x15}));
     EXPECT_EQ(ui.byte723bed, 3);
@@ -517,7 +517,7 @@ TEST(ServerSessionTest, TheTradeRequestInClearIsAnsweredWithTwoRandomsOfTheWorld
                                  "el pedido de comercio (36) no llegó cifrado: se le avisa al GameServer (F1 03)"),
               1u);
     EXPECT_EQ(tested.RoutedReceptions(), 1u);
-    EXPECT_EQ(world->world.Runtime().trade.otherName[0], std::byte{0});
+    EXPECT_EQ(world->world.Trade().otherName[0], std::byte{0});
 }
 
 // 04 § La vida y el maná: the 26 and the 27 reach the world also before the F3 03 (0x4d3510 and 0x4d3820 do not look
@@ -1150,12 +1150,12 @@ TEST(ServerSessionTest, GuildWarOutcomeIsReadByItsRowWithItsRawPresentByte)
     const auto world = std::make_unique<BareWorld>();
     Harness tested(IdentityObfuscation::Shared(), Settings(), &world->resources);
     ASSERT_NO_FATAL_FAILURE(tested.ReachLoggedIn());
-    const auto before = world->world.Runtime().guildBattle.guildWarOutcome.present;
+    const auto before = world->world.GuildBattle().guildWarOutcome.present;
     tested.socket.reads = {Bytes({0xc1, 5, 0xf3, 0x24, 255})};
     const auto polled = tested.session.Poll();
     ASSERT_TRUE(polled.HasValue()) << polled.Error();
     EXPECT_EQ(tested.RoutedReceptions(), 1u);
     EXPECT_FALSE(tested.Logged(LogLevel::Warning, "no tiene handler"));
-    EXPECT_EQ(world->world.Runtime().guildBattle.guildWarOutcome.present, before);
+    EXPECT_EQ(world->world.GuildBattle().guildWarOutcome.present, before);
 }
 } // namespace

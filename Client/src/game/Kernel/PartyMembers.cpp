@@ -52,7 +52,7 @@ void MatchThePartyMembers(WorldState& world, std::size_t index)
     const std::string_view name = NameView(actor.name);
     for (std::size_t at = 0; at < PartyMemberCount(runtime); ++at)
     {
-        PartySlot& slot = runtime.party.slots[at];
+        PartySlot& slot = world.Party().slots[at];
         if (slot.actorIndex != PartyMemberNotSearched)
             continue;
         slot.actorFlags = 0;
@@ -70,7 +70,7 @@ void MarkTheMissingMembers(WorldState& world)
     const std::string_view hero = NameView(world.Hero().name);
     for (std::size_t at = 0; at < PartyMemberCount(runtime); ++at)
     {
-        PartySlot& slot = runtime.party.slots[at];
+        PartySlot& slot = world.Party().slots[at];
         if (slot.actorIndex >= 0)
             continue;
         slot.actorFlags = 0;

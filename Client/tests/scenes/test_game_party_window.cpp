@@ -253,7 +253,7 @@ protected:
             for (std::size_t at = 0; at < text.size(); ++at)
                 name[at] = static_cast<std::byte>(text[at]);
         };
-        Client::Kernel::PartyState& party = Runtime().party;
+        Client::Kernel::PartyState& party = m_world->Party();
         setName(m_world->Hero().name, "Tejon");
         setName(party.slots[0].name, "Tejon");
         party.slots[0] = {.name = party.slots[0].name,
@@ -327,7 +327,7 @@ TEST_P(GamePartyWindowTest, ThePLetterOpensThePartyAndAsksForItsList)
     EXPECT_EQ(m_world->Panels().party, 1);
     EXPECT_EQ(m_world->Hud().partyCount, 0);
     EXPECT_EQ(requests.requests, (std::vector<std::string>{"C1 03 42 "}));
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_world->GameUi().mouseOnUi, 0);
 
     // 0x5e3cb5: the next step looks at the mouse from 0x78a7068's corner, which without a drawing is still (0, 0).
@@ -403,7 +403,7 @@ TEST_P(GamePartyWindowTest, TheCloseButtonClosesTheParty)
     EXPECT_TRUE(mouse.leftHeld);
     EXPECT_EQ(mouse.updateTime, 0);
     EXPECT_EQ(mouse.updateTimeMax, 6);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_random.State(), Seed);
 }
 
@@ -429,7 +429,7 @@ TEST_P(GamePartyWindowTest, WithMembersTheKickButtonsSendTheLeave)
         for (std::size_t at = 0; at < text.size(); ++at)
             name[at] = static_cast<std::byte>(text[at]);
     };
-    Client::Kernel::PartyState& party = Runtime().party;
+    Client::Kernel::PartyState& party = m_world->Party();
     setName(party.slots[0].name, "Arbusto");
     party.slots[0].number = 4;
     setName(party.slots[1].name, "Brezal");
@@ -447,7 +447,7 @@ TEST_P(GamePartyWindowTest, WithMembersTheKickButtonsSendTheLeave)
     ASSERT_TRUE(step(Left + 0x8c, Top + 0x37 + 0x23).HasValue());
     EXPECT_EQ(requests.requests, (std::vector<std::string>{"C1 04 43 07 "}));
     EXPECT_FALSE(m_world->Mouse().pendingClick);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_EQ(m_world->GameUi().mouseOnUi, 1);
     EXPECT_EQ(m_random.State(), Seed);
 
@@ -734,7 +734,7 @@ TEST_P(GamePartyWindowTest, TheKickButtonPressesAndShowsItsHelp)
 
     m_sprites.Begin(Screen640);
     m_text.texts.clear();
-    Client::Kernel::PartyState& party = Runtime().party;
+    Client::Kernel::PartyState& party = m_world->Party();
     auto& heroName = m_world->Hero().name;
     std::copy_n(party.slots[1].name.begin(), heroName.size(), heroName.begin());
     ASSERT_TRUE(Draw(0, 0).HasValue());

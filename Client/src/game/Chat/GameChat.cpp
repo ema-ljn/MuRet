@@ -226,14 +226,14 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
         .overlayMode = context.world.Panels().overlayMode,
         .helpItem = context.world.Panels().helpItem,
         .setLabel = &context.world.ItemSets().byte9305,
-        .signsShown = &runtime.personalShop.signsShown,
+        .signsShown = &context.world.PersonalShop().signsShown,
         .ownLevel = [&context]() -> std::uint16_t
         {
             const Models::LogicalAccess access(context.world.OwnRecordDepth(), context.random,
                                                Models::OwnRecordCloseRandoms);
             return context.world.OwnCharacter().level;
         },
-        .duelActive = runtime.duel.active != 0,
+        .duelActive = context.world.Duel().active != 0,
         .endTheDuel = [&context]() -> Core::Expected<void, std::string>
         {
             if (!context.send)
@@ -677,11 +677,11 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     // 0x4b55b3..0x4b560f: with 0x78aba60 at 1, what was typed is the personal shop's title and is not said: with
     // 0x5ebbd0 the strcpy to 0x78aba64; if not, the text 1130 of type 1 without a name (0x6e57a4, ""). Then, the jump
     // to 0x4b8886.
-    if (runtime.personalShop.dialogMode == ShopTitleDialogMode)
+    if (context.world.PersonalShop().dialogMode == ShopTitleDialogMode)
     {
         const std::string_view typed = Ui::CStringOf(input.messageBuffer);
         if (Ui::IsAShopTitle(typed, context.filter))
-            runtime.personalShop.ownTitle = std::string(typed);
+            context.world.PersonalShop().ownTitle = std::string(typed);
         else if (auto said = AddNotice(context, BadShopTitleText, Ui::SystemMessage, "0x4b5607"); !said.HasValue())
             return said;
         ForgetWhatWasTyped(runtime, input, ui);
@@ -689,7 +689,7 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     }
     // 0x4b5614..0x4b561e and 0x4b8888: with the serial number input (0x77f3b6b), nothing more: it is not said, the
     // buffer is not emptied and the field is not closed.
-    if (runtime.serialEntry)
+    if (context.world.SerialEntry())
         return {};
     auto said = SayWhatWasTyped(context);
     if (!said.HasValue())

@@ -567,7 +567,7 @@ TEST_F(WorldTransitionsMapsTest, AGameServerCanReturnToSelectionAndEnterAgain)
     ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::WaitingCharacterList);
     EXPECT_EQ(tested.world.HeroIndex(), firstSlot);
     EXPECT_EQ(Client::Maps::Number(tested.world.CurrentMap()), -1);
-    EXPECT_EQ(tested.world.Runtime().orderedScene, Client::Kernel::SceneId::CharacterSelect);
+    EXPECT_EQ(tested.world.OrderedScene(), Client::Kernel::SceneId::CharacterSelect);
     EXPECT_FALSE(tested.world.DrawTail().damage[0].alive);
     online.socket.reads = {EntryPacket(serials)};
     static_cast<void>(online.session.Poll());
@@ -721,7 +721,7 @@ TEST_F(WorldTransitionsMapsTest, LeavingChaosCastleKeepsTheUiPrefixBeforeAnyEqui
                                                        Transition::PlayerKey, resources, publisher);
     ASSERT_FALSE(result.HasValue());
     EXPECT_EQ(result.Error().find("0x4c7b34"), std::string::npos) << result.Error();
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x9e});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x9e});
     EXPECT_EQ(Client::Maps::Number(tested.world.CurrentMap()), 0);
     EXPECT_EQ(publisher.confirmations, 0);
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, 9999999);
@@ -747,8 +747,8 @@ TEST(WorldTransitionsTest, TransitionClosersKeepSeniorBusyAsALocalWarningWithout
     Client::FrontEnd::ClearSelectionInventory(tested->world, setupRandom);
     auto& runtime = tested->world.Runtime();
     tested->world.Panels().delegated.castleSiegeList = 1;
-    runtime.npcGrids.chaosBox[0].id = 1;
-    runtime.npcGrids.chaosBox[0].occupied = 0; // 661b90 mira type, no occupied.
+    tested->world.NpcGrids().chaosBox[0].id = 1;
+    tested->world.NpcGrids().chaosBox[0].occupied = 0; // 661b90 mira type, no occupied.
     const Client::Session::GamePanelSet panels(resources, {});
 
     auto result = Client::Session::CloseTransitionWindows(resources);
@@ -765,9 +765,8 @@ TEST(WorldTransitionsTest, TransitionClosersPreserveTheNpcTransportsFailureBefor
 {
     auto tested = std::make_unique<Transition>();
     auto resources = tested->Resources();
-    auto& runtime = tested->world.Runtime();
     tested->world.Panels().warehouse = 1;
-    runtime.npcGrids.grid[0].id = 1;
+    tested->world.NpcGrids().grid[0].id = 1;
     int npcPackets = 0;
     int genericPackets = 0;
     const Client::Session::GamePanelSet panels(
@@ -784,7 +783,7 @@ TEST(WorldTransitionsTest, TransitionClosersPreserveTheNpcTransportsFailureBefor
     EXPECT_NE(result.Error().find("falló el transporte del NPC"), std::string::npos) << result.Error();
     EXPECT_EQ(npcPackets, 1);
     EXPECT_EQ(genericPackets, 0);
-    EXPECT_EQ(runtime.npcGrids.grid[0].id, 0xffff);
+    EXPECT_EQ(tested->world.NpcGrids().grid[0].id, 0xffff);
     EXPECT_EQ(tested->world.Panels().warehouse, 1);
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(1, 1).State());
 }
@@ -807,9 +806,9 @@ TEST_F(WorldTransitionsMapsTest, TheChaosCastlePrefixHidesTheOldWindowsWithoutNo
         Publisher publisher;
         tested.dataRoot = m_dataRoot;
         auto& runtime = tested.world.Runtime();
-        runtime.audio = &playback;
+        tested.world.AudioPlayback() = &playback;
         Client::Sound::SoundRequests playbackRequests(&playback);
-        runtime.sounds = &playbackRequests;
+        tested.world.SoundRequests() = &playbackRequests;
         tested.world.CurrentMap() = Client::Maps::MapId{pass.from};
         runtime.movement.warpCounter = 9999999;
         const Letters letters;
@@ -828,7 +827,7 @@ TEST_F(WorldTransitionsMapsTest, TheChaosCastlePrefixHidesTheOldWindowsWithoutNo
                                            Transition::PlayerKey, tested.Resources(), publisher);
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(Client::Maps::Number(tested.world.CurrentMap()), pass.to);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x9e});
+        EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x9e});
         const bool fromChaos = pass.from >= 18 && pass.from <= 23;
         const bool toChaos = pass.to >= 18 && pass.to <= 23;
         const bool crossesChaos = fromChaos || toChaos;

@@ -182,7 +182,7 @@ protected:
         EXPECT_EQ(m_world.Runtime().movement.warpCounter, 30);
         ExpectSelectedPolygon();
         // The selection already left 0x7d3a101 at 1; F3 03 does not write it.
-        m_world.Runtime().drawingEnabled = true;
+        m_world.DrawingEnabled() = true;
     }
 
     void StartGame()

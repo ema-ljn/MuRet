@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Items/ItemsState.h"
+#include "Kernel/PetStats.h"
 #include "Tables/TextTable.h"
 #include "Protocol/Outgoing.h"
 #include "Protocol/PersonalShop/PersonalShop.h"
@@ -191,7 +192,7 @@ std::map<std::int32_t, std::int32_t>* PricesOf(Kernel::PersonalShopState& shops)
 // 0x5ea37f..0x5ea3f4: each grid item with its price above 0, at least one, and the title.
 bool TheShopIsReady(Kernel::WorldState& world)
 {
-    Kernel::PersonalShopState& shops = world.Runtime().personalShop;
+    Kernel::PersonalShopState& shops = world.PersonalShop();
     bool empty = true;
     for (const Kernel::ItemState& cell : world.Inventory().secondCells)
     {
@@ -218,7 +219,7 @@ bool TheShopIsReady(Kernel::WorldState& world)
 Core::Expected<void, std::string> PressTheOpenButton(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::PersonalShopState& shops = runtime.personalShop;
+    Kernel::PersonalShopState& shops = context.world.PersonalShop();
     context.world.Mouse().pendingClick = false;
     if (!TheShopIsReady(context.world))
     {
@@ -255,7 +256,7 @@ Core::Expected<void, std::string> SetThePrice(const Ui::GameUiContext& context,
                                               const Items::InventoryMoveContext& moves)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::PersonalShopState& shops = runtime.personalShop;
+    Kernel::PersonalShopState& shops = context.world.PersonalShop();
     // 0x5dc807..0x5dcd38: with the shop open, the C1 04 3F 03.
     if (shops.ownOpen != 0)
     {
@@ -293,8 +294,8 @@ Core::Expected<bool, std::string> AnswerThePriceDialog(const Ui::GameUiContext& 
                                                        const Items::InventoryMoveContext& moves)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::TradeState& trade = runtime.trade;
-    Kernel::PersonalShopState& shops = runtime.personalShop;
+    Kernel::TradeState& trade = context.world.Trade();
+    Kernel::PersonalShopState& shops = context.world.PersonalShop();
     if (trade.warningByte == Yes)
     {
         shops.dialogMode = 0;
@@ -302,8 +303,8 @@ Core::Expected<bool, std::string> AnswerThePriceDialog(const Ui::GameUiContext& 
         if (moves.services.items == nullptr)
             return Core::Unexpected(std::string("0x5dc7c3: 0x54d0f0 sin Item.bmd"));
         // 0x5dc7c3: the value of 0x78a59c8's item; the raven and the horse take it from their levels (0x54db28).
-        const Items::PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
-                                         .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
+        const Items::PetPriceLevels pets{.raven = context.world.PetStats()[Kernel::RavenPetStats].level,
+                                         .horse = context.world.PetStats()[Kernel::DarkHorsePetStats].level};
         auto value = Items::ItemPrice(runtime.items.dialogItem, *moves.services.items, PriceValueMode, pets);
         if (!value.HasValue())
             return Core::Unexpected(std::move(value).Error());
@@ -338,7 +339,7 @@ Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& cont
                                                    const Items::InventoryMoveContext& moves, std::int32_t kind)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::TradeState& trade = context.world.Trade();
     const std::uint8_t answer = trade.warningByte;
     if (answer != Yes && answer != No)
         return false;
@@ -379,7 +380,7 @@ Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& cont
         if (answer == No)
             return false;
         // 0x5d9c82..0x5da58d: with the owner's key (its low WORD), the 3F 06.
-        const Kernel::PersonalShopState& shops = runtime.personalShop;
+        const Kernel::PersonalShopState& shops = context.world.PersonalShop();
         if (shops.ownerKey == 0)
             return false;
         const auto slot = static_cast<std::uint8_t>(context.world.Cursor().slot78a6758 & 0xff);
@@ -434,7 +435,7 @@ Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& con
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::ChatInputState& input = context.world.ChatInput();
-    Kernel::PersonalShopState& shops = runtime.personalShop;
+    Kernel::PersonalShopState& shops = context.world.PersonalShop();
     bool& click = context.world.Mouse().pendingClick;
     const auto in = [&context](std::int32_t left, std::int32_t right)
     {
@@ -492,7 +493,7 @@ Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& con
         return {};
     // 0x626251..0x626291: the OK answers 1 with a non-empty title (0x78aba64) or a price above 0 (signed);
     // otherwise, 2. 0x6c932e is the answer that the window's step (0x5ea2f1) and the price's (0x5dc79e) look at.
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::TradeState& trade = context.world.Trade();
     trade.warningByte = static_cast<std::uint8_t>(No);
     if (ok && ((shops.dialogMode == ShopTitleMode && !shops.ownTitle.empty()) ||
                (shops.dialogMode == ShopPriceMode && input.typedMoney > 0)))
@@ -579,10 +580,9 @@ Core::Expected<void, std::string> AnswerTheConfirmBox(const Ui::GameUiContext& c
 {
     if (id != OpenShopConfirm || (answer != Yes && answer != No))
         return {};
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (answer == Yes)
     {
-        const std::string& title = runtime.personalShop.ownTitle;
+        const std::string& title = context.world.PersonalShop().ownTitle;
         if (auto sent = SendInC3(context, Shop::WriteOpenShop(TitleBytes(title)), "0x62378b"); !sent.HasValue())
             return sent;
         // 0x623daa: 0x657a90, with what closes sending its own (the 3D, the 3F 07 and the 31).
@@ -601,8 +601,8 @@ Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiCont
     if (!panels.IsOpen(Ui::PersonalShopPanel) && !panels.IsOpen(Ui::OtherShopPanel))
         return {};
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::PersonalShopState& shops = runtime.personalShop;
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::PersonalShopState& shops = context.world.PersonalShop();
+    Kernel::TradeState& trade = context.world.Trade();
     if (shops.mode != Kernel::OwnShopView)
         return {};
     // 0x5ea2f1..0x5ea310.
@@ -642,11 +642,10 @@ Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiCont
 Core::Expected<bool, std::string> StepTheWarningAnswers(const Ui::GameUiContext& context,
                                                         const Items::InventoryMoveContext& moves)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const std::int32_t kind = runtime.trade.warningKind;
+    const std::int32_t kind = context.world.Trade().warningKind;
     if (kind >= 1 && kind <= PriceWarningKind)
         return AnswerTheWarning(context, moves, kind);
-    if (runtime.personalShop.dialogMode == ShopPriceMode)
+    if (context.world.PersonalShop().dialogMode == ShopPriceMode)
         return AnswerThePriceDialog(context, moves);
     return true;
 }

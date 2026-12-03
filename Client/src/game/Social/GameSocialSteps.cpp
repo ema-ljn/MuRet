@@ -7,7 +7,6 @@
 #include "Protocol/Outgoing.h"
 #include "Protocol/Social/Trade.h"
 #include "Ui/GameUiContext.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ChatInput.h"
 #include "Ui/Dialogs.h"
@@ -88,7 +87,6 @@ Core::Expected<void, std::string> SendInC3(const Ui::GameUiContext& context, Pro
 // 0x5ece4c..0x5eceae.
 void PressTheMoneyButton(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     context.world.Mouse().pendingClick = false;
     Ui::PushDialog(context.world.Dialogs(), MoneyDialog);
     Ui::ResetTheTextBuffers(context.world.ChatInput(), false);
@@ -97,15 +95,14 @@ void PressTheMoneyButton(const Ui::GameUiContext& context)
     context.world.GameUi().chatOpen = false;
     context.world.ChatInput().moneyField = 1;
     context.world.ChatInput().typedMoney = 0;
-    runtime.trade.field78abacc = MoneyButtonMark;
+    context.world.Trade().field78abacc = MoneyButtonMark;
     context.world.RequestSound(ButtonSound);
 }
 
 // 0x5ecf2d..0x5ed476.
 Core::Expected<void, std::string> PressTheOkButton(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::TradeState& trade = context.world.Trade();
     context.world.Mouse().pendingClick = false;
     context.world.RequestSound(ButtonSound);
     if (context.world.Cursor().count != 0)
@@ -125,12 +122,11 @@ Core::Expected<void, std::string> PressTheOkButton(const Ui::GameUiContext& cont
 // 0x5ed4cc..0x5ed936.
 Core::Expected<void, std::string> PressTheCancelButton(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     context.world.Mouse().pendingClick = false;
     context.world.RequestSound(ButtonSound);
     if (context.world.Cursor().count != 0)
         return {};
-    runtime.trade.changed = 0;
+    context.world.Trade().changed = 0;
     if (auto sent = SendInC3(context, Protocol::Social::WriteTradeCancel(), "0x5ed525"); !sent.HasValue())
         return sent;
     context.world.Mouse().updateTime = 0;
@@ -150,8 +146,7 @@ Core::Expected<void, std::string> StepTheTradeWindow(const Ui::GameUiContext& co
 {
     if (!panels.IsOpen(Ui::TradePanel))
         return {};
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::TradeState& trade = context.world.Trade();
     const std::int32_t x = context.world.Hud().tradeX;
     const std::int32_t y = context.world.Hud().tradeY;
     if (OnTheButton(context, x, y, MoneyButtonLeft) && context.world.Mouse().pendingClick)
@@ -171,12 +166,11 @@ Core::Expected<void, std::string> StepTheTradeWindow(const Ui::GameUiContext& co
 
 Core::Expected<void, std::string> StepTheDuelRequest(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.world.GameUi().field78abad9 == 0)
         return {};
     if (InRange(context, DuelBoxLeft, DuelBoxRight, DuelBoxTop, DuelBoxBottom))
         context.world.GameUi().mouseOnUi = 1;
-    const Kernel::DuelState& duel = runtime.duel;
+    const Kernel::DuelState& duel = context.world.Duel();
     const auto answer = [&](std::uint8_t accepted, const char* where) -> Core::Expected<void, std::string>
     {
         const auto key = static_cast<std::uint16_t>(duel.rivalKey & 0xffff);

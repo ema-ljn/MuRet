@@ -8,6 +8,8 @@
 #include "Pets/PetWindowState.h"
 
 #include "Core/Expected.h"
+#include "Kernel/CrywolfGlobals.h"
+#include "Kernel/PetStats.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
 #include "Input/InputState.h"
@@ -274,7 +276,7 @@ Core::Expected<void, std::string> StepTheCrywolfInterface(const Ui::GameUiContex
         return {};
     const std::int32_t mouseX = context.mouseX;
     const std::int32_t mouseY = context.mouseY;
-    Kernel::CrywolfInterface& crywolf = runtime.crywolf.ui;
+    Kernel::CrywolfInterface& crywolf = context.world.Crywolf().ui;
     Kernel::MouseState& mouse = context.world.Mouse();
     if (crywolf.byte723bf9 == 1 && mouse.leftHeld)
     {
@@ -637,8 +639,8 @@ Core::Expected<GridHover, std::string> BuyTheGridItem(const Ui::GameUiContext& c
     const Tables::ItemTable* items = ServicesOf(context).items;
     if (items == nullptr)
         return Core::Unexpected(std::string("0x5c4bc4: el precio de 0x54d0f0 sin Item.bmd"));
-    const Items::PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
-                                     .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
+    const Items::PetPriceLevels pets{.raven = context.world.PetStats()[Kernel::RavenPetStats].level,
+                                     .horse = context.world.PetStats()[Kernel::DarkHorsePetStats].level};
     auto price = Items::ItemPrice(grid.cells[static_cast<std::size_t>(topLeft)], *items, Items::ShopGridPrice, pets);
     if (!price.HasValue())
         return Core::Unexpected(std::move(price).Error());
@@ -699,8 +701,7 @@ Core::Expected<void, std::string> UseTheGridItem(const Ui::GameUiContext& contex
 Core::Expected<void, std::string> AfterThePickUp(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
                                                  const HoverGrid& grid)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::TradeState& trade = context.world.Trade();
     if (panels.IsOpen(Ui::TradePanel) && trade.ownOk != 0 && grid.place == Ui::HoveredItem::Place::OwnTradeCell)
     {
         trade.ownOk = 0;
@@ -748,7 +749,7 @@ Core::Expected<void, std::string> ClickWithTheShopOpen(const Ui::GameUiContext& 
     constexpr auto Columns = static_cast<std::int32_t>(Kernel::InventoryColumns);
     const std::int32_t cell = hovered.gridRow * Columns + hovered.gridColumn;
     context.world.Cursor().slot78a6758 = NoCursorSlot;
-    const std::int32_t mode = runtime.personalShop.mode;
+    const std::int32_t mode = context.world.PersonalShop().mode;
     const bool shopGrid = from == Kernel::CursorGrid::PersonalShop;
     const bool inventoryGrid = from == Kernel::CursorGrid::Inventory;
     if (mode == Kernel::OtherShopView && shopGrid)
@@ -761,8 +762,8 @@ Core::Expected<void, std::string> ClickWithTheShopOpen(const Ui::GameUiContext& 
                                              BuyDialogLines, BuyDialogText, BuyDialog);
             !opened.HasValue())
             return opened;
-        runtime.trade.warningKind = BuyWarningKind;
-        runtime.trade.warningByte = NoWarningAnswer;
+        context.world.Trade().warningKind = BuyWarningKind;
+        context.world.Trade().warningByte = NoWarningAnswer;
         context.world.GameUi().hoveredItem = {};
         return {};
     }
@@ -794,7 +795,7 @@ Core::Expected<void, std::string> RightClickWithTheShopOpen(const Ui::GameUiCont
         return Core::Unexpected(std::format("0x5c526d: la casilla {} está fuera de la grilla", cell));
     runtime.items.dialogItem = grid.cells[static_cast<std::size_t>(cell)];
     context.world.Cursor().slot78a6758 = cell + FirstPersonalShopSlot;
-    if (runtime.personalShop.mode == Kernel::OwnShopView && from == Kernel::CursorGrid::PersonalShop)
+    if (context.world.PersonalShop().mode == Kernel::OwnShopView && from == Kernel::CursorGrid::PersonalShop)
         PersonalShop::OpenTheShopDialog(runtime, PersonalShop::ShopPriceMode);
     return {};
 }
@@ -920,7 +921,7 @@ Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext&
     // 0x40 open, no rand()) with 1 and the cell.
     if (grid.place == Ui::HoveredItem::Place::ShopCell)
     {
-        if (runtime.personalShop.mode == Kernel::OtherShopView)
+        if (context.world.PersonalShop().mode == Kernel::OtherShopView)
         {
             ui.field78abb28 = OtherShopTooltip;
             ui.field78abb2c = cell + FirstPersonalShopSlot;
@@ -1220,8 +1221,7 @@ Core::Expected<void, std::string> StepThePetButton(const Ui::GameUiContext& cont
 // (HoverTheGridItem). Picking up or the right click end the own grid's; the other's goes on.
 Core::Expected<void, std::string> StepTheTradeGrids(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::TradeState& trade = context.world.Trade();
     const auto scan = [&](const HoverGrid& grid, std::int32_t top) -> Core::Expected<void, std::string>
     {
         if (context.world.GameUi().field5767954 > 0 || context.world.GameUi().field78abb39 != 0 ||
@@ -1262,12 +1262,11 @@ Core::Expected<void, std::string> StepTheTradeGrids(const Ui::GameUiContext& con
 // 0x5f3030). Returns like the others and walks the cells by rows; picking up or the right click end it.
 Core::Expected<void, std::string> StepTheShopGrid(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.world.GameUi().field5767954 > 0 || context.world.GameUi().field78abb39 != 0 ||
         context.world.Cursor().count > 0)
         return {};
     context.world.GameUi().shopGridHovered = 0;
-    const Kernel::PersonalShopState& shops = runtime.personalShop;
+    const Kernel::PersonalShopState& shops = context.world.PersonalShop();
     const std::int32_t left = shops.windowX + ShopGridLeft;
     const std::int32_t top = shops.windowY + ShopGridTop;
     const std::span<Kernel::ItemState> cells(context.world.Inventory().secondCells);
@@ -1297,7 +1296,6 @@ Core::Expected<void, std::string> StepTheShopGrid(const Ui::GameUiContext& conte
 // 0x5e571c..0x5e5910: the other windows' grids, the trainer's box (0x44ad10) and the set label (0x40e6c0).
 Core::Expected<void, std::string> StepTheOtherGrids(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Ui::PanelState& state = context.world.Panels();
     if (panels.IsOpen(Ui::TradePanel))
     {
@@ -1306,7 +1304,7 @@ Core::Expected<void, std::string> StepTheOtherGrids(const Ui::GameUiContext& con
     }
     // 0x5e577d..0x5e589c: 0x5c4110 from the NPC window's corner, the shop grid with kind 1 and the warehouse's with 0,
     // 8 × 15 at (x + 0xf, y + 0x32), and the 8 × 4 chaos box at (x + 0xf, y + 0x6e) with the mix other than 1.
-    Kernel::NpcGrids& grids = runtime.npcGrids;
+    Kernel::NpcGrids& grids = context.world.NpcGrids();
     const std::int32_t npcLeft = context.world.GameUi().npcWindowX + 0xf;
     const HoverGrid npcGrid{.cells = grids.grid,
                             .place = Ui::HoveredItem::Place::NpcGridCell,
@@ -1406,7 +1404,7 @@ Core::Expected<void, std::string> StepTheInventoryWindow(const Ui::GameUiContext
     if (panels.IsOpen(Ui::EventNpcPanel) || panels.IsOpen(Ui::SecondEventNpcPanel))
         overTheNpcWindow();
     // 0x5e4ed7..0x5e4f31: the mouse over the personal shops window (0xbe × 0x1b1 from 0x78aba58 and 0x78aba5c).
-    const Kernel::PersonalShopState& shops = runtime.personalShop;
+    const Kernel::PersonalShopState& shops = world.PersonalShop();
     if ((panels.IsOpen(Ui::PersonalShopPanel) || panels.IsOpen(Ui::OtherShopPanel)) &&
         InRect(context, shops.windowX, shops.windowY, shops.windowX + 0xbe, shops.windowY + 0x1b1))
         world.GameUi().mouseOnUi = 1;
@@ -1426,7 +1424,7 @@ Core::Expected<void, std::string> StepTheInventoryWindow(const Ui::GameUiContext
             cell.warning = cell.id == Kernel::EmptyOwnItemId ? std::uint8_t{0} : std::uint8_t{1};
     };
     warn(world.Inventory().cells);
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::TradeState& trade = world.Trade();
     for (Kernel::ItemState& cell : trade.otherGrid)
     {
         if (cell.id == Kernel::EmptyOwnItemId)
@@ -1435,10 +1433,10 @@ Core::Expected<void, std::string> StepTheInventoryWindow(const Ui::GameUiContext
             cell.warning = 1;
     }
     warn(trade.ownGrid);
-    warn(runtime.npcGrids.grid);
-    warn(runtime.npcGrids.chaosBox);
+    warn(world.NpcGrids().grid);
+    warn(world.NpcGrids().chaosBox);
     warn(world.Inventory().secondCells);
-    warn(runtime.npcGrids.trainerBox);
+    warn(world.NpcGrids().trainerBox);
     world.GameUi().field78abaac = 0;
     // 0x5e520c..0x5e5256: above y + 200 (_ftol of y + 200f), the equipment; otherwise, the grid.
     if (context.mouseY < y + 200)
@@ -1488,7 +1486,6 @@ Core::Expected<void, std::string> StepTheInventorySiblings(const Ui::GameUiConte
 // click outside them, sell it in the NPC shop or throw it on the floor.
 Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Ui::PanelState& state = context.world.Panels();
     // 0x5d8d72..0x5d8ddf.
     if (panels.IsOpen(Ui::ChaosBoxPanel) ||
@@ -1551,7 +1548,7 @@ Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& con
             return Core::Unexpected(dropped.Error());
         inAGrid = inAGrid || dropped.Value();
     }
-    if ((panels.IsOpen(Ui::ChaosBoxPanel) && runtime.npcGrids.chaosMixState != 1) ||
+    if ((panels.IsOpen(Ui::ChaosBoxPanel) && context.world.NpcGrids().chaosMixState != 1) ||
         (panels.IsOpen(Ui::CastleSiegeListPanel) && state.delegated.castleSiegeListMode == SiegeListWithInventory &&
          Ui::HeroCanCraftAtTheCastle(context.world)))
     {
@@ -1570,7 +1567,7 @@ Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& con
     {
         // 0x5debf0..0x5dec1e: 0x5ca250(x + 15, y + 0x6e, 0x78ab0b8, 8, 4, 4), with bl at what it returns (CL9 milestone
         // 7).
-        const Kernel::PersonalShopState& shops = runtime.personalShop;
+        const Kernel::PersonalShopState& shops = context.world.PersonalShop();
         const auto inShop =
             Items::DropOnTheShopGrid(moves,
                                      Items::GridDrop{.mouseX = context.mouseX,
@@ -2052,7 +2049,7 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
     const Input::InputState& input = context.input;
     const Kernel::ActorState& hero = context.world.Hero();
     // 0x59ff32..0x59ff3f: with the camera tour (0x4033d0), nothing.
-    if (Events::Crywolf::CameraTourRunning(runtime.cameraTour))
+    if (Events::Crywolf::CameraTourRunning(context.world.CameraTour()))
         return {};
     StepTheOldAreaRows(context);
     // 0x5a00a1..0x5a0124: PgUp and PgDn scroll the chat log as many rows as it shows (the vtable + 0x38 gives them and
@@ -2308,7 +2305,6 @@ Core::Expected<void, std::string> OpenTheFriendsWindow(const Ui::GameUiContext& 
 
 Core::Expected<void, std::string> StepTheGameDialogs(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
     Ui::DialogState& dialogs = context.world.Dialogs();
     // Esc (0x623f17 → 0x657880) closes the lowest open window: the trade sends the 3D, another's shop the 3F 07 and the
@@ -2320,10 +2316,10 @@ Core::Expected<void, std::string> StepTheGameDialogs(const Ui::GameUiContext& co
     if (escape)
     {
         // 0x623ec8..0x623ee9: with the camera tour (0x4033d0), Esc cuts it (+0x158 = 1 and 0x403d60) and returns.
-        if (Events::Crywolf::CameraTourRunning(runtime.cameraTour))
+        if (Events::Crywolf::CameraTourRunning(context.world.CameraTour()))
         {
-            runtime.cameraTour.skipped = true;
-            Events::Crywolf::RemoveTheCameraTourActors(context.world, runtime.cameraTour);
+            context.world.CameraTour().skipped = true;
+            Events::Crywolf::RemoveTheCameraTourActors(context.world, context.world.CameraTour());
             return {};
         }
         if (ui.field78abb39 == 0)
@@ -2544,7 +2540,6 @@ void ForgetTheOther(std::array<std::int32_t, 5>& targets)
 
 Core::Expected<void, std::string> PickInTheFrame(const FramePickingContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     std::array<std::int32_t, 5>& targets = context.targets;
     const auto pick = [&context](std::uint8_t mask)
     {
@@ -2572,13 +2567,13 @@ Core::Expected<void, std::string> PickInTheFrame(const FramePickingContext& cont
             targets[0] = Items::PickTheFloorItem(context.floorItems, *context.ray);
     };
     // 0x59eb90, the objects of the registry (0x7d34818), with the same segment.
-    const auto pickTheObject = [&context, &runtime, &targets]
+    const auto pickTheObject = [&context, &targets]
     {
         if (!context.ray)
             return;
-        targets[3] =
-            Kernel::PickTheObject(context.objects, context.world.Map().registrations, context.ray->origin,
-                                  context.ray->end, runtime.castleFlags.siegeActive, context.world.CurrentMap());
+        targets[3] = Kernel::PickTheObject(context.objects, context.world.Map().registrations, context.ray->origin,
+                                           context.ray->end, context.world.CastleFlags().siegeActive,
+                                           context.world.CurrentMap());
     };
     if (context.altDown)
     {

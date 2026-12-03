@@ -664,7 +664,7 @@ TEST_F(GameCharacterRenderTest, TheDuelDressesTheRivalInRedAndTheHeroInBlue)
         // The published hero is another one (not drawn).
         m_world->SetHero(5);
         m_world->Actors()[5].key = 0x0021;
-        Client::Kernel::DuelState& duel = m_world->Runtime().duel;
+        Client::Kernel::DuelState& duel = m_world->Duel();
         duel = {};
         auto cloths = std::make_unique<std::array<Client::Actors::Drawing::CharacterCloth, 401>>();
         GameCharacterPass pass = Pass();
@@ -729,7 +729,7 @@ TEST_F(GameCharacterRenderTest, TheGuildWarDressesBothGuildsInTheirTeamColors)
         guild.members[74].name[9] = '\0';
         guild.warType = 0;
         guild.warTeam = 0;
-        runtime.duel = {};
+        m_world->Duel() = {};
         ActorState& player = Player(0);
         player.characterClass = 1;
         player.word1f2 = 3;
@@ -810,7 +810,7 @@ TEST_F(GameCharacterRenderTest, SoccerDressesTheCurrentGuildNamesAndTheSecondTea
     player.characterClass = 1;
     player.word1f2 = 3;
     runtime.guild.table[3].guildName = {'T', 'a', 'l', 'a', 's'};
-    auto& soccer = runtime.guildBattle.soccer;
+    auto& soccer = m_world->GuildBattle().soccer;
     soccer.active = true;
     soccer.firstName = {'T', 'a', 'l', 'a', 's'};
     soccer.secondName = {'O', 'm', 'b', 'u'};
@@ -1027,7 +1027,7 @@ TEST_F(GameCharacterRenderTest, MissingClothKeepsTheShadowPartsScanAndHeroLightP
         ActorState& actor = Player(0);
         actor.characterClass = characterClass;
         m_world->OwnCharacter().speedAdjustBits = 1;
-        m_world->Runtime().fullSetScan = Client::Kernel::Scan505820{123, 42};
+        m_world->FullSetScan() = Client::Kernel::Scan505820{123, 42};
         m_clothWorld.random = Client::Crt::CrtRandom{1};
         m_batch.Begin(Client::Render::Pass3D{});
 
@@ -1042,9 +1042,9 @@ TEST_F(GameCharacterRenderTest, MissingClothKeepsTheShadowPartsScanAndHeroLightP
         EXPECT_FLOAT_EQ(m_batch.Vertices()[3].color.red, 0.9f);
         EXPECT_FLOAT_EQ(m_batch.Vertices()[3].color.green, 0.5f);
         EXPECT_FLOAT_EQ(m_batch.Vertices()[3].color.blue, 0.5f);
-        ASSERT_TRUE(m_world->Runtime().fullSetScan.has_value());
-        EXPECT_EQ(m_world->Runtime().fullSetScan->dword743a178, 0);
-        EXPECT_EQ(m_world->Runtime().fullSetScan->byte743a17c, 1);
+        ASSERT_TRUE(m_world->FullSetScan().has_value());
+        EXPECT_EQ(m_world->FullSetScan()->dword743a178, 0);
+        EXPECT_EQ(m_world->FullSetScan()->byte743a17c, 1);
         EXPECT_EQ(actor.drawnLight, (glm::vec3{0.9f, 0.5f, 0.5f}));
         // It closes the own record but does not reach 0x50db57's unconditional rand.
         EXPECT_EQ(m_clothWorld.random.State(), 0x65b2ab69u);
@@ -1055,7 +1055,7 @@ TEST_F(GameCharacterRenderTest, MissingDynamicLightKeepsTheShadowAndRunsThePrece
 {
     ActorState& actor = Player(0);
     actor.drawnLight = {7.0f, 8.0f, 9.0f};
-    m_world->Runtime().fullSetScan = Client::Kernel::Scan505820{123, 42};
+    m_world->FullSetScan() = Client::Kernel::Scan505820{123, 42};
     GameCharacterPass pass = Pass();
     pass.dynamicLighting = nullptr;
 
@@ -1064,9 +1064,9 @@ TEST_F(GameCharacterRenderTest, MissingDynamicLightKeepsTheShadowAndRunsThePrece
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("0x50cc55"), std::string::npos) << result.Error();
     EXPECT_EQ(m_batch.Vertices().size(), 3u);
-    ASSERT_TRUE(m_world->Runtime().fullSetScan.has_value());
-    EXPECT_EQ(m_world->Runtime().fullSetScan->dword743a178, 0);
-    EXPECT_EQ(m_world->Runtime().fullSetScan->byte743a17c, 1);
+    ASSERT_TRUE(m_world->FullSetScan().has_value());
+    EXPECT_EQ(m_world->FullSetScan()->dword743a178, 0);
+    EXPECT_EQ(m_world->FullSetScan()->byte743a17c, 1);
     EXPECT_EQ(actor.drawnLight, (glm::vec3{7.0f, 8.0f, 9.0f}));
     EXPECT_EQ(m_clothWorld.random.State(), 1u);
 }
@@ -1074,7 +1074,7 @@ TEST_F(GameCharacterRenderTest, MissingDynamicLightKeepsTheShadowAndRunsThePrece
 TEST_F(GameCharacterRenderTest, MissingGlobalRandomKeepsTheShadowAndStopsAtTheScan)
 {
     Player(0);
-    m_world->Runtime().fullSetScan = Client::Kernel::Scan505820{123, 42};
+    m_world->FullSetScan() = Client::Kernel::Scan505820{123, 42};
     GameCharacterPass pass = Pass();
     pass.clothWorld = nullptr;
 
@@ -1083,9 +1083,9 @@ TEST_F(GameCharacterRenderTest, MissingGlobalRandomKeepsTheShadowAndStopsAtTheSc
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("0x50c91e"), std::string::npos) << result.Error();
     EXPECT_EQ(m_batch.Vertices().size(), 3u);
-    ASSERT_TRUE(m_world->Runtime().fullSetScan.has_value());
-    EXPECT_EQ(m_world->Runtime().fullSetScan->dword743a178, 123);
-    EXPECT_EQ(m_world->Runtime().fullSetScan->byte743a17c, 42);
+    ASSERT_TRUE(m_world->FullSetScan().has_value());
+    EXPECT_EQ(m_world->FullSetScan()->dword743a178, 123);
+    EXPECT_EQ(m_world->FullSetScan()->byte743a17c, 42);
     EXPECT_EQ(m_clothWorld.random.State(), 1u);
 }
 TEST_F(GameCharacterRenderTest, WithPlus3e3ThePlayerDrawsNoPartsAndGoesOnToTheCloth)

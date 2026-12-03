@@ -9,7 +9,6 @@
 #include "Core/PixelSize.h"
 #include "Input/InputState.h"
 #include "Input/Key.h"
-#include "Kernel/WorldRuntime.h"
 #include "Tables/GameData.h"
 #include "support/BlackScreenReader.h"
 #include "support/FakeClock.h"
@@ -239,12 +238,11 @@ TEST_F(GameClientTest, ADataErrorBlocksTheMusic)
         std::nullopt);
     ASSERT_TRUE(client.Start().HasValue());
     RunFrame(client);
-    Kernel::WorldRuntime& runtime = client.World().Runtime();
-    runtime.fatalDataMessage = "Data\\World6\\TerrainHeight.OZB";
+    client.World().FatalDataMessage() = "Data\\World6\\TerrainHeight.OZB";
 
     RunFrame(client);
     stream.played.clear();
-    runtime.music.Play("Music\\Mutheme.mp3");
+    client.World().Music().Play("Music\\Mutheme.mp3");
 
     EXPECT_TRUE(stream.played.empty());
     ASSERT_TRUE(client.Exit().has_value());

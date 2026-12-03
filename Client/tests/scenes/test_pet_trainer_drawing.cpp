@@ -5,6 +5,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/PetStats.h"
 #include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Tables/TextTable.h"
@@ -133,7 +134,7 @@ protected:
     {
         m_sprites.Begin(Screen640);
         m_world->OwnCharacter().ClearEquipmentForEntry();
-        Runtime().pets[Client::Kernel::DarkHorsePetStats].level = 3;
+        m_world->PetStats()[Client::Kernel::DarkHorsePetStats].level = 3;
         Runtime().items.field78abb10 = 1;
         auto& name = m_world->Hero().name;
         const std::string_view hero = "Domador";
@@ -323,7 +324,7 @@ TEST_F(PetTrainerDrawingTest, TheBoxWithoutAMixShowsTheEmptyName)
         SCOPED_TRACE(map);
         Restart();
         m_world->CurrentMap() = Client::Maps::MapId{map};
-        Runtime().npcGrids.trainerBox[1] = ItemState{.id = 0x1c0d, .occupied = 1};
+        m_world->NpcGrids().trainerBox[1] = ItemState{.id = 0x1c0d, .occupied = 1};
         Runtime().castleSiege.taxes.chaosBox = 4;
         m_world->Panels().delegated.field724584 = 0;
         ASSERT_TRUE(Draw(3).HasValue());

@@ -17,7 +17,6 @@
 #include "CastleSiege/In/CastleSiegeReceive.h"
 #include "FrontEnd/SelectionState.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "Effects/ModelEffects.h"
@@ -101,7 +100,7 @@ TEST_F(CastleWeaponEffectsTest, ARemoteWeaponStillGivesItsProjectileToHeroAndCon
     EXPECT_EQ(effect.state, 1);
     EXPECT_EQ(effect.byte89, 1);
     EXPECT_EQ(source.animation.action, 1);
-    EXPECT_EQ(world->Runtime().lastSoundId, Client::Audio::SoundId{0x1ea});
+    EXPECT_EQ(world->LastSoundId(), Client::Audio::SoundId{0x1ea});
     Client::Crt::CrtRandom expected(1);
     expected.Discard(1);
     EXPECT_EQ(cloth.random.State(), expected.State());
@@ -111,7 +110,7 @@ TEST_F(CastleWeaponEffectsTest, AFullPoolStillPlaysTheFiringSoundWithoutConstruc
     for (auto& effect : world->Map().effects.Effects())
         effect.alive = true;
     ASSERT_TRUE(Client::CastleSiege::ApplyTheSiegeWeaponFire(0, 2, 0, 0, 0, Resources()).HasValue());
-    EXPECT_EQ(world->Runtime().lastSoundId, Client::Audio::SoundId{0x1ea});
+    EXPECT_EQ(world->LastSoundId(), Client::Audio::SoundId{0x1ea});
     EXPECT_EQ(cloth.random.State(), 1u);
 }
 TEST_F(CastleWeaponEffectsTest, ThePacketAimsTheIceProjectileAndKeepsBothKeyBytes)
@@ -137,7 +136,7 @@ TEST_F(CastleWeaponEffectsTest, ThePacketAimsTheIceProjectileAndKeepsBothKeyByte
     EXPECT_EQ(projectile.byte89, 0x34);
     EXPECT_EQ(projectile.siegeTarget, (glm::vec3{2000, 3000, 100}));
     EXPECT_EQ(source.animation.action, 1);
-    EXPECT_EQ(world->Runtime().lastSoundId, Client::Audio::SoundId{0x1ea});
+    EXPECT_EQ(world->LastSoundId(), Client::Audio::SoundId{0x1ea});
 }
 TEST_F(CastleWeaponEffectsTest, AnUnknownImpactKindStillCreatesItsWaveBeforeTheSound)
 {
@@ -148,7 +147,7 @@ TEST_F(CastleWeaponEffectsTest, AnUnknownImpactKindStillCreatesItsWaveBeforeTheS
     EXPECT_EQ(effect.life, 50);
     EXPECT_EQ(effect.transform.position, (glm::vec3{2000, 3000, 100}));
     EXPECT_EQ(effect.ownerContext, nullptr);
-    EXPECT_EQ(world->Runtime().lastSoundId, Client::Audio::SoundId{0x1ea});
+    EXPECT_EQ(world->LastSoundId(), Client::Audio::SoundId{0x1ea});
     EXPECT_EQ(cloth.random.State(), 1u);
 }
 TEST_F(CastleWeaponEffectsTest, FenrirChoosesItsHandActionButSendsNativeAction5d)

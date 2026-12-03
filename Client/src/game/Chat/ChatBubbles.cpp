@@ -248,7 +248,7 @@ Core::Expected<void, std::string> AddChatBubble(Kernel::WorldState& world, const
     }
     bubble->name = std::string(name);
     bubble->color = shown;
-    if (auto guild = FillTheGuild(*bubble, speaker, runtime.guildDirectory, measure.texts, runtime.personalShop, owner);
+    if (auto guild = FillTheGuild(*bubble, speaker, world.GuildDirectory(), measure.texts, world.PersonalShop(), owner);
         !guild.HasValue())
         return guild;
     if (text.empty())
@@ -324,7 +324,7 @@ Core::Expected<void, std::string> StepTheChatBubbles(Kernel::WorldState& world, 
         }
         // 0x5576a0..0x5576c9: with the bubble in view (+time1 > 0) the owner's shop sign hides (0x451720, which with
         // the owner at NULL finds nothing); with an owner and +time1 at 0, it shows (0x4516d0).
-        Kernel::PersonalShopState& shops = runtime.personalShop;
+        Kernel::PersonalShopState& shops = world.PersonalShop();
         if (bubble.time1 > 0 && bubble.owner)
             Kernel::HideShopTitle(shops, *bubble.owner);
         if (bubble.owner && bubble.time1 == 0)

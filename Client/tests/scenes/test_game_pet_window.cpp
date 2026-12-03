@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/PetStats.h"
 #include "Maps/MapId.h"
 #include "Tables/SkillTable.h"
 #include "Tables/TextTable.h"
@@ -201,7 +202,7 @@ protected:
     void GiveTheHorse()
     {
         Hero().pet.model = 0x1c16;
-        Client::Kernel::PetStats& horse = Runtime().pets[Client::Kernel::DarkHorsePetStats];
+        Client::Kernel::PetStats& horse = m_world->PetStats()[Client::Kernel::DarkHorsePetStats];
         horse.level = 3;
         horse.durability = 37;
         horse.experience = 1234;

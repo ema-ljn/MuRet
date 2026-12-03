@@ -236,7 +236,7 @@ protected:
         auto other = std::make_unique<WorldState>();
         other->Panels() = world->Panels();
         other->Cursor().count = world->Cursor().count;
-        other->Runtime().npcGrids.chaosBox = Runtime().npcGrids.chaosBox;
+        other->NpcGrids().chaosBox = world->NpcGrids().chaosBox;
         CrtRandom expected = random;
         Client::Ui::PanelRegistry panels(*other, expected);
         EXPECT_TRUE(panels.Close(Client::Ui::InventoryPanel).HasValue());
@@ -433,7 +433,7 @@ TEST_F(EventChipWindowTest, TheCloseButtonLeavesTheWindow)
             world->Panels().field78abb04 = 9;
             world->Hud().inventoryX = 0x1c2;
             world->Hud().inventoryY = 0;
-            Runtime().serialEntry = window == Client::Events::SerialNumberWindow;
+            world->SerialEntry() = window == Client::Events::SerialNumberWindow;
             Client::Ui::ChatInputState& chat = world->ChatInput();
             chat.focus = Client::Ui::ChatFocus::Dialog;
             chat.dialogEdit.text.SetText("AB12");
@@ -442,7 +442,7 @@ TEST_F(EventChipWindowTest, TheCloseButtonLeavesTheWindow)
             world->GameUi().chatOpen = true;
             world->ChatInput().moneyField = 1;
             world->ChatInput().typedMoney = 500;
-            Runtime().trade.field78abacc = 2;
+            world->Trade().field78abacc = 2;
             world->Mouse().pendingClick = true;
             world->Mouse().updateTime = 3;
             const std::uint32_t closed = AfterClosingTheInventory();
@@ -460,10 +460,10 @@ TEST_F(EventChipWindowTest, TheCloseButtonLeavesTheWindow)
             EXPECT_EQ(world->Mouse().updateTime, 0);
             EXPECT_EQ(world->Mouse().updateTimeMax, 6);
             EXPECT_FALSE(world->GameUi().chatOpen);
-            EXPECT_FALSE(Runtime().serialEntry);
+            EXPECT_FALSE(world->SerialEntry());
             EXPECT_EQ(world->ChatInput().moneyField, 0);
             EXPECT_EQ(world->ChatInput().typedMoney, 0);
-            EXPECT_EQ(Runtime().trade.field78abacc, 0);
+            EXPECT_EQ(world->Trade().field78abacc, 0);
             EXPECT_EQ(chat.focus, Client::Ui::ChatFocus::Game);
             EXPECT_EQ(chat.messageBuffer[0], '\0');
             EXPECT_EQ(chat.messageLength, 0);
@@ -499,7 +499,7 @@ TEST_F(EventChipWindowTest, TheSerialEntryOpensAndCloses)
     chat.messageLength = 1;
     chat.whisperBuffer[0] = 'w';
     chat.fieldCount = 2;
-    Client::Kernel::TradeState& trade = Runtime().trade;
+    Client::Kernel::TradeState& trade = world->Trade();
     chat.moneyField = 1;
     chat.typedMoney = 500;
     trade.field78abacc = 2;
@@ -513,7 +513,7 @@ TEST_F(EventChipWindowTest, TheSerialEntryOpensAndCloses)
     EXPECT_EQ(chat.typedMoney, 0);
     EXPECT_EQ(trade.field78abacc, 0);
     EXPECT_EQ(chat.dialogFieldLimit, 0xc);
-    EXPECT_TRUE(Runtime().serialEntry);
+    EXPECT_TRUE(world->SerialEntry());
 
     chat.dialogEdit.text.SetText("AB12");
     chat.numberField.text.SetText("1234");
@@ -536,7 +536,7 @@ TEST_F(EventChipWindowTest, TheSerialEntryOpensAndCloses)
     EXPECT_EQ(chat.moneyField, 0);
     EXPECT_EQ(chat.typedMoney, 0);
     EXPECT_EQ(trade.field78abacc, 0);
-    EXPECT_FALSE(Runtime().serialEntry);
+    EXPECT_FALSE(world->SerialEntry());
 }
 
 // Subclass 0x467b10 with +0x4c at 2: digits and letters, lowercase to uppercase; nothing else.

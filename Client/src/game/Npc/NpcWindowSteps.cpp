@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Items/ItemsState.h"
+#include "Kernel/PetStats.h"
 #include "Tables/ItemTable.h"
 #include "Protocol/Npc/NpcWindows.h"
 #include "Protocol/Session/Logout.h"
@@ -216,8 +217,8 @@ Core::Expected<void, std::string> AddTheRepairOf(Kernel::WorldState& world, cons
     const std::uint16_t maximum = Items::MaxDurability(item, *record, LevelOf(item));
     if (IsLeftOutOfTheRepair(item.id) || item.durability >= maximum)
         return {};
-    const Items::PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
-                                     .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
+    const Items::PetPriceLevels pets{.raven = world.PetStats()[Kernel::RavenPetStats].level,
+                                     .horse = world.PetStats()[Kernel::DarkHorsePetStats].level};
     auto price = Items::ItemPrice(item, items, Items::RepairPriceMode, pets);
     if (!price.HasValue())
         return Core::Unexpected(std::move(price).Error());
@@ -346,8 +347,8 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
         }
         if (context.world.Cursor().count > 0)
             break;
-        runtime.trade.warningKind = MixChoice;
-        runtime.trade.warningByte = NoAnswerYet;
+        context.world.Trade().warningKind = MixChoice;
+        context.world.Trade().warningByte = NoAnswerYet;
         if (auto opened = Ui::OpenTextDialog(context.world.DialogBox(), context.world.Dialogs(), context.texts,
                                              MixDialogLines, MixDialogText, ConfirmDialog);
             !opened.HasValue())
@@ -478,7 +479,7 @@ Core::Expected<void, std::string> StepTheWarehouse(const Ui::GameUiContext& cont
         return {};
     mouse.pendingClick = false;
     context.world.RequestSound(ButtonSound);
-    Kernel::WarehouseLock& lock = runtime.warehouseLock;
+    Kernel::WarehouseLock& lock = context.world.WarehouseLock();
     switch (*pressed)
     {
     case DepositButton:
@@ -488,7 +489,7 @@ Core::Expected<void, std::string> StepTheWarehouse(const Ui::GameUiContext& cont
         Ui::ResetTheTextBuffers(context.world.ChatInput(), false);
         context.world.GameUi().chatOpen = false;
         context.world.ChatInput().typedMoney = 0;
-        runtime.trade.field78abacc = *pressed;
+        context.world.Trade().field78abacc = *pressed;
         context.world.ChatInput().dialogFieldLimit = MoneyDialogFieldLimit;
         context.world.ChatInput().fieldCount = MoneyDialogFieldCount;
         context.world.ChatInput().moneyField = 1;
@@ -511,14 +512,13 @@ Core::Expected<void, std::string> StepTheWarehouse(const Ui::GameUiContext& cont
 
 Core::Expected<void, std::string> StepTheChaosBox(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::MouseState& mouse = context.world.Mouse();
     if (!panels.IsOpen(Ui::ChaosBoxPanel))
         return {};
     // 0x5fe62e..0x5fe68a.
     const std::int32_t left = context.world.GameUi().npcWindowX + MixButtonX;
     const std::int32_t top = context.world.GameUi().npcWindowY + MixButtonY;
-    if (runtime.npcGrids.chaosMixState == 0 &&
+    if (context.world.NpcGrids().chaosMixState == 0 &&
         InRect(context, left, top, left + MixButtonWidth, top + MixButtonHeight) && mouse.pendingClick)
     {
         if (auto mixed = PressTheMixButton(context); !mixed.HasValue())
@@ -538,7 +538,7 @@ Core::Expected<void, std::string> StepTheChaosBox(const Ui::GameUiContext& conte
 Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& context, std::int32_t kind)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::TradeState& trade = context.world.Trade();
     const bool yes = trade.warningByte == YesAnswer;
     trade.warningKind = 0;
     trade.warningByte = NoAnswerYet;
@@ -563,7 +563,7 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
         // (0x5d9634..0x5d9659), nothing.
         if (!yes)
             return {};
-        runtime.npcGrids.chaosMixState = MixRequested;
+        context.world.NpcGrids().chaosMixState = MixRequested;
         return Ui::SendToTheNpcWindow(context,
                                       Npc::WriteChaosMix(static_cast<std::uint8_t>(runtime.chaosMix.mixKind & 0xff)),
                                       "0x5d9362: el C1 04 86");
@@ -584,7 +584,6 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
 
 Core::Expected<bool, std::string> SellTheCursorItem(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::ItemState& cursor = context.world.Cursor().item;
     // 0x5deca7..0x5ded0e: the level is read before the IsOpen, which draws its rand().
     if (!panels.IsOpen(Ui::NpcShopPanel))
@@ -596,8 +595,8 @@ Core::Expected<bool, std::string> SellTheCursorItem(const Ui::GameUiContext& con
     if (IsValuable(cursor))
     {
         // 0x5df417..0x5df430.
-        runtime.trade.warningKind = SellChoice;
-        runtime.trade.warningByte = NoAnswerYet;
+        context.world.Trade().warningKind = SellChoice;
+        context.world.Trade().warningByte = NoAnswerYet;
         if (auto opened = Ui::OpenTextDialog(context.world.DialogBox(), context.world.Dialogs(), context.texts,
                                              SellDialogLines, SellDialogText, ConfirmDialog);
             !opened.HasValue())
@@ -607,8 +606,8 @@ Core::Expected<bool, std::string> SellTheCursorItem(const Ui::GameUiContext& con
     if (IsUnsellable(cursor))
         return true;
     // 0x5dee7f..0x5df416.
-    runtime.trade.warningByte = NoAnswerYet;
-    runtime.trade.warningKind = 0;
+    context.world.Trade().warningByte = NoAnswerYet;
+    context.world.Trade().warningKind = 0;
     if (auto sent =
             Ui::SendInC3(context, Npc::WriteSell(static_cast<std::uint8_t>(context.world.Cursor().slot78a6758 & 0xff)),
                          "0x5dee8e: el C1 04 33");
@@ -621,14 +620,14 @@ Core::Expected<void, std::string> MoveTheWarehouseMoney(const Ui::GameUiContext&
 {
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    Kernel::WarehouseLock& lock = runtime.warehouseLock;
+    Kernel::WarehouseLock& lock = world.WarehouseLock();
     Ui::DialogState& dialogs = world.Dialogs();
     const std::int32_t money = world.ChatInput().typedMoney;
     // 0x6270ed..0x62820a: with the own record open, which closes at the end (3848 rand()).
     const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const Kernel::OwnCharacterRecord& record = world.OwnCharacter();
     const auto amount = static_cast<std::uint32_t>(money);
-    if (runtime.trade.field78abacc == 0)
+    if (world.Trade().field78abacc == 0)
     {
         // 0x627100..0x6278f3: depositing zen. The zen against the record's, unsigned.
         CloseTheDialog(dialogs);
@@ -686,7 +685,6 @@ Core::Expected<void, std::string> StepThePanel2000(const Ui::GameUiContext& cont
 {
     if (!panels.IsOpen(Ui::Panel2000))
         return {};
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const auto x = context.world.Hud().inventoryX;
     const auto y = context.world.Hud().inventoryY;
     if (InRect(context, Panel2000Left, 0, Panel2000Right, Panel2000Bottom))
@@ -710,8 +708,8 @@ Core::Expected<void, std::string> StepThePanel2000(const Ui::GameUiContext& cont
     {
         context.world.Mouse().pendingClick = false;
         context.world.Mouse().leftHeld = false;
-        runtime.trade.warningKind = KeypadChoice;
-        runtime.trade.warningByte = NoAnswerYet;
+        context.world.Trade().warningKind = KeypadChoice;
+        context.world.Trade().warningByte = NoAnswerYet;
         return Ui::OpenTextDialog(context.world.DialogBox(), context.world.Dialogs(), context.texts, 1,
                                   Panel2000QuestionText, ConfirmDialog);
     }

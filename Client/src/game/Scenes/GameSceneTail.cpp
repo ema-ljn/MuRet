@@ -91,7 +91,7 @@ Effects::ModelEffectDrawResources ModelEffectResourcesOf(GameFrame& frame, float
     effectResources.sprites = &FrameSpritesForDraw(frame);
     effectResources.dynamicLighting = &FrameLighting(frame);
     effectResources.attributes = &attributes;
-    effectResources.siegeActive = frame.context.world->Runtime().castleFlags.siegeActive;
+    effectResources.siegeActive = frame.context.world->CastleFlags().siegeActive;
     effectResources.random = &FrameCloth(frame).random;
     effectResources.itemContext = &itemContext;
     effectResources.kalimaPass = &kalimaPass;

@@ -21,7 +21,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "FrontEnd/SelectionState.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "Particles/ParticleOwner.h"
@@ -242,7 +241,7 @@ TEST_F(MagicAttackCountTest, TheCasterRaisesTheShineAndKeepsTheSkill)
 {
     const auto seed = m_cloth.random.State();
     ASSERT_TRUE(Apply({}).HasValue());
-    EXPECT_EQ(m_world->Runtime().lastAttacker, static_cast<std::int32_t>(CasterSlot));
+    EXPECT_EQ(m_world->LastAttacker(), static_cast<std::int32_t>(CasterSlot));
     const auto shines = Shines();
     ASSERT_EQ(shines.size(), 2u);
     for (std::size_t index = 0; index < shines.size(); ++index)
@@ -257,7 +256,7 @@ TEST_F(MagicAttackCountTest, TheCasterRaisesTheShineAndKeepsTheSkill)
         EXPECT_EQ(shine.typedOwner,
                   (Client::Particles::ParticleOwner{Client::Particles::ParticleOwnerKind::Actor, CasterSlot}));
     }
-    EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0x76});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x76});
     EXPECT_EQ(Caster().animation.action, 0x96);
     EXPECT_EQ(Caster().byte38e, Magic);
     EXPECT_EQ(Caster().byte38eAccesses, 0);
@@ -341,7 +340,7 @@ TEST_F(MagicAttackCountTest, AnUnknownCasterIsTheGhostSlot)
         const auto applied = Apply({FirstKey}, 0x0999);
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
         const ActorState& ghost = m_world->Actors()[Ghost];
-        EXPECT_EQ(m_world->Runtime().lastAttacker, static_cast<std::int32_t>(Ghost));
+        EXPECT_EQ(m_world->LastAttacker(), static_cast<std::int32_t>(Ghost));
         EXPECT_EQ(Shines().size(), shinesBefore + 2);
         EXPECT_EQ(ghost.animation.action, 0);
         EXPECT_EQ(ghost.byte38e, Magic);

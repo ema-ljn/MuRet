@@ -201,8 +201,8 @@ TEST(SkillRepliesTest, TheMagicAttackOfAnotherTurnsTowardsTheTargetAndActs)
     EXPECT_EQ(caster.byte38eAccesses, 0);
     EXPECT_EQ(caster.animation.action, 0x38);
     EXPECT_EQ(caster.byte381, 1);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x70});
-    EXPECT_EQ(tested->world.Runtime().lastAttacker, static_cast<std::int32_t>(CasterIndex));
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x70});
+    EXPECT_EQ(tested->world.LastAttacker(), static_cast<std::int32_t>(CasterIndex));
     EXPECT_EQ(tested->cloth.random.State(), expected.State());
 }
 
@@ -219,19 +219,19 @@ TEST(SkillRepliesTest, TheMagicAttackOfTheHeroKeepsItsDirection)
     EXPECT_EQ(hero.byte38e, 0x10);
     EXPECT_EQ(hero.animation.action, action);
     EXPECT_EQ(hero.byte381, 1);
-    EXPECT_EQ(tested->world.Runtime().lastAttacker, static_cast<std::int32_t>(HeroIndex));
+    EXPECT_EQ(tested->world.LastAttacker(), static_cast<std::int32_t>(HeroIndex));
 }
 
 // Without the target (or with its bit 15, which the reader already removed and which stays in the success), nothing.
 TEST(SkillRepliesTest, TheMagicAttackWithoutTheTargetDoesNothing)
 {
     auto tested = std::make_unique<Replies>();
-    tested->world.Runtime().lastAttacker = -5;
+    tested->world.LastAttacker() = -5;
     const auto applied =
         Client::Skills::In::ApplyMagicAttack(MagicAttack{0x13, CasterKey, 0x0999, true}, tested->Resources());
     ASSERT_TRUE(applied.HasValue());
     EXPECT_EQ(tested->Actor(CasterIndex).byte38e, 0);
-    EXPECT_EQ(tested->world.Runtime().lastAttacker, -5);
+    EXPECT_EQ(tested->world.LastAttacker(), -5);
     EXPECT_EQ(tested->cloth.random.State(), 1u);
 }
 
@@ -254,7 +254,7 @@ TEST(SkillRepliesTest, AnUnknownSourceIsTheLastActor)
             const std::uint8_t action = tested->Actor(400).animation.action;
             ASSERT_TRUE(tested->Attack(skill, 0x0777).HasValue());
             const ActorState& phantom = tested->Actor(400);
-            EXPECT_EQ(tested->world.Runtime().lastAttacker, 400);
+            EXPECT_EQ(tested->world.LastAttacker(), 400);
             EXPECT_EQ(phantom.byte38e, head ? skill : 0);
             EXPECT_EQ(phantom.attackTarget, head ? TargetIndex : 0);
             EXPECT_EQ(phantom.skillSucceeded, head ? 1 : 0);
@@ -263,7 +263,7 @@ TEST(SkillRepliesTest, AnUnknownSourceIsTheLastActor)
             EXPECT_EQ(phantom.animation.action, action);
             EXPECT_EQ(phantom.byte381, 0);
             EXPECT_EQ(tested->Actor(TargetIndex).flags78, 0u);
-            EXPECT_FALSE(tested->world.Runtime().lastSoundId.has_value());
+            EXPECT_FALSE(tested->world.LastSoundId().has_value());
             EXPECT_EQ(tested->cloth.random.State(), expected.State());
         }
     }
@@ -417,7 +417,7 @@ TEST(SkillRepliesTest, TheTeleportSkillSwapsTheVanishing)
     EXPECT_EQ(hero.byte381, 0);
     EXPECT_EQ(tested->AliveEffects(0x5c6), 2u);
     EXPECT_EQ(tested->world.Runtime().movement.gateRequestBlocked, 0);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x83});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x83});
 }
 
 // 0x4cdb0f: a successful 0x44 clears the target's 0x1000 (0x4e6910) and kills its 0x628/5.
@@ -459,11 +459,11 @@ TEST(SkillRepliesTest, TheSkill3bDropsItsComboAtTheSource)
     for (auto& effect : full->world.Map().effects.Effects())
         effect.alive = true;
     ASSERT_TRUE(full->Attack(0x3b).HasValue());
-    EXPECT_EQ(full->world.Runtime().lastSoundId, Client::Audio::SoundId{0x94});
+    EXPECT_EQ(full->world.LastSoundId(), Client::Audio::SoundId{0x94});
 
     const auto applied = tested->Attack(0x3b);
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x94});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x94});
     const ActorState& source = tested->Actor(CasterIndex);
     ASSERT_EQ(tested->AliveEffects(0x112), 1u);
     const auto& combo = tested->world.Map().effects.Effects()[0];
@@ -573,7 +573,7 @@ TEST(SkillRepliesTest, TheSkill37PutsASkullOverItsTarget)
     EXPECT_EQ(skull.transform.position, target.position);
     EXPECT_EQ(skull.transform.angles, target.angles);
     EXPECT_EQ(skull.light, glm::vec3(1.0f));
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x85});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x85});
     EXPECT_EQ(target.flags78, 0x40u);
 }
 
@@ -588,7 +588,7 @@ TEST(SkillRepliesTest, TheFlag40PutsASkullOverTheActorOnce)
                                                     tested->Resources())
                     .HasValue());
     EXPECT_EQ(caster.flags78, 0x40u);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x85});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x85});
     const auto& effects = tested->world.Map().effects.Effects();
     const auto skulls = [&effects]
     { return std::ranges::count_if(effects, [](const auto& effect) { return effect.alive && effect.type == 0x628; }); };
@@ -596,10 +596,10 @@ TEST(SkillRepliesTest, TheFlag40PutsASkullOverTheActorOnce)
     EXPECT_EQ(effects[0].ownerContext, &caster);
     EXPECT_EQ(effects[0].transform.position, caster.position);
 
-    tested->world.Runtime().lastSoundId.reset();
+    tested->world.LastSoundId().reset();
     ASSERT_TRUE(Client::Actors::ApplyEffectFlags(caster, 0x40, false, tested->Resources()).HasValue());
     EXPECT_EQ(skulls(), 1);
-    EXPECT_FALSE(tested->world.Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(tested->world.LastSoundId().has_value());
 }
 
 // 0x4cdb36..0x4cdb7a: with the skill succeeded, 0x45 sets 0x2000 on the source and puts the mana rune 0x138/0 at its
@@ -660,15 +660,15 @@ TEST(SkillRepliesTest, AFullEffectPoolDoesNotStopTheMagicReplyTail)
         EXPECT_EQ(source.byte38e, prehead ? skill : 0);
         if (skill == 0x3b)
         {
-            EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x94});
+            EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x94});
         }
         else if (skill == 0x37)
         {
-            EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x85});
+            EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x85});
         }
         else
         {
-            EXPECT_FALSE(tested->world.Runtime().lastSoundId.has_value());
+            EXPECT_FALSE(tested->world.LastSoundId().has_value());
         }
         EXPECT_TRUE(std::ranges::all_of(tested->world.Map().effects.Effects(),
                                         [](const auto& effect) { return effect.alive; }));
@@ -1275,7 +1275,7 @@ TEST(SkillRepliesTest, TheSkillTargetKeepsTheSkillAndTheTarget)
     EXPECT_EQ(caster.byte42e, 0x20);
     EXPECT_EQ(caster.attackTarget, TargetIndex);
     EXPECT_EQ(caster.skillSucceeded, 0);
-    EXPECT_EQ(tested->world.Runtime().lastAttacker, static_cast<std::int32_t>(CasterIndex));
+    EXPECT_EQ(tested->world.LastAttacker(), static_cast<std::int32_t>(CasterIndex));
     EXPECT_EQ(tested->cloth.random.State(), expected.State());
 
     // With bit 15, 0x5110d0 does not find it: nothing.
@@ -1330,7 +1330,7 @@ TEST(SkillRepliesTest, TheSkillTargetOfAnUnknownSourceWritesTheLastActor)
         const CrtRandom expected = Advanced(tested->cloth.random, ActorByteRandoms);
         ASSERT_TRUE(
             Client::Skills::In::ApplySkillTarget(SkillTarget{1, 0x0777, TargetKey}, tested->Resources()).HasValue());
-        EXPECT_EQ(tested->world.Runtime().lastAttacker, 400);
+        EXPECT_EQ(tested->world.LastAttacker(), 400);
         EXPECT_EQ(phantom.byte42e, 1);
         EXPECT_EQ(phantom.attackTarget, TargetIndex);
         EXPECT_EQ(phantom.skillSucceeded, 0);
@@ -1368,7 +1368,7 @@ TEST(SkillRepliesTest, TheLevelUpEffectRespectsBothPoolsAndContinuesToItsSound)
 
             ASSERT_TRUE(applied.HasValue()) << applied.Error();
             EXPECT_EQ(tested->cloth.random.State(), expected.State());
-            EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x98});
+            EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x98});
             for (int i = 0; i < created; ++i)
             {
                 const auto& joint = joints[static_cast<std::size_t>(i)];
@@ -1446,7 +1446,7 @@ TEST(SkillRepliesTest, LevelUpUpdatesTheOwnRecordBeforeEffectsWithoutActorGuards
                                                                      1000 * (extra + 9) * extra * extra));
             EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
             EXPECT_EQ(tested->cloth.random.State(), expected.State());
-            EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x98});
+            EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x98});
             if (!full)
             {
                 EXPECT_EQ(tested->world.DrawTail().joints.front().ownerContext, &actor);

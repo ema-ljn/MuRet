@@ -326,7 +326,7 @@ TEST_P(GameChatOnTheMaps, TheTypedMoneyGoesThroughAtoiAndIsNotSaid)
 // allows it, it goes to 0x78aba64; if not, the notice 1130 of type 1 without a name.
 TEST_P(GameChatOnTheMaps, TheShopTitleModeKeepsOrRefusesTheTitle)
 {
-    auto& shop = world.Runtime().personalShop;
+    auto& shop = world.PersonalShop();
     ASSERT_TRUE(Type("\r").HasValue());
     shop.dialogMode = 1;
     ASSERT_TRUE(Type("Tienda inventada\r").HasValue());
@@ -348,7 +348,7 @@ TEST_P(GameChatOnTheMaps, TheShopTitleModeKeepsOrRefusesTheTitle)
 // goes out as chat; "/ver puestos" turns them on with the 1138 of type 1.
 TEST_P(GameChatOnTheMaps, TheSignCommandsReachTheShopSigns)
 {
-    auto& shops = world.Runtime().personalShop;
+    auto& shops = world.PersonalShop();
     const auto& entries = world.Runtime().chat.log.entries;
     ASSERT_TRUE(Type("\r/no ver puestos\r").HasValue());
     EXPECT_EQ(shops.signsShown, 0);
@@ -1300,7 +1300,7 @@ TEST_F(GameChat, ChaosCastleAndSomeDialogsBlockEnter)
 TEST_F(GameChat, TheSerialEditFiltersWhatIsTyped)
 {
     world.Panels().field78abb00 = 3;
-    world.Runtime().serialEntry = true;
+    world.SerialEntry() = true;
     Input().focus = Client::Ui::ChatFocus::Dialog;
     Input().dialogEdit.filter = Client::Ui::UppercaseLettersAndDigitsEdit;
     Input().dialogEdit.text.SetLimit(12);
@@ -1331,7 +1331,7 @@ TEST_F(GameChat, WithTheFieldClosedEnterSaysTheSerialEdit)
 TEST_F(GameChat, AStuckSerialEntrySwallowsEnter)
 {
     world.Panels().field78abb00 = 1;
-    world.Runtime().serialEntry = true;
+    world.SerialEntry() = true;
     ASSERT_TRUE(Type("\rhola").HasValue());
     ASSERT_TRUE(world.GameUi().chatOpen);
     Input().field = 1;
@@ -1355,7 +1355,7 @@ TEST_F(GameChat, AHandledCommandOnlyClosesTheField)
     EXPECT_EQ(Input().macros[0], "hola");
     EXPECT_EQ(world.Runtime().chat.area.firstShown, 0);
     EXPECT_FALSE(world.GameUi().chatOpen);
-    EXPECT_EQ(world.Runtime().lastSoundId, Client::Ui::ChatButtonSound);
+    EXPECT_EQ(world.LastSoundId(), Client::Ui::ChatButtonSound);
 }
 
 // 0x56c68b..0x56cdfc from the chat: /trade with the selected one next to it sends the C1 05 36 and the notice 475
@@ -1363,7 +1363,7 @@ TEST_F(GameChat, AHandledCommandOnlyClosesTheField)
 TEST_F(GameChat, TradeWithTheChosenSaysWhoWasAsked)
 {
     auto& runtime = world.Runtime();
-    runtime.drawingEnabled = true;
+    world.DrawingEnabled() = true;
     auto& other = world.Actors()[world.HeroIndex() + 1];
     other.alive = true;
     other.byte88 = 1;

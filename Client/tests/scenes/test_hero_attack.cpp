@@ -151,7 +151,7 @@ protected:
         Runtime().movement.targetY = y;
         m_world->ChosenNpc().type = type;
         m_world->ChosenNpc().angle = std::bit_cast<std::uint32_t>(angle);
-        Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
     }
     [[nodiscard]] static std::uint32_t After(std::uint32_t count)
     {
@@ -371,7 +371,7 @@ TEST_F(HeroAttackTest, TheElfDiscardsATargetOffTheGridAndWalksTheSameWithACrywol
             Hero().movement = 0;
             Hero().path = {};
             Target().position = {offTheGrid ? 25650.0f : 19250.0f, 11550.0f, 0.0f};
-            Runtime().crywolf.stage = 3;
+            m_world->Crywolf().stage = 3;
             m_world->Actors()[AltarIndex].type = 0x206;
             m_world->ChosenNpc().index = offTheGrid ? -1 : static_cast<std::int32_t>(AltarIndex);
 
@@ -463,7 +463,7 @@ TEST_F(HeroAttackTest, OnTheObjectTheHeroTurnsSitsAndSendsTheD3AndThe18)
     EXPECT_EQ(Hero().path.count, 0);
     EXPECT_EQ(Hero().movement, 1);
     EXPECT_EQ(Hero().movementType, 4);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1e});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1e});
     EXPECT_EQ(m_random.State(), After(3 * CellDraws));
 }
 
@@ -515,7 +515,7 @@ TEST_F(HeroAttackTest, LeaningSendsThe18With81AndTheElfHasItsOwnActions)
         EXPECT_EQ(m_sent[1], Bytes({0xc1, 0x05, 0x18, 0x03, 0x81})) << lean.map;
         EXPECT_EQ(Hero().angles.z, 90.0f) << lean.map;
         EXPECT_EQ(Hero().animation.action, 0xcb) << lean.map;
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1e}) << lean.map;
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1e}) << lean.map;
     }
 
     ChooseTheObject(0, 0x85, 182, 116, 90.0f);
@@ -550,7 +550,7 @@ TEST_F(HeroAttackTest, AnObjectOutsideTheTableOnlyTurnsAndSounds)
         EXPECT_EQ(Hero().angles.z, 0.0f) << other.map;
         EXPECT_EQ(Hero().animation.action, 1) << other.map;
         EXPECT_EQ(Hero().path.count, 0) << other.map;
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1e}) << other.map;
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1e}) << other.map;
     }
 }
 
@@ -569,7 +569,7 @@ TEST_F(HeroAttackTest, NoriasSeatSendsOnlyThe18With82)
         EXPECT_EQ(Hero().angles.z, 90.0f);
         EXPECT_EQ(Hero().animation.action, characterClass == 2 ? 0xca : 0xc9);
         EXPECT_EQ(Hero().path.count, 5);
-        EXPECT_FALSE(Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(m_world->LastSoundId().has_value());
     }
 }
 
@@ -590,7 +590,7 @@ TEST_F(HeroAttackTest, MoreThanOneCellAwayNothingHappens)
         EXPECT_TRUE(m_sent.empty()) << far.x << " " << far.y;
         EXPECT_EQ(Hero().angles.z, 0.0f);
         EXPECT_EQ(Hero().path.count, 5);
-        EXPECT_FALSE(Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(m_world->LastSoundId().has_value());
         EXPECT_EQ(m_random.State(), After(3 * CellDraws));
     }
 
@@ -616,7 +616,7 @@ TEST_F(HeroAttackTest, OnAMountOutsideTheSafeZoneTheHeroDoesNotSit)
         EXPECT_EQ(m_sent[0], Bytes({0xc1, 0x06, 0xd3, 183, 115, 0x10})) << mount;
         EXPECT_EQ(Hero().path.count, 0) << mount;
         EXPECT_EQ(Hero().animation.action, 1) << mount;
-        EXPECT_FALSE(Runtime().lastSoundId.has_value()) << mount;
+        EXPECT_FALSE(m_world->LastSoundId().has_value()) << mount;
 
         ChooseTheObject(0, 6, 183, 115, 180.0f);
         Hero().pet.model = mount;
@@ -631,7 +631,7 @@ TEST_F(HeroAttackTest, OnAMountOutsideTheSafeZoneTheHeroDoesNotSit)
     ASSERT_TRUE(Client::Hero::InteractOnArrival(Hero(), Arrival()).HasValue());
     EXPECT_EQ(m_sent.size(), 2u);
     EXPECT_EQ(Hero().animation.action, 0xcb);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1e});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1e});
 }
 
 // 0x569d36..0x569d69: map 30's 0x4d seats and faces only whom 0x42ac50 lets: the master (+0x368 at 0x80) of a guild
@@ -660,7 +660,7 @@ TEST_F(HeroAttackTest, TheSiegeThroneSeatsOnlyAMasterOrAnAlly)
 
         ASSERT_EQ(m_sent.size(), throne.sits ? 2u : 1u) << throne.guild << "/" << throne.alliance;
         EXPECT_EQ(Hero().angles.z, throne.sits ? 180.0f : 0.0f) << throne.guild << "/" << throne.alliance;
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1e});
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1e});
     }
 }
 
@@ -800,8 +800,8 @@ TEST_F(HeroAttackTest, Byte370OverridesGuildDuelAndPkFilters)
     player.word1f2 = 3;
     Name(player, "not-rival");
     Runtime().guild.warOn = 1;
-    Runtime().duel.active = 1;
-    Runtime().duel.rivalKey = 0x7777;
+    m_world->Duel().active = 1;
+    m_world->Duel().rivalKey = 0x7777;
 
     for (const std::uint8_t byte370 : {std::uint8_t{2}, std::uint8_t{8}})
     {
@@ -860,7 +860,7 @@ TEST_F(HeroAttackTest, InADuelOnlyTheRivalIsAttackable)
     player.key = 0x77;
     player.pk = 6;
     Name(player, "rival");
-    Client::Kernel::DuelState& duel = Runtime().duel;
+    Client::Kernel::DuelState& duel = m_world->Duel();
     duel.active = 1;
     duel.rivalKey = 0x77;
     for (std::size_t i = 0; i < 5; ++i)
@@ -881,7 +881,7 @@ TEST_F(HeroAttackTest, ARivalKeyFrom0x8000NeverMatches)
     player.byte88 = 1;
     player.key = 0x8001;
     Name(player, "rival");
-    Client::Kernel::DuelState& duel = Runtime().duel;
+    Client::Kernel::DuelState& duel = m_world->Duel();
     duel.active = 1;
     duel.rivalKey = 0x8001;
     for (std::size_t i = 0; i < 5; ++i)
@@ -897,7 +897,7 @@ TEST_F(HeroAttackTest, ARivalKeyFrom0x8000NeverMatches)
 // chosen one's 0x4000 shield.
 TEST_F(HeroAttackTest, InTheSiegeTheSidesDecideByTheShield)
 {
-    Runtime().castleFlags.siegeActive = true;
+    m_world->CastleFlags().siegeActive = true;
     Hero().byte360 = 9;
     ActorState& player = Chosen(20);
     player = Client::Tests::UnarmedPlayer();
@@ -917,7 +917,7 @@ TEST_F(HeroAttackTest, InTheSiegeTheSidesDecideByTheShield)
 // 0x558c5b..0x558c7e: the defender can also attack the attacker; the target's 0x4000 shield blocks both ways.
 TEST_F(HeroAttackTest, InTheSiegeDefendersCanAttackUnshieldedAttackers)
 {
-    Runtime().castleFlags.siegeActive = true;
+    m_world->CastleFlags().siegeActive = true;
     Hero().byte360 = 13;
     ActorState& player = Chosen(20);
     player = Client::Tests::UnarmedPlayer();
@@ -932,7 +932,7 @@ TEST_F(HeroAttackTest, InTheSiegeDefendersCanAttackUnshieldedAttackers)
 // continues as outside the siege. The hero's 0x40000 is a separate rule when it has none of those three marks.
 TEST_F(HeroAttackTest, SiegeMarksUseTheShieldAndBothMarkedSidesContinue)
 {
-    Runtime().castleFlags.siegeActive = true;
+    m_world->CastleFlags().siegeActive = true;
     ActorState& player = Chosen(20);
     player = Client::Tests::UnarmedPlayer();
     player.byte88 = 1;

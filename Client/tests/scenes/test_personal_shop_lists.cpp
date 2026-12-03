@@ -168,7 +168,7 @@ protected:
 
     Client::Kernel::PersonalShopState& Shops()
     {
-        return m_world->Runtime().personalShop;
+        return m_world->PersonalShop();
     }
 
     // Open or Close of a panel as the original calls it (0x6599a0 and 0x65cae0), with the wire.
@@ -417,7 +417,6 @@ TEST_P(PersonalShopListsTest, WithoutTheMapsThePricesAreLost)
 TEST_P(PersonalShopListsTest, TheDeleteOfAShopSlotLooksAtTheMode)
 {
     WorldState& world = *m_world;
-    Client::Kernel::WorldRuntime& runtime = world.Runtime();
     Client::Kernel::PersonalShopState& shops = Shops();
     shops.ownGridBackup[10].id = TallType;
     shops.ownGridBackup[10].gridColumn = 2;
@@ -444,14 +443,13 @@ TEST_P(PersonalShopListsTest, TheDeleteOfAShopSlotLooksAtTheMode)
     ASSERT_TRUE(deleted.HasValue()) << deleted.Error();
     EXPECT_EQ(world.Cursor().count, 0);
     EXPECT_EQ(world.Inventory().secondCells[4].id, Client::Kernel::EmptyOwnItemId);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x1d});
 }
 
 // 0x5be150 with the shop's grid (0x5be3eb, from the slot − 0x4c) and the trade's own one (0x5be191).
 TEST_P(PersonalShopListsTest, TheCursorItemGoesBackToItsGrid)
 {
     WorldState& world = *m_world;
-    Client::Kernel::WorldRuntime& runtime = world.Runtime();
     // The services keep references to the resources: they must live the whole test.
     const Client::Kernel::WorldEntryResources resources = Resources();
     const auto services = Client::Items::InventoryServicesOf(resources);
@@ -468,7 +466,7 @@ TEST_P(PersonalShopListsTest, TheCursorItemGoesBackToItsGrid)
     EXPECT_EQ(world.Inventory().secondCells[29].occupied, 0u);
     EXPECT_EQ(world.Cursor().count, 0);
 
-    Client::Kernel::TradeState& trade = runtime.trade;
+    Client::Kernel::TradeState& trade = world.Trade();
     for (ItemState& cell : trade.ownGrid)
         cell.id = Client::Kernel::EmptyOwnItemId;
     world.Cursor().item.gridColumn = 1;

@@ -17,7 +17,6 @@
 #include "Player/OwnStatHelpers.h"
 #include "FrontEnd/SelectionState.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "support/ItemFiles.h"
@@ -160,7 +159,6 @@ TEST(LevelUpPointReplyTest, ANibbleAboveFourOnlyTakesThePointAndTheBp)
 // rand() calls (the other protected tables it reads), so the reference is running it, not counting them.
 void OpenRecalculateAndClose(Stage& stage)
 {
-    Client::Kernel::WorldRuntime& runtime = stage.world.Runtime();
     const Client::Models::LogicalAccess access(stage.world.OwnRecordDepth(), stage.cloth.random, Own);
     const auto recalculated = Client::Player::RecalculateOwnStats(
         stage.world.OwnCharacter(),
@@ -171,7 +169,7 @@ void OpenRecalculateAndClose(Stage& stage)
                                         .ownRecordAccesses = stage.world.OwnRecordDepth(),
                                         .random = stage.cloth.random,
                                         .held = Client::Player::HeldItemOf(stage.world.Cursor()),
-                                        .scan505820 = runtime.fullSetScan});
+                                        .scan505820 = stage.world.FullSetScan()});
     ASSERT_TRUE(recalculated.HasValue()) << recalculated.Error();
 }
 

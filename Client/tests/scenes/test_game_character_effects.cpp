@@ -27,7 +27,6 @@
 #include "Effects/GameParticles.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/JointRequest.h"
 #include "Effects/ModelEffects.h"
 #include "Particles/ParticleOwner.h"
@@ -344,7 +343,7 @@ TEST_F(GameCharacterEffectsTest, TheActionWindowsCreateTheirEffectsOnlyInsideThe
             EXPECT_EQ(effects[0].transform.angles, m_actor.angles);
             EXPECT_EQ(effects[0].light, m_actor.light);
             EXPECT_EQ(effects[0].ownerContext, &m_actor);
-            EXPECT_EQ(world->Runtime().lastSoundId, Client::Audio::SoundId{0x1cc});
+            EXPECT_EQ(world->LastSoundId(), Client::Audio::SoundId{0x1cc});
         }
         else if (probe.window == Window::Skills)
         {
@@ -362,12 +361,12 @@ TEST_F(GameCharacterEffectsTest, TheActionWindowsCreateTheirEffectsOnlyInsideThe
                 EXPECT_EQ(effects[index].light, glm::vec3(Float(0x3f4ccccdu), 0.5f, 1.0f));
                 EXPECT_EQ(effects[index].ownerContext, nullptr);
             }
-            EXPECT_FALSE(world->Runtime().lastSoundId.has_value());
+            EXPECT_FALSE(world->LastSoundId().has_value());
         }
         else
         {
             EXPECT_EQ(alive, 0);
-            EXPECT_FALSE(world->Runtime().lastSoundId.has_value());
+            EXPECT_FALSE(world->LastSoundId().has_value());
         }
 
         // Without the world, the windows stop with their address; outside them, nothing.

@@ -9,6 +9,7 @@
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 
+#include "Kernel/CrywolfGlobals.h"
 #include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/SameBytes.h"
@@ -69,14 +70,14 @@ protected:
 
     CrywolfInterface& Ui()
     {
-        return Runtime().crywolf.ui;
+        return world->Crywolf().ui;
     }
 
     void Enter(std::int32_t map, std::uint8_t stage)
     {
         Runtime() = WorldRuntime{};
         world->CurrentMap() = Client::Maps::MapId{map};
-        Runtime().crywolf.stage = stage;
+        world->Crywolf().stage = stage;
     }
 
     Client::Core::Expected<void, std::string> Show(const ContractMessage& message)
@@ -115,7 +116,7 @@ TEST_F(CrywolfContractTest, TheDefenseNeedsTheStageAndTheMap)
     for (int stage = 0; stage <= 0xff; ++stage)
     {
         Enter(CrywolfMap, static_cast<std::uint8_t>(stage));
-        EXPECT_EQ(Client::Events::Crywolf::InTheCrywolfDefense(Runtime().crywolf, world->CurrentMap()),
+        EXPECT_EQ(Client::Events::Crywolf::InTheCrywolfDefense(world->Crywolf(), world->CurrentMap()),
                   stage == 3 || stage == 4)
             << "stage " << stage;
     }
@@ -124,7 +125,7 @@ TEST_F(CrywolfContractTest, TheDefenseNeedsTheStageAndTheMap)
         for (const std::uint8_t stage : std::initializer_list<std::uint8_t>{3, 4})
         {
             Enter(map, stage);
-            EXPECT_FALSE(Client::Events::Crywolf::InTheCrywolfDefense(Runtime().crywolf, world->CurrentMap()))
+            EXPECT_FALSE(Client::Events::Crywolf::InTheCrywolfDefense(world->Crywolf(), world->CurrentMap()))
                 << "map " << map << ", stage " << int{stage};
         }
     }

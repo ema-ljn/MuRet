@@ -301,7 +301,7 @@ TEST(FloorItemsSceneTest, TheCreateFillsEachEntryInEveryMap)
         EXPECT_EQ(sword.boundingMin, glm::vec3(-30.0f));
         EXPECT_EQ(sword.boundingMax, glm::vec3(30.0f));
         // 0x6083a5: only the just dropped one sounds (CL10).
-        EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1f});
+        EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1f});
     }
 }
 
@@ -596,7 +596,7 @@ TEST(FloorItemsSceneTest, ThePickUpResultTakesTheZenOrNamesTheItem)
     EXPECT_EQ(stage->world.OwnCharacter().zen, 123456u);
     ASSERT_EQ(runtime.chat.log.entries.size(), 1u);
     EXPECT_EQ(runtime.chat.log.entries[0].text, "66053 zen levantado");
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1d});
     EXPECT_EQ(runtime.items.floor.pendingPickUp, -1);
 
     runtime.items.floor.pendingPickUp = 5;
@@ -610,7 +610,7 @@ TEST(FloorItemsSceneTest, ThePickUpResultTakesTheZenOrNamesTheItem)
     ASSERT_EQ(runtime.chat.log.entries.size(), 2u);
     // The log keeps the last one first.
     EXPECT_EQ(runtime.chat.log.entries[0].text, "Espada inventada +3 levantado");
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x45});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x45});
 }
 
 // 0x4d10d0: refused, the cursor item returns (0x5be150); dropped from the grid, it leaves it. Both leave [0x6c82ec] at
@@ -718,14 +718,14 @@ TEST(FloorItemsSceneTest, TheShortZenOfThe22WritesTheZenWithoutTheSound)
     runtime.items.floor.pendingPickUp = 5;
     runtime.items.floor.chosen = 5;
     // The just dropped items' sound.
-    runtime.lastSoundId.reset();
+    stage->world.LastSoundId().reset();
     const CrtRandom expected = Advanced(stage->cloth.random, Own);
     ASSERT_TRUE(Client::Items::In::ApplyShortZenPickUp({.zen = 123456}, stage->Resources()).HasValue());
     EXPECT_EQ(stage->cloth.random.State(), expected.State());
     EXPECT_EQ(stage->world.OwnCharacter().zen, 123456u);
     ASSERT_EQ(runtime.chat.log.entries.size(), 1u);
     EXPECT_EQ(runtime.chat.log.entries[0].text, "66053 zen levantado");
-    EXPECT_FALSE(runtime.lastSoundId.has_value());
+    EXPECT_FALSE(stage->world.LastSoundId().has_value());
     EXPECT_EQ(runtime.items.floor.pendingPickUp, -1);
 
     // With the picked one without an item (0x77f4714 at 0), the zen without the notice.

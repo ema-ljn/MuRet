@@ -9,7 +9,6 @@
 #include "Social/PersonalShopTitles.h"
 #include "Social/SocialEvents.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/Dialogs.h"
 #include "Ui/PanelRegistry.h"
@@ -40,7 +39,7 @@ constexpr std::int32_t ShopWarningKind = 5;
 Core::Expected<void, std::string> OpenThePersonalShop(Kernel::WorldState& world, Crt::CrtRandom& random, Ui::PanelId id,
                                                       const Social::GamePacketSender& send)
 {
-    Kernel::PersonalShopState& shops = world.Runtime().personalShop;
+    Kernel::PersonalShopState& shops = world.PersonalShop();
     if (shops.mode != Kernel::NoShopView)
     {
         // 0x65ac75 and 0x65b347: the log 0x6d67dc and the C1 04 F3 10 with the XOR32, in C3.
@@ -76,8 +75,7 @@ void ResetThePersonalShops(Kernel::PersonalShopState& shops)
 Core::Expected<void, std::string> CloseThePersonalShop(Kernel::WorldState& world, Crt::CrtRandom& random,
                                                        const Social::GamePacketSender& send)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    Kernel::PersonalShopState& shops = runtime.personalShop;
+    Kernel::PersonalShopState& shops = world.PersonalShop();
     if (shops.mode == Kernel::OtherShopView)
     {
         // 0x5eb052..0x5eb066: the own grid comes back from its copy.
@@ -96,7 +94,7 @@ Core::Expected<void, std::string> CloseThePersonalShop(Kernel::WorldState& world
     }
     Ui::DialogState& dialogs = world.Dialogs();
     if (dialogs.current == ShopPriceDialog ||
-        (dialogs.current == ShopWarningDialog && runtime.trade.warningKind == ShopWarningKind))
+        (dialogs.current == ShopWarningDialog && world.Trade().warningKind == ShopWarningKind))
         Ui::PushDialog(dialogs, 0);
     shops.mode = Kernel::NoShopView;
     shops.ownerKey = 0;

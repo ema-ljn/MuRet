@@ -455,7 +455,7 @@ bool CharacterSelectScene::PrepareTheCharacters()
         }
     }
     // 0x5bc107..0x5bc13f: then it empties the trade.
-    Social::ClearTheTradeForSelection(m_context.world->Runtime().trade);
+    Social::ClearTheTradeForSelection(m_context.world->Trade());
     // 0x634049..0x634177: the partial reset, with the close of 0x4fc450's same record.
     const Models::LogicalAccess access(m_context.world->OwnRecordDepth(), m_context.cloth->random,
                                        Models::OwnRecordCloseRandoms);

@@ -306,7 +306,7 @@ struct DurationBytes
 void SendTheDurationMagic(Kernel::ActorState& hero, std::uint8_t skill, const DurationBytes& bytes,
                           const HeroSkillContext& context)
 {
-    context.world.Runtime().lastShotSkill = skill;
+    context.world.LastShotSkill() = skill;
     const Cells cells = ReadTheCells(hero, context.random);
     // A C3: the padding (0x69fd70) and the serial (0x40ae60 and 0x40b0a0) draw two rand() before checking the socket.
     SendTheSkillPacket(context, Protocol::Skills::WriteDurationMagic({.skill = skill,

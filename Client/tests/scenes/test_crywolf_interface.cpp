@@ -163,14 +163,14 @@ protected:
 
     CrywolfInterface& Ui()
     {
-        return world->Runtime().crywolf.ui;
+        return world->Crywolf().ui;
     }
 
     void Enter(std::int32_t map, std::uint8_t stage)
     {
         world->Runtime() = Client::Kernel::WorldRuntime{};
         world->CurrentMap() = Client::Maps::MapId{map};
-        world->Runtime().crywolf.stage = stage;
+        world->Crywolf().stage = stage;
     }
 
     std::unique_ptr<WorldState> world = std::make_unique<WorldState>();

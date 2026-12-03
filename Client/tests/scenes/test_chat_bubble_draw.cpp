@@ -480,7 +480,7 @@ TEST_F(ChatBubbleDrawTest, SomeOwnersHaveNoBubble)
     owner.flags78 = 0x4000u;
     owner.byte360 = 10;
     m_world->Actors()[0].byte360 = 9;
-    m_world->Runtime().castleFlags.siegeActive = true;
+    m_world->CastleFlags().siegeActive = true;
     ASSERT_TRUE(Draw().HasValue());
     EXPECT_TRUE(Texts().empty());
 
@@ -534,7 +534,6 @@ TEST_F(ChatBubbleDrawTest, TheRightClickOnADrawnBubbleReachesTheWhisper)
     ActorState& owner = Actor(4, "Tero", glm::vec3(100.0f, 0.0f, 10.0f));
     owner.word376 = 0xff;
     Bubble(0, 4, "Tero", "hola");
-    Client::Kernel::WorldRuntime& runtime = m_world->Runtime();
     m_world->GameUi().chatOpen = true;
     m_world->GameUi().rightClick = true;
     m_world->Actors()[0].safeZone = 1;
@@ -548,7 +547,7 @@ TEST_F(ChatBubbleDrawTest, TheRightClickOnADrawnBubbleReachesTheWhisper)
 
     EXPECT_FALSE(m_world->GameUi().rightClick);
     EXPECT_EQ(Client::Ui::CStringOf(m_world->ChatInput().whisperBuffer), "Tero");
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
 }
 
 // 0x5563a4..0x5565ef: with the owner's sign, the text 1104 (as the prefix, of its width) and the short title to its
@@ -558,7 +557,7 @@ TEST_F(ChatBubbleDrawTest, ABubbleOfAShopOwnerHasItsTitleAbove)
 {
     Actor(4, "Tero", glm::vec3(100.0f, 7.0f, 10.0f));
     Bubble(0, 4, "Tero", "hola").shopTitle = "Vendo cosas";
-    Client::Kernel::PersonalShopState& shops = m_world->Runtime().personalShop;
+    Client::Kernel::PersonalShopState& shops = m_world->PersonalShop();
     shops.titles[4] = Client::Kernel::ShopTitle{.key = 0x0444, .name = "Tero", .title = "Vendo cosas y mas cosas"};
 
     ASSERT_TRUE(Draw().HasValue());
@@ -601,7 +600,7 @@ TEST_F(ChatBubbleDrawTest, TheShopTitleColorsComeFromTheSignAndTheOwner)
 {
     ActorState& owner = Actor(4, "Tero", glm::vec3(100.0f, 7.0f, 10.0f));
     Bubble(0, 4, "Tero", "hola").shopTitle = "Vendo";
-    Client::Kernel::PersonalShopState& shops = m_world->Runtime().personalShop;
+    Client::Kernel::PersonalShopState& shops = m_world->PersonalShop();
     shops.titles[4] = Client::Kernel::ShopTitle{.key = 0x0444, .name = "Tero", .title = "Vendo"};
     struct Case
     {
@@ -680,7 +679,7 @@ TEST_F(ChatBubbleDrawTest, TheTitleRowsFollowTheSignAndNotTheBubble)
 {
     Actor(4, "Tero", glm::vec3(100.0f, 7.0f, 10.0f));
     Bubble(0, 4, "Tero", "hola");
-    Client::Kernel::PersonalShopState& shops = m_world->Runtime().personalShop;
+    Client::Kernel::PersonalShopState& shops = m_world->PersonalShop();
     shops.titles[4] = Client::Kernel::ShopTitle{.key = 0x0444, .name = "Tero", .title = "Vendo"};
 
     ASSERT_TRUE(Draw().HasValue());

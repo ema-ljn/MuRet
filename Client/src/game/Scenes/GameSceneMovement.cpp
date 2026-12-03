@@ -226,8 +226,8 @@ Core::Expected<void, std::string> StepTheFauna(GameFrame& frame)
                                                   frame.context.log,
                                                   *slots,
                                                   &LoadedFaunaModels(frame).TextureTable(),
-                                                  &world.Runtime().modelSounds,
-                                                  world.Runtime().audio};
+                                                  &world.ModelSounds(),
+                                                  world.AudioPlayback()};
     context.effects = Fauna::BindFaunaStepEffects(LoadedFaunaModels(frame), resources, world, world.Map().effects,
                                                   frame.context.cloth->random);
     return Fauna::StepGameFauna(context);

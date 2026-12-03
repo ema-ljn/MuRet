@@ -18,7 +18,6 @@
 #include "Joints/FaunaJointCreation.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Effects/GameModelEffects.h"
 #include "Effects/ModelEffects.h"
@@ -330,7 +329,7 @@ TEST(ArrowEffectsTest, TheElfShootsAMonsterAndAPlayer)
                 EXPECT_EQ(DrawsSince(Seed, tested.random),
                           CountingWithTarget + SkillRead + ShotReads + OwnRecord + ArrowCreation + AfterTheArrow);
                 EXPECT_EQ(tested.sounds.size(), 1u);
-                EXPECT_EQ(tested.world.Runtime().lastShotSkill, 0u);
+                EXPECT_EQ(tested.world.LastShotSkill(), 0u);
                 const auto arrows = tested.Arrows();
                 ASSERT_EQ(arrows.size(), 1u);
                 ModelEffect& arrow = *arrows.front();
@@ -902,7 +901,7 @@ TEST(ArrowEffectsTest, TheArrowRainCountsTheVolley)
             EXPECT_EQ(DrawsSince(Seed, tested.random), CountingWithoutTarget + 2 * SkillRead + ShotReads + OwnRecord +
                                                            ArrowCreation + OwnRecord + SkillRead);
             EXPECT_EQ(tested.world.OwnCharacter().bytef04, 10);
-            EXPECT_EQ(tested.world.Runtime().lastShotSkill, 0x33u);
+            EXPECT_EQ(tested.world.LastShotSkill(), 0x33u);
             EXPECT_EQ(tested.sounds, std::vector<std::int32_t>{0x82});
             ASSERT_EQ(tested.soundOrigins.size(), 1u);
             EXPECT_EQ(tested.soundOrigins.front(), hero.position);
@@ -946,7 +945,7 @@ TEST(ArrowEffectsTest, TheBlastSkillLeavesItsEffectAndItsJoint)
             EXPECT_EQ(DrawsSince(Seed, tested.random), draws);
             const std::size_t shots = withTarget ? 2 : 1;
             EXPECT_EQ(tested.world.OwnCharacter().bytef04, static_cast<std::uint8_t>(9 + shots));
-            EXPECT_EQ(tested.world.Runtime().lastShotSkill, 0x2eu);
+            EXPECT_EQ(tested.world.LastShotSkill(), 0x2eu);
             EXPECT_TRUE(tested.Arrows().empty());
             // With a target, the 0x26e of case 0x2e (0x5044ad) and the hit's (0x505224, 0x46 plus rand() & 3).
             ASSERT_EQ(tested.sounds.size(), withTarget ? 2u : 0u);
@@ -1134,7 +1133,7 @@ TEST(ArrowEffectsTest, ThePiercingShotLeavesItsTrail)
             EXPECT_EQ(tested.sounds, std::vector<std::int32_t>{0x55});
             ASSERT_EQ(tested.soundOrigins.size(), 1u);
             EXPECT_EQ(tested.soundOrigins.front(), hero.position);
-            EXPECT_EQ(tested.world.Runtime().lastShotSkill, 0x34u);
+            EXPECT_EQ(tested.world.LastShotSkill(), 0x34u);
             const auto arrows = tested.Arrows();
             ASSERT_EQ(arrows.size(), 1u);
             const ModelEffect& arrow = *arrows.front();
@@ -1153,7 +1152,7 @@ TEST(ArrowEffectsTest, ThePiercingShotLeavesItsTrail)
             EXPECT_EQ(trail->transform.position, arrow.transform.position);
             EXPECT_EQ(trail->start, arrow.transform.position);
             EXPECT_EQ(trail->owner.effect, &arrow);
-            EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x7a});
+            EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x7a});
             EXPECT_EQ(arrow.dword100, 0);
             EXPECT_EQ(arrow.state, 1);
             EXPECT_EQ(arrow.word8c, 0);
@@ -1546,7 +1545,7 @@ TEST(ArrowEffectsTest, TheSkillOfThePlaceDecidesTheHit)
             {
                 ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
                 constexpr int FullBurst = 20 * (2 + 5);
-                EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x40});
+                EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x40});
                 EXPECT_EQ(DrawsSince(before.State(), tested.random), 1 + fireDraws + OwnRecord + FullBurst);
                 EXPECT_EQ(arrow.life, 29);
             }
@@ -1774,7 +1773,7 @@ TEST(ArrowEffectsTest, TheSkillShotsAndTheFanContinueAfterShooting)
                 EXPECT_EQ(found[arrow]->state, probe.skill == 0x18 ? 1 : 0) << arrow;
             }
             EXPECT_EQ(hero.angles.z, probe.yawAfter);
-            EXPECT_EQ(tested.world.Runtime().lastShotSkill, probe.skill);
+            EXPECT_EQ(tested.world.LastShotSkill(), probe.skill);
             EXPECT_EQ(tested.sounds,
                       probe.skill == 0x33 ? std::vector<std::int32_t>{0x82} : std::vector<std::int32_t>{});
         }
@@ -2247,7 +2246,7 @@ TEST(ArrowEffectsTest, TheTourProjectileCreatesAndStepsWithoutAttackingActors)
 TEST(ArrowEffectsTest, Attribute100StopsTheArrowAndHalvesLifeBeforeTheCommonEpilogue)
 {
     ArrowWorld tested(0);
-    tested.world.Runtime().castleFlags.siegeActive = true;
+    tested.world.CastleFlags().siegeActive = true;
     tested.terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     tested.terrain.attributes->cells[513] = 0x100;
     ModelEffect arrow;
@@ -2306,11 +2305,11 @@ TEST(ArrowEffectsTest, CelestialPulseAtLifeThirteenCreatesTheTrailPulseAndMovesO
         if (full)
         {
             EXPECT_EQ(joints, 0);
-            EXPECT_NE(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x7a});
+            EXPECT_NE(tested.world.LastSoundId(), Client::Audio::SoundId{0x7a});
             continue;
         }
         EXPECT_EQ(joints, 4);
-        EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x7a});
+        EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x7a});
         const auto& pulse = tested.world.Map().effects.Effects()[1];
         ASSERT_TRUE(pulse.alive);
         EXPECT_EQ(pulse.type, 0x105);
@@ -2352,7 +2351,7 @@ TEST(ArrowEffectsTest, CelestialArrowStaysPutWhileItsStartTravelsForThirtySteps)
         EXPECT_EQ(arrow.alive, step < 30);
     }
     EXPECT_EQ(DrawsSince(Seed, tested.random), OwnRecord + 30);
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x7a});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x7a});
     const auto& pulse = tested.world.Map().effects.Effects()[1];
     EXPECT_EQ(pulse.type, 0x105);
     EXPECT_EQ(pulse.transform.position, (glm::vec3{1000, 3000, 130}));
@@ -2377,6 +2376,6 @@ TEST(ArrowEffectsTest, CelestialPulsePrecedesTheHitAndDoesNotSkipItsLightOrLifet
     EXPECT_EQ(arrow.transform.position, (glm::vec3{1000, 1000, 130}));
     EXPECT_TRUE(tested.world.Map().effects.Effects()[1].alive);
     EXPECT_EQ(DrawsSince(Seed, tested.random), OwnRecord + 1);
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x7a});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x7a});
     EXPECT_TRUE(std::ranges::any_of(tested.lighting->cells, [](const auto& light) { return light[0] > 0; }));
 }

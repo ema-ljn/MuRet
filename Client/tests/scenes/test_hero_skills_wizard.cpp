@@ -185,7 +185,7 @@ struct WizardHero
                 bytes[at] = static_cast<std::byte>(text[at]);
         };
         write(Chosen().name, name);
-        auto& party = world.Runtime().party;
+        auto& party = world.Party();
         std::size_t at = 0;
         for (const std::string_view member : members)
             write(party.slots[at++].name, member);
@@ -477,7 +477,7 @@ TEST(HeroSkillsWizardTest, HellfireAndInfernoSendTheirCellAndDirection)
                 EXPECT_EQ(tested->sent[0].delivery, Client::Network::Delivery::Encrypted);
                 EXPECT_EQ(tested->Sent(0), (std::vector<std::uint8_t>{0xc1, 0x0c, 0x1e, tried.skill, 182, 115, 0x40, 0,
                                                                       0, 0xff, 0xff, 0}));
-                EXPECT_EQ(tested->world.Runtime().lastShotSkill, std::uint32_t{tried.skill});
+                EXPECT_EQ(tested->world.LastShotSkill(), std::uint32_t{tried.skill});
                 EXPECT_EQ(tested->Hero().animation.action, tried.action);
                 EXPECT_EQ(tested->Hero().movement, 0);
             }
@@ -571,7 +571,7 @@ TEST(HeroSkillsWizardTest, FlameAndTheWeaponTargetSkillsCastAtTheTargetCell)
             ASSERT_EQ(tested->sent.size(), 1u);
             EXPECT_EQ(tested->Sent(0), (std::vector<std::uint8_t>{0xc1, 0x0c, 0x1e, tried.skill, 184, 117, 0x60, 0, 0,
                                                                   tried.keyHigh, tried.keyLow, 0}));
-            EXPECT_EQ(tested->world.Runtime().lastShotSkill, std::uint32_t{tried.skill});
+            EXPECT_EQ(tested->world.LastShotSkill(), std::uint32_t{tried.skill});
             EXPECT_EQ(tested->Hero().movement, tried.skill == 5 ? 1 : 0);
         }
     }
@@ -751,7 +751,7 @@ TEST(HeroSkillsWizardTest, InReachTheSkill0dSendsItsDurationAtTheChosen)
         EXPECT_EQ(tested->Sent(0),
                   (std::vector<std::uint8_t>{0xc1, 0x0c, 0x1e, 0xd, 184, 117, 0x60, 0, 0, 0x0a, 0x1b, 0}));
         EXPECT_EQ(tested->Sent(1), (std::vector<std::uint8_t>{0xc1, 0x06, 0xd3, 182, 115, 0x40}));
-        EXPECT_EQ(tested->world.Runtime().lastShotSkill, 0xdu);
+        EXPECT_EQ(tested->world.LastShotSkill(), 0xdu);
     }
 }
 
@@ -858,7 +858,7 @@ TEST(HeroSkillsWizardTest, TheSkillOnItsTargetSplitsTheUserAndTheTurned)
                     EXPECT_LE(user.animation.action, 0x8f);
                     EXPECT_EQ(turned.animation.action, 1);
                 }
-                EXPECT_EQ(tested->world.Runtime().lastShotSkill, skill == 0xd && sends ? 0xdu : 0u);
+                EXPECT_EQ(tested->world.LastShotSkill(), skill == 0xd && sends ? 0xdu : 0u);
 
                 ASSERT_EQ(tested->sent.size(), sends ? 2u : 1u);
                 if (sends && skill == 0xd)
@@ -1009,7 +1009,7 @@ TEST(HeroSkillsWizardTest, TeleportAllyMovesTheChosenNextToTheHero)
     {
         SCOPED_TRACE(castle);
         const auto tested = AWizard(0xf, Wizard, 30);
-        tested->world.Runtime().castleFlags.siegeActive = true;
+        tested->world.CastleFlags().siegeActive = true;
         tested->ChooseAnAlly();
         if (castle)
             tested->Hero().cellY = 0xc0;
@@ -1030,7 +1030,7 @@ TEST(HeroSkillsWizardTest, TeleportAllyMovesTheChosenNextToTheHero)
     {
         // With 0x576794c, it clears it and nothing else.
         const auto tested = AWizard(0xf, Wizard, 30);
-        tested->world.Runtime().castleFlags.siegeActive = true;
+        tested->world.CastleFlags().siegeActive = true;
         tested->ChooseAnAlly();
         tested->Movement().gateRequestBlocked = 1;
         ASSERT_TRUE(tested->Use().HasValue());
@@ -1040,7 +1040,7 @@ TEST(HeroSkillsWizardTest, TeleportAllyMovesTheChosenNextToTheHero)
     {
         // With the eight neighbor cells blocked outside the castle, nothing after 11 blocked cells.
         const auto tested = AWizard(0xf, Wizard, 30);
-        tested->world.Runtime().castleFlags.siegeActive = true;
+        tested->world.CastleFlags().siegeActive = true;
         tested->ChooseAnAlly();
         auto& cells = tested->terrain.attributes->cells;
         for (std::uint32_t y = 114; y <= 116; ++y)
@@ -1167,7 +1167,7 @@ TEST(HeroSkillsWizardTest, TheApproachWalksTheSameWithACrywolfAltar)
     {
         auto tested = AWizard(1, Wizard, 34);
         tested->Movement().selectedSkillRange = 1.0f;
-        tested->world.Runtime().crywolf.stage = 3;
+        tested->world.Crywolf().stage = 3;
         tested->world.ChosenNpc().index = 30;
         tested->world.Actors()[30].type = chosenType;
         const auto expected = Advanced(tested->random, HeadDraws + HeroCellDraws);

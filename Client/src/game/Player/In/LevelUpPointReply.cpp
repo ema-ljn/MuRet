@@ -8,7 +8,6 @@
 #include "Player/OwnDerivedStats.h"
 #include "Player/OwnStatHelpers.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Models/Cloth.h"
 
@@ -31,7 +30,6 @@ Core::Expected<void, std::string> ApplyLevelUpPointResult(const Player::LevelUpP
                                                           const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Crt::CrtRandom& random = resources.cloth.random;
     if ((reply.result & AddedBits) != 0)
     {
@@ -75,6 +73,6 @@ Core::Expected<void, std::string> ApplyLevelUpPointResult(const Player::LevelUpP
                                                                      .ownRecordAccesses = world.OwnRecordDepth(),
                                                                      .random = random,
                                                                      .held = HeldItemOf(world.Cursor()),
-                                                                     .scan505820 = runtime.fullSetScan});
+                                                                     .scan505820 = world.FullSetScan()});
 } // namespace Client::Player::In
 } // namespace Client::Player::In

@@ -144,7 +144,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
     mouse.updateTimeMax = ArrivalMouseUpdateTimeMax;
     // 0x5674d2..0x5674ed: outside an active Crywolf (0x435a00 && 0x4303c0), 0x4f2250 and +0x378 at 0 (on MoveHero's
     // arrival the hero is already stopped: 0x4f2250 picks the action again and spends its rand() suffix).
-    const bool crywolf = Events::Crywolf::InTheCrywolfDefense(runtime.crywolf, context.world.CurrentMap());
+    const bool crywolf = Events::Crywolf::InTheCrywolfDefense(context.world.Crywolf(), context.world.CurrentMap());
     if (!crywolf)
     {
         const auto stop = StopContextForHero(hero, context);

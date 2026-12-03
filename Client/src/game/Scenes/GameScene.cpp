@@ -211,7 +211,7 @@ Core::Expected<void, std::string> StepEntry(GameFrame& frame)
             Hud::ResetTheMapBanner(frame.context.world->Hud().mapBanner, now);
             // 0x636935: the guild table (0x447ae0). F1 00 (0x4c1e54) and the character list (0x4c1f14) also empty it,
             // but before there is a world: entering the game leaves the same.
-            Kernel::ResetTheGuildTable(runtime.guildDirectory);
+            Kernel::ResetTheGuildTable(frame.context.world->GuildDirectory());
         }
     }
     if (frame.sent || frame.session == nullptr)
@@ -233,7 +233,7 @@ void GameScene::PrepareFrame()
     ObserveMapLoad(*m_frame);
     Kernel::WorldRuntime& runtime = m_frame->context.world->Runtime();
     // 0x6371a6: without the world loaded it returns 0 without reading the counter.
-    if (!runtime.drawingEnabled)
+    if (!m_frame->context.world->DrawingEnabled())
     {
         return;
     }
@@ -326,11 +326,11 @@ Core::Expected<void, std::string> LoadTheObjectModels(GameFrame& frame, Maps::Ma
     if (const auto* spearman = frame.worldModels.Find(Models::ModelId{Assets::SpearmanModel});
         spearman != nullptr && !spearman->meshes.empty())
     {
-        if (Audio::IPlayback* audio = frame.context.world->Runtime().audio)
+        if (Audio::IPlayback* audio = frame.context.world->AudioPlayback())
             for (const Assets::MonsterModelOp& op : Assets::MonsterModelCaseOf(SpearmanMonster).ops)
                 if (op.kind == Assets::MonsterModelOpKind::Sound)
                     audio->RegisterSound(static_cast<std::int32_t>(op.value), op.path);
-        Sound::WriteMonsterSounds(SpearmanMonster, frame.context.world->Runtime().modelSounds);
+        Sound::WriteMonsterSounds(SpearmanMonster, frame.context.world->ModelSounds());
     }
     frame.worldModelsMap = map;
     MapScripts::Tarkan::SeedTarkanModelState(static_cast<std::uint8_t>(map),

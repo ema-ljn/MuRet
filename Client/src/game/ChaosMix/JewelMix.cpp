@@ -536,7 +536,7 @@ Core::Expected<void, std::string> StepTheJewelResult(const Ui::GameUiContext& co
 Core::Expected<void, std::string> AnswerTheJewelMix(const Ui::GameUiContext& context, bool yes)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    runtime.trade.warningByte = yes ? YesAnswer : NoAnswer;
+    context.world.Trade().warningByte = yes ? YesAnswer : NoAnswer;
     LeaveTheMouseTime(runtime);
     context.world.RequestSound(DialogSound); // (CL10)
     if (!yes)

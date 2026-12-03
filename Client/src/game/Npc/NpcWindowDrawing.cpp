@@ -259,7 +259,7 @@ Core::Expected<void, std::string> DrawTheNpcShop(Ui::GameHudContext& context, Ui
     const std::int32_t x = context.world.GameUi().npcWindowX;
     const std::int32_t y = context.world.GameUi().npcWindowY;
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
-    Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), runtime.npcGrids.grid,
+    Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), context.world.NpcGrids().grid,
                                         GridColumns, GridRows);
     sprites.SetColor(White);
 
@@ -340,13 +340,12 @@ Core::Expected<void, std::string> DrawTheWarehouse(Ui::GameHudContext& context, 
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::HudState& hud = context.hud;
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     world.GameUi().npcWindowX = ShopLeft;
     world.GameUi().npcWindowY = ShopTop;
     const std::int32_t x = world.GameUi().npcWindowX;
     const std::int32_t y = world.GameUi().npcWindowY;
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
-    Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), runtime.npcGrids.grid,
+    Ui::WindowDrawing::DrawTheGridBoxes(sprites, Offset(x, GridLeft), Offset(y, GridTop), world.NpcGrids().grid,
                                         GridColumns, GridRows);
     sprites.SetColor(White);
 
@@ -354,7 +353,7 @@ Core::Expected<void, std::string> DrawTheWarehouse(Ui::GameHudContext& context, 
     // locked.
     SelectFont(context, FontKind::Bold);
     hud.textColors = TitleColors;
-    const bool locked = runtime.warehouseLock.locked != 0;
+    const bool locked = world.WarehouseLock().locked != 0;
     if (locked)
         sprites.SetColor(LockedTitleColor);
     auto name = TextOf(context, WarehouseTitleText, "0x5f4f22");

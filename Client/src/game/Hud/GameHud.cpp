@@ -9,6 +9,7 @@
 
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
+#include "Kernel/QueuedHealthBar.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
@@ -1637,8 +1638,8 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
     {
         std::deque<Kernel::QueuedHealthBar> scratch;
         if (context.projecting)
-            scratch = runtime.healthBars;
-        if (auto bars = DrawTheHealthBars(context.projecting ? scratch : runtime.healthBars, context.projection,
+            scratch = world.HealthBars();
+        if (auto bars = DrawTheHealthBars(context.projecting ? scratch : world.HealthBars(), context.projection,
                                           context.sprites);
             !bars.HasValue())
             return bars;
@@ -1714,7 +1715,7 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
                               .mouseY = context.mouse.y,
                               .leftDown = context.leftDown,
                               .chatOpen = world.GameUi().chatOpen,
-                              .crywolfStage = runtime.crywolf.stage,
+                              .crywolfStage = world.Crywolf().stage,
                               .texts = context.texts});
     // 18. 0x5f7440.
     if (auto windows = DrawTheWindows(frame); !windows.HasValue())

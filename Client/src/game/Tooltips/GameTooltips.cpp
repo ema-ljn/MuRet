@@ -22,7 +22,6 @@
 #include "Kernel/OwnInventory.h"
 #include "Tooltips/SkillTooltip.h"
 #include "Tooltips/TooltipLines.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/NpcGrids.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
@@ -320,7 +319,7 @@ Kernel::ItemState* HoveredItemOf(Kernel::WorldState& world)
     case Ui::HoveredItem::Place::OwnTradeCell:
     case Ui::HoveredItem::Place::OtherTradeCell:
     {
-        Kernel::TradeState& trade = world.Runtime().trade;
+        Kernel::TradeState& trade = world.Trade();
         auto& cells = hovered.place == Ui::HoveredItem::Place::OwnTradeCell ? trade.ownGrid : trade.otherGrid;
         return hovered.index < cells.size() ? &cells[hovered.index] : nullptr;
     }
@@ -328,16 +327,12 @@ Kernel::ItemState* HoveredItemOf(Kernel::WorldState& world)
         return hovered.index < world.Inventory().secondCells.size() ? &world.Inventory().secondCells[hovered.index]
                                                                     : nullptr;
     case Ui::HoveredItem::Place::NpcGridCell:
-        return hovered.index < world.Runtime().npcGrids.grid.size() ? &world.Runtime().npcGrids.grid[hovered.index]
-                                                                    : nullptr;
+        return hovered.index < world.NpcGrids().grid.size() ? &world.NpcGrids().grid[hovered.index] : nullptr;
     case Ui::HoveredItem::Place::ChaosBoxCell:
-        return hovered.index < world.Runtime().npcGrids.chaosBox.size()
-                   ? &world.Runtime().npcGrids.chaosBox[hovered.index]
-                   : nullptr;
+        return hovered.index < world.NpcGrids().chaosBox.size() ? &world.NpcGrids().chaosBox[hovered.index] : nullptr;
     case Ui::HoveredItem::Place::TrainerBoxCell:
-        return hovered.index < world.Runtime().npcGrids.trainerBox.size()
-                   ? &world.Runtime().npcGrids.trainerBox[hovered.index]
-                   : nullptr;
+        return hovered.index < world.NpcGrids().trainerBox.size() ? &world.NpcGrids().trainerBox[hovered.index]
+                                                                  : nullptr;
     case Ui::HoveredItem::Place::None:
         return nullptr;
     }
@@ -473,7 +468,6 @@ Core::Expected<void, std::string> WriteTheSetOption(const Tables::TextTable* tex
 Core::Expected<void, std::string> DrawTheTooltips(Ui::GameHudContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const Ui::GameUiState& ui = world.GameUi();
     context.sprites.SetBlend(BlendMode::Opaque);
     context.hud.durabilityWarning = 0;
@@ -498,7 +492,7 @@ Core::Expected<void, std::string> DrawTheTooltips(Ui::GameHudContext& context)
         if (!drawn.HasValue())
             return drawn;
     }
-    else if (runtime.trade.warningKind == SaleWarning && context.mouse.x >= SaleItemLeft &&
+    else if (world.Trade().warningKind == SaleWarning && context.mouse.x >= SaleItemLeft &&
              context.mouse.x < SaleItemRight && context.mouse.y >= SaleItemTop && context.mouse.y < SaleItemBottom)
     {
         // 0x5f7dfe..0x5f7f12: with the sale's warning (0x78abb14 at 1, the 0x98 of 0x5df417) and the mouse over the

@@ -6,7 +6,6 @@
 #include "Models/Animation.h"
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/SlideBanner.h"
 #include "Audio/SoundId.h"
@@ -237,28 +236,26 @@ TEST(WinMainLoopTest, CrywolfAtStageFiveRequestsItsSound)
     for (const auto [banner, sound] : {Case{SuccessBanner, 0x244}, Case{FailureBanner, 0x245}})
     {
         LoopTail tail;
-        auto& runtime = tail.world->Runtime();
         tail.world->CurrentMap() = Client::Maps::MapId{CrywolfMap};
-        runtime.crywolf.stage = CrywolfResultStage;
-        runtime.crywolf.ui.dword6c73dc = banner;
+        tail.world->Crywolf().stage = CrywolfResultStage;
+        tail.world->Crywolf().ui.dword6c73dc = banner;
 
         tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, true);
 
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{sound});
+        EXPECT_EQ(tail.world->LastSoundId(), Client::Audio::SoundId{sound});
     }
 }
 
 TEST(WinMainLoopTest, OutsideTheGameSceneTheMusicDoesNotStep)
 {
     LoopTail tail;
-    auto& runtime = tail.world->Runtime();
     tail.world->CurrentMap() = Client::Maps::MapId{CrywolfMap};
-    runtime.crywolf.stage = CrywolfResultStage;
-    runtime.crywolf.ui.dword6c73dc = SuccessBanner;
+    tail.world->Crywolf().stage = CrywolfResultStage;
+    tail.world->Crywolf().ui.dword6c73dc = SuccessBanner;
 
     tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, false);
 
-    EXPECT_FALSE(runtime.lastSoundId.has_value());
+    EXPECT_FALSE(tail.world->LastSoundId().has_value());
 }
 
 // Noria's ambience requests the forest sound when its rand() is a multiple of 512. With this seed the first rand()
@@ -273,7 +270,7 @@ TEST(WinMainLoopTest, TheGameMusicStepsBeforeTheFrameCounterCloses)
 
     tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, true);
 
-    EXPECT_EQ(tail.world->Runtime().lastSoundId, Client::Audio::SoundId{ForestSound});
+    EXPECT_EQ(tail.world->LastSoundId(), Client::Audio::SoundId{ForestSound});
 }
 
 TEST(WinMainLoopTest, TheCrywolfSoundNeedsItsMapAndItsStage)
@@ -287,13 +284,12 @@ TEST(WinMainLoopTest, TheCrywolfSoundNeedsItsMapAndItsStage)
     for (const auto [map, stage] : {Case{CrywolfMap, 4}, Case{CrywolfMap, 6}, Case{AidaMap, CrywolfResultStage}})
     {
         LoopTail tail;
-        auto& runtime = tail.world->Runtime();
         tail.world->CurrentMap() = Client::Maps::MapId{map};
-        runtime.crywolf.stage = stage;
+        tail.world->Crywolf().stage = stage;
 
         tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, true);
 
-        EXPECT_FALSE(runtime.lastSoundId.has_value());
+        EXPECT_FALSE(tail.world->LastSoundId().has_value());
     }
 }
 

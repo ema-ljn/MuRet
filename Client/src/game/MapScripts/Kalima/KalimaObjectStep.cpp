@@ -6,7 +6,6 @@
 #include "Kernel/ActorState.h"
 #include "Fauna/FaunaState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/SceneId.h"
@@ -94,8 +93,8 @@ Core::Expected<std::int32_t, std::string> StepKalimaObjectPrelude(Kernel::WorldS
         PlayKalimaSound(world, Audio::SoundId{PeriodicSound + cloth.random.Next() % SoundAlternatives});
     OwnRecordSound(world, cloth);
     // 0x438904: its own close before the gate. The count is read only if the gate accepts.
-    if (cloth.random.Next() % SelectorGate == 0 && world.Runtime().objectSelectionCount != 0)
-        return cloth.random.Next() % world.Runtime().objectSelectionCount;
+    if (cloth.random.Next() % SelectorGate == 0 && world.ObjectSelectionCount() != 0)
+        return cloth.random.Next() % world.ObjectSelectionCount();
     if (cloth.random.Next() % ParticleGate != 0)
         return std::int32_t{0};
     // 0x438947..0x4389ca: both draws come before the creator, even with a full pool.

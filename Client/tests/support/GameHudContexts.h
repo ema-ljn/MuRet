@@ -3,7 +3,6 @@
 #include "Audio/SoundId.h"
 #include "Crt/CrtRandom.h"
 #include "Kernel/ActorState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Render/Frame/ITextDrawer.h"
 #include "Render/SpriteBatch.h"
@@ -19,7 +18,6 @@ inline Ui::GameHudContext HudContextOf(Kernel::WorldState& world, Crt::CrtRandom
                                        std::optional<Audio::SoundId>& sound, Render::SpriteBatch& sprites,
                                        Render::Frame::ITextDrawer& text)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::ActorState& hero = world.Hero();
     return Ui::GameHudContext{.world = world,
                               .random = random,
@@ -27,7 +25,7 @@ inline Ui::GameHudContext HudContextOf(Kernel::WorldState& world, Crt::CrtRandom
                               .cellXDepth = hero.cellXAccesses,
                               .cellYDepth = hero.cellYAccesses,
                               .hud = world.Hud(),
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
+                              .crywolfSandOverlay = world.Crywolf().sandOverlay,
                               .sound = sound,
                               .sprites = sprites,
                               .text = text};

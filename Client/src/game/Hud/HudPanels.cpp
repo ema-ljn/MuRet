@@ -7,7 +7,6 @@
 #include "Hud/GameInventoryHud.h"
 #include "Kernel/ItemState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Models/LogicalAccess.h"
 #include "Player/ItemSetState.h"
@@ -38,7 +37,6 @@ Core::Expected<void, std::string> OpenTheCharacter(Kernel::WorldState& world, Cr
     sets.byte9305 = 0;
     sets.byte9306 = 0;
     sets.byte9307 = 0;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::OwnCharacterRecord& own = world.OwnCharacter();
     const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     if (std::ranges::none_of(own.equipment, [](const Kernel::ItemState& item) { return item.durability == 0; }))
@@ -50,7 +48,7 @@ Core::Expected<void, std::string> OpenTheCharacter(Kernel::WorldState& world, Cr
                                                                     .ownRecordAccesses = world.OwnRecordDepth(),
                                                                     .random = random,
                                                                     .held = Player::HeldItemOf(world.Cursor()),
-                                                                    .scan505820 = runtime.fullSetScan});
+                                                                    .scan505820 = world.FullSetScan()});
 }
 } // namespace
 

@@ -303,12 +303,12 @@ Core::Expected<void, std::string> LoadTheModel(const MonsterStep& step, const Ke
                                             "(GameScene::Enter)",
                                             step.address,
                                             step.kind == MonsterStepKind::LoadMonster ? "0x612d90" : "0x612270"));
-    context->audio = resources.world.Runtime().audio;
+    context->audio = resources.world.AudioPlayback();
     if (step.kind == MonsterStepKind::LoadMonster)
     {
         // 0x613127..0x615232: the model's sound table (0x612c80) goes to WorldRuntime::modelSounds, which the attack
         // steps read.
-        context->sounds = &resources.world.Runtime().modelSounds;
+        context->sounds = &resources.world.ModelSounds();
         if (auto loaded =
                 models->LoadMonster(static_cast<std::int32_t>(step.value), resources.world.CurrentMap(), *context);
             !loaded.HasValue())
@@ -342,10 +342,10 @@ public:
 
     Core::Expected<std::size_t, std::string> Run()
     {
-        Kernel::WorldRuntime& runtime = m_resources.world.Runtime();
         const MonsterCreation creation = MonsterCreationOf(m_type, m_resources.world.CurrentMap());
-        MonsterStepResolver resolver(
-            {.world = m_resources.world.CurrentMap(), .x = m_x, .siegeActive = runtime.castleFlags.siegeActive});
+        MonsterStepResolver resolver({.world = m_resources.world.CurrentMap(),
+                                      .x = m_x,
+                                      .siegeActive = m_resources.world.CastleFlags().siegeActive});
         for (const MonsterStep& listed : creation.kind.steps)
         {
             auto step = resolver.Next(listed, m_type, m_resources.cloth.random);

@@ -104,10 +104,9 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
     }
     if (!IsChaosCastle(loadedMap))
     {
-        Kernel::WorldRuntime& runtime = resources.world.Runtime();
         resources.world.StopSound(Sound::ChaosCastleSound, true);
         resources.world.StopSound(Sound::ChaosSound, true);
-        runtime.lastSoundId = Sound::ChaosSound;
+        resources.world.LastSoundId() = Sound::ChaosSound;
     }
     ArmEventMapObject(loadedMap, resources.world);
     if (auto height = RefreshTransitionHeight(Actors::PublishedHero(resources), resources); !height.HasValue())
@@ -213,10 +212,9 @@ Core::Expected<void, std::string> ChangeRegenMap(const Protocol::Movement::Regen
     }
     if (!IsChaosCastle(resources.world.CurrentMap()))
     {
-        Kernel::WorldRuntime& runtime = resources.world.Runtime();
         resources.world.StopSound(Sound::ChaosCastleSound, true);
         resources.world.StopSound(Sound::ChaosSound, true);
-        runtime.lastSoundId = Sound::ChaosSound;
+        resources.world.LastSoundId() = Sound::ChaosSound;
     }
     return RefreshTransitionHeight(hero, resources);
 }

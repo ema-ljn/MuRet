@@ -147,7 +147,7 @@ protected:
 
     Client::Kernel::PersonalShopState& Shops()
     {
-        return Runtime().personalShop;
+        return m_world->PersonalShop();
     }
 
     void UseTheScreen(PixelSize screen)

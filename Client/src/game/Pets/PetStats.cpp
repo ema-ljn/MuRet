@@ -1,6 +1,7 @@
 #include "Pets/PetStats.h"
 
 #include "Crt/CrtRandom.h"
+#include "Kernel/PetStats.h"
 #include "Pets/PetWindowState.h"
 #include "Models/LogicalAccess.h"
 #include "Pets/DarkSpirit.h"
@@ -57,8 +58,7 @@ void ResetThePets(Kernel::WorldRuntime& runtime)
 
 void UpdatePetStats(std::uint8_t pet, Kernel::WorldState& world, Crt::CrtRandom& random)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    UpdatePetStats(pet, world, runtime.pets, world.OwnRecordDepth(), random);
+    UpdatePetStats(pet, world, world.PetStats(), world.OwnRecordDepth(), random);
 }
 
 void UpdatePetStats(std::uint8_t pet, const Kernel::WorldState& world,

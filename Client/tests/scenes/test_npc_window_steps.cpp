@@ -198,7 +198,6 @@ protected:
     {
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
-        auto& runtime = world.Runtime();
         world.Panels().inventory = 1;
         world.Hud().inventoryX = InventoryX;
         world.GameUi().npcWindowX = NpcX;
@@ -206,9 +205,9 @@ protected:
         // step's one, it covers the NPC window and takes the mouse (0x5ee15a).
         world.Hud().chatFrame.x = -10;
         world.Hud().chatFrame.y = 0x65;
-        for (ItemState& cell : runtime.npcGrids.grid)
+        for (ItemState& cell : world.NpcGrids().grid)
             cell.id = EmptyOwnItemId;
-        for (ItemState& cell : runtime.npcGrids.chaosBox)
+        for (ItemState& cell : world.NpcGrids().chaosBox)
             cell.id = EmptyOwnItemId;
         services.items = &items;
         services.dressTheHero = [] { return Client::Core::Expected<void, std::string>{}; };
@@ -276,12 +275,12 @@ protected:
 
     [[nodiscard]] Client::Kernel::NpcGrids& Grids()
     {
-        return world.Runtime().npcGrids;
+        return world.NpcGrids();
     }
 
     [[nodiscard]] Client::Kernel::WarehouseLock& Lock()
     {
-        return world.Runtime().warehouseLock;
+        return world.WarehouseLock();
     }
 
     [[nodiscard]] Client::ChaosMix::ChaosMixState& Mix()
@@ -292,7 +291,7 @@ protected:
     // 0x78abb14 and 0x6c932e, the cursor item's warning and its answer.
     [[nodiscard]] Client::Kernel::TradeState& Trade()
     {
-        return world.Runtime().trade;
+        return world.Trade();
     }
 
     // 0x5d8dee..0x5dc798: the answers to the warnings, without the cursor item. False: the step ends there.
@@ -437,7 +436,6 @@ TEST_F(NpcWindowStepsTest, SellingAPlainItemSendsItsPlace)
 // sends the C1 04 33 and sets everything back to 0 and 0xff. With Esc it is the no: the jewel goes back to its slot.
 TEST_F(NpcWindowStepsTest, AValuableItemIsSoldAfterTheConfirmation)
 {
-    auto& runtime = world.Runtime();
     world.Panels().npcShop = 1;
     world.Cursor().item = ItemState{.id = Jewel};
     world.Cursor().count = 1;
@@ -460,7 +458,7 @@ TEST_F(NpcWindowStepsTest, AValuableItemIsSoldAfterTheConfirmation)
     EXPECT_EQ(world.DialogBox().buttons[0].state, 2);
     EXPECT_FALSE(world.Mouse().pendingClick);
     EXPECT_FALSE(world.Mouse().leftHeld);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x19});
 
     const CrtRandom sold = Advanced(random, QuietStepRandoms + C3);
     ASSERT_TRUE(Step(NpcX + 0x20, 300).HasValue());
@@ -612,7 +610,6 @@ TEST_F(NpcWindowStepsTest, TakingAnItemFromTheWarehouseSendsTheMoveOrWaitsForThe
         SCOPED_TRACE(locked);
         SetUp();
         sent.clear();
-        auto& runtime = world.Runtime();
         world.GameUi().field78abb39 = 0;
         world.GameUi().field78abb20 = 0;
         world.Cursor().count = 0;
@@ -629,7 +626,7 @@ TEST_F(NpcWindowStepsTest, TakingAnItemFromTheWarehouseSendsTheMoveOrWaitsForThe
         EXPECT_EQ(world.Cursor().slot78a6758, 73);
         for (const std::size_t cell : {73u, 81u, 89u})
             EXPECT_EQ(Grids().grid[cell].id, EmptyOwnItemId) << cell;
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
+        EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x1d});
 
         const CrtRandom beforeTheDrop = random;
         CrtRandom keys = Advanced(random, InventoryWindowRandoms);
@@ -683,7 +680,6 @@ TEST_F(NpcWindowStepsTest, TheTrainerBoxGridLiftsAndSendsToTheInventory)
         SCOPED_TRACE(map);
         SetUp();
         sent.clear();
-        auto& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
         world.GameUi().field78abb39 = 0;
         world.Cursor().count = 0;
@@ -706,7 +702,7 @@ TEST_F(NpcWindowStepsTest, TheTrainerBoxGridLiftsAndSendsToTheInventory)
         EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::TrainerBox);
         EXPECT_EQ(world.Cursor().slot78a6758, 17);
         EXPECT_EQ(Grids().trainerBox[17].id, EmptyOwnItemId);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
+        EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x1d});
 
         Click();
         const auto dropped = Step(InventoryX + 15 + 4 * 20 + 5, 200 + 3 * 20 + 5);
@@ -772,7 +768,6 @@ TEST_F(NpcWindowStepsTest, TheMixResultLeavesTheChaosBoxForTheInventory)
 // the 0x74; more than 100000000, the 0x75.
 TEST_F(NpcWindowStepsTest, DepositingZenSends81FromTheMoneyDialog)
 {
-    auto& runtime = world.Runtime();
     world.Panels().warehouse = 1;
     world.OwnCharacter().zen = 5000;
     const CrtRandom opened = Advanced(random, WarehouseStepRandoms);
@@ -784,7 +779,7 @@ TEST_F(NpcWindowStepsTest, DepositingZenSends81FromTheMoneyDialog)
     EXPECT_EQ(world.ChatInput().dialogFieldLimit, 8);
     EXPECT_EQ(world.ChatInput().moneyField, 1);
     EXPECT_EQ(world.ChatInput().fieldCount, 1);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_FALSE(world.Mouse().pendingClick);
 
     world.ChatInput().typedMoney = 1000;
@@ -820,7 +815,6 @@ TEST_F(NpcWindowStepsTest, DepositingZenSends81FromTheMoneyDialog)
 // 6.
 TEST_F(NpcWindowStepsTest, ThePanel2000CheckboxAndConfirmationReachTheKeypad)
 {
-    auto& runtime = world.Runtime();
     world.Panels().panel2000 = 1;
     world.Hud().inventoryX = 450;
     Client::Ui::PanelRegistry ownedPanels(world, random);
@@ -838,11 +832,11 @@ TEST_F(NpcWindowStepsTest, ThePanel2000CheckboxAndConfirmationReachTheKeypad)
     context.mouseY = 320;
     stepped = Client::Npc::StepThePanel2000(context, panels);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(runtime.trade.warningKind, 4);
-    EXPECT_EQ(runtime.trade.warningByte, 0xff);
+    EXPECT_EQ(world.Trade().warningKind, 4);
+    EXPECT_EQ(world.Trade().warningByte, 0xff);
     EXPECT_EQ(world.Dialogs().current, 0x98);
     EXPECT_EQ(random.State(), before);
-    runtime.trade.warningByte = 1;
+    world.Trade().warningByte = 1;
     ASSERT_TRUE(Client::Npc::AnswerTheNpcWarning(context, 4).HasValue());
     EXPECT_EQ(world.GameUi().field78abb20, 6);
 }
@@ -1058,11 +1052,10 @@ TEST_F(NpcWindowStepsTest, TheMixButtonAsksAndTheYesSends86WithTheKind)
         SCOPED_TRACE(map);
         SetUp();
         sent.clear();
-        auto& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
         world.Panels().chaosBox = 1;
         world.Dialogs().current = 0;
-        runtime.lastSoundId = Client::Audio::SoundId{0};
+        world.LastSoundId() = Client::Audio::SoundId{0};
         Mix().chaosMixMode = 0;
         Grids().chaosMixState = 0;
         Mix().mixLuck = 0;
@@ -1092,7 +1085,7 @@ TEST_F(NpcWindowStepsTest, TheMixButtonAsksAndTheYesSends86WithTheKind)
         EXPECT_EQ(Trade().warningKind, 2);
         EXPECT_EQ(Trade().warningByte, 0xff);
         EXPECT_FALSE(world.Mouse().pendingClick);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+        EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x19});
         EXPECT_TRUE(Errors().empty());
 
         Click();
@@ -1121,20 +1114,19 @@ TEST_F(NpcWindowStepsTest, TheMixButtonAsksAndTheYesSends86WithTheKind)
 // spends the click and draws the 3848 rand() of the own record.
 TEST_F(NpcWindowStepsTest, TheMixButtonWarnsWithoutZenRoomOrAMix)
 {
-    auto& runtime = world.Runtime();
     world.Panels().chaosBox = 1;
     world.OwnCharacter().zen = UpgradePrice;
     FillTheUpgrade();
     ASSERT_TRUE(Step(NpcX + 0x20, 300).HasValue());
     ASSERT_EQ(Mix().mixKind, 3);
     Mix().mixPrice = UpgradePrice;
-    runtime.lastSoundId = Client::Audio::SoundId{0};
+    world.LastSoundId() = Client::Audio::SoundId{0};
     const CrtRandom poor = Advanced(random, ChaosBoxStepRandoms + Own);
     Click();
     ASSERT_TRUE(Step(MixButtonX, MixButtonY).HasValue());
     EXPECT_EQ(random.State(), poor.State());
     EXPECT_EQ(Errors(), std::vector<std::string>{"sin zen"});
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0});
+    EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0});
     EXPECT_FALSE(world.Mouse().pendingClick);
     EXPECT_EQ(world.Dialogs().current, 0);
 
@@ -1150,7 +1142,7 @@ TEST_F(NpcWindowStepsTest, TheMixButtonWarnsWithoutZenRoomOrAMix)
     Click();
     ASSERT_TRUE(Step(MixButtonX, MixButtonY).HasValue());
     EXPECT_EQ(Errors().back(), "no son iguales");
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x19});
 
     for (ItemState& cell : Grids().chaosBox)
         cell = ItemState{.id = EmptyOwnItemId};
@@ -1306,7 +1298,7 @@ TEST_F(NpcWindowStepsTest, TheFruitAndJewelConfirmationsSendTheOriginal26)
         EXPECT_EQ(sent[0].delivery, Delivery::Encrypted);
         EXPECT_EQ(world.GameUi().field5767954, 10);
         EXPECT_EQ(world.Dialogs().current, 0);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+        EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x19});
         EXPECT_EQ(random.State(), Advanced(before, 3).State());
     }
 }

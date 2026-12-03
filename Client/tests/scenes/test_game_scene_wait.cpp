@@ -126,7 +126,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
     // 0x633f4e loads the 54 into the world globals (0x61a560): the selection lends that terrain.
     ASSERT_EQ(selectionTerrain, &states.terrain.current);
     ASSERT_EQ(Client::Maps::Number(world.CurrentMap()), 54);
-    ASSERT_TRUE(world.Runtime().drawingEnabled);
+    ASSERT_TRUE(world.DrawingEnabled());
     auto& hero = world.Hero();
     ASSERT_FALSE(hero.alive);
     ASSERT_EQ(hero.type, Client::Tables::PlayerSkeletonModel);

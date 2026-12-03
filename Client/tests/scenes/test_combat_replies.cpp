@@ -272,7 +272,7 @@ TEST_F(CombatRepliesTest, AShockKillsAnotherPlayerWithTheDeathActionAndSound)
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(dead.animation.action, 0xc3);
     EXPECT_EQ(dead.animation.frame, DeathFrame);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x6e});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x6e});
     EXPECT_EQ(dead.dying, 1);
     EXPECT_EQ(Hero().byte380, 0);
     EXPECT_EQ(Hero().attackTarget, 0);
@@ -292,11 +292,11 @@ TEST_F(CombatRepliesTest, ThePlayerDeathSoundFollowsTheClassAndFenrir)
     for (const Case probe : {Case{0, NoItem, 0x6c}, Case{1, NoItem, 0x6c}, Case{2, NoItem, 0x6e}, Case{3, NoItem, 0x6c},
                              Case{4, NoItem, 0x1c7}, Case{0x12, NoItem, 0x6e}, Case{4, 0x1c37, 0x278}})
     {
-        Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         ActorState& dead = PlayerAt(20, 0x55, probe.characterClass);
         dead.pet.model = probe.pet;
         ASSERT_TRUE(Client::Combat::SetActorDie(dead, Combat()).HasValue());
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{probe.sound}) << int{probe.characterClass};
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{probe.sound}) << int{probe.characterClass};
     }
 }
 
@@ -308,7 +308,7 @@ TEST_F(CombatRepliesTest, AShockOnTheHeroZeroesTheOwnLifeInsideTheOwnRecord)
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(m_world->OwnCharacter().life, 0);
     EXPECT_EQ(Hero().animation.action, 0xc3);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x6c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x6c});
     EXPECT_EQ(Hero().dying, 1);
     EXPECT_EQ(m_random.State(), After(2 * OwnRecordDraws));
     EXPECT_EQ(m_world->OwnRecordDepth(), 0);
@@ -324,7 +324,7 @@ TEST_F(CombatRepliesTest, InChaosCastleTheDeathSoundIsDrawn)
     ASSERT_TRUE(Client::Combat::In::ApplyKillExperience({.key = 0x55, .shock = true, .amount = 0, .damage = 1},
                                                         Combat(), Chat())
                     .HasValue());
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{sound});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{sound});
     EXPECT_EQ(dead.animation.frame, DeathFrame);
     EXPECT_EQ(m_random.State(), After(1 + OwnRecordDraws));
 }
@@ -346,7 +346,7 @@ TEST_F(CombatRepliesTest, AMonsterDeathSoundComesFromItsTableOnlyWithTheFrameAtZ
           Case{-1, 0, std::nullopt}, Case{-3, 0, Client::Audio::SoundId{-3 + 0xd2}}})
     {
         SCOPED_TRACE(tested.word);
-        Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         ActorState& dead = MonsterAt(12, 0x123);
         dead.subtype = tested.subtype;
         dead.animation = {};
@@ -358,13 +358,13 @@ TEST_F(CombatRepliesTest, AMonsterDeathSoundComesFromItsTableOnlyWithTheFrameAtZ
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
         EXPECT_EQ(dead.animation.action, 6);
         EXPECT_EQ(dead.animation.frame, DeathFrame);
-        EXPECT_EQ(Runtime().lastSoundId, tested.sound);
+        EXPECT_EQ(m_world->LastSoundId(), tested.sound);
     }
 
     for (const std::int32_t subtype : {0, 9})
     {
         SCOPED_TRACE(subtype);
-        Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         Actor(14) = ActorState{};
         MonsterAt(14, 0x125).subtype = subtype;
         ASSERT_TRUE(Client::Combat::In::ApplyKillExperience({.key = 0x125, .shock = true, .amount = 5, .damage = 1},
@@ -372,10 +372,10 @@ TEST_F(CombatRepliesTest, AMonsterDeathSoundComesFromItsTableOnlyWithTheFrameAtZ
                         .HasValue());
         EXPECT_EQ(Actor(14).animation.action, 6);
         EXPECT_EQ(Actor(14).animation.frame, DeathFrame);
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{subtype == 9 ? 0xd7 : 0xd2});
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{subtype == 9 ? 0xd7 : 0xd2});
     }
 
-    Runtime().lastSoundId.reset();
+    m_world->LastSoundId().reset();
 
     ActorState& dying = MonsterAt(13, 0x124);
     dying.animation.action = 6;
@@ -384,7 +384,7 @@ TEST_F(CombatRepliesTest, AMonsterDeathSoundComesFromItsTableOnlyWithTheFrameAtZ
         {.key = 0x124, .shock = true, .amount = 5, .damage = 1}, Combat(), Chat());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(dying.animation.frame, 2.0f);
-    EXPECT_FALSE(Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(m_world->LastSoundId().has_value());
     EXPECT_EQ(dying.dying, 1);
     // Seven closes of the own record, one per experience, and no rand() from the sounds.
     EXPECT_EQ(m_random.State(), After(7 * OwnRecordDraws));
@@ -422,14 +422,14 @@ TEST_F(CombatRepliesTest, SpecialEffectDeathsContinueWhenTheModelEffectPoolIsFul
                 SCOPED_TRACE(frameIndex);
                 m_world->CurrentMap() = Client::Maps::MapId{map};
                 m_world->OwnRecordDepth() = 0;
-                Runtime().lastSoundId.reset();
-                Runtime().modelSounds.clear();
+                m_world->LastSoundId().reset();
+                m_world->ModelSounds().clear();
                 if (tested.deathSound)
                 {
                     Client::Sound::ModelSounds sounds{};
                     sounds.fill(0);
                     sounds[4] = *tested.deathSound;
-                    Runtime().modelSounds[tested.model] = sounds;
+                    m_world->ModelSounds()[tested.model] = sounds;
                 }
 
                 auto effectPool = m_world->Map().effects.Effects();
@@ -468,7 +468,7 @@ TEST_F(CombatRepliesTest, SpecialEffectDeathsContinueWhenTheModelEffectPoolIsFul
                 EXPECT_FALSE(dead.alive);
                 EXPECT_EQ(dead.animation.action, 7);
                 EXPECT_EQ(std::bit_cast<std::uint32_t>(dead.animation.frame), expectedFrame);
-                EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{*sound});
+                EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{*sound});
                 EXPECT_EQ(m_random.State(), expected.State());
                 EXPECT_TRUE(std::ranges::all_of(effectPool, [](const Client::Effects::ModelEffect& effect)
                                                 { return effect.alive; }));
@@ -488,7 +488,7 @@ TEST_F(CombatRepliesTest, ThePlayerAndThe170ScatterTheirBones)
     {
         SCOPED_TRACE(model);
         m_world->CurrentMap() = Client::Maps::MapId{0};
-        Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         auto effectPool = m_world->Map().effects.Effects();
         for (Client::Effects::ModelEffect& effect : effectPool)
             effect.alive = false;
@@ -508,7 +508,7 @@ TEST_F(CombatRepliesTest, ThePlayerAndThe170ScatterTheirBones)
         ASSERT_TRUE(died.HasValue()) << died.Error();
         EXPECT_FALSE(dead.alive);
         EXPECT_EQ(dead.animation.action, 7);
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x7c});
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x7c});
         EXPECT_EQ(m_random.State(), expected.State());
         for (std::size_t slot = 0; slot < Bones; ++slot)
         {
@@ -535,7 +535,7 @@ TEST_F(CombatRepliesTest, AHeroDeathClosesItsOwnRecordBeforeTheChaosSound)
         SCOPED_TRACE(depth);
         m_world->CurrentMap() = Client::Maps::MapId{18};
         m_world->OwnRecordDepth() = depth;
-        Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         m_world->OwnCharacter().life = 50;
         for (Client::Effects::ModelEffect& effect : m_world->Map().effects.Effects())
             effect.alive = true;
@@ -559,7 +559,7 @@ TEST_F(CombatRepliesTest, AHeroDeathClosesItsOwnRecordBeforeTheChaosSound)
         EXPECT_EQ(hero.animation.frame, DeathFrame);
         EXPECT_EQ(m_world->OwnCharacter().life, 0);
         EXPECT_EQ(m_world->OwnRecordDepth(), depth);
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{sound});
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{sound});
         EXPECT_EQ(m_random.State(), expected.State());
     }
 }
@@ -574,7 +574,7 @@ TEST_F(CombatRepliesTest, AHeroSpecialEffectDeathScattersItsSplinters)
         SCOPED_TRACE(free);
         m_world->CurrentMap() = Client::Maps::MapId{0};
         m_world->OwnRecordDepth() = 0;
-        Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         m_world->OwnCharacter().life = 50;
         auto effectPool = m_world->Map().effects.Effects();
         for (std::size_t slot = 0; slot < effectPool.size(); ++slot)
@@ -649,7 +649,7 @@ TEST_F(CombatRepliesTest, TheBloodCastleRewardLandsOnSlotFourHundred)
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(Actor(400).animation.action, 6);
     EXPECT_EQ(Actor(400).dying, 1);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0xd2});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0xd2});
     EXPECT_EQ(m_world->OwnCharacter().experience, 100u);
 }
 
@@ -848,16 +848,16 @@ TEST_F(CombatRepliesTest, InChaosCastleTheDeadFallsIntoTheVoid)
     EXPECT_EQ(dead.floatE4, static_cast<float>(e4 + 10.0));
     EXPECT_EQ(dead.floatD4, 1.0f);
     EXPECT_EQ(dead.floatD8, static_cast<float>(1.0 - (drop + 3.0)));
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x60});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x60});
     EXPECT_EQ(m_random.State(), After(2));
 
     // The same TerrainWall in Blood Castle does not make it fall; the skill does not push in the castles either.
     m_random = CrtRandom(Seed);
     m_world->CurrentMap() = Client::Maps::MapId{11};
-    Runtime().lastSoundId.reset();
+    m_world->LastSoundId().reset();
     ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0x28, .killer = 0}, Combat()).HasValue());
     EXPECT_EQ(dead.byte1a1, 0);
-    EXPECT_FALSE(Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(m_world->LastSoundId().has_value());
     EXPECT_EQ(m_random.State(), After(0));
 }
 
@@ -897,7 +897,7 @@ TEST_F(CombatRepliesTest, AnUnarmedPlayerPunchesWithoutSound)
     ASSERT_TRUE(Client::Combat::SetActorAttack(player, Combat()).HasValue());
     EXPECT_EQ(player.animation.action, 0x22);
     EXPECT_EQ(player.attackCount, 1);
-    EXPECT_FALSE(Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(m_world->LastSoundId().has_value());
     EXPECT_EQ(m_random.State(), After(OwnRecordDraws));
 }
 
@@ -910,16 +910,16 @@ TEST_F(CombatRepliesTest, ASwordAlternatesByTheAttackCountAndDrawsItsSound)
     ASSERT_TRUE(Client::Combat::SetActorAttack(player, Combat()).HasValue());
     EXPECT_EQ(player.animation.action, 0x23);
     CrtRandom expected = DrawnAfter(OwnRecordDraws);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{(expected.Next() & 1) + 0x3c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{(expected.Next() & 1) + 0x3c});
     EXPECT_EQ(m_random.State(), After(OwnRecordDraws + 1));
 
     // 0x4ea030 resets the frame to 0 when the action changes: the second one requests a sound too.
     player.animation.frame = 1.0f;
-    Runtime().lastSoundId.reset();
+    m_world->LastSoundId().reset();
     ASSERT_TRUE(Client::Combat::SetActorAttack(player, Combat()).HasValue());
     EXPECT_EQ(player.animation.action, 0x24);
     EXPECT_EQ(player.attackCount, 2);
-    EXPECT_TRUE(Runtime().lastSoundId.has_value());
+    EXPECT_TRUE(m_world->LastSoundId().has_value());
 
     m_items = Client::Tests::ItemsMarking({0x213});
     player.animation.frame = 1.0f;
@@ -934,7 +934,7 @@ TEST_F(CombatRepliesTest, ABowShootsByTheWingsAndSoundsWithoutDrawing)
     player.hands[1].model = 0xa12;
     ASSERT_TRUE(Client::Combat::SetActorAttack(player, Combat()).HasValue());
     EXPECT_EQ(player.animation.action, 0x2e);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x55});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x55});
     EXPECT_EQ(m_random.State(), After(OwnRecordDraws));
 
     player.wings.model = 0x1a00;
@@ -1012,7 +1012,7 @@ TEST_F(CombatRepliesTest, AnOrdinaryMonsterCountsTwiceAndSoundsFromItsTable)
     ASSERT_TRUE(Client::Combat::SetActorAttack(still, Combat()).HasValue());
     EXPECT_EQ(still.animation.action, 3);
     EXPECT_EQ(still.attackCount, 2);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0xd2});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0xd2});
     EXPECT_EQ(m_random.State(), After(1));
 
     Client::Sound::ModelSounds sounds{};
@@ -1028,16 +1028,16 @@ TEST_F(CombatRepliesTest, AnOrdinaryMonsterCountsTwiceAndSoundsFromItsTable)
         next.animation = {};
         const std::int32_t drawn = expected.Next() % 2;
         ASSERT_TRUE(Client::Combat::SetActorAttack(next, CombatWithSounds(sounds)).HasValue());
-        EXPECT_EQ(Runtime().lastSoundId,
+        EXPECT_EQ(m_world->LastSoundId(),
                   Client::Audio::SoundId{sounds[static_cast<std::size_t>(2 + drawn)] + (subtype == 9 ? 5 : 0) + 0xd2});
     }
     EXPECT_EQ(m_random.State(), expected.State());
 
-    Runtime().lastSoundId.reset();
+    m_world->LastSoundId().reset();
     sounds[2] = -1;
     ActorState& silent = MonsterAt(15, 0x126);
     ASSERT_TRUE(Client::Combat::SetActorAttack(silent, CombatWithSounds(sounds)).HasValue());
-    EXPECT_FALSE(Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(m_world->LastSoundId().has_value());
     EXPECT_EQ(m_random.State(), expected.State());
 }
 
@@ -1054,7 +1054,7 @@ TEST_F(CombatRepliesTest, AnAttackWithoutAModelKeepsItsAnimationButStillCountsAn
         monster.animation.action = 7;
         monster.animation.frame = frames[index];
         const std::uint32_t frameBits = std::bit_cast<std::uint32_t>(frames[index]);
-        Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         CrtRandom expected = m_random;
         const bool frameIsZeroOrUnordered = index != 1;
         if (frameIsZeroOrUnordered)
@@ -1065,10 +1065,10 @@ TEST_F(CombatRepliesTest, AnAttackWithoutAModelKeepsItsAnimationButStillCountsAn
         EXPECT_EQ(monster.animation.action, 7);
         EXPECT_EQ(std::bit_cast<std::uint32_t>(monster.animation.frame), frameBits);
         EXPECT_EQ(monster.attackCount, 2);
-        EXPECT_EQ(Runtime().lastSoundId.has_value(), frameIsZeroOrUnordered);
+        EXPECT_EQ(m_world->LastSoundId().has_value(), frameIsZeroOrUnordered);
         if (frameIsZeroOrUnordered)
         {
-            EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0xd2});
+            EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0xd2});
         }
         EXPECT_EQ(m_random.State(), expected.State());
     }
@@ -1087,7 +1087,7 @@ TEST_F(CombatRepliesTest, APlayerWithAModelSoundSubtypeDrawsTwice)
     ASSERT_TRUE(Client::Combat::SetActorAttack(player, Combat()).HasValue());
     EXPECT_EQ(player.animation.action, 0x22);
     EXPECT_NE(sound, 0xd2);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0xd2});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0xd2});
     EXPECT_EQ(m_random.State(), expected.State());
 }
 
@@ -1285,7 +1285,7 @@ TEST_F(CombatRepliesTest, EffectsWithoutPoolSpaceKeepTheAnimationAndFinishAttack
             effect.animation.action = 7;
             effect.animation.frame = test.frame;
             const std::uint32_t frameBits = std::bit_cast<std::uint32_t>(test.frame);
-            Runtime().lastSoundId.reset();
+            m_world->LastSoundId().reset();
 
             ActorCombatContext combat = Combat();
             if (test.sounds)
@@ -1319,7 +1319,7 @@ TEST_F(CombatRepliesTest, EffectsWithoutPoolSpaceKeepTheAnimationAndFinishAttack
             EXPECT_EQ(effect.animation.action, 7);
             EXPECT_EQ(std::bit_cast<std::uint32_t>(effect.animation.frame), frameBits);
             EXPECT_EQ(effect.attackCount, 0);
-            EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{*expectedSound});
+            EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{*expectedSound});
             EXPECT_EQ(m_random.State(), expected.State());
             EXPECT_TRUE(std::ranges::all_of(effectPool, [](const Client::Effects::ModelEffect& poolEffect)
                                             { return poolEffect.alive; }));
@@ -1338,7 +1338,7 @@ TEST_F(CombatRepliesTest, TheSawOf27GoesOutWithTheStrike)
     saw.animation.frame = 1.0f;
     saw.position = {300.0f, 400.0f, 50.0f};
     saw.angles = {0.0f, 0.0f, 45.0f};
-    Runtime().lastSoundId.reset();
+    m_world->LastSoundId().reset();
     auto effectPool = m_world->Map().effects.Effects();
     for (Client::Effects::ModelEffect& poolEffect : effectPool)
         poolEffect.alive = true;
@@ -1357,7 +1357,7 @@ TEST_F(CombatRepliesTest, TheSawOf27GoesOutWithTheStrike)
     EXPECT_EQ(created.transform.angles, saw.angles);
     EXPECT_EQ(saw.animation.action, 7);
     EXPECT_EQ(saw.attackCount, 0);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x10});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x10});
     EXPECT_EQ(m_random.State(), expected.State());
 }
 
@@ -1374,7 +1374,7 @@ TEST_F(CombatRepliesTest, TheFlameOf33GoesOutWithTheStrike)
     burner.position = {300.0f, 400.0f, 50.0f};
     burner.angles = glm::vec3(0.0f);
     burner.light = {0.5f, 0.25f, 1.0f};
-    Runtime().lastSoundId.reset();
+    m_world->LastSoundId().reset();
     auto effectPool = m_world->Map().effects.Effects();
     for (Client::Effects::ModelEffect& poolEffect : effectPool)
         poolEffect.alive = true;
@@ -1394,7 +1394,7 @@ TEST_F(CombatRepliesTest, TheFlameOf33GoesOutWithTheStrike)
     EXPECT_EQ(created.light, burner.light);
     EXPECT_EQ(burner.animation.action, 7);
     EXPECT_EQ(burner.attackCount, 0);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x79});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x79});
     EXPECT_EQ(m_random.State(), expected.State());
 }
 
@@ -1405,12 +1405,12 @@ TEST_F(CombatRepliesTest, TheModelSoundsComeFromTheRuntimeTable)
     sounds.fill(-1);
     sounds[2] = 0x14;
     sounds[3] = 0x15;
-    Runtime().modelSounds[Monster] = sounds;
+    m_world->ModelSounds()[Monster] = sounds;
     CrtRandom expected = DrawnAfter(0);
     const std::int32_t drawn = expected.Next() % 2;
     ActorState& monster = MonsterAt(12, 0x100);
     ASSERT_TRUE(Client::Combat::SetActorAttack(monster, Combat()).HasValue());
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x14 + drawn + 0xd2});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x14 + drawn + 0xd2});
     EXPECT_EQ(m_random.State(), expected.State());
 }
 } // namespace

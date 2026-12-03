@@ -640,14 +640,14 @@ TEST(AttackStepTest, TheChosenKeyIsTheHerosOnly)
              [](AttackWorld& tested)
              {
                  tested.Victim().pk = 6;
-                 tested.world.Runtime().duel.active = 1;
+                 tested.world.Duel().active = 1;
              },
              HeroSlot, -1},
         Case{"el duelo con el rival",
              [](AttackWorld& tested)
              {
-                 tested.world.Runtime().duel.active = 1;
-                 tested.world.Runtime().duel.rivalKey = 0x1234;
+                 tested.world.Duel().active = 1;
+                 tested.world.Duel().rivalKey = 0x1234;
              },
              HeroSlot, Key},
     };
@@ -1149,7 +1149,7 @@ TEST(AttackStepTest, TheElfBowShootsAndThenTheSkillVolley)
         }
 
         EXPECT_EQ(hero.byte381, 0);
-        EXPECT_EQ(tested.world.Runtime().lastShotSkill, 0x18u);
+        EXPECT_EQ(tested.world.LastShotSkill(), 0x18u);
         const auto& effects = tested.world.Map().effects.Effects();
         EXPECT_EQ(std::ranges::count_if(effects, [](const auto& effect) { return effect.alive; }), 5);
         for (const auto& arrow : effects)

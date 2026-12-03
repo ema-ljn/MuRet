@@ -266,7 +266,7 @@ Result StepTheCloseButton(const Ui::GameUiContext& context, Ui::PanelRegistry& p
     // 0x5e749c..0x5e74b6.
     context.world.GameUi().chatOpen = false;
     ForgetTheMoneyField(runtime);
-    runtime.serialEntry = false;
+    context.world.SerialEntry() = false;
     // 0x5e74bf: SetFocus([0x5763544]), with 0x6c7b8c at 1. 0x553570 (0x5535bd) already emptied the EDIT's text.
     context.world.ChatInput().focus = Ui::ChatFocus::Game;
     return {};

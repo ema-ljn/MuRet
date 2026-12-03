@@ -193,8 +193,7 @@ Core::Expected<void, std::string> ApplyTalkResult(const Npc::TalkResult& talk,
 
 Core::Expected<void, std::string> ApplyItemList(const Npc::ItemList& list, const Kernel::WorldEntryResources& resources)
 {
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    Kernel::NpcGrids& grids = runtime.npcGrids;
+    Kernel::NpcGrids& grids = resources.world.NpcGrids();
     if (list.grid == ChaosBoxGrid)
     {
         grids.chaosMixState = MixReady;
@@ -285,7 +284,6 @@ Core::Expected<void, std::string> ApplyRepairResult(const Npc::RepairResult& res
     if (result.money == 0)
         return {};
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     {
         const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random, Models::OwnRecordCloseRandoms);
         Kernel::OwnCharacterRecord& record = world.OwnCharacter();
@@ -298,7 +296,7 @@ Core::Expected<void, std::string> ApplyRepairResult(const Npc::RepairResult& res
                                                                         .ownRecordAccesses = world.OwnRecordDepth(),
                                                                         .random = resources.cloth.random,
                                                                         .held = Player::HeldItemOf(world.Cursor()),
-                                                                        .scan505820 = runtime.fullSetScan});
+                                                                        .scan505820 = world.FullSetScan()});
         if (!recalculated.HasValue())
             return recalculated;
     }
@@ -339,8 +337,7 @@ Core::Expected<void, std::string> ApplyNpcWindowClosed(const Npc::NpcWindowClose
 Core::Expected<void, std::string> ApplyWarehouseState(const Npc::WarehouseState& state,
                                                       const Kernel::WorldEntryResources& resources)
 {
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    Kernel::WarehouseLock& lock = runtime.warehouseLock;
+    Kernel::WarehouseLock& lock = resources.world.WarehouseLock();
     switch (state.state)
     {
     case WarehouseUnlocked:
@@ -400,11 +397,10 @@ Core::Expected<void, std::string> ApplyChaosMixResult(const Npc::ChaosMixResult&
                                                       const Kernel::WorldEntryResources& resources)
 {
     if ((result.result == Npc::ChaosMixSucceeded || result.result == Npc::TrainerMixResult) &&
-        Items::DiscardGridOverflow(resources.world.Runtime().npcGrids.chaosBox.size(), Kernel::NpcGridColumns, 0,
+        Items::DiscardGridOverflow(resources.world.NpcGrids().chaosBox.size(), Kernel::NpcGridColumns, 0,
                                    Items::InventoryItemBytes(result.item), resources, "86"))
         return {};
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    Kernel::NpcGrids& grids = runtime.npcGrids;
+    Kernel::NpcGrids& grids = resources.world.NpcGrids();
     const Items::InventoryServices services = Items::InventoryServicesOf(resources);
     switch (result.result)
     {

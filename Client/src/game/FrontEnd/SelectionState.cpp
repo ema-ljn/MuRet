@@ -148,7 +148,7 @@ SelectionState::InitializeSelection(SelectionMapLoader load, const std::filesyst
     // Before loading it, it marks the world loaded (0x633f30): with that the game that follows runs and draws
     // (06, "La entrada al mundo", step 1). It is this load and not the entry to scene 4, which the
     // selection does before it has the list (0x6342cb).
-    m_world.Runtime().drawingEnabled = true;
+    m_world.DrawingEnabled() = true;
     constexpr std::uint8_t SelectionMap = FrontEnd::WorldOf(Kernel::SceneId::CharacterSelect)->map;
     // 0x633f44: 54 is the current world before 0x61a560, even if the load fails. The previous loan
     // stops being valid before the load overwrites the world's terrain.

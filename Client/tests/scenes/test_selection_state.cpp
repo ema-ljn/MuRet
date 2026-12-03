@@ -608,18 +608,18 @@ TEST_F(SelectionStateTest, InitializationWaitsForAListAndReturnsLoadFailures)
 // (BeginSelection, 0x6342cb). Without the list it is neither loaded nor marked.
 TEST_F(SelectionStateTest, TheWorld54LoadMarksTheLoadedWorld)
 {
-    EXPECT_FALSE(m_world.Runtime().drawingEnabled);
+    EXPECT_FALSE(m_world.DrawingEnabled());
     const Client::Tests::TemporaryFolder empty("selection-state-drawing");
     ASSERT_TRUE(m_state.InitializeSelection(&Client::Session::LoadTheSelectionMap, empty.Path(), m_terrain, m_input)
                     .HasValue());
-    EXPECT_FALSE(m_world.Runtime().drawingEnabled);
+    EXPECT_FALSE(m_world.DrawingEnabled());
     ASSERT_TRUE(ApplyList(List({})).HasValue());
 
     // The empty folder makes the load fail, which comes after the mark.
     EXPECT_FALSE(m_state.InitializeSelection(&Client::Session::LoadTheSelectionMap, empty.Path(), m_terrain, m_input)
                      .HasValue());
 
-    EXPECT_TRUE(m_world.Runtime().drawingEnabled);
+    EXPECT_TRUE(m_world.DrawingEnabled());
 }
 
 TEST_F(SelectionStateTest, TheWorld54LoadClearsLiveEffectsBeforeAFileFailure)

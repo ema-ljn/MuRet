@@ -110,11 +110,11 @@ Core::Expected<void, std::string> StepTheChaosCastlePrelude(GameFrame& frame, Ob
         .heroAngles = hero.angles,
         .heroInSafeZone = hero.safeZone != 0,
         .createJoint = [&frame](const Kernel::JointRequest& request) { return CreateTheJoint(frame, request); }};
-    const auto selector = Events::ChaosCastle::StepChaosCastlePrelude(world.Runtime().objectSelectionCount, prelude);
+    const auto selector = Events::ChaosCastle::StepChaosCastlePrelude(world.ObjectSelectionCount(), prelude);
     if (!selector.HasValue())
         return Core::Unexpected(selector.Error() + ", en el " + MapText(world.CurrentMap()));
     preludes.chaosCastleSelector = selector.Value();
-    world.Runtime().objectSelectionCount = 0;
+    world.ObjectSelectionCount() = 0;
     return {};
 }
 
@@ -129,12 +129,11 @@ Core::Expected<void, std::string> StepTheIcarusPrelude(GameFrame& frame, ObjectP
         .effects = &world.Map().effects,
         .sprites = &frame.sprites,
         .createJoint = [&frame](const Kernel::JointRequest& request) { return CreateTheJoint(frame, request); }});
-    const auto selector =
-        MapScripts::Icarus::StepIcarusObjectPrelude(world.Runtime().objectSelectionCount, *preludes.icarus);
+    const auto selector = MapScripts::Icarus::StepIcarusObjectPrelude(world.ObjectSelectionCount(), *preludes.icarus);
     if (!selector.HasValue())
         return Core::Unexpected(selector.Error());
     preludes.icarusSelector = selector.Value();
-    world.Runtime().objectSelectionCount = 0;
+    world.ObjectSelectionCount() = 0;
     return {};
 }
 
@@ -159,8 +158,8 @@ Core::Expected<void, std::string> StepTheCastleSiegePrelude(GameFrame& frame)
     Kernel::WorldState& world = *frame.context.world;
     // timeGetTime (0x6b8544) is the scene clock in ms; without a clock, the prelude stops at 0x42b557.
     MapScripts::CastleSiege::CastleSiegePrelude prelude{
-        .siegeActive = world.Runtime().castleFlags.siegeActive,
-        .musicTime = &world.Runtime().castleFlags.siegeMusicTime,
+        .siegeActive = world.CastleFlags().siegeActive,
+        .musicTime = &world.CastleFlags().siegeMusicTime,
         .sound = [&world](Audio::SoundId id) { world.RequestSound(id); },
         .random = &frame.context.cloth->random,
         .logicSteps = frame.context.cloth->logicSteps,
@@ -174,12 +173,12 @@ Core::Expected<void, std::string> StepTheCastleSiegePrelude(GameFrame& frame)
             return static_cast<std::int32_t>(actor.cellY);
         },
         .emit = [&frame](const Kernel::ModelEffectArguments& args) { return EmitTheCastleSiegeEffect(frame, args); },
-        .music = &world.Runtime().music};
+        .music = &world.Music()};
     if (frame.context.clock != nullptr)
         prelude.systemTime = [&frame]() { return SystemTimeOf(frame); };
     if (auto stepped = MapScripts::CastleSiege::StepCastleSiegePrelude(prelude); !stepped.HasValue())
         return stepped;
-    world.Runtime().objectSelectionCount = 0;
+    world.ObjectSelectionCount() = 0;
     return {};
 }
 
@@ -195,7 +194,7 @@ Core::Expected<ObjectPreludes, std::string> RunTheObjectPreludes(GameFrame& fram
         const auto selector = MapScripts::Kalima::StepKalimaObjectPrelude(world, *frame.context.cloth);
         if (!selector.HasValue())
             return Core::Unexpected(selector.Error());
-        world.Runtime().objectSelectionCount = 0;
+        world.ObjectSelectionCount() = 0;
         // 0x6063d0: not Icarus; 0x4055b0 and 0x42c500 return AL 0 for Kalima, without using the selector.
     }
     preludes.chaosCastle = Maps::IsChaosCastle(map);
@@ -251,8 +250,8 @@ Kernel::ObjectStepGlobals ObjectStepGlobalsOf(GameFrame& frame, float worldClock
         // Q-C304: the 31 reads timeGetTime (0x6b8544) in the step; MuRet lends it the same clock in ms.
         .systemTime = [&frame]() { return SystemTimeOf(frame); },
         .trialsAmbientTime = &world.Runtime().worldObjects.trialsAmbientTime,
-        .siegeActive = &world.Runtime().castleFlags.siegeActive,
-        .siegeCrownFlags = &world.Runtime().castleFlags.castleFlags7239e4};
+        .siegeActive = &world.CastleFlags().siegeActive,
+        .siegeCrownFlags = &world.CastleFlags().castleFlags7239e4};
 }
 
 // 0x6063d0 → 0x42c500 on 30, with the step's clock.
@@ -260,7 +259,7 @@ Core::Expected<void, std::string> StepTheCastleSeenObject(Kernel::WorldState& wo
                                                           float worldClock)
 {
     return MapScripts::CastleSiege::StepCastleSiegeSeenObject(
-        object, world.Runtime().castleFlags.siegeActive, worldClock,
+        object, world.CastleFlags().siegeActive, worldClock,
         MapScripts::CastleSiege::CastleGateCollapseServices{
             .emit = [&world](const Kernel::ModelEffectArguments& arguments) -> Core::Expected<void, std::string>
             {
@@ -283,7 +282,7 @@ WorldObjects::AfterObjectStep AfterTheSeenObject(Kernel::WorldState& world, Obje
         return [&world, &preludes](Kernel::WorldObject& object) -> Core::Expected<void, std::string>
         {
             Events::ChaosCastle::StepChaosCastleSeenObject(object, preludes.chaosCastleSelector,
-                                                           world.Runtime().objectSelectionCount,
+                                                           world.ObjectSelectionCount(),
                                                            world.Runtime().events.chaosCastleTrapArmed);
             return {};
         };
@@ -291,7 +290,7 @@ WorldObjects::AfterObjectStep AfterTheSeenObject(Kernel::WorldState& world, Obje
         return [&world, &preludes](Kernel::WorldObject& object)
         {
             return MapScripts::Icarus::StepIcarusSeenObject(object, preludes.icarusSelector,
-                                                            world.Runtime().objectSelectionCount, *preludes.icarus);
+                                                            world.ObjectSelectionCount(), *preludes.icarus);
         };
     return {};
 }

@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/PetStats.h"
 #include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Models/LogicalAccess.h"
@@ -581,7 +582,7 @@ Core::Expected<std::int32_t, std::string> ChaosMixKind(Kernel::WorldState& world
     mix.mixHeight = 1;
     mix.mixWidth = 1;
     Tally tally;
-    for (const Kernel::ItemState& item : runtime.npcGrids.chaosBox)
+    for (const Kernel::ItemState& item : world.NpcGrids().chaosBox)
     {
         if (item.id == NoItem || static_cast<std::int32_t>(item.occupied) <= 0)
             continue;
@@ -630,9 +631,9 @@ Core::Expected<void, std::string> ScanTheChaosBox(Kernel::WorldState& world, Crt
                                                   const Tables::ItemTable* items)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    const Items::PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
-                                     .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
-    auto value = ChaosBoxValue(runtime.npcGrids.chaosBox, items, pets);
+    const Items::PetPriceLevels pets{.raven = world.PetStats()[Kernel::RavenPetStats].level,
+                                     .horse = world.PetStats()[Kernel::DarkHorsePetStats].level};
+    auto value = ChaosBoxValue(world.NpcGrids().chaosBox, items, pets);
     if (!value.HasValue())
         return Core::Unexpected(value.Error());
     runtime.chaosMix.chaosBoxValue = value.Value();

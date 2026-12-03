@@ -184,7 +184,7 @@ TEST_F(InventoryStepTest, TheCloseButtonWaitsForTheChaosBoxTypesToBeClearedBySel
     {
         SCOPED_TRACE(cell);
         world.Panels().inventory = 1;
-        auto& item = world.Runtime().npcGrids.chaosBox[cell];
+        auto& item = world.NpcGrids().chaosBox[cell];
         item.id = 7;
         item.occupied = 0;
         item.scalar1Low = 0x1234;
@@ -245,18 +245,18 @@ TEST_F(InventoryStepTest, WhatIsStillCutStopsWithItsAddress)
     // mouse) and its window (0x5ea290, phase 5), which sets its corner at (0x104, 0).
     const auto opened = Step(100, 300);
     ASSERT_TRUE(opened.HasValue()) << opened.Error();
-    EXPECT_EQ(world.Runtime().personalShop.windowX, 0x104);
-    EXPECT_EQ(world.Runtime().personalShop.windowY, 0);
+    EXPECT_EQ(world.PersonalShop().windowX, 0x104);
+    EXPECT_EQ(world.PersonalShop().windowY, 0);
     EXPECT_EQ(world.Panels().personalShop, 1);
-    EXPECT_EQ(world.Runtime().personalShop.mode, Client::Kernel::OwnShopView);
+    EXPECT_EQ(world.PersonalShop().mode, Client::Kernel::OwnShopView);
     world.Panels().personalShop = 0;
-    world.Runtime().personalShop.mode = Client::Kernel::NoShopView;
+    world.PersonalShop().mode = Client::Kernel::NoShopView;
 
     // The open trade (CL9 milestone 7): the mouse over its window (from 0x78a5a1c and 0x78a5a18, at 0 before the
     // drawing) belongs to the UI; an item of its grids under the mouse reads Item.bmd (0x5c420a), which this step does
     // not have: it stops there. With it, test_trade_grids.cpp. The grids, empty as the entry to the selection leaves
     // them (0x5bbe10).
-    Client::Kernel::TradeState& trade = world.Runtime().trade;
+    Client::Kernel::TradeState& trade = world.Trade();
     Client::Social::ClearTheTradeForSelection(trade);
     // 0x5e513a..0x5e5205: +0x44 in each cell of the two grids; the other's keeps the 99 (0x5e5172).
     trade.otherGrid[3].id = 0x1c00;
@@ -385,7 +385,7 @@ TEST_F(InventoryMovesStepTest, AClickPicksTheItemUpAndEscapePutsItBack)
     EXPECT_EQ(world.Cursor().item.id, Potion);
     EXPECT_EQ(world.Cursor().slot78a6758, static_cast<std::int32_t>(PotionCell) + 12);
     EXPECT_EQ(world.Inventory().cells[PotionCell].id, Client::Kernel::EmptyOwnItemId);
-    EXPECT_EQ(world.Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x1d});
     EXPECT_FALSE(world.Mouse().pendingClick);
     EXPECT_EQ(random.State(), expected.State());
 
@@ -465,7 +465,7 @@ TEST_F(InventoryMovesStepTest, TheRightClickOnThe1a1dRequestsTheEventAndKeepsThe
     auto& runtime = world.Runtime();
     runtime.items.dialogItem.id = 0x4321;
     world.Cursor().slot78a6758 = 99;
-    runtime.lastSoundId = Client::Audio::SoundId{-1};
+    world.LastSoundId() = Client::Audio::SoundId{-1};
     world.GameUi().rightClick = true;
     constexpr int TicketPanelRandoms = 2;
     const CrtRandom expected = Advanced(random, BaseStepRandoms + InventoryStepRandoms + TicketPanelRandoms);
@@ -490,7 +490,7 @@ TEST_F(InventoryMovesStepTest, TheRightClickOnThe1a1dRequestsTheEventAndKeepsThe
     EXPECT_EQ(world.Panels().inventory, 1);
     EXPECT_EQ(world.Dialogs().current, 0);
     EXPECT_EQ(world.Dialogs().pending, 0);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{-1});
+    EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{-1});
     EXPECT_TRUE(messages.empty());
 
     // 0x5c4132..0x5c413c: the wait does keep the grid's caller from reaching the item.

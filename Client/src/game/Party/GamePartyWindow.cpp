@@ -16,7 +16,6 @@
 #include "Ui/GameWindowDrawing.h"
 #include "Maps/MapNames.h"
 #include "Kernel/PartyMembers.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/GameUiState.h"
@@ -226,7 +225,7 @@ Core::Expected<void, std::string> DrawThePartyList(Ui::GameHudContext& context, 
     if (!counted.HasValue())
         return Core::Unexpected(std::move(counted).Error());
     Render::SpriteBatch& sprites = context.sprites;
-    const Kernel::PartyState& party = context.world.Runtime().party;
+    const Kernel::PartyState& party = context.world.Party();
     const float left = F32(static_cast<double>(width) - ListFromTheRight);
     const auto mouseX = static_cast<double>(context.mouse.x);
     const auto mouseY = static_cast<double>(context.mouse.y);
@@ -292,7 +291,7 @@ Core::Expected<void, std::string> DrawTheMembers(Ui::GameHudContext& context, st
         return Core::Unexpected(std::move(counted).Error());
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::WorldState& world = context.world;
-    const Kernel::PartyState& party = world.Runtime().party;
+    const Kernel::PartyState& party = world.Party();
     const std::string_view hero = NameView(world.Hero().name);
     const bool leader = NameView(party.slots[0].name) == hero;
     for (std::size_t at = 0; at < counted.Value(); ++at)
@@ -352,14 +351,13 @@ Core::Expected<void, std::string> DrawTheMembers(Ui::GameHudContext& context, st
 Core::Expected<void, std::string> StepTheKickButtons(const Ui::GameUiContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const std::int32_t count = world.Hud().partyCount;
     if (count <= 0)
         return {};
     if (count > static_cast<std::int32_t>(Kernel::PartySlots))
         return Core::Unexpected(
             std::format("0x5e3d03: {} miembros pasan los cinco lugares de 0x77f3cd0 (Q-C960)", count));
-    const Kernel::PartyState& party = runtime.party;
+    const Kernel::PartyState& party = world.Party();
     const std::string_view hero = NameView(world.Hero().name);
     const std::string_view leader = NameView(party.slots[0].name);
     for (std::int32_t at = 0; at < count; ++at)
@@ -471,7 +469,7 @@ Core::Expected<void, std::string> DrawThePartyLife(Ui::GameHudContext& context)
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::WorldState& world = context.world;
     const auto actors = world.Actors();
-    const Kernel::PartyState& party = world.Runtime().party;
+    const Kernel::PartyState& party = world.Party();
     for (std::size_t at = 0; at < counted.Value(); ++at)
     {
         const Kernel::PartySlot& slot = party.slots[at];

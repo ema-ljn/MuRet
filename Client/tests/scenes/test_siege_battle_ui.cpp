@@ -113,7 +113,6 @@ protected:
     GameHudContext DrawContext(bool projecting = false)
     {
         sprites.Begin({640, 480});
-        auto& runtime = world->Runtime();
         auto& hero = world->Hero();
         return {.world = *world,
                 .random = random,
@@ -121,8 +120,8 @@ protected:
                 .cellXDepth = hero.cellXAccesses,
                 .cellYDepth = hero.cellYAccesses,
                 .hud = world->Hud(),
-                .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                .sound = runtime.lastSoundId,
+                .crywolfSandOverlay = world->Crywolf().sandOverlay,
+                .sound = world->LastSoundId(),
                 .projecting = projecting,
                 .sprites = sprites,
                 .text = text,
@@ -136,9 +135,8 @@ protected:
     }
     void BattleRole()
     {
-        auto& runtime = world->Runtime();
         auto& hero = world->Hero();
-        runtime.castleFlags.siegeActive = true;
+        world->CastleFlags().siegeActive = true;
         hero.byte360 = 6;
         hero.guildStatus = 0x80;
         hero.word1f2 = 0;
@@ -354,8 +352,7 @@ TEST_F(SiegeUiTest, ARightClickOnTheCommanderRowCancelsWithoutConsumingTheRightC
 
 TEST_F(SiegeUiTest, WarAloneDoesNotReadTheSkillTableOrChangeTheWheel)
 {
-    auto& runtime = world->Runtime();
-    runtime.castleFlags.siegeActive = true;
+    world->CastleFlags().siegeActive = true;
     world->GameUi().wheel = 120;
     const auto before = random.State();
     auto step = StepContext();
@@ -470,7 +467,7 @@ TEST_F(SiegeUiTest, TheSkillTooltipGetsItsPlaceTheSlotAndTheSkillAfterTheSlotLoo
 TEST_F(SiegeUiTest, TheClockUsesOneMinuteBorrowAndTheOriginalTickWrap)
 {
     auto& runtime = world->Runtime();
-    runtime.castleFlags.siegeActive = true;
+    world->CastleFlags().siegeActive = true;
     world->CurrentMap() = Client::Maps::MapId{30};
     Client::CastleSiege::ResetSiegeClock(runtime);
     Client::CastleSiege::SetSiegeClock(runtime, 0, 0, 0xfffffff0u);

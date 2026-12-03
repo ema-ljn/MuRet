@@ -150,7 +150,6 @@ protected:
 
     Client::Core::Expected<void, std::string> Draw(std::int32_t x, std::int32_t y)
     {
-        Client::Kernel::WorldRuntime& runtime = m_world->Runtime();
         Client::Kernel::ActorState& hero = m_world->Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
@@ -158,7 +157,7 @@ protected:
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = m_world->Hud(),
-                               .crywolfSandOverlay = runtime.crywolf.sandOverlay,
+                               .crywolfSandOverlay = m_world->Crywolf().sandOverlay,
                                .sound = m_sound,
                                .sprites = m_sprites,
                                .text = m_text,

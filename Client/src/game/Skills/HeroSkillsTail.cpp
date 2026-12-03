@@ -203,7 +203,7 @@ Core::Expected<void, std::string> SharedTail::CastTheStern()
     {
         // 0x594137..0x594de1: 0x5767948 and the 1E. 0x4e7e40 reads the logical cell while building it: X (0x5942c9)
         // before Y (0x5943c8).
-        m_context.world.Runtime().lastShotSkill = m_skill;
+        m_context.world.LastShotSkill() = m_skill;
         const std::uint8_t x = ReadTheSkillCell(m_hero.cellXAccesses, m_hero.cellX, m_context.random);
         const std::uint8_t y = ReadTheSkillCell(m_hero.cellYAccesses, m_hero.cellY, m_context.random);
         const auto direction =

@@ -505,7 +505,7 @@ TEST(GameSceneTest, HoldsTheFrameUntilTheWorldArrives)
     Client::Tests::RecordingSink sink;
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
     Harness tested(log);
-    tested.Runtime().drawingEnabled = true;
+    tested.world.DrawingEnabled() = true;
     tested.Runtime().movement.warpCounter = WorldLoadingWait;
     ASSERT_TRUE(tested.scene.Enter().HasValue());
     EXPECT_TRUE(tested.scene.HoldsTheLastFrame()) << "antes del primer PrepareFrame retiene";
@@ -532,24 +532,24 @@ TEST(GameSceneTest, AFrameThatDrawsNoPlayerKeepsTheLastScan)
     Client::Tests::RecordingSink sink;
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
     Harness tested(log);
-    tested.Runtime().fullSetScan = Client::Kernel::Scan505820{.dword743a178 = 12, .byte743a17c = 1};
+    tested.world.FullSetScan() = Client::Kernel::Scan505820{.dword743a178 = 12, .byte743a17c = 1};
     ASSERT_TRUE(tested.scene.Enter().HasValue());
 
     tested.scene.PrepareFrame();
-    EXPECT_TRUE(tested.Runtime().fullSetScan.has_value());
+    EXPECT_TRUE(tested.world.FullSetScan().has_value());
 
-    tested.Runtime().drawingEnabled = true;
+    tested.world.DrawingEnabled() = true;
     tested.Runtime().movement.warpCounter = WaitDrawThreshold + 1;
     tested.scene.PrepareFrame();
     ASSERT_TRUE(tested.scene.HoldsTheLastFrame());
-    EXPECT_TRUE(tested.Runtime().fullSetScan.has_value());
+    EXPECT_TRUE(tested.world.FullSetScan().has_value());
 
     tested.Runtime().movement.warpCounter = WaitDrawThreshold;
     tested.scene.PrepareFrame();
     ASSERT_FALSE(tested.scene.HoldsTheLastFrame());
-    ASSERT_TRUE(tested.Runtime().fullSetScan.has_value());
-    EXPECT_EQ(tested.Runtime().fullSetScan->dword743a178, 12);
-    EXPECT_EQ(tested.Runtime().fullSetScan->byte743a17c, 1u);
+    ASSERT_TRUE(tested.world.FullSetScan().has_value());
+    EXPECT_EQ(tested.world.FullSetScan()->dword743a178, 12);
+    EXPECT_EQ(tested.world.FullSetScan()->byte743a17c, 1u);
 }
 
 // 0x6371b7..0x637229: the draw reads the counter with an access that closes (0x40b800) even if it then holds; the
@@ -571,7 +571,7 @@ TEST(GameSceneTest, WarpGateReadsAndClosesOnceEvenWhenItRetainsTheFrame)
         Client::Tests::RecordingSink sink;
         Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
         Harness tested(log);
-        tested.Runtime().drawingEnabled = true;
+        tested.world.DrawingEnabled() = true;
         tested.Runtime().movement.warpCounter = probe.counter;
         tested.Runtime().movement.warpDepth = probe.depth;
         ASSERT_TRUE(tested.scene.Enter().HasValue());
@@ -608,7 +608,7 @@ TEST(GameSceneTest, AStepLowersTheCounterWithTwoAccesses)
         Client::Tests::RecordingSink sink;
         Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
         Harness tested(log);
-        tested.Runtime().drawingEnabled = true;
+        tested.world.DrawingEnabled() = true;
         tested.Runtime().movement.inputBlocked = true;
         tested.Runtime().movement.warpCounter = probe.counter;
         tested.Runtime().movement.warpDepth = probe.depth;
@@ -631,7 +631,7 @@ TEST(GameSceneTest, TheWorldWaitAgesItsRibbonOnce)
     Client::Tests::RecordingSink sink;
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
     Harness tested(log);
-    tested.Runtime().drawingEnabled = true;
+    tested.world.DrawingEnabled() = true;
     tested.Runtime().movement.inputBlocked = true;
     tested.Runtime().movement.warpCounter = WorldLoadingWait;
     ASSERT_TRUE(tested.scene.Enter().HasValue());
@@ -715,7 +715,7 @@ TEST(GameSceneTest, TheHorseStepsBeforeMoveHeroAlsoInTheWait)
                                      .world = &world,
                                      .states = &states},
                         nullptr, &models);
-        world.Runtime().drawingEnabled = true;
+        world.DrawingEnabled() = true;
         world.Runtime().movement.warpCounter = WorldLoadingWait;
         states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         Client::Kernel::ActorState& rider = world.Actors()[RiderSlot];
@@ -765,7 +765,7 @@ TEST(GameSceneTest, WithoutTheLoadedWorldNeitherTheStepNorTheDrawReadTheCounter)
     tested.scene.PrepareFrame();
 
     EXPECT_TRUE(tested.scene.HoldsTheLastFrame());
-    EXPECT_FALSE(tested.Runtime().drawingEnabled);
+    EXPECT_FALSE(tested.world.DrawingEnabled());
     EXPECT_EQ(tested.Runtime().movement.warpCounter, 30);
     EXPECT_EQ(tested.cloth.random.State(), StateAfterAStep(FrameStartDraws + SlideStartDraws));
 }
@@ -793,14 +793,14 @@ TEST(GameSceneTest, TheWorldStateTurnsTheDrawingOn)
     const auto entered = online.session.Poll();
     ASSERT_TRUE(entered.HasValue()) << entered.Error();
     ASSERT_EQ(online.session.State(), SessionState::InWorld);
-    tested.Runtime().drawingEnabled = false;
+    tested.world.DrawingEnabled() = false;
     tested.Runtime().movement.inputBlocked = true;
     tested.Runtime().movement.warpCounter = 31;
 
     tested.scene.Step(tested.input);
     tested.scene.PrepareFrame();
 
-    EXPECT_TRUE(tested.Runtime().drawingEnabled);
+    EXPECT_TRUE(tested.world.DrawingEnabled());
     EXPECT_EQ(tested.Runtime().movement.warpCounter, 30);
     EXPECT_FALSE(tested.scene.HoldsTheLastFrame());
     ASSERT_EQ(tested.scene.Failure(), std::nullopt);
@@ -831,7 +831,7 @@ TEST(GameSceneTest, AStepWithTheWorldLeavesAFifthOfTheShake)
     scene.Step(Client::Input::InputState{});
     EXPECT_EQ(cameraInput.shake, 3.0f) << "sin el mundo cargado, 0x636dbc sale antes";
 
-    world.Runtime().drawingEnabled = true;
+    world.DrawingEnabled() = true;
     world.Runtime().movement.warpCounter = WorldLoadingWait;
     const auto decay = static_cast<double>(std::bit_cast<float>(0x3e4ccccdu));
     scene.Step(Client::Input::InputState{});
@@ -856,16 +856,16 @@ TEST(GameSceneTest, TheCursorGoesWhereTheStepsLastSetCursorPosSaid)
               (std::optional<Client::Core::PixelPoint>{{.x = 260, .y = 480}}));
     EXPECT_FALSE(runtime.npcWindows.cursorWarpRequested);
 
-    runtime.trade.cursorMoveRequested = 1;
+    world.Trade().cursorMoveRequested = 1;
     EXPECT_EQ(Client::Scenes::TakeTheCursorRequests(runtime, 639, 479, Screen),
               (std::optional<Client::Core::PixelPoint>{{.x = 259 * 1280 / 640, .y = 960 * 479 / 480}}));
-    EXPECT_EQ(runtime.trade.cursorMoveRequested, 0);
+    EXPECT_EQ(world.Trade().cursorMoveRequested, 0);
 
-    runtime.trade.cursorMoveRequested = 1;
+    world.Trade().cursorMoveRequested = 1;
     runtime.movement.cursorWarpRequest = Client::Core::PixelPoint{.x = 400, .y = 300};
     EXPECT_EQ(Client::Scenes::TakeTheCursorRequests(runtime, 320, 240, Screen),
               (std::optional<Client::Core::PixelPoint>{{.x = 400, .y = 300}}));
-    EXPECT_EQ(runtime.trade.cursorMoveRequested, 0);
+    EXPECT_EQ(world.Trade().cursorMoveRequested, 0);
     EXPECT_FALSE(runtime.movement.cursorWarpRequest.has_value());
 }
 
@@ -888,7 +888,7 @@ TEST(GameSceneTest, AStepHandsTheCursorWarpToThePlatformOnce)
                                  .states = &states},
                     nullptr);
     ASSERT_TRUE(scene.Enter().HasValue());
-    world.Runtime().trade.cursorMoveRequested = 1;
+    world.Trade().cursorMoveRequested = 1;
     Client::Input::InputState input;
     input.Apply(Client::Input::InputEvent{.kind = Client::Input::InputEvent::Kind::Motion, .x = 320.0f, .y = 240.0f});
 
@@ -907,7 +907,7 @@ TEST(GameSceneTest, AHeldFrameDrawsNothing)
     Client::Tests::RecordingSink sink;
     Client::Core::Log log(sink, Client::Core::LogLevel::Debug);
     Harness tested(log);
-    tested.Runtime().drawingEnabled = true;
+    tested.world.DrawingEnabled() = true;
     tested.Runtime().movement.warpCounter = WaitDrawThreshold + 1;
     ASSERT_TRUE(tested.scene.Enter().HasValue());
     Client::Tests::RecordingFrameTarget target;
@@ -956,7 +956,7 @@ protected:
         hero.position = {(static_cast<float>(x) * 100.0f) + 50.0f, (static_cast<float>(y) * 100.0f) + 50.0f, 165.0f};
         world.HeroSlot() = static_cast<std::int32_t>(HeroSlot);
         world.SetHero(HeroSlot);
-        world.Runtime().drawingEnabled = true;
+        world.DrawingEnabled() = true;
         world.Runtime().movement.warpCounter = WaitDrawThreshold;
         camera = Client::Camera::GameCamera{};
         cameraInput = Client::Camera::GameCameraInput{};
@@ -1061,7 +1061,7 @@ TEST_F(GameSceneDrawTest, TheCastleSpearmanReservesItsSoundsBeforePublishingTheA
 {
     ASSERT_NO_FATAL_FAILURE(Prepare(30, 80, 80));
     SpearmanRegistrationPlayback audio(world.Runtime());
-    world.Runtime().audio = &audio;
+    world.AudioPlayback() = &audio;
     GameScene scene = Scene();
     ASSERT_TRUE(scene.Enter().HasValue());
     Client::Tests::RecordingFrameTarget target;
@@ -1073,7 +1073,7 @@ TEST_F(GameSceneDrawTest, TheCastleSpearmanReservesItsSoundsBeforePublishingTheA
         {0x1bd, "Sound\\BattleCastle\\m_SpearMercAttack.wav"}, {0x1be, "Sound\\BattleCastle\\m_SpearMercDeath.wav"}};
     EXPECT_EQ(audio.registrations, expected);
     const Client::Sound::ModelSounds sounds{-1, -1, 0xeb, 0xeb, 0xec, -1, -1, -1, -1, -1};
-    EXPECT_EQ(Client::Sound::WrittenSounds(world.Runtime().modelSounds, Client::Assets::SpearmanModel), sounds);
+    EXPECT_EQ(Client::Sound::WrittenSounds(world.ModelSounds(), Client::Assets::SpearmanModel), sounds);
     scene.PrepareFrame();
     scene.Render(target.BeginFrame(std::chrono::milliseconds{1040}), 0.0f);
     target.Present();
@@ -1359,7 +1359,7 @@ TEST_F(GameSceneDrawTest, TheCameraFollowsTheTourWhileItRunsAndThenTheHeroAgain)
         // The tour running with `level`, in a scene that draws one frame of the original per draw.
         const auto startTheTour = [&](std::int32_t level)
         {
-            Client::Kernel::CameraTour& tour = world.Runtime().cameraTour;
+            Client::Kernel::CameraTour& tour = world.CameraTour();
             tour = Client::Kernel::CameraTour{};
             tour.stage = 2;
             tour.waiting = false;
@@ -1368,7 +1368,7 @@ TEST_F(GameSceneDrawTest, TheCameraFollowsTheTourWhileItRunsAndThenTheHeroAgain)
         };
         const auto stopTheTour = [&]
         {
-            Client::Kernel::CameraTour& tour = world.Runtime().cameraTour;
+            Client::Kernel::CameraTour& tour = world.CameraTour();
             if (probe.otherStage)
                 tour.stage = 3;
             else
@@ -1654,7 +1654,7 @@ TEST_F(GameSceneDrawTest, TheEventTimeOfTheF322DrawsUpToTenMinutes)
         for (const std::uint16_t time : {std::uint16_t{0}, std::uint16_t{1}, std::uint16_t{659}, std::uint16_t{660}})
         {
             SCOPED_TRACE(time);
-            world.Runtime().guildBattle.timeValue = time;
+            world.GuildBattle().timeValue = time;
             GameScene scene = Scene(&*data.text);
             ASSERT_TRUE(scene.Enter().HasValue());
             Client::Tests::RecordingFrameTarget target;
@@ -1666,7 +1666,7 @@ TEST_F(GameSceneDrawTest, TheEventTimeOfTheF322DrawsUpToTenMinutes)
             scene.Leave();
         }
     }
-    world.Runtime().guildBattle.timeValue = 0;
+    world.GuildBattle().timeValue = 0;
 }
 
 // 0x5fc365 with a blood mark on (as 0x52e810 and 0x505de0 leave it): 0x549130 reads byte +0x28 of slot 0x5e3,
@@ -1743,7 +1743,7 @@ TEST_F(GameSceneDrawTest, ChaosCastleDrawsRandomForEachShownCellAndNoGrass)
     hero.position = {12850.0f, 12850.0f, 165.0f};
     world.HeroSlot() = static_cast<std::int32_t>(HeroSlot);
     world.SetHero(HeroSlot);
-    world.Runtime().drawingEnabled = true;
+    world.DrawingEnabled() = true;
     world.Runtime().movement.warpCounter = WaitDrawThreshold;
     GameScene scene = Scene();
     ASSERT_TRUE(scene.Enter().HasValue());
@@ -1868,40 +1868,40 @@ TEST_F(GameSceneDrawTest, AnIntermediateDrawKeepsTheScanOfTheLastFrame)
     ASSERT_EQ(scene.Failure(), std::nullopt);
     ASSERT_TRUE(world.Actors()[HeroSlot].seen);
     Client::Tests::RecordingFrameTarget target;
-    world.Runtime().fullSetScan = std::nullopt;
+    world.FullSetScan() = std::nullopt;
 
     scene.PrepareFrame();
     ASSERT_FALSE(scene.HoldsTheLastFrame());
     scene.Render(target.BeginFrame(std::chrono::milliseconds{1000}), 0.0f);
     ASSERT_EQ(scene.Failure(), std::nullopt);
     target.Present();
-    ASSERT_TRUE(world.Runtime().fullSetScan.has_value()) << "el frame del original publica el scan del héroe";
-    const Client::Kernel::Scan505820 heroScan = *world.Runtime().fullSetScan;
+    ASSERT_TRUE(world.FullSetScan().has_value()) << "el frame del original publica el scan del héroe";
+    const Client::Kernel::Scan505820 heroScan = *world.FullSetScan();
 
     // What another player drawn after the hero in that frame left.
     const Client::Kernel::Scan505820 other{.dword743a178 = 123, .byte743a17c = 42};
-    world.Runtime().fullSetScan = other;
+    world.FullSetScan() = other;
     scene.PrepareFrame();
     ASSERT_FALSE(scene.HoldsTheLastFrame());
     scene.Render(target.BeginFrame(std::chrono::milliseconds{1010}), 0.0f);
     ASSERT_EQ(scene.Failure(), std::nullopt);
     target.Present();
-    ASSERT_TRUE(world.Runtime().fullSetScan.has_value()) << "un dibujo intermedio no lo borra";
-    EXPECT_EQ(world.Runtime().fullSetScan->dword743a178, other.dword743a178);
-    EXPECT_EQ(world.Runtime().fullSetScan->byte743a17c, other.byte743a17c);
+    ASSERT_TRUE(world.FullSetScan().has_value()) << "un dibujo intermedio no lo borra";
+    EXPECT_EQ(world.FullSetScan()->dword743a178, other.dword743a178);
+    EXPECT_EQ(world.FullSetScan()->byte743a17c, other.byte743a17c);
 
     scene.Step(Client::Input::InputState{});
     scene.Step(Client::Input::InputState{});
     ASSERT_EQ(scene.Failure(), std::nullopt);
     scene.PrepareFrame();
     ASSERT_FALSE(scene.HoldsTheLastFrame());
-    ASSERT_TRUE(world.Runtime().fullSetScan.has_value()) << "hasta que el frame dibuje al héroe, queda el último";
-    EXPECT_EQ(world.Runtime().fullSetScan->dword743a178, other.dword743a178);
+    ASSERT_TRUE(world.FullSetScan().has_value()) << "hasta que el frame dibuje al héroe, queda el último";
+    EXPECT_EQ(world.FullSetScan()->dword743a178, other.dword743a178);
     scene.Render(target.BeginFrame(std::chrono::milliseconds{1090}), 0.0f);
     ASSERT_EQ(scene.Failure(), std::nullopt);
-    ASSERT_TRUE(world.Runtime().fullSetScan.has_value());
-    EXPECT_EQ(world.Runtime().fullSetScan->dword743a178, heroScan.dword743a178);
-    EXPECT_EQ(world.Runtime().fullSetScan->byte743a17c, heroScan.byte743a17c);
+    ASSERT_TRUE(world.FullSetScan().has_value());
+    EXPECT_EQ(world.FullSetScan()->dword743a178, heroScan.dword743a178);
+    EXPECT_EQ(world.FullSetScan()->byte743a17c, heroScan.byte743a17c);
     scene.Leave();
 }
 

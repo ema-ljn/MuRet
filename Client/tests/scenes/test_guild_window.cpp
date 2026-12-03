@@ -579,7 +579,7 @@ TEST_P(GuildWindowTest, TheCloseButtonClosesTheWindow)
     EXPECT_EQ(m_world->Mouse().updateTimeMax, 6);
     EXPECT_EQ(m_world->Panels().delegated.guild, 0);
     EXPECT_EQ(Guild().window.tab, 1);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_world->GameUi().mouseOnUi, 1);
 }
 
@@ -724,7 +724,7 @@ TEST_P(GuildWindowTest, TheMasterDismissesTheChosenMember)
     EXPECT_EQ(dialog.lines[1], "pierde el cargo");
     EXPECT_EQ(Guild().window.dialog, Now);
     EXPECT_EQ(Client::Kernel::GuildTextOf(Guild().chosenName), "Sauce");
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_TRUE(m_sent.empty());
 
     auto answered =
@@ -977,7 +977,7 @@ TEST_P(GuildWindowTest, ThePositionsWindowAppointsAMember)
     const auto list = m_sent[1].packet.Bytes();
     EXPECT_EQ(std::vector<std::byte>(list.begin(), list.end()), BytesOf({0xc1, 0x03, 0x52}));
     EXPECT_EQ(m_world->Panels().delegated.panelDialog.opened, 0U);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_EQ(Draws(m_random), 0);
 }
 

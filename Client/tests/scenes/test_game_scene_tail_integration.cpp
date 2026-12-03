@@ -112,7 +112,7 @@ protected:
         const auto loaded = Client::Session::LoadMap(
             0, {m_dataRoot, frame.world, frame.states.terrain, Client::Kernel::SceneId::Game, 0, frame.cloth.random});
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
-        frame.world.Runtime().drawingEnabled = true;
+        frame.world.DrawingEnabled() = true;
         frame.world.Actors()[0].position = {13550, 12550, 0};
         // As the world entry (WorldEntry) leaves it: with the equipment at 0, the HUD's durability warnings (0x5aac20)
         // would read Item.bmd, which this draw does not load.
@@ -417,7 +417,7 @@ TEST_F(GameSceneTailIntegrationTest, ADisabledWorldPublishesWithoutReadingTheWar
     auto& frame = *m_frame;
     Render();
     const auto frames = frame.target.frames.size();
-    frame.world.Runtime().drawingEnabled = false;
+    frame.world.DrawingEnabled() = false;
     frame.world.Runtime().movement.warpCounter = 123;
     auto manager = MakeManager(Client::Kernel::SceneId::Game);
     frame.clock.Advance(std::chrono::milliseconds{1000});

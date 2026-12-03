@@ -127,7 +127,6 @@ protected:
     }
     Client::Core::Expected<void, std::string> Draw(Client::Core::PixelSize screen = {640, 480})
     {
-        auto& runtime = m_world->Runtime();
         auto& hero = m_world->Hero();
         m_sprites.Begin(screen);
         Client::Ui::GameHudContext context{.world = *m_world,
@@ -136,8 +135,8 @@ protected:
                                            .cellXDepth = hero.cellXAccesses,
                                            .cellYDepth = hero.cellYAccesses,
                                            .hud = m_world->Hud(),
-                                           .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                                           .sound = runtime.lastSoundId,
+                                           .crywolfSandOverlay = m_world->Crywolf().sandOverlay,
+                                           .sound = m_world->LastSoundId(),
                                            .sprites = m_sprites,
                                            .text = m_text,
                                            .texts = &m_texts};
@@ -357,8 +356,8 @@ TEST_F(CastleWindowsTest, SeniorTaxArrowsModifyOnlyOnTheReleasedSignalDuringDraw
                                        .cellXDepth = hero.cellXAccesses,
                                        .cellYDepth = hero.cellYAccesses,
                                        .hud = m_world->Hud(),
-                                       .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                                       .sound = runtime.lastSoundId,
+                                       .crywolfSandOverlay = m_world->Crywolf().sandOverlay,
+                                       .sound = m_world->LastSoundId(),
                                        .sprites = m_sprites,
                                        .text = m_text,
                                        .texts = &m_texts,
@@ -395,8 +394,8 @@ TEST_F(CastleWindowsTest, SeniorMoneyRunsFromItsButtonThroughTheSharedEditAndEnt
                                    .cellXDepth = hero.cellXAccesses,
                                    .cellYDepth = hero.cellYAccesses,
                                    .hud = m_world->Hud(),
-                                   .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                                   .sound = runtime.lastSoundId,
+                                   .crywolfSandOverlay = m_world->Crywolf().sandOverlay,
+                                   .sound = m_world->LastSoundId(),
                                    .sprites = m_sprites,
                                    .text = m_text,
                                    .texts = &m_texts};

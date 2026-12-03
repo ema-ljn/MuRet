@@ -13,7 +13,6 @@
 #include "Hud/GameUi.h"
 #include "Items/InventoryMoves.h"
 #include "Kernel/SceneId.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Maps/MapId.h"
 #include "Math/X87.h"
@@ -112,10 +111,9 @@ StageResult EnterTheLoadedWorld(GameFrame& frame)
     if (frame.context.world == nullptr || frame.context.cloth == nullptr || frame.context.states == nullptr)
         return FrameFlow::EndHere;
     ObserveMapLoad(frame);
-    Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     if (frame.session != nullptr && frame.session->State() == FrontEnd::SessionState::InWorld)
-        runtime.drawingEnabled = true;
-    else if (!runtime.drawingEnabled)
+        frame.context.world->DrawingEnabled() = true;
+    else if (!frame.context.world->DrawingEnabled())
         return FrameFlow::EndHere;
     return FrameFlow::Next;
 }

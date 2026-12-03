@@ -735,9 +735,9 @@ TEST_P(CastleSiegeReceiveTest, HuntInformationNormalizesAccessAndCopiesTheSigned
 
 TEST_P(CastleSiegeReceiveTest, BusySeniorCloseReturnsTrueButKeepsTheWindowAndUsesTheSharedBusyWarning)
 {
-    for (auto& item : Runtime().npcGrids.chaosBox)
+    for (auto& item : m_world->NpcGrids().chaosBox)
         item.id = 0xffff;
-    Runtime().npcGrids.chaosBox[31].id = 0;
+    m_world->NpcGrids().chaosBox[31].id = 0;
     m_world->Panels().delegated.castleSiegeList = 1;
     m_world->Panels().delegated.castleSiegeListMode = 3;
     Client::Ui::PanelRegistry panels(*m_world, m_random);
@@ -757,7 +757,7 @@ TEST_P(CastleSiegeReceiveTest, BusySeniorCloseReturnsTrueButKeepsTheWindowAndUse
 
 TEST_P(CastleSiegeReceiveTest, SeniorCloseChooses87Or31AndPreservesTheTabAndAnUnrelatedDialog)
 {
-    for (auto& item : Runtime().npcGrids.chaosBox)
+    for (auto& item : m_world->NpcGrids().chaosBox)
         item.id = 0xffff;
     for (const bool close87 : {false, true})
     {

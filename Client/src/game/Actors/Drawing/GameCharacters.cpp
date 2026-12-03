@@ -166,7 +166,7 @@ FullSetScan ScanTheActor(Kernel::WorldState& world, const Kernel::ActorState& ac
     if (originalFrame)
     {
         FullSetScan scan = ScanFullSet(ScannedCharacterOf(actor), world.OwnCharacter(), world.OwnRecordDepth(), random);
-        world.Runtime().fullSetScan = scan.globals;
+        world.FullSetScan() = scan.globals;
         return scan;
     }
     // A draw between frames does not consume or publish the original's scan again.
@@ -238,7 +238,7 @@ constexpr glm::vec3 BlueCloth{0.0f, 0.2f, 1.0f};
 Core::Expected<void, std::string> DressForTheWar(const Kernel::WorldState& world, const Kernel::ActorState& actor,
                                                  ClothLook& look)
 {
-    const Kernel::GuildDirectory& guild = world.Runtime().guildDirectory;
+    const Kernel::GuildDirectory& guild = world.GuildDirectory();
     const auto index = static_cast<std::int16_t>(actor.word1f2);
     if (index == Kernel::NoGuildIndex || guild.warType == 0)
         return {};
@@ -261,11 +261,11 @@ Core::Expected<void, std::string> DressForTheWar(const Kernel::WorldState& world
 Core::Expected<void, std::string> DressForSoccer(const Kernel::WorldState& world, const Kernel::ActorState& actor,
                                                  ClothLook& look)
 {
-    const auto& soccer = world.Runtime().guildBattle.soccer;
+    const auto& soccer = world.GuildBattle().soccer;
     if (!soccer.active)
         return {};
     const auto index = static_cast<std::int16_t>(actor.word1f2);
-    const auto name = Kernel::GuildNameAt(world.Runtime().guildDirectory, index);
+    const auto name = Kernel::GuildNameAt(world.GuildDirectory(), index);
     if (!name)
         return Core::Unexpected(std::format("0x50cac6: el gremio {} cae fuera de la tabla", index));
     if (*name == Kernel::GuildTextOf(soccer.firstName))
@@ -292,7 +292,7 @@ Core::Expected<ClothLook, std::string> LookOfTheCloth(const Kernel::WorldState& 
         return Core::Unexpected(std::move(war).Error());
     if (auto soccer = DressForSoccer(world, actor, look); !soccer.HasValue())
         return Core::Unexpected(std::move(soccer).Error());
-    const Kernel::DuelState& duel = world.Runtime().duel;
+    const Kernel::DuelState& duel = world.Duel();
     if (duel.active == 0)
         return look;
     const std::string name = ChatNameOf(actor);
@@ -496,7 +496,7 @@ Core::Expected<void, std::string> DrawTheBody(Render::ModelBatch& batch, const M
                 !drawn.HasValue())
                 return drawn;
         }
-        if (auto marked = DrawTheGuildMark(batch, models, actor, character, pass, world.Runtime().guildDirectory);
+        if (auto marked = DrawTheGuildMark(batch, models, actor, character, pass, world.GuildDirectory());
             !marked.HasValue())
             return marked;
     }
@@ -553,10 +553,10 @@ Core::Expected<void, std::string> DrawTheTail(Render::ModelBatch& batch, const M
                                       .worldClock = worldClock,
                                       .map = map,
                                       .heroByte1a1 = heroByte1a1,
-                                      .siegeActive = world.Runtime().castleFlags.siegeActive,
+                                      .siegeActive = world.CastleFlags().siegeActive,
                                       .logicSteps = pass.clothWorld->logicSteps,
                                       .originalFrame = originalFrame,
-                                      .guild = &world.Runtime().guildDirectory,
+                                      .guild = &world.GuildDirectory(),
                                       .modelOrigin = modelOrigin};
     if (auto hung = DrawGameHanging(drawn, hangingPass); !hung.HasValue())
         return hung;
@@ -723,14 +723,14 @@ Core::Expected<void, std::string> DrawThePool(Render::ModelBatch& batch, const M
         // 0x510ea9..0x510eb3: with the 0x20a, 0x42afe0, which only in map 30, with the siege and with +0x16c calls
         // 0x42ddb0(character, 380); without the siege it does nothing.
         if (world.CurrentMap() == Maps::CastleSiegeMap && actor.type == Tables::PlayerSkeletonModel &&
-            world.Runtime().castleFlags.siegeActive && actor.seen && originalFrame)
+            world.CastleFlags().siegeActive && actor.seen && originalFrame)
         {
             if (pass.clothWorld == nullptr || pass.particles == nullptr)
                 return Core::Unexpected(std::string("0x42de7f: faltan partículas o CRT para la bendición del asedio"));
-            if (auto blessed = Actors::DrawTheCastleBlessing(
-                    actor, world.Actors()[hero].word1f2, world.Runtime().castleFlags.castleMarkX,
-                    world.Runtime().castleFlags.castleMarkY, pass.clothWorld->logicSteps, *pass.particles,
-                    pass.clothWorld->random);
+            if (auto blessed =
+                    Actors::DrawTheCastleBlessing(actor, world.Actors()[hero].word1f2, world.CastleFlags().castleMarkX,
+                                                  world.CastleFlags().castleMarkY, pass.clothWorld->logicSteps,
+                                                  *pass.particles, pass.clothWorld->random);
                 !blessed.HasValue())
                 return blessed;
         }

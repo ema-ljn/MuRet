@@ -178,7 +178,7 @@ TEST_F(EventDrawingTest, TheEventTimeDrawsNothingWithoutTimeOrPastTenMinutes)
     for (const std::uint16_t time : {std::uint16_t{0}, std::uint16_t{660}, std::uint16_t{719}, std::uint16_t{0xffff}})
     {
         SCOPED_TRACE(time);
-        world->Runtime().guildBattle.timeValue = time;
+        world->GuildBattle().timeValue = time;
         const std::uint32_t before = random.State();
         GameHudContext context = Context();
         const auto drawn = Client::Events::DrawTheEventTime(context);
@@ -216,8 +216,8 @@ TEST_F(EventDrawingTest, TheEventTimeDrawsTwiceCenteredOnTheWorld)
         {
             SCOPED_TRACE(probe.time);
             Restart();
-            world->Runtime().guildBattle.timeValue = probe.time;
-            world->Runtime().guildBattle.timeKind = 0;
+            world->GuildBattle().timeValue = probe.time;
+            world->GuildBattle().timeKind = 0;
             CrtRandom expected = random;
             const std::int32_t width = Client::Ui::PanelRegistry(*world, expected).WorldWidth();
             const int half = width / 2;
@@ -251,12 +251,12 @@ TEST_F(EventDrawingTest, TheEventTimeDrawsTwiceCenteredOnTheWorld)
 // With type 3 (0x5767814), 1392 with the seconds and always in 0xff0affff, even with more than a minute left.
 TEST_F(EventDrawingTest, TheStartKindDrawsTheSecondsInTheLastMinuteColor)
 {
-    world->Runtime().guildBattle.timeKind = 3;
+    world->GuildBattle().timeKind = 3;
     for (const std::uint16_t time : {std::uint16_t{30}, std::uint16_t{125}})
     {
         SCOPED_TRACE(time);
         Restart();
-        world->Runtime().guildBattle.timeValue = time;
+        world->GuildBattle().timeValue = time;
         GameHudContext context = Context();
         const auto drawn = Client::Events::DrawTheEventTime(context);
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
@@ -273,7 +273,7 @@ TEST_F(EventDrawingTest, AnEventTimeLongerThanItsStackBufferCuts)
     std::map<std::size_t, std::string> longTexts = EventTexts();
     longTexts[1391] = "un tiempo demasiado largo %d:%d";
     texts = Client::Tests::MakeTextTable(longTexts);
-    world->Runtime().guildBattle.timeValue = 70;
+    world->GuildBattle().timeValue = 70;
     GameHudContext context = Context();
     const auto drawn = Client::Events::DrawTheEventTime(context);
     ASSERT_FALSE(drawn.HasValue());

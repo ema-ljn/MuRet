@@ -104,7 +104,6 @@ Core::Expected<void, std::string> RegistrationAction(const Ui::GameUiContext& co
 
 void StepList(const Ui::GameUiContext& context, Ui::OldList& list, std::deque<CastleSiege::CastleGuildRow>& rows)
 {
-    auto& runtime = context.world.Runtime();
     auto& ui = context.world.GameUi();
     ui.capture = list.base.id;
     while (!list.base.queue.empty())
@@ -118,7 +117,7 @@ void StepList(const Ui::GameUiContext& context, Ui::OldList& list, std::deque<Ca
                                .capture = ui.capture,
                                .focusedList = ui.focusedList,
                                .mouseOnUi = ui.mouseOnUi,
-                               .sound = runtime.lastSoundId,
+                               .sound = context.world.LastSoundId(),
                                .drawn = context.world.OldWindows().drawn != 0,
                                .modal = context.world.OldWindows().modal,
                                .soundRequest = [&world = context.world](Audio::SoundId sound)

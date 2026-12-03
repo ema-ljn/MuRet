@@ -80,7 +80,7 @@ bool PickFromThePartyList(const PartyListPick& context, Ui::PanelRegistry& panel
     bool picked = false;
     for (std::size_t at = 0; at < Kernel::PartyMemberCount(runtime); ++at)
     {
-        Kernel::PartySlot& slot = runtime.party.slots[at];
+        Kernel::PartySlot& slot = world.Party().slots[at];
         if (slot.actorIndex < 0)
         {
             if (slot.actorIndex == Kernel::PartyMemberNotInView)

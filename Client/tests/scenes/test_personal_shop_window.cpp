@@ -39,6 +39,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Kernel/PetStats.h"
 #include "Maps/MapId.h"
 #include "support/ItemFiles.h"
 #include "support/LetterMeasure.h"
@@ -225,7 +226,6 @@ protected:
             shop->world, random, [this](Client::Protocol::Outgoing packet) { sent.push_back(PlainOf(packet)); });
         Client::Kernel::WorldState& world = shop->world;
         Client::FrontEnd::ClearSelectionInventory(world, random);
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{GetParam()};
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
@@ -237,8 +237,8 @@ protected:
         world.Hud().chatFrame.y = 0x65;
         world.OwnRecordDepth() = 1;
         // The window's corner, which its draw (0x5f306e) leaves before the first step.
-        runtime.personalShop.windowX = ShopX;
-        runtime.personalShop.windowY = 0;
+        world.PersonalShop().windowX = ShopX;
+        world.PersonalShop().windowY = 0;
         services.items = &shop->items;
         services.dressTheHero = [] { return Client::Core::Expected<void, std::string>{}; };
         services.systemMessage = [this](std::size_t index, std::int32_t type)
@@ -261,7 +261,7 @@ protected:
 
     Client::Kernel::PersonalShopState& Shops()
     {
-        return Runtime().personalShop;
+        return shop->world.PersonalShop();
     }
 
     std::array<ItemState, Client::Kernel::SecondGridCellCount>& ShopCells()
@@ -355,7 +355,7 @@ protected:
     {
         shop->world.Dialogs().current = 0;
         shop->world.ChatInput().typedMoney = price;
-        Runtime().trade.warningByte = 1;
+        shop->world.Trade().warningByte = 1;
     }
 
     // The item's value (0x54d0f0 with mode 2).
@@ -521,11 +521,11 @@ TEST_P(PersonalShopWindowTest, TheTitleBoxOpensTheTitleDialog)
     stepped = Dialogs(ShopCancelLeft, ShopButtonTop, true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(shop->world.Dialogs().current, 0);
-    EXPECT_EQ(Runtime().trade.warningByte, 2);
+    EXPECT_EQ(shop->world.Trade().warningByte, 2);
     stepped = Step(NowhereX, NowhereY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Shops().dialogMode, 0);
-    EXPECT_EQ(Runtime().trade.warningByte, 0xff);
+    EXPECT_EQ(shop->world.Trade().warningByte, 0xff);
 }
 
 // 0x5eba70(1): the EDIT of [0x5763504] in view with +0x4c at 0xc, the background at 0, the cap of 0x1c, 0x85 × 10 at
@@ -572,7 +572,7 @@ TEST_P(PersonalShopWindowTest, TheShopDialogOkKeepsTheTitle)
     EXPECT_EQ(DrawnByTheStep(), DialogStepRandoms);
     EXPECT_FALSE(shop->world.Mouse().pendingClick);
     EXPECT_EQ(Shops().ownTitle, "Mi puesto");
-    EXPECT_EQ(Runtime().trade.warningByte, 1);
+    EXPECT_EQ(shop->world.Trade().warningByte, 1);
     EXPECT_EQ(shop->world.Dialogs().current, 0);
     EXPECT_EQ(chat.dialogEdit.text.Value(), "");
     EXPECT_EQ(chat.focus, Client::Ui::ChatFocus::Game);
@@ -592,7 +592,7 @@ TEST_P(PersonalShopWindowTest, TheShopDialogOkReadsThePrice)
         const auto stepped = Dialogs(ShopOkLeft, ShopButtonTop, true);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(shop->world.ChatInput().typedMoney, price) << typed;
-        EXPECT_EQ(Runtime().trade.warningByte, answer) << typed;
+        EXPECT_EQ(shop->world.Trade().warningByte, answer) << typed;
         EXPECT_EQ(shop->world.Dialogs().current, 0) << typed;
     }
 }
@@ -603,19 +603,19 @@ TEST_P(PersonalShopWindowTest, TheShopDialogCancelAnswersNo)
 {
     Client::PersonalShop::OpenTheShopDialog(Runtime(), Client::PersonalShop::ShopTitleMode);
     Client::Ui::TypeInTheEdit(shop->world.ChatInput().dialogEdit, "Otro");
-    Runtime().trade.warningByte = 0xff;
+    shop->world.Trade().warningByte = 0xff;
     auto stepped = Dialogs(ShopCancelRight + 1, ShopButtonTop, true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_TRUE(shop->world.Mouse().pendingClick);
     EXPECT_EQ(shop->world.Dialogs().current, 0x91);
-    EXPECT_EQ(Runtime().trade.warningByte, 0xff);
+    EXPECT_EQ(shop->world.Trade().warningByte, 0xff);
 
     shop->world.Mouse().pendingClick = false;
     stepped = Dialogs(ShopCancelLeft, ShopButtonBottom, true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_FALSE(shop->world.Mouse().pendingClick);
     EXPECT_EQ(shop->world.Dialogs().current, 0);
-    EXPECT_EQ(Runtime().trade.warningByte, 2);
+    EXPECT_EQ(shop->world.Trade().warningByte, 2);
     EXPECT_EQ(Shops().ownTitle, "");
     EXPECT_EQ(shop->world.ChatInput().dialogEdit.text.Value(), "");
 }
@@ -634,7 +634,7 @@ TEST_P(PersonalShopWindowTest, EnterAnswersTheShopDialog)
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_FALSE(shop->world.GameUi().enterPressed);
         EXPECT_EQ(Shops().ownTitle, title);
-        EXPECT_EQ(Runtime().trade.warningByte, answer) << title;
+        EXPECT_EQ(shop->world.Trade().warningByte, answer) << title;
         EXPECT_EQ(shop->world.Dialogs().current, 0);
     }
 }
@@ -652,7 +652,7 @@ TEST_P(PersonalShopWindowTest, TheShopDialogRefusesABadTitle)
     const auto stepped = Client::Hud::StepTheGameDialogs(context);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Shops().ownTitle, "");
-    EXPECT_EQ(Runtime().trade.warningByte, 2);
+    EXPECT_EQ(shop->world.Trade().warningByte, 2);
     const auto& entries = Runtime().chat.log.entries;
     EXPECT_TRUE(std::ranges::any_of(entries,
                                     [](const Client::Ui::ChatEntry& entry) {
@@ -668,7 +668,7 @@ TEST_P(PersonalShopWindowTest, TheClickPicksUpFromBothGridsWithTheOwnShop)
     OpenTheShop(Client::Ui::PersonalShopPanel);
     Place(InventoryCells(), StaffCell, StaffType, 2, 3);
     Place(ShopCells(), PotionCell, PotionType, 0, 1);
-    Runtime().lastSoundId = Client::Audio::SoundId{0};
+    shop->world.LastSoundId() = Client::Audio::SoundId{0};
 
     // The mouse over the shop's potion, without the click: 0x78abaa4 at 1 and 0x5aed40 with 0 and the slot.
     const std::int32_t potionX = CenterOf(ShopGridLeft, PotionCell);
@@ -697,7 +697,7 @@ TEST_P(PersonalShopWindowTest, TheClickPicksUpFromBothGridsWithTheOwnShop)
         EXPECT_EQ(InventoryCells()[cell].id, EmptyOwnItemId);
     EXPECT_EQ(shop->world.GameUi().hoveredItem.place, Client::Ui::HoveredItem::Place::None);
     EXPECT_EQ(Runtime().items.hoveredCopy.id, StaffType);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0});
+    EXPECT_EQ(shop->world.LastSoundId(), Client::Audio::SoundId{0});
     EXPECT_FALSE(shop->world.Mouse().pendingClick);
     EXPECT_TRUE(sent.empty());
 
@@ -729,8 +729,8 @@ TEST_P(PersonalShopWindowTest, TheOtherShopAsksBeforeBuying)
     EXPECT_EQ(std::string_view(shop->world.DialogBox().rows.data()), "aviso compra");
     EXPECT_EQ(Runtime().items.dialogItem.id, PotionType);
     EXPECT_EQ(shop->world.Cursor().slot78a6758, 0x4c + static_cast<std::int32_t>(PotionCell) + 2);
-    EXPECT_EQ(Runtime().trade.warningKind, 5);
-    EXPECT_EQ(Runtime().trade.warningByte, 0xff);
+    EXPECT_EQ(shop->world.Trade().warningKind, 5);
+    EXPECT_EQ(shop->world.Trade().warningByte, 0xff);
     EXPECT_EQ(shop->world.Cursor().count, 0);
     EXPECT_EQ(ShopCells()[PotionCell + 2].id, PotionType);
     EXPECT_EQ(shop->world.GameUi().hoveredItem.place, Client::Ui::HoveredItem::Place::None);
@@ -740,11 +740,11 @@ TEST_P(PersonalShopWindowTest, TheOtherShopAsksBeforeBuying)
     shop->world.Dialogs().current = 0;
     stepped = Step(NowhereX, NowhereY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(Runtime().trade.warningKind, 5);
+    EXPECT_EQ(shop->world.Trade().warningKind, 5);
     Shops().ownerKey = 0x0456;
     Shops().ownerName = {std::byte{'V'}, std::byte{'e'}, std::byte{'n'}, std::byte{'d'}, std::byte{'e'},
                          std::byte{'d'}, std::byte{'o'}, std::byte{'r'}, std::byte{0},   std::byte{0}};
-    Runtime().trade.warningByte = 1;
+    shop->world.Trade().warningByte = 1;
     stepped = Step(NowhereX, NowhereY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(DrawnByTheStep(), QuietStepRandoms + C3Randoms);
@@ -752,8 +752,8 @@ TEST_P(PersonalShopWindowTest, TheOtherShopAsksBeforeBuying)
     EXPECT_EQ(sent[0].bytes, (std::vector<std::uint8_t>{0xc1, 0x11, 0x3f, 0x06, 0x04, 0x56, 'V', 'e', 'n', 'd', 'e',
                                                         'd', 'o', 'r', 0, 0, U8(0x4c + PotionCell + 2)}));
     EXPECT_TRUE(sent[0].encrypted);
-    EXPECT_EQ(Runtime().trade.warningKind, 0);
-    EXPECT_EQ(Runtime().trade.warningByte, 0xff);
+    EXPECT_EQ(shop->world.Trade().warningKind, 0);
+    EXPECT_EQ(shop->world.Trade().warningByte, 0xff);
 
     // The no, and the yes without the key: nothing.
     sent.clear();
@@ -761,13 +761,13 @@ TEST_P(PersonalShopWindowTest, TheOtherShopAsksBeforeBuying)
                                       std::pair<std::uint8_t, std::uint16_t>{std::uint8_t{1}, std::uint16_t{0}}})
     {
         Shops().ownerKey = key;
-        Runtime().trade.warningKind = 5;
-        Runtime().trade.warningByte = answer;
+        shop->world.Trade().warningKind = 5;
+        shop->world.Trade().warningByte = answer;
         stepped = Step(NowhereX, NowhereY, false);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(DrawnByTheStep(), QuietStepRandoms);
-        EXPECT_EQ(Runtime().trade.warningKind, 0);
-        EXPECT_EQ(Runtime().trade.warningByte, 0xff);
+        EXPECT_EQ(shop->world.Trade().warningKind, 0);
+        EXPECT_EQ(shop->world.Trade().warningByte, 0xff);
     }
     EXPECT_TRUE(sent.empty());
 
@@ -857,14 +857,14 @@ TEST_P(PersonalShopWindowTest, DroppingOnTheShopAsksForThePrice)
     EXPECT_EQ(shop->world.DialogBox().lineCount, 2);
     EXPECT_EQ(Client::Ui::DialogRow(shop->world.DialogBox(), 0), "precio " + Client::Ui::FormatZen(value - 1) + " zen");
     EXPECT_EQ(Client::Ui::DialogRow(shop->world.DialogBox(), 1), "vender a ese precio");
-    EXPECT_EQ(Runtime().trade.warningKind, 6);
-    EXPECT_EQ(Runtime().trade.warningByte, 0xff);
+    EXPECT_EQ(shop->world.Trade().warningKind, 6);
+    EXPECT_EQ(shop->world.Trade().warningByte, 0xff);
     EXPECT_EQ(Shops().dialogMode, 0);
     EXPECT_TRUE(sent.empty());
 
     // The 0x99's no (its step closes it and leaves 2): the price dialog again.
     shop->world.Dialogs().current = 0;
-    Runtime().trade.warningByte = 2;
+    shop->world.Trade().warningByte = 2;
     stepped = Step(NowhereX, NowhereY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(shop->world.Dialogs().current, 0x91);
@@ -890,18 +890,18 @@ TEST_P(PersonalShopWindowTest, DroppingOnTheShopAsksForThePrice)
     EXPECT_EQ(shop->world.ChatInput().typedMoney, 0);
     EXPECT_EQ(shop->world.GameUi().field78abb39, 1);
     EXPECT_EQ(Shops().dialogMode, 0);
-    EXPECT_EQ(Runtime().trade.warningByte, 0xff);
+    EXPECT_EQ(shop->world.Trade().warningByte, 0xff);
 
     // The dialog's no: 0x5be150 returns the staff.
     sent.clear();
     shop->world.GameUi().field78abb39 = 0;
     Shops().dialogMode = Client::PersonalShop::ShopPriceMode;
-    Runtime().trade.warningByte = 2;
+    shop->world.Trade().warningByte = 2;
     stepped = Step(NowhereX, NowhereY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(shop->world.Cursor().count, 0);
     EXPECT_EQ(InventoryCells()[StaffCell].id, StaffType);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(shop->world.LastSoundId(), Client::Audio::SoundId{0x1d});
     EXPECT_EQ(Shops().dialogMode, 0);
     EXPECT_TRUE(sent.empty());
 }
@@ -912,7 +912,7 @@ TEST_P(PersonalShopWindowTest, TheDarkHorsesValueComesFromItsLevel)
 {
     OpenTheShop(Client::Ui::PersonalShopPanel);
     Runtime().items.dialogItem.id = DarkHorseType;
-    Runtime().pets[Client::Kernel::DarkHorsePetStats].level = 3;
+    shop->world.PetStats()[Client::Kernel::DarkHorsePetStats].level = 3;
     const auto value = Client::Items::ItemPrice(Runtime().items.dialogItem, shop->items, 2,
                                                 Client::Items::PetPriceLevels{.raven = 0, .horse = 3});
     ASSERT_TRUE(value.HasValue()) << value.Error();
@@ -926,7 +926,7 @@ TEST_P(PersonalShopWindowTest, TheDarkHorsesValueComesFromItsLevel)
     EXPECT_EQ(shop->world.Dialogs().current, Client::Ui::MoneyTextDialog);
     EXPECT_EQ(Client::Ui::DialogRow(shop->world.DialogBox(), 0),
               "precio " + Client::Ui::FormatZen(value.Value() - 1) + " zen");
-    EXPECT_EQ(Runtime().trade.warningKind, 6);
+    EXPECT_EQ(shop->world.Trade().warningKind, 6);
 }
 
 // Warning 6 (0x5dc7e9, the low price one) with its answer: the no opens the price dialog again; the yes sets the price
@@ -934,20 +934,20 @@ TEST_P(PersonalShopWindowTest, TheDarkHorsesValueComesFromItsLevel)
 TEST_P(PersonalShopWindowTest, TheLowPriceWarningAnswers)
 {
     OpenTheShop(Client::Ui::PersonalShopPanel);
-    Runtime().trade.warningKind = 6;
-    Runtime().trade.warningByte = 2;
+    shop->world.Trade().warningKind = 6;
+    shop->world.Trade().warningByte = 2;
     auto stepped = Step(NowhereX, NowhereY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(shop->world.Dialogs().current, 0x91);
     EXPECT_EQ(Shops().dialogMode, Client::PersonalShop::ShopPriceMode);
-    EXPECT_EQ(Runtime().trade.warningKind, 0);
+    EXPECT_EQ(shop->world.Trade().warningKind, 0);
     EXPECT_TRUE(sent.empty());
 
     shop->world.Dialogs().current = 0;
     shop->world.Cursor().slot78a6758 = 0x4c + 5;
     shop->world.ChatInput().typedMoney = 7000;
-    Runtime().trade.warningKind = 6;
-    Runtime().trade.warningByte = 1;
+    shop->world.Trade().warningKind = 6;
+    shop->world.Trade().warningByte = 1;
     Shops().dialogMode = 0;
     stepped = Step(NowhereX, NowhereY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
@@ -977,7 +977,7 @@ TEST_P(PersonalShopWindowTest, MovingOutOfTheShopGridClosesTheShop)
     EXPECT_EQ(DrawnByTheStep(), QuietStepRandoms + CursorQueryRandoms);
     EXPECT_EQ(shop->world.Cursor().count, 0);
     EXPECT_EQ(ShopCells()[PotionCell].id, PotionType);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(shop->world.LastSoundId(), Client::Audio::SoundId{0x1d});
     EXPECT_TRUE(sent.empty());
 
     // To the shop's cell (6, 1).
@@ -1036,7 +1036,7 @@ TEST_P(PersonalShopWindowTest, SomeDropsOnTheShopDoNothing)
 TEST_P(PersonalShopWindowTest, TheWarningsAnswerBeforeTheCursorItem)
 {
     OpenTheShop(Client::Ui::PersonalShopPanel);
-    Client::Kernel::TradeState& trade = Runtime().trade;
+    Client::Kernel::TradeState& trade = shop->world.Trade();
     trade.warningKind = 3;
     trade.warningByte = 1;
     auto stepped = Step(NowhereX, NowhereY, false);

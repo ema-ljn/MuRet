@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/QueuedHealthBar.h"
 #include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
@@ -679,7 +680,7 @@ TEST_F(GameHudTest, TarkanSlidesItsTwoSandsWithTheClock)
 TEST_F(GameHudTest, CrywolfDrawsItsSmokeOnce)
 {
     world.CurrentMap() = Client::Maps::MapId{34};
-    world.Runtime().crywolf.sandOverlay = 1;
+    world.Crywolf().sandOverlay = 1;
     ASSERT_TRUE(Hud().HasValue());
 
     std::vector<DrawnQuad> quads = QuadsOf(sprites);
@@ -689,7 +690,7 @@ TEST_F(GameHudTest, CrywolfDrawsItsSmokeOnce)
     EXPECT_EQ(quads[0].color, (Color{0.4f, 0.4f, 0.45f, 1.0f}));
     EXPECT_EQ(quads[1].slot, 0x5c2);
     EXPECT_EQ(quads[1].blend, BlendMode::Additive);
-    EXPECT_EQ(world.Runtime().crywolf.sandOverlay, 0);
+    EXPECT_EQ(world.Crywolf().sandOverlay, 0);
 
     sprites.Begin(Screen640);
     ASSERT_TRUE(Hud().HasValue());
@@ -1120,7 +1121,7 @@ TEST_F(GameHudTest, TheThirteenthChildDrawsTheShopSigns)
         owner.alive = true;
         owner.seen = true;
         owner.boundsTop = 120.0f;
-        world.Runtime().personalShop.titles.emplace(
+        world.PersonalShop().titles.emplace(
             4, Client::Kernel::ShopTitle{.key = 0x234, .name = "Brezal", .title = "Arcos"});
         projection = nullptr;
         const auto cut = Hud();
@@ -1144,7 +1145,7 @@ TEST_F(GameHudTest, TheThirteenthChildDrawsTheShopSigns)
         EXPECT_EQ(text.texts[1].x, x + headerWidth);
         EXPECT_EQ(text.texts[2].text, "Arcos");
         EXPECT_EQ(text.texts[2].y, 240 - 36 + 12);
-        EXPECT_EQ(world.Runtime().personalShop.signBlink, 1);
+        EXPECT_EQ(world.PersonalShop().signBlink, 1);
     }
 }
 
@@ -1152,7 +1153,7 @@ TEST_F(GameHudTest, TheThirteenthChildDrawsTheShopSigns)
 // the half rounded up and leaves the rest; an intermediate drawing empties a copy.
 TEST_F(GameHudTest, TheFifthChildDrawsHalfTheHealthBars)
 {
-    std::deque<Client::Kernel::QueuedHealthBar>& bars = world.Runtime().healthBars;
+    std::deque<Client::Kernel::QueuedHealthBar>& bars = world.HealthBars();
     for (std::uint8_t stage = 0; stage < 3; ++stage)
         bars.push_back(Client::Kernel::QueuedHealthBar{.position = {0.0f, 0.0f, 0.0f}, .fill = stage});
 
@@ -1303,18 +1304,18 @@ TEST_F(GameHudTest, TheCrywolfNoticeIsDrawnOnAnyMap)
                                  [slot](const DrawnQuad& quad) { return quad.slot == slot; });
         };
         sprites.Begin(Screen640);
-        ASSERT_EQ(world.Runtime().crywolf.ui.message, -1);
+        ASSERT_EQ(world.Crywolf().ui.message, -1);
         const auto quiet = Hud();
         ASSERT_TRUE(quiet.HasValue()) << quiet.Error();
         EXPECT_EQ(countOf(0x6c0), 0);
         EXPECT_EQ(countOf(0x6d0), 0);
         sprites.Begin(Screen640);
-        world.Runtime().crywolf.ui.message = 1;
+        world.Crywolf().ui.message = 1;
         const auto drawn = Hud();
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(countOf(0x6c0), 1);
         EXPECT_EQ(countOf(0x6d0), 1);
-        EXPECT_EQ(world.Runtime().crywolf.ui.dword6c73d8, 2);
+        EXPECT_EQ(world.Crywolf().ui.dword6c73d8, 2);
     }
 }
 

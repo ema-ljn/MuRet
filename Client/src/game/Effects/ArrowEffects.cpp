@@ -17,7 +17,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Actors/SkillHits.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/JointCreation.h"
 #include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
@@ -545,7 +544,6 @@ Core::Expected<void, std::string> ShootTheArrows(Kernel::ActorState& actor, Kern
                                                  std::int32_t skillIndex, std::uint8_t flag, std::uint8_t skill,
                                                  const Actors::CharacterStepContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.world.HeroIndex() >= context.world.Actors().size())
         return Core::Unexpected(std::string("0x53d9cf: el héroe publicado ([0x743a170]) no está en el pool"));
     // 0x53d9ac..0x53d9cf: those at +0x2b8 and +0x2d8 (MOVSX); with the hero ([0x743a170]), 0x53d9d5..0x53de8a: those of
@@ -577,7 +575,7 @@ Core::Expected<void, std::string> ShootTheArrows(Kernel::ActorState& actor, Kern
         else if (context.soundRequest)
             context.soundRequest(PiercingSound);
     }
-    runtime.lastShotSkill = skill;
+    context.world.LastShotSkill() = skill;
     if (skill == ArrowRainSkill)
     {
         if (context.soundAt)
@@ -774,10 +772,9 @@ Core::Expected<void, std::string> HitWithTheMarkedArrow(Effects::ModelEffect& ef
 // 0x520170(effect).
 Core::Expected<void, std::string> HitWithTheArrow(Effects::ModelEffect& effect, const ArrowStepContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     // 0x520179..0x5201d2: with the siege (0x4294b0), the cell's bit 0x100 (0x5f82c0) stops it and leaves it half its
     // life.
-    if (runtime.castleFlags.siegeActive)
+    if (context.world.CastleFlags().siegeActive)
     {
         const auto& attributes = Terrain::TerrainOrEmpty(context.terrain).attributes;
         if (!attributes)

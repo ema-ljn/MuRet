@@ -134,7 +134,7 @@ std::int32_t FirstMark(Kernel::WorldState& world, Crt::CrtRandom& random, std::u
 Core::Expected<std::pair<std::string_view, std::string_view>, std::string> GuildNames(const Kernel::WorldState& world)
 {
     const auto index = static_cast<std::int16_t>(world.Hero().word1f2);
-    const auto& state = world.Runtime().guildDirectory;
+    const auto& state = world.GuildDirectory();
     const auto guild = Kernel::GuildNameAt(state, index);
     const auto alliance = Kernel::UnionNameAt(state, index);
     if (!guild || !alliance)

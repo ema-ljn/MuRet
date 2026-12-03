@@ -6,6 +6,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/PetStats.h"
 #include "Tables/ItemTable.h"
 #include "Pathfinding/PathCell.h"
 #include "Maps/MapId.h"
@@ -691,7 +692,6 @@ void ForgetTheHoveredItem(Kernel::WorldRuntime& runtime)
 Core::Expected<bool, std::string> FitsTheSlot(const InventoryMoveContext& context, std::size_t slot)
 {
     Kernel::WorldState& world = context.world;
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     const Kernel::OwnCharacterRecord& own = world.OwnCharacter();
     const Kernel::ActorState& hero = HeroOf(world);
     const ItemState& cursor = world.Cursor().item;
@@ -752,7 +752,7 @@ Core::Expected<bool, std::string> FitsTheSlot(const InventoryMoveContext& contex
     if (cursor.id == OldDarkRaven)
     {
         const auto required = static_cast<std::uint16_t>(
-            (runtime.pets[Kernel::RavenPetStats].level * RavenLeadershipPerLevel + RavenLeadershipBase) & 0xffffu);
+            (world.PetStats()[Kernel::RavenPetStats].level * RavenLeadershipPerLevel + RavenLeadershipBase) & 0xffffu);
         if (required > own.leadership)
             ok = false;
     }
@@ -776,7 +776,7 @@ Core::Expected<bool, std::string> FitsTheSlot(const InventoryMoveContext& contex
     else
         lookAtTheMount = true;
     // 0x5bf0f6..0x5bf112: 0x435a00 and the hero's 0x200000 in +0x7c.
-    const bool crywolfLock = Protocol::Events::CrywolfIsReadyOrStarted(runtime.crywolf.stage) &&
+    const bool crywolfLock = Protocol::Events::CrywolfIsReadyOrStarted(world.Crywolf().stage) &&
                              (hero.flags7c & CrywolfLockFlag) == CrywolfLockFlag;
     if (lookAtTheMount && !crywolfLock)
     {
@@ -1107,7 +1107,6 @@ Core::Expected<void, std::string> RemoveInventoryItem(const InventoryMoveContext
 
 Core::Expected<void, std::string> ReturnTheCursorItem(const InventoryMoveContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.world.Cursor().count <= 0)
         return {};
     // 0x5be166..0x5be18e: the type's width and height. From 0x5be191, by 0x78ab9b8's grid: the own trade grid and the
@@ -1125,15 +1124,15 @@ Core::Expected<void, std::string> ReturnTheCursorItem(const InventoryMoveContext
         switch (context.world.Cursor().grid)
         {
         case Kernel::CursorGrid::OwnTrade:
-            return ReturnToAGrid(runtime.trade.ownGrid, context.world.Cursor().slot78a6758, context.world.Cursor().item,
-                                 footprint.Value(), "0x5be150 (0x5be205)");
+            return ReturnToAGrid(context.world.Trade().ownGrid, context.world.Cursor().slot78a6758,
+                                 context.world.Cursor().item, footprint.Value(), "0x5be150 (0x5be205)");
         case Kernel::CursorGrid::PersonalShop:
             return ReturnToAGrid(world.Inventory().secondCells, context.world.Cursor().slot78a6758 - FirstSecondSlot,
                                  context.world.Cursor().item, footprint.Value(), "0x5be150 (0x5be459)");
         case Kernel::CursorGrid::NpcGrid:
         case Kernel::CursorGrid::ChaosBox:
         case Kernel::CursorGrid::TrainerBox:
-            return ReturnToAGrid(OtherGridCells(runtime.npcGrids, context.world.Cursor().grid),
+            return ReturnToAGrid(OtherGridCells(context.world.NpcGrids(), context.world.Cursor().grid),
                                  context.world.Cursor().slot78a6758, context.world.Cursor().item, footprint.Value(),
                                  "0x5be150 (0x5be2d9)");
         default:
@@ -1215,7 +1214,7 @@ Core::Expected<void, std::string> PickUpFromOtherGrid(const InventoryMoveContext
                                                       std::size_t cell)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const std::span<ItemState> cells = OtherGridCells(runtime.npcGrids, grid);
+    const std::span<ItemState> cells = OtherGridCells(context.world.NpcGrids(), grid);
     context.world.Mouse().pendingClick = false;
     const ItemState& hovered = cells[cell];
     const std::int32_t topLeft = hovered.gridRow * Columns + hovered.gridColumn;
@@ -1235,7 +1234,7 @@ Core::Expected<void, std::string> PickUpFromTheTradeGrid(const InventoryMoveCont
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     context.world.Mouse().pendingClick = false;
-    const std::span<ItemState> cells(runtime.trade.ownGrid);
+    const std::span<ItemState> cells(context.world.Trade().ownGrid);
     if (cell >= cells.size())
         return Core::Unexpected(std::format("0x5c52b1: la casilla {} está fuera de la grilla del comercio", cell));
     const ItemState& hovered = cells[cell];
@@ -1424,7 +1423,7 @@ Core::Expected<void, std::string> DropFromOtherGridOnTheEquipment(const Inventor
     {
     case Kernel::CursorGrid::NpcGrid:
     {
-        Kernel::WarehouseLock& lock = runtime.warehouseLock;
+        Kernel::WarehouseLock& lock = context.world.WarehouseLock();
         if (lock.locked != 0 && lock.field78abb1c == 0)
         {
             lock.pendingMove = Kernel::PendingWarehouseMove{.slot = WarehouseMoveGrid,
@@ -1444,8 +1443,8 @@ Core::Expected<void, std::string> DropFromOtherGridOnTheEquipment(const Inventor
         return SendTheCursorItemBetween(context, TrainerBoxMoveGrid, source, InventoryMoveGrid, target);
     default:
         // 0x5c1d90..0x5c1da3: even with a send pending, the own OK decides the wait first.
-        if (runtime.trade.ownOk == 0)
-            runtime.trade.okWait = Kernel::TradeOkWait;
+        if (context.world.Trade().ownOk == 0)
+            context.world.Trade().okWait = Kernel::TradeOkWait;
         return SendTheCursorItemBetween(context, TradeGridFlag, source, InventoryGridFlag, target);
     }
 }
@@ -1561,7 +1560,6 @@ Core::Expected<void, std::string> CloseTheOwnShop(const InventoryMoveContext& co
 // the OK wait (0x5cf379..0x5cf396).
 Core::Expected<bool, std::string> FromTheTradeGrid(const InventoryMoveContext& context, std::int32_t target)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.world.GameUi().field78abb39 == 0)
     {
         if (auto sent =
@@ -1569,8 +1567,8 @@ Core::Expected<bool, std::string> FromTheTradeGrid(const InventoryMoveContext& c
             !sent.HasValue())
             return Core::Unexpected(sent.Error());
     }
-    if (runtime.trade.ownOk == 0)
-        runtime.trade.okWait = Kernel::TradeOkWait;
+    if (context.world.Trade().ownOk == 0)
+        context.world.Trade().okWait = Kernel::TradeOkWait;
     return true;
 }
 
@@ -1579,8 +1577,7 @@ Core::Expected<bool, std::string> FromTheTradeGrid(const InventoryMoveContext& c
 // (0x5cc818).
 Core::Expected<bool, std::string> FromTheShopGrid(const InventoryMoveContext& context, std::int32_t target)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const Kernel::PersonalShopState& shops = runtime.personalShop;
+    const Kernel::PersonalShopState& shops = context.world.PersonalShop();
     if (shops.mode != Kernel::OwnShopView)
         return true;
     if (shops.ownOpen != 0)
@@ -1685,7 +1682,7 @@ Core::Expected<bool, std::string> DropOnTheInventoryGrid(const InventoryMoveCont
     {
         // 0x5cb386..0x5cb455: with the warehouse lock (0x6c932f) and without 0x78abb1c, the move waits for the password
         // (2, [0x78a6758], 0 and the target), the keypad is shuffled, 0x78abb20 at 1 and what was typed at 0.
-        Kernel::WarehouseLock& lock = runtime.warehouseLock;
+        Kernel::WarehouseLock& lock = world.WarehouseLock();
         if (lock.locked != 0 && lock.field78abb1c == 0)
         {
             lock.pendingMove = Kernel::PendingWarehouseMove{.slot = WarehouseMoveGrid,
@@ -1765,7 +1762,7 @@ Core::Expected<bool, std::string> DropOnOtherGrid(const InventoryMoveContext& co
 {
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    Kernel::NpcGrids& grids = runtime.npcGrids;
+    Kernel::NpcGrids& grids = world.NpcGrids();
     const bool chaosBox = drop.grid == Kernel::CursorGrid::ChaosBox;
     const bool trainerBox = drop.grid == Kernel::CursorGrid::TrainerBox;
     const std::span<ItemState> cells = OtherGridCells(grids, drop.grid);
@@ -1849,7 +1846,7 @@ Core::Expected<bool, std::string> DropOnTheTradeGrid(const InventoryMoveContext&
     const AutomaticMoveReset reset{world.GameUi().automaticMove};
     // 0x5ca339..0x5ca364: with 0x724580 at 3, 0x44acd0 lets any grid other than the trainer's through.
     // 0x5c9b40 with 0x78a92a8 (0x5c9c5c): no stacking.
-    const std::span<ItemState> cells(runtime.trade.ownGrid);
+    const std::span<ItemState> cells(world.Trade().ownGrid);
     const bool fits =
         TheFootprintIsEmpty(cells, Kernel::TradeGridColumns, Kernel::TradeGridRows, cell, footprint.Value());
     static_cast<void>(MarkTheFootprint(cursor, cells, Kernel::TradeGridRows, cell, footprint.Value(), fits));
@@ -1873,7 +1870,7 @@ Core::Expected<bool, std::string> DropOnTheTradeGrid(const InventoryMoveContext&
     if (world.Cursor().grid == Kernel::CursorGrid::Inventory)
     {
         // 0x5cf438..0x5cf94a: the own OK at 0 and the C1 04 3C 00 in C3, before checking the lock.
-        runtime.trade.ownOk = 0;
+        world.Trade().ownOk = 0;
         context.random.Discard(2);
         if (!context.services.sendGamePacket)
             return Core::Unexpected(std::string("0x5cf438: el C1 04 3C sin la sesión"));
@@ -1927,7 +1924,7 @@ Core::Expected<bool, std::string> DropOnTheShopGrid(const InventoryMoveContext& 
     // 0x5d504f..0x5d5063: the target, from 0x4c.
     const std::int32_t target = cell.row * ShopGridColumns + cell.column + FirstSecondSlot;
     runtime.items.moveTarget = target;
-    Kernel::PersonalShopState& shops = runtime.personalShop;
+    Kernel::PersonalShopState& shops = world.PersonalShop();
     if (world.Cursor().grid == Kernel::CursorGrid::Inventory)
     {
         // 0x5d506b..0x5d5093: with the own one, the cursor item to the dialogs' item and the price dialog.

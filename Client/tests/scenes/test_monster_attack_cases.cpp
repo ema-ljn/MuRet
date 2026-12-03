@@ -23,7 +23,6 @@
 #include "Session/CharacterStepHooks.h"
 #include "Session/ModuleStates.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "Particles/Particles.h"
@@ -1712,7 +1711,7 @@ TEST_F(MonsterAttackCasesTest, TheKind46DropsTwentyFallingStarsOnItsTarget)
     }
     EXPECT_FALSE(effects[20].alive);
     EXPECT_EQ(Draws(), 20 * 4 + Tail);
-    EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0x42});
+    EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0x42});
 
     ActorState& far = Prepare({.type = 0x46, .step = 5, .target = 400});
     const auto cut = Step(far);
@@ -3350,9 +3349,9 @@ TEST_F(MonsterAttackCasesTest, FullModelPoolContinuesPastScatterHelpersIntoFollo
             EXPECT_EQ(Draws(), scatterDraws + probe.drawsAfterScatter + (probe.storesFifthTrailPoint ? 10 : 0) + Tail);
             EXPECT_EQ(sounds, std::vector<std::int32_t>(static_cast<std::size_t>(soundCount), 0x40));
             if (soundCount == 0)
-                EXPECT_FALSE(game->world.Runtime().lastSoundId.has_value());
+                EXPECT_FALSE(game->world.LastSoundId().has_value());
             else
-                EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0x40});
+                EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0x40});
             EXPECT_EQ(monster.position, actorPosition);
             EXPECT_EQ(monster.trailOrigin, expectedTrail);
             EXPECT_EQ(game->cloth.random.State(), expectedRandom.State());

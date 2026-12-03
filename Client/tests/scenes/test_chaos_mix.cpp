@@ -167,7 +167,7 @@ protected:
 
     Client::Kernel::NpcGrids& Grids()
     {
-        return m_world->Runtime().npcGrids;
+        return m_world->NpcGrids();
     }
 
     Client::ChaosMix::ChaosMixState& Mix()

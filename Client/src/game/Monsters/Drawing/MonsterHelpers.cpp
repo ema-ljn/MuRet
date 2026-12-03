@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/NamedBone.h"
 #include "Maps/MapId.h"
 #include "Math/FloatConstants.h"
 #include "Math/X87.h"
@@ -21,7 +22,6 @@
 #include "Joints/JointFamilies.h"
 #include "Effects/MeteorEffects.h"
 #include "Actors/Drawing/PosePublishing.h"
-#include "Kernel/WorldRuntime.h"
 #include "Tables/PlayerModels.h"
 #include "Render/TextureSlot.h"
 #include "Kernel/WorldState.h"
@@ -121,7 +121,7 @@ Core::Expected<glm::vec3, std::string> NamedBonePoint(const Kernel::WorldState& 
                                                       std::size_t slot, std::string_view name, const glm::vec3& offset,
                                                       std::uint32_t call)
 {
-    const auto& bones = world.Runtime().namedBones;
+    const auto& bones = world.NamedBones();
     const auto found = std::ranges::find_if(bones, [slot, name](const Kernel::NamedBone& bone)
                                             { return bone.actor == slot && bone.name == name; });
     if (found == bones.end())

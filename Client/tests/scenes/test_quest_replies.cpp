@@ -285,7 +285,7 @@ TEST(QuestRepliesTest, ThePointsPrizeAddsToTheHeroAndSparkles)
         Quest::QuestResult{Replies::HeroKey, Quest::PointsPrize, 0xfe}, tested->Resources());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(tested->world.OwnCharacter().levelUpPoints, 7 + 0xfe);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x65});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x65});
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(Seed, OwnRecordClose + 15 * 3).State());
     ExpectThePrizeSparkles(*tested, tested->Hero(), false);
     ExpectTheDecal(*tested, tested->Hero());
@@ -302,7 +302,7 @@ TEST(QuestRepliesTest, ThePointsOfAnotherCharacterLeaveTheRecord)
         Quest::QuestResult{Replies::OtherKey, Quest::ClassPointsPrize, 5}, tested->Resources());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(tested->world.OwnCharacter().levelUpPoints, 0);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x66});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x66});
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(Seed, 30 * 3).State());
     ExpectThePrizeSparkles(*tested, tested->Other(), true);
     ExpectTheDecal(*tested, tested->Other());
@@ -377,7 +377,7 @@ TEST(QuestRepliesTest, TheClassChangeDressesAPlayerAndSetsTheAction)
     EXPECT_EQ(hero.body[1].model, 0x221b);
     EXPECT_EQ(hero.animation.action, 0xb8);
     EXPECT_EQ(hero.animation.previousAction, 0x22);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x66});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x66});
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(Seed, OwnRecordClose + 30 * 3).State());
     ExpectThePrizeSparkles(*tested, hero, true);
     ExpectTheDecal(*tested, hero);
@@ -415,7 +415,7 @@ TEST(QuestRepliesTest, AFullJointPoolSkipsOnlyTheSparkles)
         Quest::QuestResult{Replies::OtherKey, Quest::PointsPrize, 1}, tested->Resources());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(tested->cloth.random.State(), Client::Crt::CrtRandom(Seed).State());
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x65});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x65});
     ExpectTheDecal(*tested, tested->Other());
 }
 
@@ -428,10 +428,10 @@ TEST(QuestRepliesTest, TheEffectPrizeSparklesAndAnotherKindOnlySounds)
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(Seed, 30 * 3).State());
     ExpectThePrizeSparkles(*tested, tested->Hero(), true);
     ExpectTheDecal(*tested, tested->Hero());
-    tested->world.Runtime().lastSoundId.reset();
+    tested->world.LastSoundId().reset();
     EXPECT_TRUE(Client::Quests::In::ApplyQuestResult(Quest::QuestResult{Replies::HeroKey, 0xcc, 0}, tested->Resources())
                     .HasValue());
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x66});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x66});
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(Seed, 30 * 3).State());
 }
 } // namespace

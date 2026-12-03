@@ -487,7 +487,7 @@ TEST(HeroSkillsTest, TheSiegeSkillsNeedTheSiege)
         EXPECT_EQ(tested->Movement().followTarget, -1);
     }
     const auto tested = AHeroClicking(0x2c, Wizard, 30);
-    tested->world.Runtime().castleFlags.siegeActive = true;
+    tested->world.CastleFlags().siegeActive = true;
     const auto result = tested->Use();
     ASSERT_TRUE(result.HasValue()) << result.Error();
     ExpectTheWizardAimed(*tested);
@@ -691,7 +691,7 @@ TEST(HeroSkillsTest, TheMagicGladiatorGoesOnThroughTheKnightIntoTheWizardBranch)
         ASSERT_EQ(tested->sent.size(), 1u);
         EXPECT_EQ(ClearBytesOf(tested->sent[0]),
                   (std::vector<std::uint8_t>{0xc1, 0x0c, 0x1e, 0x0a, 182, 115, 0, 0, 0, 0xff, 0xff, 0}));
-        EXPECT_EQ(tested->world.Runtime().lastShotSkill, 0xau);
+        EXPECT_EQ(tested->world.LastShotSkill(), 0xau);
         EXPECT_EQ(tested->Hero().animation.action, 0x96);
         EXPECT_EQ(tested->Hero().movement, 0);
     }
@@ -748,7 +748,7 @@ TEST(HeroSkillsTest, TheWeaponSkillsGoToTheirTails)
         // 0x559a84..0x559a9f: 0x39 with a right-hand weapon from 0x212 to 0x411; its range of 0 leaves the chosen one
         // far and 0x559510 builds the path (case 5 of the arrival).
         const auto tested = AHeroClicking(0x13, Knight, 30);
-        tested->world.Runtime().castleFlags.siegeActive = true;
+        tested->world.CastleFlags().siegeActive = true;
         tested->world.OwnCharacter().SetSkillAt(0, 0x39);
         tested->Hero().hands[0].model = 0x300;
         const auto result = tested->Use();
@@ -1052,7 +1052,7 @@ TEST(HeroSkillsTest, AWeaponSkillShinesOnTheHero)
         const auto result = tested->Use();
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(tested->random.State(), expected.State());
-        EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{sound});
+        EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{sound});
         const auto& shine = tested->world.Particles().All()[0];
         EXPECT_TRUE(shine.alive);
         EXPECT_EQ(shine.type, 0x5fe);
@@ -1091,8 +1091,8 @@ TEST(HeroSkillsTest, TheShineOfATransformedHeroUsesItsSharedModel)
         ASSERT_TRUE(used.HasValue()) << used.Error();
         ASSERT_EQ(tested->sent.size(), 2u);
         EXPECT_EQ(ClearBytesOf(tested->sent[1])[2], 0x19);
-        EXPECT_TRUE(tested->world.Runtime().lastSoundId == Client::Audio::SoundId{0x3c} ||
-                    tested->world.Runtime().lastSoundId == Client::Audio::SoundId{0x3d});
+        EXPECT_TRUE(tested->world.LastSoundId() == Client::Audio::SoundId{0x3c} ||
+                    tested->world.LastSoundId() == Client::Audio::SoundId{0x3d});
         if (!full)
         {
             const auto& shine = tested->world.Particles().All()[0];
@@ -1261,7 +1261,7 @@ TEST(HeroSkillsTest, TheElfTripleShotSendsA1E)
         EXPECT_EQ(ClearBytesOf(tested->sent[0]),
                   (std::vector<std::uint8_t>{0xc1, 0x0c, 0x1e, 0x18, 182, 115, 0x60, 0, 0, 0x0a, 0x1b, 0}));
         EXPECT_FLOAT_EQ(tested->Hero().angles.z, 135.0f);
-        EXPECT_EQ(tested->world.Runtime().lastShotSkill, 0x18u);
+        EXPECT_EQ(tested->world.LastShotSkill(), 0x18u);
     }
 }
 
@@ -1298,7 +1298,7 @@ TEST(HeroSkillsTest, TheElfShotNeedsTheNameAndTheReach)
         ASSERT_TRUE(tested->Use().HasValue());
         EXPECT_EQ(tested->random.State(), expected.State());
         EXPECT_TRUE(tested->sent.empty());
-        EXPECT_EQ(tested->world.Runtime().lastShotSkill, 0u);
+        EXPECT_EQ(tested->world.LastShotSkill(), 0u);
     }
     {
         const auto tested = AnElfWithTheOption(0x36, 2);
@@ -1346,8 +1346,8 @@ TEST(HeroSkillsTest, TheTransformedElfShootsThroughTheArrowOf53e2b0)
             EXPECT_EQ(tested->random.State(), expected.State());
             ASSERT_EQ(tested->sent.size(), 1u);
             EXPECT_EQ(tested->Hero().animation.action, 1);
-            EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0xd2});
-            EXPECT_EQ(tested->world.Runtime().lastShotSkill, 0u);
+            EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0xd2});
+            EXPECT_EQ(tested->world.LastShotSkill(), 0u);
             EXPECT_EQ(tested->world.OwnCharacter().bytef04, probe.volleys);
             // The three shots of flag 1 turn the heading by 15, −30 and 15: it returns to the one of 0x5629b6.
             EXPECT_EQ(tested->Hero().angles.z, 135.0f);
@@ -1464,7 +1464,7 @@ TEST(HeroSkillsTest, MovementForwardsTheModelOfTheTransformedElfShot)
     const auto used = Client::Movement::StepHeroMovement(context);
     ASSERT_TRUE(used.HasValue()) << used.Error();
     EXPECT_EQ(tested->Hero().animation.action, 1);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0xd2});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0xd2});
     EXPECT_EQ(tested->world.OwnCharacter().bytef04, 1);
     ASSERT_EQ(tested->sent.size(), 1u);
     EXPECT_EQ(tested->sent[0].packet.Opcode(), Client::Network::Opcode{0x1e});
@@ -1479,7 +1479,7 @@ TEST(HeroSkillsTest, TheWeaponApproachWalksTheSameWithACrywolfAltar)
     {
         auto tested = AHeroClicking(0x3c, Knight, 34);
         tested->world.Actors()[ChosenSlot].position = {19250.0f, 11550.0f, 0.0f};
-        tested->world.Runtime().crywolf.stage = 3;
+        tested->world.Crywolf().stage = 3;
         tested->world.ChosenNpc().index = 30;
         tested->world.Actors()[30].type = chosenType;
         const auto used = tested->Use();

@@ -223,7 +223,7 @@ TEST(JewelBundleListTest, TheWheelScrollsOverTheList)
         static_cast<void>(tested.Step(RowX, 300));
         EXPECT_EQ(list.scroll, 4);
         EXPECT_EQ(ui.hovered, 9);
-        EXPECT_FALSE(tested.world->Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(tested.world->LastSoundId().has_value());
         EXPECT_EQ(tested.random.State(), before.State());
     }
 }
@@ -246,10 +246,10 @@ TEST(JewelBundleListTest, TheBarArrowsAndTheTrackScroll)
         static_cast<void>(tested.Click(400, 241));
         EXPECT_EQ(list.scroll, 6);
         EXPECT_EQ(list.arrowRepeat, 1);
-        EXPECT_EQ(runtime.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+        EXPECT_EQ(runtime.LastSoundId(), Client::Audio::SoundId{0x19});
         EXPECT_EQ(runtime.GameUi().focusedList, list.id);
         EXPECT_TRUE(runtime.Mouse().pendingClick);
-        runtime.Runtime().lastSoundId.reset();
+        runtime.LastSoundId().reset();
         for (int step = 0; step < 14; ++step)
             static_cast<void>(tested.Click(400, 241));
         EXPECT_EQ(list.scroll, 6);
@@ -257,14 +257,14 @@ TEST(JewelBundleListTest, TheBarArrowsAndTheTrackScroll)
         static_cast<void>(tested.Click(400, 241));
         static_cast<void>(tested.Click(400, 241));
         EXPECT_EQ(list.scroll, 7);
-        EXPECT_FALSE(runtime.Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(runtime.LastSoundId().has_value());
 
         static_cast<void>(tested.Step(400, 241));
         EXPECT_EQ(list.arrowRepeat, 0);
         static_cast<void>(tested.Click(400, 340));
         EXPECT_EQ(list.scroll, 6);
-        EXPECT_EQ(runtime.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
-        runtime.Runtime().lastSoundId.reset();
+        EXPECT_EQ(runtime.LastSoundId(), Client::Audio::SoundId{0x19});
+        runtime.LastSoundId().reset();
 
         tested.PlaceTheBar();
         const std::int32_t aboveThumb = static_cast<std::int32_t>(list.thumbY) - 2;
@@ -277,7 +277,7 @@ TEST(JewelBundleListTest, TheBarArrowsAndTheTrackScroll)
         const std::int32_t belowThumb = static_cast<std::int32_t>(list.thumbY + list.thumbHeight) + 2;
         static_cast<void>(tested.Click(400, belowThumb));
         EXPECT_EQ(list.scroll, 4);
-        EXPECT_FALSE(runtime.Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(runtime.LastSoundId().has_value());
 
         // The thumb is not grabbed (07 Q-C1151): the click on it scrolls nothing.
         tested.PlaceTheBar();
@@ -397,14 +397,13 @@ public:
 
     Client::Core::Expected<void, std::string> Draw(bool projecting = false, bool withTexts = true)
     {
-        Client::Kernel::WorldRuntime& runtime = world->Runtime();
         Client::Ui::GameHudContext context{.world = *world,
                                            .random = random,
                                            .ownRecordDepth = world->OwnRecordDepth(),
                                            .cellXDepth = cellDepth,
                                            .cellYDepth = cellDepth,
                                            .hud = world->Hud(),
-                                           .crywolfSandOverlay = runtime.crywolf.sandOverlay,
+                                           .crywolfSandOverlay = world->Crywolf().sandOverlay,
                                            .sound = sound,
                                            .projecting = projecting,
                                            .sprites = sprites,

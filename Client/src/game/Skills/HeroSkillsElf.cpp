@@ -249,7 +249,7 @@ Core::Expected<void, std::string> ElfBranch::Shoot()
     if (!HasTheSilentName(m_world))
     {
         // 0x57e2c8..0x57ef4e: 0x5767948 and the 1E with the logical cell (Y before X).
-        m_context.world.Runtime().lastShotSkill = ShotSkill;
+        m_context.world.LastShotSkill() = ShotSkill;
         const SkillCell cell = ReadTheHeroCell(m_hero, m_context);
         const auto direction = LowByteOf(static_cast<double>(m_hero.angles.z) * static_cast<double>(DirectionScale));
         if (!direction)
@@ -434,7 +434,7 @@ Core::Expected<void, std::string> ElfBranch::CastTheSkill4c()
     {
         // 0x580af3..0x5817a5: 0x5767948, the logical cell (Y and X), the heading, the relative cell in byte 8 and the
         // magic key (0x57cf90 inline, with +0x1bd).
-        m_context.world.Runtime().lastShotSkill = m_skill;
+        m_context.world.LastShotSkill() = m_skill;
         const SkillCell cell = ReadTheHeroCell(m_hero, m_context);
         const auto direction = LowByteOf(static_cast<double>(m_hero.angles.z) * static_cast<double>(DirectionScale));
         if (!direction)

@@ -277,9 +277,9 @@ Kernel::GameObjectPass ObjectPassOf(GameFrame& frame)
                 Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, x, y, CameraState(frame).fixedHeight));
         },
         .chaosCastleArea = world.Runtime().events.chaosCastleArea,
-        .siegeActive = world.Runtime().castleFlags.siegeActive,
+        .siegeActive = world.CastleFlags().siegeActive,
         .objectDrawCounter = &world.Runtime().worldObjects.drawCounter,
-        .crywolf = &world.Runtime().crywolf,
+        .crywolf = &world.Crywolf(),
         .crywolfWeather = &world.Runtime().weather.crywolf,
         .crywolfObjects = &world.Runtime().crywolfObjects};
 }

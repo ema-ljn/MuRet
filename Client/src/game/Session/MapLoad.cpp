@@ -138,7 +138,7 @@ Core::Expected<void, std::string> CreateTheObjects(std::span<const Data::Terrain
     Crt::CrtRandom& random = context.random;
     WorldObjects::MapModelEffectServices services(loaded.effects, random);
     // 0x4294b0 lee el byte 0x7239ec en cada objeto del 30 (0x42b480); ningún paquete corre durante la carga.
-    const std::uint8_t siegeState = context.world.Runtime().castleFlags.siegeActive ? 1 : 0;
+    const std::uint8_t siegeState = context.world.CastleFlags().siegeActive ? 1 : 0;
     WorldObjects::WorldObjectCreationContext creation{.map = map,
                                                       .scene = ObjectSceneOf(context.scene),
                                                       .registrations = loaded.registrations,
@@ -177,9 +177,8 @@ void FillTheGrassOffsets(std::vector<float>& offsets, Crt::CrtRandom& random)
 Core::Expected<void, std::string> PrepareTheCastleSiege(Kernel::WorldMap& loaded, Maps::MapId map,
                                                         const MapLoadContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    runtime.castleFlags.siegeMusicTime = 0.0f;
-    runtime.castleFlags.castleByte7239d8 = 0;
+    context.world.CastleFlags().siegeMusicTime = 0.0f;
+    context.world.CastleFlags().castleByte7239d8 = 0;
     // 0x42a981: el B9 02 sale solo con el socket del GS abierto (0x6c82a0 + 0xc distinto de −1).
     if (context.requestCastleSiegeState)
         context.requestCastleSiegeState();
@@ -208,7 +207,7 @@ Core::Expected<void, std::string> LoadTheFiles(const MapLoadContext& context, Ke
                                                const TerrainFileNames& names)
 {
     const auto folderMap = static_cast<std::uint8_t>(map);
-    auto& fatalMessage = context.world.Runtime().fatalDataMessage;
+    auto& fatalMessage = context.world.FatalDataMessage();
     auto terrain = Terrain::LoadWorldTerrainLayout(context.dataRoot, folderMap, context.terrain.current, fatalMessage,
                                                    names.attributesNumber, names.reusePreviousPaths);
     if (!terrain.HasValue())
@@ -286,20 +285,19 @@ void ReleaseTheFrontEndWorld(Kernel::WorldState& world)
 
 Core::Expected<void, std::string> LoadMap(std::uint8_t argumentMap, const MapLoadContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.audio != nullptr)
+    if (context.world.AudioPlayback() != nullptr)
     {
-        runtime.audio->ReleaseWorldSounds();
+        context.world.AudioPlayback()->ReleaseWorldSounds();
         if (context.faunaModels == nullptr)
             return Core::Unexpected(std::string("0x61a560: no fauna models (0x5769ad8)"));
         context.faunaModels->ResetSoundRegistrationStamps();
     }
     context.world.CurrentMap() = Maps::MapAtWorldLoadStart(Maps::MapId{argumentMap}, context.world.CurrentMap());
     const Maps::MapId map = context.world.CurrentMap();
-    if (runtime.audio != nullptr)
+    if (context.world.AudioPlayback() != nullptr)
         for (const Audio::SoundDefinition& sound : Sound::WorldSoundsForMap(map))
-            runtime.audio->RegisterSound(sound.id, sound.path);
-    const std::uint8_t crywolfState = runtime.crywolf.state;
+            context.world.AudioPlayback()->RegisterSound(sound.id, sound.path);
+    const std::uint8_t crywolfState = context.world.Crywolf().state;
     const bool reusePreviousPaths = map == CrywolfMap && crywolfState > Protocol::Events::CrywolfWarState;
     Kernel::WorldMap& loaded = context.world.Map();
     // Invalidación interna por intento, también si falla antes de alcanzar4377a0. No consume CRT.
@@ -354,7 +352,7 @@ Core::Expected<void, std::string> LoadMap(std::uint8_t argumentMap, const MapLoa
         }
     }
     // 61a6ea/61a8af: el estado activo elige312 yTerrainLight2; elMAP yOBJ conservan el mundo31.
-    if (map == CastleSiegeMap && context.world.Runtime().castleFlags.siegeActive)
+    if (map == CastleSiegeMap && context.world.CastleFlags().siegeActive)
     {
         constexpr std::int32_t WarAttributes = 312;
         names.attributesNumber = WarAttributes;

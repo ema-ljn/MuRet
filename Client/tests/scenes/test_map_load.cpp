@@ -489,7 +489,7 @@ TEST_F(MapLoadTest, NoriaCreatesItsSpecialWithTheHeightAndYawInTheNativeArgument
 TEST_F(MapLoadTest, CastleSiegeAsksForItsStateAndPlacesTheFiveSpearmen)
 {
     world.CurrentMap() = Client::Maps::MapId{30};
-    world.Runtime().castleFlags.siegeMusicTime = 1234.0f;
+    world.CastleFlags().siegeMusicTime = 1234.0f;
     int requests = 0;
     const auto loaded = LoadMap(30, MapLoadContext{.dataRoot = m_dataRoot,
                                                    .world = world,
@@ -501,7 +501,7 @@ TEST_F(MapLoadTest, CastleSiegeAsksForItsStateAndPlacesTheFiveSpearmen)
 
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     EXPECT_EQ(requests, 1);
-    EXPECT_EQ(world.Runtime().castleFlags.siegeMusicTime, 0.0f);
+    EXPECT_EQ(world.CastleFlags().siegeMusicTime, 0.0f);
     constexpr std::size_t Spearmen = 5;
     ASSERT_EQ(world.Map().objects.size(), world.Map().objectRecords.size() + Spearmen);
     constexpr std::array<float, Spearmen> X{6500.0f, 7100.0f, 9100.0f, 11800.0f, 12300.0f};
@@ -520,7 +520,7 @@ TEST_F(MapLoadTest, CastleSiegeAsksForItsStateAndPlacesTheFiveSpearmen)
 // 0x61a6ea/0x61a8af: at war, ATT312 and TerrainLight2, after the spearmen.
 TEST_F(MapLoadTest, CastleSiegeWithTheSiegeOnLoadsTheWarAttributesAndLight)
 {
-    world.Runtime().castleFlags.siegeActive = true;
+    world.CastleFlags().siegeActive = true;
     const auto loaded = Load(30);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     const auto file = Client::Tests::ReadFileBytes(m_dataRoot / "world31" / "EncTerrain312.att");
@@ -541,7 +541,7 @@ TEST_F(MapLoadTest, CastleSiegeWithTheSiegeOnLoadsTheWarAttributesAndLight)
 // reads, and not EncTerrain351.att. With 1 and 2, set by the BD 00, EncTerrain351/352.att and TerrainLight1/2.
 TEST_F(MapLoadTest, CrywolfTakesTheAttributesAndTheLightOfItsState)
 {
-    ASSERT_EQ(world.Runtime().crywolf.state, 0);
+    ASSERT_EQ(world.Crywolf().state, 0);
     ASSERT_TRUE(Load(34).HasValue());
     const auto plain = Client::Tests::ReadFileBytes(m_dataRoot / "world35" / "EncTerrain35.att");
     const auto first = Client::Tests::ReadFileBytes(m_dataRoot / "world35" / "EncTerrain351.att");
@@ -556,7 +556,7 @@ TEST_F(MapLoadTest, CrywolfTakesTheAttributesAndTheLightOfItsState)
     for (const std::uint8_t state : {std::uint8_t{1}, std::uint8_t{2}})
     {
         SCOPED_TRACE(static_cast<int>(state));
-        world.Runtime().crywolf.state = state;
+        world.Crywolf().state = state;
         const auto loaded = Load(34);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         const auto file =
@@ -606,7 +606,7 @@ TEST_F(MapLoadTest, CrywolfReusesTerrainTablesAfterTheAttributeReaderRejectsTheM
         ASSERT_NE(attributes, nullptr);
         ASSERT_NE(retainedLight, nullptr);
         ASSERT_NE(oldHeights, nullptr);
-        world.Runtime().crywolf.state = aliasExists ? 3 : 255;
+        world.Crywolf().state = aliasExists ? 3 : 255;
         world.CurrentMap() = Client::Maps::MapId{34};
 
         const auto loaded = LoadMap(34, MapLoadContext{.dataRoot = folder.Path(),
@@ -619,13 +619,13 @@ TEST_F(MapLoadTest, CrywolfReusesTerrainTablesAfterTheAttributeReaderRejectsTheM
         if (aliasExists)
         {
             EXPECT_TRUE(loaded.HasValue()) << loaded.Error();
-            EXPECT_FALSE(world.Runtime().fatalDataMessage.has_value());
+            EXPECT_FALSE(world.FatalDataMessage().has_value());
         }
         else
         {
             ASSERT_FALSE(loaded.HasValue());
             EXPECT_NE(loaded.Error().find("TerrainHeight.OZJ"), std::string::npos) << loaded.Error();
-            EXPECT_EQ(world.Runtime().fatalDataMessage, "Data\\World35\\TerrainHeight.OZJ - File not exist.");
+            EXPECT_EQ(world.FatalDataMessage(), "Data\\World35\\TerrainHeight.OZJ - File not exist.");
         }
         const auto& terrain = terrainState.current;
         ASSERT_NE(terrain.mapping, nullptr);

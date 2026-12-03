@@ -266,7 +266,7 @@ TEST_F(ChatReceiveTest, AWhisperClosesTheOwnRecordAndRemembersTheSender)
 
     EXPECT_EQ(m_random.State(), After(Client::Models::OwnRecordCloseRandoms));
     EXPECT_EQ(Client::Chat::WhisperSenderAt(Runtime().chat.whisperSenders, 0), "Benteveo");
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x26});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x26});
     ASSERT_EQ(Runtime().chat.log.entries.size(), 1u);
     EXPECT_EQ(Runtime().chat.log.entries[0].type, Client::Ui::WhisperMessage);
     EXPECT_EQ(Runtime().chat.log.entries[0].text, "psst");
@@ -410,7 +410,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
     auto& delegated = m_world->Panels().delegated;
     delegated = {};
     delegated.castleSiegeList = 1;
-    auto& ghost = Runtime().npcGrids.chaosBox[31];
+    auto& ghost = m_world->NpcGrids().chaosBox[31];
     ghost.id = 7;
     ghost.occupied = 0;
     std::vector<Client::Protocol::Outgoing> sent;
@@ -454,9 +454,9 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefuses
                                                   .models = models,
                                                   .log = log};
     m_world->Panels().warehouse = 1;
-    Runtime().warehouseLock.locked = 1;
-    Runtime().npcGrids.grid[0].id = 3;
-    Runtime().npcGrids.grid[0].occupied = 1;
+    m_world->WarehouseLock().locked = 1;
+    m_world->NpcGrids().grid[0].id = 3;
+    m_world->NpcGrids().grid[0].occupied = 1;
     std::vector<Client::Protocol::Outgoing> sent;
     const RegisteredCastle castle =
         CastlePanels([&](Client::Protocol::Outgoing packet) { sent.push_back(std::move(packet)); });
@@ -477,9 +477,9 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefuses
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(m_world->Panels().warehouse, 1);
-    EXPECT_EQ(Runtime().warehouseLock.locked, 1);
-    EXPECT_EQ(Runtime().npcGrids.grid[0].id, 3);
-    EXPECT_EQ(Runtime().npcGrids.grid[0].occupied, 1u);
+    EXPECT_EQ(m_world->WarehouseLock().locked, 1);
+    EXPECT_EQ(m_world->NpcGrids().grid[0].id, 3);
+    EXPECT_EQ(m_world->NpcGrids().grid[0].occupied, 1u);
     EXPECT_EQ(m_world->Panels().delegated.secondGuild, 0);
     EXPECT_TRUE(m_world->ChatInput().dialogFieldOn);
     EXPECT_FALSE(m_world->GameUi().chatOpen);

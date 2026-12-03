@@ -161,7 +161,6 @@ std::string_view CString(std::string_view text)
 // 0x55627a..0x556cd2, the path with TextOut other than 1 (06 § Texto): the bubble at (x, y) in 640 × 480.
 Core::Expected<void, std::string> DrawTheBubble(ChatBubbleDrawContext& context, const ChatBubble& bubble, int fontStep)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const std::span<const Kernel::ActorState, Kernel::ActorPoolSize> actors = context.world.Actors();
     if (!bubble.owner)
         return Core::Unexpected(std::string("0x555b0f: un globo sin dueño"));
@@ -171,7 +170,7 @@ Core::Expected<void, std::string> DrawTheBubble(ChatBubbleDrawContext& context, 
     if ((owner.flags7c & HiddenBubbleFlag) == HiddenBubbleFlag)
         return {};
     // 0x555b2a..0x555bda: 0x4294b0 reads the siege byte (0x7239ec).
-    if (ownerSlot != context.world.HeroIndex() && runtime.castleFlags.siegeActive &&
+    if (ownerSlot != context.world.HeroIndex() && context.world.CastleFlags().siegeActive &&
         (owner.flags78 & SiegeSideFlag) == SiegeSideFlag && OfAnotherSiegeSide(hero.byte360, owner.byte360))
         return {};
     // 0x55627a..0x556291: 0x620a00(1) and glColor3f(1, 1, 1).
@@ -197,14 +196,14 @@ Core::Expected<void, std::string> DrawTheBubble(ChatBubbleDrawContext& context, 
     const bool clampY = context.clampBoxes != 0;
     // 0x5563a4..0x5565ef: with the owner's sign (0x451810, not +0x54), the text 1104 and the short title in bold, two
     // lines higher, and the others, one (Q-C978).
-    if (Kernel::HasShopTitle(runtime.personalShop, ownerSlot))
+    if (Kernel::HasShopTitle(context.world.PersonalShop(), ownerSlot))
     {
         const auto header = Kernel::ShopSignHeader(context.texts, "0x556421");
         if (!header.HasValue())
             return Core::Unexpected(header.Error());
         // 0x5563bc..0x556405: 0x6c8e5c, 0x6c8e60 and 0x6c8e64 with the sign's +0x60 (0x4517c0).
         const Kernel::ShopSignColors colors =
-            Kernel::ShopBubbleColorsOf(owner, Kernel::ShopSignHovered(runtime.personalShop, ownerSlot));
+            Kernel::ShopBubbleColorsOf(owner, Kernel::ShopSignHovered(context.world.PersonalShop(), ownerSlot));
         const Render::Text::TextStyle style{.font = FontKind::Bold,
                                             .colors = {.text = colors.name, .background = colors.background}};
         context.dcFont = FontKind::Bold;

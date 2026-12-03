@@ -1,5 +1,6 @@
 #include "Pets/In/PetInfoReply.h"
 
+#include "Kernel/PetStats.h"
 #include "Pets/PetStats.h"
 #include "Core/Expected.h"
 #include "Core/Log.h"
@@ -79,7 +80,6 @@ bool WritesTheTable(const Protocol::Pets::PetInfoReply& reply, Kernel::WorldStat
 Core::Expected<void, std::string> RecalculateTheStats(const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Crt::CrtRandom& random = resources.cloth.random;
     const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     return Player::RecalculateOwnStats(world.OwnCharacter(),
@@ -90,7 +90,7 @@ Core::Expected<void, std::string> RecalculateTheStats(const Kernel::WorldEntryRe
                                                                .ownRecordAccesses = world.OwnRecordDepth(),
                                                                .random = random,
                                                                .held = Player::HeldItemOf(world.Cursor()),
-                                                               .scan505820 = runtime.fullSetScan});
+                                                               .scan505820 = world.FullSetScan()});
 }
 
 // 0x421db0 with the pet window open (0x421dc7..0x421ead).
@@ -98,13 +98,12 @@ Core::Expected<void, std::string> WithTheWindowOpen(const Protocol::Pets::PetInf
                                                     const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Crt::CrtRandom& random = resources.cloth.random;
     Kernel::ActorState& hero = world.Hero();
     if (hero.darkSpirit && reply.pet == Kernel::RavenPetStats)
         ApplyRavenInfo(*hero.darkSpirit, reply.level, reply.experience, world, random);
     // ApplyPetInfo already dropped a pet outside the table.
-    Kernel::PetStats& entry = runtime.pets[reply.pet];
+    Kernel::PetStats& entry = world.PetStats()[reply.pet];
     entry.level = reply.level;
     entry.durability = OwnDurability(world, random, HorseEquipmentSlot);
     entry.experience = reply.experience;
@@ -116,9 +115,8 @@ Core::Expected<void, std::string> WithTheWindowOpen(const Protocol::Pets::PetInf
 void TheHorse(const Protocol::Pets::PetInfoReply& reply, const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Crt::CrtRandom& random = resources.cloth.random;
-    Kernel::PetStats& horse = runtime.pets[Kernel::DarkHorsePetStats];
+    Kernel::PetStats& horse = world.PetStats()[Kernel::DarkHorsePetStats];
     horse.level = reply.level;
     horse.durability = OwnDurability(world, random, HorseEquipmentSlot);
     horse.experience = reply.experience;
@@ -165,7 +163,7 @@ Core::Expected<void, std::string> WithTheWindowClosed(const Protocol::Pets::PetI
     // 0x421f18..0x421f40. ApplyPetInfo already dropped a pet outside the table.
     if (WritesTheTable(reply, world, random, false))
     {
-        Kernel::PetStats& entry = runtime.pets[reply.pet];
+        Kernel::PetStats& entry = world.PetStats()[reply.pet];
         entry.level = reply.level;
         entry.durability = runtime.items.hoveredCopy.durability;
         entry.experience = reply.experience;
@@ -196,11 +194,11 @@ Core::Expected<void, std::string> WithTheWindowClosed(const Protocol::Pets::PetI
 Core::Expected<void, std::string> ApplyPetInfo(const Protocol::Pets::PetInfoReply& reply,
                                                const Kernel::WorldEntryResources& resources)
 {
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
     const bool windowOpen = resources.world.Panels().delegated.pet == PetWindowOpen;
     // 0x421dfd and 0x421f2c: a pet of 3 or more writes outside the three 0x723960 entries (0x14 bytes each) and goes
     // on. MuRet drops the whole A9, before any rand() (07, Q-C1208).
-    if (reply.pet >= runtime.pets.size() && WritesTheTable(reply, resources.world, resources.cloth.random, windowOpen))
+    if (reply.pet >= resources.world.PetStats().size() &&
+        WritesTheTable(reply, resources.world, resources.cloth.random, windowOpen))
     {
         resources.log.Warning("se descarta un A9 con la mascota {}: el original escribe fuera de la tabla de 0x723960",
                               reply.pet);

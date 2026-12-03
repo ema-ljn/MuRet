@@ -646,8 +646,7 @@ Core::Expected<void, std::string> StepTheChaosMixMode(const Ui::GameUiContext& c
 // 0x96; the zen goes to 0x57678ac and in the C1 08 3A with the XOR32, without C3 (0x626b2a..0x626eaf); and 0x73 closes.
 Core::Expected<void, std::string> OfferTheTypedMoney(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::TradeState& trade = runtime.trade;
+    Kernel::TradeState& trade = context.world.Trade();
     const auto typed = static_cast<std::uint32_t>(context.world.ChatInput().typedMoney);
     const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     if (typed > context.world.OwnCharacter().zen + trade.ownMoney)
@@ -886,7 +885,7 @@ Core::Expected<void, std::string> StepTheWarning(const Ui::GameUiContext& contex
         else if (id == WarningDialog || id == ConfirmDialog || id == Ui::MoneyTextDialog)
         {
             // 0x62a779..0x62a7e6.
-            runtime.trade.warningByte = yes ? WarningYes : WarningNo;
+            context.world.Trade().warningByte = yes ? WarningYes : WarningNo;
             CloseTheDialog(runtime);
         }
         else if (id == Ui::ItemNameDialog)
@@ -947,11 +946,10 @@ Core::Expected<void, std::string> Answer(const Ui::GameUiContext& context, std::
     auto requests = RequestsOf(context, where);
     if (!requests.HasValue())
         return Core::Unexpected(std::move(requests).Error());
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (id == PartyRequestDialog)
     {
         context.random.Discard(C3Randoms);
-        const auto key = static_cast<std::uint16_t>(runtime.party.requestKey & 0xffff);
+        const auto key = static_cast<std::uint16_t>(context.world.Party().requestKey & 0xffff);
         requests.Value()->SendGamePacket(Protocol::Party::WritePartyRequestResult(accepted, key));
         return {};
     }
@@ -1019,8 +1017,7 @@ Core::Expected<void, std::string> SendTheWarehouseConfirmation(const Ui::GameUiC
     auto requests = RequestsOf(context, "0x62aca2");
     if (!requests.HasValue())
         return Core::Unexpected(requests.Error());
-    const auto& runtime = context.world.Runtime();
-    const auto& typed = runtime.warehouseLock.typedNumber;
+    const auto& typed = context.world.WarehouseLock().typedNumber;
     const auto password = static_cast<std::uint16_t>(static_cast<std::uint32_t>(Crt::Atoi(std::string_view(
                                                          reinterpret_cast<const char*>(typed.data()), typed.size()))) &
                                                      0xffff);
@@ -1094,7 +1091,6 @@ Core::Expected<void, std::string> StepTheYesNo(const Ui::GameUiContext& context,
 // 0x62601e..0x6260d0: inclusive edges, without sound, MouseUpdateTime or consuming the click.
 void StepTheWarOutcome(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     constexpr std::int32_t Left = 0x11d;
     constexpr std::int32_t Right = 0x163;
     constexpr std::int32_t Top = 0x106;
@@ -1102,8 +1098,8 @@ void StepTheWarOutcome(const Ui::GameUiContext& context)
     if (!context.world.Mouse().pendingClick || context.mouseX < Left || context.mouseX > Right ||
         context.mouseY < Top || context.mouseY > Bottom)
         return;
-    runtime.guildBattle.guildWarOutcome = {};
-    runtime.guildBattle.timeValue = 0;
+    context.world.GuildBattle().guildWarOutcome = {};
+    context.world.GuildBattle().timeValue = 0;
     Ui::PushDialog(context.world.Dialogs(), 0);
 }
 } // namespace

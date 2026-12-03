@@ -13,7 +13,6 @@
 #include "Events/Crywolf/CrywolfContract.h"
 #include "Ui/GameHudContext.h"
 #include "Ui/HudText.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/HudPrimitives.h"
@@ -643,8 +642,8 @@ Result DrawTheState(Ui::GameHudContext& context, Kernel::CrywolfInterface& ui, s
 
 Result DrawTheCrywolfInterface(Ui::GameHudContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::CrywolfInterface& ui = context.crywolfInterface != nullptr ? *context.crywolfInterface : runtime.crywolf.ui;
+    Kernel::CrywolfInterface& ui =
+        context.crywolfInterface != nullptr ? *context.crywolfInterface : context.world.Crywolf().ui;
     context.sprites.SetBlend(Render::BlendMode::Alpha);
     if (ui.byte723bf9 == 1)
     {
@@ -652,19 +651,19 @@ Result DrawTheCrywolfInterface(Ui::GameHudContext& context)
             return results;
     }
     DrawTheNotice(context.sprites, ui);
-    if (!InTheCrywolfDefense(runtime.crywolf, context.world.CurrentMap()))
+    if (!InTheCrywolfDefense(context.world.Crywolf(), context.world.CurrentMap()))
         return {};
-    return DrawTheState(context, ui, runtime.crywolf.stage);
+    return DrawTheState(context, ui, context.world.Crywolf().stage);
 }
 
 Core::Expected<void, std::string> DrawTheCrywolfContract(Ui::GameHudContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (!InTheCrywolfDefense(runtime.crywolf, context.world.CurrentMap()))
+    if (!InTheCrywolfDefense(context.world.Crywolf(), context.world.CurrentMap()))
         return {};
     // 0x436264..0x43626e: before looking at the window.
     context.hud.textColors = Render::Text::TextColors{.text = TitleColor};
-    Kernel::CrywolfInterface& ui = context.crywolfInterface != nullptr ? *context.crywolfInterface : runtime.crywolf.ui;
+    Kernel::CrywolfInterface& ui =
+        context.crywolfInterface != nullptr ? *context.crywolfInterface : context.world.Crywolf().ui;
     if (ui.byte723a44 != QuestionWindow && ui.byte723a44 != NoticeWindow)
         return {};
     Render::SpriteBatch& sprites = context.sprites;

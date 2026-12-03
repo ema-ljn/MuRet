@@ -178,7 +178,7 @@ Core::Expected<void, std::string> DressTheHero(const Kernel::WorldEntryResources
     const Actors::ActorEquipmentContext equipment{.own = world.OwnCharacter(),
                                                   .ownRecordAccesses = world.OwnRecordDepth(),
                                                   .publishedHero = world.Hero(),
-                                                  .fullSetScan = world.Runtime().fullSetScan,
+                                                  .fullSetScan = world.FullSetScan(),
                                                   .stop = StopContextOf(resources, player),
                                                   .itemSetTables = resources.itemSetTables,
                                                   .itemSets = &world.ItemSets(),

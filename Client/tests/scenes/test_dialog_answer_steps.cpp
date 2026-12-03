@@ -85,11 +85,10 @@ class AnsweringDialogs
 public:
     explicit AnsweringDialogs(Client::Maps::MapId map, std::int32_t id)
     {
-        auto& runtime = world->Runtime();
         world->CurrentMap() = Client::Maps::MapId{map};
         world->Dialogs().current = id;
         world->Dialogs().pending = 0x8a;
-        runtime.lastSoundId = Client::Audio::SoundId{Silent};
+        world->LastSoundId() = Client::Audio::SoundId{Silent};
         world->Mouse().updateTime = 3;
         world->Mouse().updateTimeMax = 1;
         services.systemMessage = [this](std::size_t index, std::int32_t type)
@@ -177,12 +176,11 @@ public:
 // What CloseTheDialog leaves: the waiting one open, MouseUpdateTime at 0 with its maximum at 6 and sound 0x19.
 void ExpectClosedWithTheSound(const AnsweringDialogs& tested, std::int32_t sound = 0x19)
 {
-    auto& runtime = tested.Runtime();
     EXPECT_EQ(tested.world->Dialogs().current, 0x8a);
     EXPECT_EQ(tested.world->Dialogs().pending, 0);
     EXPECT_EQ(tested.world->Mouse().updateTime, 0);
     EXPECT_EQ(tested.world->Mouse().updateTimeMax, 6);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{sound});
+    EXPECT_EQ(tested.world->LastSoundId(), Client::Audio::SoundId{sound});
 }
 
 // 0x628582..0x628aaf: the 0x9a's yes with the dialogs' item (+8 at 0x78a59cc: level 5) sends C1 06 AF 01 with the
@@ -220,7 +218,7 @@ TEST(DialogAnswerStepsTest, TheChaosCastleWithoutItemStaysAndItsNoCloses)
         ASSERT_TRUE(tested.Click(YesX, ChaosCastleY).HasValue());
         EXPECT_TRUE(tested.sent.empty());
         EXPECT_EQ(tested.world->Dialogs().current, Client::Ui::ChaosCastleDialog);
-        EXPECT_EQ(tested.Runtime().lastSoundId, Client::Audio::SoundId{Silent});
+        EXPECT_EQ(tested.world->LastSoundId(), Client::Audio::SoundId{Silent});
         EXPECT_FALSE(tested.world->Mouse().pendingClick);
 
         ASSERT_TRUE(tested.Click(NoX, ChaosCastleY).HasValue());

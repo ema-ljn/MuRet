@@ -173,13 +173,12 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
 // The music with the config's switch and, with a device, the sounds at the window's volume.
 void GameClient::AttachTheAudio()
 {
-    Kernel::WorldRuntime& runtime = m_world.Runtime();
-    runtime.music.SetEnabled(m_options.music);
-    runtime.music.Attach(m_devices.music);
+    m_world.Music().SetEnabled(m_options.music);
+    m_world.Music().Attach(m_devices.music);
     if (m_devices.playback != nullptr)
     {
-        runtime.audio = m_devices.playback;
-        runtime.sounds = &m_sounds;
+        m_world.AudioPlayback() = m_devices.playback;
+        m_world.SoundRequests() = &m_sounds;
         m_world.SetSoundVolume(static_cast<std::uint8_t>(m_world.GameUi().volume));
     }
 }
@@ -246,7 +245,7 @@ std::optional<Core::PixelPoint> GameClient::TakeCursorWarp()
 std::optional<GameExit> GameClient::Exit() const
 {
     const Session::ServerSession* session = Session();
-    return GameExitOf(m_world.Runtime().fatalDataMessage, m_manager.Failure(), m_selection.Failure(),
+    return GameExitOf(m_world.FatalDataMessage(), m_manager.Failure(), m_selection.Failure(),
                       session != nullptr && session->State() == FrontEnd::SessionState::QuitOrdered,
                       m_manager.WantsToQuit());
 }
@@ -330,13 +329,13 @@ Core::Expected<void, std::string> GameClient::PollNetwork()
 // 0x4c363f: the scene F1 02 with 1 ordered, once.
 std::optional<Kernel::SceneId> GameClient::TakeSceneOrder()
 {
-    return std::exchange(m_world.Runtime().orderedScene, std::nullopt);
+    return std::exchange(m_world.OrderedScene(), std::nullopt);
 }
 
 bool GameClient::Destroyed() const
 {
     const Session::ServerSession* session = Session();
-    return m_world.Runtime().fatalDataMessage.has_value() ||
+    return m_world.FatalDataMessage().has_value() ||
            (session != nullptr && session->State() == FrontEnd::SessionState::QuitOrdered);
 }
 
@@ -344,7 +343,7 @@ void GameClient::FollowTheDestroy()
 {
     if (Destroyed())
     {
-        m_world.Runtime().music.SetBlocked(true);
+        m_world.Music().SetBlocked(true);
     }
 }
 

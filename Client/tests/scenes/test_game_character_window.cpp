@@ -107,9 +107,8 @@ class SteppingCharacter
 public:
     explicit SteppingCharacter(std::int32_t map)
     {
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
-        runtime.fullSetScan = Client::Kernel::Scan505820{};
+        world.FullSetScan() = Client::Kernel::Scan505820{};
         world.Hud().characterX = WindowX;
         world.Hud().characterY = WindowY;
         Client::Kernel::ItemState empty;
@@ -209,7 +208,7 @@ TEST(GameCharacterWindowTest, TheLetterCOpensTheCharacterAndRecalculatesTheOwnSt
         // 0x550d10's tail ran: +0xef8 is a WORD subtraction at 0.
         EXPECT_EQ(tested.world.OwnCharacter().wordef8, 0);
         EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
-        EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+        EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x1c});
         EXPECT_TRUE(tested.sent.empty());
     }
 }
@@ -331,7 +330,7 @@ TEST(GameCharacterWindowTest, TheStatButtonsSendTheirPoint)
                 ASSERT_EQ(tested.sent.size(), 1u) << button;
                 EXPECT_TRUE(SamePacket(tested.sent[0],
                                        Client::Protocol::Player::WriteLevelUpPoint(static_cast<std::uint8_t>(button))));
-                EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+                EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
                 EXPECT_FALSE(tested.world.Mouse().pendingClick);
             }
         }
@@ -348,7 +347,7 @@ TEST(GameCharacterWindowTest, WithoutPointsTheStatButtonsDoNothing)
         tested.Click();
         ASSERT_TRUE(tested.Step(WindowX + 0x80, WindowY + 0x76).HasValue());
         EXPECT_TRUE(tested.sent.empty());
-        EXPECT_FALSE(tested.world.Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(tested.world.LastSoundId().has_value());
     }
 }
 

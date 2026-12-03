@@ -585,7 +585,7 @@ void LoginScene::RequestTheMusic()
     if (m_musicRequested || m_context.world == nullptr)
         return;
     m_musicRequested = true;
-    Music::Play(m_context.world->Runtime().music, Music::Track::MainTheme);
+    Music::Play(m_context.world->Music(), Music::Track::MainTheme);
 }
 
 StageResult LoginScene::LoadTheWorld(EnterFrame& /*entry*/)
@@ -606,9 +606,9 @@ StageResult LoginScene::LoadTheWorld(EnterFrame& /*entry*/)
     // 0x6349bc → 0x61a58c: loading the login map frees the previous world's reservations.
     Kernel::WorldState& world = CharacterWorld();
     States().assets.fauna.ReleaseTheCreatureModels();
-    if (world.Runtime().audio != nullptr)
+    if (world.AudioPlayback() != nullptr)
     {
-        world.Runtime().audio->ReleaseWorldSounds();
+        world.AudioPlayback()->ReleaseWorldSounds();
         States().assets.fauna.ResetSoundRegistrationStamps();
     }
     // 0x5fbb00's initial range with the entry pass (the blocks that start at x 0..128 and y 120..248, 06 § El terreno
@@ -1468,7 +1468,7 @@ void LoginScene::OpenTheCredits()
     FollowTheCredits(m_credits.Open());
     if (m_context.world != nullptr)
     {
-        auto& music = m_context.world->Runtime().music;
+        auto& music = m_context.world->Music();
         Music::Stop(music, Music::Track::MainTheme);
         Music::Play(music, Music::Track::MuTheme);
     }
@@ -1501,7 +1501,7 @@ void LoginScene::FollowTheCredits(const FrontEnd::CreditsStep& step)
         m_session->SendCreditsNotice();
         if (m_context.world != nullptr)
         {
-            auto& music = m_context.world->Runtime().music;
+            auto& music = m_context.world->Music();
             Music::Stop(music, Music::Track::MuTheme);
             Music::Play(music, Music::Track::MainTheme);
         }

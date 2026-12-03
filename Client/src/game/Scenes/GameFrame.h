@@ -25,9 +25,11 @@
 #include "Tables/TextTable.h"
 #include "Terrain/SphereFrustum.h"
 #include "Terrain/TerrainCells.h"
+#include "Terrain/TerrainCulling.h"
 #include "Terrain/TerrainPickingSegment.h"
 #include "Terrain/TerrainPickingState.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -123,5 +125,12 @@ struct GameFrame
     // The world clock in ms that the step's floor items, characters and effects read (ReadTheWorldClock).
     float worldClock = 0.0f;
     Render::Frame::SceneCanvas* canvas = nullptr;
+    // What one draw stage leaves for the next: the original frames this draw stands for (0 in an intermediate draw),
+    // the trapezoid (0x5fbb00), the world pass (0x620db0) and an intermediate draw's copy of the chosen ones that its
+    // picking (0x59ec80) and its hover read.
+    int drawFrames = 0;
+    Terrain::TerrainPolygon drawPolygon;
+    Render::Pass3D drawPass;
+    std::array<std::int32_t, 5> projectedTargets{};
 };
 } // namespace Client::Scenes

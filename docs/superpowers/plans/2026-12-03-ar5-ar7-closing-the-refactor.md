@@ -143,16 +143,24 @@ not what).
 
 ### AR5.2 (design): the game's draw as a script
 
-**Branch** `refactor/ar5.2-game-draw`, on AR5.1. **Files:** `Scenes/GameDrawStages.cpp`, `Scenes/GameWorldPass.cpp`,
-`Scenes/GameInterfacePass.cpp`; `GameDrawTail.cpp` and `GameTailPasses.cpp` become stages; `GameSceneFrameProjection`
-and the asset loading (`LoadTheObjectModels`, `UploadTheTiles`) go to `Kernel` and `Assets` if their parts allow it.
+**Branch** `refactor/ar5.2-game-draw`, on AR5.1. **Files:** create `Scenes/GameDrawStages.{h,cpp}` (the draw's own
+stages, the camera and the trapezoid, and the tables), `Scenes/GameWorldPass.cpp` (`0x63741d..0x6374dd` and the fog
+off), `Scenes/GameInterfacePass.cpp` (the picking and the 2D pass) and `Scenes/SceneUiRequests.{h,cpp}` (what the UI
+step and the old windows' draw both send); modify `GameScene.cpp`, `GameSceneTail.cpp` (the floor items, the fish, the
+helpers and the tail as stages), `GameSceneUi.cpp`, `GameFrame.{h,cpp}`, `GameStages.h`; test
+`test_game_frame_script.cpp`. `GameTailPasses.cpp` stays the one stage of the tail (`0x63750d..0x6375e5`): it already
+orders the eye passes around the Kalima query. `GameSceneFrameProjection`, `LoadTheObjectModels` and `UploadTheTiles`
+stay in `Scenes/`: all three read and write `GameFrame`.
 
-- [ ] `GameScene::Render` and `DrawTheFrame` become `RunTheStages(GameDrawStages, m_frame)`, `0x63723a` onward as
-      06's "El dibujo del juego" lists it: `PrepareFrame`'s hold, the camera (`0x635ae0`), the trapezoid (`0x5fbb00`),
-      the world pass (`0x637410`: terrain, objects, ground, birds, characters), the tail, the picking and the 2D pass
-      (`0x637641..0x6376eb`).
-- [ ] `DrawTheWorldPass` (295 lines), `DrawTheInterface` (319) and `DrawTheTail` (157) split into stages.
-- [ ] The table test for the draw; the goldens and the draw's GL tests.
+- [x] `GameScene::Render` becomes `RunTheStages(GameDrawStages(), *m_frame)`: the original frames, the item glow's
+      pulse (`0x639482`), the loaded map, the camera (`0x637241`), the trapezoid (`0x637366`), the world pass
+      (`0x637410`, a table of its own: the fog, the mouse ray, the terrain, the objects, the ground effects, the birds,
+      the characters, the floor items, the fish, the helpers, the tail and the fog off), the picking (`0x637641`), the
+      map banner and the 2D pass (`0x637646`, a table of its own over `GameInterface`, `0x63764b..0x6376e1` call by
+      call). `PrepareFrame`'s hold stays outside the table: it decides whether the frame is drawn and presented.
+- [x] `DrawTheWorldPass` (295 lines), `DrawTheInterface` (319) and `DrawTheTail` (157) split into stages; what one stage
+      leaves for the next (the frames, the trapezoid, the pass, an intermediate draw's chosen ones) is in `GameFrame`.
+- [x] The table tests for the draw, the world pass and the 2D pass; the goldens and the draw's GL tests.
 
 ### AR5.3 (design): the login, the selection and the loading scenes as scripts
 

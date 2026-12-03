@@ -4430,7 +4430,8 @@ de `0x443d70` en el mapa 55 y la escena 2; los slots, **verificados** en `lor_sl
     `0x61641d` y `0x616442`: 2 mallas, `DhorSS.jpg` y `DhorSS_R.jpg`, 3 huesos y una acción de 5 keys).
     Su alta (`0x51cc6b` y `0x51cd1b`), después del prefijo común, lee el atributo de su celda con
     `0x5f8290(ftol(x · 0,01f), ftol(y · 0,01f))`, que es `y · 256 + x` sin la máscara de `0x5f82a0`
-    (Q-C431): con el bit `0x04`, el `0x08` o el `0x10` deja el lugar escrito con el byte vivo en 0 y sin
+    (Q-C431; con una fila negativa lee la cabecera del archivo de alturas, que está antes de la tabla,
+    Q-C1837): con el bit `0x04`, el `0x08` o el `0x10` deja el lugar escrito con el byte vivo en 0 y sin
     `rand()`. Si no, vida 40, la escala `rand() % 30 · 0,01f + 1,2f` (`0x118`) o `+ 1` (`0x119`), +0xd8 en
     0,3f y el yaw `rand() % 360`; `0x4ea030(efecto, 0)` no hace nada (Q-C432). Su paso (`0x5275ca`): con
     la vida entre 33 y 36, el polvo `0x5f2`/11 en (x + 60; y − 60; z + 50) con la luz (1; 0,8f; 0,6f) y

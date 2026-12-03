@@ -186,6 +186,12 @@ Render::OriginalQuad Background(std::uint16_t slot, float x)
 {
     return Render::ScaledQuad(Render::TextureSlot{slot}, x, 25.0f, 320.0f, 320.0f);
 }
+
+FrontEnd::SelectionWorldStates SelectionWorldStatesOf(Kernel::WorldState& world)
+{
+    Kernel::WorldRuntime& runtime = world.Runtime();
+    return {.objects = runtime.worldObjects, .events = runtime.events};
+}
 } // namespace
 
 CharacterSelectScene::CharacterSelectScene(const SceneContext& context, const Tables::GameData& data,
@@ -441,7 +447,7 @@ bool CharacterSelectScene::PrepareTheCharacters()
         return false;
     }
     // 0x633f91: emptying before the partial reset; not the F3/10 one, which touches other fields and grids.
-    FrontEnd::ClearSelectionInventory(*m_context.world, m_context.cloth->random);
+    FrontEnd::ClearSelectionInventory(*m_context.world, m_context.world->Runtime().chaosMix, m_context.cloth->random);
     // 0x5bc0e5..0x5bc102: first it closes 0x400000, then 0x800000, with aux0; the trade is emptied only afterwards.
     // Both windows share mode 1/2 and their close sends the 31 before lowering that mode (0x657ba7/0x657dc1).
     Ui::PanelRegistry panels(*m_context.world, m_context.cloth->random);
@@ -632,7 +638,8 @@ void CharacterSelectScene::OpenTheOptions()
 
 FrontEnd::OptionsSettings CharacterSelectScene::CurrentOptions() const
 {
-    return m_context.world != nullptr ? Hud::OptionsSettingsOf(m_context.world->Runtime()) : m_localOptions;
+    return m_context.world != nullptr ? Hud::OptionsSettingsOf(*m_context.world, m_context.world->Runtime().chat)
+                                      : m_localOptions;
 }
 
 void CharacterSelectScene::OnOptionsEvent(const FrontEnd::OptionsEvent& event)
@@ -640,8 +647,7 @@ void CharacterSelectScene::OnOptionsEvent(const FrontEnd::OptionsEvent& event)
     // The close button (without sound) and Esc (with 0x19, from CL10) already closed them.
     if (m_context.world != nullptr)
     {
-        Kernel::WorldRuntime& runtime = m_context.world->Runtime();
-        Hud::ApplyOption(runtime, event);
+        Hud::ApplyOption(*m_context.world, m_context.world->Runtime().chat, event);
         if (event.kind == FrontEnd::OptionsEvent::Kind::Volume)
             m_context.world->SetSoundVolume(static_cast<std::uint8_t>(event.value));
         return;
@@ -1043,9 +1049,9 @@ StageResult CharacterSelectScene::StepTheObjects(StepFrame& step)
     const auto map = static_cast<std::uint8_t>(m_context.world->CurrentMap());
     if (auto loaded = m_world.Load(m_context.dataRoot, map, m_gameSlots, &m_models); !loaded.HasValue())
         return Core::Unexpected(loaded.Error());
-    return Then(m_world.StepObjects(*m_context.world, m_context.states->terrain.current,
-                                    m_context.states->terrain.dynamicLight.Lighting(), m_context.cloth->random,
-                                    step.worldClock));
+    return Then(m_world.StepObjects(
+        *m_context.world, SelectionWorldStatesOf(*m_context.world), m_context.states->terrain.current,
+        m_context.states->terrain.dynamicLight.Lighting(), m_context.cloth->random, step.worldClock));
 }
 
 // 0x6342f4: 0x445230, the helpers, before the pool. Scene 4 does not turn off a dead rider's (Q-C293).
@@ -1577,7 +1583,8 @@ StageResult CharacterSelectScene::BeginTheWorldFrame(DrawFrame& draw)
     if (auto loaded = m_world.Load(m_context.dataRoot, draw.map, m_gameSlots, &m_models); !loaded.HasValue())
         return Core::Unexpected(loaded.Error());
     const int frames = m_worldFrames.FramesAt(canvas.frameClock, OriginalFramePaceOf(m_context.pacing));
-    m_world.BeginFrame(*m_context.world, m_context.states->terrain.dynamicLight.Lighting(), *m_context.cloth, frames);
+    m_world.BeginFrame(*m_context.world, SelectionWorldStatesOf(*m_context.world),
+                       m_context.states->terrain.dynamicLight.Lighting(), *m_context.cloth, frames);
     draw.frame.emplace(FrontEnd::SelectionWorldFrame{.batch = canvas.models,
                                                      .polygon = m_polygon,
                                                      .range = m_terrainRange,
@@ -1628,7 +1635,8 @@ StageResult CharacterSelectScene::DrawTheObjects(DrawFrame& draw)
 {
     if (draw.poseCarry == nullptr)
         return FrameFlow::Next;
-    return Then(m_world.DrawObjects(*m_context.world, *draw.frame, *draw.poseCarry));
+    return Then(
+        m_world.DrawObjects(*m_context.world, m_context.world->Runtime().worldObjects, *draw.frame, *draw.poseCarry));
 }
 
 // 0x634851: 0x510d00, the characters (and 0x59ec80's outline with the one under the mouse).

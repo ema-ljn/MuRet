@@ -3,7 +3,7 @@
 #include "Crt/CrtRandom.h"
 #include "Models/LogicalAccess.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
+#include "Chat/ChatRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/SlideBanner.h"
 #include "Ui/KitColors.h"
@@ -40,11 +40,10 @@ std::uint32_t TimerPeriod(std::int32_t seconds)
 }
 } // namespace
 
-void QueueATimedSlide(Kernel::WorldState& world, Crt::CrtRandom& random, bool gameScene)
+void QueueATimedSlide(Kernel::WorldState& world, const Chat::ChatRuntime& chat, Crt::CrtRandom& random, bool gameScene)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Ui::SlideBanner& banner = world.Hud().slides;
-    if (!gameScene || !runtime.chat.slidesOn || banner.normal.alpha > 0)
+    if (!gameScene || !chat.slidesOn || banner.normal.alpha > 0)
         return;
     // 0x46b115..0x46b372: opens the own record's entry, reads +0xe and closes it.
     std::uint16_t level = 0;
@@ -58,16 +57,17 @@ void QueueATimedSlide(Kernel::WorldState& world, Crt::CrtRandom& random, bool ga
     Ui::QueueTheSlide(banner, TimedRepeats, TimedGap, *text, TimedKind, banner.speed, TimedColor);
 }
 
-void StartTheSlides(Kernel::WorldState& world, Crt::CrtRandom& random, std::uint32_t now)
+void StartTheSlides(Kernel::WorldState& world, const Chat::ChatRuntime& chat, Crt::CrtRandom& random, std::uint32_t now)
 {
     Ui::SlideBanner& banner = world.Hud().slides;
     Ui::ResetTheSlideQueues(banner, now);
     banner.timerPeriod = TimerPeriod(banner.periodSeconds);
     banner.timerDue = now + banner.timerPeriod;
-    QueueATimedSlide(world, random, true);
+    QueueATimedSlide(world, chat, random, true);
 }
 
-void RunTheSlideTimer(Kernel::WorldState& world, Crt::CrtRandom& random, std::uint32_t now, bool gameScene)
+void RunTheSlideTimer(Kernel::WorldState& world, const Chat::ChatRuntime& chat, Crt::CrtRandom& random,
+                      std::uint32_t now, bool gameScene)
 {
     Ui::SlideBanner& banner = world.Hud().slides;
     // The signed difference: the 32-bit ms clock wraps around, like timeGetTime.
@@ -75,7 +75,7 @@ void RunTheSlideTimer(Kernel::WorldState& world, Crt::CrtRandom& random, std::ui
         return;
     banner.timerDue = now + banner.timerPeriod;
     random.Discard(FocusCloseRandoms);
-    QueueATimedSlide(world, random, gameScene);
+    QueueATimedSlide(world, chat, random, gameScene);
     random.Discard(FocusCloseRandoms);
 }
 } // namespace Client::Hud

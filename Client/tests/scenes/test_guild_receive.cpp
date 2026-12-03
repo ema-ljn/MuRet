@@ -305,7 +305,7 @@ TEST_F(GuildReceiveTest, TheMasterQuestionBorrowsBothCastleAndTrainerClosersFrom
     for (const bool trainer : {false, true})
     {
         Reset(0);
-        Client::FrontEnd::SelectionState selection(*m_world);
+        Client::FrontEnd::SelectionState selection(*m_world, m_world->Runtime().guild);
         Client::Models::ClothWorld cloth;
         Client::Camera::GameCamera camera;
         Client::Camera::GameCameraInput cameraInput;

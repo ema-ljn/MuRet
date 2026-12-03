@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "GameApi.h"
 #include "Guild/GuildPanels.h"
+#include "Hud/ModuleStates.h"
 #include "Session/IWorldEntryPublisher.h"
 #include "Session/IWorldTransitionPublisher.h"
 #include "Ui/PanelDialog.h"
@@ -65,6 +66,9 @@ namespace Client::Session
                                                                               const Guild::GuildSender& send,
                                                                               Ui::PanelDialogOwner owner,
                                                                               std::uint32_t reason);
+
+// The modules' states that the HUD steps and draws, from the world's.
+[[nodiscard]] GAME_API Hud::ModuleStates HudModuleStatesOf(Kernel::WorldState& world);
 
 // What the castle's packets send goes through the session's GameServer.
 [[nodiscard]] CastleSiege::CastleReceiveContext CastleContextOf(const Kernel::WorldEntryResources& resources,

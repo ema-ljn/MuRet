@@ -539,7 +539,7 @@ StageResult LoginScene::ArmTheWindows(EnterFrame& /*entry*/)
     m_notice.Close();
     m_escape.Arm(Ui::NewUiMode::Login);
     // 0x644120 with the globals (0x6446e0) and 0x63f020, which reads credit.bmd (in MuRet, GameData).
-    m_options.Arm(Hud::OptionsSettingsOf(CharacterWorld().Runtime()));
+    m_options.Arm(Hud::OptionsSettingsOf(CharacterWorld(), CharacterWorld().Runtime().chat));
     m_credits.Arm();
     ReleaseTheIllustrations();
     // 0x65f300: each one at the head, in this order: the notice, the Esc one, the options, the bar, the list, the
@@ -1601,8 +1601,9 @@ void LoginScene::StepTheWindows(const Input::InputState& input)
             }
             else if (&window == &m_options)
             {
-                if (const std::optional<FrontEnd::OptionsEvent> event = m_options.Step(
-                        input, m_screen, StepMs, Hud::OptionsSettingsOf(CharacterWorld().Runtime()), turn))
+                if (const std::optional<FrontEnd::OptionsEvent> event =
+                        m_options.Step(input, m_screen, StepMs,
+                                       Hud::OptionsSettingsOf(CharacterWorld(), CharacterWorld().Runtime().chat), turn))
                 {
                     OnOptionsEvent(*event);
                 }
@@ -1640,8 +1641,7 @@ void LoginScene::StepTheWindows(const Input::InputState& input)
 void LoginScene::OnOptionsEvent(const FrontEnd::OptionsEvent& event)
 {
     // The close button (without sound) and Esc (with the 0x19) already closed them.
-    Kernel::WorldRuntime& runtime = CharacterWorld().Runtime();
-    Hud::ApplyOption(runtime, event);
+    Hud::ApplyOption(CharacterWorld(), CharacterWorld().Runtime().chat, event);
     if (event.kind == FrontEnd::OptionsEvent::Kind::Volume)
         CharacterWorld().SetSoundVolume(static_cast<std::uint8_t>(event.value));
 }
@@ -1917,7 +1917,8 @@ StageResult LoginScene::DrawTheWindows(DrawFrame& draw)
         }
         else if (window == &m_options)
         {
-            m_options.Draw(sprites, canvas.text, canvas.screen, Hud::OptionsSettingsOf(CharacterWorld().Runtime()));
+            m_options.Draw(sprites, canvas.text, canvas.screen,
+                           Hud::OptionsSettingsOf(CharacterWorld(), CharacterWorld().Runtime().chat));
         }
         else if (window == &m_credits)
         {

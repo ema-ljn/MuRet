@@ -8,6 +8,7 @@
 #include "Items/InventoryMoves.h"
 #include "Items/Out/ItemRequests.h"
 #include "Kernel/MouseState.h"
+#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Npc/NpcWindows.h"
 #include "Protocol/FrontEnd/CharacterList.h"
@@ -17,6 +18,7 @@
 #include "Scenes/GameScene.h"
 #include "Scenes/GameStages.h"
 #include "Scenes/SceneUiRequests.h"
+#include "Session/SessionContexts.h"
 #include "Social/SocialRequests.h"
 #include "Tables/TablesState.h"
 #include "Ui/GameCursor.h"
@@ -100,7 +102,8 @@ Core::Expected<void, std::string> StepTheDialogs(GameFrame& frame)
                                                      .inventory = &inventory,
                                                      .worldEntry = frame.context.worldEntry,
                                                      .sendNpcWindow = NpcWindowSenderOf(frame.session),
-                                                     .terrain = &MapTerrain(frame)});
+                                                     .terrain = &MapTerrain(frame)},
+                                   Session::HudModuleStatesOf(*frame.context.world));
 }
 
 Core::Expected<void, std::string> StepTheUi(GameFrame& frame)
@@ -128,7 +131,8 @@ Core::Expected<void, std::string> StepTheUi(GameFrame& frame)
                                                 .skills = frame.skills,
                                                 .worldEntry = frame.context.worldEntry,
                                                 .sendNpcWindow = NpcWindowSenderOf(frame.session),
-                                                .terrain = &MapTerrain(frame)});
+                                                .terrain = &MapTerrain(frame)},
+                              Session::HudModuleStatesOf(*frame.context.world));
 }
 
 Npc::NpcWindowSender NpcWindowSenderOf(Session::ServerSession* session)
@@ -160,7 +164,8 @@ Chat::GameChatContext ChatContext(GameFrame& frame)
         .clipboard = frame.context.clipboard,
         .models = frame.models,
         .faunaModels = &LoadedFaunaModels(frame),
-        .requestAGuildJoin = Hud::RequestAGuildJoin,
+        .requestAGuildJoin = [&guild = frame.context.world->Runtime().guild](const Chat::GameChatContext& chat)
+        { return Hud::RequestAGuildJoin(chat, guild); },
         .requestAGuildRelation = Hud::RequestAGuildRelation,
         .requestATrade = Social::RequestATradeFromTheChat,
         .requestAParty = Social::RequestAPartyFromTheChat,

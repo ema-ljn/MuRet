@@ -6,6 +6,7 @@
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "Tables/ItemTable.h"
 #include "Tables/QuestTable.h"
 #include "Tables/DialogTable.h"
@@ -647,7 +648,8 @@ TEST_P(QuestWindowTest, TheGameUiStepsTheWindow)
         *m_world, Quest(), m_world->Runtime().tables, m_random, &m_texts,
         [&requests](Client::Protocol::Outgoing /*packet*/) { requests.SendWindowClose(); });
     Click();
-    const auto stepped = Client::Hud::StepTheGameUi(UiContext(0x1f9, 0x18b, &requests));
+    const auto stepped =
+        Client::Hud::StepTheGameUi(UiContext(0x1f9, 0x18b, &requests), Client::Session::HudModuleStatesOf(*m_world));
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Window(), Client::Quests::QuestListWindow);
     EXPECT_EQ(Quest().x, Beside);

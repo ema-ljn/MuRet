@@ -94,7 +94,7 @@ struct Tested
 
     void Register(PanelId ids, IPanel& panel) const
     {
-        world->Runtime().panelTable.Register(ids, panel);
+        world->PanelTable().Register(ids, panel);
     }
 
     std::unique_ptr<Client::Kernel::WorldState> world = std::make_unique<Client::Kernel::WorldState>();
@@ -1004,7 +1004,7 @@ TEST(PanelRegistryTest, TheObjectPanelsStepTheSecondGuildWindowFirst)
         order += id == SecondGuildPanel ? "2" : "1";
         return {};
     };
-    tested.world->Runtime().panelTable.Unregister(secondGuild);
+    tested.world->PanelTable().Unregister(secondGuild);
     tested.Register(GuildPanel | SecondGuildPanel, guilds);
     ASSERT_TRUE(stepped.StepTheObjectPanels().HasValue());
     EXPECT_EQ(order, "21");

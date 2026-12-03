@@ -50,7 +50,7 @@ Core::Expected<void, std::string> NameBubble(GameHoverContext& context, std::int
         return {};
     const Kernel::ActorState& actor = context.world.Actors()[static_cast<std::size_t>(index)];
     return Chat::AddChatBubble(
-        context.world, context.world.Runtime().chat,
+        context.world, context.chat,
         Chat::ChatBubbleMeasure{.measure = context.text, .screen = context.sprites.Screen(), .texts = context.texts},
         Actors::ChatNameOf(actor), "", static_cast<std::size_t>(index), Chat::ChatBubbleMode::Chat);
 }

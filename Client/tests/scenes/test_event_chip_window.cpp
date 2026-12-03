@@ -169,7 +169,7 @@ protected:
     {
         world = std::make_unique<WorldState>();
         // The game arrives after 0x5bbe10: the chaos box has types 0xffff, not the BSS zero.
-        Client::FrontEnd::ClearSelectionInventory(*world, random);
+        Client::FrontEnd::ClearSelectionInventory(*world, world->Runtime().chaosMix, random);
         world->Inventory().ClearForInventoryReply();
         world->CurrentMap() = Client::Maps::MapId{map};
         world->Panels().inventory = 1;

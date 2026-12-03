@@ -41,6 +41,7 @@
 #include "Audio/SoundId.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/ChatTexts.h"
 #include "support/GoldenDir.h"
 #include "support/ItemFiles.h"
@@ -191,7 +192,7 @@ struct Game
     }
     Client::Kernel::WorldState world;
     Client::Session::ModuleStates states;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
@@ -305,7 +306,8 @@ protected:
                                                                     .input = input,
                                                                     .mouseX = x,
                                                                     .mouseY = y,
-                                                                    .inventory = &services});
+                                                                    .inventory = &services},
+                                          Client::Session::HudModuleStatesOf(game->world));
     }
 
     CrtRandom& Random()

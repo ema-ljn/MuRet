@@ -37,6 +37,7 @@
 #include "Audio/SoundId.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
 #include "support/NpcStates.h"
@@ -250,12 +251,12 @@ protected:
 
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y)
     {
-        return Client::Hud::StepTheGameUi(Context(x, y));
+        return Client::Hud::StepTheGameUi(Context(x, y), Client::Session::HudModuleStatesOf(world));
     }
 
     Client::Core::Expected<void, std::string> Dialogs(std::int32_t x, std::int32_t y)
     {
-        return Client::Hud::StepTheGameDialogs(Context(x, y));
+        return Client::Hud::StepTheGameDialogs(Context(x, y), Client::Session::HudModuleStatesOf(world));
     }
 
     void Click()

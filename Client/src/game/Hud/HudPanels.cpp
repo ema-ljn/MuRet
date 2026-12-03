@@ -5,6 +5,7 @@
 #include "Hud/GameCharacterHud.h"
 #include "Hud/GameCommandsWindow.h"
 #include "Hud/GameInventoryHud.h"
+#include "Hud/ModuleStates.h"
 #include "Kernel/ItemState.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/WorldState.h"
@@ -52,9 +53,9 @@ Core::Expected<void, std::string> OpenTheCharacter(Kernel::WorldState& world, Cr
 }
 } // namespace
 
-HudPanels::HudPanels(Kernel::WorldState& world, Crt::CrtRandom& random, const Tables::ItemTable* items,
-                     const Tables::ItemSetTables* itemSetTables)
-    : m_world(world), m_random(random), m_items(items), m_itemSetTables(itemSetTables)
+HudPanels::HudPanels(Kernel::WorldState& world, const ModuleStates& states, Crt::CrtRandom& random,
+                     const Tables::ItemTable* items, const Tables::ItemSetTables* itemSetTables)
+    : m_world(world), m_states(states), m_random(random), m_items(items), m_itemSetTables(itemSetTables)
 {
 }
 
@@ -66,7 +67,7 @@ Core::Expected<void, std::string> HudPanels::Opened(Ui::PanelId id, std::uint32_
     // 0x659f3d: 0x491080(0x186, 0x106) reads the UI step's view and the old windows' globals.
     if (frame == nullptr)
         return Core::Unexpected(std::string("0x659f3d: abrir los amigos fuera del paso de la UI"));
-    return OpenTheFriendsWindow(*frame);
+    return OpenTheFriendsWindow(*frame, m_states.chat);
 }
 
 Core::Expected<void, std::string> HudPanels::Draw(Ui::PanelId window, Ui::GameHudContext& context,
@@ -84,7 +85,7 @@ Core::Expected<void, std::string> HudPanels::Draw(Ui::PanelId window, Ui::GameHu
         return DrawTheInventory(context, panels);
     case Ui::TradePanel:
         // 0x5f3b40, which starts with its IsOpen.
-        return DrawTheTradeWindow(context, panels);
+        return DrawTheTradeWindow(context, m_states.guild, panels);
     case Ui::PersonalShopPanel:
         // 0x5f3030, which starts with its IsOpen (CL9 milestone 7).
         return DrawThePersonalShopWindow(context, panels);

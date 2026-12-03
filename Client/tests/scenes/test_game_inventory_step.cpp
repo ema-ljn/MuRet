@@ -27,6 +27,7 @@
 #include "Audio/SoundId.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/Bytes.h"
 #include "support/ItemFiles.h"
 #include "support/RegisteredPanel.h"
@@ -80,7 +81,7 @@ class InventoryStepTest : public ::testing::Test
 protected:
     void SetUp() override
     {
-        Client::FrontEnd::ClearSelectionInventory(world, random);
+        Client::FrontEnd::ClearSelectionInventory(world, world.Runtime().chaosMix, random);
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
         world.Panels().inventory = 1;
@@ -90,8 +91,10 @@ protected:
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y,
                                                    const Client::Items::InventoryServices* inventory = nullptr)
     {
-        return Client::Hud::StepTheGameUi(GameUiContext{
-            .world = world, .random = random, .input = input, .mouseX = x, .mouseY = y, .inventory = inventory});
+        return Client::Hud::StepTheGameUi(
+            GameUiContext{
+                .world = world, .random = random, .input = input, .mouseX = x, .mouseY = y, .inventory = inventory},
+            Client::Session::HudModuleStatesOf(world));
     }
 
     void Click()
@@ -196,7 +199,7 @@ TEST_F(InventoryStepTest, TheCloseButtonWaitsForTheChaosBoxTypesToBeClearedBySel
         EXPECT_EQ(item.occupied, 0u);
         EXPECT_FALSE(world.Mouse().pendingClick);
 
-        Client::FrontEnd::ClearSelectionInventory(world, random);
+        Client::FrontEnd::ClearSelectionInventory(world, world.Runtime().chaosMix, random);
         EXPECT_EQ(item.id, Client::Kernel::EmptyOwnItemId);
         EXPECT_EQ(item.scalar1Low, 0x1234u);
         Click();
@@ -396,7 +399,8 @@ TEST_F(InventoryMovesStepTest, AClickPicksTheItemUpAndEscapePutsItBack)
                                                               .input = input,
                                                               .mouseX = PotionX,
                                                               .mouseY = PotionY,
-                                                              .inventory = &services})
+                                                              .inventory = &services},
+                                                Client::Session::HudModuleStatesOf(world))
                     .HasValue());
     EXPECT_EQ(world.Cursor().count, 0);
     EXPECT_EQ(world.Inventory().cells[PotionCell].id, Potion);
@@ -551,11 +555,13 @@ TEST_F(InventoryMovesStepTest, RepairModeSendsTheItemsPlaceByteByByte)
                                                         .mouseX = PotionX,
                                                         .mouseY = PotionY,
                                                         .inventory = &services,
-                                                        .sendNpcWindow = [&sent](Client::Protocol::Outgoing packet)
+                                                        .sendNpcWindow =
+                                                            [&sent](Client::Protocol::Outgoing packet)
                                                         {
                                                             sent.push_back(std::move(packet));
                                                             return Client::Core::Expected<void, std::string>{};
-                                                        }});
+                                                        }},
+                                          Client::Session::HudModuleStatesOf(world));
     };
     world.Panels().repairMode = 1;
     Click();

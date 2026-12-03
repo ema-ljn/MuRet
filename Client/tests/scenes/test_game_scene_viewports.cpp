@@ -268,7 +268,7 @@ protected:
     Client::Kernel::WorldState m_world;
     Client::Tests::WindowPanels m_windowPanels{m_world, m_cloth.random};
     Client::Session::ModuleStates m_states;
-    Client::FrontEnd::SelectionState m_selection{m_world};
+    Client::FrontEnd::SelectionState m_selection{m_world, m_world.Runtime().guild};
     Client::Camera::GameCamera m_camera;
     Client::Camera::GameCameraInput m_cameraInput;
     Client::Assets::GameModels m_models;

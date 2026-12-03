@@ -32,6 +32,7 @@
 #include "Audio/SoundId.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/Bytes.h"
 #include "support/ChatTexts.h"
 #include "support/SameBytes.h"
@@ -102,12 +103,13 @@ public:
         GameUiContext context{
             .world = world, .random = random, .input = input, .mouseX = x, .mouseY = y, .inventory = inventory};
         context.skills = skills;
-        return Client::Hud::StepTheGameUi(context);
+        return Client::Hud::StepTheGameUi(context, Client::Session::HudModuleStatesOf(context.world));
     }
     Client::Core::Expected<void, std::string> Dialogs(std::int32_t x = 0, std::int32_t y = 0)
     {
         return Client::Hud::StepTheGameDialogs(
-            GameUiContext{.world = world, .random = random, .input = input, .mouseX = x, .mouseY = y});
+            GameUiContext{.world = world, .random = random, .input = input, .mouseX = x, .mouseY = y},
+            Client::Session::HudModuleStatesOf(world));
     }
     void Click()
     {
@@ -652,7 +654,7 @@ TEST(GameUiTest, TheDigitsChooseTheSkillWithThatKey)
     GameUiContext context{
         .world = tested->world, .random = tested->random, .input = tested->input, .mouseX = 320, .mouseY = 100};
     context.chosenSlot = std::uint8_t{2};
-    const auto stepped = Client::Hud::StepTheGameUi(context);
+    const auto stepped = Client::Hud::StepTheGameUi(context, Client::Session::HudModuleStatesOf(context.world));
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(tested->random.State(), expected.State());
     EXPECT_EQ(tested->world.Actors()[0].skillIndex, 3);
@@ -1150,8 +1152,10 @@ TEST(GameUiTest, TheFunctionKeysChangeTheChatModes)
     SteppingUi tested;
     const auto keys = [&tested]
     {
-        return Client::Hud::StepTheFunctionKeys(GameUiContext{
-            .world = tested.world, .random = tested.random, .input = tested.input, .mouseX = 320, .mouseY = 100});
+        return Client::Hud::StepTheFunctionKeys(
+            GameUiContext{
+                .world = tested.world, .random = tested.random, .input = tested.input, .mouseX = 320, .mouseY = 100},
+            Client::Session::HudModuleStatesOf(tested.world));
     };
     ASSERT_TRUE(keys().HasValue());
     EXPECT_FALSE(tested.world.LastSoundId().has_value());
@@ -1183,8 +1187,10 @@ TEST(GameUiTest, TheF1KeyWalksTheHelps)
     std::int32_t& mode = tested.world.Panels().overlayMode;
     const auto keys = [&tested]
     {
-        return Client::Hud::StepTheFunctionKeys(GameUiContext{
-            .world = tested.world, .random = tested.random, .input = tested.input, .mouseX = 320, .mouseY = 100});
+        return Client::Hud::StepTheFunctionKeys(
+            GameUiContext{
+                .world = tested.world, .random = tested.random, .input = tested.input, .mouseX = 320, .mouseY = 100},
+            Client::Session::HudModuleStatesOf(tested.world));
     };
     const auto f1 = [&]
     {
@@ -1221,8 +1227,10 @@ TEST(GameUiTest, TheFunctionKeysLeaveThePrintScreenKey)
 {
     SteppingUi tested;
     Press(tested.input, Key::PrintScreen);
-    const auto keys = Client::Hud::StepTheFunctionKeys(GameUiContext{
-        .world = tested.world, .random = tested.random, .input = tested.input, .mouseX = 320, .mouseY = 100});
+    const auto keys = Client::Hud::StepTheFunctionKeys(
+        GameUiContext{
+            .world = tested.world, .random = tested.random, .input = tested.input, .mouseX = 320, .mouseY = 100},
+        Client::Session::HudModuleStatesOf(tested.world));
     ASSERT_TRUE(keys.HasValue()) << keys.Error();
     EXPECT_EQ(tested.Ui().keyLatches[0x2c], 0);
 }
@@ -1266,7 +1274,8 @@ TEST(GameUiTest, AltAndADigitSayTheMacro)
                                                         .input = tested.input,
                                                         .mouseX = 320,
                                                         .mouseY = 100,
-                                                        .chat = &chat});
+                                                        .chat = &chat},
+                                          Client::Session::HudModuleStatesOf(tested.world));
     };
     const auto said = step();
     ASSERT_TRUE(said.HasValue()) << said.Error();
@@ -1366,7 +1375,8 @@ TEST(GameUiTest, EscapeReachesTheOldWindowsOnlyWithTheFriendsWindowOpen)
                                                                       .input = tested.input,
                                                                       .mouseX = 639,
                                                                       .mouseY = 300,
-                                                                      .measure = &letters});
+                                                                      .measure = &letters},
+                                                        Client::Session::HudModuleStatesOf(tested.world));
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(tested.world.OldWindows().windows.contains(box), !friendsOpen);
         EXPECT_EQ(tested.world.Dialogs().current == Client::Ui::EscapeMenuDialog, !friendsOpen);

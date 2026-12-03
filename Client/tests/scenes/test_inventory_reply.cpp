@@ -45,6 +45,7 @@
 #include "Effects/ModelEffects.h"
 
 #include "Kernel/PetStats.h"
+#include "Kernel/WorldRuntime.h"
 #include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Audio/SoundId.h"
@@ -204,7 +205,7 @@ public:
 
     std::filesystem::path dataRoot;
     Client::Kernel::WorldState& world = *m_world;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Session::ModuleStates states;
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput cameraInput;

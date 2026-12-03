@@ -1335,7 +1335,7 @@ TEST(SceneManagerTest, GameSelectionGameHoldsAndReloadsAgain)
     Client::Kernel::WorldState world;
     Client::Tests::WindowPanels windowPanels{world, cloth.random};
     Client::Session::ModuleStates states;
-    Client::FrontEnd::SelectionState selection(world);
+    Client::FrontEnd::SelectionState selection(world, world.Runtime().guild);
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput cameraInput;
     ManagerGameResources gameResources;

@@ -42,6 +42,7 @@
 #include "Sound/SoundRequests.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/RegisteredPanel.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -228,7 +229,8 @@ public:
                                                              .measure = &letters,
                                                              .texts = &texts,
                                                              .chosenSlot = std::uint8_t{ChosenSlot},
-                                                             .requests = &requests});
+                                                             .requests = &requests},
+                                               Client::Session::HudModuleStatesOf(world));
     }
     Client::Core::Expected<void, std::string> Click(std::int32_t x, std::int32_t y)
     {
@@ -269,7 +271,8 @@ TEST(GameDialogStepsTest, TheOptionBodyCarriesTheKeysTheFlagsTheSlotsAndTheChatW
     runtime.chat.log.alpha = 0.5f;
     const CrtRandom expected = Advanced(tested.random, OptionDataRandoms);
 
-    const auto body = Client::Hud::Dialogs::OptionBodyOf(tested.world, tested.random, std::uint8_t{ChosenSlot});
+    const auto body = Client::Hud::Dialogs::OptionBodyOf(tested.world, tested.world.Runtime().chat, tested.random,
+                                                         std::uint8_t{ChosenSlot});
 
     ASSERT_TRUE(body.HasValue()) << body.Error();
     EXPECT_EQ(tested.random.State(), expected.State());
@@ -295,7 +298,8 @@ TEST(GameDialogStepsTest, TheChatWindowLosesItsRowsWithoutPlaceAndTruncatesTheAl
     runtime.chat.log.rows = 9;
     runtime.chat.log.alpha = static_cast<float>(7.0 * static_cast<double>(0.1f));
 
-    const auto body = Client::Hud::Dialogs::OptionBodyOf(tested.world, tested.random, std::uint8_t{ChosenSlot});
+    const auto body = Client::Hud::Dialogs::OptionBodyOf(tested.world, tested.world.Runtime().chat, tested.random,
+                                                         std::uint8_t{ChosenSlot});
 
     ASSERT_TRUE(body.HasValue()) << body.Error();
     EXPECT_EQ(body.Value()[14], 0x06);
@@ -305,11 +309,13 @@ TEST(GameDialogStepsTest, TheChatWindowLosesItsRowsWithoutPlaceAndTruncatesTheAl
 TEST(GameDialogStepsTest, TheOptionBodyCutsWithoutAChosenSlotOrWithAKeyOutsideTheStack)
 {
     SteppingDialogs tested(Lorencia);
-    const auto unchosen = Client::Hud::Dialogs::OptionBodyOf(tested.world, tested.random, std::nullopt);
+    const auto unchosen =
+        Client::Hud::Dialogs::OptionBodyOf(tested.world, tested.world.Runtime().chat, tested.random, std::nullopt);
     ASSERT_FALSE(unchosen.HasValue());
     EXPECT_NE(unchosen.Error().find("0x61c2c6"), std::string::npos);
     tested.world.OwnCharacter().skillKeys[ChosenSlot][5] = 24;
-    const auto outside = Client::Hud::Dialogs::OptionBodyOf(tested.world, tested.random, std::uint8_t{ChosenSlot});
+    const auto outside = Client::Hud::Dialogs::OptionBodyOf(tested.world, tested.world.Runtime().chat, tested.random,
+                                                            std::uint8_t{ChosenSlot});
     ASSERT_FALSE(outside.HasValue());
     EXPECT_NE(outside.Error().find("0x61c2e8"), std::string::npos);
 }
@@ -1171,7 +1177,8 @@ TEST_P(LeaveNumberTest, WithASlotOutsideTheTableOrWithoutRequestsItCuts)
                                                                                .measure = &m_tested->letters,
                                                                                .texts = &m_tested->texts,
                                                                                .chosenSlot = std::uint8_t{ChosenSlot},
-                                                                               .requests = nullptr});
+                                                                               .requests = nullptr},
+                                                                 Client::Session::HudModuleStatesOf(m_tested->world));
     ASSERT_FALSE(withoutRequests.HasValue());
     EXPECT_NE(withoutRequests.Error().find("0x62a878"), std::string::npos) << withoutRequests.Error();
 }

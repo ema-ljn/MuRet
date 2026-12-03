@@ -360,7 +360,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeyChatOpensTheSecondGuildWindow)
 // 0x4e345c → 0x6599a0: opening the guild also closes Senior, Hunt and the three battle controls.
 TEST_F(ChatReceiveTest, TheGuildMasterUsesTheSharedCastleAndBattleClosers)
 {
-    Client::FrontEnd::ClearSelectionInventory(*m_world, m_random);
+    Client::FrontEnd::ClearSelectionInventory(*m_world, m_world->Runtime().chaosMix, m_random);
     ActorState& master = Player(20, "");
     constexpr std::array<std::uint8_t, 10> GuildMaster{0xb1, 0xe6, 0xb5, 0xe5, 0x20, 0xb8, 0xb6, 0xbd, 0xba, 0xc5};
     for (std::size_t i = 0; i < GuildMaster.size(); ++i)
@@ -447,7 +447,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefuses
     master.byte1e3 = 0xcd;
     master.key = 0x0042;
     m_world->Hero().guildStatus = 0x80;
-    Client::FrontEnd::SelectionState selection(*m_world);
+    Client::FrontEnd::SelectionState selection(*m_world, m_world->Runtime().guild);
     Client::Models::ClothWorld cloth;
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput cameraInput;

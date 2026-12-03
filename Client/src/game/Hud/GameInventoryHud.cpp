@@ -30,7 +30,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
 #include "Items/UiItemDrawing.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ZenText.h"
 #include "Ui/GameText.h"
@@ -683,16 +682,15 @@ DialogItemSource DialogItemOf(std::int32_t dialog, std::int32_t warningKind)
     return DialogItemSource::Cursor;
 }
 
-Core::Expected<void, std::string> DrawTheDialogItem(Ui::GameHudContext& context, float farPlane)
+Core::Expected<void, std::string> DrawTheDialogItem(Ui::GameHudContext& context, const Items::ItemsState& items,
+                                                    float farPlane)
 {
-    const Kernel::WorldRuntime& runtime = context.world.Runtime();
     const DialogItemSource source = DialogItemOf(context.world.Dialogs().current, context.world.Trade().warningKind);
     if (source == DialogItemSource::None)
         return {};
     // 0x633222..0x633247 the cursor's and 0x633249..0x63326e the dialogs': the signed WORD, the DWORD +4, the byte
     // +0x1b and the DWORD +0x1c & 0xff.
-    const Kernel::ItemState& item =
-        source == DialogItemSource::Cursor ? context.world.Cursor().item : runtime.items.dialogItem;
+    const Kernel::ItemState& item = source == DialogItemSource::Cursor ? context.world.Cursor().item : items.dialogItem;
     const auto type = static_cast<std::int32_t>(static_cast<std::int16_t>(item.id));
     // 0x63326f..0x633283.
     constexpr Items::UiItemBox Box{.x = 245.0f, .y = 115.0f, .width = 40.0f, .height = 60.0f};
@@ -842,13 +840,13 @@ std::pair<std::int32_t, Render::PackedColor> LevelBracket(std::int32_t level)
 // not −1 and equals the other's guild's (0x6c9324, the one the 37 brings) upload their mark (0x5f16a0(i, 0)), draw it
 // with 0x22 at (x − 32, y + 40), 32 × 32, and write the name (+0xd) at (x, y + 30) with 0x554240, which calls 0x465950
 // like 0x554180 without the box (*static*), with the font and colors left by what came before.
-Core::Expected<void, std::string> DrawTheOthersGuild(Ui::GameHudContext& context, std::int32_t x, std::int32_t y)
+Core::Expected<void, std::string> DrawTheOthersGuild(Ui::GameHudContext& context, const Guild::GuildState& guild,
+                                                     std::int32_t x, std::int32_t y)
 {
     constexpr float MarkLeft = 32.0f;
     constexpr float MarkTop = 40.0f;
     constexpr float MarkSize = 32.0f;
     constexpr std::int32_t NameTop = 0x1e;
-    const Guild::GuildState& guild = context.world.Runtime().guild;
     const std::int32_t other = context.world.Trade().otherGuild;
     for (std::size_t index = 0; index < Kernel::GuildTableSize; ++index)
     {
@@ -877,7 +875,8 @@ std::string_view NameUntilZero(std::span<const std::byte> name)
 }
 } // namespace
 
-Core::Expected<void, std::string> DrawTheTradeWindow(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> DrawTheTradeWindow(Ui::GameHudContext& context, const Guild::GuildState& guild,
+                                                     Ui::PanelRegistry& panels)
 {
     if (!panels.IsOpen(Ui::TradePanel))
         return {};
@@ -897,8 +896,8 @@ Core::Expected<void, std::string> DrawTheTradeWindow(Ui::GameHudContext& context
     DrawTheGridBoxes(sprites, gridLeft, TradePlace(y, OtherGridTop), trade.otherGrid, TradeColumns, TradeRows);
     DrawTheGridBoxes(sprites, gridLeft, TradePlace(y, OwnGridTop), trade.ownGrid, TradeColumns, TradeRows);
     sprites.SetColor(White);
-    if (auto guild = DrawTheOthersGuild(context, x, y); !guild.HasValue())
-        return guild;
+    if (auto drawn = DrawTheOthersGuild(context, guild, x, y); !drawn.HasValue())
+        return drawn;
     sprites.SetColor(White);
     // 0x5f3ca1..0x5f3cff: the title in bold, centered at 120 · W / 640.
     SelectFont(context, FontKind::Bold);

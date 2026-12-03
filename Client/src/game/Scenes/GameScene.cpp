@@ -207,7 +207,7 @@ Core::Expected<void, std::string> StepEntry(GameFrame& frame)
             // a Slide.bmd text, with their rand() calls).
             const std::uint32_t now = SystemTimeOf(frame);
             if (frame.context.cloth != nullptr)
-                Hud::StartTheSlides(*frame.context.world, frame.context.cloth->random, now);
+                Hud::StartTheSlides(*frame.context.world, runtime.chat, frame.context.cloth->random, now);
             // 0x636925..0x63692b: 0x65dc00, the map name banner off and without a map.
             Hud::ResetTheMapBanner(frame.context.world->Hud().mapBanner, now);
             // 0x636935: the guild table (0x447ae0). F1 00 (0x4c1e54) and the character list (0x4c1f14) also empty it,

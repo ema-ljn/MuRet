@@ -5,6 +5,7 @@
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "Tables/TextTable.h"
 #include "Input/InputEvent.h"
 #include "Input/InputState.h"
@@ -163,7 +164,7 @@ protected:
 
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y)
     {
-        return Client::Hud::StepTheCommandsWindow(UiContext(x, y));
+        return Client::Hud::StepTheCommandsWindow(UiContext(x, y), Client::Session::HudModuleStatesOf(*m_world));
     }
 
     Client::Core::Expected<void, std::string> Draw(std::int32_t x, std::int32_t y)
@@ -226,20 +227,21 @@ protected:
 TEST_P(GameCommandsWindowTest, TheDLetterOpensTheCommands)
 {
     Press(Client::Input::Key::D);
-    const auto stepped = Client::Hud::StepTheGameUi(UiContext(300, 300));
+    const auto stepped = Client::Hud::StepTheGameUi(UiContext(300, 300), Client::Session::HudModuleStatesOf(*m_world));
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(m_world->Panels().delegated.commands, 1);
     EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_world->GameUi().mouseOnUi, 0);
     // Below the chat log, which with the mouse over it does not let the panels run (0x5ee174).
-    const auto again = Client::Hud::StepTheGameUi(UiContext(100, 200));
+    const auto again = Client::Hud::StepTheGameUi(UiContext(100, 200), Client::Session::HudModuleStatesOf(*m_world));
     ASSERT_TRUE(again.HasValue()) << again.Error();
     EXPECT_EQ(m_world->GameUi().mouseOnUi, 1);
     EXPECT_EQ(m_world->Panels().delegated.commands, 1);
 
     // The HUD's commands button closes it.
     Click();
-    ASSERT_TRUE(Client::Hud::StepTheGameUi(UiContext(8, 0x1b4)).HasValue());
+    ASSERT_TRUE(
+        Client::Hud::StepTheGameUi(UiContext(8, 0x1b4), Client::Session::HudModuleStatesOf(*m_world)).HasValue());
     EXPECT_EQ(m_world->Panels().delegated.commands, 0);
 
     auto chaosCastle = std::make_unique<WorldState>();
@@ -250,7 +252,8 @@ TEST_P(GameCommandsWindowTest, TheDLetterOpensTheCommands)
     CrtRandom random(Seed);
     ASSERT_TRUE(
         Client::Hud::StepTheGameUi(
-            GameUiContext{.world = *chaosCastle, .random = random, .input = input, .mouseX = 300, .mouseY = 300})
+            GameUiContext{.world = *chaosCastle, .random = random, .input = input, .mouseX = 300, .mouseY = 300},
+            Client::Session::HudModuleStatesOf(*chaosCastle))
             .HasValue());
     EXPECT_EQ(chaosCastle->Panels().delegated.commands, 0);
 }

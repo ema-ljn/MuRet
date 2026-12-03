@@ -41,6 +41,7 @@
 
 #include "Kernel/PetStats.h"
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/ItemFiles.h"
 #include "support/LetterMeasure.h"
 #include "support/RegisteredPanel.h"
@@ -225,7 +226,7 @@ protected:
         shopPanels = std::make_unique<Client::Tests::RegisteredPanel<Client::PersonalShop::PersonalShopPanels>>(
             shop->world, random, [this](Client::Protocol::Outgoing packet) { sent.push_back(PlainOf(packet)); });
         Client::Kernel::WorldState& world = shop->world;
-        Client::FrontEnd::ClearSelectionInventory(world, random);
+        Client::FrontEnd::ClearSelectionInventory(world, world.Runtime().chaosMix, random);
         world.CurrentMap() = Client::Maps::MapId{GetParam()};
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
@@ -309,7 +310,7 @@ protected:
         if (rightClick)
             shop->world.GameUi().rightClick = true;
         mark = random;
-        return Client::Hud::StepTheGameUi(Context(x, y));
+        return Client::Hud::StepTheGameUi(Context(x, y), Client::Session::HudModuleStatesOf(shop->world));
     }
 
     // The dialogs' step (0x623e70) with the mouse at (x, y) and the click.
@@ -318,7 +319,7 @@ protected:
         if (click)
             Client::Kernel::LatchTheLeftButton(shop->world.Mouse(), true, true);
         mark = random;
-        return Client::Hud::StepTheGameDialogs(Context(x, y));
+        return Client::Hud::StepTheGameDialogs(Context(x, y), Client::Session::HudModuleStatesOf(shop->world));
     }
 
     Client::Ui::GameUiContext Context(std::int32_t x, std::int32_t y)
@@ -649,7 +650,7 @@ TEST_P(PersonalShopWindowTest, TheShopDialogRefusesABadTitle)
     Client::Ui::GameUiContext context = Context(ShopOkLeft, ShopButtonTop);
     context.measure = &letters;
     Client::Kernel::LatchTheLeftButton(shop->world.Mouse(), true, true);
-    const auto stepped = Client::Hud::StepTheGameDialogs(context);
+    const auto stepped = Client::Hud::StepTheGameDialogs(context, Client::Session::HudModuleStatesOf(context.world));
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Shops().ownTitle, "");
     EXPECT_EQ(shop->world.Trade().warningByte, 2);
@@ -1138,8 +1139,10 @@ TEST(ConfirmBoxTest, TheButtonsAnswerTheBox)
     const auto step = [&](std::int32_t x, std::int32_t y)
     {
         Client::Kernel::LatchTheLeftButton(world->Mouse(), true, true);
-        return Client::Hud::StepTheGameDialogs(Client::Ui::GameUiContext{
-            .world = *world, .random = random, .input = input, .mouseX = x, .mouseY = y, .requests = &requests});
+        return Client::Hud::StepTheGameDialogs(
+            Client::Ui::GameUiContext{
+                .world = *world, .random = random, .input = input, .mouseX = x, .mouseY = y, .requests = &requests},
+            Client::Session::HudModuleStatesOf(*world));
     };
     const std::int32_t row = Client::Render::Text::FontStepFor(640) + 2;
 

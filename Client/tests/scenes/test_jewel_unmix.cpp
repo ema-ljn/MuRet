@@ -17,6 +17,7 @@
 #include "Kernel/ItemState.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
 #include "support/SameBytes.h"
@@ -88,11 +89,13 @@ public:
                                                              .mouseY = y,
                                                              .measure = &measure,
                                                              .texts = &texts,
-                                                             .sendNpcWindow = [this](Client::Protocol::Outgoing packet)
+                                                             .sendNpcWindow =
+                                                                 [this](Client::Protocol::Outgoing packet)
                                                              {
                                                                  sent.push_back(std::move(packet));
                                                                  return Client::Core::Expected<void, std::string>{};
-                                                             }});
+                                                             }},
+                                               Client::Session::HudModuleStatesOf(*world));
     }
 
     Client::Core::Expected<void, std::string> Click(std::int32_t x, std::int32_t y)

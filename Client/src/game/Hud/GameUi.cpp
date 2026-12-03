@@ -8,6 +8,7 @@
 #include "Pets/PetWindowState.h"
 
 #include "Core/Expected.h"
+#include "Hud/ModuleStates.h"
 #include "Kernel/CrywolfGlobals.h"
 #include "Kernel/PetStats.h"
 #include "Social/SocialState.h"
@@ -62,7 +63,6 @@
 #include "Quests/QuestWindow.h"
 #include "Guild/GuildWindow.h"
 #include "Guild/SecondGuildWindow.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldObjectPicking.h"
 #include "Kernel/WorldMap.h"
@@ -206,11 +206,10 @@ constexpr std::int32_t WhisperModeRight = 0x1c6;
 constexpr std::int32_t WhisperModeBottom = 0x1bc;
 
 // 0x636e51..0x636e5a: the chat log, 0x45aa80(0) through the vtable + 0x18 of 0x576350c.
-Core::Expected<void, std::string> StepTheChat(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> StepTheChat(const Ui::GameUiContext& context, const ModuleStates& states)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
-    Chat::ChatRuntime& chat = runtime.chat;
+    Chat::ChatRuntime& chat = states.chat;
     const Kernel::ActorState& hero = context.world.Hero();
     const Ui::ChatLogGlobals globals{.leftClick = context.world.Mouse().pendingClick,
                                      .rightDown = ui.rightDown,
@@ -348,8 +347,8 @@ Core::Expected<void, std::string> Toggle(Ui::PanelRegistry& panels, Ui::PanelId 
 class OldWindowSight
 {
 public:
-    explicit OldWindowSight(const Ui::GameUiContext& context)
-        : m_context(context), m_texts(Messenger::OldWindowTextsOf(context.texts))
+    OldWindowSight(const Ui::GameUiContext& context, Chat::ChatRuntime& chat)
+        : m_context(context), m_chat(chat), m_texts(Messenger::OldWindowTextsOf(context.texts))
     {
         if (context.measure != nullptr)
             m_measure.emplace(Ui::OldWindowMeasure{
@@ -377,7 +376,7 @@ public:
         if (Ui::IGameUiRequests* requests = m_context.requests; requests != nullptr)
             view.send = [requests, &random = m_context.random](const Ui::FriendSend& send)
             { Messenger::SendAFriendPacket(*requests, random, send); };
-        LendTheGameHooks(view, m_context, true);
+        LendTheGameHooks(view, m_context, m_chat, true);
         return view;
     }
 
@@ -387,7 +386,7 @@ public:
         const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(m_context.world);
         const Ui::OldWindowStepView view = View();
         return Messenger::OpenTheFriends(Messenger::FriendsOpenContext{.world = m_context.world,
-                                                                       .chat = m_context.world.Runtime().chat,
+                                                                       .chat = m_chat,
                                                                        .random = m_context.random,
                                                                        .measure = m_context.measure,
                                                                        .screen = m_context.screen,
@@ -397,6 +396,7 @@ public:
 
 private:
     const Ui::GameUiContext& m_context;
+    Chat::ChatRuntime& m_chat;
     Ui::OldWindowTexts m_texts;
     std::optional<Ui::OldWindowMeasure> m_measure;
 };
@@ -477,12 +477,10 @@ const Items::InventoryServices& ServicesOf(const Ui::GameUiContext& context)
     return context.inventory != nullptr ? *context.inventory : None;
 }
 
-Items::InventoryMoveContext MovesOf(const Ui::GameUiContext& context)
+Items::InventoryMoveContext MovesOf(const Ui::GameUiContext& context, const ModuleStates& states)
 {
-    return Items::InventoryMoveContext{.world = context.world,
-                                       .items = context.world.Runtime().items,
-                                       .random = context.random,
-                                       .services = ServicesOf(context)};
+    return Items::InventoryMoveContext{
+        .world = context.world, .items = states.items, .random = context.random, .services = ServicesOf(context)};
 }
 
 // The mouse in [left, left + w) × [top, top + h), with the right and bottom edges on the x87:
@@ -501,10 +499,9 @@ bool MouseInEquipmentRect(const Ui::GameUiContext& context, std::int32_t left, s
 // that follows runs inside. With an item on the cursor and the mouse on the slot, drop it (0x5bee04); without one,
 // with the slot taken and the mouse on it, 0x78abaac at 1 and, with the click, pick it up (0x5c2c65) or, without the
 // click, the mark and the help (0x5c35ad).
-Core::Expected<void, std::string> StepAnEquipmentSlot(const Ui::GameUiContext& context, float x, float y, float width,
-                                                      float height, std::size_t slot)
+Core::Expected<void, std::string> StepAnEquipmentSlot(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                      float x, float y, float width, float height, std::size_t slot)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.world.GameUi().field5767954 > 0 || context.world.GameUi().field78abb39 != 0)
         return {};
     // _ftol of the constants, which are integers.
@@ -516,7 +513,7 @@ Core::Expected<void, std::string> StepAnEquipmentSlot(const Ui::GameUiContext& c
     {
         if (!inside)
             return {};
-        return Items::DropOnTheEquipment(MovesOf(context), slot);
+        return Items::DropOnTheEquipment(MovesOf(context, states), slot);
     }
     if (context.world.OwnCharacter().equipment[slot].id == Kernel::EmptyOwnItemId || !inside)
         return {};
@@ -526,37 +523,37 @@ Core::Expected<void, std::string> StepAnEquipmentSlot(const Ui::GameUiContext& c
     {
         // 0x5c2c65..0x5c2c79 and 0x5c2dd5..0x5c3594: in repair mode (and without 0x576794c), what gets repaired spends
         // the click and the C1 05 34 goes out with the slot and 0x78abb10, in C3 and with the record open.
-        if (runtime.movement.gateRequestBlocked == 0 && context.world.Panels().repairMode != 0)
+        if (states.movement.gateRequestBlocked == 0 && context.world.Panels().repairMode != 0)
         {
             const std::uint16_t worn = context.world.OwnCharacter().equipment[slot].id;
             if (IsNotRepaired(worn) || worn == RavenItem)
                 return {};
             context.world.Mouse().pendingClick = false;
             return Npc::SendRepair(context.random, context.sendNpcWindow, static_cast<std::uint8_t>(slot & 0xff),
-                                   static_cast<std::uint8_t>(runtime.items.field78abb10 & 0xff));
+                                   static_cast<std::uint8_t>(states.items.field78abb10 & 0xff));
         }
-        if (runtime.movement.gateRequestBlocked != 0)
+        if (states.movement.gateRequestBlocked != 0)
             return {};
-        return Items::PickUpFromTheEquipment(MovesOf(context), slot);
+        return Items::PickUpFromTheEquipment(MovesOf(context, states), slot);
     }
-    Items::HoverTheEquipment(MovesOf(context), slot, left, top, width);
+    Items::HoverTheEquipment(MovesOf(context, states), slot, left, top, width);
     return {};
 }
 
 // 0x5c3d20: the twelve slots, 8 and 7 first, the helmet with the class read with the record open (its 0x5bec50 stays
 // inside and takes nothing when closing) and the other nine.
-Core::Expected<void, std::string> StepTheEquipment(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> StepTheEquipment(const Ui::GameUiContext& context, const ModuleStates& states)
 {
-    if (auto slot = StepAnEquipmentSlot(context, 15.0f, 46.0f, 40.0f, 40.0f, 8); !slot.HasValue())
+    if (auto slot = StepAnEquipmentSlot(context, states, 15.0f, 46.0f, 40.0f, 40.0f, 8); !slot.HasValue())
         return slot;
-    if (auto slot = StepAnEquipmentSlot(context, 115.0f, 46.0f, 60.0f, 40.0f, 7); !slot.HasValue())
+    if (auto slot = StepAnEquipmentSlot(context, states, 115.0f, 46.0f, 60.0f, 40.0f, 7); !slot.HasValue())
         return slot;
     {
         const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         constexpr std::uint8_t ClassWithoutHelm = 3;
         if ((context.world.OwnCharacter().characterClass & 7u) != ClassWithoutHelm)
         {
-            if (auto slot = StepAnEquipmentSlot(context, 75.0f, 46.0f, 40.0f, 40.0f, 2); !slot.HasValue())
+            if (auto slot = StepAnEquipmentSlot(context, states, 75.0f, 46.0f, 40.0f, 40.0f, 2); !slot.HasValue())
                 return slot;
         }
     }
@@ -579,7 +576,7 @@ Core::Expected<void, std::string> StepTheEquipment(const Ui::GameUiContext& cont
                                          {115.0f, 152.0f, 20.0f, 20.0f, 11}}};
     for (const Slot& place : Slots)
     {
-        if (auto slot = StepAnEquipmentSlot(context, place.x, place.y, place.width, place.height, place.slot);
+        if (auto slot = StepAnEquipmentSlot(context, states, place.x, place.y, place.width, place.height, place.slot);
             !slot.HasValue())
             return slot;
     }
@@ -620,14 +617,13 @@ static_assert(Kernel::NpcGridColumns == static_cast<std::int32_t>(Kernel::Invent
 // 0x5c4b64..0x5c510f: the item under the mouse in the shop grid. 0x78abb28 at 6 and 0x78abb2c at the cell; with the
 // click, not in repair mode and with no other purchase waiting (0x5767950), the click spent, 0x54d0f0's price in mode
 // 0 of the top-left item, the C1 04 32 with its slot in C3 and the price into 0x5767950, until the 32.
-Core::Expected<GridHover, std::string> BuyTheGridItem(const Ui::GameUiContext& context, const HoverGrid& grid,
-                                                      std::size_t index)
+Core::Expected<GridHover, std::string> BuyTheGridItem(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                      const HoverGrid& grid, std::size_t index)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::ItemState& hovered = grid.cells[index];
     context.world.GameUi().field78abb28 = ShopHelpPlace;
     context.world.GameUi().field78abb2c = static_cast<std::int32_t>(index);
-    Npc::NpcWindowState& npc = runtime.npcWindows;
+    Npc::NpcWindowState& npc = states.npcWindows;
     if (!context.world.Mouse().pendingClick || context.world.Panels().repairMode != 0)
         return GridHover::Stayed;
     context.world.Mouse().pendingClick = false;
@@ -664,27 +660,26 @@ Core::Expected<GridHover, std::string> BuyTheGridItem(const Ui::GameUiContext& c
 // UseTheLaterGridItem. With the trade's own grid (0x5c4aa5 with 0x78a92a8, CL9 milestone 7, 08 P-C235) the branch is
 // the same: what reaches UseInventoryItem gives warning 474, because the trade is open, and the others go on in
 // UseTheLaterGridItem with that grid.
-Core::Expected<void, std::string> UseTheGridItem(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
-                                                 const HoverGrid& grid, std::size_t index)
+Core::Expected<void, std::string> UseTheGridItem(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                 Ui::PanelRegistry& panels, const HoverGrid& grid, std::size_t index)
 {
     const Kernel::ItemState& hovered = grid.cells[index];
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     context.world.GameUi().rightClick = false;
     constexpr auto Columns = static_cast<std::int32_t>(Kernel::InventoryColumns);
     const std::int32_t cell = hovered.gridRow * Columns + hovered.gridColumn;
     const std::int32_t type = std::bit_cast<std::int16_t>(hovered.id);
     const std::uint32_t levelBits = hovered.scalar1Low & UsedLevelBits;
-    const auto use = [&] { return Items::UseInventoryItem(MovesOf(context), panels, cell); };
+    const auto use = [&] { return Items::UseInventoryItem(MovesOf(context, states), panels, cell); };
     if (type == TownPortalScroll)
     {
-        if (runtime.movement.gateRequestBlocked != 0)
+        if (states.movement.gateRequestBlocked != 0)
             return {};
         return use();
     }
     if (type == BoxOfLuck && levelBits == UsedBoxLevelBits)
         return use();
     if (Items::IsAnEventTicket(type))
-        return Items::UseTheEventTicket(MovesOf(context), panels,
+        return Items::UseTheEventTicket(MovesOf(context, states), panels,
                                         Items::UsedGrid{.cells = grid.cells, .grid = grid.grid}, index);
     const bool potion = (type >= 0x1c00 && type <= 0x1c06) || type == 0x1c08 || type == 0x1c09 ||
                         (type == 0x1c14 && levelBits == 0) || type == 0x1c07;
@@ -694,8 +689,8 @@ Core::Expected<void, std::string> UseTheGridItem(const Ui::GameUiContext& contex
                                     : grid.place == Ui::HoveredItem::Place::InventoryCell
                                         ? Kernel::CursorGrid::Inventory
                                         : grid.grid;
-    return Items::UseTheLaterGridItem(MovesOf(context), panels, Items::UsedGrid{.cells = grid.cells, .grid = used},
-                                      index);
+    return Items::UseTheLaterGridItem(MovesOf(context, states), panels,
+                                      Items::UsedGrid{.cells = grid.cells, .grid = used}, index);
 }
 
 // 0x5c5361..0x5c5876, after picking up: IsOpen(0x20), with its rand(); with the trade open, the own OK set and the
@@ -741,10 +736,9 @@ Kernel::CursorGrid CursorGridOf(Ui::HoveredItem::Place place)
 // waits for warning 5 (0x78abb14) with no answer; one from the inventory is picked up (+ 12). With the own (1), its
 // grid's item (+ 0x4c) or the inventory's (+ 12) is picked up. At the end, 0x78abaa8 at 0; neither the sound nor
 // 0x5c5361's trade.
-Core::Expected<void, std::string> ClickWithTheShopOpen(const Ui::GameUiContext& context, const HoverGrid& grid,
-                                                       const Kernel::ItemState& hovered)
+Core::Expected<void, std::string> ClickWithTheShopOpen(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                       const HoverGrid& grid, const Kernel::ItemState& hovered)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     context.world.Mouse().pendingClick = false;
     const Kernel::CursorGrid from = CursorGridOf(grid.place);
     context.world.Cursor().grid = from;
@@ -759,7 +753,7 @@ Core::Expected<void, std::string> ClickWithTheShopOpen(const Ui::GameUiContext& 
         context.world.Cursor().slot78a6758 = cell + FirstPersonalShopSlot;
         if (static_cast<std::size_t>(cell) >= grid.cells.size())
             return Core::Unexpected(std::format("0x5c515f: la casilla {} está fuera de la grilla de la tienda", cell));
-        runtime.items.dialogItem = grid.cells[static_cast<std::size_t>(cell)];
+        states.items.dialogItem = grid.cells[static_cast<std::size_t>(cell)];
         if (auto opened = Ui::OpenTextDialog(context.world.DialogBox(), context.world.Dialogs(), context.texts,
                                              BuyDialogLines, BuyDialogText, BuyDialog);
             !opened.HasValue())
@@ -774,7 +768,7 @@ Core::Expected<void, std::string> ClickWithTheShopOpen(const Ui::GameUiContext& 
     if (picks)
     {
         const std::int32_t slot = cell + (shopGrid ? FirstPersonalShopSlot : FirstGridSlot);
-        if (auto picked = Items::PickUpForTheShop(MovesOf(context), slot, from); !picked.HasValue())
+        if (auto picked = Items::PickUpForTheShop(MovesOf(context, states), slot, from); !picked.HasValue())
             return picked;
     }
     context.world.GameUi().hoveredItem = {};
@@ -784,10 +778,10 @@ Core::Expected<void, std::string> ClickWithTheShopOpen(const Ui::GameUiContext& 
 // 0x5c5242..0x5c52b0 (CL9 milestone 7, 08 P-C208 b): the right click with a personal shop open, not repairing. The
 // right click consumed, the grid into 0x78ab9b8, the top-left item into 0x78a59c8 and its cell + 0x4c into 0x78a6758
 // (with any grid). With the own shop and its grid, the price dialog (0x5eba70(2)). 0x78abaa8 stays.
-Core::Expected<void, std::string> RightClickWithTheShopOpen(const Ui::GameUiContext& context, const HoverGrid& grid,
+Core::Expected<void, std::string> RightClickWithTheShopOpen(const Ui::GameUiContext& context,
+                                                            const ModuleStates& states, const HoverGrid& grid,
                                                             const Kernel::ItemState& hovered)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     context.world.GameUi().rightClick = false;
     const Kernel::CursorGrid from = CursorGridOf(grid.place);
     context.world.Cursor().grid = from;
@@ -795,7 +789,7 @@ Core::Expected<void, std::string> RightClickWithTheShopOpen(const Ui::GameUiCont
     const std::int32_t cell = hovered.gridRow * Columns + hovered.gridColumn;
     if (static_cast<std::size_t>(cell) >= grid.cells.size())
         return Core::Unexpected(std::format("0x5c526d: la casilla {} está fuera de la grilla", cell));
-    runtime.items.dialogItem = grid.cells[static_cast<std::size_t>(cell)];
+    states.items.dialogItem = grid.cells[static_cast<std::size_t>(cell)];
     context.world.Cursor().slot78a6758 = cell + FirstPersonalShopSlot;
     if (context.world.PersonalShop().mode == Kernel::OwnShopView && from == Kernel::CursorGrid::PersonalShop)
         PersonalShop::OpenTheShopDialog(context.world, PersonalShop::ShopPriceMode);
@@ -807,11 +801,10 @@ Core::Expected<void, std::string> RightClickWithTheShopOpen(const Ui::GameUiCont
 // and its slot) and its help's corner. With the other's grid, only 0x5aed40 (0x5c4b2b); with the NPC shop, buy.
 // Otherwise, depending on the personal shops, the repair and the clicks, pick it up, use it, 0x5aed40 and Ctrl with Q,
 // W or E.
-Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
-                                                        const HoverGrid& grid, std::size_t index, std::int32_t left,
-                                                        std::int32_t top)
+Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                        Ui::PanelRegistry& panels, const HoverGrid& grid,
+                                                        std::size_t index, std::int32_t left, std::int32_t top)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
     const std::span<Kernel::ItemState> cells = grid.cells;
     const Kernel::ItemState& hovered = cells[index];
@@ -846,7 +839,7 @@ Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext&
     const auto cell = static_cast<std::int32_t>(index);
     ui.field78aba27 = grid.kind;
     ui.hoveredItem = Ui::HoveredItem{.place = grid.place, .index = index};
-    runtime.items.hoveredCopy = hovered;
+    states.items.hoveredCopy = hovered;
     ui.field78abb2c = cell + FirstGridSlot;
     ui.skillTooltipX = left + footprint.Value().width * Ui::ItemCellPixels / 2 + column * Ui::ItemCellPixels;
     ui.skillTooltipY = top + row * Ui::ItemCellPixels;
@@ -858,7 +851,7 @@ Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext&
         return GridHover::Stayed;
     }
     if (grid.kind != 0)
-        return BuyTheGridItem(context, grid, index);
+        return BuyTheGridItem(context, states, grid, index);
     // 0x5c4319..0x5c4324: the personal shop grid.
     if (grid.place == Ui::HoveredItem::Place::ShopCell)
         ui.shopGridHovered = 1;
@@ -873,13 +866,13 @@ Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext&
     const bool repairing = context.world.Panels().repairMode != 0;
     if (shopOpen() && context.world.Mouse().pendingClick && !repairing)
     {
-        if (auto clicked = ClickWithTheShopOpen(context, grid, hovered); !clicked.HasValue())
+        if (auto clicked = ClickWithTheShopOpen(context, states, grid, hovered); !clicked.HasValue())
             return Core::Unexpected(clicked.Error());
         return GridHover::PickedUp;
     }
     if (shopOpen() && ui.rightClick && !repairing)
     {
-        if (auto clicked = RightClickWithTheShopOpen(context, grid, hovered); !clicked.HasValue())
+        if (auto clicked = RightClickWithTheShopOpen(context, states, grid, hovered); !clicked.HasValue())
             return Core::Unexpected(clicked.Error());
         return GridHover::RightClicked;
     }
@@ -892,18 +885,18 @@ Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext&
         context.world.Mouse().pendingClick = false;
         const auto position = static_cast<std::uint8_t>((row * Columns + column + FirstGridSlot) & 0xff);
         if (auto sent = Npc::SendRepair(context.random, context.sendNpcWindow, position,
-                                        static_cast<std::uint8_t>(runtime.items.field78abb10 & 0xff));
+                                        static_cast<std::uint8_t>(states.items.field78abb10 & 0xff));
             !sent.HasValue())
             return Core::Unexpected(sent.Error());
         return GridHover::Stayed;
     }
     // 0x5c4a8e..0x5c4a9f and 0x5c52b1..0x5c5894: pick it up.
-    if (context.world.Mouse().pendingClick && runtime.movement.gateRequestBlocked == 0)
+    if (context.world.Mouse().pendingClick && states.movement.gateRequestBlocked == 0)
     {
-        auto picked = ownTrade ? Items::PickUpFromTheTradeGrid(MovesOf(context), index)
+        auto picked = ownTrade ? Items::PickUpFromTheTradeGrid(MovesOf(context, states), index)
                       : grid.place == Ui::HoveredItem::Place::InventoryCell
-                          ? Items::PickUpFromTheGrid(MovesOf(context), index)
-                          : Items::PickUpFromOtherGrid(MovesOf(context), grid.grid, index);
+                          ? Items::PickUpFromTheGrid(MovesOf(context, states), index)
+                          : Items::PickUpFromOtherGrid(MovesOf(context, states), grid.grid, index);
         if (!picked.HasValue())
             return Core::Unexpected(picked.Error());
         if (auto after = AfterThePickUp(context, panels, grid); !after.HasValue())
@@ -913,7 +906,7 @@ Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext&
     // 0x5c4aa5..0x5c4aac.
     if (ui.rightClick)
     {
-        if (auto used = UseTheGridItem(context, panels, grid, index); !used.HasValue())
+        if (auto used = UseTheGridItem(context, states, panels, grid, index); !used.HasValue())
             return Core::Unexpected(used.Error());
         return GridHover::RightClicked;
     }
@@ -965,8 +958,9 @@ Core::Expected<GridHover, std::string> HoverTheGridItem(const Ui::GameUiContext&
 // 0x5c4110(x, y, grid, 8, rows, kind) with the NPC windows' grids. Returns with the wait, the C3 24 lock or an item on
 // the cursor; otherwise 0x78abb38 at 0 (0x5c4163) and it walks the cells by rows: with the mouse over one with a type,
 // that item's handling. Picking up or the right click end it.
-Core::Expected<void, std::string> StepTheGrid(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
-                                              const HoverGrid& grid, std::int32_t left, std::int32_t top)
+Core::Expected<void, std::string> StepTheGrid(const Ui::GameUiContext& context, const ModuleStates& states,
+                                              Ui::PanelRegistry& panels, const HoverGrid& grid, std::int32_t left,
+                                              std::int32_t top)
 {
     if (context.world.GameUi().field5767954 > 0 || context.world.GameUi().field78abb39 != 0 ||
         context.world.Cursor().count > 0)
@@ -983,7 +977,7 @@ Core::Expected<void, std::string> StepTheGrid(const Ui::GameUiContext& context, 
                 context.mouseY < cellTop || context.mouseY >= cellTop + Ui::ItemCellPixels ||
                 grid.cells[index].id == Kernel::EmptyOwnItemId)
                 continue;
-            const auto hovered = HoverTheGridItem(context, panels, grid, index, left, top);
+            const auto hovered = HoverTheGridItem(context, states, panels, grid, index, left, top);
             if (!hovered.HasValue())
                 return Core::Unexpected(hovered.Error());
             if (hovered.Value() != GridHover::Stayed)
@@ -995,7 +989,8 @@ Core::Expected<void, std::string> StepTheGrid(const Ui::GameUiContext& context, 
 
 // 0x5c4110(x + 15, y + 200, 0x78a9bb0, 8, 8, 0): the inventory grid. Returns with the wait, the C3 24 lock or an item
 // on the cursor; otherwise it walks the cells by rows and, with the mouse over one with a type, that item's handling.
-Core::Expected<void, std::string> StepTheInventoryGrid(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheInventoryGrid(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                       Ui::PanelRegistry& panels)
 {
     if (context.world.GameUi().field5767954 > 0 || context.world.GameUi().field78abb39 != 0 ||
         context.world.Cursor().count > 0)
@@ -1016,7 +1011,7 @@ Core::Expected<void, std::string> StepTheInventoryGrid(const Ui::GameUiContext& 
                 context.world.Inventory().cells[index].id == Kernel::EmptyOwnItemId)
                 continue;
             const auto hovered = HoverTheGridItem(
-                context, panels,
+                context, states, panels,
                 HoverGrid{.cells = context.world.Inventory().cells, .place = Ui::HoveredItem::Place::InventoryCell},
                 index, left, top);
             if (!hovered.HasValue())
@@ -1031,10 +1026,9 @@ Core::Expected<void, std::string> StepTheInventoryGrid(const Ui::GameUiContext& 
 // 0x5e545f..0x5e5717: the foot buttons (repair, close and the personal shop) and the S, without the trainer's box
 // (0x449c00). With an event NPC's window (0x1000 or 0x4000), only close at x + 0x19; MuRet already stopped with it
 // open.
-Core::Expected<void, std::string> StepTheFootButtons(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
-                                                     std::uint16_t level)
+Core::Expected<void, std::string> StepTheFootButtons(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                     Ui::PanelRegistry& panels, std::uint16_t level)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::PanelState& state = context.world.Panels();
     Kernel::MouseState& mouse = context.world.Mouse();
     const std::int32_t x = context.world.Hud().inventoryX;
@@ -1062,7 +1056,7 @@ Core::Expected<void, std::string> StepTheFootButtons(const Ui::GameUiContext& co
         return {};
     if (level >= RepairButtonLevel)
     {
-        runtime.items.field78abb10 = 1;
+        states.items.field78abb10 = 1;
         if (inFoot(0x30, 0x48) && mouse.pendingClick)
         {
             mouse.pendingClick = false;
@@ -1145,9 +1139,9 @@ Core::Expected<void, std::string> StepTheCharacterWindow(const Ui::GameUiContext
 // click on the unchosen one, between 67 and 83, chooses it; on the chosen one, between 63 and 83, it only eats the
 // click. The close button (20, 395, 24 × 24) closes panel 0x400. All in float, with the edges included except the
 // UI's and the button's. No rand().
-Core::Expected<void, std::string> StepThePetWindow(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepThePetWindow(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                   Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::MouseState& mouse = context.world.Mouse();
     const std::int32_t left = panels.IsOpen(Ui::CharacterPanel) ? PetWindowBesideTheCharacter : PetWindowLeft;
     const auto mouseX = static_cast<float>(context.mouseX);
@@ -1162,14 +1156,14 @@ Core::Expected<void, std::string> StepThePetWindow(const Ui::GameUiContext& cont
         {
             mouse.leftHeld = false;
             mouse.pendingClick = false;
-            runtime.petWindow.tab = tab;
+            states.petWindow.tab = tab;
         }
     };
     for (std::uint8_t tab = 0; tab < PetTabCount; ++tab)
-        if (runtime.petWindow.tab != tab)
+        if (states.petWindow.tab != tab)
             clickTab(tab, PetOtherTabTop);
     for (std::uint8_t tab = 0; tab < PetTabCount; ++tab)
-        if (runtime.petWindow.tab == tab)
+        if (states.petWindow.tab == tab)
             clickTab(tab, PetChosenTabTop);
     const float closeLeft = base + PetCloseLeft;
     if (closeLeft <= mouseX && mouseX < closeLeft + PetCloseSize && PetCloseTop <= mouseY &&
@@ -1186,7 +1180,8 @@ Core::Expected<void, std::string> StepThePetWindow(const Ui::GameUiContext& cont
 // 0x424130 → 0x424230: with the character closed, 0x723911 at 0. Open, the first time the dark horse request
 // (C1 06 A9 01 00 08, Q-C16) and 0x723911 at 1; the pet button opens or closes panel 0x400. With 0x723911 at 2, the
 // pet window's step. 0x416660, from 0x424130 with 2, does nothing.
-Core::Expected<void, std::string> StepThePetButton(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepThePetButton(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                   Ui::PanelRegistry& panels)
 {
     std::uint8_t& pet = context.world.Panels().delegated.pet;
     if (!panels.IsOpen(Ui::CharacterPanel))
@@ -1213,7 +1208,7 @@ Core::Expected<void, std::string> StepThePetButton(const Ui::GameUiContext& cont
             return Core::Unexpected(std::move(toggled).Error());
     }
     if (pet == PetWindowOpen)
-        return StepThePetWindow(context, panels);
+        return StepThePetWindow(context, states, panels);
     return {};
 }
 
@@ -1221,7 +1216,8 @@ Core::Expected<void, std::string> StepThePetButton(const Ui::GameUiContext& cont
 // from x + 15, with the last argument at 0). Each returns as with the inventory (the wait, the C3 24 lock or an item
 // on the cursor) and walks its cells by rows: with the mouse over one with a type, that item's handling
 // (HoverTheGridItem). Picking up or the right click end the own grid's; the other's goes on.
-Core::Expected<void, std::string> StepTheTradeGrids(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheTradeGrids(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                    Ui::PanelRegistry& panels)
 {
     Kernel::TradeState& trade = context.world.Trade();
     const auto scan = [&](const HoverGrid& grid, std::int32_t top) -> Core::Expected<void, std::string>
@@ -1242,7 +1238,7 @@ Core::Expected<void, std::string> StepTheTradeGrids(const Ui::GameUiContext& con
                     context.mouseY < cellTop || context.mouseY >= cellTop + Ui::ItemCellPixels ||
                     grid.cells[index].id == Kernel::EmptyOwnItemId)
                     continue;
-                const auto hovered = HoverTheGridItem(context, panels, grid, index, left, top);
+                const auto hovered = HoverTheGridItem(context, states, panels, grid, index, left, top);
                 if (!hovered.HasValue())
                     return Core::Unexpected(hovered.Error());
                 if (hovered.Value() != GridHover::Stayed)
@@ -1262,7 +1258,8 @@ Core::Expected<void, std::string> StepTheTradeGrids(const Ui::GameUiContext& con
 // 0x5e58ea..0x5e5904 (CL9 milestone 7, 08 P-C208 b): 0x5c4110(x + 15, y + 0x6e, 0x78ab0b8, 8, 4, 0) with the corner
 // of the personal shops window (0x78aba58 and 0x78aba5c, written by its step 0x5ea290 with the own shop and its draw
 // 0x5f3030). Returns like the others and walks the cells by rows; picking up or the right click end it.
-Core::Expected<void, std::string> StepTheShopGrid(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheShopGrid(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                  Ui::PanelRegistry& panels)
 {
     if (context.world.GameUi().field5767954 > 0 || context.world.GameUi().field78abb39 != 0 ||
         context.world.Cursor().count > 0)
@@ -1283,9 +1280,9 @@ Core::Expected<void, std::string> StepTheShopGrid(const Ui::GameUiContext& conte
                 context.mouseY < cellTop || context.mouseY >= cellTop + Ui::ItemCellPixels ||
                 cells[index].id == Kernel::EmptyOwnItemId)
                 continue;
-            const auto hovered =
-                HoverTheGridItem(context, panels, HoverGrid{.cells = cells, .place = Ui::HoveredItem::Place::ShopCell},
-                                 index, left, top);
+            const auto hovered = HoverTheGridItem(context, states, panels,
+                                                  HoverGrid{.cells = cells, .place = Ui::HoveredItem::Place::ShopCell},
+                                                  index, left, top);
             if (!hovered.HasValue())
                 return Core::Unexpected(hovered.Error());
             if (hovered.Value() != GridHover::Stayed)
@@ -1296,12 +1293,13 @@ Core::Expected<void, std::string> StepTheShopGrid(const Ui::GameUiContext& conte
 }
 
 // 0x5e571c..0x5e5910: the other windows' grids, the trainer's box (0x44ad10) and the set label (0x40e6c0).
-Core::Expected<void, std::string> StepTheOtherGrids(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheOtherGrids(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                    Ui::PanelRegistry& panels)
 {
     const Ui::PanelState& state = context.world.Panels();
     if (panels.IsOpen(Ui::TradePanel))
     {
-        if (auto trade = StepTheTradeGrids(context, panels); !trade.HasValue())
+        if (auto trade = StepTheTradeGrids(context, states, panels); !trade.HasValue())
             return trade;
     }
     // 0x5e577d..0x5e589c: 0x5c4110 from the NPC window's corner, the shop grid with kind 1 and the warehouse's with 0,
@@ -1317,13 +1315,15 @@ Core::Expected<void, std::string> StepTheOtherGrids(const Ui::GameUiContext& con
     {
         HoverGrid shop = npcGrid;
         shop.kind = ShopGridKind;
-        if (auto hovered = StepTheGrid(context, panels, shop, npcLeft, context.world.GameUi().npcWindowY + 0x32);
+        if (auto hovered =
+                StepTheGrid(context, states, panels, shop, npcLeft, context.world.GameUi().npcWindowY + 0x32);
             !hovered.HasValue())
             return hovered;
     }
     if (panels.IsOpen(Ui::WarehousePanel))
     {
-        if (auto hovered = StepTheGrid(context, panels, npcGrid, npcLeft, context.world.GameUi().npcWindowY + 0x32);
+        if (auto hovered =
+                StepTheGrid(context, states, panels, npcGrid, npcLeft, context.world.GameUi().npcWindowY + 0x32);
             !hovered.HasValue())
             return hovered;
     }
@@ -1336,13 +1336,14 @@ Core::Expected<void, std::string> StepTheOtherGrids(const Ui::GameUiContext& con
                               .rows = Kernel::ChaosBoxRows,
                               .kind = 0,
                               .grid = Kernel::CursorGrid::ChaosBox};
-        if (auto hovered = StepTheGrid(context, panels, chaos, npcLeft, context.world.GameUi().npcWindowY + 0x6e);
+        if (auto hovered =
+                StepTheGrid(context, states, panels, chaos, npcLeft, context.world.GameUi().npcWindowY + 0x6e);
             !hovered.HasValue())
             return hovered;
     }
     if (panels.IsOpen(Ui::PersonalShopPanel) || panels.IsOpen(Ui::OtherShopPanel))
     {
-        if (auto shop = StepTheShopGrid(context, panels); !shop.HasValue())
+        if (auto shop = StepTheShopGrid(context, states, panels); !shop.HasValue())
             return shop;
     }
     // 0x5e58f2: 0x44ad10, with 0x724580 at 3, 0x5c4110(0x113, 0x6e, 0x723c80, 8, 4, 0).
@@ -1353,7 +1354,8 @@ Core::Expected<void, std::string> StepTheOtherGrids(const Ui::GameUiContext& con
                                 .rows = Kernel::ChaosBoxRows,
                                 .kind = 0,
                                 .grid = Kernel::CursorGrid::TrainerBox};
-        if (auto hovered = StepTheGrid(context, panels, trainer, TrainerBoxLeft, TrainerBoxTop); !hovered.HasValue())
+        if (auto hovered = StepTheGrid(context, states, panels, trainer, TrainerBoxLeft, TrainerBoxTop);
+            !hovered.HasValue())
             return hovered;
     }
     // 0x40e6c0: the mouse over the label, without looking at the click (Q-C472), turns on the set window (+0x9304),
@@ -1371,10 +1373,10 @@ Core::Expected<void, std::string> StepTheOtherGrids(const Ui::GameUiContext& con
 }
 
 // 0x5e4ce0, the inventory. The other windows with a grid stop where they are first queried.
-Core::Expected<void, std::string> StepTheInventoryWindow(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheInventoryWindow(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                         Ui::PanelRegistry& panels)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const Ui::PanelState& state = world.Panels();
     const std::int32_t x = world.Hud().inventoryX;
     const std::int32_t y = world.Hud().inventoryY;
@@ -1443,43 +1445,41 @@ Core::Expected<void, std::string> StepTheInventoryWindow(const Ui::GameUiContext
     // 0x5e520c..0x5e5256: above y + 200 (_ftol of y + 200f), the equipment; otherwise, the grid.
     if (context.mouseY < y + 200)
     {
-        if (auto equipment = StepTheEquipment(context); !equipment.HasValue())
+        if (auto equipment = StepTheEquipment(context, states); !equipment.HasValue())
             return equipment;
     }
-    else if (auto grid = StepTheInventoryGrid(context, panels); !grid.HasValue())
+    else if (auto grid = StepTheInventoryGrid(context, states, panels); !grid.HasValue())
         return grid;
-    runtime.items.field78abb10 = 0;
+    states.items.field78abb10 = 0;
     std::uint16_t level = 0;
     {
         const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         level = world.OwnCharacter().level;
     }
-    if (auto buttons = StepTheFootButtons(context, panels, level); !buttons.HasValue())
+    if (auto buttons = StepTheFootButtons(context, states, panels, level); !buttons.HasValue())
         return buttons;
-    return StepTheOtherGrids(context, panels);
+    return StepTheOtherGrids(context, states, panels);
 }
 
 // 0x5ee1b1..0x5ee1ca: the six siblings of 0x5e4ce0, each with its IsOpen: the event NPCs, the chaos box (0x5fe610),
 // the warehouse (0x5ea060), the trade, the personal shops and the NPC shop (0x5ed960, with its rand()).
-Core::Expected<void, std::string> StepTheInventorySiblings(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheInventorySiblings(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                           Ui::PanelRegistry& panels)
 {
     // 0x5e5920: the event NPCs (CL9 milestone 11).
-    if (auto events = Events::StepTheEventNpcWindow(context, context.world.Runtime().events, panels);
-        !events.HasValue())
+    if (auto events = Events::StepTheEventNpcWindow(context, states.events, panels); !events.HasValue())
         return events;
-    if (auto chaos =
-            Npc::StepTheChaosBox(context, panels, context.world.Runtime().chaosMix, context.world.Runtime().chat);
-        !chaos.HasValue())
+    if (auto chaos = Npc::StepTheChaosBox(context, panels, states.chaosMix, states.chat); !chaos.HasValue())
         return chaos;
     if (auto warehouse = Npc::StepTheWarehouse(context, panels); !warehouse.HasValue())
         return warehouse;
     if (auto trade = Social::StepTheTradeWindow(context, panels); !trade.HasValue())
         return trade;
     // 0x5ea290, which starts with its IsOpen (CL9 milestone 7).
-    if (auto shop = PersonalShop::StepThePersonalShopWindow(context, panels, context.world.Runtime().social.confirmBox);
+    if (auto shop = PersonalShop::StepThePersonalShopWindow(context, panels, states.social.confirmBox);
         !shop.HasValue())
         return shop;
-    return Npc::StepTheNpcShop(context, panels, context.world.Runtime().npcWindows, context.world.Runtime().items);
+    return Npc::StepTheNpcShop(context, panels, states.npcWindows, states.items);
 }
 
 // 0x5ee140: the panels with their own step, without a dialog and without the Esc menu.
@@ -1490,7 +1490,8 @@ Core::Expected<void, std::string> StepTheInventorySiblings(const Ui::GameUiConte
 // CL9 milestone 7). With none it goes on at 0x5deac5 with esi at 6 (0x5da592): with an item, drop it on the inventory
 // grid (0x5ca250), the trade's, the warehouse's, the chaos box, the personal shop's or the trainer's and, with the
 // click outside them, sell it in the NPC shop or throw it on the floor.
-Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                    Ui::PanelRegistry& panels)
 {
     const Ui::PanelState& state = context.world.Panels();
     // 0x5d8d72..0x5d8ddf.
@@ -1498,18 +1499,17 @@ Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& con
         (panels.IsOpen(Ui::CastleSiegeListPanel) && state.delegated.castleSiegeListMode == SiegeListWithInventory &&
          Ui::HeroCanCraftAtTheCastle(context.world)))
     {
-        if (auto scanned = ChaosMix::ScanTheChaosBox(context.world, context.world.Runtime().chaosMix, context.random,
-                                                     ServicesOf(context).items);
+        if (auto scanned =
+                ChaosMix::ScanTheChaosBox(context.world, states.chaosMix, context.random, ServicesOf(context).items);
             !scanned.HasValue())
             return scanned;
     }
     // 0x5d8ddf..0x5d8dee.
     if (context.world.GameUi().field78abb39 != 0)
         return {};
-    const Items::InventoryMoveContext moves = MovesOf(context);
+    const Items::InventoryMoveContext moves = MovesOf(context, states);
     // 0x5d8dee..0x5dc798 and 0x5deaa7..0x5deac0.
-    const auto answered = PersonalShop::StepTheWarningAnswers(context, moves, context.world.Runtime().items,
-                                                              context.world.Runtime().chaosMix);
+    const auto answered = PersonalShop::StepTheWarningAnswers(context, moves, states.items, states.chaosMix);
     if (!answered.HasValue())
         return Core::Unexpected(answered.Error());
     if (!answered.Value())
@@ -1622,13 +1622,14 @@ Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& con
                                                            .panels = &panels});
 }
 
-Core::Expected<void, std::string> StepThePanels(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepThePanels(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                Ui::PanelRegistry& panels)
 {
     Ui::GameUiState& ui = context.world.GameUi();
     if (context.world.Dialogs().current == Ui::EscapeMenuDialog)
         return {};
     // 0x5e7bf0: with 0x78abb20 at 0 it returns 0; otherwise, the password box and 1, and 0x5ee140 does not go on.
-    auto keypad = Warehouse::StepTheKeypad(context, panels, context.world.Runtime().npcWindows);
+    auto keypad = Warehouse::StepTheKeypad(context, panels, states.npcWindows);
     if (!keypad.HasValue())
         return Core::Unexpected(std::move(keypad).Error());
     if (keypad.Value())
@@ -1645,21 +1646,21 @@ Core::Expected<void, std::string> StepThePanels(const Ui::GameUiContext& context
     // 0x5ed960).
     if (panels.IsOpen(Ui::InventoryPanel))
     {
-        if (auto inventory = StepTheInventoryWindow(context, panels); !inventory.HasValue())
+        if (auto inventory = StepTheInventoryWindow(context, states, panels); !inventory.HasValue())
             return inventory;
-        if (auto siblings = StepTheInventorySiblings(context, panels); !siblings.HasValue())
+        if (auto siblings = StepTheInventorySiblings(context, states, panels); !siblings.HasValue())
             return siblings;
     }
     // 0x44b4e0: the trainer, through 0x724580.
-    if (auto trainer = PetTrainer::StepTheTrainer(context, panels, context.world.Runtime().items); !trainer.HasValue())
+    if (auto trainer = PetTrainer::StepTheTrainer(context, panels, states.items); !trainer.HasValue())
         return trainer;
     // 0x44dd50 and 0x44f810: the siege weapon and the gate.
-    if (auto siege = CastleSiege::StepTheSiegeControls(context, context.world.Runtime().castleSiege); !siege.HasValue())
+    if (auto siege = CastleSiege::StepTheSiegeControls(context, states.castle); !siege.HasValue())
         return siege;
     // 0x5ee1de: 0x5d8d50.
     if (ui.field78abaac == 0)
     {
-        if (auto cursor = StepTheCursorItem(context, panels); !cursor.HasValue())
+        if (auto cursor = StepTheCursorItem(context, states, panels); !cursor.HasValue())
             return cursor;
     }
     // 0x5ee1ec: 0x5e6520, with 0x78abb00 other than 0.
@@ -1672,15 +1673,13 @@ Core::Expected<void, std::string> StepThePanels(const Ui::GameUiContext& context
     if (auto stepped = Npc::StepThePanel2000(context, panels); !stepped.HasValue())
         return stepped;
     // 0x40a450, the commands ([0x6e592c]), which starts with its +4.
-    if (auto commands = StepTheCommandsWindow(context); !commands.HasValue())
+    if (auto commands = StepTheCommandsWindow(context, states); !commands.HasValue())
         return commands;
     // 0x5ee20d (CL9 milestone 2): 0x41b5a0, the quest window and its button in the character's.
-    if (auto quest =
-            Quests::StepTheQuestWindow(context, panels, context.world.Runtime().quest, context.world.Runtime().tables);
-        !quest.HasValue())
+    if (auto quest = Quests::StepTheQuestWindow(context, panels, states.quest, states.tables); !quest.HasValue())
         return quest;
     // 0x5ee212: 0x424130.
-    return StepThePetButton(context, panels);
+    return StepThePetButton(context, states, panels);
 }
 
 // The skill `index` of the list's tooltip and click (0x5a08a1..0x5a08f3) and of the raven order buttons
@@ -1898,12 +1897,11 @@ Core::Expected<void, std::string> StepTheSkillBar(const Ui::GameUiContext& conte
 // 0x59ff45..0x5a009b: the right click on a drawn row of the old area (0x77d9868, from 0x6c8eb4) (with text and,
 // without F2, not of the normal chat), someone else's, with the chat open and the hero in the safe zone: their name to
 // the whisper buffer, without the EDIT (Q-C530), and the 0x19. The row's width is the one its draw left, in pixels.
-void StepTheOldAreaRows(const Ui::GameUiContext& context)
+void StepTheOldAreaRows(const Ui::GameUiContext& context, const ModuleStates& states)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
     const Kernel::ActorState& hero = context.world.Hero();
-    const Ui::MessageAreaState& area = runtime.chat.area;
+    const Ui::MessageAreaState& area = states.chat.area;
     for (std::int32_t y = 0, shown = 0; y < OldAreaBottom; y += OldAreaRowHeight, ++shown)
     {
         const std::int32_t index = area.firstShown + shown;
@@ -2050,9 +2048,9 @@ Core::Expected<void, std::string> StepTheMacros(const Ui::GameUiContext& context
 }
 
 // 0x59ff10
-Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext& context, const ModuleStates& states,
+                                                        Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
     Kernel::MouseState& mouse = context.world.Mouse();
     const Input::InputState& input = context.input;
@@ -2060,13 +2058,13 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
     // 0x59ff32..0x59ff3f: with the camera tour (0x4033d0), nothing.
     if (Events::Crywolf::CameraTourRunning(context.world.CameraTour()))
         return {};
-    StepTheOldAreaRows(context);
+    StepTheOldAreaRows(context, states);
     // 0x5a00a1..0x5a0124: PgUp and PgDn scroll the chat log as many rows as it shows (the vtable + 0x38 gives them and
     // + 0x34 scrolls).
     if (KeyEdge(ui, input, PageUpKey))
-        Ui::ScrollTheLog(runtime.chat.log, ui.chatModes, -runtime.chat.log.rows);
+        Ui::ScrollTheLog(states.chat.log, ui.chatModes, -states.chat.log.rows);
     if (KeyEdge(ui, input, PageDownKey))
-        Ui::ScrollTheLog(runtime.chat.log, ui.chatModes, runtime.chat.log.rows);
+        Ui::ScrollTheLog(states.chat.log, ui.chatModes, states.chat.log.rows);
     StepTheArrowKey(context, UpKey, -1);
     StepTheArrowKey(context, DownKey, 1);
     // 0x5a03c3..0x5a05e5: the HUD buttons, each with its rectangle: closes it if open, otherwise opens it.
@@ -2126,14 +2124,14 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
                 continue;
             ui.rightClick = false;
             auto found = Items::FindQuickSlotItem(context.world.Hud().quickSlots, cells, slot,
-                                                  runtime.movement.gateRequestBlocked != 0);
+                                                  states.movement.gateRequestBlocked != 0);
             if (!found.HasValue())
                 return Core::Unexpected(found.Error());
             // 0x5a2bc8..0x5a32cc: use it (CL9 milestone 5) and leave the slots.
             if (found.Value())
             {
-                if (auto used =
-                        Items::UseInventoryItem(MovesOf(context), panels, static_cast<std::int32_t>(*found.Value()));
+                if (auto used = Items::UseInventoryItem(MovesOf(context, states), panels,
+                                                        static_cast<std::int32_t>(*found.Value()));
                     !used.HasValue())
                     return used;
                 break;
@@ -2161,14 +2159,14 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
             if (!KeyEdge(ui, input, Letter(letter)))
                 continue;
             auto found = Items::FindQuickSlotItem(context.world.Hud().quickSlots, cells, slot,
-                                                  runtime.movement.gateRequestBlocked != 0);
+                                                  states.movement.gateRequestBlocked != 0);
             if (!found.HasValue())
                 return Core::Unexpected(found.Error());
             // 0x5a35e0.., 0x5a3d64.. and 0x5a44eb..: use it (CL9 milestone 5); the next key is read the same.
             if (found.Value())
             {
-                if (auto used =
-                        Items::UseInventoryItem(MovesOf(context), panels, static_cast<std::int32_t>(*found.Value()));
+                if (auto used = Items::UseInventoryItem(MovesOf(context, states), panels,
+                                                        static_cast<std::int32_t>(*found.Value()));
                     !used.HasValue())
                     return used;
             }
@@ -2251,19 +2249,19 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
     }
     // 0x5a5504: 0x6529e0, the siege with the wheel or the mouse in its rectangle; without the siege (0x4294b0) it does
     // nothing.
-    if (auto siege = CastleSiege::StepTheBattleSkillChoice(context, context.world.Runtime().castleSiege);
-        !siege.HasValue())
+    if (auto siege = CastleSiege::StepTheBattleSkillChoice(context, states.castle); !siege.HasValue())
         return siege;
     // 0x5a5511: with no panel open, the siege panel's step (0x4125a0). 0x413c90 does nothing.
     if (!panels.IsOpen(Ui::AnyPanel))
-        return CastleSiege::StepTheBattlePanel(context, context.world.Runtime().castleSiege);
+        return CastleSiege::StepTheBattlePanel(context, states.castle);
     return {};
 }
 
 } // namespace
 
 // 0x4b3961: a new DOWN re-arms held even if the UI had consumed it and UP+DOWN arrive in the same pump.
-void LendTheGameHooks(Ui::OldWindowStepView& view, const Ui::GameUiContext& context, bool effects)
+void LendTheGameHooks(Ui::OldWindowStepView& view, const Ui::GameUiContext& context, Chat::ChatRuntime& chat,
+                      bool effects)
 {
     Kernel::WorldState& world = context.world;
     view.keyDown = Ui::ArrowKeysDown(context.input);
@@ -2283,10 +2281,10 @@ void LendTheGameHooks(Ui::OldWindowStepView& view, const Ui::GameUiContext& cont
         return;
     }
     // 0x4694c0(0, 0, 1, nombre).
-    view.whisperTo = [&chat = world.ChatInput()](std::string_view name)
-    { Ui::SetTheChatFields(chat, std::nullopt, name); };
+    view.whisperTo = [&input = world.ChatInput()](std::string_view name)
+    { Ui::SetTheChatFields(input, std::nullopt, name); };
     // 0x4a11b0 with 10 and 2 on a saved letter: 0x4dcb70 with 0x4a03c0's copy.
-    view.replayLetter = [&world, &random = context.random, measure = context.measure, screen = context.screen,
+    view.replayLetter = [&world, &chat, &random = context.random, measure = context.measure, screen = context.screen,
                          texts = context.texts, chosenSlot = context.chosenSlot, worldEntry = context.worldEntry](
                             const std::vector<std::byte>& copy) -> Core::Expected<void, std::string>
     {
@@ -2294,7 +2292,7 @@ void LendTheGameHooks(Ui::OldWindowStepView& view, const Ui::GameUiContext& cont
         if (!letter.HasValue())
             return Core::Unexpected(std::string("0x4a11b0(2): la carta guardada no se lee"));
         const Chat::ChatReceiveContext receive{.world = world,
-                                               .chat = world.Runtime().chat,
+                                               .chat = chat,
                                                .random = random,
                                                .measure = measure,
                                                .screen = screen,
@@ -2309,12 +2307,12 @@ void LendTheGameHooks(Ui::OldWindowStepView& view, const Ui::GameUiContext& cont
         view.portrait = Messenger::LetterPortraitHook(*context.worldEntry);
 }
 
-Core::Expected<void, std::string> OpenTheFriendsWindow(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> OpenTheFriendsWindow(const Ui::GameUiContext& context, Chat::ChatRuntime& chat)
 {
-    return OldWindowSight(context).OpenTheFriendsWindow();
+    return OldWindowSight(context, chat).OpenTheFriendsWindow();
 }
 
-Core::Expected<void, std::string> StepTheGameDialogs(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> StepTheGameDialogs(const Ui::GameUiContext& context, const ModuleStates& states)
 {
     Ui::GameUiState& ui = context.world.GameUi();
     Ui::DialogState& dialogs = context.world.Dialogs();
@@ -2345,7 +2343,7 @@ Core::Expected<void, std::string> StepTheGameDialogs(const Ui::GameUiContext& co
                     // 0x623f22..0x623f33: the menu, or pending if something opened a dialog.
                     (dialogs.current != 0 ? dialogs.pending : dialogs.current) = Ui::EscapeMenuDialog;
                     // 0x623f42: with an item on the cursor, puts it back in its place.
-                    if (auto returned = Items::ReturnTheCursorItem(MovesOf(context)); !returned.HasValue())
+                    if (auto returned = Items::ReturnTheCursorItem(MovesOf(context, states)); !returned.HasValue())
                         return returned;
                 }
             }
@@ -2359,10 +2357,10 @@ Core::Expected<void, std::string> StepTheGameDialogs(const Ui::GameUiContext& co
         }
     }
     // 0x623f78: the open dialog, through its branch.
-    return Hud::Dialogs::StepTheOpenDialog(context, escape);
+    return Hud::Dialogs::StepTheOpenDialog(context, states, escape);
 }
 
-Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context, const ModuleStates& states)
 {
     Ui::GameUiState& ui = context.world.GameUi();
     // 0x636df2..0x636e04.
@@ -2372,12 +2370,12 @@ Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context
     // 0x636e0b: nobody writes 0x7d36899.
     if (context.mouseY >= HudTop)
         ui.mouseOnUi = 1;
-    const OldWindowSight sight(context);
+    const OldWindowSight sight(context, states.chat);
     Ui::PanelRegistry panels(context);
     // 0x636e24: 0x5ecdc0, the /move window, with nobody holding the mouse (0x5ecdd1).
     if (panels.IsOpen(Ui::MovePanel) && ui.capture == 0)
     {
-        if (auto moved = StepTheMoveWindow(context); !moved.HasValue())
+        if (auto moved = StepTheMoveWindow(context, states.tables); !moved.HasValue())
             return moved;
     }
     ui.hovered = 0;
@@ -2391,7 +2389,7 @@ Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context
         return slides;
     if (auto old = StepTheOldWindows(context, sight); !old.HasValue())
         return old;
-    if (auto chat = StepTheChat(context); !chat.HasValue())
+    if (auto chat = StepTheChat(context, states); !chat.HasValue())
         return chat;
     StepTheUnownedClick(context.world);
     // 0x636ed6: 0x5ebca0, does nothing with 0x78abad9 at 0.
@@ -2400,9 +2398,9 @@ Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context
     // 0x636edb.
     if (auto crywolf = StepTheCrywolfInterface(context); !crywolf.HasValue())
         return crywolf;
-    if (auto stepped = StepThePanels(context, panels); !stepped.HasValue())
+    if (auto stepped = StepThePanels(context, states, panels); !stepped.HasValue())
         return stepped;
-    if (auto keys = StepTheKeysAndButtons(context, panels); !keys.HasValue())
+    if (auto keys = StepTheKeysAndButtons(context, states, panels); !keys.HasValue())
         return keys;
     // 0x5a7cc0: the help rectangle of the F3 24 (0x5767920), which nobody turns on: it does not consume the click.
     if (context.world.Dialogs().current != Ui::EscapeMenuDialog)
@@ -2417,9 +2415,8 @@ Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context
     return {};
 }
 
-Core::Expected<void, std::string> StepTheFunctionKeys(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> StepTheFunctionKeys(const Ui::GameUiContext& context, const ModuleStates& states)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
     const Input::InputState& input = context.input;
     // 0x5ac8d9..0x5ac9ce: without an item on the cursor (0x7879fbc), the space bar with the chat closed and the mouse
@@ -2427,8 +2424,8 @@ Core::Expected<void, std::string> StepTheFunctionKeys(const Ui::GameUiContext& c
     // milestone 5).
     if (context.world.Cursor().count == 0 && KeyEdge(ui, input, SpaceKey) && !ui.chatOpen && ui.mouseOnUi == 0)
     {
-        if (auto picked = Items::PickUpTheNearestFloorItem(MovesOf(context), Terrain::TerrainOrEmpty(context.terrain),
-                                                           context.fixedHeight);
+        if (auto picked = Items::PickUpTheNearestFloorItem(
+                MovesOf(context, states), Terrain::TerrainOrEmpty(context.terrain), context.fixedHeight);
             !picked.HasValue())
             return picked;
     }
@@ -2446,7 +2443,7 @@ Core::Expected<void, std::string> StepTheFunctionKeys(const Ui::GameUiContext& c
     {
         ui.chatModes.showChat = !ui.chatModes.showChat;
         context.world.RequestSound(ButtonSound);
-        Ui::ScrollTheLog(runtime.chat.log, ui.chatModes, 0);
+        Ui::ScrollTheLog(states.chat.log, ui.chatModes, 0);
     }
     // 0x5aca86..0x5acad0: F3, the whisper mode (0x6c8dd0).
     if (KeyEdge(ui, input, F3Key))
@@ -2459,7 +2456,7 @@ Core::Expected<void, std::string> StepTheFunctionKeys(const Ui::GameUiContext& c
     // in its order, up to the first open one), 0; outside it, (−10, 0x51).
     if (KeyEdge(ui, input, F4Key))
     {
-        Ui::CycleTheLogSize(runtime.chat.log, ui.chatModes);
+        Ui::CycleTheLogSize(states.chat.log, ui.chatModes);
         Ui::ChatLogFrame& frame = context.world.Hud().chatFrame;
         if (ui.chatModes.placement == 1)
         {

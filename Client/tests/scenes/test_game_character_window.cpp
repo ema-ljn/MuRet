@@ -26,6 +26,7 @@
 #include "Audio/SoundId.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/ItemSetFiles.h"
 #include "support/RegisteredPanel.h"
 #include "support/SameBytes.h"
@@ -124,7 +125,8 @@ public:
     // The step with the session's character and pet panels over these tables, sending to `sent`.
     Client::Core::Expected<void, std::string> Step(std::int32_t x = 0, std::int32_t y = 0)
     {
-        const Client::Tests::RegisteredPanel<Client::Hud::HudPanels> hudPanels(world, random, &items, sets);
+        const Client::Tests::RegisteredPanel<Client::Hud::HudPanels> hudPanels(
+            world, Client::Session::HudModuleStatesOf(world), random, &items, sets);
         const Client::Tests::RegisteredPanel<Client::Pets::PetPanels> petPanels(
             world, world.Runtime().petWindow, [this](Outgoing packet) { sent.push_back(std::move(packet)); });
         return Client::Hud::StepTheGameUi(GameUiContext{.world = world,
@@ -134,7 +136,8 @@ public:
                                                         .mouseY = y,
                                                         .chat = &chat,
                                                         .inventory = &inventory,
-                                                        .itemSetTables = sets});
+                                                        .itemSetTables = sets},
+                                          Client::Session::HudModuleStatesOf(world));
     }
     void Press(Key key)
     {

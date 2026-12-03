@@ -26,6 +26,7 @@
 #include "Kernel/ItemState.h"
 #include "Session/ModuleStates.h"
 
+#include "Kernel/WorldRuntime.h"
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
 #include "support/FakeTextureStore.h"
@@ -198,7 +199,7 @@ protected:
 
     std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
     Client::Session::ModuleStates m_states;
-    Client::FrontEnd::SelectionState m_selection{*m_world};
+    Client::FrontEnd::SelectionState m_selection{*m_world, m_world->Runtime().guild};
     Client::Models::ClothWorld m_cloth;
     Client::Tests::WindowPanels m_windowPanels{*m_world, m_cloth.random};
     Client::Camera::GameCamera m_camera;

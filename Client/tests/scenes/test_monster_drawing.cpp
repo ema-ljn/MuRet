@@ -1901,7 +1901,7 @@ TEST_F(MonsterDrawingTest, TheMagicCancelLeavesThe197sStonesOnItsNextDraw)
     constexpr std::uint16_t GlowKey = 0x1234;
     for (int mesh = 1; mesh <= 6; ++mesh)
         m_models.AddMesh();
-    auto selection = std::make_unique<Client::FrontEnd::SelectionState>(*m_world);
+    auto selection = std::make_unique<Client::FrontEnd::SelectionState>(*m_world, m_world->Runtime().guild);
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Tests::RecordingSink sink;

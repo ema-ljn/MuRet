@@ -21,6 +21,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Session/ModuleStates.h"
 
+#include "Kernel/WorldRuntime.h"
 #include "Maps/MapId.h"
 #include "support/FakeClock.h"
 #include "support/FakeTextureStore.h"
@@ -157,7 +158,7 @@ protected:
     Client::Models::ClothWorld m_cloth;
     Client::Kernel::WorldState m_world;
     Client::Session::ModuleStates m_states;
-    Client::FrontEnd::SelectionState m_selection{m_world};
+    Client::FrontEnd::SelectionState m_selection{m_world, m_world.Runtime().guild};
     Client::Camera::GameCamera m_camera;
     Client::Camera::GameCameraInput m_cameraInput;
     Client::FrontEnd::SingleModelLibrary m_models;

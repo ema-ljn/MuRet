@@ -167,7 +167,7 @@ CrtRandom Advanced(CrtRandom from, std::size_t count)
 struct Stage
 {
     explicit Stage(std::int32_t map)
-        : selection(world), cloth{.random = CrtRandom(Seed)}, text(sprites),
+        : selection(world, world.Runtime().guild), cloth{.random = CrtRandom(Seed)}, text(sprites),
           texts(Client::Tests::MakeTextTable({{224, "zen"},       {375, "no hay lugar"}, {918, "levantado"},
                                               {100, "caja A"},    {101, "caja B"},       {104, "caja C"},
                                               {106, "caja dos"},  {117, "caja trece"},   {115, "caja de la suerte"},
@@ -772,6 +772,7 @@ protected:
                                           .items = &stage.items,
                                           .setOptions = &stage.sets.options,
                                           .setTypes = &stage.sets.types,
+                                          .tables = &stage.world.Runtime().tables,
                                           .mouse = {300, 200}};
     }
 
@@ -912,6 +913,15 @@ TEST_F(FloorItemNameTest, TheTransformationRingNamesItsFirstMonster)
     EXPECT_NE(unwritten.Error().find("0x5bb30f"), std::string::npos) << unwritten.Error();
 }
 
+TEST_F(FloorItemNameTest, TheTransformationRingStopsWithoutTheMonsters)
+{
+    Client::Ui::GameHudContext context = Context();
+    context.tables = nullptr;
+    const auto drawn = Client::Tooltips::DrawTheFloorItemName(context, Item(0x1a0a, 1 << 3), false);
+    ASSERT_FALSE(drawn.HasValue());
+    EXPECT_NE(drawn.Error().find("0x7681eb8"), std::string::npos) << drawn.Error();
+}
+
 // 0x60848b..0x608491: the box of luck of level 13 writes model 0x2240 and goes on into the case below, which
 // overwrites it with 0x223f; the name is 0x223f's (the 106), and 0x2240's level 13 (0x5bac43, the 117) is not reached
 // from the floor (07 Q-C1243).
@@ -939,6 +949,7 @@ TEST_F(FloorItemNameTest, TheHoverNamesThePickedItemAndAltTheOthers)
     std::uint8_t names = 0;
     Client::Ui::GameHudContext context = Context();
     Client::Hud::GameHoverContext hover{.world = m_stage->world,
+                                        .chat = m_stage->world.Runtime().chat,
                                         .tail = *tail,
                                         .random = m_stage->cloth.random,
                                         .targets = targets,

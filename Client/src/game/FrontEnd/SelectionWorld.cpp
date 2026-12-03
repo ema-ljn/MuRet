@@ -37,7 +37,6 @@
 #include "Kernel/WorldMap.h"
 #include "WorldObjects/WorldObjectsDrawing.h"
 #include "Particles/SpriteDrawing.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Effects/CharacterEffectSteps.h"
 #include "Effects/GameModelEffects.h"
@@ -208,6 +207,7 @@ void SelectionWorld::StepWaves(Core::Duration clock, const Terrain::TerrainRange
 }
 
 Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState& world,
+                                                              const SelectionWorldStates& states,
                                                               const Terrain::WorldTerrain& terrain,
                                                               Terrain::TerrainLighting& dynamicLighting,
                                                               Crt::CrtRandom& random, float worldClock)
@@ -217,7 +217,7 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
     // have the game camera's shake: the Chaos Castle stone stops before, in the pool (0x4056e5, 0x4057bf and
     // 0x405899).
     const Events::ObjectCollapseContext collapseContext{.world = world,
-                                                        .events = world.Runtime().events,
+                                                        .events = states.events,
                                                         .map = world.CurrentMap(),
                                                         .random = random,
                                                         .particles = &world.Particles(),
@@ -242,7 +242,7 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
                                             .dynamicLighting = &dynamicLighting,
                                             .particles = &world.Particles(),
                                             .sound = [&world](Audio::SoundId id) { world.RequestSound(id); },
-                                            .modelState = &world.Runtime().worldObjects.modelState};
+                                            .modelState = &states.objects.modelState};
     if (auto stepped = WorldObjects::StepGameWorldObjects(objects, map, m_models, random, globals, {}, collapse);
         !stepped.HasValue())
     {
@@ -341,10 +341,11 @@ Core::Expected<void, std::string> SelectionWorld::StepParticles(Kernel::WorldSta
     return {};
 }
 
-void SelectionWorld::BeginFrame(Kernel::WorldState& world, Terrain::TerrainLighting& dynamicLighting,
-                                Models::ClothWorld& cloth, int frames)
+void SelectionWorld::BeginFrame(Kernel::WorldState& world, const SelectionWorldStates& states,
+                                Terrain::TerrainLighting& dynamicLighting, Models::ClothWorld& cloth, int frames)
 {
     m_world = &world;
+    m_objects = &states.objects;
     m_dynamicLighting = &dynamicLighting;
     m_cloth = &cloth;
     m_projecting = frames == 0;
@@ -362,8 +363,8 @@ void SelectionWorld::BeginFrame(Kernel::WorldState& world, Terrain::TerrainLight
     m_projection->effects = world.Map().effects;
     m_projection->objects = world.Map().objects;
     m_projection->tail = world.DrawTail();
-    m_projection->items = world.Runtime().itemRender;
-    m_projection->modelState = world.Runtime().worldObjects.modelState;
+    m_projection->items = world.ItemRender();
+    m_projection->modelState = states.objects.modelState;
     // The intermediate draw's sprites come from the last original frame's sample (0x549510).
     m_projectedSprites.Clear();
 }
@@ -385,12 +386,12 @@ Models::ClothWorld& SelectionWorld::FrameCloth()
 
 Actors::Drawing::GameItemRenderState& SelectionWorld::FrameItemRender()
 {
-    return m_projecting ? m_projection->items : m_world->Runtime().itemRender;
+    return m_projecting ? m_projection->items : m_world->ItemRender();
 }
 
 Kernel::ObjectModelStepState& SelectionWorld::FrameModelState()
 {
-    return m_projecting ? m_projection->modelState : m_world->Runtime().worldObjects.modelState;
+    return m_projecting ? m_projection->modelState : m_objects->modelState;
 }
 
 Particles::Particles& SelectionWorld::FrameParticles()
@@ -463,8 +464,10 @@ Core::Expected<void, std::string> SelectionWorld::DrawTerrain(Kernel::WorldState
     return {};
 }
 
-Core::Expected<void, std::string>
-SelectionWorld::DrawObjects(Kernel::WorldState& world, const SelectionWorldFrame& frame, Kernel::PoseBuffer& poseCarry)
+Core::Expected<void, std::string> SelectionWorld::DrawObjects(Kernel::WorldState& world,
+                                                              WorldObjects::WorldObjectsState& objects,
+                                                              const SelectionWorldFrame& frame,
+                                                              Kernel::PoseBuffer& poseCarry)
 {
     const auto map = static_cast<std::uint8_t>(world.CurrentMap());
     const float clock = Milliseconds(frame.frameClock);
@@ -479,13 +482,13 @@ SelectionWorld::DrawObjects(Kernel::WorldState& world, const SelectionWorldFrame
                                       { return Actors::Drawing::PublishPose(poseCarry, m_models, drawn, true); },
                                       .sprites = &FrameSprites(),
                                       .retainedPose = &poseCarry,
-                                      .modelState = &world.Runtime().worldObjects.modelState,
+                                      .modelState = &objects.modelState,
                                       .publishProjectedPose = true,
                                       .effects = &FrameEffects(),
                                       // Q-C304: timeGetTime (0x6b8544) is the system clock; MuRet lends it the draw's.
                                       .systemTime = [systemTime]() { return systemTime; },
                                       .scene = SelectionScene,
-                                      .objectDrawCounter = &world.Runtime().worldObjects.drawCounter,
+                                      .objectDrawCounter = &objects.drawCounter,
                                       .crywolf = &world.Crywolf()};
     if (auto drawn = WorldObjects::DrawGameWorldObjects(frame.batch, m_models, FrameObjects(), frame.polygon,
                                                         &FrameLighting(), frame.frameClock, pass);

@@ -164,7 +164,7 @@ struct Stage
     }
 
     std::unique_ptr<WorldState> world = std::make_unique<WorldState>();
-    Client::FrontEnd::SelectionState selection{*world};
+    Client::FrontEnd::SelectionState selection{*world, world->Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth;

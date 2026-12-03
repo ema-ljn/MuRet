@@ -11,6 +11,7 @@
 #include "Items/InventoryMoves.h"
 #include "Npc/NpcWindows.h"
 #include "Kernel/WorldState.h"
+#include "Session/SessionContexts.h"
 #include "support/Bytes.h"
 #include "support/NpcStates.h"
 #include "support/RegisteredPanel.h"
@@ -57,7 +58,7 @@ TEST_P(GameDialogClosuresTest, EscapeClosesTheNpcThroughTheSessionsNpcPanel)
             return Client::Core::Expected<void, std::string>{};
         });
     const Client::Ui::GameUiContext context{.world = *world, .random = random, .input = input, .inventory = &inventory};
-    const auto stepped = Client::Hud::StepTheGameDialogs(context);
+    const auto stepped = Client::Hud::StepTheGameDialogs(context, Client::Session::HudModuleStatesOf(context.world));
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     ASSERT_EQ(sent.size(), 1u);
     const std::uint8_t opcode = kind == 0 ? 0x82 : kind == 1 ? 0x87 : 0x31;

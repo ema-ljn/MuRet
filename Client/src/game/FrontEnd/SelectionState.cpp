@@ -3,7 +3,6 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainAttributes.h"
-#include "Kernel/WorldRuntime.h"
 #include "Maps/MapId.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Models/Cloth.h"
@@ -38,7 +37,7 @@ namespace
 constexpr std::size_t LoginActorSlot = 2;
 } // namespace
 
-SelectionState::SelectionState(Kernel::WorldState& world) : m_world(world) {}
+SelectionState::SelectionState(Kernel::WorldState& world, Guild::GuildState& guild) : m_world(world), m_guild(guild) {}
 
 std::span<const Kernel::ActorState, Kernel::SelectionActorCount> SelectionState::Slots() const
 {
@@ -219,7 +218,7 @@ Core::Expected<void, std::string> SelectionState::ApplyCharacterList(const Proto
     const Models::Skeleton& skeleton = playerSkeleton != nullptr ? *playerSkeleton : emptySkeleton;
     // 0x4c20b3..0x4c2101: before the characters, no war and no rival (0x576796c, 0x6c82f0 and 0x5767804) and +0x374 of
     // the 400 by the published hero's guild, like 0x4c1800 (CL9 milestone 8).
-    Guild::ClearTheWar(m_world, m_world.Runtime().guild);
+    Guild::ClearTheWar(m_world, m_guild);
     for (const Protocol::FrontEnd::CharacterEntry& entry : list.characters)
     {
         const auto constructed = Construct(entry, camera, input, sharedCloth, skeleton);

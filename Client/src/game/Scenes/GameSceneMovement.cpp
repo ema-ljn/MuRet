@@ -75,7 +75,7 @@ Core::Expected<void, std::string> SaveTheOptionsAndMacros(GameFrame& frame)
     if (frame.session != nullptr)
         if (const auto* chosen = frame.session->ChosenCharacter(); chosen != nullptr)
             chosenSlot = chosen->slot;
-    auto body = Hud::Dialogs::OptionBodyOf(world, frame.context.cloth->random, chosenSlot);
+    auto body = Hud::Dialogs::OptionBodyOf(world, world.Runtime().chat, frame.context.cloth->random, chosenSlot);
     if (!body.HasValue())
         return Core::Unexpected(std::move(body).Error());
     // 0x61c210 ignores send's return: even if it fails, 0x59ad45 goes on with Macro.txt.

@@ -44,6 +44,7 @@
 #include "Terrain/WorldTerrain.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/Bytes.h"
 #include "support/ChatTexts.h"
 #include "support/LetterMeasure.h"
@@ -138,7 +139,7 @@ struct Game
     }
     Client::Kernel::WorldState world;
     Client::Session::ModuleStates states;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;
     Client::Models::ClothWorld cloth{.random = CrtRandom(Seed)};
@@ -530,8 +531,10 @@ protected:
         game->world.GameUi().rightClick = true;
         game->world.GameUi().rightDown = true;
         const Client::Chat::GameChatContext chat = ChatContext();
-        return Client::Hud::StepTheCommandsWindow(Client::Ui::GameUiContext{
-            .world = game->world, .random = m_random, .input = m_input, .mouseX = 10, .mouseY = 10, .chat = &chat});
+        return Client::Hud::StepTheCommandsWindow(
+            Client::Ui::GameUiContext{
+                .world = game->world, .random = m_random, .input = m_input, .mouseX = 10, .mouseY = 10, .chat = &chat},
+            Client::Session::HudModuleStatesOf(game->world));
     }
 
     Client::Ui::CommandsWindowState& Window()
@@ -702,8 +705,10 @@ protected:
         game->world.GameUi().rightDown = true;
         Client::Chat::GameChatContext chat = ChatContext();
         chat.models = &m_models;
-        return Client::Hud::StepTheCommandsWindow(Client::Ui::GameUiContext{
-            .world = game->world, .random = m_random, .input = m_input, .mouseX = 10, .mouseY = 10, .chat = &chat});
+        return Client::Hud::StepTheCommandsWindow(
+            Client::Ui::GameUiContext{
+                .world = game->world, .random = m_random, .input = m_input, .mouseX = 10, .mouseY = 10, .chat = &chat},
+            Client::Session::HudModuleStatesOf(game->world));
     }
 
     void ExpectSentInTheClear(std::size_t at, std::initializer_list<int> bytes)
@@ -811,7 +816,7 @@ TEST_P(GuildCommandsTest, TheHostilityCommandsSendTheirRequests)
 TEST_P(GuildCommandsTest, TheGuildChatCommandAsksTheChosenOrTheOneInFront)
 {
     Choose(1);
-    auto asked = Client::Hud::RequestAGuildJoin(ChatContext());
+    auto asked = Client::Hud::RequestAGuildJoin(ChatContext(), game->world.Runtime().guild);
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     EXPECT_TRUE(asked.Value().handled);
     ASSERT_EQ(asked.Value().notices.size(), 1U);
@@ -825,14 +830,14 @@ TEST_P(GuildCommandsTest, TheGuildChatCommandAsksTheChosenOrTheOneInFront)
     Choose(-1);
     game->world.Runtime().guild.requester = 0;
     m_random = CrtRandom(Seed);
-    asked = Client::Hud::RequestAGuildJoin(ChatContext());
+    asked = Client::Hud::RequestAGuildJoin(ChatContext(), game->world.Runtime().guild);
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     ASSERT_EQ(m_sent.size(), 2U);
     ExpectSentInTheClear(1, {0xc1, 0x05, 0x50, 0x04, 0x56});
     EXPECT_EQ(game->world.Runtime().guild.requester, 0x0456);
 
     game->world.DrawingEnabled() = false;
-    asked = Client::Hud::RequestAGuildJoin(ChatContext());
+    asked = Client::Hud::RequestAGuildJoin(ChatContext(), game->world.Runtime().guild);
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     EXPECT_TRUE(asked.Value().handled);
     EXPECT_TRUE(asked.Value().notices.empty());
@@ -840,7 +845,7 @@ TEST_P(GuildCommandsTest, TheGuildChatCommandAsksTheChosenOrTheOneInFront)
 
     Hero().guildStatus = 0x00;
     m_random = CrtRandom(Seed);
-    asked = Client::Hud::RequestAGuildJoin(ChatContext());
+    asked = Client::Hud::RequestAGuildJoin(ChatContext(), game->world.Runtime().guild);
     ASSERT_TRUE(asked.HasValue()) << asked.Error();
     EXPECT_EQ(asked.Value().notices, (std::vector<Client::Chat::ChatCommandNotice>{{255, Client::Ui::SystemMessage}}));
     EXPECT_EQ(m_sent.size(), 2U);

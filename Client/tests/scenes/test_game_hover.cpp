@@ -87,6 +87,7 @@ protected:
     Client::Core::Expected<void, std::string> Draw(bool altDown = false, bool projecting = false)
     {
         GameHoverContext context{.world = *m_world,
+                                 .chat = m_world->Runtime().chat,
                                  .tail = *m_tail,
                                  .random = m_random,
                                  .targets = m_targets,

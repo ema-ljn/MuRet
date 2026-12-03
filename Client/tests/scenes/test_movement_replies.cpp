@@ -29,6 +29,7 @@
 #include "Camera/GameCamera.h"
 #include "Effects/ModelEffects.h"
 
+#include "Kernel/WorldRuntime.h"
 #include "Maps/MapId.h"
 #include "support/DamageCreators.h"
 #include "support/PlayerActors.h"
@@ -105,7 +106,7 @@ struct Replies
     }
     static constexpr std::uint16_t PlayerKey = 33;
     Client::Kernel::WorldState world;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Session::ModuleStates states;
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput input;

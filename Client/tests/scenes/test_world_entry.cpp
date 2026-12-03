@@ -292,7 +292,7 @@ public:
 
     std::filesystem::path dataRoot;
     Client::Kernel::WorldState& world = *m_world;
-    Client::FrontEnd::SelectionState selection{world};
+    Client::FrontEnd::SelectionState selection{world, world.Runtime().guild};
     Client::Session::ModuleStates states;
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput cameraInput;

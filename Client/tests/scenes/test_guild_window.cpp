@@ -254,7 +254,7 @@ protected:
     GuildWindowTest() : m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         Hero().guildStatus = 0xff;
         Hero().word1f2 = 0xffff;
         Runtime().panels.delegated.guild = 1;
@@ -379,7 +379,7 @@ protected:
         Client::Kernel::ActorState& hero = Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = m_world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = runtime.hud,
@@ -437,7 +437,7 @@ protected:
         Client::Kernel::ActorState& hero = Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = m_world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = runtime.hud,

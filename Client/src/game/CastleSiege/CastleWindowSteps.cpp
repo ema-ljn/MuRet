@@ -94,7 +94,7 @@ Core::Expected<void, std::string> RegistrationAction(const Ui::GameUiContext& co
     }
     else if (window.state == 3 && Click(context, window.button))
     {
-        const auto slot = CastleUi::FirstMark(world, context.random, runtime.ownRecordDepth);
+        const auto slot = CastleUi::FirstMark(world, context.random, world.OwnRecordDepth());
         if (slot != -1)
             return Send(context, Castle::WriteRegisterMark(static_cast<std::uint8_t>(slot)));
     }
@@ -218,7 +218,7 @@ Core::Expected<void, std::string> EnterHunt(const Ui::GameUiContext& context, Pa
     }
     else
     {
-        const Models::LogicalAccess access(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess access(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         if (window.allowed != 0 && world.OwnCharacter().zen > window.fee)
         {
             if (auto sent = Send(context, Castle::WriteHuntZoneEntry(window.fee)); !sent.HasValue())

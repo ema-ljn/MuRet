@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "GameApi.h"
+#include "Maps/MapId.h"
 
 #include <array>
 #include <cstdint>
@@ -30,7 +31,8 @@ namespace Client::CastleSiege
 struct CastleReceiveContext;
 
 // 0x412140: keeps the object if the post still asks for the same class.
-[[nodiscard]] GAME_API Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldRuntime& runtime);
+[[nodiscard]] GAME_API Core::Expected<void, std::string> RefreshTheSiegePanel(Kernel::WorldRuntime& runtime,
+                                                                              Maps::MapId map);
 // 0x412580: the B2 1D, with the panel at [0x5763530], goes to its vtable + 4. 0x4102b0/0x410580: a fixed table of
 // seven marks; outside it the original overwrites the heap.
 [[nodiscard]] GAME_API Core::Expected<void, std::string>

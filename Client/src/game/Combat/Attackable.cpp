@@ -105,7 +105,7 @@ Core::Expected<bool, std::string> AttackableTarget(const Kernel::WorldState& wor
     const Kernel::ActorState& hero = world.Hero();
     const bool isHero = &target == &hero;
     const Guild::GuildState& guild = runtime.guild;
-    if (runtime.map >= FirstChaosCastleMap && runtime.map <= LastChaosCastleMap && !isHero)
+    if (world.CurrentMap() >= FirstChaosCastleMap && world.CurrentMap() <= LastChaosCastleMap && !isHero)
         return true;
     // 0x558c07: in the war (0x576796c), a monster only with 0x576796d (the war's type, the 61 and the 62).
     if (target.byte88 == MonsterObject)
@@ -161,7 +161,7 @@ std::string CNameOf(const Kernel::ActorState& actor)
 Core::Expected<bool, std::string> IsAttackable(const Kernel::WorldState& world, bool controlDown)
 {
     const Kernel::WorldRuntime& runtime = world.Runtime();
-    if (runtime.cursorItemCount > 0)
+    if (world.Cursor().count > 0)
         return false;
     const std::int32_t chosen = runtime.selectedTargets[2];
     if (chosen == -1)
@@ -175,7 +175,7 @@ Core::Expected<bool, std::string> IsAttackable(const Kernel::WorldState& world, 
 Core::Expected<bool, std::string> IsAttackableActor(const Kernel::WorldState& world, const Kernel::ActorState& target,
                                                     bool controlDown)
 {
-    if (world.Runtime().cursorItemCount > 0)
+    if (world.Cursor().count > 0)
         return false;
     return AttackableTarget(world, target, controlDown, "0x558aa9");
 }
@@ -192,16 +192,16 @@ Core::Expected<std::int32_t, std::string> ChosenKeyOf(const Kernel::WorldState& 
     constexpr std::int32_t NoKey = -1;
     const Kernel::WorldRuntime& runtime = world.Runtime();
     // 0x558eb3..0x558ed8: the cursor (JG, signed), the chosen one and the published hero.
-    if (runtime.cursorItemCount > 0 || chosen == -1 || attacker != runtime.hero)
+    if (world.Cursor().count > 0 || chosen == -1 || attacker != world.HeroIndex())
         return NoKey;
     const auto actors = world.Actors();
     if (chosen < 0 || static_cast<std::size_t>(chosen) >= actors.size())
         return Core::Unexpected(std::format("0x558ede: el elegido {} está fuera del pool", chosen));
     const Kernel::ActorState& target = actors[static_cast<std::size_t>(chosen)];
-    const bool isHero = static_cast<std::size_t>(chosen) == runtime.hero;
+    const bool isHero = static_cast<std::size_t>(chosen) == world.HeroIndex();
     const auto key = static_cast<std::int32_t>(static_cast<std::int16_t>(target.key));
     // 0x558ef0..0x558f08.
-    if (runtime.map >= FirstChaosCastleMap && runtime.map <= LastChaosCastleMap)
+    if (world.CurrentMap() >= FirstChaosCastleMap && world.CurrentMap() <= LastChaosCastleMap)
         return key;
     const Guild::GuildState& guild = runtime.guild;
     // 0x558f09..0x558f7c: the guild names, as at 0x558da4; equal, −1.

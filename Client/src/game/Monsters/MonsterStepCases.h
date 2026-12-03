@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "GameApi.h"
 #include "Kernel/WorldTextQueue.h"
+#include "Maps/MapId.h"
 
 #include <cstdint>
 #include <functional>
@@ -51,6 +52,8 @@ GAME_API void StepTheFallingBall(Kernel::ActorState& actor, const std::function<
 struct CastleObjectStep
 {
     Kernel::WorldRuntime& runtime;
+    // The current world (DAT_006c9dd0).
+    Maps::MapId map;
     // The pool of 0x743a16c, for 0x42a020.
     std::span<const Kernel::ActorState> pool;
     // 0x5f93c0(x, y); empty, the 216 cuts.

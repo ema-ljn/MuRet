@@ -104,8 +104,8 @@ struct HighWorld
 {
     HighWorld()
     {
-        world->Runtime().map = Client::Maps::MapId{30};
-        world->Runtime().hero = HeroSlot;
+        world->CurrentMap() = Client::Maps::MapId{30};
+        world->SetHero(HeroSlot);
         world->Actors()[HeroSlot].alive = true;
         world->Actors()[HeroSlot].position = {5000, 5000, 0};
     }

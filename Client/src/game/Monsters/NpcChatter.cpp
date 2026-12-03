@@ -10,7 +10,6 @@
 #include "Kernel/ActorState.h"
 #include "Actors/CharacterStep.h"
 #include "Chat/ChatBubbles.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 
@@ -126,7 +125,7 @@ Core::Expected<void, std::string> SayTheNpcLine(const Kernel::ActorState& actor,
     // 0x4fc7a4..0x4fc7b5
     if (context.random.Next() % 2 != 0)
         return {};
-    const Maps::MapId map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.CurrentMap();
     for (const NpcLine& line : NpcLines)
     {
         if (actor.type != line.type)
@@ -179,7 +178,7 @@ Core::Expected<void, std::string> FinishTheTurnedNpc(Kernel::ActorState& actor, 
         Models::SetAction(actor.animation, skeleton, RestingAction);
         return {};
     }
-    const bool devias = context.world.Runtime().map == DeviasMap;
+    const bool devias = context.world.CurrentMap() == DeviasMap;
     for (const TurnedChoice& turned : TurnedChoices)
     {
         if (choice >= turned.below)

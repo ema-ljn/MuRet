@@ -247,7 +247,7 @@ class GameChatOnTheMaps : public GameChat, public ::testing::WithParamInterface<
 protected:
     GameChatOnTheMaps()
     {
-        world.Runtime().map = Client::Maps::MapId{GetParam()};
+        world.CurrentMap() = Client::Maps::MapId{GetParam()};
     }
 };
 
@@ -1284,10 +1284,10 @@ TEST_F(GameChat, AWebzenNameOnlySaysCommands)
 // 0x4b5269: in Chaos Castle, outside the safe zone, Enter does nothing; nor with the dialog 0x7d.
 TEST_F(GameChat, ChaosCastleAndSomeDialogsBlockEnter)
 {
-    world.Runtime().map = Client::Maps::MapId{18};
+    world.CurrentMap() = Client::Maps::MapId{18};
     ASSERT_TRUE(Type("\r").HasValue());
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
-    world.Runtime().map = Client::Maps::MapId{0};
+    world.CurrentMap() = Client::Maps::MapId{0};
     world.Runtime().dialogs.current = 0x7d;
     ASSERT_TRUE(Type("\r").HasValue());
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
@@ -1364,7 +1364,7 @@ TEST_F(GameChat, TradeWithTheChosenSaysWhoWasAsked)
 {
     auto& runtime = world.Runtime();
     runtime.drawingEnabled = true;
-    auto& other = world.Actors()[runtime.hero + 1];
+    auto& other = world.Actors()[world.HeroIndex() + 1];
     other.alive = true;
     other.byte88 = 1;
     other.type = 0x20a;
@@ -1372,7 +1372,7 @@ TEST_F(GameChat, TradeWithTheChosenSaysWhoWasAsked)
     for (std::size_t i = 0; i < 6; ++i)
         other.name[i] = static_cast<std::byte>("Brezal"[i]);
     other.cellX = 1;
-    runtime.selectedTargets[2] = static_cast<std::int32_t>(runtime.hero + 1);
+    runtime.selectedTargets[2] = static_cast<std::int32_t>(world.HeroIndex() + 1);
     ASSERT_TRUE(Type("\r/comerciar\r").HasValue());
     ASSERT_EQ(sent.size(), 1u);
     EXPECT_EQ(Client::Network::Xor32Decode(sent[0].packet).Bytes()[2], std::byte{0x36});

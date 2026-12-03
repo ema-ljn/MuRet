@@ -72,12 +72,12 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
                                                     const Kernel::WorldEntryResources& resources,
                                                     IWorldTransitionPublisher& publisher)
 {
-    const auto oldMap = resources.world.Runtime().map;
+    const auto oldMap = resources.world.CurrentMap();
     if (oldMap == Maps::MapId{map})
         return {};
     if (auto loaded = LoadTransitionMap(map, playerKey, resources); !loaded.HasValue())
         return loaded;
-    const auto loadedMap = resources.world.Runtime().map;
+    const auto loadedMap = resources.world.CurrentMap();
     constexpr Maps::MapId Crywolf = Maps::CrywolfMap;
     if (loadedMap == Crywolf)
         publisher.RequestCrywolfState();
@@ -98,7 +98,7 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
             !dressed.HasValue())
             return dressed;
         // 4c7b68: apagar los ayudantes del héroe después de publicar su equipo.
-        Kernel::TurnOffHelpersOf(resources.world.Helpers(), runtime.hero);
+        Kernel::TurnOffHelpersOf(resources.world.Helpers(), resources.world.HeroIndex());
     }
     if (!IsChaosCastle(loadedMap))
     {
@@ -107,7 +107,7 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
         runtime.StopSound(Sound::ChaosSound, true);
         runtime.lastSoundId = Sound::ChaosSound;
     }
-    ArmEventMapObject(loadedMap, resources.world.Runtime());
+    ArmEventMapObject(loadedMap, resources.world);
     if (auto height = RefreshTransitionHeight(Actors::PublishedHero(resources), resources); !height.HasValue())
         return height;
     // 0x4c7c17..0x4c7c4e: el renglón de bienvenida al mapa nuevo.
@@ -145,7 +145,7 @@ Core::Expected<void, std::string> FinishTeleport(const Kernel::WorldEntryResourc
 }
 void ApplyRegenStats(const Protocol::Movement::Regen& reply, const Kernel::WorldEntryResources& resources)
 {
-    const Models::LogicalAccess own(resources.world.Runtime().ownRecordDepth, resources.cloth.random,
+    const Models::LogicalAccess own(resources.world.OwnRecordDepth(), resources.cloth.random,
                                     Models::OwnRecordCloseRandoms);
     auto& record = resources.world.OwnCharacter();
     record.life = reply.life;
@@ -163,11 +163,11 @@ Core::Expected<void, std::string> RebuildRegenHero(const Protocol::Movement::Reg
     constexpr std::size_t ClearedActors = 400;
     for (std::size_t index = 0; index < ClearedActors; ++index)
         world.Actors()[index].alive = false;
-    auto& hero = world.Actors()[static_cast<std::size_t>(world.Runtime().heroSlot)];
+    auto& hero = world.Actors()[static_cast<std::size_t>(world.HeroSlot())];
     const auto guildStatus = hero.guildStatus;
     const auto byte369 = hero.byte369;
     const auto byte370 = hero.byte370;
-    const Actors::ActorConstructionContext construction{Kernel::TerrainOf(resources), world.Runtime().map,
+    const Actors::ActorConstructionContext construction{Kernel::TerrainOf(resources), world.CurrentMap(),
                                                         Terrain::CullingScene::Game, resources.camera.fixedHeight};
     const auto built =
         Actors::ConstructActor(hero, Tables::PlayerSkeletonModel,
@@ -180,8 +180,7 @@ Core::Expected<void, std::string> RebuildRegenHero(const Protocol::Movement::Reg
     hero.byte370 = byte370;
     hero.key = playerKey;
     {
-        const Models::LogicalAccess own(world.Runtime().ownRecordDepth, resources.cloth.random,
-                                        Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random, Models::OwnRecordCloseRandoms);
         hero.skin = 0;
         hero.characterClass = world.OwnCharacter().characterClass;
     }
@@ -199,18 +198,18 @@ Core::Expected<void, std::string> RebuildRegenHero(const Protocol::Movement::Reg
 Core::Expected<void, std::string> ChangeRegenMap(const Protocol::Movement::Regen& reply, std::uint16_t playerKey,
                                                  Kernel::ActorState& hero, const Kernel::WorldEntryResources& resources)
 {
-    const auto oldMap = resources.world.Runtime().map;
+    const auto oldMap = resources.world.CurrentMap();
     if (oldMap == Maps::MapId{reply.map})
         return {};
     if (auto loaded = LoadTransitionMap(reply.map, playerKey, resources); !loaded.HasValue())
         return loaded;
-    if (IsChaosCastle(oldMap) || IsChaosCastle(resources.world.Runtime().map))
+    if (IsChaosCastle(oldMap) || IsChaosCastle(resources.world.CurrentMap()))
     {
         if (auto dressed = Actors::DressTransitionHero(Actors::PublishedHero(resources), resources);
             !dressed.HasValue())
             return dressed;
     }
-    if (!IsChaosCastle(resources.world.Runtime().map))
+    if (!IsChaosCastle(resources.world.CurrentMap()))
     {
         Kernel::WorldRuntime& runtime = resources.world.Runtime();
         runtime.StopSound(Sound::ChaosCastleSound, true);
@@ -248,7 +247,7 @@ Core::Expected<void, std::string> ApplyTeleport(const Protocol::Movement::Telepo
         return finished;
     // 0x4c830c..0x4c831c: con el gate (pkt[3]) en algo, 0x65dc30, el cartel con el nombre del mapa.
     auto& runtime = resources.world.Runtime();
-    Hud::ShowTheMapBanner(runtime.hud.mapBanner, runtime.map);
+    Hud::ShowTheMapBanner(runtime.hud.mapBanner, resources.world.CurrentMap());
     return {};
 }
 Core::Expected<void, std::string> ApplyRegen(const Protocol::Movement::Regen& reply, std::uint16_t playerKey,
@@ -262,7 +261,7 @@ Core::Expected<void, std::string> ApplyRegen(const Protocol::Movement::Regen& re
     if (auto rebuilt = RebuildRegenHero(reply, playerKey, resources); !rebuilt.HasValue())
         return rebuilt;
     ClearTransitionActorsAndItems(playerKey, resources);
-    auto& hero = world.Actors()[static_cast<std::size_t>(world.Runtime().heroSlot)];
+    auto& hero = world.Actors()[static_cast<std::size_t>(world.HeroSlot())];
     if (auto changed = ChangeRegenMap(reply, playerKey, hero, resources); !changed.HasValue())
         return changed;
     if (auto raven = RecreateTransitionRaven(hero, resources); !raven.HasValue())
@@ -273,7 +272,7 @@ Core::Expected<void, std::string> ApplyRegen(const Protocol::Movement::Regen& re
                            ? 1
                            : 0;
     // 0x4c5048..0x4c504e: 0x65dc30, el cartel con el nombre del mapa, antes de cerrar las ventanas (0x657a90).
-    Hud::ShowTheMapBanner(world.Runtime().hud.mapBanner, world.Runtime().map);
+    Hud::ShowTheMapBanner(world.Runtime().hud.mapBanner, world.CurrentMap());
     if (auto closed = CloseTransitionWindows(resources); !closed.HasValue())
         return closed;
     return {};

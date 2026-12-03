@@ -195,8 +195,8 @@ protected:
         m_world = std::make_unique<WorldState>();
         m_random = CrtRandom(Seed);
         m_sent.clear();
-        Runtime().map = Client::Maps::MapId{map};
-        Runtime().hero = 0;
+        m_world->CurrentMap() = Client::Maps::MapId{map};
+        m_world->SetHero(0);
         ActorState& hero = Actor(0, "Hornero", 0x0042);
         hero.word1f2 = 0xffff;
         hero.type = Client::Tables::PlayerSkeletonModel;

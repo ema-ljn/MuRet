@@ -195,7 +195,7 @@ Core::Expected<void, std::string> WizardBranch::SendTheMagicAttack(std::uint16_t
 // 0x5897b7..0x58a117: true if it continues to 0x57ce80, with the own record already closed.
 Core::Expected<bool, std::string> WizardBranch::PassesTheHead()
 {
-    const Models::LogicalAccess own(m_runtime.ownRecordDepth, m_context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(m_world.OwnRecordDepth(), m_context.random, Models::OwnRecordCloseRandoms);
     // 0x58982d..0x58987d: 0x3a and 0x28 cost what 0x28 costs, and 0x28 without stamina.
     const bool charged = m_skill == ReleasedChargedSkill || m_skill == ChargedSkill;
     const auto cost = SkillCostOf(charged ? ChargedSkill : m_skill, m_context, charged ? "0x589866" : "0x58984c");
@@ -670,7 +670,7 @@ Core::Expected<void, std::string> WizardBranch::UseTheWizardOnly()
 // 0x593051..0x593873: Teleport (6) to the target's cell (0x77e1ba8, 0x77e1bac).
 Core::Expected<void, std::string> WizardBranch::Teleport()
 {
-    if (m_runtime.cursorItemCount > 0 || (m_hero.flags78 & FrozenHeroFlag) == FrozenHeroFlag || CannotTeleport(m_hero))
+    if (m_world.Cursor().count > 0 || (m_hero.flags78 & FrozenHeroFlag) == FrozenHeroFlag || CannotTeleport(m_hero))
         return {};
     // 0x5930be..0x5930f9: the TerrainWall of 0x5f82a0 (both with & 0xff) without 0x20 or 0x40.
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(m_context.terrain);
@@ -738,7 +738,7 @@ Core::Expected<void, std::string> WizardBranch::TeleportTheAlly()
             return {};
     }
     // 0x592660..0x592799.
-    if (m_runtime.cursorItemCount > 0 || CannotTeleport(target))
+    if (m_world.Cursor().count > 0 || CannotTeleport(target))
         return {};
     const auto heroX =
         Math::OriginalFtolLow(static_cast<double>(m_hero.position.x) * static_cast<double>(CellReciprocal));
@@ -776,7 +776,7 @@ Core::Expected<void, std::string> WizardBranch::TeleportTheAlly()
         std::uint32_t wall = terrain.attributes->cells[static_cast<std::size_t>(index)];
         if ((wall & 0x20u) == 0x20u)
             wall -= 0x20u;
-        if (m_runtime.map == CastleSiegeMap)
+        if (m_world.CurrentMap() == CastleSiegeMap)
         {
             // 0x59283b..0x5928de: the published hero's X (0x412810/0x40b800) and Y (0x4e7e40).
             Kernel::ActorState& published = m_world.Hero();

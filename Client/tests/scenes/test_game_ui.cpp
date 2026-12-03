@@ -152,7 +152,7 @@ TEST(GameUiTest, TheBaseStepDrawsTheSkillBarTheSlotGatesAndTheAnyPanelTail)
     const auto stepped = tested.Step();
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(tested.random.State(), expected.State());
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     EXPECT_EQ(tested.Ui().mouseOnUi, 0);
     EXPECT_EQ(tested.Ui().skillTooltip, -1);
 }
@@ -312,7 +312,7 @@ TEST(GameUiTest, TheCrywolfResultsTakeEveryClickOnlyInCrywolf)
             const auto owned = std::make_unique<SteppingUi>();
             SteppingUi& tested = *owned;
             Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-            runtime.map = Client::Maps::MapId{map};
+            tested.world.CurrentMap() = Client::Maps::MapId{map};
             runtime.crywolf.ui.byte723bf9 = 1;
             tested.Click();
             ASSERT_TRUE(tested.Step(x, y).HasValue());
@@ -328,7 +328,7 @@ TEST(GameUiTest, TheCrywolfResultsTakeEveryClickOnlyInCrywolf)
     }
     // Without the results, the click goes on.
     SteppingUi tested;
-    tested.world.Runtime().map = Client::Maps::MapId{CrywolfMap};
+    tested.world.CurrentMap() = Client::Maps::MapId{CrywolfMap};
     tested.Click();
     ASSERT_TRUE(tested.Step(320, 310).HasValue());
     EXPECT_TRUE(tested.world.Runtime().mouse.leftHeld);
@@ -340,7 +340,7 @@ TEST(GameUiTest, TheCrywolfResultsTakeEveryClickOnlyInCrywolf)
     EXPECT_FALSE(tested.world.Runtime().mouse.leftHeld);
     EXPECT_EQ(tested.world.Runtime().crywolf.ui.byte723a44, 1);
     // Another click needs the button released first (0x4b3ce3).
-    tested.world.Runtime().map = Client::Maps::MapId{2};
+    tested.world.CurrentMap() = Client::Maps::MapId{2};
     Client::Kernel::LatchTheLeftButton(tested.world.Runtime().mouse, false, false);
     tested.Click();
     ASSERT_TRUE(tested.Step(320, 310).HasValue());
@@ -508,7 +508,7 @@ TEST(GameUiTest, TheSkillBarButtonTogglesTheList)
     EXPECT_EQ(tested.Ui().skillTooltipX, 0x140);
     EXPECT_EQ(tested.Ui().skillTooltipY, 0x1bc);
     EXPECT_FALSE(tested.world.Runtime().mouse.pendingClick);
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
 }
 
 // A made-up Skill.bmd: the skills of `hidden` with +0x31 at 1 (the ones the list does not show).
@@ -552,7 +552,7 @@ TEST(GameUiTest, TheOpenSkillListReadsEachSkillAndCentersTheShownOnes)
     EXPECT_EQ(tested->Ui().skillTooltipY, 0x172);
     EXPECT_EQ(tested->Ui().mouseOnUi, 1);
     EXPECT_EQ(tested->Ui().skillListOpen, 1);
-    EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
 }
 
 TEST(GameUiTest, TheOpenSkillListWithoutSkillBmdIsACut)
@@ -682,7 +682,7 @@ TEST(GameUiTest, TheDigitsDropTheAutoTargetsOutsideTheArenaMaps)
     {
         auto tested = std::make_unique<SteppingUi>();
         auto& runtime = tested->world.Runtime();
-        runtime.map = Client::Maps::MapId{static_cast<std::int32_t>(map)};
+        tested->world.CurrentMap() = Client::Maps::MapId{static_cast<std::int32_t>(map)};
         tested->Ui().autoAttack = true;
         tested->world.OwnCharacter().SetSkillAt(0, 6);
         tested->world.OwnCharacter().skillKeys[0].fill(0xff);
@@ -1003,7 +1003,7 @@ public:
     {
         return Client::Hud::PickInTheFrame(FramePickingContext{.world = world,
                                                                .random = random,
-                                                               .ownRecordDepth = world.Runtime().ownRecordDepth,
+                                                               .ownRecordDepth = world.OwnRecordDepth(),
                                                                .targets = world.Runtime().selectedTargets,
                                                                .altDown = alt,
                                                                .cameraPosition = {}});
@@ -1428,7 +1428,7 @@ TEST(GameUiTest, ThePreviousMonsterStaysOutsideTheMapSix)
     ASSERT_TRUE(tested.Pick().HasValue());
     EXPECT_EQ(runtime.selectedTargets[2], 5);
     EXPECT_EQ(runtime.selectedTargets[4], 5);
-    runtime.map = Client::Maps::MapId{6};
+    tested.world.CurrentMap() = Client::Maps::MapId{6};
     ASSERT_TRUE(tested.Pick().HasValue());
     EXPECT_EQ(runtime.selectedTargets[2], -1);
     EXPECT_EQ(runtime.selectedTargets[4], -1);

@@ -78,9 +78,10 @@ void PutTheAction(Kernel::ActorState& actor, std::uint8_t action)
 }
 
 // 0x42d890(c, c): outside map 30, 0. In map 30, by +0x376.
-bool FinishTheCastleObject(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldRuntime& runtime)
+bool FinishTheCastleObject(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldRuntime& runtime,
+                           Maps::MapId map)
 {
-    if (runtime.map != CastleMap)
+    if (map != CastleMap)
         return false;
     switch (actor.word376)
     {
@@ -149,7 +150,8 @@ float ModelSpeedOf(std::uint16_t type, std::uint8_t action, float frame, float s
 
 Core::Expected<ModelActionEnd, std::string> FinishTheModelAction(Kernel::ActorState& actor,
                                                                  const Models::Skeleton& skeleton,
-                                                                 Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
+                                                                 Kernel::WorldRuntime& runtime, Maps::MapId map,
+                                                                 Crt::CrtRandom& random)
 {
     const std::uint16_t type = actor.type;
     if (type == NamedModel)
@@ -157,9 +159,9 @@ Core::Expected<ModelActionEnd, std::string> FinishTheModelAction(Kernel::ActorSt
         actor.animation.action = 1;
         return ModelActionEnd::Done;
     }
-    if (FinishTheCastleObject(actor, skeleton, runtime))
+    if (FinishTheCastleObject(actor, skeleton, runtime, map))
         return ModelActionEnd::AdvanceAgain;
-    if (runtime.map == DungeonMap && type == DungeonModel)
+    if (map == DungeonMap && type == DungeonModel)
     {
         SetModelAction(actor, skeleton, 0);
         return ModelActionEnd::Done;

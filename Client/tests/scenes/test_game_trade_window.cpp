@@ -211,7 +211,7 @@ struct Game
         hero.key = HeroKey;
         hero.byte88 = 1;
         Name(hero.name, "Tejon");
-        world.Runtime().hero = 0;
+        world.SetHero(0);
         world.Runtime().drawingEnabled = true;
         Client::Social::ClearTheTradeForSelection(world.Runtime().trade);
     }
@@ -255,7 +255,7 @@ protected:
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, map);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = Client::Maps::MapId{map};
+        game->world.CurrentMap() = Client::Maps::MapId{map};
         TheOtherArrives();
         sprites.Begin(Screen640);
     }

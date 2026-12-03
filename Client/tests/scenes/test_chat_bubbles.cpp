@@ -257,7 +257,7 @@ TEST_F(ChatBubblesTest, ALongGuildLineSpillsIntoTheShopTitle)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         NameTheGuild(*m_world, 3, "", "Horneros");
         m_world->Runtime().personalShop.titles[4] =
             Client::Kernel::ShopTitle{.key = 0x0444, .name = "Tordo", .title = "Vendo"};

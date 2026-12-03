@@ -291,7 +291,7 @@ std::uint64_t StateOf(const Kernel::WorldState& world)
 {
     Fnv1aWriter writer;
     const Kernel::WorldRuntime& runtime = world.Runtime();
-    writer.Add(runtime.map);
+    writer.Add(world.CurrentMap());
     const auto actors = world.Actors();
     for (std::size_t index = 0; index < actors.size(); ++index)
     {

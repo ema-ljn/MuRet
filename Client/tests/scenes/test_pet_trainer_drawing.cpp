@@ -154,7 +154,7 @@ protected:
         Client::Kernel::ActorState& hero = m_world->Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = m_world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = runtime.hud,
@@ -216,7 +216,7 @@ TEST_F(PetTrainerDrawingTest, TheMenuDrawsItsTitleLinesAndLabels)
     {
         SCOPED_TRACE(map);
         Restart();
-        Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         ASSERT_TRUE(Draw(1, 0x103, 0xb4).HasValue());
         EXPECT_EQ(m_random.State(), Seed);
         EXPECT_EQ(QuadsOf(m_sprites), (std::vector<int>{0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfc, 0xfc, 0xf0, 0xf0, 0x118}));
@@ -269,7 +269,7 @@ TEST_F(PetTrainerDrawingTest, TheRecoveryQuotesEachPetWithItsRecordCloses)
     {
         SCOPED_TRACE(map);
         Restart();
-        Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         Runtime().items.field78abb10 = 1;
         m_world->OwnCharacter().equipment[HorseSlot] = ItemState{.id = Horse, .durability = 100, .occupied = 1};
         m_world->OwnCharacter().zen = 0;
@@ -277,7 +277,7 @@ TEST_F(PetTrainerDrawingTest, TheRecoveryQuotesEachPetWithItsRecordCloses)
         const auto drawn = Draw(2, 0x103, 0x96);
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(m_random.State(), expected.State());
-        EXPECT_EQ(Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(m_world->OwnRecordDepth(), 0);
         EXPECT_EQ(Runtime().items.field78abb10, 0);
         EXPECT_EQ(QuadsOf(m_sprites), (std::vector<int>{0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfc, 0xfc, 0xf0, 0xf0, 0x118}));
         ASSERT_EQ(m_text.texts.size(), 6u);
@@ -322,7 +322,7 @@ TEST_F(PetTrainerDrawingTest, TheBoxWithoutAMixShowsTheEmptyName)
     {
         SCOPED_TRACE(map);
         Restart();
-        Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         Runtime().npcGrids.trainerBox[1] = ItemState{.id = 0x1c0d, .occupied = 1};
         Runtime().castleSiege.taxes.chaosBox = 4;
         Runtime().panels.delegated.field724584 = 0;

@@ -5,6 +5,8 @@
 #include "Tables/PlayerModels.h"
 
 #include "Crt/CrtRandom.h"
+#include "Kernel/CursorItem.h"
+#include "Maps/MapId.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
@@ -21,6 +23,7 @@
 
 #include <glm/ext/vector_float3.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -77,6 +80,76 @@ OwnInventory& WorldState::Inventory()
 const OwnInventory& WorldState::Inventory() const
 {
     return m_context.Inventory();
+}
+
+std::size_t WorldState::HeroIndex() const
+{
+    return m_context.HeroIndex();
+}
+
+void WorldState::SetHero(std::size_t index)
+{
+    m_context.SetHero(index);
+}
+
+std::int32_t& WorldState::HeroSlot()
+{
+    return m_context.HeroSlot();
+}
+
+const std::int32_t& WorldState::HeroSlot() const
+{
+    return m_context.HeroSlot();
+}
+
+std::int32_t& WorldState::HeroCellLayer()
+{
+    return m_context.HeroCellLayer();
+}
+
+const std::int32_t& WorldState::HeroCellLayer() const
+{
+    return m_context.HeroCellLayer();
+}
+
+std::uint8_t& WorldState::OwnRecordDepth()
+{
+    return m_context.OwnRecordDepth();
+}
+
+const std::uint8_t& WorldState::OwnRecordDepth() const
+{
+    return m_context.OwnRecordDepth();
+}
+
+std::array<std::uint8_t, 256>& WorldState::SkillDepths()
+{
+    return m_context.SkillDepths();
+}
+
+const std::array<std::uint8_t, 256>& WorldState::SkillDepths() const
+{
+    return m_context.SkillDepths();
+}
+
+CursorItem& WorldState::Cursor()
+{
+    return m_context.Cursor();
+}
+
+const CursorItem& WorldState::Cursor() const
+{
+    return m_context.Cursor();
+}
+
+Maps::MapId& WorldState::CurrentMap()
+{
+    return m_context.CurrentMap();
+}
+
+const Maps::MapId& WorldState::CurrentMap() const
+{
+    return m_context.CurrentMap();
 }
 
 WorldRuntime& WorldState::Runtime()
@@ -213,7 +286,7 @@ void WorldState::PrepareSelectedActor(const Protocol::FrontEnd::CharacterEntry& 
     WorldRuntime& runtime = m_context.Runtime();
     {
         OwnCharacterRecord& own = m_context.OwnCharacter();
-        const Models::LogicalAccess access(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess access(m_context.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
         own.level = chosen.level;
         own.characterClass = Protocol::FrontEnd::CharacterClassOf(chosen.classByte);
         own.skin = 0;

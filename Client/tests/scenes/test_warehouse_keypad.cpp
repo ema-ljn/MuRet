@@ -153,7 +153,7 @@ protected:
     WarehouseKeypadTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         // A made-up shuffled keypad.
         Runtime().warehouseLock.keypad = {7, 3, 9, 0, 5, 1, 8, 2, 6, 4};
     }
@@ -171,7 +171,7 @@ protected:
         Client::Kernel::ActorState& hero = m_world->Hero();
         GameHudContext context{.world = *m_world,
                                .random = m_random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = m_world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = runtime.hud,

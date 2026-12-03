@@ -81,15 +81,15 @@ Core::Expected<void, std::string> RecalculateTheStats(const Kernel::WorldEntryRe
     Kernel::WorldState& world = resources.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
     Crt::CrtRandom& random = resources.cloth.random;
-    const Models::LogicalAccess access(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     return Player::RecalculateOwnStats(world.OwnCharacter(),
                                        Player::OwnStatsContext{.itemSetTables = resources.itemSetTables,
                                                                .itemSets = &world.ItemSets(),
                                                                .items = resources.items,
                                                                .publishedHero = world.Hero(),
-                                                               .ownRecordAccesses = runtime.ownRecordDepth,
+                                                               .ownRecordAccesses = world.OwnRecordDepth(),
                                                                .random = random,
-                                                               .held = Player::HeldItemOf(runtime),
+                                                               .held = Player::HeldItemOf(world.Cursor()),
                                                                .scan505820 = runtime.fullSetScan});
 }
 
@@ -125,7 +125,7 @@ void TheHorse(const Protocol::Pets::PetInfoReply& reply, const Kernel::WorldEntr
     if (reply.kind == LevelUpKind || reply.kind == LastKind)
         world.Hero().byte8 = static_cast<std::uint8_t>(reply.kind + KindToRiderByte);
     UpdatePetStats(Kernel::DarkHorsePetStats, world, random);
-    const Models::LogicalAccess access(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     Kernel::ItemState& item = world.OwnCharacter().equipment[HorseEquipmentSlot];
     if (item.id == DarkHorseItem)
         Items::AddTheDarkHorseOption(item, resources);

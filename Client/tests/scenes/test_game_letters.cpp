@@ -1054,7 +1054,7 @@ class GameLettersMapsTest : public GameLettersTest, public ::testing::WithParamI
 // 0x637680), without drawing rand().
 TEST_P(GameLettersMapsTest, TheChatAndItsRowInTheWindowListAreDrawnInEveryMap)
 {
-    Runtime().map = Client::Maps::MapId{GetParam()};
+    m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
     const std::int32_t chatId = JoinARoomWithTordo();
     ASSERT_NE(chatId, 0);
     ASSERT_TRUE(Client::Messenger::In::ApplyFriendState(
@@ -1106,7 +1106,7 @@ TEST_P(GameLettersMapsTest, TheChatAndItsRowInTheWindowListAreDrawnInEveryMap)
 // drawing rand().
 TEST_P(GameLettersMapsTest, TheLongLinesOfAChatAndOfALetterAreWrappedInEveryMap)
 {
-    Runtime().map = Client::Maps::MapId{GetParam()};
+    m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
     const std::int32_t chatId = JoinARoomWithTordo();
     ASSERT_NE(chatId, 0);
     constexpr std::string_view Said =

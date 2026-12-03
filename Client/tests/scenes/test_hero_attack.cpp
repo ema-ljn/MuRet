@@ -82,8 +82,8 @@ protected:
     {
         m_random = CrtRandom(Seed);
         m_sent.clear();
-        Runtime().map = Client::Maps::MapId{map};
-        Runtime().hero = HeroIndex;
+        m_world->CurrentMap() = Client::Maps::MapId{map};
+        m_world->SetHero(HeroIndex);
         ActorState& hero = Hero();
         hero = Client::Tests::UnarmedPlayer();
         hero.alive = true;
@@ -722,9 +722,9 @@ TEST_F(HeroAttackTest, NothingIsAttackableWithAnItemOnTheCursorOrWithoutAChosen)
 {
     EXPECT_FALSE(Client::Combat::IsAttackable(*m_world, true).Value());
     Chosen(TargetIndex);
-    Runtime().cursorItemCount = 1;
+    m_world->Cursor().count = 1;
     EXPECT_FALSE(Client::Combat::IsAttackable(*m_world, true).Value());
-    Runtime().cursorItemCount = -1;
+    m_world->Cursor().count = -1;
     EXPECT_TRUE(Client::Combat::IsAttackable(*m_world, false).Value());
 
     Runtime().selectedTargets[2] = 401;
@@ -735,7 +735,7 @@ TEST_F(HeroAttackTest, InChaosCastleEveryoneButTheHeroIsAttackable)
 {
     for (const std::int32_t map : {18, 23})
     {
-        Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         ActorState& other = Chosen(20);
         other.byte88 = 0;
         EXPECT_TRUE(Client::Combat::IsAttackable(*m_world, false).Value());
@@ -751,7 +751,7 @@ TEST_F(HeroAttackTest, MonstersAndPlayersFollowTheRules)
     Chosen(TargetIndex);
     for (const std::int32_t map : {0, 2})
     {
-        Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         EXPECT_TRUE(Client::Combat::IsAttackable(*m_world, false).Value());
     }
     Runtime().guild.warOn = 1;

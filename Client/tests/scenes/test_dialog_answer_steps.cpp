@@ -86,7 +86,7 @@ public:
     explicit AnsweringDialogs(Client::Maps::MapId map, std::int32_t id)
     {
         auto& runtime = world->Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world->CurrentMap() = Client::Maps::MapId{map};
         runtime.dialogs.current = id;
         runtime.dialogs.pending = 0x8a;
         runtime.lastSoundId = Client::Audio::SoundId{Silent};
@@ -151,7 +151,7 @@ public:
     // The rand() of a step with nothing chosen, from the current state (on a copy of the world).
     [[nodiscard]] CrtRandom QuietStep() const
     {
-        AnsweringDialogs quiet(world->Runtime().map, world->Runtime().dialogs.current);
+        AnsweringDialogs quiet(world->CurrentMap(), world->Runtime().dialogs.current);
         quiet.world->Runtime().panels = world->Runtime().panels;
         quiet.OpenWithTheButtons();
         quiet.random = random;
@@ -195,7 +195,7 @@ TEST(DialogAnswerStepsTest, TheChaosCastleYesSendsTheEntryWithTheItemLevelAndSlo
         AnsweringDialogs tested(Client::Maps::MapId{map}, Client::Ui::ChaosCastleDialog);
         tested.OpenWithTheButtons();
         tested.Runtime().items.dialogItem.scalar1Low = (5u << 3) | 2u;
-        tested.Runtime().slot78a6758 = 0x114;
+        tested.world->Cursor().slot78a6758 = 0x114;
         const CrtRandom quiet = tested.QuietStep();
 
         ASSERT_TRUE(tested.Click(YesX, ChaosCastleY).HasValue());
@@ -328,7 +328,7 @@ TEST(DialogAnswerStepsTest, TheLuckAnswersUseTheItemOrSayWhyNot)
             AnsweringDialogs used(Client::Maps::MapId{map}, Client::Ui::ItemNameWithLuckDialog);
             used.OpenWithTheButtons();
             used.Runtime().items.dialogItemCell = LuckItemCell;
-            used.Runtime().slot78a6758 = 0x73;
+            used.world->Cursor().slot78a6758 = 0x73;
             used.Runtime().ui.field78abb26 = 7;
             const CrtRandom usedQuiet = used.QuietStep();
             ASSERT_TRUE(used.Click(x, LuckY).HasValue());

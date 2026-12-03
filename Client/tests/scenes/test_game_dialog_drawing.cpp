@@ -124,7 +124,7 @@ class DrawingDialogs
 public:
     explicit DrawingDialogs(std::int32_t map)
     {
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         sprites.Begin(Screen640);
     }
 
@@ -133,7 +133,7 @@ public:
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
         GameHudContext context{.world = world,
                                .random = random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = world.OwnRecordDepth(),
                                .cellXDepth = cellDepth,
                                .cellYDepth = cellDepth,
                                .hud = runtime.hud,

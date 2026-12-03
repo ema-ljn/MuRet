@@ -108,9 +108,9 @@ struct FrameWorld
 {
     explicit FrameWorld(std::int32_t map)
     {
-        world.Runtime().map = Client::Maps::MapId{map};
-        world.Runtime().hero = HeroSlot;
-        world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
+        world.CurrentMap() = Client::Maps::MapId{map};
+        world.SetHero(HeroSlot);
+        world.HeroSlot() = static_cast<std::int32_t>(HeroSlot);
         world.Runtime().skills.threshold = FullThreshold;
         world.OwnCharacter().ClearEquipmentForEntry();
         // 0x4fc450's timers far from 0, as in test_attack_step.cpp.

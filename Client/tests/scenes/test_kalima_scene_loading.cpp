@@ -6,7 +6,6 @@
 #include "Assets/TerrainTiles.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Core/Expected.h"
 #include "Data/Textures/TextureSet.h"
 #include "Data/Textures/Texture.h"
@@ -69,7 +68,7 @@ protected:
     std::filesystem::path m_root = Client::Tests::RepoDataDir();
     Client::Core::Expected<void, std::string> Load(std::uint8_t map, const std::filesystem::path& root)
     {
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         return Client::Session::LoadMap(map, {.dataRoot = root,
                                               .world = *m_world,
                                               .terrain = m_terrain,

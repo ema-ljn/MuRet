@@ -31,7 +31,7 @@ void ClearSelectionInventory(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
     {
         // The close of 0x5bc092 comes before the independent access of 0x633f96.
-        const Models::LogicalAccess access(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
         Clear(world.OwnCharacter().equipment);
     }
     Clear(world.Inventory().cells);

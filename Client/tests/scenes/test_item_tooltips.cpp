@@ -291,7 +291,7 @@ protected:
                                                    std::uint8_t grid = 0)
     {
         GameHudContext context = Context();
-        const Client::Models::LogicalAccess own(world.Runtime().ownRecordDepth, random, OwnRecordCloseRandoms);
+        const Client::Models::LogicalAccess own(world.OwnRecordDepth(), random, OwnRecordCloseRandoms);
         return Client::Tooltips::DrawTheItemTooltip(
             Client::Tooltips::ItemTooltipContext{.hud = context, .x = x, .y = y, .item = item, .grid = grid});
     }
@@ -324,7 +324,7 @@ protected:
     Client::Core::Expected<void, std::string> Repair(ItemState item, std::int32_t x = 320, std::int32_t y = 300)
     {
         GameHudContext context = Context();
-        const Client::Models::LogicalAccess own(world.Runtime().ownRecordDepth, random, OwnRecordCloseRandoms);
+        const Client::Models::LogicalAccess own(world.OwnRecordDepth(), random, OwnRecordCloseRandoms);
         return Client::Tooltips::DrawTheRepairTooltip(
             Client::Tooltips::ItemTooltipContext{.hud = context, .x = x, .y = y, .item = item});
     }
@@ -404,8 +404,8 @@ TEST_F(ItemTooltipsTest, AnExcellentWeaponListsItsLinesForAKnightOfItsClass)
                  {"\n", 0, StaleBold}},
                 5);
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
-    EXPECT_EQ(world.Runtime().skillDepths[0], 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
+    EXPECT_EQ(world.SkillDepths()[0], 0);
     // The box draws the lines that are not "\n", up to the first empty one.
     EXPECT_EQ(DrawnTexts(),
               (std::vector<std::string>{"Brillante Hoja Gris +9", "Golpe: 20 ~ 28", "Ritmo 20", "Vida util 25/51",
@@ -596,7 +596,7 @@ TEST_F(ItemTooltipsTest, TheChaosCastleArmorListsTheLevelsAndMarksTheOneOfTheHer
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     ExpectLines(ChaosCastleLines(ChaosCastleRows, 1), 4);
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 // 0x5b63c0..0x5b63d0: the hero's class (+0x1d4 & 7), without the evolution.
@@ -673,7 +673,7 @@ TEST_F(ItemTooltipsTest, TheLostMapListsTheKalimasAndMarksTheOneOfItsLevel)
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     ExpectLines(KalimaLines(KalimaRows, 2, std::nullopt), 3);
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 // 0x43818b..0x4381d8: with the own level below the minimum of its table's first row (40, or 20 with classes 3 and 4),
@@ -740,7 +740,7 @@ TEST_F(ItemTooltipsTest, TheChaosCastleArmorOpensTheOwnRecordForTheLevel)
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_EQ(Lines().colors[FirstChaosCastleRow + 1], HighlightedRow);
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 // 0x5b3824..0x5b3852: the level 2 ticket (0x1c0c), sprintf(line, "%s" (0x6c99e4), 0x6c9350 + D+0x1a · 100): the prize
@@ -805,7 +805,7 @@ TEST_F(ItemTooltipsTest, TheTooltipsDrawTheBodyOfTheHoveredItemWithTheOwnRecordO
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_EQ(DrawnTexts(), (std::vector<std::string>{"Gema Uno", "Gema para mejorar"}));
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 // 0x5f7dfe..0x5f7f12: with no hovered item, the sale's warning (0x78abb14 at 1) and the mouse over the dialog's item
@@ -814,7 +814,7 @@ TEST_F(ItemTooltipsTest, TheTooltipsDrawTheBodyOfTheHoveredItemWithTheOwnRecordO
 TEST_F(ItemTooltipsTest, TheSaleWarningShowsTheCursorItemUnderTheMouse)
 {
     Client::Kernel::WorldRuntime& runtime = world.Runtime();
-    runtime.cursorItem.id = Jewel;
+    world.Cursor().item.id = Jewel;
     runtime.trade.warningKind = 1;
     mouse = {.x = 245, .y = 174};
     const CrtRandom expected = Advanced(random, OwnRecordCloseRandoms + NpcShopQuery + SkillAccess);
@@ -825,7 +825,7 @@ TEST_F(ItemTooltipsTest, TheSaleWarningShowsTheCursorItemUnderTheMouse)
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_EQ(DrawnTexts(), (std::vector<std::string>{"Gema Uno", "Gema para mejorar"}));
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(runtime.ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 
     text.texts.clear();
     mouse = {.x = 285, .y = 174};
@@ -872,7 +872,7 @@ TEST_F(ItemTooltipsTest, TheBlueBoxReadsTheManaOfItsSkillAndCountsItsLineAsAHalf
                  {"Abrir", 3, StaleBold}},
                 5);
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().skillDepths[BlueBoxSkill], 0);
+    EXPECT_EQ(world.SkillDepths()[BlueBoxSkill], 0);
 }
 
 TEST_F(ItemTooltipsTest, TheTicketKeepsItsTooltipWithTheNpcShopOpen)
@@ -896,7 +896,7 @@ TEST_F(ItemTooltipsTest, TheNpcShopGridShowsTheBuyingPriceWithTheTax)
     for (const std::int32_t map : {0, 2, 3})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().panels.npcShop = 1;
         world.Runtime().castleSiege.taxes.shop = 3;
         const ItemState item = ExcellentWeapon();
@@ -1022,7 +1022,7 @@ class PersonalShopPriceTest : public ItemTooltipsTest, public ::testing::WithPar
 protected:
     void SetUp() override
     {
-        world.Runtime().map = Client::Maps::MapId{GetParam()};
+        world.CurrentMap() = Client::Maps::MapId{GetParam()};
     }
 
     // The gem in cell (2, 1) of the grid, with the shop in `mode` (0x6c931c) and the mouse over it.
@@ -1072,7 +1072,7 @@ TEST_P(PersonalShopPriceTest, TheOwnShopShowsThePriceOfTheCell)
                  {"\n", 0, StaleBold}},
                 4);
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 // Another's with less zen (unsigned): the price in red from ten million and 423 in red and bold.
@@ -1187,7 +1187,7 @@ TEST_P(PersonalShopPriceTest, ThePriceOpensTheOwnRecord)
     random = before;
     ASSERT_TRUE(DrawWithTheRecordClosed(item).HasValue());
     EXPECT_EQ(random.State(), Advanced(withoutPrice, OwnRecordCloseRandoms).State());
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
 }
 
 INSTANTIATE_TEST_SUITE_P(Maps, PersonalShopPriceTest, ::testing::Values(std::uint8_t{0}, std::uint8_t{2}));

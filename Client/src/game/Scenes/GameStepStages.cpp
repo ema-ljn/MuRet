@@ -143,16 +143,15 @@ StageResult LookForTheSiegeSkill(GameFrame& frame)
 // selection (08 P-C41).
 StageResult LightTheWaves(GameFrame& frame)
 {
-    const Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     const Terrain::WorldTerrain* stepTerrain = &MapTerrain(frame);
-    if (runtime.map == Maps::CharacterSelectMap && frame.context.selection != nullptr &&
+    if (frame.context.world->CurrentMap() == Maps::CharacterSelectMap && frame.context.selection != nullptr &&
         frame.context.selection->Terrain() != nullptr)
         stepTerrain = frame.context.selection->Terrain();
     if (stepTerrain->lighting != nullptr)
         DynamicLight(frame).Update(*stepTerrain->lighting);
     if (frame.context.clock != nullptr)
         Terrain::UpdateWaves(frame.water, frame.context.clock->Now(), DynamicLight(frame).Range(),
-                             static_cast<std::uint8_t>(runtime.map));
+                             static_cast<std::uint8_t>(frame.context.world->CurrentMap()));
     return FrameFlow::Next;
 }
 

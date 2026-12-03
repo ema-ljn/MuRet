@@ -226,7 +226,7 @@ protected:
         Client::Kernel::WorldState& world = shop->world;
         Client::FrontEnd::ClearSelectionInventory(world, random);
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{GetParam()};
+        world.CurrentMap() = Client::Maps::MapId{GetParam()};
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
         runtime.panels.inventory = 1;
@@ -235,7 +235,7 @@ protected:
         // The chat log's corner outside the windows, as in test_trade_grids.cpp.
         runtime.hud.chatFrame.x = -10;
         runtime.hud.chatFrame.y = 0x65;
-        runtime.ownRecordDepth = 1;
+        world.OwnRecordDepth() = 1;
         // The window's corner, which its draw (0x5f306e) leaves before the first step.
         runtime.personalShop.windowX = ShopX;
         runtime.personalShop.windowY = 0;
@@ -689,10 +689,10 @@ TEST_P(PersonalShopWindowTest, TheClickPicksUpFromBothGridsWithTheOwnShop)
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(DrawnByTheStep(), QuietStepRandoms + CursorQueryRandoms);
     EXPECT_EQ(Runtime().ui.shopGridHovered, 0);
-    EXPECT_EQ(Runtime().cursorItemCount, 1);
-    EXPECT_EQ(Runtime().cursorItem.id, StaffType);
-    EXPECT_EQ(Runtime().cursorGrid, Client::Kernel::CursorGrid::Inventory);
-    EXPECT_EQ(Runtime().slot78a6758, 12 + static_cast<std::int32_t>(StaffCell));
+    EXPECT_EQ(shop->world.Cursor().count, 1);
+    EXPECT_EQ(shop->world.Cursor().item.id, StaffType);
+    EXPECT_EQ(shop->world.Cursor().grid, Client::Kernel::CursorGrid::Inventory);
+    EXPECT_EQ(shop->world.Cursor().slot78a6758, 12 + static_cast<std::int32_t>(StaffCell));
     for (const std::size_t cell : {StaffCell, StaffCell + 8, StaffCell + 16})
         EXPECT_EQ(InventoryCells()[cell].id, EmptyOwnItemId);
     EXPECT_EQ(Runtime().ui.hoveredItem.place, Client::Ui::HoveredItem::Place::None);
@@ -702,12 +702,12 @@ TEST_P(PersonalShopWindowTest, TheClickPicksUpFromBothGridsWithTheOwnShop)
     EXPECT_TRUE(sent.empty());
 
     // The shop's potion, with the cursor empty again.
-    Runtime().cursorItemCount = 0;
+    shop->world.Cursor().count = 0;
     stepped = Step(potionX, potionY, true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(Runtime().cursorItem.id, PotionType);
-    EXPECT_EQ(Runtime().cursorGrid, Client::Kernel::CursorGrid::PersonalShop);
-    EXPECT_EQ(Runtime().slot78a6758, 0x4c + static_cast<std::int32_t>(PotionCell));
+    EXPECT_EQ(shop->world.Cursor().item.id, PotionType);
+    EXPECT_EQ(shop->world.Cursor().grid, Client::Kernel::CursorGrid::PersonalShop);
+    EXPECT_EQ(shop->world.Cursor().slot78a6758, 0x4c + static_cast<std::int32_t>(PotionCell));
     EXPECT_EQ(ShopCells()[PotionCell].id, EmptyOwnItemId);
     EXPECT_TRUE(sent.empty());
 }
@@ -728,10 +728,10 @@ TEST_P(PersonalShopWindowTest, TheOtherShopAsksBeforeBuying)
     EXPECT_EQ(Runtime().dialogs.current, 0x94);
     EXPECT_EQ(std::string_view(Runtime().dialogBox.rows.data()), "aviso compra");
     EXPECT_EQ(Runtime().items.dialogItem.id, PotionType);
-    EXPECT_EQ(Runtime().slot78a6758, 0x4c + static_cast<std::int32_t>(PotionCell) + 2);
+    EXPECT_EQ(shop->world.Cursor().slot78a6758, 0x4c + static_cast<std::int32_t>(PotionCell) + 2);
     EXPECT_EQ(Runtime().trade.warningKind, 5);
     EXPECT_EQ(Runtime().trade.warningByte, 0xff);
-    EXPECT_EQ(Runtime().cursorItemCount, 0);
+    EXPECT_EQ(shop->world.Cursor().count, 0);
     EXPECT_EQ(ShopCells()[PotionCell + 2].id, PotionType);
     EXPECT_EQ(Runtime().ui.hoveredItem.place, Client::Ui::HoveredItem::Place::None);
     EXPECT_FALSE(Runtime().mouse.pendingClick);
@@ -775,8 +775,8 @@ TEST_P(PersonalShopWindowTest, TheOtherShopAsksBeforeBuying)
     Place(InventoryCells(), StaffCell, StaffType, 2, 3);
     stepped = Step(CenterOf(InventoryGridLeft, 1), CenterOf(InventoryGridTop, 2), true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(Runtime().cursorItem.id, StaffType);
-    EXPECT_EQ(Runtime().slot78a6758, 12 + static_cast<std::int32_t>(StaffCell));
+    EXPECT_EQ(shop->world.Cursor().item.id, StaffType);
+    EXPECT_EQ(shop->world.Cursor().slot78a6758, 12 + static_cast<std::int32_t>(StaffCell));
     EXPECT_EQ(Runtime().dialogs.current, 0);
 }
 
@@ -797,8 +797,8 @@ TEST_P(PersonalShopWindowTest, TheRightClickOpensThePriceDialog)
     EXPECT_EQ(Runtime().chatInput.dialogFieldLimit, 8);
     EXPECT_EQ(Runtime().chatInput.moneyField, 1);
     EXPECT_EQ(Runtime().items.dialogItem.id, PotionType);
-    EXPECT_EQ(Runtime().slot78a6758, 0x4c + static_cast<std::int32_t>(PotionCell));
-    EXPECT_EQ(Runtime().cursorGrid, Client::Kernel::CursorGrid::PersonalShop);
+    EXPECT_EQ(shop->world.Cursor().slot78a6758, 0x4c + static_cast<std::int32_t>(PotionCell));
+    EXPECT_EQ(shop->world.Cursor().grid, Client::Kernel::CursorGrid::PersonalShop);
     EXPECT_EQ(Runtime().ui.hoveredItem.place, Client::Ui::HoveredItem::Place::ShopCell);
     EXPECT_EQ(ShopCells()[PotionCell].id, PotionType);
 
@@ -809,8 +809,8 @@ TEST_P(PersonalShopWindowTest, TheRightClickOpensThePriceDialog)
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Runtime().dialogs.current, 0);
     EXPECT_EQ(Runtime().items.dialogItem.id, StaffType);
-    EXPECT_EQ(Runtime().slot78a6758, 0x4c + static_cast<std::int32_t>(StaffCell));
-    EXPECT_EQ(Runtime().cursorGrid, Client::Kernel::CursorGrid::Inventory);
+    EXPECT_EQ(shop->world.Cursor().slot78a6758, 0x4c + static_cast<std::int32_t>(StaffCell));
+    EXPECT_EQ(shop->world.Cursor().grid, Client::Kernel::CursorGrid::Inventory);
     EXPECT_EQ(InventoryCells()[StaffCell].id, StaffType);
     EXPECT_TRUE(sent.empty());
 }
@@ -825,7 +825,7 @@ TEST_P(PersonalShopWindowTest, DroppingOnTheShopAsksForThePrice)
     Place(InventoryCells(), StaffCell, StaffType, 2, 3);
     auto stepped = Step(CenterOf(InventoryGridLeft, 1), CenterOf(InventoryGridTop, 2), true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    ASSERT_EQ(Runtime().cursorItem.id, StaffType);
+    ASSERT_EQ(shop->world.Cursor().item.id, StaffType);
 
     // Without the click, the footprint marks on the shop's grid.
     const std::int32_t dropX = CenterOf(ShopGridLeft, 2);
@@ -843,7 +843,7 @@ TEST_P(PersonalShopWindowTest, DroppingOnTheShopAsksForThePrice)
     EXPECT_EQ(Shops().dialogMode, Client::PersonalShop::ShopPriceMode);
     EXPECT_EQ(Runtime().items.dialogItem.id, StaffType);
     EXPECT_EQ(Runtime().items.moveTarget, 0x4c + 2);
-    EXPECT_EQ(Runtime().cursorItemCount, 1);
+    EXPECT_EQ(shop->world.Cursor().count, 1);
     EXPECT_TRUE(sent.empty());
 
     // The price, below the value: warning 0x99 (0x5dc7d5) with the price written by 0x5b1130 in the first row and the
@@ -899,7 +899,7 @@ TEST_P(PersonalShopWindowTest, DroppingOnTheShopAsksForThePrice)
     Runtime().trade.warningByte = 2;
     stepped = Step(NowhereX, NowhereY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(Runtime().cursorItemCount, 0);
+    EXPECT_EQ(shop->world.Cursor().count, 0);
     EXPECT_EQ(InventoryCells()[StaffCell].id, StaffType);
     EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
     EXPECT_EQ(Shops().dialogMode, 0);
@@ -944,7 +944,7 @@ TEST_P(PersonalShopWindowTest, TheLowPriceWarningAnswers)
     EXPECT_TRUE(sent.empty());
 
     Runtime().dialogs.current = 0;
-    Runtime().slot78a6758 = 0x4c + 5;
+    shop->world.Cursor().slot78a6758 = 0x4c + 5;
     Runtime().chatInput.typedMoney = 7000;
     Runtime().trade.warningKind = 6;
     Runtime().trade.warningByte = 1;
@@ -969,13 +969,13 @@ TEST_P(PersonalShopWindowTest, MovingOutOfTheShopGridClosesTheShop)
     const std::int32_t potionY = CenterOf(ShopGridTop, 0);
     auto stepped = Step(potionX, potionY, true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    ASSERT_EQ(Runtime().cursorGrid, Client::Kernel::CursorGrid::PersonalShop);
+    ASSERT_EQ(shop->world.Cursor().grid, Client::Kernel::CursorGrid::PersonalShop);
 
     // To the same slot.
     stepped = Step(potionX, potionY, true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(DrawnByTheStep(), QuietStepRandoms + CursorQueryRandoms);
-    EXPECT_EQ(Runtime().cursorItemCount, 0);
+    EXPECT_EQ(shop->world.Cursor().count, 0);
     EXPECT_EQ(ShopCells()[PotionCell].id, PotionType);
     EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
     EXPECT_TRUE(sent.empty());
@@ -1013,16 +1013,16 @@ TEST_P(PersonalShopWindowTest, SomeDropsOnTheShopDoNothing)
     Place(InventoryCells(), 0, UntradableType, 0, 1);
     auto stepped = Step(CenterOf(InventoryGridLeft, 0), CenterOf(InventoryGridTop, 0), true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    ASSERT_EQ(Runtime().cursorItem.id, UntradableType);
+    ASSERT_EQ(shop->world.Cursor().item.id, UntradableType);
     stepped = Step(CenterOf(ShopGridLeft, 0), CenterOf(ShopGridTop, 0), true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Runtime().dialogs.current, 0);
-    EXPECT_EQ(Runtime().cursorItemCount, 1);
+    EXPECT_EQ(shop->world.Cursor().count, 1);
     EXPECT_FALSE(Runtime().mouse.pendingClick);
     EXPECT_TRUE(sent.empty());
 
     Shops().mode = Client::Kernel::OtherShopView;
-    Runtime().cursorItem.id = PotionType;
+    shop->world.Cursor().item.id = PotionType;
     stepped = Step(CenterOf(ShopGridLeft, 0), CenterOf(ShopGridTop, 0), true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Runtime().dialogs.current, 0);
@@ -1053,13 +1053,13 @@ TEST_P(PersonalShopWindowTest, TheWarningsAnswerBeforeTheCursorItem)
     Place(InventoryCells(), StaffCell, StaffType, 2, 3);
     stepped = Step(CenterOf(InventoryGridLeft, 1), CenterOf(InventoryGridTop, 2), true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    ASSERT_EQ(Runtime().cursorItemCount, 1);
+    ASSERT_EQ(shop->world.Cursor().count, 1);
     trade.warningKind = 3;
     trade.warningByte = 0xff;
     stepped = Step(CenterOf(InventoryGridLeft, 5), CenterOf(InventoryGridTop, 0), true);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(DrawnByTheStep(), QuietStepRandoms);
-    EXPECT_EQ(Runtime().cursorItemCount, 1);
+    EXPECT_EQ(shop->world.Cursor().count, 1);
     EXPECT_TRUE(Runtime().mouse.pendingClick);
     EXPECT_TRUE(sent.empty());
 
@@ -1069,7 +1069,7 @@ TEST_P(PersonalShopWindowTest, TheWarningsAnswerBeforeTheCursorItem)
     trade.warningByte = 2;
     stepped = Step(NowhereX, NowhereY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
-    EXPECT_EQ(Runtime().cursorItemCount, 0);
+    EXPECT_EQ(shop->world.Cursor().count, 0);
     EXPECT_EQ(InventoryCells()[StaffCell].id, StaffType);
     for (const auto& [kind, opcode] : {std::pair<std::int32_t, int>{1, 0x33}, {2, 0x86}, {4, -1}})
     {

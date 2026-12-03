@@ -27,7 +27,7 @@ TEST(CastleSiegeMapTest, OtherMapsKeepTheirMusicAndOnlyRememberBothSiegeStates)
     for (const std::int32_t map : {-1, 0, 2})
     {
         auto& runtime = world->Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world->CurrentMap() = Client::Maps::MapId{map};
         runtime.castleFlags.siegeActive = false;
         runtime.castleFlags.previousSiegeActive = true;
         runtime.castleFlags.siegeMusicTime = 123.0f;
@@ -46,7 +46,7 @@ TEST(CastleSiegeMapTest, TheSiegeMapWithoutATerrainStopsAfterRememberingTheState
 {
     auto world = std::make_unique<Client::Kernel::WorldState>();
     auto& runtime = world->Runtime();
-    runtime.map = Client::Maps::MapId{30};
+    world->CurrentMap() = Client::Maps::MapId{30};
     runtime.castleFlags.siegeActive = false;
 
     const auto changed = Client::CastleSiege::SetTheSiegeActive(255, *world, nullptr, {});
@@ -67,7 +67,7 @@ TEST_F(CastleSiegeMapFilesTest, RepeatedWarPacketsReloadTheFilesAndPeaceRestores
     auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, 30);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     Client::Terrain::WorldTerrain terrain = std::move(loaded).Value();
-    world->Runtime().map = Client::Maps::MapId{30};
+    world->CurrentMap() = Client::Maps::MapId{30};
     const auto* mapping = terrain.mapping.get();
     const auto* heights = terrain.heights.get();
     for (const std::uint8_t value : std::array<std::uint8_t, 3>{1, 255, 0})

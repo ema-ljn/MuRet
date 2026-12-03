@@ -112,7 +112,7 @@ Core::Expected<void, std::string> StepTheChaosCastlePrelude(GameFrame& frame, Ob
         .createJoint = [&frame](const Kernel::JointRequest& request) { return CreateTheJoint(frame, request); }};
     const auto selector = Events::ChaosCastle::StepChaosCastlePrelude(world.Runtime().objectSelectionCount, prelude);
     if (!selector.HasValue())
-        return Core::Unexpected(selector.Error() + ", en el " + MapText(world.Runtime().map));
+        return Core::Unexpected(selector.Error() + ", en el " + MapText(world.CurrentMap()));
     preludes.chaosCastleSelector = selector.Value();
     world.Runtime().objectSelectionCount = 0;
     return {};
@@ -187,7 +187,7 @@ Core::Expected<void, std::string> StepTheCastleSiegePrelude(GameFrame& frame)
 Core::Expected<ObjectPreludes, std::string> RunTheObjectPreludes(GameFrame& frame)
 {
     Kernel::WorldState& world = *frame.context.world;
-    const Maps::MapId map = world.Runtime().map;
+    const Maps::MapId map = world.CurrentMap();
     ObjectPreludes preludes;
     if (Maps::IsKalimaMap(map))
     {
@@ -236,7 +236,7 @@ Kernel::ObjectStepGlobals ObjectStepGlobalsOf(GameFrame& frame, float worldClock
     Kernel::WorldState& world = *frame.context.world;
     const Kernel::ActorState& hero = world.Hero();
     return Kernel::ObjectStepGlobals{
-        .heroCellLayer = world.Runtime().heroCellLayer,
+        .heroCellLayer = world.HeroCellLayer(),
         .worldClock = worldClock,
         .dynamicLighting = &DynamicLight(frame).Lighting(),
         .particles = &world.Particles(),
@@ -246,7 +246,7 @@ Kernel::ObjectStepGlobals ObjectStepGlobalsOf(GameFrame& frame, float worldClock
         .loopedSound = [&world](Audio::SoundId id) { world.Runtime().RequestSound(id, std::nullopt, true); },
         .modelState = &world.Runtime().worldObjects.modelState,
         .effects = &world.Map().effects,
-        .ownRecordDepth = &world.Runtime().ownRecordDepth,
+        .ownRecordDepth = &world.OwnRecordDepth(),
         .heroAction = &hero.animation.action,
         // Q-C304: the 31 reads timeGetTime (0x6b8544) in the step; MuRet lends it the same clock in ms.
         .systemTime = [&frame]() { return SystemTimeOf(frame); },
@@ -275,7 +275,7 @@ Core::Expected<void, std::string> StepTheCastleSeenObject(Kernel::WorldState& wo
 // What 0x6063d0 runs after each seen object, by map.
 WorldObjects::AfterObjectStep AfterTheSeenObject(Kernel::WorldState& world, ObjectPreludes& preludes, float worldClock)
 {
-    const Maps::MapId map = world.Runtime().map;
+    const Maps::MapId map = world.CurrentMap();
     if (map == CastleSiegeMap)
         return [&world, worldClock](Kernel::WorldObject& object)
         { return StepTheCastleSeenObject(world, object, worldClock); };
@@ -300,7 +300,7 @@ WorldObjects::AfterObjectStep AfterTheSeenObject(Kernel::WorldState& world, Obje
 Core::Expected<void, std::string> StepTheObjects(GameFrame& frame)
 {
     Kernel::WorldState& world = *frame.context.world;
-    const Maps::MapId map = world.Runtime().map;
+    const Maps::MapId map = world.CurrentMap();
     std::span<Kernel::WorldObject> objects = world.Map().objects;
     auto preludes = RunTheObjectPreludes(frame);
     if (!preludes.HasValue())
@@ -310,6 +310,7 @@ Core::Expected<void, std::string> StepTheObjects(GameFrame& frame)
     // seen ones of a sector that passed after its step and all of one that did not pass; the Chaos Castle stone comes
     // out with the hero's z and the shake is the camera's (0x7d325c8).
     const Events::ObjectCollapseContext collapseContext{.runtime = world.Runtime(),
+                                                        .map = world.CurrentMap(),
                                                         .random = frame.context.cloth->random,
                                                         .particles = &world.Particles(),
                                                         .worldClock = worldClock,

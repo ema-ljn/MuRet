@@ -193,11 +193,9 @@ Result FellTheObject(Kernel::WorldObject& object, const ObjectCollapseContext& c
 }
 } // namespace
 
-bool ObjectCollapseActive(const Kernel::WorldRuntime& runtime)
+bool ObjectCollapseActive(const Kernel::ObjectCollapse& collapse, Maps::MapId map)
 {
-    const Kernel::ObjectCollapse& collapse = runtime.objectCollapse;
-    return Maps::Number(collapse.map) >= 0 && collapse.type >= 0 && collapse.counter >= 0 &&
-           runtime.map == collapse.map;
+    return Maps::Number(collapse.map) >= 0 && collapse.type >= 0 && collapse.counter >= 0 && map == collapse.map;
 }
 
 void ResetTheObjectCollapse(Kernel::ObjectCollapse& collapse)
@@ -213,9 +211,9 @@ void CountDownTheObjectCollapse(Kernel::WorldRuntime& runtime)
 
 Result CollapseTheObject(Kernel::WorldObject& object, const ObjectCollapseContext& context)
 {
-    if (!ObjectCollapseActive(context.runtime))
+    if (!ObjectCollapseActive(context.runtime.objectCollapse, context.map))
         return {};
-    if (Maps::IsChaosCastle(context.runtime.map))
+    if (Maps::IsChaosCastle(context.map))
         return StepChaosCastleCollapse(object, context);
     Kernel::ObjectCollapse& collapse = context.runtime.objectCollapse;
     if (object.type == FirstOpeningObject || object.type == SecondOpeningObject)

@@ -206,7 +206,7 @@ Core::Expected<void, std::string> ApplyWhisper(const Protocol::Chat::Whisper& wh
     // 0x554d20(10, name): the level (+0xe) is read with the record open, and the list is looked at after closing it.
     std::uint16_t level = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         level = context.world.OwnCharacter().level;
     }
     Chat::RememberTheWhisperSender(runtime.chat.whisperSenders, level, name);
@@ -291,7 +291,7 @@ Core::Expected<void, std::string> ApplyOptionData(const Protocol::Player::Option
         return Core::Unexpected(std::string("0x4dd645: sin elegido (0x6d5edc), el F3 30 escribe fuera de las teclas "
                                             "de las skills (+0x16c del registro propio)"));
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         Kernel::OwnCharacterRecord& record = context.world.OwnCharacter();
         std::array<std::uint8_t, Kernel::OwnSkillKeyBytes>& keys = record.skillKeys[*context.chosenSlot];
         keys.fill(NoSkill);

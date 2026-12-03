@@ -55,6 +55,7 @@ protected:
     Client::Core::Expected<Client::Actors::ActorStopResult, std::string> Apply(ActorState& actor)
     {
         const ActorStopContext context{.runtime = m_runtime,
+                                       .map = m_map,
                                        .scene = Client::Kernel::SceneId::Game,
                                        .playerSkeleton = m_skeleton,
                                        .random = m_random};
@@ -71,12 +72,8 @@ protected:
         return actor;
     }
 
-    Client::Kernel::WorldRuntime m_runtime = []
-    {
-        Client::Kernel::WorldRuntime runtime;
-        runtime.map = Client::Maps::MapId{0};
-        return runtime;
-    }();
+    Client::Kernel::WorldRuntime m_runtime{};
+    Client::Maps::MapId m_map = Client::Maps::MapId{0};
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
     CrtRandom m_random{1};
 };

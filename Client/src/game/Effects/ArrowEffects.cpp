@@ -112,7 +112,7 @@ void AddRotated(glm::vec3& position, const glm::vec3& rotated)
 // (MOVZX) and closes it (0x40f370: 3848 rand() if the count drops to 0).
 void CopyTheOwnCount(Effects::ModelEffect& effect, Kernel::WorldState& world, CrtRandom& random)
 {
-    const LogicalAccess own(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     effect.word8c = world.OwnCharacter().bytef04;
 }
 
@@ -120,7 +120,7 @@ void CopyTheOwnCount(Effects::ModelEffect& effect, Kernel::WorldState& world, Cr
 // volley count, which the arrows copy to +0x8c) and closed (0x40b4d0: 3848 rand() if it drops to 0).
 void CountTheVolley(Kernel::WorldState& world, CrtRandom& random)
 {
-    const LogicalAccess own(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     ++world.OwnCharacter().bytef04;
 }
 
@@ -546,7 +546,7 @@ Core::Expected<void, std::string> ShootTheArrows(Kernel::ActorState& actor, Kern
                                                  const Actors::CharacterStepContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.hero >= context.world.Actors().size())
+    if (context.world.HeroIndex() >= context.world.Actors().size())
         return Core::Unexpected(std::string("0x53d9cf: el héroe publicado ([0x743a170]) no está en el pool"));
     // 0x53d9ac..0x53d9cf: those at +0x2b8 and +0x2d8 (MOVSX); with the hero ([0x743a170]), 0x53d9d5..0x53de8a: those of
     // the own record (+0xb6c and +0xbb4, MOVSX) plus 0x212, with the record opened and closed inline.
@@ -554,7 +554,7 @@ Core::Expected<void, std::string> ShootTheArrows(Kernel::ActorState& actor, Kern
     std::int32_t left = ToInt16(actor.hands[1].model);
     if (&actor == &context.world.Hero())
     {
-        const LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         const auto& equipment = context.world.OwnCharacter().equipment;
         right = std::bit_cast<std::int16_t>(equipment[0].id);
         left = std::bit_cast<std::int16_t>(equipment[1].id);
@@ -689,7 +689,6 @@ Core::Expected<void, std::string> CreatePiercingImpactJoint(Effects::ModelEffect
 Core::Expected<void, std::string> HitWithTheMarkedArrow(Effects::ModelEffect& effect, const ArrowStepContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     // 0x5201ed..0x5201fe: rand() & 1 (signed, over a non-negative rand()); with 1, nothing.
     if ((context.random.Next() & 1) != 0)
         return {};
@@ -700,7 +699,7 @@ Core::Expected<void, std::string> HitWithTheMarkedArrow(Effects::ModelEffect& ef
     // 0x520217..0x520415: the skill in slot +0x89, with the own record opened and closed inline.
     std::uint8_t skill = 0;
     {
-        const LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         skill = Kernel::OwnSkillByte(world.OwnCharacter(), effect.byte89);
     }
     constexpr std::uint8_t ArrowRainSkill = 0x33;
@@ -802,14 +801,14 @@ Core::Expected<void, std::string> HitWithTheArrow(Effects::ModelEffect& effect, 
         return HitWithTheMarkedArrow(effect, context);
     // 0x5205ae..0x5205c7: 0x517850(efecto, 100, +0x8a, 0).
     constexpr float HitRadius = 100.0f;
-    if (runtime.hero >= context.world.Actors().size())
+    if (context.world.HeroIndex() >= context.world.Actors().size())
         return Core::Unexpected(std::string("0x517850: el héroe publicado ([0x743a170]) no está en el pool"));
     if (!HitsSomeone(effect, context.world, context.world.Hero(), HitRadius, 0))
         return {};
     // 0x5205cd..0x5207d1: the own record opened and closed inline to read the skill in slot +0x89.
     std::uint8_t skill = 0;
     {
-        const LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         skill = Kernel::OwnSkillByte(context.world.OwnCharacter(), effect.byte89);
     }
     const bool bursts = effect.type == AquagoldArrow || effect.type == CelestialArrow;
@@ -1139,8 +1138,7 @@ Core::Expected<void, std::string> StepAquagoldArrow(Effects::ModelEffect& effect
     {
         if (auto burst = BurstAt(position, context); !burst.HasValue())
             return burst;
-        Kernel::WorldRuntime& runtime = context.world.Runtime();
-        if (runtime.hero >= context.world.Actors().size())
+        if (context.world.HeroIndex() >= context.world.Actors().size())
             return Core::Unexpected(std::string("0x5243d3: el héroe publicado ([0x743a170]) no está en el pool"));
         constexpr std::int32_t MarkedSubtype = 0x63;
         if (effect.ownerContext == &context.world.Hero() && effect.subtype != MarkedSubtype)

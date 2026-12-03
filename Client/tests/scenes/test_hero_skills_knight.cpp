@@ -132,8 +132,7 @@ struct KnightHero
 {
     explicit KnightHero(std::uint8_t used, std::uint8_t heroClass = Knight, std::int32_t map = 0) : skill(used)
     {
-        auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         auto& hero = Hero();
         hero = Client::Tests::UnarmedPlayer(heroClass);
@@ -276,7 +275,7 @@ TEST(HeroSkillsKnightTest, Skill29SendsThe1E)
         EXPECT_EQ(tested->world.Runtime().lastShotSkill, 0x29u);
         EXPECT_EQ(tested->Hero().animation.action, 0x3d);
         EXPECT_EQ(tested->Hero().movement, 0);
-        EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
         EXPECT_FLOAT_EQ(tested->Hero().angles.z,
                         static_cast<float>(Client::Math::CreateAngle(18250.0f, 11550.0f, 18450.0f, 11750.0f)));
     }
@@ -772,7 +771,7 @@ TEST(HeroSkillsKnightTest, TheOtherSkillsDoNothing)
             ASSERT_TRUE(tested->Use().HasValue());
             EXPECT_EQ(tested->random.State(), expected.State());
             EXPECT_TRUE(tested->sent.empty());
-            EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+            EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
         }
     }
     for (const std::uint8_t skill : {std::uint8_t{0x13}, std::uint8_t{0x31}})
@@ -783,7 +782,7 @@ TEST(HeroSkillsKnightTest, TheOtherSkillsDoNothing)
         ASSERT_TRUE(tested->Use().HasValue());
         EXPECT_EQ(tested->random.State(), expected.State());
         EXPECT_TRUE(tested->sent.empty());
-        EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
     }
     const auto tested = AKnight(0x31, Knight, 23);
     const CrtRandom expected = Advanced(tested->random, UnpaidDraws);

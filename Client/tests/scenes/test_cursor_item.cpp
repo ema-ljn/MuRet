@@ -276,10 +276,10 @@ TEST_F(CursorItemTest, PickingUpFromTheGridAndReturningItRestoresTheFootprint)
 
     ASSERT_TRUE(picked.HasValue()) << picked.Error();
     const Client::Kernel::WorldRuntime& runtime = world.Runtime();
-    EXPECT_EQ(runtime.cursorItem.id, Sword);
-    EXPECT_EQ(runtime.cursorItemCount, 1);
-    EXPECT_EQ(runtime.slot78a6758, 12 + 1 * 8 + 2);
-    EXPECT_EQ(runtime.cursorGrid, Client::Kernel::CursorGrid::Inventory);
+    EXPECT_EQ(world.Cursor().item.id, Sword);
+    EXPECT_EQ(world.Cursor().count, 1);
+    EXPECT_EQ(world.Cursor().slot78a6758, 12 + 1 * 8 + 2);
+    EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::Inventory);
     EXPECT_FALSE(runtime.mouse.pendingClick);
     EXPECT_EQ(runtime.ui.hoveredItem.place, Client::Ui::HoveredItem::Place::None);
     EXPECT_EQ(runtime.items.hoveredCopy.id, EmptyOwnItemId);
@@ -293,7 +293,7 @@ TEST_F(CursorItemTest, PickingUpFromTheGridAndReturningItRestoresTheFootprint)
     const auto returned = Client::Items::ReturnTheCursorItem(Moves());
 
     ASSERT_TRUE(returned.HasValue()) << returned.Error();
-    EXPECT_EQ(runtime.cursorItemCount, 0);
+    EXPECT_EQ(world.Cursor().count, 0);
     EXPECT_EQ(outside.dressed, 1);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
     for (const std::int32_t row : {1, 2, 3})
@@ -319,7 +319,7 @@ TEST_F(CursorItemTest, TheTrainerBoxTakesOnlyItsJewels)
         SetUp();
         outside = Outside{};
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
         runtime.panels.delegated.trainer = 3;
         runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
@@ -351,7 +351,7 @@ TEST_F(CursorItemTest, TheTrainerBoxTakesOnlyItsJewels)
         EXPECT_EQ(outside.sent[0].targetSlot, 11);
 
         runtime.ui.field78abb39 = 0;
-        runtime.cursorItemCount = 0;
+        world.Cursor().count = 0;
         Put(Sword, 2, 0);
         runtime.mouse.pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 2).HasValue());
@@ -378,9 +378,9 @@ TEST_F(CursorItemTest, TheTrainerBoxItemGoesBackOrToTheInventory)
         SetUp();
         outside = Outside{};
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
-        runtime.cursorItemCount = 0;
+        world.Cursor().count = 0;
         runtime.panels.delegated.trainer = 3;
         auto& box = runtime.npcGrids.trainerBox;
         box = Client::Kernel::EmptyTrainerBox();
@@ -394,14 +394,14 @@ TEST_F(CursorItemTest, TheTrainerBoxItemGoesBackOrToTheInventory)
         const CrtRandom before = random;
         runtime.mouse.pendingClick = true;
         ASSERT_TRUE(Client::Items::PickUpFromOtherGrid(Moves(), Client::Kernel::CursorGrid::TrainerBox, 18).HasValue());
-        EXPECT_EQ(runtime.cursorGrid, Client::Kernel::CursorGrid::TrainerBox);
-        EXPECT_EQ(runtime.cursorItem.id, Sword);
-        EXPECT_EQ(runtime.slot78a6758, 10);
+        EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::TrainerBox);
+        EXPECT_EQ(world.Cursor().item.id, Sword);
+        EXPECT_EQ(world.Cursor().slot78a6758, 10);
         for (const std::size_t cell : {10u, 18u, 26u})
             EXPECT_EQ(box[cell].id, EmptyOwnItemId) << cell;
 
         ASSERT_TRUE(Client::Items::ReturnTheCursorItem(Moves()).HasValue());
-        EXPECT_EQ(runtime.cursorItemCount, 0);
+        EXPECT_EQ(world.Cursor().count, 0);
         for (const std::size_t cell : {10u, 18u, 26u})
         {
             EXPECT_EQ(box[cell].id, Sword) << cell;
@@ -488,13 +488,13 @@ TEST_F(CursorItemTest, TheGridRefusesOccupiedPlacesAndTakesItsOwnPlaceBack)
     ASSERT_TRUE(closed.HasValue()) << closed.Error();
     EXPECT_TRUE(closed.Value());
     EXPECT_TRUE(outside.sent.empty());
-    EXPECT_EQ(world.Runtime().cursorItemCount, 1);
+    EXPECT_EQ(world.Cursor().count, 1);
 
     const auto back = drop(2, 1, true);
     ASSERT_TRUE(back.HasValue()) << back.Error();
     EXPECT_TRUE(back.Value());
     EXPECT_TRUE(outside.sent.empty());
-    EXPECT_EQ(world.Runtime().cursorItemCount, 0);
+    EXPECT_EQ(world.Cursor().count, 0);
     EXPECT_EQ(Cell(2, 1).id, Sword);
 }
 
@@ -511,9 +511,9 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         SetUp();
         outside = Outside{};
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
-        runtime.cursorItemCount = 0;
+        world.Cursor().count = 0;
         runtime.panels.delegated.trainer = 3;
         world.Actors()[0].characterClass = DarkKnight;
         const auto place = [](std::span<ItemState> cells, std::uint16_t type, std::initializer_list<std::size_t> at)
@@ -529,10 +529,10 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         const auto pickUp = [&](Client::Kernel::CursorGrid grid, std::size_t cell)
         {
             runtime.ui.field78abb39 = 0;
-            runtime.cursorItemCount = 0;
+            world.Cursor().count = 0;
             runtime.mouse.pendingClick = true;
             ASSERT_TRUE(Client::Items::PickUpFromOtherGrid(Moves(), grid, cell).HasValue());
-            EXPECT_EQ(runtime.cursorGrid, grid);
+            EXPECT_EQ(world.Cursor().grid, grid);
             runtime.mouse.pendingClick = true;
         };
 
@@ -600,7 +600,7 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         EXPECT_EQ(outside.sent[2].targetFlag, 0);
         EXPECT_EQ(outside.sent[2].targetSlot, 1);
 
-        runtime.cursorGrid = Client::Kernel::CursorGrid::None;
+        world.Cursor().grid = Client::Kernel::CursorGrid::None;
         runtime.ui.field78abb39 = 0;
         runtime.mouse.pendingClick = true;
         const CrtRandom before = random;
@@ -623,10 +623,10 @@ TEST_F(CursorItemTest, TradeAndShopItemsUseTheTradeSourceWhenDroppedOnEquipment)
             for (const std::uint8_t locked : std::array<std::uint8_t, 2>{0, 1})
             {
                 Client::Kernel::WorldRuntime& runtime = world.Runtime();
-                runtime.cursorGrid = grid;
-                runtime.cursorItem = Invented(Helm);
-                runtime.slot78a6758 = 0x109;
-                runtime.cursorItemCount = 1;
+                world.Cursor().grid = grid;
+                world.Cursor().item = Invented(Helm);
+                world.Cursor().slot78a6758 = 0x109;
+                world.Cursor().count = 1;
                 runtime.ui.field78abb39 = locked;
                 runtime.mouse.pendingClick = true;
                 runtime.trade.ownOk = ownOk;
@@ -691,7 +691,7 @@ TEST_F(CursorItemTest, TheEquipmentTakesWhatGoesThere)
     world.Runtime().ui.field78abb39 = 0;
     world.Runtime().mouse.pendingClick = true;
     ASSERT_TRUE(Client::Items::DropOnTheEquipment(Moves(), 0).HasValue());
-    EXPECT_EQ(world.Runtime().cursorItemCount, 0);
+    EXPECT_EQ(world.Cursor().count, 0);
     EXPECT_EQ(Cell(0, 0).id, Helm);
     EXPECT_EQ(outside.sent.size(), 1u);
 
@@ -711,8 +711,8 @@ TEST_F(CursorItemTest, TheOldDarkRavenAsksForTheLeadershipOfTheRavenLevel)
 {
     world.Actors()[0].characterClass = DarkKnight;
     Client::Kernel::WorldRuntime& runtime = world.Runtime();
-    runtime.cursorItem = Invented(OldDarkRaven);
-    runtime.cursorItemCount = 1;
+    world.Cursor().item = Invented(OldDarkRaven);
+    world.Cursor().count = 1;
     Client::Kernel::OwnCharacterRecord& own = world.OwnCharacter();
     const auto mark = [&]
     {
@@ -756,8 +756,8 @@ TEST_F(CursorItemTest, TheCrywolfLockNeedsTheStageThreeOrFourAndTheHerosFlag)
     Client::Kernel::OwnCharacterRecord& own = world.OwnCharacter();
     const auto mark = [&](std::uint16_t type, std::size_t slot, std::uint8_t stage, std::uint32_t flags)
     {
-        runtime.cursorItem = Invented(type);
-        runtime.cursorItemCount = 1;
+        world.Cursor().item = Invented(type);
+        world.Cursor().count = 1;
         runtime.crywolf.stage = stage;
         world.Actors()[0].flags7c = flags;
         const auto dropped = Client::Items::DropOnTheEquipment(Moves(), slot);
@@ -792,22 +792,22 @@ TEST_F(CursorItemTest, PickingUpFromTheEquipmentEmptiesThePlace)
     ASSERT_TRUE(Client::Items::PickUpFromTheEquipment(Moves(), HeadSlot).HasValue());
 
     const Client::Kernel::WorldRuntime& runtime = world.Runtime();
-    EXPECT_EQ(runtime.cursorItem.id, Helm);
-    EXPECT_EQ(runtime.cursorItemCount, 1);
-    EXPECT_EQ(runtime.slot78a6758, HeadSlot);
+    EXPECT_EQ(world.Cursor().item.id, Helm);
+    EXPECT_EQ(world.Cursor().count, 1);
+    EXPECT_EQ(world.Cursor().slot78a6758, HeadSlot);
     EXPECT_EQ(helm.id, EmptyOwnItemId);
     EXPECT_EQ(helm.occupied, 1u);
     EXPECT_EQ(outside.dressed, 1);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
     EXPECT_FALSE(runtime.mouse.pendingClick);
 
-    world.Runtime().cursorItemCount = 0;
-    world.Runtime().map = Client::Maps::MapId{10};
+    world.Cursor().count = 0;
+    world.CurrentMap() = Client::Maps::MapId{10};
     world.OwnCharacter().equipment[WingSlot] = Invented(Wings);
     world.Runtime().mouse.pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheEquipment(Moves(), WingSlot).HasValue());
     EXPECT_EQ(world.OwnCharacter().equipment[WingSlot].id, Wings);
-    EXPECT_EQ(world.Runtime().cursorItemCount, 0);
+    EXPECT_EQ(world.Cursor().count, 0);
 }
 
 // 0x5c35ad: mark 3 if a requirement is missing (+0x26 against strength, Q-C475) and 2 otherwise, the label item and
@@ -861,7 +861,7 @@ TEST_F(CursorItemTest, WhatCannotBeDroppedGoesBackWithItsWarning)
     hold(Bundle);
     ASSERT_TRUE(ground(Left, true).HasValue());
     EXPECT_EQ(outside.messages.size(), 2u);
-    EXPECT_EQ(world.Runtime().cursorItemCount, 0);
+    EXPECT_EQ(world.Cursor().count, 0);
     hold(Bundle);
     ASSERT_TRUE(ground(Left - 15, true).HasValue());
     EXPECT_EQ(outside.messages.size(), 3u);
@@ -882,7 +882,7 @@ TEST_F(CursorItemTest, TheDropSendsTheCellAndTheSlotByteByByte)
     Put(Shield, 2, 1);
     world.Runtime().mouse.pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 1 * 8 + 2).HasValue());
-    ASSERT_EQ(world.Runtime().slot78a6758, 12 + 10);
+    ASSERT_EQ(world.Cursor().slot78a6758, 12 + 10);
     std::vector<Drop> sent;
     services.sendDrop = [&sent](const Drop& drop)
     {
@@ -907,7 +907,7 @@ TEST_F(CursorItemTest, TheDropSendsTheCellAndTheSlotByteByByte)
     EXPECT_EQ(world.Runtime().mouse.updateTime, 0);
     EXPECT_EQ(world.Runtime().mouse.updateTimeMax, 6);
     // The item stays on the cursor until the 23.
-    EXPECT_EQ(world.Runtime().cursorItemCount, 1);
+    EXPECT_EQ(world.Cursor().count, 1);
     EXPECT_EQ(Cell(2, 1).id, EmptyOwnItemId);
 }
 
@@ -931,14 +931,14 @@ TEST_F(CursorItemTest, WithoutGroundOrOverTheInventoryNothingIsDropped)
                     .HasValue());
     EXPECT_EQ(random.State(), expected.State());
     EXPECT_EQ(sent, 0);
-    EXPECT_EQ(world.Runtime().cursorItemCount, 1);
+    EXPECT_EQ(world.Cursor().count, 1);
     EXPECT_EQ(world.Runtime().items.floor.pendingDrop, -1);
 
     ASSERT_TRUE(Client::Items::DropOnTheGround(
                     Moves(), Client::Items::GroundDrop{.mouseX = Left - 15, .inventoryOpen = true, .panels = &panels})
                     .HasValue());
     EXPECT_EQ(sent, 0);
-    EXPECT_EQ(world.Runtime().cursorItemCount, 0);
+    EXPECT_EQ(world.Cursor().count, 0);
     EXPECT_EQ(Cell(0, 0).id, Potion);
 }
 
@@ -966,7 +966,7 @@ TEST_F(CursorItemTest, WithTheTradeOpenTheItemGoesBackWithOrWithoutTheWindow)
         const auto dropped =
             Client::Items::DropOnTheGround(Moves(), Client::Items::GroundDrop{.mouseX = mouseX, .panels = &registry});
         EXPECT_TRUE(dropped.HasValue()) << dropped.Error();
-        EXPECT_EQ(world.Runtime().cursorItemCount, 0);
+        EXPECT_EQ(world.Cursor().count, 0);
         EXPECT_EQ(Cell(0, 0).id, Potion);
         CrtRandom probe = start;
         for (int count = 0; count < 2 * Own; ++count)
@@ -1007,7 +1007,7 @@ TEST_F(CursorItemTest, TheWizardsRingAsksForItsLevelBeforeBeingDropped)
         ASSERT_TRUE(Client::Items::PickUpFromTheGrid(Moves(), 0).HasValue());
         ASSERT_TRUE(Client::Items::DropOnTheGround(Moves(), Client::Items::GroundDrop{.mouseX = 100, .panels = &panels})
                         .HasValue());
-        EXPECT_EQ(world.Runtime().cursorItemCount, 0);
+        EXPECT_EQ(world.Cursor().count, 0);
         EXPECT_EQ(Cell(0, 0).id, WizardsRing);
     }
     EXPECT_EQ(lines, std::vector<std::string>{"hace falta el nivel 80"});
@@ -1042,7 +1042,7 @@ TEST_F(CursorItemTest, NpcWindowsKeepTheDropOnlyOnTheirSideOfTheScreen)
                 Client::Items::DropOnTheGround(Moves(), Client::Items::GroundDrop{.mouseX = mouseX, .panels = &panels});
             ASSERT_TRUE(dropped.HasValue()) << dropped.Error();
             EXPECT_EQ(sent.size(), mouseX < 260 ? 1u : 0u);
-            EXPECT_EQ(runtime.cursorItemCount, mouseX < 260 ? 1 : 0);
+            EXPECT_EQ(world.Cursor().count, mouseX < 260 ? 1 : 0);
         }
     }
 }
@@ -1068,7 +1068,7 @@ TEST_F(CursorItemTest, TheSeniorCraftWindowKeepsTheDropWithItsNativeSignedGuildM
     for (const Case& given : cases)
     {
         auto& runtime = world.Runtime();
-        runtime.cursorItemCount = 0;
+        world.Cursor().count = 0;
         runtime.ui.field78abb39 = 0;
         runtime.panels.delegated.castleSiegeList = 1;
         runtime.panels.delegated.castleSiegeListMode = given.mode;
@@ -1091,7 +1091,7 @@ TEST_F(CursorItemTest, TheSeniorCraftWindowKeepsTheDropWithItsNativeSignedGuildM
             Moves(), Client::Items::GroundDrop{.mouseX = given.mouseX, .panels = &panels});
         ASSERT_TRUE(dropped.HasValue()) << dropped.Error();
         EXPECT_EQ(sent.size(), given.kept ? 0u : 1u);
-        EXPECT_EQ(runtime.cursorItemCount, given.kept ? 0 : 1);
+        EXPECT_EQ(world.Cursor().count, given.kept ? 0 : 1);
     }
 }
 
@@ -1129,7 +1129,7 @@ TEST_F(CursorItemTest, EntryTicketsRespectTheNativeThresholdMapAndSafeZone)
     for (const Case& entry : Cases)
     {
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{entry.map};
+        world.CurrentMap() = Client::Maps::MapId{entry.map};
         world.Hero().characterClass = entry.characterClass;
         world.Hero().safeZone = entry.safeZone;
         world.OwnCharacter().level = entry.heroLevel;
@@ -1152,7 +1152,7 @@ TEST_F(CursorItemTest, EntryTicketsRespectTheNativeThresholdMapAndSafeZone)
             Client::Items::DropOnTheGround(Moves(), Client::Items::GroundDrop{.mouseX = 100, .panels = &panels});
         ASSERT_TRUE(dropped.HasValue()) << dropped.Error();
         EXPECT_EQ(sent.size(), entry.sends ? 1u : 0u);
-        EXPECT_EQ(runtime.cursorItemCount, entry.sends ? 1 : 0);
+        EXPECT_EQ(world.Cursor().count, entry.sends ? 1 : 0);
         EXPECT_EQ(!outside.messages.empty() || !lines.empty(), entry.warns);
         EXPECT_EQ(random.State(), Advanced(before, 2 + 2 * Own + (entry.sends ? 3 : 0)).State());
         if (entry.safeZone != 0)
@@ -1178,13 +1178,13 @@ TEST_F(CursorItemTest, MoveHeroSendsTheLeftWeaponToTheRight)
     ASSERT_TRUE(Client::Items::MoveTheLeftWeaponToTheRight(Moves()).HasValue());
 
     const Client::Kernel::WorldRuntime& runtime = world.Runtime();
-    EXPECT_EQ(runtime.cursorItem.id, Sword);
-    EXPECT_EQ(runtime.cursorItemCount, 1);
+    EXPECT_EQ(world.Cursor().item.id, Sword);
+    EXPECT_EQ(world.Cursor().count, 1);
     EXPECT_EQ(left.id, EmptyOwnItemId);
     EXPECT_EQ(left.scalar1Low, 0u);
     EXPECT_EQ(outside.dressed, 1);
-    EXPECT_EQ(runtime.cursorGrid, Client::Kernel::CursorGrid::Inventory);
-    EXPECT_EQ(runtime.slot78a6758, 1);
+    EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::Inventory);
+    EXPECT_EQ(world.Cursor().slot78a6758, 1);
     EXPECT_EQ(runtime.items.moveTarget, 0);
     EXPECT_EQ(runtime.ui.field78abb39, 1);
     EXPECT_EQ(random.State(), expected.State());
@@ -1227,15 +1227,15 @@ TEST_F(CursorItemTest, AnElfWithABowTakesTheArrowsOfTheLastColumnIntoTheRightHan
     Put(Arrows, 6, 2);
     Put(Bolts, 7, 7);
     Client::Kernel::WorldRuntime& runtime = world.Runtime();
-    const Client::Models::LogicalAccess caller(runtime.ownRecordDepth, random, Client::Models::OwnRecordCloseRandoms);
+    const Client::Models::LogicalAccess caller(world.OwnRecordDepth(), random, Client::Models::OwnRecordCloseRandoms);
     const CrtRandom expected = Advanced(random, SendRandoms);
 
     ASSERT_TRUE(Client::Items::RemoveInventoryItem(Moves(), 0).HasValue());
 
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(runtime.cursorItem.id, Arrows);
-    EXPECT_EQ(runtime.cursorItemCount, 1);
-    EXPECT_EQ(runtime.slot78a6758, 12 + 2 * 8 + 6);
+    EXPECT_EQ(world.Cursor().item.id, Arrows);
+    EXPECT_EQ(world.Cursor().count, 1);
+    EXPECT_EQ(world.Cursor().slot78a6758, 12 + 2 * 8 + 6);
     EXPECT_EQ(runtime.items.moveTarget, 0);
     EXPECT_EQ(runtime.ui.field78abb39, 1);
     EXPECT_EQ(Cell(6, 2).id, EmptyOwnItemId);
@@ -1259,14 +1259,14 @@ TEST_F(CursorItemTest, AnElfWithACrossbowTakesTheBoltsIntoTheLeftHand)
     Put(Bolts, 1, 4);
     Client::Kernel::WorldRuntime& runtime = world.Runtime();
     runtime.ui.field78abb39 = 1;
-    const Client::Models::LogicalAccess caller(runtime.ownRecordDepth, random, Client::Models::OwnRecordCloseRandoms);
+    const Client::Models::LogicalAccess caller(world.OwnRecordDepth(), random, Client::Models::OwnRecordCloseRandoms);
     const CrtRandom expected = random;
 
     ASSERT_TRUE(Client::Items::RemoveInventoryItem(Moves(), 1).HasValue());
 
     EXPECT_EQ(random.State(), expected.State());
-    EXPECT_EQ(runtime.cursorItem.id, Bolts);
-    EXPECT_EQ(runtime.slot78a6758, 12 + 4 * 8 + 1);
+    EXPECT_EQ(world.Cursor().item.id, Bolts);
+    EXPECT_EQ(world.Cursor().slot78a6758, 12 + 4 * 8 + 1);
     EXPECT_EQ(runtime.items.moveTarget, 1);
     EXPECT_EQ(Cell(1, 4).id, EmptyOwnItemId);
     EXPECT_TRUE(outside.sent.empty());
@@ -1289,14 +1289,14 @@ TEST_F(CursorItemTest, TheArrowsStopWhereTheOriginalReadsWhatMuRetDoesNotHave)
 
     Put(Arrows, 0, 0);
     right = Invented(Arrows);
-    world.Runtime().cursorItemCount = 1;
+    world.Cursor().count = 1;
     CrtRandom expected = Advanced(random, 3 * Own);
     ASSERT_TRUE(Client::Items::RemoveInventoryItem(Moves(), 0).HasValue());
     EXPECT_EQ(random.State(), expected.State());
     EXPECT_EQ(outside.messages.size(), 1u);
     EXPECT_EQ(Cell(0, 0).id, Arrows);
 
-    world.Runtime().cursorItemCount = 0;
+    world.Cursor().count = 0;
     right = Invented(Arrows);
     expected = Advanced(random, 3 * Own);
     const auto closed = Client::Items::RemoveInventoryItem(Moves(), 0);
@@ -1338,7 +1338,7 @@ TEST_F(CursorItemTest, WithTheRecordClosedTheArrowsReadTheHandsItsCloseLeft)
     ASSERT_TRUE(Client::Items::RemoveInventoryItem(Moves(), 0).HasValue());
 
     const Client::Kernel::WorldRuntime& runtime = world.Runtime();
-    EXPECT_EQ(runtime.cursorItem.id, Arrows);
+    EXPECT_EQ(world.Cursor().item.id, Arrows);
     EXPECT_EQ(runtime.items.moveTarget, 1);
     EXPECT_EQ(Cell(6, 2).id, EmptyOwnItemId);
     ASSERT_EQ(outside.sent.size(), 1u);
@@ -1389,7 +1389,7 @@ TEST_F(CursorItemTest, TheAttackChecksTheArrowsOfTheRangedWeapon)
     ASSERT_EQ(outside.sent.size(), 1u);
     EXPECT_EQ(outside.sent.front().sourceSlot, 12 + 2 * 8 + 6);
     EXPECT_EQ(outside.sent.front().targetSlot, 0);
-    EXPECT_EQ(world.Runtime().cursorItem.id, Arrows);
+    EXPECT_EQ(world.Cursor().item.id, Arrows);
 }
 
 // Without the send, the 24 stops after the lock and its two rand(); without Item.bmd, picking up stops before touching
@@ -1407,7 +1407,7 @@ TEST_F(CursorItemTest, WithoutItsServicesAMoveStopsWithItsAddress)
     EXPECT_EQ(random.State(), expected.State());
 
     services.items = nullptr;
-    world.Runtime().cursorItemCount = 0;
+    world.Cursor().count = 0;
     const auto returned = Client::Items::DropOnTheInventoryGrid(
         Moves(),
         Client::Items::GridDrop{.mouseX = Left, .mouseY = Top, .left = Left, .top = Top, .inventoryOpen = true});

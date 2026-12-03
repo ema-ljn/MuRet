@@ -147,7 +147,7 @@ protected:
         Client::Kernel::ActorState& hero = world->Hero();
         GameHudContext context{.world = *world,
                                .random = random,
-                               .ownRecordDepth = runtime.ownRecordDepth,
+                               .ownRecordDepth = world->OwnRecordDepth(),
                                .cellXDepth = hero.cellXAccesses,
                                .cellYDepth = hero.cellYAccesses,
                                .hud = runtime.hud,
@@ -249,7 +249,7 @@ TEST_F(EventNpcWindowTest, TheDevilSquareWindowDrawsItsSquares)
         world = std::make_unique<WorldState>();
         sprites.Begin(Screen640);
         text.texts.clear();
-        Runtime().map = Client::Maps::MapId{probe.map};
+        world->CurrentMap() = Client::Maps::MapId{probe.map};
         world->OwnCharacter().characterClass = probe.characterClass;
         Open(0);
         const CrtRandom expected = Advanced(random, 6u * OwnRecordCloseRandoms);
@@ -309,7 +309,7 @@ TEST_F(EventNpcWindowTest, TheDevilSquareWindowDrawsItsSquares)
 TEST_F(EventNpcWindowTest, TheDevilSquareWindowWithAnItemOrProjecting)
 {
     Open(0);
-    Runtime().cursorItemCount = 1;
+    world->Cursor().count = 1;
     ASSERT_TRUE(Draw({300, 232}, true).HasValue());
     for (const DrawnQuad& quad : QuadsOf(sprites))
     {
@@ -331,7 +331,7 @@ TEST_F(EventNpcWindowTest, TheBloodCastleWindowDrawsItsBridges)
         world = std::make_unique<WorldState>();
         sprites.Begin(Screen640);
         text.texts.clear();
-        Runtime().map = Client::Maps::MapId{2};
+        world->CurrentMap() = Client::Maps::MapId{2};
         world->Hero().characterClass = characterClass;
         world->OwnCharacter().level = 100;
         Open(1);
@@ -431,7 +431,7 @@ TEST_F(EventNpcWindowTest, TheDevilSquareStepWarns)
 
     world = std::make_unique<WorldState>();
     Open(0);
-    Runtime().cursorItemCount = 1;
+    world->Cursor().count = 1;
     Runtime().mouse.pendingClick = true;
     ASSERT_TRUE(Step(300, 232).HasValue());
     EXPECT_FALSE(Runtime().mouse.pendingClick);

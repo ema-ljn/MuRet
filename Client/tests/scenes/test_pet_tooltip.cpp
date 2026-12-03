@@ -160,7 +160,7 @@ protected:
     {
         m_sprites.Begin(Screen640);
         Client::Kernel::WorldRuntime& runtime = Runtime();
-        runtime.map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         runtime.ui.field78abb28 = 0;
         runtime.ui.field78abb2c = HoveredSlot;
         for (std::int32_t& bold : Lines().bold)
@@ -205,7 +205,7 @@ protected:
     Client::Core::Expected<void, std::string> Hover(ItemState& item, std::int32_t y = BoxY)
     {
         GameHudContext context = Context();
-        const Client::Models::LogicalAccess own(Runtime().ownRecordDepth, m_random, OwnRecordCloseRandoms);
+        const Client::Models::LogicalAccess own(m_world->OwnRecordDepth(), m_random, OwnRecordCloseRandoms);
         return Client::Tooltips::DrawTheItemTooltip(
             Client::Tooltips::ItemTooltipContext{.hud = context, .x = BoxX, .y = y, .item = item});
     }
@@ -335,8 +335,8 @@ TEST_P(PetTooltipTest, TheSecondHoverDrawsTheHorse)
     EXPECT_EQ(horse.optionBytes[Client::Kernel::ItemOptionValueOffset + 1], 13);
     EXPECT_EQ(Runtime().pets[Client::Kernel::DarkHorsePetStats].nextExperience, 89600u);
     EXPECT_EQ(m_random.State(), expected.State());
-    EXPECT_EQ(Runtime().ownRecordDepth, 0);
-    EXPECT_EQ(Runtime().skillDepths[HorseSkill], 0);
+    EXPECT_EQ(m_world->OwnRecordDepth(), 0);
+    EXPECT_EQ(m_world->SkillDepths()[HorseSkill], 0);
     // 0x423c0f..0x423c3d: 14 lines and 11 halves, (14 − 11) · 13 + 11 · 13 / 2 = 110 above y.
     ASSERT_FALSE(m_text.texts.empty());
     EXPECT_EQ(m_text.texts[0].text, "Corcel");

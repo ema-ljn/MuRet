@@ -760,7 +760,7 @@ TEST(LoginSceneModelsTest, TheRealBranchPlacesTheShadowModelBehindItsGuards)
     Harness tested;
     Client::Models::ClothWorld cloth;
     ASSERT_NO_FATAL_FAILURE(EnterTheLoginWithItsWorld(tested, *world, &cloth));
-    ASSERT_EQ(Client::Maps::Number(world->Runtime().map), 55);
+    ASSERT_EQ(Client::Maps::Number(world->CurrentMap()), 55);
     auto& actor = world->Actors()[Client::FrontEnd::LoginActorSlot];
     ASSERT_TRUE(actor.alive && actor.seen);
     // Without the scepter: its model is not in the synthetic library and what hangs would stop at 0x50a169.

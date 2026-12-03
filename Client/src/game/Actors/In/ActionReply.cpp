@@ -83,6 +83,7 @@ Core::Expected<void, std::string> StopTheActor(Kernel::ActorState& actor, const 
         actor.type == Tables::PlayerSkeletonModel ? nullptr : MonsterSkeletonOf(resources, actor.type);
     const ActorStopContext context{
         .runtime = resources.world.Runtime(),
+        .map = resources.world.CurrentMap(),
         .scene = Kernel::SceneId::Game,
         .playerSkeleton = *playerSkeleton,
         .items = resources.items,
@@ -110,7 +111,7 @@ Core::Expected<void, std::string> Strike(Kernel::ActorState& actor, std::size_t 
     Kernel::WorldRuntime& runtime = resources.world.Runtime();
     actor.byte381 = 1;
     actor.animation.frame = 0.0f;
-    actor.attackTarget = static_cast<std::uint16_t>(runtime.heroSlot);
+    actor.attackTarget = static_cast<std::uint16_t>(resources.world.HeroSlot());
     runtime.lastAttacker = static_cast<std::int32_t>(index);
     return {};
 }

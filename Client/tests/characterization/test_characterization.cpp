@@ -504,7 +504,7 @@ private:
         const Kernel::OwnCharacterRecord& own = world.OwnCharacter();
         const Ui::PanelState& panels = runtime.panels;
         std::string trace = std::format("\n  map {} life {} mana {} zen {} panels inventory {} npc shop {} event {}",
-                                        Client::Maps::Number(runtime.map), own.life, own.mana, own.zen,
+                                        Client::Maps::Number(world.CurrentMap()), own.life, own.mana, own.zen,
                                         panels.inventory, panels.npcShop, panels.eventNpc);
         const auto actors = world.Actors();
         for (std::size_t index = 0; index < actors.size(); ++index)
@@ -513,7 +513,7 @@ private:
             if (actor.alive)
             {
                 trace += std::format("\n  actor {}{} key {:04x} type {} cell ({}, {}) action {}", index,
-                                     index == runtime.hero ? " (hero)" : "", actor.key, actor.type,
+                                     index == world.HeroIndex() ? " (hero)" : "", actor.key, actor.type,
                                      static_cast<int>(actor.position.x / 100.0f),
                                      static_cast<int>(actor.position.y / 100.0f), actor.animation.action);
             }

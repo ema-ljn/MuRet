@@ -302,7 +302,7 @@ Core::Expected<bool, std::string> AttackOfTheTrials(Kernel::ActorState& actor, c
     constexpr Maps::MapId TrialsMap = Maps::LandOfTrialsMap;
     constexpr std::uint16_t TrialsKind = 0x123;
     constexpr std::uint8_t FirstActionSkill = 0x32;
-    if (context.world.Runtime().map != TrialsMap || actor.word376 != TrialsKind)
+    if (context.world.CurrentMap() != TrialsMap || actor.word376 != TrialsKind)
         return false;
     const Models::LogicalAccess access(actor.byte38eAccesses, context.random, ByteCloseRandoms);
     if (auto set = SetTheAction(actor, context, actor.byte38e == FirstActionSkill ? FirstAttack : SecondAttack);
@@ -338,7 +338,7 @@ Core::Expected<bool, std::string> AttackOfTheSkillMaps(Kernel::ActorState& actor
 {
     constexpr std::array<std::uint16_t, 3> DoppelgangerKinds{0x130, 0x131, 0x135};
     constexpr std::array<std::uint16_t, 5> CrywolfKinds{0x154, 0x155, 0x158, 0x159, 0x15d};
-    const Maps::MapId map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.CurrentMap();
     const bool doppelganger =
         (map == Maps::AidaMap || map == Maps::CharacterSelectMap) && IsOneOf(DoppelgangerKinds, actor.word376);
     const bool crywolf = map == Maps::CrywolfMap && IsOneOf(CrywolfKinds, actor.word376);
@@ -437,7 +437,7 @@ void DeathSound(const Kernel::ActorState& actor, const ActorCombatContext& conte
 {
     // 0x4f5a8b and 0x4f5ae8 get the actor as the origin.
     const auto requestSound = [&](Audio::SoundId id) { context.world.Runtime().RequestSound(id, actor.position); };
-    const Maps::MapId map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.CurrentMap();
     if (map >= FirstChaosCastleMap && map <= LastChaosCastleMap)
     {
         requestSound(Audio::SoundId{static_cast<std::int32_t>((context.random.Next() & 1) + 0x5e)});
@@ -586,8 +586,7 @@ Core::Expected<void, std::string> SetActorDie(Kernel::ActorState& actor, const A
     // 0x4f5682..0x4f587b: the hero opens the own record, sets the life (+0x22) to 0 and closes it.
     if (IsHero(actor, context.world))
     {
-        const Models::LogicalAccess own(context.world.Runtime().ownRecordDepth, context.random,
-                                        Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         context.world.OwnCharacter().life = 0;
     }
     if (actor.type == Tables::PlayerSkeletonModel && !HasModelSoundSubtype(actor))

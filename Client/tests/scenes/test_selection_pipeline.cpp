@@ -558,12 +558,12 @@ TEST_F(SelectionPipelineTest, TheLiveMapIsFiftyFourOnTheSelectionAndStaysForTheW
 {
     ASSERT_NO_FATAL_FAILURE(StartSelect());
     ASSERT_NO_FATAL_FAILURE(ReceiveList({WithoutPet(0)}));
-    EXPECT_EQ(Client::Maps::Number(m_world.Runtime().map), LoginMap);
+    EXPECT_EQ(Client::Maps::Number(m_world.CurrentMap()), LoginMap);
 
     m_manager->Step(Client::Input::InputState{});
 
     ASSERT_TRUE(m_state.IsInitialized());
-    EXPECT_EQ(Client::Maps::Number(m_world.Runtime().map), SelectionMap);
+    EXPECT_EQ(Client::Maps::Number(m_world.CurrentMap()), SelectionMap);
     const glm::vec3 constructed = m_world.Actors()[0].position;
     m_online.session.ChooseCharacter(std::uint8_t{0});
     Client::Input::InputState enter;
@@ -573,7 +573,7 @@ TEST_F(SelectionPipelineTest, TheLiveMapIsFiftyFourOnTheSelectionAndStaysForTheW
 
     ASSERT_EQ(m_manager->Current(), SceneId::WorldLoading);
     ASSERT_FALSE(m_manager->Failure().has_value());
-    EXPECT_EQ(Client::Maps::Number(m_world.Runtime().map), SelectionMap);
+    EXPECT_EQ(Client::Maps::Number(m_world.CurrentMap()), SelectionMap);
     EXPECT_EQ(m_world.Actors()[0].revision, 1u);
     EXPECT_EQ(m_world.Actors()[0].position, constructed);
     EXPECT_TRUE(m_world.Runtime().drawingEnabled);

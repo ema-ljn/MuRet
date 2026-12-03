@@ -239,7 +239,7 @@ TEST_F(GridItemUseTest, EachBookAndOrbWithItsRequirementsSendsTheUseByteByByte)
         ASSERT_EQ(sent.size(), 1u);
         EXPECT_TRUE(SameBytes(SentBytes(0), Bytes({0xc1, 0x06, 0x26, 2 * 8 + 3 + 12, 0x00, Kind})));
         EXPECT_EQ(world.Runtime().ui.field5767954, 10);
-        EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(world.OwnRecordDepth(), 0);
         EXPECT_FALSE(world.Runtime().lastSoundId.has_value());
         EXPECT_TRUE(messages.empty());
     }
@@ -308,18 +308,18 @@ TEST_F(GridItemUseTest, AnyOtherItemLeavesTheCursorEmptyWithoutTheWarehouse)
     for (const std::size_t index : {Index(1, 2), Index(4, 4)})
     {
         SCOPED_TRACE(index);
-        world.Runtime().cursorItem.id = Potion;
-        world.Runtime().cursorGrid = Client::Kernel::CursorGrid::None;
+        world.Cursor().item.id = Potion;
+        world.Cursor().grid = Client::Kernel::CursorGrid::None;
         world.Runtime().ui.field78abb28 = 0;
         const CrtRandom expected = random;
         Client::Ui::PanelRegistry panels(world, random);
         const auto used = Client::Items::UseTheLaterGridItem(Moves(), panels, InventoryGrid(), index);
         ASSERT_TRUE(used.HasValue()) << used.Error();
         EXPECT_EQ(random.State(), expected.State());
-        EXPECT_EQ(world.Runtime().cursorItem.id, 0);
-        EXPECT_EQ(world.Runtime().cursorItem.occupied, 0u);
-        EXPECT_EQ(world.Runtime().cursorItemCount, 0);
-        EXPECT_EQ(world.Runtime().cursorGrid, Client::Kernel::CursorGrid::Inventory);
+        EXPECT_EQ(world.Cursor().item.id, 0);
+        EXPECT_EQ(world.Cursor().item.occupied, 0u);
+        EXPECT_EQ(world.Cursor().count, 0);
+        EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::Inventory);
         EXPECT_EQ(world.Runtime().ui.field78abb28, 1);
         EXPECT_TRUE(sent.empty());
     }
@@ -347,9 +347,9 @@ TEST_F(GridItemUseTest, ARightClickWithTheWarehouseMovesToTheLastFreeFootprintWi
     const auto before = random;
     const auto used = RightClick(1, 2);
     ASSERT_TRUE(used.HasValue()) << used.Error();
-    EXPECT_EQ(runtime.cursorItemCount, 1);
-    EXPECT_EQ(runtime.cursorItem.id, Sword);
-    EXPECT_EQ(runtime.slot78a6758, 21);
+    EXPECT_EQ(world.Cursor().count, 1);
+    EXPECT_EQ(world.Cursor().item.id, Sword);
+    EXPECT_EQ(world.Cursor().slot78a6758, 21);
     EXPECT_EQ(Cell(1, 1).id, Client::Kernel::EmptyOwnItemId);
     EXPECT_EQ(Cell(1, 3).id, Client::Kernel::EmptyOwnItemId);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
@@ -374,8 +374,8 @@ TEST_F(GridItemUseTest, AFullWarehouseKeepsTheRightClickedItemInTheInventory)
     Put(Sword, 1, 1);
     const auto used = RightClick(1, 1);
     ASSERT_TRUE(used.HasValue()) << used.Error();
-    EXPECT_EQ(world.Runtime().cursorItemCount, 0);
-    EXPECT_EQ(world.Runtime().cursorItem.id, 0);
+    EXPECT_EQ(world.Cursor().count, 0);
+    EXPECT_EQ(world.Cursor().item.id, 0);
     EXPECT_EQ(Cell(1, 1).id, Sword);
     EXPECT_EQ(Cell(1, 3).id, Sword);
 }
@@ -470,7 +470,7 @@ TEST_F(GridItemUseTest, TheFruitAsksTheLevelAndThenTheEmptyEquipment)
     EXPECT_EQ(world.Runtime().items.dialogItem.id, Fruit);
     EXPECT_EQ(world.Runtime().items.dialogItem.occupied, 1u);
     EXPECT_EQ(world.Runtime().items.dialogItemCell, 3 * 8 + 6);
-    EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(world.OwnRecordDepth(), 0);
     EXPECT_TRUE(sent.empty());
 }
 
@@ -496,7 +496,7 @@ TEST_F(GridItemUseTest, TheFourthFruitIsForTheFourthClassAndTheDialogReceivesIts
         EXPECT_EQ(world.Runtime().dialogs.current, 0x96);
         EXPECT_EQ(Client::Ui::DialogRow(world.Runtime().dialogBox, 0), name);
         EXPECT_EQ(random.State(), expected.State());
-        EXPECT_EQ(world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(world.OwnRecordDepth(), 0);
     };
     dialog(4u << 3, 4, "( mando )");
     dialog((4u << 3) | 4u, 1, "( mando )");
@@ -625,17 +625,17 @@ protected:
     void SetUp() override
     {
         GridItemUseTest::SetUp();
-        world.Runtime().cursorItemCount = 1;
-        world.Runtime().cursorGrid = Client::Kernel::CursorGrid::Inventory;
-        world.Runtime().slot78a6758 = JewelCell + 12;
+        world.Cursor().count = 1;
+        world.Cursor().grid = Client::Kernel::CursorGrid::Inventory;
+        world.Cursor().slot78a6758 = JewelCell + 12;
     }
 
     Expected<bool, std::string> Drop(std::uint16_t jewel, std::int32_t column, std::int32_t row,
                                      bool inventoryOpen = true)
     {
-        world.Runtime().cursorItem = ItemState{};
-        world.Runtime().cursorItem.id = jewel;
-        world.Runtime().cursorItem.occupied = 1;
+        world.Cursor().item = ItemState{};
+        world.Cursor().item.id = jewel;
+        world.Cursor().item.occupied = 1;
         world.Runtime().mouse.pendingClick = true;
         world.Runtime().ui.field5767954 = 0;
         sent.clear();
@@ -666,7 +666,7 @@ TEST_F(JewelTest, TheBlessOnASwordSendsItsPlaceAndTheSwordsByteByByte)
     EXPECT_TRUE(SameBytes(SentBytes(0), Bytes({0xc1, 0x06, 0x26, JewelCell + 12, 1 * 8 + 2 + 12, Kind})));
     EXPECT_EQ(world.Runtime().items.moveTarget, 1 * 8 + 2 + 12);
     EXPECT_EQ(world.Runtime().ui.field5767954, 10);
-    EXPECT_EQ(world.Runtime().cursorItemCount, 1);
+    EXPECT_EQ(world.Cursor().count, 1);
     EXPECT_FALSE(world.Runtime().lastSoundId.has_value());
 }
 

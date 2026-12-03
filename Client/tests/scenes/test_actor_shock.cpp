@@ -125,7 +125,7 @@ TEST_F(ActorShockTest, AMonsterTakesTheActionAndTheSoundOfItsLoadedModel)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         for (const std::uint16_t type : {std::uint16_t{0x152}, std::uint16_t{0x153}})
         {
             SCOPED_TRACE(type);
@@ -163,7 +163,7 @@ TEST_F(ActorShockTest, AMonsterWithoutItsModelKeepsItsActionAndSoundsFromTheZero
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         Monster().type = 0x154;
         Monster().animation = {};
         m_world->Runtime().lastSoundId.reset();

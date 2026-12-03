@@ -24,7 +24,6 @@
 #include "Joints/JointKernels.h"
 #include "Effects/KalimaMonsterEffects.h"
 #include "Effects/WizardEffects.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
 #include "Kernel/JointRequest.h"
@@ -201,7 +200,7 @@ std::optional<std::size_t> CreateKalimaEarthquake(Kernel::ActorState& actor, std
     const auto created = context.world.Map().effects.CreateEarthquake(
         actor.position, actor.angles, actor.light, state,
         Effects::ModelEffectOwner{.type = &actor.type, .effect = nullptr, .angles = &actor.angles},
-        context.world.Runtime().ownRecordDepth, context.world.OwnCharacter().bytef04, context.random);
+        context.world.OwnRecordDepth(), context.world.OwnCharacter().bytef04, context.random);
     if (created)
     {
         auto& quake = context.world.Map().effects.Effects()[*created];
@@ -303,7 +302,7 @@ Joints::JointKernels::CreationServices JointServices(const Actors::CharacterStep
                 return Math::OriginalBonePoint(bones.bodyPose, bone, offset, placement.scale, placement.origin);
             },
             .soundRequest = [&context](Audio::SoundId sound) { RequestTheSound(context, sound); },
-            .ownRecordDepth = &context.world.Runtime().ownRecordDepth,
+            .ownRecordDepth = &context.world.OwnRecordDepth(),
             .ownVolley = &context.world.OwnCharacter().bytef04};
 }
 
@@ -1055,7 +1054,7 @@ Core::Expected<Helped, std::string> StepCrywolf(Kernel::ActorState& actor, const
 Core::Expected<Helped, std::string> StepTheMapHelpers(Kernel::ActorState& actor, std::size_t slot,
                                                       const Actors::CharacterStepContext& context)
 {
-    const Maps::MapId map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.CurrentMap();
     // 0x4f5ba3..0x4f5c0f: 0x43a7a0
     if ((map >= Maps::FirstKalimaMap && map <= Maps::LastKalimaMap) || map == Maps::SeventhKalimaMap)
     {

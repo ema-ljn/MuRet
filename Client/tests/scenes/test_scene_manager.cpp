@@ -1105,7 +1105,7 @@ struct ManagerGameResources
         data = std::move(loadedData).Value();
         if (auto loadedModels = models.Load(dataRoot, textures, log); !loadedModels.HasValue())
             return loadedModels;
-        world.Runtime().map =
+        world.CurrentMap() =
             Client::Maps::MapId{0}; // The caller writes the world before 0x61a560, which keeps the observed one.
         return Client::Session::LoadMap(0, {dataRoot, world, terrain, SceneId::Game, 0, cloth.random});
     }
@@ -1423,7 +1423,7 @@ TEST(SceneManagerTest, GameSelectionGameHoldsAndReloadsAgain)
 
     EXPECT_EQ(manager.Current(), SceneId::Game) << "la orden entra en el próximo paso";
     EXPECT_FALSE(world.Runtime().drawingEnabled);
-    EXPECT_EQ(Client::Maps::Number(world.Runtime().map), -1);
+    EXPECT_EQ(Client::Maps::Number(world.CurrentMap()), -1);
     EXPECT_EQ(target.frames.size(), 1u) << "sin el mundo cargado, el juego no dibuja";
 
     manager.Step(input);

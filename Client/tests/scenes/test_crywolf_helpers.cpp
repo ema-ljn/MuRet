@@ -208,7 +208,7 @@ TEST(CrywolfHelpersTest, TheHeadAttackCreatesTheOwnedEarthquakeAboveTheScaleThre
         actor->animation.frame = 2.5f;
         actor->bodyPose.assign(21, Client::Math::BoneTransform(1.0f));
         world->Runtime().namedBones = {{3, "Monster95_Head", 0}};
-        world->Runtime().ownRecordDepth = 1;
+        world->OwnRecordDepth() = 1;
         Client::Models::Skeleton skeleton;
         skeleton.actions.assign(12, {.repeats = true, .speed = 0.25f, .keyCount = 10, .lockPositions = false});
         Client::Particles::FrameSprites sprites;
@@ -257,7 +257,7 @@ TEST(CrywolfHelpersTest, TheBalgassAppliesBothRandomGateOutcomesBeforeItsFrameGa
             actor->animation.frame = 5;
             actor->movementPhase = 1;
             world->Runtime().crywolf.stage = 4;
-            world->Runtime().ownRecordDepth = 1;
+            world->OwnRecordDepth() = 1;
             Client::Models::Skeleton skeleton;
             skeleton.actions.resize(4);
             Client::Crt::CrtRandom random(seed);

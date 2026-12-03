@@ -468,7 +468,7 @@ Core::Expected<bool, std::string> CheckTheQuestConditions(const QuestContext& co
             {
                 std::uint16_t level = 0;
                 {
-                    const Models::LogicalAccess own(runtime.ownRecordDepth, context.random,
+                    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random,
                                                     Models::OwnRecordCloseRandoms);
                     level = context.world.OwnCharacter().level;
                 }
@@ -480,7 +480,7 @@ Core::Expected<bool, std::string> CheckTheQuestConditions(const QuestContext& co
             {
                 std::uint16_t level = 0;
                 {
-                    const Models::LogicalAccess own(runtime.ownRecordDepth, context.random,
+                    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random,
                                                     Models::OwnRecordCloseRandoms);
                     level = context.world.OwnCharacter().level;
                 }
@@ -497,7 +497,7 @@ Core::Expected<bool, std::string> CheckTheQuestConditions(const QuestContext& co
                 }
                 std::uint32_t money = 0;
                 {
-                    const Models::LogicalAccess own(runtime.ownRecordDepth, context.random,
+                    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random,
                                                     Models::OwnRecordCloseRandoms);
                     money = context.world.OwnCharacter().zen;
                 }

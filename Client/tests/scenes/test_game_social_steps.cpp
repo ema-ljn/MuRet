@@ -93,7 +93,7 @@ class GameSocialStepsTest : public ::testing::TestWithParam<std::int32_t>
 protected:
     GameSocialStepsTest()
     {
-        Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         Runtime().panels.trade = 1;
         Runtime().hud.tradeX = 0x104;
         Runtime().hud.tradeY = 0;
@@ -206,7 +206,7 @@ TEST_P(GameSocialStepsTest, TheOkWaitsAndSkipsTheCursorItem)
     EXPECT_EQ(Runtime().trade.okWait, 0);
     EXPECT_EQ(m_requests.sent.size(), 1u);
 
-    Runtime().cursorItemCount = 1;
+    m_world->Cursor().count = 1;
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61, 0x186).HasValue());
     EXPECT_EQ(m_requests.sent.size(), 1u);
 }

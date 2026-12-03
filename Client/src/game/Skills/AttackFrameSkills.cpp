@@ -528,7 +528,7 @@ Core::Expected<void, std::string> StepTheSkill37(Kernel::ActorState& actor, std:
         return Core::Unexpected(std::format("{} (la habilidad {:#x} del lugar {})", made.Error(), skill, slot));
     float product = 0.0f;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         product = static_cast<float>(static_cast<double>(context.world.OwnCharacter().attackSpeed) *
                                      static_cast<double>(0.004f));
     }

@@ -160,7 +160,7 @@ bool Hovered(const Ui::GameHudContext& context, float left, float top, float hei
     const auto y = static_cast<double>(context.mouse.y);
     return static_cast<double>(left) <= x && x < static_cast<double>(left) + static_cast<double>(ButtonWidth) &&
            static_cast<double>(top) <= y && y < static_cast<double>(top) + static_cast<double>(height) &&
-           context.world.Runtime().cursorItemCount == 0;
+           context.world.Cursor().count == 0;
 }
 
 Core::Expected<std::string_view, std::string> TextOf(const Tables::TextTable* texts, std::size_t index,
@@ -355,10 +355,10 @@ Result StepTheDevilSquareWindow(const Ui::GameUiContext& context, Ui::PanelRegis
     if (!chosen)
         return {};
     runtime.mouse.pendingClick = false;
-    if (runtime.cursorItemCount != 0)
+    if (context.world.Cursor().count != 0)
         return {};
     const std::size_t square = *chosen;
-    const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const std::int32_t level = context.world.OwnCharacter().level;
     const LevelRange& levels = runtime.events.devilSquareLevels[square];
     // 0x5e5a98..0x5e5af2: 0x65cae0(0x4000000, 0), 0x5be150 (without an item on the cursor, already checked, it does
@@ -396,7 +396,8 @@ Result StepTheBloodCastleWindow(const Ui::GameUiContext& context)
         const LevelRange& levels = BridgeLevels[bridge + (SecondClass(hero.characterClass) ? BridgeCount : 0)];
         bool open = true;
         {
-            const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+            const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random,
+                                            Models::OwnRecordCloseRandoms);
             const std::int32_t level = context.world.OwnCharacter().level;
             if (level > levels[1] || level < levels[0])
                 open = false;
@@ -411,7 +412,7 @@ Result StepTheBloodCastleWindow(const Ui::GameUiContext& context)
     if (!chosen)
         return {};
     runtime.mouse.pendingClick = false;
-    if (runtime.cursorItemCount != 0)
+    if (context.world.Cursor().count != 0)
         return {};
     std::int32_t place = FindInventoryItem(context.world.Inventory(), CloakOfInvisibility, *chosen);
     if (*chosen == LastBridge && place == -1)

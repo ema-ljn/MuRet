@@ -208,7 +208,7 @@ public:
     explicit SteppingDialogs(std::int32_t map)
     {
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.dialogs.current = Client::Ui::EscapeMenuDialog;
         auto& keys = world.OwnCharacter().skillKeys[ChosenSlot];
         keys.fill(0xff);
@@ -273,7 +273,7 @@ TEST(GameDialogStepsTest, TheOptionBodyCarriesTheKeysTheFlagsTheSlotsAndTheChatW
 
     ASSERT_TRUE(body.HasValue()) << body.Error();
     EXPECT_EQ(tested.random.State(), expected.State());
-    EXPECT_EQ(runtime.ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     const Client::Protocol::Player::OptionBody& bytes = body.Value();
     EXPECT_EQ(bytes[3], 0x11);
     EXPECT_EQ(bytes[0], 0x33);

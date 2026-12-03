@@ -99,8 +99,8 @@ protected:
     PersonalShopsTest()
     {
         WorldState& world = *m_world;
-        world.Runtime().map = Client::Maps::MapId{GetParam()};
-        world.Runtime().hero = Hero;
+        world.CurrentMap() = Client::Maps::MapId{GetParam()};
+        world.SetHero(Hero);
         Place(Hero, HeroKey, "Tejon", 1);
         Place(Seller, SellerKey, "Brezal", 1);
         Place(Buyer, BuyerKey, "Cardo", 1);

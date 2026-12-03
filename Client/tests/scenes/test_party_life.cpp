@@ -96,7 +96,7 @@ struct Game
         hero.key = HeroKey;
         hero.characterClass = 1;
         Name(hero.name, "Tejon");
-        world.Runtime().hero = 0;
+        world.SetHero(0);
     }
     Client::Kernel::WorldEntryResources Resources()
     {
@@ -190,7 +190,7 @@ protected:
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, map);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = Client::Maps::MapId{map};
+        game->world.CurrentMap() = Client::Maps::MapId{map};
         m_sprites.Begin(Client::Core::PixelSize{640, 480});
     }
 
@@ -259,7 +259,7 @@ protected:
         auto& runtime = game->world.Runtime();
         const auto picked = Client::Hud::PickInTheFrame({.world = game->world,
                                                          .random = m_random,
-                                                         .ownRecordDepth = runtime.ownRecordDepth,
+                                                         .ownRecordDepth = game->world.OwnRecordDepth(),
                                                          .targets = runtime.selectedTargets,
                                                          .mouse = m_mouse,
                                                          .terrain = &game->states.terrain.current});
@@ -272,7 +272,7 @@ protected:
         ActorState& hero = game->world.Hero();
         Client::Ui::GameHudContext context{.world = game->world,
                                            .random = m_random,
-                                           .ownRecordDepth = runtime.ownRecordDepth,
+                                           .ownRecordDepth = game->world.OwnRecordDepth(),
                                            .cellXDepth = hero.cellXAccesses,
                                            .cellYDepth = hero.cellYAccesses,
                                            .hud = runtime.hud,

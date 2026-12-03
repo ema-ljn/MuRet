@@ -123,7 +123,7 @@ protected:
         Receive(Client::Tests::Bytes({0xc1, 5, 0xf1, 2, 1}));
         ASSERT_FALSE(m_manager->Failure().has_value()) << *m_manager->Failure();
         ASSERT_EQ(m_online->session.State(), Client::FrontEnd::SessionState::WaitingCharacterList);
-        EXPECT_EQ(Client::Maps::Number(m_world->Runtime().map), -1);
+        EXPECT_EQ(Client::Maps::Number(m_world->CurrentMap()), -1);
         EXPECT_EQ(m_manager->Current(), Client::Kernel::SceneId::Game);
         Step();
         ASSERT_EQ(m_manager->Current(), Client::Kernel::SceneId::CharacterSelect);
@@ -165,7 +165,7 @@ protected:
         ASSERT_EQ(m_online->session.State(), Client::FrontEnd::SessionState::InWorld);
         Step();
         ASSERT_NO_FATAL_FAILURE(DrawCompleteFrame());
-        EXPECT_EQ(Client::Maps::Number(m_world->Runtime().map), 0);
+        EXPECT_EQ(Client::Maps::Number(m_world->CurrentMap()), 0);
         EXPECT_TRUE(Hero().alive);
     }
 
@@ -245,7 +245,7 @@ TEST_F(GameT16Journey, RealClicksEchoesAndGateRectanglesTravelToNoriaAndBackBefo
     Teleport(3, gateCentreX, static_cast<std::uint8_t>(noriaGate->y2 + 2), 23);
     ASSERT_EQ(m_online->session.State(), Client::FrontEnd::SessionState::InWorld);
     ASSERT_EQ(Sent().packets.size(), 1u);
-    ASSERT_EQ(Client::Maps::Number(m_world->Runtime().map), 3);
+    ASSERT_EQ(Client::Maps::Number(m_world->CurrentMap()), 3);
     WaitForInput();
     ASSERT_NO_FATAL_FAILURE(ExpectWalkThenGate(25, gateCentreX, noriaGate->y1));
     Teleport(0, Client::Tests::T16::HomeX, Client::Tests::T16::HomeY, 25);
@@ -409,7 +409,7 @@ TEST_F(GameT16Journey, CastleSiegeAsksForItsStateBeforeConfirmingTheTeleport)
     static_cast<void>(Sent());
     Teleport(30, 92, 98);
     ASSERT_EQ(m_online->session.State(), Client::FrontEnd::SessionState::InWorld);
-    ASSERT_EQ(Client::Maps::Number(m_world->Runtime().map), 30);
+    ASSERT_EQ(Client::Maps::Number(m_world->CurrentMap()), 30);
     const auto sent = Sent();
     ASSERT_EQ(sent.packets.size(), 2u);
     EXPECT_EQ(std::vector<std::byte>(sent.packets[0].Bytes().begin(), sent.packets[0].Bytes().end()),
@@ -546,7 +546,7 @@ TEST_P(GameT16ChaosCastleWalk, RegenWalksInsideTheCastleAndTheArmedTrapFires)
     Regen(map, X, Y);
     ASSERT_FALSE(m_pollFailure) << *m_pollFailure;
     ASSERT_EQ(m_online->session.State(), Client::FrontEnd::SessionState::InWorld);
-    ASSERT_EQ(Client::Maps::Number(m_world->Runtime().map), map);
+    ASSERT_EQ(Client::Maps::Number(m_world->CurrentMap()), map);
     OpenScene();
     ASSERT_NO_FATAL_FAILURE(WaitForInput());
     ASSERT_EQ(Hero().safeZone, 1);

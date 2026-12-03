@@ -1261,7 +1261,7 @@ Result StepTheCrywolfHelper(ModelEffectsPass& pass)
                 {
                     const auto created = pass.world.Map().effects.CreateEarthquake(
                         point, actor.angles, White, 1, {.type = &actor.type, .angles = &actor.angles},
-                        pass.world.Runtime().ownRecordDepth, pass.world.OwnCharacter().bytef04, pass.random);
+                        pass.world.OwnRecordDepth(), pass.world.OwnCharacter().bytef04, pass.random);
                     if (created)
                         pass.world.Map().effects.Effects()[*created].ownerContext = &actor;
                 }

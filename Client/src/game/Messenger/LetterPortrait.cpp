@@ -134,6 +134,7 @@ Actors::ActorStopContext StopContextOf(const Kernel::WorldEntryResources& resour
 {
     const auto& terrain = Kernel::TerrainOf(resources);
     return Actors::ActorStopContext{.runtime = resources.world.Runtime(),
+                                    .map = resources.world.CurrentMap(),
                                     .scene = Kernel::SceneId::Game,
                                     .playerSkeleton = player,
                                     .items = resources.items,
@@ -145,19 +146,19 @@ Actors::ActorStopContext StopContextOf(const Kernel::WorldEntryResources& resour
 class MapAtZero
 {
 public:
-    explicit MapAtZero(Kernel::WorldRuntime& runtime) : m_runtime(runtime), m_map(runtime.map)
+    explicit MapAtZero(Kernel::WorldState& world) : m_current(world.CurrentMap()), m_map(world.CurrentMap())
     {
-        m_runtime.map = Maps::LorenciaMap;
+        m_current = Maps::LorenciaMap;
     }
     MapAtZero(const MapAtZero&) = delete;
     MapAtZero& operator=(const MapAtZero&) = delete;
     ~MapAtZero()
     {
-        m_runtime.map = m_map;
+        m_current = m_map;
     }
 
 private:
-    Kernel::WorldRuntime& m_runtime;
+    Maps::MapId& m_current;
     Maps::MapId m_map;
 };
 
@@ -274,8 +275,7 @@ Differences CompareWithTheRecord(const Kernel::ActorState& actor, std::uint8_t h
                                  const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    const Models::LogicalAccess own(world.Runtime().ownRecordDepth, resources.cloth.random,
-                                    Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random, Models::OwnRecordCloseRandoms);
     const auto& equipment = world.OwnCharacter().equipment;
     Differences differ;
     for (std::size_t part = 0; !differ.body && part < actor.body.size(); ++part)
@@ -317,7 +317,7 @@ void CopyFromTheRecord(LetterPortrait& portrait, std::uint8_t heroClass, const D
 {
     Kernel::ActorState& actor = portrait.actor;
     Kernel::WorldState& world = resources.world;
-    std::uint8_t& depth = world.Runtime().ownRecordDepth;
+    std::uint8_t& depth = world.OwnRecordDepth();
     Crt::CrtRandom& random = resources.cloth.random;
     const auto& equipment = world.OwnCharacter().equipment;
     if (differ.body)
@@ -386,7 +386,7 @@ Core::Expected<void, std::string> RebuildTheHelper(LetterPortrait& portrait,
     if (type)
     {
         auto built = Pets::ConstructHelper(helper, *type, actor.position, actor, Kernel::ActorPoolSize,
-                                           resources.world.Runtime().map, &resources.cloth.random);
+                                           resources.world.CurrentMap(), &resources.cloth.random);
         if (!built.HasValue())
             return Core::Unexpected(built.Error());
     }
@@ -505,7 +505,7 @@ Core::Expected<void, std::string> BuildThePortrait(LetterPortrait& portrait,
     // 0x496354..0x4963e0: the published hero's logical cell, Y and then X.
     const Actors::LogicalCell cell = Actors::ReadLogicalCell(HeroOf(resources), random);
     Kernel::WorldState& world = resources.world;
-    const Actors::ActorConstructionContext construction{Kernel::TerrainOf(resources), world.Runtime().map,
+    const Actors::ActorConstructionContext construction{Kernel::TerrainOf(resources), world.CurrentMap(),
                                                         Terrain::CullingScene::Game, resources.camera.fixedHeight};
     if (auto built = Actors::ConstructActor(actor, Tables::PlayerSkeletonModel, {cell.x, cell.y, 0.0f}, construction,
                                             resources.cloth);
@@ -595,11 +595,10 @@ Core::Expected<std::int32_t, std::string> ShowThePortraitAction(LetterPortrait& 
         return next;
     const std::int32_t chosen = next.Value();
     Kernel::ActorState& actor = portrait.actor;
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
     // 0x495adb: table 0x495dd4, from 0x78 to 0x94.
     if (chosen == StopAction)
     {
-        const MapAtZero map(runtime);
+        const MapAtZero map(resources.world);
         if (auto stopped = StopThePortrait(actor, resources, "0x495aed"); !stopped.HasValue())
             return Core::Unexpected(stopped.Error());
     }
@@ -608,7 +607,7 @@ Core::Expected<std::int32_t, std::string> ShowThePortraitAction(LetterPortrait& 
         // 0x495b00..0x495b33: SetActorAttack (0x4f4a10, with its rand()) with the world at 0; with the world back,
         // +0x381 at 1, the frame (+0x114) at 0 and the target (+0x3a4) at 0xffff.
         {
-            const MapAtZero map(runtime);
+            const MapAtZero map(resources.world);
             if (auto attacked = Combat::SetActorAttack(actor, Combat::CombatContextOf(resources)); !attacked.HasValue())
                 return Core::Unexpected(attacked.Error());
         }
@@ -621,7 +620,7 @@ Core::Expected<std::int32_t, std::string> ShowThePortraitAction(LetterPortrait& 
         const auto* player = PlayerSkeleton(resources);
         if (player == nullptr)
             return Core::Unexpected(std::string("0x495b43: falta Player.bmd para 0x4f37c0"));
-        const MapAtZero map(runtime);
+        const MapAtZero map(resources.world);
         auto walked =
             Actors::SetActorWalk(actor, Actors::ActorWalkContext{.stop = StopContextOf(resources, *player),
                                                                  .actionSpeeds = resources.world.ActionSpeeds(),
@@ -746,7 +745,7 @@ Core::Expected<Render::Pass3D, std::string> PrepareThePortraitDraw(LetterPortrai
         Kernel::ReleaseTheLayer(actor);
     {
         // 0x495766..0x49579e: with the world at 0.
-        const MapAtZero map(resources.world.Runtime());
+        const MapAtZero map(resources.world);
         if (auto stepped = Actors::StepTheBodyAndEffects(actor, StepContextOf(resources)); !stepped.HasValue())
             return Core::Unexpected(stepped.Error());
         // 0x495796: 0x444010(helper, 1), alive or not.

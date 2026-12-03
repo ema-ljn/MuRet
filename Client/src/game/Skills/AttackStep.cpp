@@ -5,6 +5,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/CursorItem.h"
 #include "Kernel/ModelEffectArguments.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/SkillId.h"
@@ -113,7 +114,7 @@ Core::Expected<void, std::string> StepTheAttackFrames(Kernel::ActorState& actor,
     // the left hand (+0xbb4, MOVSX, without the cursor item).
     std::int32_t left = 0;
     {
-        const LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         left = TypeOf(context.world.OwnCharacter().equipment[1]);
     }
     // 0x4fb08c..0x4fb0da: the bow 0x815 in the own record's left hand, whoever strikes: twenty 0x53fe70(0x5c6, o+0x10,
@@ -179,20 +180,19 @@ Core::Expected<void, std::string> StrikeNothing(Kernel::ActorState& actor, std::
 // 0x505224..0x50534a: by the own record's hands (whoever strikes), or the cursor item in place of one.
 void PlayTheStrikeSound(const Kernel::ActorState& actor, const Actors::CharacterStepContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     // 0x50522f and 0x50534a: 0x4e79a0 and 0x40f370, the 3848 rand() if the close leaves it at 0.
-    const LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const auto& equipment = context.world.OwnCharacter().equipment;
     const Kernel::ItemState* right = &equipment[0];
     const Kernel::ItemState* left = &equipment[1];
     // 0x505258..0x5052ab: [0x7879fbc] > 0 (JLE) and [0x78ab9b8] == 0x78a9bb0; the slot [0x78a6758], 0 the right and 1
     // the left.
-    if (runtime.cursorItemCount > 0 && runtime.cursorGrid == Kernel::CursorGrid::Inventory)
+    if (context.world.Cursor().count > 0 && context.world.Cursor().grid == Kernel::CursorGrid::Inventory)
     {
-        if (runtime.slot78a6758 == 0)
-            right = &runtime.cursorItem;
-        else if (runtime.slot78a6758 == 1)
-            left = &runtime.cursorItem;
+        if (context.world.Cursor().slot78a6758 == 0)
+            right = &context.world.Cursor().item;
+        else if (context.world.Cursor().slot78a6758 == 1)
+            left = &context.world.Cursor().item;
     }
     // 0x5052b5..0x505337: both from 0x800 to 0x9ff, 0x4b; otherwise 0x46; plus rand() & 3 (signed, 0x80000003).
     const auto tiro = [](std::int32_t type) { return type >= 0x800 && type < 0xa00; };
@@ -242,7 +242,6 @@ Core::Expected<void, std::string> BleedOnTheTarget(const Kernel::ActorState& act
 Core::Expected<void, std::string> StrikeTheTarget(Kernel::ActorState& actor, std::size_t slot, std::int16_t target,
                                                   const Actors::CharacterStepContext& context, const glm::vec3& light)
 {
-    const Kernel::WorldRuntime& runtime = context.world.Runtime();
     auto actors = context.world.Actors();
     // 0x5037e0..0x5037f2: the pool slot, without checking the range.
     if (target < 0 || static_cast<std::size_t>(target) >= actors.size())
@@ -303,7 +302,7 @@ Core::Expected<void, std::string> StrikeTheTarget(Kernel::ActorState& actor, std
         }
         // 0x50428c: 0x42ea00(target).
         constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
-        if (runtime.map == CastleMap && (victim.type == 0x19b || victim.type == 0x19c))
+        if (context.world.CurrentMap() == CastleMap && (victim.type == 0x19b || victim.type == 0x19c))
         {
             const auto heroFlags = context.world.Hero().flags78;
             if (auto hit = CastleSiege::EmitTheCastleAttackHit(

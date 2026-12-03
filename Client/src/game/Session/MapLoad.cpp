@@ -294,8 +294,8 @@ Core::Expected<void, std::string> LoadMap(std::uint8_t argumentMap, const MapLoa
             return Core::Unexpected(std::string("0x61a560: no fauna models (0x5769ad8)"));
         context.faunaModels->ResetSoundRegistrationStamps();
     }
-    runtime.map = Maps::MapAtWorldLoadStart(Maps::MapId{argumentMap}, runtime.map);
-    const Maps::MapId map = runtime.map;
+    context.world.CurrentMap() = Maps::MapAtWorldLoadStart(Maps::MapId{argumentMap}, context.world.CurrentMap());
+    const Maps::MapId map = context.world.CurrentMap();
     if (runtime.audio != nullptr)
         for (const Audio::SoundDefinition& sound : Sound::WorldSoundsForMap(map))
             runtime.audio->RegisterSound(sound.id, sound.path);
@@ -391,8 +391,9 @@ Core::Expected<void, std::string> LoadTheSelectionMap(std::uint8_t map, const Fr
                          .faunaModels = load.faunaModels});
 }
 
-void ArmEventMapObject(Maps::MapId map, Kernel::WorldRuntime& runtime)
+void ArmEventMapObject(Maps::MapId map, Kernel::WorldState& world)
 {
+    Kernel::WorldRuntime& runtime = world.Runtime();
     // 0x447d84..0x447de2: el argumento entre 11 y 17, la vtable 0x6b8c30.
     if (map >= FirstBloodCastleMap && map <= LastBloodCastleMap)
     {
@@ -400,7 +401,7 @@ void ArmEventMapObject(Maps::MapId map, Kernel::WorldRuntime& runtime)
         return;
     }
     // 0x447de7..0x447e1b: el mundo en curso (no el argumento) entre 18 y 23; 0x404d60 pone 0x6c634c en 0xff.
-    if (runtime.map >= FirstChaosCastleMap && runtime.map <= LastChaosCastleMap)
+    if (world.CurrentMap() >= FirstChaosCastleMap && world.CurrentMap() <= LastChaosCastleMap)
     {
         runtime.events.eventObject = Events::EventMapObject{.kind = Events::EventMapKind::ChaosCastle};
         runtime.events.chaosCastleArea = ChaosCastleAreaReset;

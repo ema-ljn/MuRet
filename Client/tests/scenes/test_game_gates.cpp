@@ -57,7 +57,7 @@ struct Harness
     explicit Harness(std::initializer_list<std::pair<std::size_t, GateRecord>> records = {{23, Entry}})
         : gates(GateTableBytes(records))
     {
-        world->Runtime().map = Client::Maps::MapId{0};
+        world->CurrentMap() = Client::Maps::MapId{0};
         world->Actors()[0].cellX = 11;
         world->Actors()[0].cellY = 21;
         world->OwnCharacter().level = 10;
@@ -124,7 +124,7 @@ TEST(GameGatesTest, ARequestedGatePreservesSendCounterAndOwnRecordOrderAndKeepsS
     {
         tested.sent.push_back(gate);
         EXPECT_EQ(tested.world->Runtime().movement.warpCounter, 0);
-        EXPECT_EQ(tested.world->Runtime().ownRecordDepth, 1);
+        EXPECT_EQ(tested.world->OwnRecordDepth(), 1);
         EXPECT_FALSE(tested.world->Runtime().movement.warpPending);
         EXPECT_EQ(tested.world->Runtime().selectedTargets[0], 9);
         EXPECT_EQ(tested.random.State(), AfterDraws(1, 24).State());
@@ -138,7 +138,7 @@ TEST(GameGatesTest, ARequestedGatePreservesSendCounterAndOwnRecordOrderAndKeepsS
     EXPECT_TRUE(tested.world->Runtime().movement.warpPending);
     EXPECT_EQ(tested.world->Runtime().movement.movementTarget, 0);
     EXPECT_EQ(tested.world->Runtime().selectedTargets, (std::array<std::int32_t, 5>{-1, -1, -1, -1, -1}));
-    EXPECT_EQ(tested.world->Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world->OwnRecordDepth(), 0);
     EXPECT_EQ(tested.random.State(), AfterDraws(1, 3897).State());
 }
 
@@ -246,11 +246,11 @@ TEST(GameGatesTest, ExistingAccessesSuppressAllLogicalClosures)
     tested.world->Actors()[0].cellXAccesses = 1;
     tested.world->Actors()[0].cellYAccesses = 1;
     tested.world->Runtime().movement.warpDepth = 1;
-    tested.world->Runtime().ownRecordDepth = 1;
+    tested.world->OwnRecordDepth() = 1;
     ASSERT_TRUE(CheckGameGates(tested.context).HasValue());
     EXPECT_EQ(tested.sent, (std::vector<std::uint8_t>{23}));
     EXPECT_EQ(tested.random.State(), AfterDraws(1, 0).State());
-    EXPECT_EQ(tested.world->Runtime().ownRecordDepth, 1);
+    EXPECT_EQ(tested.world->OwnRecordDepth(), 1);
 }
 
 TEST(GameGatesTest, SiegeMacroBoundaryOccursAfterSendAndWaitBeforePendingAndTargetReset)
@@ -298,7 +298,7 @@ TEST(GameGatesTest, SiegeDestinationsSaveOptionsAndMacrosBeforeCleaningTheTarget
         {
             EXPECT_EQ(tested.sent, (std::vector<std::uint8_t>{23}));
             EXPECT_EQ(runtime.movement.warpCounter, 9'999'999);
-            EXPECT_EQ(runtime.ownRecordDepth, 1);
+            EXPECT_EQ(world.OwnRecordDepth(), 1);
             EXPECT_FALSE(runtime.movement.warpPending);
             EXPECT_EQ(runtime.selectedTargets[0], 9);
             EXPECT_EQ(runtime.movement.movementTarget, 8);
@@ -309,7 +309,7 @@ TEST(GameGatesTest, SiegeDestinationsSaveOptionsAndMacrosBeforeCleaningTheTarget
             options.push_back(Client::Protocol::Player::WriteOptionData(body.Value()));
             macros = Client::Tables::WrittenMacros(runtime.chatInput.macros);
             // 0x61c210 opens/closes inside 0x599ef0's access: the inner close does not consume 3848 rand().
-            EXPECT_EQ(runtime.ownRecordDepth, 1);
+            EXPECT_EQ(world.OwnRecordDepth(), 1);
             EXPECT_EQ(tested.random.State(), AfterDraws(1, 28).State());
             return {};
         };
@@ -326,7 +326,7 @@ TEST(GameGatesTest, SiegeDestinationsSaveOptionsAndMacrosBeforeCleaningTheTarget
         EXPECT_TRUE(runtime.movement.warpPending);
         EXPECT_EQ(runtime.selectedTargets, (std::array<std::int32_t, 5>{-1, -1, -1, -1, -1}));
         EXPECT_EQ(runtime.movement.movementTarget, 0);
-        EXPECT_EQ(runtime.ownRecordDepth, 0);
+        EXPECT_EQ(world.OwnRecordDepth(), 0);
         EXPECT_EQ(tested.random.State(), AfterDraws(1, 28 + 3848).State());
     }
 }
@@ -351,7 +351,7 @@ TEST(GameGatesTest, AFailedMacroWritePreservesTheNativePrefixBeforeTheTargetClea
     EXPECT_FALSE(runtime.movement.warpPending);
     EXPECT_EQ(runtime.selectedTargets[0], 9);
     EXPECT_EQ(runtime.movement.movementTarget, 8);
-    EXPECT_EQ(runtime.ownRecordDepth, 0);
+    EXPECT_EQ(tested.world->OwnRecordDepth(), 0);
     EXPECT_EQ(tested.random.State(), AfterDraws(1, 28 + 3848).State());
 }
 
@@ -359,12 +359,12 @@ TEST(GameGatesTest, AtlansChecksTheAlternateMountOnlyWithAPositiveCursorCount)
 {
     Harness inactive({{45, Entry}});
     inactive.context.alternateMount = 0x1a02;
-    inactive.world->Runtime().cursorItemCount = -1;
+    inactive.world->Cursor().count = -1;
     ASSERT_TRUE(CheckGameGates(inactive.context).HasValue());
     EXPECT_EQ(inactive.sent, (std::vector<std::uint8_t>{45}));
     Harness active({{45, Entry}});
     active.context.alternateMount = 0x1a02;
-    active.world->Runtime().cursorItemCount = 1;
+    active.world->Cursor().count = 1;
     const auto blocked = CheckGameGates(active.context);
     ASSERT_TRUE(blocked.HasValue());
     EXPECT_TRUE(active.sent.empty());

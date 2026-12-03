@@ -424,7 +424,7 @@ Core::Expected<void, std::string> DrawTheChaosBox(Ui::GameHudContext& context, U
         return {};
     const auto& collapse = runtime.objectCollapse;
     auto quote = MixQuoteOf(mix, {.glowDetail = runtime.ui.glowDetail,
-                                  .map = runtime.map,
+                                  .map = context.world.CurrentMap(),
                                   .collapseType = collapse.type,
                                   .collapseMap = collapse.map,
                                   .collapseCounter = collapse.counter,

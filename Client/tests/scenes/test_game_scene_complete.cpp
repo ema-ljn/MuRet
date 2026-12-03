@@ -91,7 +91,7 @@ TEST_F(CompleteGameFrameTest, EmptyTailPoolsAllowTheWholeWorldPassInBothReferenc
         Client::Assets::GameModels models;
         const auto modelsLoaded = models.Load(m_dataRoot, textures, log);
         ASSERT_TRUE(modelsLoaded.HasValue()) << modelsLoaded.Error();
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         const auto loaded = Client::Session::LoadMap(
             map, {m_dataRoot, world, states.terrain, Client::Kernel::SceneId::Game, 0, cloth.random});
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
@@ -268,15 +268,15 @@ TEST_P(CompleteWorldEntryTest, ARealWorldEntryRunsLogicBetweenCompleteFrames)
     EXPECT_TRUE(scene.HoldsTheLastFrame());
     if (GetParam() == 0)
     {
-        const auto hero = world.Runtime().hero;
+        const auto hero = world.HeroIndex();
         for (const std::uint8_t destination : {std::uint8_t{3}, std::uint8_t{0}})
         {
             SCOPED_TRACE(static_cast<int>(destination));
             const Client::Protocol::Movement::Teleport teleport{1, destination, 135, 125, 1};
             const auto changed = Client::Session::ApplyTeleport(teleport, 1, resources, publisher);
             ASSERT_TRUE(changed.HasValue()) << changed.Error();
-            EXPECT_EQ(world.Runtime().hero, hero);
-            EXPECT_EQ(Client::Maps::Number(world.Runtime().map), destination);
+            EXPECT_EQ(world.HeroIndex(), hero);
+            EXPECT_EQ(Client::Maps::Number(world.CurrentMap()), destination);
             EXPECT_EQ(world.Runtime().movement.warpCounter, 30);
             clock.Advance(std::chrono::milliseconds(47));
             scene.Step(input);

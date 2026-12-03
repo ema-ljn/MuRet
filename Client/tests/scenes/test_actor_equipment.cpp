@@ -102,6 +102,7 @@ protected:
                                                             .publishedHero = m_hero,
                                                             .fullSetScan = m_runtime.fullSetScan,
                                                             .stop = {.runtime = m_runtime,
+                                                                     .map = m_map,
                                                                      .scene = Client::Kernel::SceneId::Game,
                                                                      .playerSkeleton = m_skeleton,
                                                                      .items = &m_items,
@@ -122,12 +123,8 @@ protected:
     Client::Kernel::OwnCharacterRecord m_own;
     std::uint8_t m_accesses = 0;
     ActorState m_hero;
-    Client::Kernel::WorldRuntime m_runtime = []
-    {
-        Client::Kernel::WorldRuntime runtime;
-        runtime.map = Client::Maps::MapId{0};
-        return runtime;
-    }();
+    Client::Kernel::WorldRuntime m_runtime{};
+    Client::Maps::MapId m_map = Client::Maps::MapId{0};
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
     Client::Tables::ItemTable m_items = Client::Tests::ItemsMarking({});
     // The set tables without any set: 0x40e1b0 walks the equipment and applies nothing.
@@ -258,7 +255,7 @@ TEST_F(ActorEquipmentTest, TheStopRunsInTheMiddleUnlessBusyOrInMaps18To23)
     m_own.equipment[1].id = 0xffff;
     const auto stopsWith = [this](std::uint8_t action, std::int32_t map)
     {
-        m_runtime.map = Client::Maps::MapId{map};
+        m_map = Client::Maps::MapId{map};
         ActorState actor = DressedInUntouched(0);
         actor.byte3e3 = 1;
         actor.animation.action = action;
@@ -284,7 +281,7 @@ TEST_F(ActorEquipmentTest, TheStopRunsInTheMiddleUnlessBusyOrInMaps18To23)
 
     // 0x4f2250 sees what it has just set: with the new wings it flies (9); without them, the new right hand, 0x212
     // without the mark, chooses 3.
-    m_runtime.map = Client::Maps::MapId{0};
+    m_map = Client::Maps::MapId{0};
     ActorState actor = DressedInUntouched(0);
     actor.byte3e3 = 1;
     actor.animation.action = 0;
@@ -456,7 +453,7 @@ TEST_F(ActorEquipmentTest, Maps18To23LeaveOnlyTheWeaponOfTheClass)
     m_own.equipment[8].id = 0x1c15 - 0x212;
     for (const std::int32_t map : {18, 23})
     {
-        m_runtime.map = Client::Maps::MapId{map};
+        m_map = Client::Maps::MapId{map};
         for (std::uint8_t characterClass = 0; characterClass < 16; ++characterClass)
         {
             SCOPED_TRACE(testing::Message() << "mapa " << map << ", clase " << int{characterClass});

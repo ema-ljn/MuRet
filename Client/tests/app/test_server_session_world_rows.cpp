@@ -181,7 +181,7 @@ TEST(ServerSessionTest, LevelUpReceptionsPreserveRepeatedApplicationsAndRejectTr
     const auto world = std::make_unique<BareWorld>();
     Harness tested(IdentityObfuscation::Shared(), Settings(), &world->resources);
     ASSERT_NO_FATAL_FAILURE(tested.ReachLoggedIn());
-    world->world.Runtime().hero = 7;
+    world->world.SetHero(7);
     const auto wire = Bytes({0xc1, 18, 0xf3, 5, 9, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 7, 0});
     tested.socket.reads = {Join({wire, Bytes({0xc1, 5, 0xf3, 5, 9}), wire})};
     ASSERT_TRUE(tested.session.Poll().HasValue());
@@ -582,8 +582,8 @@ TEST(ServerSessionTest, TheShortFloorItemRepliesStillReleaseTheirWaits)
     runtime.items.floor.pendingPickUp = 5;
     runtime.items.floor.pendingDrop = 22;
     runtime.ui.field5767954 = 10;
-    runtime.cursorItemCount = 1;
-    runtime.cursorItem.occupied = 1;
+    world->world.Cursor().count = 1;
+    world->world.Cursor().item.occupied = 1;
     tested.socket.reads = {
         Join({FromTheGameServer(Bytes({0xc1, 0x08, 0x22, 0x0c, 0x00, 0x18, 0x2c, 0}), tested.gameServerSends),
               Bytes({0xc1, 0x04, 0x23, 0x01}), Bytes({0xc1, 0x03, 0x23}), Bytes({0xc1, 0x04, 0x2c, 0x23}),
@@ -597,8 +597,8 @@ TEST(ServerSessionTest, TheShortFloorItemRepliesStillReleaseTheirWaits)
     EXPECT_EQ(tested.CountLogged(LogLevel::Warning, "se ignoran los ítems del piso (20): no se puede leer"), 1u);
     EXPECT_EQ(runtime.items.floor.pendingPickUp, -1);
     EXPECT_EQ(runtime.items.floor.pendingDrop, -1);
-    EXPECT_EQ(runtime.cursorItemCount, 0);
-    EXPECT_EQ(runtime.cursorItem.occupied, 0u);
+    EXPECT_EQ(world->world.Cursor().count, 0);
+    EXPECT_EQ(world->world.Cursor().item.occupied, 0u);
     EXPECT_EQ(runtime.ui.field5767954, 0);
     EXPECT_EQ(tested.session.State(), SessionState::LoggedIn);
 }
@@ -773,7 +773,7 @@ TEST(ServerSessionTest, AWorldApplicationFailureStopsTheMovementBatchAtTheSecond
     auto& hero = world->world.Hero();
     hero.alive = true;
     hero.key = tested.session.PlayerIndex();
-    world->world.Runtime().cursorItemCount = 1;
+    world->world.Cursor().count = 1;
     tested.socket.reads = {Join({Bytes({0xc1, 8, 0xd3, 0, 5, 2, 3, 0x70}),
                                  FromTheGameServer(Bytes({0xc1, 8, 0x1c, 0, 0, 30, 31, 0}), tested.gameServerSends),
                                  Bytes({0xc1, 8, 0xd3, 0, 5, 4, 5, 0x70})})};

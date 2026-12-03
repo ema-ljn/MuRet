@@ -46,7 +46,7 @@ void PrepareDrawProjection(GameFrame& frame, int frames)
     const auto& hero = world.Hero();
     frame.projection->heroXDepth = hero.cellXAccesses;
     frame.projection->heroYDepth = hero.cellYAccesses;
-    frame.projection->ownRecordDepth = world.Runtime().ownRecordDepth;
+    frame.projection->ownRecordDepth = world.OwnRecordDepth();
     frame.projection->cameraShake = CameraInputState(frame).shake;
     frame.projection->hud = world.Runtime().hud;
     frame.projection->crywolfSandOverlay = world.Runtime().crywolf.sandOverlay;

@@ -87,13 +87,13 @@ struct Frame
         runtime.audio = &playback;
         runtime.sounds = &sounds;
         runtime.music.Attach(&playback);
-        runtime.map = Client::Maps::MapId{map};
+        current = Client::Maps::MapId{map};
     }
 
     void StepAt(std::uint8_t stage)
     {
         runtime.crywolf.stage = stage;
-        StepTheCrywolfMusic(runtime);
+        StepTheCrywolfMusic(runtime, current);
     }
 
     void StartWith(std::string_view track)
@@ -105,6 +105,7 @@ struct Frame
     Client::Sound::SoundRequests sounds{&playback};
     std::unique_ptr<WorldRuntime> owned = std::make_unique<WorldRuntime>();
     WorldRuntime& runtime = *owned;
+    Client::Maps::MapId current = Client::Maps::NoMap;
 };
 
 TEST(CrywolfMusicTest, EachStagePlaysItsTrackAndStopsThePreviousStages)

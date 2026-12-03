@@ -195,7 +195,7 @@ Models::LogicalAccess OwnAccess(const Frame& frame)
 // An access to Skill.bmd entry `skill` (0x76bd1d8 + 0x3c · skill): 60 rand() when closing it at 0 (0x40f600).
 Models::LogicalAccess SkillAccess(const Frame& frame, std::uint32_t skill)
 {
-    return Models::LogicalAccess(frame.runtime.skillDepths[skill], frame.context.random,
+    return Models::LogicalAccess(frame.context.world.SkillDepths()[skill], frame.context.random,
                                  static_cast<std::uint16_t>(Tables::SkillRecordSize));
 }
 
@@ -356,7 +356,7 @@ void DrawSmoke(Frame& frame, Color color)
 void DrawTheSands(Frame& frame)
 {
     Render::SpriteBatch& sprites = frame.context.sprites;
-    const Maps::MapId map = frame.runtime.map;
+    const Maps::MapId map = frame.context.world.CurrentMap();
     if (map == TarkanMap)
     {
         // 0x5a7539..0x5a7604: the white with alpha 0.5 of the normal blend draws nothing; the additive blend draws
@@ -1197,7 +1197,7 @@ Core::Expected<void, std::string> DrawTheSkillIcon(Frame& frame, std::uint32_t i
             kind = ByteAt(record.Value(), 0x31);
         }
         const auto pet = static_cast<std::int16_t>(frame.hero.pet.model);
-        const Maps::MapId map = frame.runtime.map;
+        const Maps::MapId map = frame.context.world.CurrentMap();
         bool tinted = false;
         if ((skill == 0x2c || skill == 0x2d || skill == 0x2e || skill == 0x39 || skill == 0x49 || skill == 0x4a) &&
             (map != CastleSiegeMap || !frame.runtime.castleFlags.siegeActive))
@@ -1814,7 +1814,7 @@ Core::Expected<void, std::string> DrawTheGameCursor(Ui::GameHudContext& context)
             return Core::Unexpected(std::format("0x5ac42d: la entrada {} del registro (0x7d34820) no tiene un objeto "
                                                 "del mapa",
                                                 targets[3]));
-        cursor(ObjectCursorOf(runtime.map, object->type));
+        cursor(ObjectCursorOf(world.CurrentMap(), object->type));
         return {};
     }
     Ui::PanelRegistry panels(world, context.random);
@@ -1828,7 +1828,7 @@ Core::Expected<void, std::string> DrawTheGameCursor(Ui::GameHudContext& context)
             return Core::Unexpected(attackable.Error());
         if (attackable.Value() && runtime.ui.mouseOnUi == 0)
         {
-            cursor(runtime.map == CastleSiegeMap ? 0x68d : 4);
+            cursor(world.CurrentMap() == CastleSiegeMap ? 0x68d : 4);
             return {};
         }
         cursor(panels.IsOpen(Ui::CommandsPanel) ? 0x65a : 2);

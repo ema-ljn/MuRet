@@ -76,7 +76,7 @@ const Terrain::WorldTerrain* SelectionState::Terrain() const
 
 Maps::MapId SelectionState::Map() const
 {
-    return m_world.Runtime().map;
+    return m_world.CurrentMap();
 }
 
 void SelectionState::SetScene(Terrain::CullingScene scene)
@@ -86,7 +86,7 @@ void SelectionState::SetScene(Terrain::CullingScene scene)
 
 void SelectionState::BorrowTerrain(Maps::MapId map, const Terrain::WorldTerrain* terrain)
 {
-    m_world.Runtime().map = map;
+    m_world.CurrentMap() = map;
     if (m_ownedTerrain && terrain == &*m_ownedTerrain)
     {
         return;
@@ -97,7 +97,7 @@ void SelectionState::BorrowTerrain(Maps::MapId map, const Terrain::WorldTerrain*
 
 void SelectionState::RetainTerrain(Maps::MapId map, Terrain::WorldTerrain terrain)
 {
-    m_world.Runtime().map = map;
+    m_world.CurrentMap() = map;
     m_ownedTerrain = std::move(terrain);
     m_borrowedTerrain = nullptr;
 }
@@ -189,7 +189,7 @@ Core::Expected<void, std::string> SelectionState::Construct(const Protocol::Fron
     Kernel::ActorState& slot = m_world.Actors()[entry.slot];
     // 0x511290: queries Height with XY 50/50, before the final XY and the reset of 318.
     const Actors::ActorConstructionContext construction{.terrain = terrain != nullptr ? *terrain : emptyTerrain,
-                                                        .map = m_world.Runtime().map,
+                                                        .map = m_world.CurrentMap(),
                                                         .scene = m_scene,
                                                         .fixedHeight = camera.fixedHeight};
     const auto built = ConstructSelectionActor(m_world, entry, construction, cloth, playerSkeleton);
@@ -200,7 +200,7 @@ Core::Expected<void, std::string> SelectionState::Construct(const Protocol::Fron
     // The camera reads the published hero (DAT_0743a170): slot 0 of WinMain until the first world
     // entry, and after an F1 02 with 1, the game's slot, which the list only builds if it falls among the
     // five (Q-C213).
-    if (static_cast<std::size_t>(entry.slot) == m_world.Runtime().hero)
+    if (static_cast<std::size_t>(entry.slot) == m_world.HeroIndex())
     {
         input.hero = slot.position;
     }
@@ -263,7 +263,7 @@ void SelectionState::DrawSelection(Camera::GameCameraInput& input)
         slot.light = {};
     }
     // Outside the five (a game hero, Q-C213), its Z stays.
-    if (m_world.Runtime().hero < Kernel::SelectionActorCount)
+    if (m_world.HeroIndex() < Kernel::SelectionActorCount)
     {
         input.hero.z = CharacterSlotHeight;
     }

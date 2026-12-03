@@ -118,20 +118,21 @@ StageResult PickInTheFrame(GameFrame& frame)
     // record's depth and the chosen ones, which its hover reads.
     frame.projectedTargets = runtime.selectedTargets;
     ProjectionTintRestore tintRestore(frame.context.world->Actors(), frame.projectingFrame);
-    auto picked = Hud::PickInTheFrame(Hud::FramePickingContext{
-        .world = *frame.context.world,
-        .random = FrameCloth(frame).random,
-        .ownRecordDepth = frame.projectingFrame ? frame.projection->ownRecordDepth : runtime.ownRecordDepth,
-        .targets = frame.projectingFrame ? frame.projectedTargets : runtime.selectedTargets,
-        .altDown = input.IsDown(Input::Key::Alt),
-        .ray = frame.mouseRay,
-        .mouse = Ui::MouseIn640x480(input, frame.canvas->screen),
-        .cameraPosition = frame.drawnCamera.position,
-        .pickingBoxes = frame.projectingFrame ? std::span(frame.projection->actorPickingBoxes)
-                                              : std::span<Actors::ActorPickingBox>{},
-        .floorItems = FrameTail(frame).floorItems,
-        .objects = FrameObjects(frame),
-        .terrain = &MapTerrain(frame)});
+    auto picked = Hud::PickInTheFrame(
+        Hud::FramePickingContext{.world = *frame.context.world,
+                                 .random = FrameCloth(frame).random,
+                                 .ownRecordDepth = frame.projectingFrame ? frame.projection->ownRecordDepth
+                                                                         : frame.context.world->OwnRecordDepth(),
+                                 .targets = frame.projectingFrame ? frame.projectedTargets : runtime.selectedTargets,
+                                 .altDown = input.IsDown(Input::Key::Alt),
+                                 .ray = frame.mouseRay,
+                                 .mouse = Ui::MouseIn640x480(input, frame.canvas->screen),
+                                 .cameraPosition = frame.drawnCamera.position,
+                                 .pickingBoxes = frame.projectingFrame ? std::span(frame.projection->actorPickingBoxes)
+                                                                       : std::span<Actors::ActorPickingBox>{},
+                                 .floorItems = FrameTail(frame).floorItems,
+                                 .objects = FrameObjects(frame),
+                                 .terrain = &MapTerrain(frame)});
     tintRestore.Restore();
     return Then(std::move(picked));
 }
@@ -157,7 +158,8 @@ Ui::GameHudContext HudContextOf(GameFrame& frame, const Kernel::GameProjection* 
     Ui::GameHudContext hud{
         .world = *frame.context.world,
         .random = FrameCloth(frame).random,
-        .ownRecordDepth = frame.projectingFrame ? frame.projection->ownRecordDepth : runtime.ownRecordDepth,
+        .ownRecordDepth =
+            frame.projectingFrame ? frame.projection->ownRecordDepth : frame.context.world->OwnRecordDepth(),
         .cellXDepth = frame.projectingFrame ? frame.projection->heroXDepth : hero.cellXAccesses,
         .cellYDepth = frame.projectingFrame ? frame.projection->heroYDepth : hero.cellYAccesses,
         .hud = frame.projectingFrame ? frame.projection->hud : runtime.hud,

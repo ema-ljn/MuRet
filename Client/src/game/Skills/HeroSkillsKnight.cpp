@@ -69,7 +69,7 @@ constexpr double WalkReach = static_cast<double>(std::bit_cast<float>(std::uint3
 
 Models::LogicalAccess OwnAccess(const HeroSkillContext& context)
 {
-    return Models::LogicalAccess(context.world.Runtime().ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    return Models::LogicalAccess(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
 }
 
 SkillDelayContext DelaysOf(const HeroSkillContext& context)
@@ -135,7 +135,7 @@ bool UsableHere(std::uint8_t skill, const Kernel::ActorState& published, const H
     else if (skill == 0x3e && HorseDurability(context) == 0)
         usable = false;
     // 0x581a71..0x581ab1: in Chaos Castle, the listed ones cannot; outside, 0x3e checks the horse again.
-    if (runtime.map >= FirstChaosCastleMap && runtime.map <= LastChaosCastleMap)
+    if (context.world.CurrentMap() >= FirstChaosCastleMap && context.world.CurrentMap() <= LastChaosCastleMap)
     {
         if (skill == 0x3e || skill == 0x31 || InRange(skill, 0x78, 0x7b) || skill == 0x4c)
             usable = false;

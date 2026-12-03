@@ -143,7 +143,7 @@ Core::Expected<void, std::string> OpenTheFriends(const FriendsOpenContext& conte
     // 0x491096: with 0x6c7b8c at 0, text 992 and nothing else; it is at 1.
     std::uint16_t level = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         level = context.world.OwnCharacter().level;
     }
     if (level < Ui::FriendsLevel)

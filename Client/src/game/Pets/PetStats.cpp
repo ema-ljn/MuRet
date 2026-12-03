@@ -35,7 +35,7 @@ std::uint32_t NextExperience(std::uint32_t level)
 // +0x36 + +0x20 of the own record, opened and closed around the read.
 std::uint32_t Allowance(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
-    const Models::LogicalAccess access(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     const Kernel::OwnCharacterRecord& own = world.OwnCharacter();
     return static_cast<std::uint32_t>(own.word36) + own.leadership;
 }
@@ -44,7 +44,7 @@ std::uint32_t Allowance(Kernel::WorldState& world, Crt::CrtRandom& random)
 
 std::uint8_t OwnDurability(Kernel::WorldState& world, Crt::CrtRandom& random, std::size_t slot)
 {
-    const Models::LogicalAccess access(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     return world.OwnCharacter().equipment[slot].durability;
 }
 
@@ -58,7 +58,7 @@ void ResetThePets(Kernel::WorldRuntime& runtime)
 void UpdatePetStats(std::uint8_t pet, Kernel::WorldState& world, Crt::CrtRandom& random)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    UpdatePetStats(pet, world, runtime.pets, runtime.ownRecordDepth, random);
+    UpdatePetStats(pet, world, runtime.pets, world.OwnRecordDepth(), random);
 }
 
 void UpdatePetStats(std::uint8_t pet, const Kernel::WorldState& world,

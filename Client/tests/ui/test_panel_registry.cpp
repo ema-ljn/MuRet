@@ -214,7 +214,7 @@ TEST(PanelRegistryTest, AnItemOnTheCursorKeepsTheInventoryOpen)
 {
     Tested tested;
     tested.state.inventory = 1;
-    tested.runtime.cursorItemCount = 1;
+    tested.world->Cursor().count = 1;
     const auto closed = tested.panels.Close(InventoryPanel);
     ASSERT_TRUE(closed.HasValue());
     EXPECT_TRUE(closed.Value());
@@ -280,14 +280,14 @@ TEST(PanelRegistryTest, CanOpenKeepsItsPerIdRules)
     EXPECT_TRUE(tested.panels.CanOpen(PersonalShopPanel));
     for (const std::int32_t map : {18, 23})
     {
-        tested.runtime.map = Client::Maps::MapId{map};
+        tested.world->CurrentMap() = Client::Maps::MapId{map};
         EXPECT_FALSE(tested.panels.CanOpen(FriendsPanel)) << map;
         EXPECT_FALSE(tested.panels.CanOpen(CommandsPanel)) << map;
         EXPECT_TRUE(tested.panels.CanOpen(PartyPanel)) << map;
     }
-    tested.runtime.map = Client::Maps::MapId{17};
+    tested.world->CurrentMap() = Client::Maps::MapId{17};
     EXPECT_TRUE(tested.panels.CanOpen(FriendsPanel));
-    tested.runtime.map = Client::Maps::MapId{24};
+    tested.world->CurrentMap() = Client::Maps::MapId{24};
     EXPECT_TRUE(tested.panels.CanOpen(CommandsPanel));
 }
 
@@ -589,7 +589,7 @@ TEST(PanelRegistryTest, OpeningPanel2000ClosesItsMaskAndResetsAcceptance)
     for (const std::int32_t map : {0, 2, 3})
     {
         Tested tested;
-        tested.runtime.map = Client::Maps::MapId{map};
+        tested.world->CurrentMap() = Client::Maps::MapId{map};
         tested.state.inventory = 1;
         tested.state.party = 1;
         tested.state.field78abb08 = 1;
@@ -722,7 +722,7 @@ TEST(PanelRegistryTest, OpeningTheCommandsSetsTheirByte)
     EXPECT_EQ(tested.sounds, (std::vector<std::int32_t>{0x19, 0x1c}));
 
     Tested chaosCastle;
-    chaosCastle.runtime.map = Client::Maps::MapId{20};
+    chaosCastle.world->CurrentMap() = Client::Maps::MapId{20};
     const auto refused = chaosCastle.panels.Open(CommandsPanel);
     ASSERT_TRUE(refused.HasValue());
     EXPECT_FALSE(refused.Value());

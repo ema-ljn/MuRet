@@ -143,7 +143,7 @@ TEST(SpecialTimeReplyTest, TheRecordClosesTwiceAndTheUseWaitEnds)
 
     special.Apply(0, 1);
 
-    EXPECT_EQ(special.world->Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(special.world->OwnRecordDepth(), 0);
     EXPECT_EQ(special.random.State(), AfterDraws(Seed, 2 * OwnRecordCloseRandoms).State());
     EXPECT_EQ(special.world->Runtime().ui.field5767954, 0);
 }
@@ -152,11 +152,11 @@ TEST(SpecialTimeReplyTest, TheRecordClosesTwiceAndTheUseWaitEnds)
 TEST(SpecialTimeReplyTest, AnOpenRecordSpendsNoRandoms)
 {
     SpecialTime special;
-    special.world->Runtime().ownRecordDepth = 1;
+    special.world->OwnRecordDepth() = 1;
 
     special.Apply(2, 1);
 
-    EXPECT_EQ(special.world->Runtime().ownRecordDepth, 1);
+    EXPECT_EQ(special.world->OwnRecordDepth(), 1);
     EXPECT_EQ(special.random.State(), CrtRandom(Seed).State());
 }
 

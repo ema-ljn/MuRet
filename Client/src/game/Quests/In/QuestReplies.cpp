@@ -180,14 +180,14 @@ Core::Expected<void, std::string> ApplyQuestResult(const Protocol::Quests::Quest
     const std::size_t slot = Kernel::ActorWithKey(world, result.key);
     runtime.RequestSound(PrizeSound);
     Kernel::ActorState& actor = world.Actors()[slot];
-    const bool isHero = slot == runtime.hero;
+    const bool isHero = slot == world.HeroIndex();
     switch (result.kind)
     {
     case Protocol::Quests::PointsPrize:
         // 0x4ddbd5..0x4dddf2: the own record open around the sum.
         if (isHero)
         {
-            const Models::LogicalAccess own(runtime.ownRecordDepth, resources.cloth.random,
+            const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random,
                                             Models::OwnRecordCloseRandoms);
             Kernel::OwnCharacterRecord& record = world.OwnCharacter();
             record.levelUpPoints = static_cast<std::uint16_t>(record.levelUpPoints + result.value);
@@ -202,7 +202,7 @@ Core::Expected<void, std::string> ApplyQuestResult(const Protocol::Quests::Quest
             static_cast<std::uint8_t>(static_cast<std::uint8_t>((result.value & 0x10u) | (result.value >> 4u)) >> 1u);
         if (isHero)
         {
-            const Models::LogicalAccess own(runtime.ownRecordDepth, resources.cloth.random,
+            const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random,
                                             Models::OwnRecordCloseRandoms);
             world.OwnCharacter().characterClass = actor.characterClass;
         }
@@ -212,7 +212,7 @@ Core::Expected<void, std::string> ApplyQuestResult(const Protocol::Quests::Quest
     case Protocol::Quests::ClassPointsPrize:
         if (isHero)
         {
-            const Models::LogicalAccess own(runtime.ownRecordDepth, resources.cloth.random,
+            const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random,
                                             Models::OwnRecordCloseRandoms);
             Kernel::OwnCharacterRecord& record = world.OwnCharacter();
             record.levelUpPoints = static_cast<std::uint16_t>(record.levelUpPoints + result.value);

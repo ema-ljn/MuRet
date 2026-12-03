@@ -1421,7 +1421,7 @@ Core::Expected<void, std::string> DrawGameMonster(Render::ModelBatch& batch, con
                        .buffers = pass.drawBuffers != nullptr ? *pass.drawBuffers : ownBuffers,
                        .random = random,
                        .slot = slot,
-                       .map = world.Runtime().map,
+                       .map = world.CurrentMap(),
                        .worldClock =
                            static_cast<float>(std::chrono::duration<double, std::milli>(pass.frameClock).count()),
                        .originalFrame = originalFrame,

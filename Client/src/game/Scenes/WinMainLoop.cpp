@@ -40,11 +40,11 @@ void Draw(Crt::CrtRandom& random, std::uint16_t count)
 void StepTheGameMusic(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    StepWorldAmbience(runtime, random);
+    StepWorldAmbience(world, random);
     Kernel::ActorState& hero = world.Hero();
-    Music::StepTheMapMusic(runtime.music, runtime.map, hero.safeZone != 0, runtime.heroCellLayer,
+    Music::StepTheMapMusic(runtime.music, world.CurrentMap(), hero.safeZone != 0, world.HeroCellLayer(),
                            [&hero, &random] { return InTheDeviasChurch(hero, random); });
-    Events::Crywolf::StepTheCrywolfMusic(runtime);
+    Events::Crywolf::StepTheCrywolfMusic(runtime, world.CurrentMap());
 }
 } // namespace
 
@@ -92,15 +92,16 @@ bool InTheDeviasChurch(Kernel::ActorState& hero, Crt::CrtRandom& random)
            read(hero.cellY, hero.cellYAccesses, hero.cellYLeft) <= 31;
 }
 
-void StepWorldAmbience(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
+void StepWorldAmbience(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
+    Kernel::WorldRuntime& runtime = world.Runtime();
     constexpr Audio::SoundId Wind{0}, Rain{1}, Forest{2}, Dungeon{3}, Tower{5}, Atlans{6}, Tarkan{7}, Icarus{0x14};
     const auto loop = [&runtime](Audio::SoundId id) { runtime.RequestSound(id, std::nullopt, true); };
-    const Maps::MapId map = runtime.map;
+    const Maps::MapId map = world.CurrentMap();
     switch (Maps::Number(map))
     {
     case Maps::Number(Maps::LorenciaMap):
-        if (runtime.heroCellLayer == 4)
+        if (world.HeroCellLayer() == 4)
         {
             runtime.StopSound(Wind, true);
             runtime.StopSound(Rain, true);
@@ -116,7 +117,7 @@ void StepWorldAmbience(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
         loop(Dungeon);
         break;
     case Maps::Number(Maps::DeviasMap):
-        if (runtime.heroCellLayer == 3 || runtime.heroCellLayer >= 10)
+        if (world.HeroCellLayer() == 3 || world.HeroCellLayer() >= 10)
             runtime.StopSound(Wind, true);
         else
             loop(Wind);

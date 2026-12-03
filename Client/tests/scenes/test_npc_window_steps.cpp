@@ -367,7 +367,7 @@ TEST_F(NpcWindowStepsTest, TheShopBuysTheItemUnderTheMouseByteByByte)
         SCOPED_TRACE(map);
         SetUp();
         sent.clear();
-        world.Runtime().map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         world.Runtime().panels.npcShop = 1;
         Npc().buyLock = 0;
         Place(Grids().grid, ItemState{.id = Sword}, 2, 10, 1, 3);
@@ -412,12 +412,12 @@ TEST_F(NpcWindowStepsTest, SellingAPlainItemSendsItsPlace)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.panels.npcShop = 1;
-        runtime.cursorItem = ItemState{.id = Shield};
-        runtime.cursorItemCount = 1;
-        runtime.cursorGrid = Client::Kernel::CursorGrid::Inventory;
-        runtime.slot78a6758 = 12 + 20;
+        world.Cursor().item = ItemState{.id = Shield};
+        world.Cursor().count = 1;
+        world.Cursor().grid = Client::Kernel::CursorGrid::Inventory;
+        world.Cursor().slot78a6758 = 12 + 20;
         runtime.mouse.updateTimeMax = 0;
         const CrtRandom expected = Advanced(random, QuietStepRandoms + CursorTradeQuery + 1 + C3);
         Click();
@@ -440,10 +440,10 @@ TEST_F(NpcWindowStepsTest, AValuableItemIsSoldAfterTheConfirmation)
 {
     auto& runtime = world.Runtime();
     runtime.panels.npcShop = 1;
-    runtime.cursorItem = ItemState{.id = Jewel};
-    runtime.cursorItemCount = 1;
-    runtime.cursorGrid = Client::Kernel::CursorGrid::Inventory;
-    runtime.slot78a6758 = 12 + 3;
+    world.Cursor().item = ItemState{.id = Jewel};
+    world.Cursor().count = 1;
+    world.Cursor().grid = Client::Kernel::CursorGrid::Inventory;
+    world.Cursor().slot78a6758 = 12 + 3;
     const CrtRandom asked = Advanced(random, QuietStepRandoms + CursorTradeQuery + 1);
     Click();
     ASSERT_TRUE(Step(NpcX + 0x20, 300).HasValue());
@@ -480,7 +480,7 @@ TEST_F(NpcWindowStepsTest, AValuableItemIsSoldAfterTheConfirmation)
     EXPECT_EQ(Trade().warningByte, 2);
     ASSERT_TRUE(Step(NpcX + 0x20, 300).HasValue());
     EXPECT_EQ(sent.size(), 1u);
-    EXPECT_EQ(runtime.cursorItemCount, 0);
+    EXPECT_EQ(world.Cursor().count, 0);
     EXPECT_EQ(world.Inventory().cells[3].id, Jewel);
     EXPECT_EQ(Trade().warningKind, 0);
 }
@@ -555,8 +555,8 @@ TEST_F(NpcWindowStepsTest, StoringAnItemInTheWarehouseSendsTheMove)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
-        runtime.cursorItemCount = 0;
+        world.CurrentMap() = Client::Maps::MapId{map};
+        world.Cursor().count = 0;
         runtime.ui.field78abb39 = 0;
         runtime.items.moveTarget = 0;
         runtime.panels.warehouse = 1;
@@ -564,8 +564,8 @@ TEST_F(NpcWindowStepsTest, StoringAnItemInTheWarehouseSendsTheMove)
               0, 0, 1, 3);
         Click();
         ASSERT_TRUE(Step(InventoryX + 15 + 5, 200 + 5).HasValue());
-        ASSERT_EQ(runtime.cursorItemCount, 1);
-        ASSERT_EQ(runtime.slot78a6758, 12);
+        ASSERT_EQ(world.Cursor().count, 1);
+        ASSERT_EQ(world.Cursor().slot78a6758, 12);
 
         const CrtRandom expected = Advanced(random, WarehouseStepRandoms + CursorTradeQuery + C3);
         Click();
@@ -597,7 +597,7 @@ TEST_F(NpcWindowStepsTest, TheWarehouseRightClickMovesThroughTheWholeUiStep)
     EXPECT_TRUE(SameBytes(Plain(0).Bytes(),
                           Bytes({0xc1, 0x0e, 0x24, 0x00, 21, 0x01, 0x18, 25, 0x00, 0x00, 0x00, 0x00, 0x02, 103})));
     EXPECT_EQ(world.Inventory().cells[9].id, EmptyOwnItemId);
-    EXPECT_EQ(runtime.cursorItemCount, 1);
+    EXPECT_EQ(world.Cursor().count, 1);
     EXPECT_EQ(runtime.ui.field78abb39, 1);
     EXPECT_FALSE(runtime.mouse.pendingClick);
     EXPECT_EQ(runtime.items.moveTarget, 103);
@@ -617,7 +617,7 @@ TEST_F(NpcWindowStepsTest, TakingAnItemFromTheWarehouseSendsTheMoveOrWaitsForThe
         auto& runtime = world.Runtime();
         runtime.ui.field78abb39 = 0;
         runtime.ui.field78abb20 = 0;
-        runtime.cursorItemCount = 0;
+        world.Cursor().count = 0;
         runtime.panels.warehouse = 1;
         Lock().locked = locked ? 1 : 0;
         Lock().field78abb1c = 0;
@@ -626,9 +626,9 @@ TEST_F(NpcWindowStepsTest, TakingAnItemFromTheWarehouseSendsTheMoveOrWaitsForThe
         Click();
         ASSERT_TRUE(Step(NpcGridLeft + 20 + 5, NpcGridTop + 10 * 20 + 5).HasValue());
         EXPECT_EQ(random.State(), picked.State());
-        ASSERT_EQ(runtime.cursorItemCount, 1);
-        EXPECT_EQ(runtime.cursorGrid, Client::Kernel::CursorGrid::NpcGrid);
-        EXPECT_EQ(runtime.slot78a6758, 73);
+        ASSERT_EQ(world.Cursor().count, 1);
+        EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::NpcGrid);
+        EXPECT_EQ(world.Cursor().slot78a6758, 73);
         for (const std::size_t cell : {73u, 81u, 89u})
             EXPECT_EQ(Grids().grid[cell].id, EmptyOwnItemId) << cell;
         EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
@@ -686,9 +686,9 @@ TEST_F(NpcWindowStepsTest, TheTrainerBoxGridLiftsAndSendsToTheInventory)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
-        runtime.cursorItemCount = 0;
+        world.Cursor().count = 0;
         runtime.panels.delegated.trainer = 3;
         Grids().trainerBox = Client::Kernel::EmptyTrainerBox();
         Place(Grids().trainerBox, ItemState{.id = Jewel, .durability = 7}, 1, 2, 1, 1);
@@ -704,9 +704,9 @@ TEST_F(NpcWindowStepsTest, TheTrainerBoxGridLiftsAndSendsToTheInventory)
         Click();
         const auto picked = Step(x, y);
         ASSERT_TRUE(picked.HasValue()) << picked.Error();
-        ASSERT_EQ(runtime.cursorItemCount, 1);
-        EXPECT_EQ(runtime.cursorGrid, Client::Kernel::CursorGrid::TrainerBox);
-        EXPECT_EQ(runtime.slot78a6758, 17);
+        ASSERT_EQ(world.Cursor().count, 1);
+        EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::TrainerBox);
+        EXPECT_EQ(world.Cursor().slot78a6758, 17);
         EXPECT_EQ(Grids().trainerBox[17].id, EmptyOwnItemId);
         EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
 
@@ -733,9 +733,9 @@ TEST_F(NpcWindowStepsTest, TheMixResultLeavesTheChaosBoxForTheInventory)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
-        runtime.cursorItemCount = 0;
+        world.Cursor().count = 0;
         runtime.panels.chaosBox = 1;
         runtime.dialogs.current = 0;
         Grids().chaosMixState = 2;
@@ -743,9 +743,9 @@ TEST_F(NpcWindowStepsTest, TheMixResultLeavesTheChaosBoxForTheInventory)
         Click();
         const auto picked = Step(NpcGridLeft + 5, ChaosBoxTop + 5);
         ASSERT_TRUE(picked.HasValue()) << picked.Error();
-        ASSERT_EQ(runtime.cursorItemCount, 1);
-        EXPECT_EQ(runtime.cursorGrid, Client::Kernel::CursorGrid::ChaosBox);
-        EXPECT_EQ(runtime.slot78a6758, 0);
+        ASSERT_EQ(world.Cursor().count, 1);
+        EXPECT_EQ(world.Cursor().grid, Client::Kernel::CursorGrid::ChaosBox);
+        EXPECT_EQ(world.Cursor().slot78a6758, 0);
         for (const std::size_t cell : {0u, 8u, 16u})
             EXPECT_EQ(Grids().chaosBox[cell].id, EmptyOwnItemId) << cell;
 
@@ -753,7 +753,7 @@ TEST_F(NpcWindowStepsTest, TheMixResultLeavesTheChaosBoxForTheInventory)
         const auto refused = Step(NpcGridLeft + 2 * 20 + 10, ChaosBoxTop + 30);
         ASSERT_TRUE(refused.HasValue()) << refused.Error();
         EXPECT_TRUE(sent.empty());
-        EXPECT_EQ(runtime.cursorItemCount, 1);
+        EXPECT_EQ(world.Cursor().count, 1);
         for (const std::size_t cell : {2u, 10u, 18u})
             EXPECT_EQ(Grids().chaosBox[cell].warning, 3) << cell;
         EXPECT_EQ(Grids().chaosMixState, 2);
@@ -1009,7 +1009,7 @@ TEST_F(NpcWindowStepsTest, TheKeypadChoiceShufflesTheWarehouseKeypadInSix)
     {
         SCOPED_TRACE(map);
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         Trade().warningKind = 4;
         Trade().warningByte = 0xff;
         const CrtRandom unchanged = random;
@@ -1067,7 +1067,7 @@ TEST_F(NpcWindowStepsTest, TheMixButtonAsksAndTheYesSends86WithTheKind)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         runtime.panels.chaosBox = 1;
         runtime.dialogs.current = 0;
         runtime.lastSoundId = Client::Audio::SoundId{0};
@@ -1246,16 +1246,16 @@ TEST_F(NpcWindowStepsTest, TheYesNoDialogsLeaveTheirAnswer)
     runtime.dialogs.current = 0xa9;
     runtime.dialogBox.jewelCell = 4;
     runtime.dialogBox.jewelTarget = 9;
-    runtime.cursorItem = ItemState{.id = Jewel};
-    runtime.cursorItemCount = 1;
-    runtime.cursorGrid = Client::Kernel::CursorGrid::Inventory;
-    runtime.slot78a6758 = 12 + 4;
+    world.Cursor().item = ItemState{.id = Jewel};
+    world.Cursor().count = 1;
+    world.Cursor().grid = Client::Kernel::CursorGrid::Inventory;
+    world.Cursor().slot78a6758 = 12 + 4;
     Click();
     ASSERT_TRUE(Dialogs(0x78 + 0xd5, 0x5a + 0x64).HasValue());
     EXPECT_EQ(runtime.dialogs.current, 0);
     EXPECT_EQ(runtime.dialogBox.jewelCell, 0);
     EXPECT_EQ(runtime.dialogBox.jewelTarget, 0);
-    EXPECT_EQ(runtime.cursorItemCount, 0);
+    EXPECT_EQ(world.Cursor().count, 0);
     EXPECT_EQ(world.Inventory().cells[4].id, Jewel);
 
     runtime.dialogs.current = 0xa9;

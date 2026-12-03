@@ -310,7 +310,7 @@ Core::Expected<void, std::string> LoadTheModel(const MonsterStep& step, const Ke
         // steps read.
         context->sounds = &resources.world.Runtime().modelSounds;
         if (auto loaded =
-                models->LoadMonster(static_cast<std::int32_t>(step.value), resources.world.Runtime().map, *context);
+                models->LoadMonster(static_cast<std::int32_t>(step.value), resources.world.CurrentMap(), *context);
             !loaded.HasValue())
             return Core::Unexpected(std::format("{:#x}: {}", step.address, loaded.Error()));
         return {};
@@ -343,8 +343,9 @@ public:
     Core::Expected<std::size_t, std::string> Run()
     {
         Kernel::WorldRuntime& runtime = m_resources.world.Runtime();
-        const MonsterCreation creation = MonsterCreationOf(m_type, runtime.map);
-        MonsterStepResolver resolver({.world = runtime.map, .x = m_x, .siegeActive = runtime.castleFlags.siegeActive});
+        const MonsterCreation creation = MonsterCreationOf(m_type, m_resources.world.CurrentMap());
+        MonsterStepResolver resolver(
+            {.world = m_resources.world.CurrentMap(), .x = m_x, .siegeActive = runtime.castleFlags.siegeActive});
         for (const MonsterStep& listed : creation.kind.steps)
         {
             auto step = resolver.Next(listed, m_type, m_resources.cloth.random);
@@ -438,7 +439,7 @@ private:
     Core::Expected<void, std::string> Create(const MonsterStep& step)
     {
         Kernel::WorldState& world = m_resources.world;
-        const Actors::ActorConstructionContext construction{Kernel::TerrainOf(m_resources), world.Runtime().map,
+        const Actors::ActorConstructionContext construction{Kernel::TerrainOf(m_resources), world.CurrentMap(),
                                                             Terrain::CullingScene::Game,
                                                             m_resources.camera.fixedHeight};
         const Actors::ActorPlacement placement{m_x, m_y, std::bit_cast<float>(step.extra)};
@@ -536,7 +537,7 @@ private:
     {
         Kernel::ActorState& actor = Actor();
         const Kernel::WorldRuntime& runtime = m_resources.world.Runtime();
-        const MonsterTail tail = MonsterTailOf(m_type, runtime.map);
+        const MonsterTail tail = MonsterTailOf(m_type, m_resources.world.CurrentMap());
         if (tail.clearsLevel)
         {
             actor.level = 0;
@@ -556,7 +557,7 @@ private:
         }
         actor.word376 = static_cast<std::uint16_t>(m_type);
         actor.byte8 = 0;
-        actor.attackTarget = static_cast<std::uint16_t>(runtime.heroSlot);
+        actor.attackTarget = static_cast<std::uint16_t>(m_resources.world.HeroSlot());
         actor.byte88 = tail.objectClass;
         return {};
     }

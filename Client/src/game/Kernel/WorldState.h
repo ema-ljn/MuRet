@@ -4,6 +4,7 @@
 #include "Kernel/GameContext.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Kernel/ActorState.h"
+#include "Kernel/CursorItem.h"
 #include "Kernel/HelperTable.h"
 #include "Kernel/PoseBuffer.h"
 #include "Kernel/DrawTailState.h"
@@ -13,10 +14,12 @@
 #include "Kernel/OwnInventory.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
+#include "Maps/MapId.h"
 
 #include <glm/ext/vector_float3.hpp>
 
 #include <cstddef>
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -110,10 +113,23 @@ public:
     // The hero's actor, as GameContext::Hero reads it.
     [[nodiscard]] ActorState& Hero();
     [[nodiscard]] const ActorState& Hero() const;
+    // The places and the cell layer of GameContext.
+    [[nodiscard]] std::size_t HeroIndex() const;
+    void SetHero(std::size_t index);
+    [[nodiscard]] std::int32_t& HeroSlot();
+    [[nodiscard]] const std::int32_t& HeroSlot() const;
+    [[nodiscard]] std::int32_t& HeroCellLayer();
+    [[nodiscard]] const std::int32_t& HeroCellLayer() const;
     [[nodiscard]] std::span<Actors::Drawing::CharacterCloth, ActorPoolSize> ActorCloths();
     [[nodiscard]] std::span<const Actors::Drawing::CharacterCloth, ActorPoolSize> ActorCloths() const;
     [[nodiscard]] OwnCharacterRecord& OwnCharacter();
     [[nodiscard]] const OwnCharacterRecord& OwnCharacter() const;
+    [[nodiscard]] std::uint8_t& OwnRecordDepth();
+    [[nodiscard]] const std::uint8_t& OwnRecordDepth() const;
+    [[nodiscard]] std::array<std::uint8_t, 256>& SkillDepths();
+    [[nodiscard]] const std::array<std::uint8_t, 256>& SkillDepths() const;
+    [[nodiscard]] CursorItem& Cursor();
+    [[nodiscard]] const CursorItem& Cursor() const;
     // What the F3 10 fills outside the equipment (06, "El F3 10, el inventario").
     [[nodiscard]] OwnInventory& Inventory();
     [[nodiscard]] const OwnInventory& Inventory() const;
@@ -122,6 +138,8 @@ public:
     // What the last map load (0x61a560) left on the CPU.
     [[nodiscard]] WorldMap& Map();
     [[nodiscard]] const WorldMap& Map() const;
+    [[nodiscard]] Maps::MapId& CurrentMap();
+    [[nodiscard]] const Maps::MapId& CurrentMap() const;
     [[nodiscard]] Player::ItemSetState& ItemSets();
     [[nodiscard]] const Player::ItemSetState& ItemSets() const;
     // The game's helpers (0x7d335d0): each rider's dark horse.

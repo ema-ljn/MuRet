@@ -3,6 +3,7 @@
 #include "Kernel/ActorSearch.h"
 
 #include "Core/Expected.h"
+#include "Maps/MapId.h"
 #include "Protocol/CastleSiege/CastleBattle.h"
 #include "Actors/ActorEffectFlags.h"
 #include "Kernel/ActorState.h"
@@ -201,13 +202,13 @@ Core::Expected<void, std::string> WeaponFailure(const CastleReceiveContext& cont
                                 firing ? FireFailed : OpenFailed, Ui::SystemMessage);
 }
 
-void SiegeSide(const Battle::SiegeSide& side, Kernel::WorldRuntime& runtime, Kernel::ActorState& hero)
+void SiegeSide(const Battle::SiegeSide& side, Kernel::ActorState& hero, Maps::MapId map)
 {
     constexpr std::array<std::uint32_t, 5> Flags{0, 0x40000, 0x80000, 0x400000, 0x800000};
     if (side.side >= Flags.size())
         return;
     const auto flag = Flags[side.side];
-    Actors::ApplyCastleSiegeFlags(hero, flag, runtime.map);
+    Actors::ApplyCastleSiegeFlags(hero, flag, map);
     if (side.side == 0)
         return;
     if (side.side == 1)
@@ -281,7 +282,7 @@ Core::Expected<void, std::string> ApplyCastleBattleCommand(const Battle::CastleB
                 return CastleOwner(received, context);
             else if constexpr (std::is_same_v<Received, Battle::SiegeSide>)
             {
-                SiegeSide(received, runtime, world.Hero());
+                SiegeSide(received, world.Hero(), world.CurrentMap());
                 return {};
             }
             else if constexpr (std::is_same_v<Received, Battle::PanelStatus>)

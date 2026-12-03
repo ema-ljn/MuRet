@@ -95,7 +95,7 @@ class MovingHero
 public:
     MovingHero()
     {
-        world.Runtime().map = Client::Maps::MapId{0};
+        world.CurrentMap() = Client::Maps::MapId{0};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
         terrain.mapping = std::make_unique<Client::Data::Terrain::TerrainMapping>();
@@ -290,7 +290,7 @@ TEST(GameMovementTest, AWalkWithTheEventWindowOpenLeavesItAndAsksForTheCursor)
     const auto walk = [](std::int32_t map, std::int32_t window, Walk& out)
     {
         out.tested = std::make_unique<MovingHero>();
-        out.tested->world.Runtime().map = Client::Maps::MapId{map};
+        out.tested->world.CurrentMap() = Client::Maps::MapId{map};
         out.tested->world.Runtime().mouse.updateTime = 6;
         out.tested->world.Runtime().panels.field78abb00 = window;
         if (window == 3)
@@ -370,7 +370,7 @@ TEST(GameMovementTest, AWalkWithTheTradeOpenCancelsItAfterTheD3)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<MovingHero>();
-        tested->world.Runtime().map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         tested->world.Runtime().mouse.updateTime = 6;
         tested->world.Runtime().panels.trade = 1;
         tested->world.Runtime().panels.inventory = 1;
@@ -411,7 +411,7 @@ TEST(GameMovementTest, AWalkWithTheSecondGuildWindowOpenClosesItAfterTheD3)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<MovingHero>();
-        tested->world.Runtime().map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         tested->world.Runtime().mouse.updateTime = 6;
         tested->world.Runtime().panels.delegated.secondGuild = 1;
         std::vector<std::vector<std::byte>> sent;
@@ -466,7 +466,7 @@ TEST(GameMovementTest, AWalkWithAnNpcWindowOpenClosesItAfterTheD3)
             SCOPED_TRACE(map);
             auto tested = std::make_unique<MovingHero>();
             auto& runtime = tested->world.Runtime();
-            runtime.map = Client::Maps::MapId{map};
+            tested->world.CurrentMap() = Client::Maps::MapId{map};
             runtime.mouse.updateTime = 6;
             runtime.panels.*window.open = 1;
             runtime.panels.inventory = 1;
@@ -609,7 +609,7 @@ TEST(GameMovementTest, AnObjectOnABlockedCellOnlyWritesItsCell)
 TEST(GameMovementTest, AnObjectAtTheHerosCellIsUsedInPlace)
 {
     const auto tested = AHeroClickingAnObject(18250.0f);
-    tested->world.Runtime().hero = 0;
+    tested->world.SetHero(0);
     auto context = tested->Context();
     context.input.leftPressed = true;
     context.input.leftDown = true;
@@ -803,7 +803,7 @@ std::unique_ptr<MovingHero> AHeroRightClickingTheChosen(std::int32_t map)
 {
     auto tested = std::make_unique<MovingHero>();
     auto& runtime = tested->world.Runtime();
-    runtime.map = Client::Maps::MapId{map};
+    tested->world.CurrentMap() = Client::Maps::MapId{map};
     runtime.ui.chatOpen = true;
     runtime.ui.rightClick = true;
     runtime.selectedTargets[2] = 5;
@@ -1225,7 +1225,7 @@ TEST(GameMovementTest, AChosenOffTheGridDiscardsTheClickAndACrywolfAltarClearsTh
         SCOPED_TRACE(probe.name);
         const auto tested = AHeroClickingAPlayer(185);
         auto& runtime = tested->world.Runtime();
-        runtime.map = Client::Maps::MapId{probe.map};
+        tested->world.CurrentMap() = Client::Maps::MapId{probe.map};
         runtime.crywolf.stage = probe.stage;
         tested->world.Actors()[ChosenSlot].position = {probe.position.x, probe.position.y, 0.0f};
         auto& goalWall = tested->terrain.attributes->cells[115 * 256 + 185];
@@ -1379,7 +1379,7 @@ TEST(GameMovementTest, TheAutomaticAttackClicksAgainAndHoldsTheHead)
         SCOPED_TRACE(map);
         const auto tested = AHeroClickingAPlayer(185);
         auto& runtime = tested->world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         runtime.selectedTargets[4] = 1;
         tested->world.Actors()[ChosenSlot].byte88 = 2;
         auto context = tested->Context();
@@ -1422,8 +1422,8 @@ TEST(GameMovementTest, TheOwnRecordAndSkillDepthsAreIndependent)
     for (const auto depths : {std::array<int, 2>{1, 0}, {0, 1}, {1, 1}})
     {
         MovingHero tested;
-        tested.world.Runtime().ownRecordDepth = static_cast<std::uint8_t>(depths[0]);
-        tested.world.Runtime().skillDepths[0] = static_cast<std::uint8_t>(depths[1]);
+        tested.world.OwnRecordDepth() = static_cast<std::uint8_t>(depths[0]);
+        tested.world.SkillDepths()[0] = static_cast<std::uint8_t>(depths[1]);
         CrtRandom expected = tested.random;
         const int draws = 8 + (depths[0] ? 0 : 3848) + (depths[1] ? 0 : 60);
         for (int i = 0; i < draws; ++i)
@@ -1439,7 +1439,7 @@ TEST(GameMovementTest, TheSkillSelectorReadsLittleEndianBytesInsteadOfWords)
     MovingHero tested;
     tested.world.OwnCharacter().words6c[0] = 0x04030201;
     tested.world.Actors()[0].skillIndex = 1;
-    tested.world.Runtime().skillDepths[2] = 1;
+    tested.world.SkillDepths()[2] = 1;
     CrtRandom expected = tested.random;
     for (int i = 0; i < 8 + 3848; ++i)
         static_cast<void>(expected.Next());
@@ -1525,7 +1525,7 @@ TEST(GameMovementTest, AShiftClickClosesItsOwnRecordBeforeTheActionPrefix)
     for (const std::uint8_t depth : {std::uint8_t{0}, std::uint8_t{1}})
     {
         MovingHero tested;
-        tested.world.Runtime().ownRecordDepth = depth;
+        tested.world.OwnRecordDepth() = depth;
         tested.world.Runtime().mouse.updateTime = 6;
         auto context = tested.Context();
         context.input.leftPressed = true;
@@ -1537,7 +1537,7 @@ TEST(GameMovementTest, AShiftClickClosesItsOwnRecordBeforeTheActionPrefix)
         const auto result = StepHeroMovement(context);
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(tested.random.State(), expected.State());
-        EXPECT_EQ(tested.world.Runtime().ownRecordDepth, depth);
+        EXPECT_EQ(tested.world.OwnRecordDepth(), depth);
     }
 }
 
@@ -1583,7 +1583,7 @@ HandsClick ClickWithTheHands(std::uint16_t right, std::uint16_t left, std::int32
     MovingHero tested;
     tested.world.OwnCharacter().equipment[0].id = right;
     tested.world.OwnCharacter().equipment[1].id = left;
-    tested.world.Runtime().cursorItemCount = cursorItemCount;
+    tested.world.Cursor().count = cursorItemCount;
     tested.world.Runtime().mouse.updateTime = 6;
     auto context = tested.Context();
     context.inventory = inventory;

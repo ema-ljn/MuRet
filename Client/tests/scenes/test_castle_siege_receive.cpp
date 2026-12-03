@@ -87,7 +87,7 @@ class CastleSiegeReceiveTest : public ::testing::TestWithParam<std::int32_t>
 protected:
     CastleSiegeReceiveTest() : m_world(std::make_unique<WorldState>()), m_random(Seed)
     {
-        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
     }
 
     [[nodiscard]] CastleReceiveContext Context(bool withSender = true)
@@ -625,7 +625,7 @@ TEST_P(CastleSiegeReceiveTest, MinimapPointsOnlyCountWithTheKindTwoPanel)
 // B8 01 (0x4e0700) on the hero: another value to +0x372; 0 returns the stored skill (+0x373) to +0x425.
 TEST_P(CastleSiegeReceiveTest, KillCountWritesTheHero)
 {
-    Runtime().hero = 17;
+    m_world->SetHero(17);
     Client::Kernel::ActorState& hero = m_world->Actors()[17];
     hero.skillIndex = 2;
     hero.byte373 = 0xff;

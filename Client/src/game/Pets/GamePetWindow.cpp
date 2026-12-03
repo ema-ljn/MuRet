@@ -470,7 +470,7 @@ Core::Expected<void, std::string> DrawTheStats(Ui::GameHudContext& context, std:
         Player::OwnSkillDamage damage{};
         {
             const auto access = OwnAccess(context);
-            auto skill = Player::SkillDamageOf(HorseSkill, context.skills, world.Runtime().skillDepths[HorseSkill],
+            auto skill = Player::SkillDamageOf(HorseSkill, context.skills, world.SkillDepths()[HorseSkill],
                                                context.random, setOptions);
             if (!skill.HasValue())
                 return Core::Unexpected(std::format("0x414fd6: {}", skill.Error()));

@@ -45,7 +45,7 @@ class MapDataFailureTest : public Client::Tests::GoldenDataTest
 protected:
     auto Load(std::uint8_t map, const std::filesystem::path& root)
     {
-        m_world->Runtime().map = Client::Maps::MapId{map};
+        m_world->CurrentMap() = Client::Maps::MapId{map};
         return Client::Session::LoadMap(map, {.dataRoot = root,
                                               .world = *m_world,
                                               .terrain = m_terrain,

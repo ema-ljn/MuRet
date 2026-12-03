@@ -244,8 +244,8 @@ protected:
     {
         m_sprites.Begin(Screen640);
         Client::Kernel::WorldRuntime& runtime = Runtime();
-        runtime.map = Client::Maps::MapId{GetParam()};
-        runtime.hero = 3;
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
+        m_world->SetHero(3);
         Hero().alive = true;
         Hero().characterClass = 0;
         Client::Quests::QuestState& quest = Quest();

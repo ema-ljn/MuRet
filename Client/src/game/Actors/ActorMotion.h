@@ -5,6 +5,7 @@
 #include "Actors/ActorWalk.h"
 #include "Actors/ActorCooldownServices.h"
 #include "GameApi.h"
+#include "Maps/MapId.h"
 
 #include <cstdint>
 #include <functional>
@@ -25,6 +26,8 @@ namespace Client::Actors
 struct ActorMotionContext
 {
     Kernel::WorldRuntime& runtime;
+    // The current world (DAT_006c9dd0).
+    Maps::MapId map;
     Crt::CrtRandom& random;
     std::function<double(float, float)> height;
     // 0x4eac0a..0x4eac41: the A* flag 0x4eac00 computes on entry (Actors::CrywolfAltarGoal) for the path

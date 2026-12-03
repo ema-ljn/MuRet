@@ -134,9 +134,9 @@ struct ArrowWorld
 {
     explicit ArrowWorld(std::int32_t map)
     {
-        world.Runtime().map = Client::Maps::MapId{map};
-        world.Runtime().hero = HeroSlot;
-        world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
+        world.CurrentMap() = Client::Maps::MapId{map};
+        world.SetHero(HeroSlot);
+        world.HeroSlot() = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().ClearEquipmentForEntry();
         // 0x4fc450's timers away from 0, as in the attack step.
         constexpr std::uint16_t FarTimer = 1000;
@@ -1158,7 +1158,7 @@ TEST(ArrowEffectsTest, ThePiercingShotLeavesItsTrail)
             EXPECT_EQ(arrow.state, 1);
             EXPECT_EQ(arrow.word8c, 0);
             EXPECT_EQ(tested.world.OwnCharacter().bytef04, 1);
-            EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+            EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
             for (std::size_t slot = 0; slot < freeJoints; ++slot)
             {
                 EXPECT_TRUE(joints[slot].alive);
@@ -2211,7 +2211,7 @@ TEST(ArrowEffectsTest, TheTourProjectileCreatesAndStepsWithoutAttackingActors)
     for (const std::uint8_t depth : {std::uint8_t{0}, std::uint8_t{1}})
     {
         auto tested = std::make_unique<ArrowWorld>(34);
-        tested->world.Runtime().ownRecordDepth = depth;
+        tested->world.OwnRecordDepth() = depth;
         tested->world.OwnCharacter().bytef04 = 9;
         const Client::Kernel::ModelEffectArguments arguments{.type = 0xed,
                                                              .position = {1000, 1000, 0},

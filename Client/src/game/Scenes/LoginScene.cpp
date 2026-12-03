@@ -807,7 +807,7 @@ StageResult LoginScene::PlaceTheModels(EnterFrame& /*entry*/)
 Core::Expected<void, std::string> LoginScene::PlaceTheCharacter()
 {
     Kernel::WorldState& world = CharacterWorld();
-    world.Runtime().map = Maps::MapId{m_world ? m_world->map : EmberMap};
+    world.CurrentMap() = Maps::MapId{m_world ? m_world->map : EmberMap};
     Terrain::WorldTerrain missingTerrain;
     Terrain::WorldTerrain* terrain = m_terrain.Terrain();
     if (terrain == nullptr)
@@ -830,7 +830,7 @@ Core::Expected<void, std::string> LoginScene::PlaceTheCharacter()
     auto built =
         FrontEnd::ConstructLoginActor(world.Actors()[FrontEnd::LoginActorSlot],
                                       {.terrain = *terrain,
-                                       .map = world.Runtime().map,
+                                       .map = world.CurrentMap(),
                                        .scene = Terrain::CullingScene::Login,
                                        .fixedHeight = CameraState().fixedHeight},
                                       world.Runtime(), CharacterRandomWorld(), skeleton != nullptr ? *skeleton : empty);
@@ -1154,7 +1154,7 @@ StageResult LoginScene::StepTheModelEffects(StepFrame& /*step*/)
         .terrainAttributes = terrain != nullptr ? terrain->attributes.get() : nullptr,
         .attributeNeighbours = terrain != nullptr ? Terrain::TerrainAttributeNeighboursOf(*terrain)
                                                   : Terrain::TerrainAttributeNeighbours{},
-        .map = &world.Runtime().map,
+        .map = &world.CurrentMap(),
         .cameraShake = &CameraInputState().shake,
         .sound = sound,
         .joint = [&world, &cloth](const Kernel::JointRequest& request) -> Core::Expected<void, std::string>
@@ -1207,7 +1207,7 @@ StageResult LoginScene::StepTheJoints(StepFrame& /*step*/)
     // shared models (0x5769ad8). Without the owner arrow's hit (0x520170), the siege or the hero's targets: the joints
     // that ask for them come from skills the login does not run; if they arrived, they stop with their address.
     const auto actors = world.Actors();
-    const std::size_t heroSlot = world.Runtime().hero;
+    const std::size_t heroSlot = world.HeroIndex();
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
     const auto stepped = Joints::StepJoints(
         world.DrawTail().joints, cloth.random, &cloth, &world.Particles(), WorldClock(), &m_sprites,
@@ -1227,10 +1227,10 @@ StageResult LoginScene::StepTheParticles(StepFrame& /*step*/)
     const float worldClock = WorldClock();
     Particles::PortableParticleTrigonometry trigonometry;
     const auto stepped = Particles::StepParticlesChecked(
-        world.Particles(), m_context.cloth->random, std::cref(worldClock), &world.Runtime().map, trigonometry,
+        world.Particles(), m_context.cloth->random, std::cref(worldClock), &world.CurrentMap(), trigonometry,
         TerrainHeight(), Effects::ParticleOwnersAmong(m_objects), Effects::ParticleActorActionsAmong(world.Actors()),
         Effects::ParticleTextureHeightsOf(m_models), &DynamicLight().Lighting(),
-        Effects::ParticleActorHandsAmong(world.Actors(), world.Runtime().hero), Effects::ParticleOwnerBonesOf(world),
+        Effects::ParticleActorHandsAmong(world.Actors(), world.HeroIndex()), Effects::ParticleOwnerBonesOf(world),
         [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); }, Effects::ParticleOwnerStatesOf(world),
         &m_sprites);
     if (!stepped.HasValue())
@@ -2025,7 +2025,7 @@ void LoginScene::DrawTheCharacter(DrawFrame& draw, Kernel::ActorState& actor)
                                     : projectedModels.emplace(world.Runtime().worldObjects.modelState),
         .joints = world.DrawTail().joints,
         .effects = world.Map().effects,
-        .map = world.Runtime().map,
+        .map = world.CurrentMap(),
         .originalFrame = originalFrame,
         .glowDetail = world.Runtime().ui.glowDetail};
     Actors::Drawing::DrawCharacter(canvas.models, m_models, draw.character, canvas.frameClock,
@@ -2250,7 +2250,7 @@ Actors::Drawing::DrawnCharacter LoginScene::TheCharacterToDraw(float alpha)
         // without +0x3e4, outside the maps without shadow and, with the mounted pets, in the safe zone (+0x3e2,
         // 0x50bc52).
         character.safeZone = actor.safeZone != 0;
-        character.castsShadow = Actors::Drawing::CastsShadow(actor, CharacterWorld().Runtime().map);
+        character.castsShadow = Actors::Drawing::CastsShadow(actor, CharacterWorld().CurrentMap());
     }
     character.light = TerrainLightAt(character.object.position) + actor.light;
     character.cloth = &m_characterCloth;

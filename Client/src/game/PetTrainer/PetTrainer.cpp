@@ -256,7 +256,7 @@ void ScanTheTrainerBox(Kernel::WorldState& world, Crt::CrtRandom& random)
         return;
     runtime.panels.delegated.field724584 = kind;
     // 0x44af07..0x44b185: the own record opened to read the zen.
-    const Models::LogicalAccess own(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     if (world.OwnCharacter().zen < MixPrices[kind])
         runtime.panels.delegated.trainerZenShort = 1;
 }
@@ -371,14 +371,14 @@ Core::Expected<void, std::string> StepThePetRecovery(const Ui::GameUiContext& co
     auto quoted =
         QuoteThePetRecovery(PetQuoteContext{.world = context.world,
                                             .random = context.random,
-                                            .ownRecordDepth = runtime.ownRecordDepth,
+                                            .ownRecordDepth = context.world.OwnRecordDepth(),
                                             .items = context.inventory != nullptr ? context.inventory->items : nullptr},
                             *pressed);
     if (!quoted.HasValue())
         return Core::Unexpected(std::move(quoted).Error());
     const std::uint32_t price = quoted.Value().price;
     // 0x44ba0e..0x44ba84 and 0x44c638..: the own record open until the end of the step.
-    const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     if (context.world.OwnCharacter().zen < price || price == NoPet)
         return {};
     // 0x44ba9d..0x44c627: C1 05 34 <slot> <the price's low byte> in C3 (Q-C948).

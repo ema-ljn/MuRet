@@ -88,8 +88,7 @@ float AttackRange(const Kernel::ActorState& hero, const HeroArrivalContext& cont
     std::int32_t right = 0;
     std::int32_t left = 0;
     {
-        const Models::LogicalAccess own(world.Runtime().ownRecordDepth, context.combat.random,
-                                        Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), context.combat.random, Models::OwnRecordCloseRandoms);
         left = std::bit_cast<std::int16_t>(world.OwnCharacter().equipment[1].id);
         right = std::bit_cast<std::int16_t>(world.OwnCharacter().equipment[0].id);
     }
@@ -270,7 +269,7 @@ Core::Expected<void, std::string> UseTheSkillOnArrival(Kernel::ActorState& hero,
     // The record is opened and closed either way.
     std::uint32_t skill = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
         skill = (request.active & 0xffu) != 0 ? Kernel::OwnSkillByte(world.OwnCharacter(), request.slot) : request.slot;
     }
     if (skill > LastSkill)
@@ -511,16 +510,16 @@ Core::Expected<void, std::string> UseTheObjectOnArrival(Kernel::ActorState& hero
     const auto objectAngle = std::bit_cast<float>(runtime.chosenNpc.angle);
     // 0x5698fd..0x56a187: Noria's 0x26 faces it, seats the hero and sends the 18 with 0x82, without the D3 or the
     // sound.
-    if (runtime.map == Maps::NoriaMap && type == NoriaSeat)
+    if (world.CurrentMap() == Maps::NoriaMap && type == NoriaSeat)
     {
         published.angles.z = objectAngle;
         if (auto set = SetTheObjectAction(hero, NoriaSeatActions, context, "0x569d89"); !set.HasValue())
             return set;
         return SendTheObjectAction(published.angles.z, Protocol::Movement::SittingAction, context, "0x569e25");
     }
-    ObjectUse use = ObjectUseOf(runtime.map, type);
+    ObjectUse use = ObjectUseOf(world.CurrentMap(), type);
     // 0x569d36..0x569d69: map 30's 0x4d, with 0x42ac50 on the published hero.
-    if (runtime.map == Maps::CastleSiegeMap && type == CastleSiegeThrone)
+    if (world.CurrentMap() == Maps::CastleSiegeMap && type == CastleSiegeThrone)
     {
         const auto allowed = Kernel::IsMasterOrAllied(
             runtime.guildDirectory, static_cast<std::int16_t>(published.word1f2), published.guildStatus);

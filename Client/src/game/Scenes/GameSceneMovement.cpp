@@ -61,7 +61,7 @@ Terrain::TerrainView TerrainViewOf(GameFrame& frame)
     view.heights = terrain.heights.get();
     view.attributes = terrain.attributes.get();
     view.lighting = &DynamicLight(frame).Lighting();
-    view.map = static_cast<std::uint8_t>(frame.context.world->Runtime().map);
+    view.map = static_cast<std::uint8_t>(frame.context.world->CurrentMap());
     view.fixedHeight = CameraState(frame).fixedHeight;
     return view;
 }
@@ -197,7 +197,7 @@ Core::Expected<std::optional<Pathfinding::PathCell>, std::string> GroundUnderThe
 Core::Expected<void, std::string> StepTheFauna(GameFrame& frame)
 {
     Kernel::WorldState& world = *frame.context.world;
-    if (auto loaded = LoadTheObjectModels(frame, world.Runtime().map); !loaded.HasValue())
+    if (auto loaded = LoadTheObjectModels(frame, world.CurrentMap()); !loaded.HasValue())
         return loaded;
     auto& hero = world.Hero();
     const float time =
@@ -205,7 +205,7 @@ Core::Expected<void, std::string> StepTheFauna(GameFrame& frame)
             ? static_cast<float>(std::chrono::duration<double, std::milli>(frame.context.clock->Now()).count())
             : 0;
     Fauna::FaunaStepContext context{world.Fauna(),
-                                    world.Runtime().map,
+                                    world.CurrentMap(),
                                     world.Runtime().events.storm,
                                     hero.position,
                                     hero.animation.action,
@@ -235,7 +235,7 @@ Core::Expected<void, std::string> StepTheFauna(GameFrame& frame)
 
 const Terrain::WorldTerrain& StepTerrain(const GameFrame& frame)
 {
-    if (frame.context.world->Runtime().map == Maps::CharacterSelectMap && frame.context.selection &&
+    if (frame.context.world->CurrentMap() == Maps::CharacterSelectMap && frame.context.selection &&
         frame.context.selection->Terrain())
         return *frame.context.selection->Terrain();
     return MapTerrain(frame);
@@ -273,8 +273,8 @@ Core::Expected<void, std::string> StepTheLeaves(GameFrame& frame)
                                      *terrain.attributes,
                                      hero.position,
                                      frame.drawnCamera.position.y,
-                                     world.Runtime().map,
-                                     world.Runtime().heroCellLayer,
+                                     world.CurrentMap(),
+                                     world.HeroCellLayer(),
                                      frame.context.cloth->random,
                                      time,
                                      CameraState(frame).fixedHeight,

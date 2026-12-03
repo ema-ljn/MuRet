@@ -381,6 +381,7 @@ private:
                 return Core::Unexpected(std::format("0x403866: 0x508a80 mueve al personaje {} sin la altura", key));
             if (auto moved =
                     Actors::UpdateActorPosition(actor, Actors::ActorMotionContext{.runtime = m_context.world.Runtime(),
+                                                                                  .map = m_context.world.CurrentMap(),
                                                                                   .random = m_context.random,
                                                                                   .height = m_context.height});
                 !moved.HasValue())

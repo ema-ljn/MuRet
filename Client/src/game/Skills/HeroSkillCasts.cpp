@@ -88,12 +88,12 @@ constexpr std::uint16_t BlockedAttribute = 8;
 
 Models::LogicalAccess OwnAccess(const HeroSkillContext& context)
 {
-    return Models::LogicalAccess(context.world.Runtime().ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    return Models::LogicalAccess(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
 }
 
 Models::LogicalAccess EntryAccess(const HeroSkillContext& context, std::uint8_t skill)
 {
-    return Models::LogicalAccess(context.world.Runtime().skillDepths[skill], context.random,
+    return Models::LogicalAccess(context.world.SkillDepths()[skill], context.random,
                                  static_cast<std::uint16_t>(Tables::SkillRecordSize));
 }
 
@@ -231,7 +231,7 @@ Core::Expected<void, std::string> ShootTheArrow(Kernel::ActorState& caster, std:
 
 // 0x55bd12..0x55bdd8: a player's action by skill (table 0x55cb78 by skill − 0x2b, into 0x55cb60).
 std::optional<std::uint8_t> PlayerActionOf(std::uint8_t skill, const Kernel::ActorState& caster,
-                                           const Kernel::WorldRuntime& runtime)
+                                           const Kernel::WorldRuntime& runtime, Maps::MapId map)
 {
     switch (skill)
     {
@@ -242,8 +242,7 @@ std::optional<std::uint8_t> PlayerActionOf(std::uint8_t skill, const Kernel::Act
     case 0x2f:
         return caster.pet.model == FenrirPet ? std::uint8_t{0x5f} : std::uint8_t{0x42};
     case 0x31:
-        return runtime.map == Maps::TarkanMap || runtime.map == Maps::IcarusMap ? std::uint8_t{0x41}
-                                                                                : std::uint8_t{0x40};
+        return map == Maps::TarkanMap || map == Maps::IcarusMap ? std::uint8_t{0x41} : std::uint8_t{0x40};
     case 0x3c:
     case 0x3d:
     case 0x4a:
@@ -335,7 +334,7 @@ Core::Expected<SkillCost, std::string> SkillCostOf(std::uint8_t skill, const Her
     const auto record = context.skills->Record(skill);
     if (!record)
         return Core::Unexpected(std::format("{}: Skill.bmd no tiene la skill {}", where, skill));
-    const Models::LogicalAccess entry(context.world.Runtime().skillDepths[skill], context.random,
+    const Models::LogicalAccess entry(context.world.SkillDepths()[skill], context.random,
                                       static_cast<std::uint16_t>(Tables::SkillRecordSize));
     return SkillCost{.mana = WordAt(*record, ManaOffset), .stamina = WordAt(*record, StaminaOffset)};
 }
@@ -436,7 +435,7 @@ Core::Expected<bool, std::string> UseTheSkillOnTheChosen(Kernel::ActorState& cas
     if (!range.HasValue())
         return Core::Unexpected(range.Error());
     float reach = static_cast<float>(static_cast<double>(range.Value()) * static_cast<double>(ChosenRangeFactor));
-    if (IsBloodCastle(runtime.map) && InRange(skill, 0x13, 0x17))
+    if (IsBloodCastle(world.CurrentMap()) && InRange(skill, 0x13, 0x17))
         reach = BloodCastleRange;
     // 0x5596a5..0x5596f2: the distance from `hero` to the cell's center, on the x87; less than or equal to the reach ·
     // 100 (no C0) is in reach.
@@ -503,7 +502,7 @@ Core::Expected<void, std::string> CastTheSkillAtTheTarget(Kernel::ActorState& ca
     if (hero.type == Tables::PlayerSkeletonModel)
     {
         Combat::RefreshCombatActionSpeeds(world, context.random);
-        if (const auto action = PlayerActionOf(skill, caster, runtime))
+        if (const auto action = PlayerActionOf(skill, caster, runtime, world.CurrentMap()))
         {
             if (auto set = SetPlayerAction(hero, *action, context, "0x55bdd3"); !set.HasValue())
                 return set;
@@ -548,7 +547,7 @@ Core::Expected<void, std::string> CastTheSkillAtTheTarget(Kernel::ActorState& ca
     auto dfX = static_cast<std::uint8_t>(*cellX & 0xff);
     auto dfY = static_cast<std::uint8_t>(*cellY & 0xff);
     const std::uint16_t monster = target.Value()->word376;
-    if (IsBloodCastle(runtime.map) || skill == 0x3c || skill == 0x39 || skill == 0x2c || monster == 0x115 ||
+    if (IsBloodCastle(world.CurrentMap()) || skill == 0x3c || skill == 0x39 || skill == 0x2c || monster == 0x115 ||
         monster == 0x11b || monster == 0x116 || monster == 0x120)
     {
         const auto rumbo = Math::OriginalFtolLow(static_cast<double>(hero.angles.z) * static_cast<double>(RumboFactor));

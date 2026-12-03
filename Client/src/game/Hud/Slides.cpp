@@ -49,7 +49,7 @@ void QueueATimedSlide(Kernel::WorldState& world, Crt::CrtRandom& random, bool ga
     // 0x46b115..0x46b372: opens the own record's entry, reads +0xe and closes it.
     std::uint16_t level = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
         level = world.OwnCharacter().level;
     }
     const std::optional<std::string> text = Ui::PickASlide(banner, level, random);

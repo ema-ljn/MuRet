@@ -152,7 +152,7 @@ protected:
     NpcWindowDrawingTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
     }
 
     Client::Kernel::WorldRuntime& Runtime()
@@ -497,7 +497,7 @@ TEST_P(NpcWindowDrawingTest, TheWarehouseDrawsItsZenItsFeeAndItsButtons)
 
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_EQ(m_random.State(), expected.State());
-    EXPECT_EQ(Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(m_world->OwnRecordDepth(), 0);
     EXPECT_EQ(Runtime().ui.npcWindowX, 0x104);
     EXPECT_EQ(Runtime().ui.npcWindowY, 0);
     const std::vector<DrawnQuad> quads = TexturedQuadsOf(m_sprites);

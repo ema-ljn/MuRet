@@ -40,16 +40,16 @@ Core::Expected<void, std::string> OpenTheCharacter(Kernel::WorldState& world, Cr
     sets.byte9307 = 0;
     Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::OwnCharacterRecord& own = world.OwnCharacter();
-    const Models::LogicalAccess access(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     if (std::ranges::none_of(own.equipment, [](const Kernel::ItemState& item) { return item.durability == 0; }))
         return {};
     return Player::RecalculateOwnStats(own, Player::OwnStatsContext{.itemSetTables = itemSetTables,
                                                                     .itemSets = &sets,
                                                                     .items = items,
                                                                     .publishedHero = world.Hero(),
-                                                                    .ownRecordAccesses = runtime.ownRecordDepth,
+                                                                    .ownRecordAccesses = world.OwnRecordDepth(),
                                                                     .random = random,
-                                                                    .held = Player::HeldItemOf(runtime),
+                                                                    .held = Player::HeldItemOf(world.Cursor()),
                                                                     .scan505820 = runtime.fullSetScan});
 }
 } // namespace

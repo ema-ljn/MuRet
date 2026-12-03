@@ -143,9 +143,9 @@ private:
         if (m_context.dataRoot.empty())
             return Core::Unexpected(std::format("0x42ff81: la luz y el .att de World{} con el estado {} de Crywolf "
                                                 "se leen de la carpeta Data, que no llegó",
-                                                Maps::Number(m_runtime.map) + 1, static_cast<int>(state)));
+                                                Maps::Number(m_world.CurrentMap()) + 1, static_cast<int>(state)));
         static constexpr std::array<std::string_view, 3> LightNames{"TerrainLight", "TerrainLight1", "TerrainLight2"};
-        const Maps::MapId map = m_runtime.map;
+        const Maps::MapId map = m_world.CurrentMap();
         const std::string folder = std::format("World{}", Maps::Number(map) + 1);
         if (m_context.terrain == nullptr)
             return Core::Unexpected(
@@ -185,34 +185,34 @@ private:
             // 0x4e1071..0x4e1142: the level (+0xe) with the own record open.
             std::int32_t level = 0;
             {
-                const Models::LogicalAccess own(m_runtime.ownRecordDepth, m_context.random,
+                const Models::LogicalAccess own(m_world.OwnRecordDepth(), m_context.random,
                                                 Models::OwnRecordCloseRandoms);
                 level = m_world.OwnCharacter().level;
             }
             if (level >= ContractLevel)
-                return Crywolf::ShowTheContractMessage(m_runtime, m_context.texts,
+                return Crywolf::ShowTheContractMessage(m_runtime, m_world.CurrentMap(), m_context.texts,
                                                        {.message = Crywolf::ContractLevelMessage});
-            if (auto shown = Crywolf::ShowTheContractMessage(m_runtime, m_context.texts,
+            if (auto shown = Crywolf::ShowTheContractMessage(m_runtime, m_world.CurrentMap(), m_context.texts,
                                                              {.message = Crywolf::ContractFailedMessage});
                 !shown.HasValue())
                 return shown;
-            return Crywolf::ShowTheContractMessage(m_runtime, m_context.texts,
+            return Crywolf::ShowTheContractMessage(m_runtime, m_world.CurrentMap(), m_context.texts,
                                                    {.message = Crywolf::ContractFailedSecondMessage, .line = 1});
         }
         if (packet.result != ContractSigned)
             return {};
         // 0x4e119b..0x4e11d9: the two lines, the key's altar, the hero seated and its action 0xca.
-        if (auto shown = Crywolf::ShowTheContractMessage(m_runtime, m_context.texts,
+        if (auto shown = Crywolf::ShowTheContractMessage(m_runtime, m_world.CurrentMap(), m_context.texts,
                                                          {.message = Crywolf::ContractSignedMessage});
             !shown.HasValue())
             return shown;
-        if (auto shown = Crywolf::ShowTheContractMessage(m_runtime, m_context.texts,
+        if (auto shown = Crywolf::ShowTheContractMessage(m_runtime, m_world.CurrentMap(), m_context.texts,
                                                          {.message = Crywolf::ContractSignedSecondMessage, .line = 1});
             !shown.HasValue())
             return shown;
         // 0x4e11b5..0x4e11c2: the key − 0x13c with no bound (Q-C1347).
         const std::int32_t altar = static_cast<std::int32_t>(packet.key) - FirstAltarKey;
-        if (!Crywolf::SetTheAltar(m_runtime, altar, packet.value))
+        if (!Crywolf::SetTheAltar(m_runtime, m_world.CurrentMap(), altar, packet.value))
             return Discard(std::format("0x435aeb: el altar {} (la clave {:#x} − 0x13c) escribe fuera de "
                                        "0x6c73cc..0x6c73d0 (Q-C1347)",
                                        altar, packet.key));
@@ -268,7 +268,7 @@ private:
     Applied On(const Events::CrywolfTimer& packet)
     {
         Kernel::CrywolfGlobals& crywolf = m_runtime.crywolf;
-        if (crywolf.stage != Events::CrywolfStartStage || m_runtime.map != CrywolfMap)
+        if (crywolf.stage != Events::CrywolfStartStage || m_world.CurrentMap() != CrywolfMap)
             return {};
         crywolf.ui.dwords723bdc[2] = packet.value4;
         crywolf.ui.dwords723bdc[3] = packet.minutes;
@@ -283,7 +283,7 @@ private:
     Applied On(const Events::CrywolfBoss& packet)
     {
         Kernel::CrywolfGlobals& crywolf = m_runtime.crywolf;
-        if (!Crywolf::InTheCrywolfDefense(m_runtime))
+        if (!Crywolf::InTheCrywolfDefense(m_runtime.crywolf, m_world.CurrentMap()))
             return {};
         Kernel::CrywolfInterface& ui = crywolf.ui;
         ui.dword723bd8 = packet.count;

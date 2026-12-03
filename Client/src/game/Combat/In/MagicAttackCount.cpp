@@ -53,7 +53,7 @@ constexpr bool DamageRises = true;
 // 0x4cf099..0x4cf17d: the own record open around the subtraction; a hit of the life or more leaves it at 0.
 void HitTheHero(Kernel::WorldState& world, std::uint16_t damage, Crt::CrtRandom& random)
 {
-    const Models::LogicalAccess own(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     Kernel::OwnCharacterRecord& record = world.OwnCharacter();
     record.life = damage >= record.life ? std::uint16_t{0} : static_cast<std::uint16_t>(record.life - damage);
 }
@@ -71,7 +71,8 @@ Core::Expected<void, std::string> ApplyMagicAttackCount(const Protocol::Actors::
     runtime.lastAttacker = static_cast<std::int32_t>(casterSlot);
     Kernel::ActorState& caster = world.Actors()[casterSlot];
     // 0x4cee0f.
-    if (auto raised = Effects::RaiseTheHandShine(world.Actors(), runtime.hero, casterSlot, world.Particles(), random);
+    if (auto raised =
+            Effects::RaiseTheHandShine(world.Actors(), world.HeroIndex(), casterSlot, world.Particles(), random);
         !raised.HasValue())
         return raised;
     runtime.RequestSound(MagicAttackSound);

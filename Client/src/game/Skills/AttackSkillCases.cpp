@@ -126,7 +126,7 @@ CreateTheSpirit(Kernel::ActorState& actor, const Actors::CharacterStepContext& c
     const Joints::JointKernels::CreationServices services{.playerBonePoint = {},
                                                           .soundRequest = [&context](Audio::SoundId sound)
                                                           { RequestTheSound(context, sound); },
-                                                          .ownRecordDepth = &context.world.Runtime().ownRecordDepth,
+                                                          .ownRecordDepth = &context.world.OwnRecordDepth(),
                                                           .ownVolley = &context.world.OwnCharacter().bytef04};
     const Kernel::JointRequest request{.type = Joints::JointFamilies::SpiritJoint,
                                        .firstPosition = spirit.from,
@@ -448,8 +448,7 @@ void CountHeroVolley(const Kernel::ActorState& actor, const Actors::CharacterSte
 {
     if (&actor != &context.world.Hero())
         return;
-    const Models::LogicalAccess own(context.world.Runtime().ownRecordDepth, context.random,
-                                    Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     ++context.world.OwnCharacter().bytef04;
 }
 
@@ -522,7 +521,7 @@ Core::Expected<void, std::string> ShakeTheGround(Kernel::ActorState& actor, cons
     const auto created = effects.CreateEarthquake(
         actor.position, actor.angles, actor.light, 0,
         Effects::ModelEffectOwner{.type = &actor.type, .effect = nullptr, .angles = &actor.angles},
-        context.world.Runtime().ownRecordDepth, context.world.OwnCharacter().bytef04, context.random);
+        context.world.OwnRecordDepth(), context.world.OwnCharacter().bytef04, context.random);
     if (created.has_value())
     {
         Effects::ModelEffect& quake = effects.Effects()[*created];
@@ -552,7 +551,6 @@ Core::Expected<void, std::string> CastTheFlame(Kernel::ActorState& actor, const 
     constexpr double CellCentre = 0.5;                     // 0x6b882c
     constexpr double CellSize = Terrain::CellSizeAsDouble; // 0x6b86b4
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(context.terrain);
     if (!terrain.heights || !terrain.attributes)
         return Core::Unexpected(std::string("0x5004ea: falta la altura del terreno (0x5f93c0) del chorro de la Flame"));
@@ -570,11 +568,11 @@ Core::Expected<void, std::string> CastTheFlame(Kernel::ActorState& actor, const 
                                                  .owner = &actor,
                                                  .key = static_cast<std::uint16_t>(actor.word8a),
                                                  .byte89 = static_cast<std::uint8_t>(index & 0xff)};
-    static_cast<void>(world.Map().effects.CreateOwnedFlameJet(arguments, runtime.ownRecordDepth,
+    static_cast<void>(world.Map().effects.CreateOwnedFlameJet(arguments, world.OwnRecordDepth(),
                                                               world.OwnCharacter().bytef04, context.random));
     if (&actor == &world.Hero())
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         ++world.OwnCharacter().bytef04;
     }
     RequestTheSound(context, FlameSound);
@@ -1095,7 +1093,7 @@ Core::Expected<void, std::string> StepTheHeadSkill(Kernel::ActorState& actor, st
         if (auto lit = LightTheHellfire(actor, slot, skill, context); !lit.HasValue())
             return lit;
         // 0x4fed2d..0x4ff4a8: Y, X and 0x437860(x, y, 2, -1500); a null 0x723c48 pointer is a no-op, not a boundary.
-        if (Maps::IsKalimaMap(context.world.Runtime().map))
+        if (Maps::IsKalimaMap(context.world.CurrentMap()))
         {
             const Actors::LogicalCell cell = Actors::ReadLogicalCell(actor, context.random);
             constexpr std::int32_t WaveRadius = 2, WaveAmplitude = -1500;

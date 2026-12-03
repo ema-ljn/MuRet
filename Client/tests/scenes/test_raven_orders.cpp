@@ -44,7 +44,7 @@ struct Ravens
 {
     Ravens()
     {
-        world.Runtime().hero = LordIndex;
+        world.SetHero(LordIndex);
         ActorState lord = Client::Tests::UnarmedPlayer(4);
         lord.alive = true;
         lord.key = LordKey;
@@ -196,7 +196,7 @@ TEST(RavenOrdersTest, TheOwnerFlagsCutTheAttackShort)
 TEST(RavenOrdersTest, TheAttackReachesTheRavenOfAnotherLord)
 {
     auto tested = std::make_unique<Ravens>();
-    tested->world.Runtime().hero = 0;
+    tested->world.SetHero(0);
     tested->Attack(1);
     EXPECT_EQ(tested->Raven().state, 6);
 }

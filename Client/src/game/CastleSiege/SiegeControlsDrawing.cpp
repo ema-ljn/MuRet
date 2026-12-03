@@ -220,7 +220,7 @@ Core::Expected<void, std::string> DrawTheSiegeControls(Ui::GameHudContext& conte
 void DrawTheBattleClock(Ui::GameHudContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (!runtime.castleFlags.siegeActive || runtime.map != Maps::CastleSiegeMap)
+    if (!runtime.castleFlags.siegeActive || context.world.CurrentMap() != Maps::CastleSiegeMap)
         return;
     auto copy = runtime.castleSiege.siegeBattleUi.clock;
     auto& clock = context.projecting ? copy : runtime.castleSiege.siegeBattleUi.clock;
@@ -266,7 +266,7 @@ Core::Expected<void, std::string> DrawTheBattleSkill(Ui::GameHudContext& context
         return {};
     std::uint8_t cost = 0;
     {
-        const Models::LogicalAccess access(runtime.skillDepths[hero.byte371], context.random, 60);
+        const Models::LogicalAccess access(context.world.SkillDepths()[hero.byte371], context.random, 60);
         if (context.skills == nullptr)
             return Core::Unexpected(std::string("0x652f83: sin Skill.bmd para la barra del asedio"));
         const auto record = context.skills->Record(hero.byte371);

@@ -105,7 +105,7 @@ public:
     explicit TalkingHero(std::uint8_t map = 0)
     {
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        world.CurrentMap() = Client::Maps::MapId{map};
         // The quests already have the class: no A0.
         runtime.quest.characterClass = 0;
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
@@ -214,6 +214,7 @@ CrtRandom AfterTheStop(const CrtRandom& start)
     const auto twin = std::make_unique<TalkingHero>();
     twin->random = start;
     const Client::Actors::ActorStopContext stop{twin->world.Runtime(),
+                                                twin->world.CurrentMap(),
                                                 Client::Kernel::SceneId::Game,
                                                 twin->skeleton,
                                                 nullptr,
@@ -341,7 +342,7 @@ TEST(NpcTalkTest, TheWalkToACrywolfAltarClearsItsCell)
     {
         SCOPED_TRACE(stage);
         const auto tested = std::make_unique<TalkingHero>();
-        tested->world.Runtime().map = Client::Maps::MapId{34};
+        tested->world.CurrentMap() = Client::Maps::MapId{34};
         tested->world.Runtime().crywolf.stage = stage;
         tested->Npc().type = 0x205;
         auto& walls = tested->terrain.attributes->cells;
@@ -377,7 +378,7 @@ TEST(NpcTalkTest, AGroundClickWithAChosenAltarAlsoClearsItsCell)
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<TalkingHero>();
         auto& runtime = tested->world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         runtime.crywolf.stage = 4;
         runtime.chosenNpc.index = static_cast<std::int32_t>(NpcSlot);
         tested->Npc().type = 0x205;
@@ -421,7 +422,7 @@ TEST(NpcTalkTest, TheWalkToAFloorItemWithAChosenAltarAlsoClearsItsCell)
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<TalkingHero>();
         auto& runtime = tested->world.Runtime();
-        runtime.map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         runtime.crywolf.stage = 4;
         runtime.chosenNpc.index = static_cast<std::int32_t>(NpcSlot);
         tested->Npc().type = 0x205;
@@ -613,7 +614,7 @@ TEST(NpcTalkTest, CrywolfAltarsTalkOnlyWhenTheyCan)
         SCOPED_TRACE(std::format("{} {} {:#x} {}", tested.map, tested.stage, tested.model, tested.characterClass));
         const auto hero = std::make_unique<TalkingHero>();
         auto& runtime = hero->world.Runtime();
-        runtime.map = Client::Maps::MapId{tested.map};
+        hero->world.CurrentMap() = Client::Maps::MapId{tested.map};
         runtime.crywolf.stage = tested.stage;
         hero->Npc().type = tested.model;
         hero->Hero().characterClass = tested.characterClass;
@@ -656,7 +657,7 @@ TEST(NpcTalkTest, AnElfAtACrywolfAltarSeesItsStateInsteadOfTalking)
             SCOPED_TRACE(stage);
             const auto hero = std::make_unique<TalkingHero>();
             auto& runtime = hero->world.Runtime();
-            runtime.map = Client::Maps::MapId{34};
+            hero->world.CurrentMap() = Client::Maps::MapId{34};
             runtime.crywolf.stage = stage;
             runtime.crywolf.ui.altars[2] = tested.altar;
             hero->Npc().type = 0x206;
@@ -709,7 +710,7 @@ TEST_F(NpcTalkDataTest, OnlyInCrywolfTheWalkReachesTheAltarCell)
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         tested->terrain = std::move(loaded).Value();
         auto& runtime = tested->world.Runtime();
-        runtime.map = Client::Maps::MapId{probe.map};
+        tested->world.CurrentMap() = Client::Maps::MapId{probe.map};
         runtime.crywolf.stage = 4;
         const auto heroX = static_cast<std::uint8_t>(probe.altarX + Away);
         const auto center = [](std::uint8_t cell) { return (static_cast<float>(cell) * 100.0f) + 50.0f; };

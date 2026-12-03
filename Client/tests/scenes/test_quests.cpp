@@ -53,7 +53,7 @@ struct Quests
 {
     Quests()
     {
-        world.Runtime().hero = 3;
+        world.SetHero(3);
         Hero().alive = true;
         Hero().characterClass = 0;
         // Quest 0: an item request for class 0 with condition 0 (level 10 to 0 and 1000 zen).

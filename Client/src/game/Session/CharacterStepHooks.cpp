@@ -96,9 +96,10 @@ Actors::ModelActionEnd StepEndOf(Monsters::ModelActionEnd end)
 }
 } // namespace
 
-Core::Expected<void, std::string> CharacterStepHooks::RefreshTheSiegePanel(Kernel::WorldRuntime& runtime) const
+Core::Expected<void, std::string> CharacterStepHooks::RefreshTheSiegePanel(Kernel::WorldRuntime& runtime,
+                                                                           Maps::MapId map) const
 {
-    return CastleSiege::RefreshTheSiegePanel(runtime);
+    return CastleSiege::RefreshTheSiegePanel(runtime, map);
 }
 
 Core::Expected<void, std::string>
@@ -160,9 +161,9 @@ CharacterStepHooks::FinishTheTurnedNpc(Kernel::ActorState& actor, std::size_t sl
 
 Core::Expected<Actors::ModelActionEnd, std::string>
 CharacterStepHooks::FinishTheModelAction(Kernel::ActorState& actor, const Models::Skeleton& skeleton,
-                                         Kernel::WorldRuntime& runtime, Crt::CrtRandom& random) const
+                                         Kernel::WorldRuntime& runtime, Maps::MapId map, Crt::CrtRandom& random) const
 {
-    auto end = Monsters::FinishTheModelAction(actor, skeleton, runtime, random);
+    auto end = Monsters::FinishTheModelAction(actor, skeleton, runtime, map, random);
     if (!end.HasValue())
         return Core::Unexpected(std::move(end).Error());
     return StepEndOf(end.Value());
@@ -259,7 +260,6 @@ CharacterStepHooks::EmitTheFallingBallFire(const Kernel::ActorState& actor,
 Core::Expected<void, std::string> CharacterStepHooks::StepTheRaven(Kernel::ActorState& actor, std::size_t slot,
                                                                    const Actors::CharacterStepContext& context) const
 {
-    const Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.darkSpiritSkeleton == nullptr || context.particles == nullptr)
     {
         return Core::Unexpected(
@@ -281,8 +281,8 @@ Core::Expected<void, std::string> CharacterStepHooks::StepTheRaven(Kernel::Actor
                               .pose = actor.bodyPose,
                               .modelScale = player.scale,
                               .modelOrigin = player.origin},
-                             static_cast<std::uint8_t>(runtime.map), *context.particles, context.worldClock,
-                             context.random, context.counter, targets.Value());
+                             static_cast<std::uint8_t>(context.world.CurrentMap()), *context.particles,
+                             context.worldClock, context.random, context.counter, targets.Value());
     // 0x416fc8 and 0x4175de: the A7 that stops the attack, through send(); without the session, it does not go out.
     if (stepped.stopsTheAttack && context.send)
     {
@@ -323,7 +323,7 @@ CharacterStepHooks::StepTheModelEffects(Kernel::ActorState& actor, std::size_t s
                                     .particles = context.particles,
                                     .sprites = context.sprites,
                                     .worldClock = context.worldClock,
-                                    .map = context.world.Runtime().map,
+                                    .map = context.world.CurrentMap(),
                                     .groundMarks = context.groundMarks,
                                     .dynamicLighting = context.dynamicLighting,
                                     .faunaModels = context.faunaModels};
@@ -336,6 +336,7 @@ Core::Expected<void, std::string> CharacterStepHooks::StepTheCastleObject(Kernel
                                                                           const Models::Skeleton* skeleton) const
 {
     const Monsters::CastleObjectStep castle{.runtime = context.world.Runtime(),
+                                            .map = context.world.CurrentMap(),
                                             .pool = context.world.Actors(),
                                             .height = std::move(height),
                                             .skeleton = skeleton};

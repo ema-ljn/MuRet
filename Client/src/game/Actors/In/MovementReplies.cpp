@@ -73,6 +73,7 @@ Core::Expected<ActorStopContext, std::string> StopContext(const Kernel::ActorSta
         actor.type == Tables::PlayerSkeletonModel ? nullptr : MonsterSkeletonOf(resources, actor.type);
     return ActorStopContext{
         .runtime = resources.world.Runtime(),
+        .map = resources.world.CurrentMap(),
         .scene = Kernel::SceneId::Game,
         .playerSkeleton = *playerSkeleton,
         .items = resources.items,
@@ -146,7 +147,7 @@ void CreateRisingDamage(const DamageReplyCreators& creators, Kernel::WorldState&
 }
 void SubtractHeroLife(std::uint16_t amount, const Kernel::WorldEntryResources& resources)
 {
-    const Models::LogicalAccess access(resources.world.Runtime().ownRecordDepth, resources.cloth.random,
+    const Models::LogicalAccess access(resources.world.OwnRecordDepth(), resources.cloth.random,
                                        Models::OwnRecordCloseRandoms);
     auto& life = resources.world.OwnCharacter().life;
     life = amount >= life ? 0 : static_cast<std::uint16_t>(life - amount);

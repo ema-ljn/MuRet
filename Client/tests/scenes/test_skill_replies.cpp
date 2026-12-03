@@ -124,7 +124,7 @@ struct Replies
 {
     Replies()
     {
-        world.Runtime().hero = HeroIndex;
+        world.SetHero(HeroIndex);
         Place(HeroIndex, HeroKey, Client::Tests::UnarmedPlayer());
         Place(CasterIndex, CasterKey, Client::Tests::UnarmedPlayer());
         Place(TargetIndex, TargetKey, Client::Tests::UnarmedPlayer());
@@ -248,7 +248,7 @@ TEST(SkillRepliesTest, AnUnknownSourceIsTheLastActor)
         {
             SCOPED_TRACE(std::to_string(map) + " " + std::to_string(skill));
             auto tested = std::make_unique<Replies>();
-            tested->world.Runtime().map = Client::Maps::MapId{map};
+            tested->world.CurrentMap() = Client::Maps::MapId{map};
             const bool head = skill != 0x3b;
             const CrtRandom expected = Advanced(tested->cloth.random, head ? ActorByteRandoms : 0);
             const std::uint8_t action = tested->Actor(400).animation.action;
@@ -306,7 +306,7 @@ TEST(SkillRepliesTest, TheStrikeOfAMonsterIsTheAttackAction)
         {
             SCOPED_TRACE(std::to_string(map) + " " + std::to_string(skill));
             auto tested = std::make_unique<Replies>();
-            tested->world.Runtime().map = Client::Maps::MapId{map};
+            tested->world.CurrentMap() = Client::Maps::MapId{map};
             ActorState& caster = tested->Actor(CasterIndex);
             caster.type = MonsterType;
             caster.animation.frame = 2.0f;
@@ -374,7 +374,7 @@ TEST(SkillRepliesTest, TheSkill31DependsOnTheMap)
          {std::pair{0, 0x40}, std::pair{2, 0x40}, std::pair{8, 0x41}, std::pair{10, 0x41}, std::pair{7, 0x40}})
     {
         auto tested = std::make_unique<Replies>();
-        tested->world.Runtime().map = Client::Maps::MapId{static_cast<std::int32_t>(map)};
+        tested->world.CurrentMap() = Client::Maps::MapId{static_cast<std::int32_t>(map)};
         ASSERT_TRUE(tested->Attack(0x31).HasValue()) << map;
         EXPECT_EQ(tested->Actor(CasterIndex).animation.action, action) << map;
         EXPECT_EQ(tested->Actor(CasterIndex).byte381, 1) << map;
@@ -758,7 +758,7 @@ TEST(SkillRepliesTest, TheGuardAndSwellSkillsLightAFlareOnTheTarget)
         {
             SCOPED_TRACE(testing::Message() << "mapa " << map << ", skill " << int{skill});
             auto tested = std::make_unique<Replies>();
-            tested->world.Runtime().map = Client::Maps::MapId{map};
+            tested->world.CurrentMap() = Client::Maps::MapId{map};
             ActorState& target = tested->Actor(TargetIndex);
             auto& effects = tested->world.Map().effects;
             ASSERT_TRUE(effects.CreateSkillFlare({}, {}, {}, subtype, &target).has_value());
@@ -782,14 +782,14 @@ TEST(SkillRepliesTest, TheGuardAndSwellSkillsLightAFlareOnTheTarget)
 
             // With the bit already set, it neither kills nor creates, and the same rand().
             auto lit = std::make_unique<Replies>();
-            lit->world.Runtime().map = Client::Maps::MapId{map};
+            lit->world.CurrentMap() = Client::Maps::MapId{map};
             lit->Actor(TargetIndex).flags78 = bit;
             ASSERT_TRUE(lit->Attack(skill).HasValue());
             EXPECT_EQ(lit->AliveEffects(Client::Effects::IcarusFlareEffect), 0u);
             EXPECT_EQ(lit->cloth.random.State(), tested->cloth.random.State());
 
             auto full = std::make_unique<Replies>();
-            full->world.Runtime().map = Client::Maps::MapId{map};
+            full->world.CurrentMap() = Client::Maps::MapId{map};
             for (auto& effect : full->world.Map().effects.Effects())
                 effect.alive = true;
             ASSERT_TRUE(full->Attack(skill).HasValue());
@@ -907,7 +907,7 @@ TEST(SkillRepliesTest, TheDurationMagicOfAnotherPlayerCanBeTheAttackAction)
         {
             SCOPED_TRACE(std::to_string(map) + " " + std::to_string(skill));
             auto tested = std::make_unique<Replies>();
-            tested->world.Runtime().map = Client::Maps::MapId{map};
+            tested->world.CurrentMap() = Client::Maps::MapId{map};
             ActorState& caster = tested->Actor(CasterIndex);
             caster.animation.frame = 2.0f;
             const CrtRandom expected = Advanced(tested->cloth.random, ActorByteRandoms + OwnRecordRandoms);
@@ -975,7 +975,7 @@ TEST(SkillRepliesTest, TheDurationMagicWithoutTheKeyWritesTheLastActor)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Replies>();
-        tested->world.Runtime().map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         ActorState& phantom = tested->Actor(400);
         phantom.animation.frame = 2.0f;
         phantom.byte380 = 4;
@@ -1323,7 +1323,7 @@ TEST(SkillRepliesTest, TheSkillTargetOfAnUnknownSourceWritesTheLastActor)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Replies>();
-        tested->world.Runtime().map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         ActorState& phantom = tested->Actor(400);
         phantom.animation.frame = 2.0f;
         const std::uint8_t action = phantom.animation.action;
@@ -1444,7 +1444,7 @@ TEST(SkillRepliesTest, LevelUpUpdatesTheOwnRecordBeforeEffectsWithoutActorGuards
             const std::uint64_t extra = level > 255 ? value - 255 : 0;
             EXPECT_EQ(own.nextExperience, static_cast<std::uint32_t>(10 * (value + 9) * value * value +
                                                                      1000 * (extra + 9) * extra * extra));
-            EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+            EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
             EXPECT_EQ(tested->cloth.random.State(), expected.State());
             EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x98});
             if (!full)
@@ -1494,7 +1494,7 @@ TEST(SkillRepliesTest, TheWholeSkillListCountsTheShownAndTheHidden)
     EXPECT_EQ(own.SkillAt(0x90), 0);
     EXPECT_EQ(own.byte6a, 2);
     EXPECT_EQ(own.byte6b, 1);
-    EXPECT_EQ(tested->world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested->world.OwnRecordDepth(), 0);
     EXPECT_EQ(tested->cloth.random.State(), expected.State());
 }
 
@@ -1568,7 +1568,7 @@ TEST(SkillRepliesTest, TheEmptyClearListStillRecountsAndClosesBothAccesses)
         auto& own = tested->world.OwnCharacter();
         own.SetSkillAt(0, 0x12);
         own.SetSkillAt(64, 0x11);
-        tested->world.Runtime().ownRecordDepth = depth;
+        tested->world.OwnRecordDepth() = depth;
         const auto expected =
             Advanced(tested->cloth.random, (depth == 0 ? 2 * OwnRecordRandoms : 0) + SkillEntryRandoms);
         const auto read = Client::Protocol::Skills::ReadSkillList(
@@ -1583,7 +1583,7 @@ TEST(SkillRepliesTest, TheEmptyClearListStillRecountsAndClosesBothAccesses)
         EXPECT_EQ(own.byte6a, 1);
         EXPECT_EQ(own.byte6b, 1);
         EXPECT_EQ(tested->Actor(HeroIndex).skillIndex, 0);
-        EXPECT_EQ(tested->world.Runtime().ownRecordDepth, depth);
+        EXPECT_EQ(tested->world.OwnRecordDepth(), depth);
         EXPECT_EQ(tested->cloth.random.State(), expected.State());
     }
 }

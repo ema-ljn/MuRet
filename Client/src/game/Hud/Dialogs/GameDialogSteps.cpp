@@ -407,7 +407,7 @@ Core::Expected<void, std::string> StepTheEscapeMenu(const Ui::GameUiContext& con
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::DialogState& dialogs = runtime.dialogs;
-    if (runtime.cursorItemCount > 0)
+    if (context.world.Cursor().count > 0)
         return {};
     for (std::int32_t button = 0; button < EscapeMenuButtons; ++button)
     {
@@ -506,7 +506,7 @@ Core::Expected<void, std::string> StepTheOptions(const Ui::GameUiContext& contex
     Ui::GameUiState& ui = runtime.ui;
     Ui::DialogState& dialogs = runtime.dialogs;
     bool& click = runtime.mouse.pendingClick;
-    if (runtime.cursorItemCount > 0)
+    if (context.world.Cursor().count > 0)
         return {};
     const auto pressed = [&](std::int32_t y)
     {
@@ -651,7 +651,7 @@ Core::Expected<void, std::string> OfferTheTypedMoney(const Ui::GameUiContext& co
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::TradeState& trade = runtime.trade;
     const auto typed = static_cast<std::uint32_t>(runtime.chatInput.typedMoney);
-    const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     if (typed > context.world.OwnCharacter().zen + trade.ownMoney)
     {
         Ui::PushDialog(runtime.dialogs, 0);
@@ -814,7 +814,7 @@ Core::Expected<void, std::string> AnswerTheChaosCastle(const Ui::GameUiContext& 
     if (item == NoDialogItem)
         return {};
     const auto level = static_cast<std::uint8_t>((item >> ItemLevelShift) & ItemLevelMask);
-    const auto slot = static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff);
+    const auto slot = static_cast<std::uint8_t>(context.world.Cursor().slot78a6758 & 0xff);
     if (auto sent = Ui::SendToTheNpcWindow(context, Protocol::Npc::WriteChaosCastleEntry(level, slot),
                                            "0x6289b9: el C1 06 AF 01");
         !sent.HasValue())
@@ -1175,7 +1175,7 @@ OptionBodyOf(Kernel::WorldState& world, Crt::CrtRandom& random, std::optional<st
                                             "las skills (+0x16c del registro propio)"));
     Protocol::Player::OptionBody body{};
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
         const Kernel::OwnCharacterRecord& record = world.OwnCharacter();
         const auto& keys = record.skillKeys[*chosenSlot];
         for (std::size_t at = 0; at < OptionKeyPlaces; ++at)

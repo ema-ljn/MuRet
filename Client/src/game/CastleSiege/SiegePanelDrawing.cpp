@@ -65,7 +65,6 @@ bool InMap(float x, float y, float left, float top)
 Core::Expected<void, std::string> DrawBase(Ui::GameHudContext& context, CastleSiege::SiegePanelState& panel,
                                            std::uint8_t kind)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::ActorState& hero = context.world.Hero();
     Render::SpriteBatch& sprites = context.sprites;
     sprites.SetColor({1.0f, 1.0f, 1.0f, panel.alpha});
@@ -87,7 +86,8 @@ Core::Expected<void, std::string> DrawBase(Ui::GameHudContext& context, CastleSi
     for (std::size_t index = 0; index + 1 < Kernel::ActorPoolSize; ++index)
     {
         Kernel::ActorState& actor = context.world.Actors()[index];
-        if (!actor.alive || index == runtime.hero || (actor.byte88 != 1 && actor.byte88 != 2 && actor.byte88 != 4))
+        if (!actor.alive || index == context.world.HeroIndex() ||
+            (actor.byte88 != 1 && actor.byte88 != 2 && actor.byte88 != 4))
             continue;
         const bool friendly = (actor.flags78 & side) == side;
         const bool npc = actor.byte88 == 4 || (actor.byte88 == 2 && actor.type == 0x1a8);

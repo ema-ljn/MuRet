@@ -270,7 +270,7 @@ Core::Expected<void, std::string> StepTheCrywolfInterface(const Ui::GameUiContex
     constexpr std::int32_t ButtonBottom = 0x14a;
     constexpr std::int32_t ButtonPushed = 5;
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.map != CrywolfMap)
+    if (context.world.CurrentMap() != CrywolfMap)
         return {};
     const std::int32_t mouseX = context.mouseX;
     const std::int32_t mouseY = context.mouseY;
@@ -285,6 +285,7 @@ Core::Expected<void, std::string> StepTheCrywolfInterface(const Ui::GameUiContex
     }
     return Events::Crywolf::StepTheContractWindow(Events::Crywolf::ContractWindowContext{
         .runtime = runtime,
+        .map = context.world.CurrentMap(),
         .texts = context.texts,
         .heroPet = context.world.Hero().pet.model,
         .mouseX = mouseX,
@@ -505,9 +506,9 @@ Core::Expected<void, std::string> StepAnEquipmentSlot(const Ui::GameUiContext& c
     // _ftol of the constants, which are integers.
     const std::int32_t left = static_cast<std::int32_t>(x) + runtime.hud.inventoryX;
     const std::int32_t top = static_cast<std::int32_t>(y) + runtime.hud.inventoryY;
-    const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const bool inside = MouseInEquipmentRect(context, left, top, width, height);
-    if (runtime.cursorItemCount > 0)
+    if (context.world.Cursor().count > 0)
     {
         if (!inside)
             return {};
@@ -542,13 +543,12 @@ Core::Expected<void, std::string> StepAnEquipmentSlot(const Ui::GameUiContext& c
 // inside and takes nothing when closing) and the other nine.
 Core::Expected<void, std::string> StepTheEquipment(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (auto slot = StepAnEquipmentSlot(context, 15.0f, 46.0f, 40.0f, 40.0f, 8); !slot.HasValue())
         return slot;
     if (auto slot = StepAnEquipmentSlot(context, 115.0f, 46.0f, 60.0f, 40.0f, 7); !slot.HasValue())
         return slot;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         constexpr std::uint8_t ClassWithoutHelm = 3;
         if ((context.world.OwnCharacter().characterClass & 7u) != ClassWithoutHelm)
         {
@@ -744,16 +744,16 @@ Core::Expected<void, std::string> ClickWithTheShopOpen(const Ui::GameUiContext& 
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     runtime.mouse.pendingClick = false;
     const Kernel::CursorGrid from = CursorGridOf(grid.place);
-    runtime.cursorGrid = from;
+    context.world.Cursor().grid = from;
     constexpr auto Columns = static_cast<std::int32_t>(Kernel::InventoryColumns);
     const std::int32_t cell = hovered.gridRow * Columns + hovered.gridColumn;
-    runtime.slot78a6758 = NoCursorSlot;
+    context.world.Cursor().slot78a6758 = NoCursorSlot;
     const std::int32_t mode = runtime.personalShop.mode;
     const bool shopGrid = from == Kernel::CursorGrid::PersonalShop;
     const bool inventoryGrid = from == Kernel::CursorGrid::Inventory;
     if (mode == Kernel::OtherShopView && shopGrid)
     {
-        runtime.slot78a6758 = cell + FirstPersonalShopSlot;
+        context.world.Cursor().slot78a6758 = cell + FirstPersonalShopSlot;
         if (static_cast<std::size_t>(cell) >= grid.cells.size())
             return Core::Unexpected(std::format("0x5c515f: la casilla {} está fuera de la grilla de la tienda", cell));
         runtime.items.dialogItem = grid.cells[static_cast<std::size_t>(cell)];
@@ -787,13 +787,13 @@ Core::Expected<void, std::string> RightClickWithTheShopOpen(const Ui::GameUiCont
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     runtime.ui.rightClick = false;
     const Kernel::CursorGrid from = CursorGridOf(grid.place);
-    runtime.cursorGrid = from;
+    context.world.Cursor().grid = from;
     constexpr auto Columns = static_cast<std::int32_t>(Kernel::InventoryColumns);
     const std::int32_t cell = hovered.gridRow * Columns + hovered.gridColumn;
     if (static_cast<std::size_t>(cell) >= grid.cells.size())
         return Core::Unexpected(std::format("0x5c526d: la casilla {} está fuera de la grilla", cell));
     runtime.items.dialogItem = grid.cells[static_cast<std::size_t>(cell)];
-    runtime.slot78a6758 = cell + FirstPersonalShopSlot;
+    context.world.Cursor().slot78a6758 = cell + FirstPersonalShopSlot;
     if (runtime.personalShop.mode == Kernel::OwnShopView && from == Kernel::CursorGrid::PersonalShop)
         PersonalShop::OpenTheShopDialog(runtime, PersonalShop::ShopPriceMode);
     return {};
@@ -965,7 +965,7 @@ Core::Expected<void, std::string> StepTheGrid(const Ui::GameUiContext& context, 
                                               const HoverGrid& grid, std::int32_t left, std::int32_t top)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.ui.field5767954 > 0 || runtime.ui.field78abb39 != 0 || runtime.cursorItemCount > 0)
+    if (runtime.ui.field5767954 > 0 || runtime.ui.field78abb39 != 0 || context.world.Cursor().count > 0)
         return {};
     runtime.ui.shopGridHovered = 0;
     for (std::int32_t row = 0; row < grid.rows; ++row)
@@ -994,7 +994,7 @@ Core::Expected<void, std::string> StepTheGrid(const Ui::GameUiContext& context, 
 Core::Expected<void, std::string> StepTheInventoryGrid(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.ui.field5767954 > 0 || runtime.ui.field78abb39 != 0 || runtime.cursorItemCount > 0)
+    if (runtime.ui.field5767954 > 0 || runtime.ui.field78abb39 != 0 || context.world.Cursor().count > 0)
         return {};
     // 0x5c4163.
     runtime.ui.shopGridHovered = 0;
@@ -1109,7 +1109,7 @@ Core::Expected<void, std::string> StepTheCharacterWindow(const Ui::GameUiContext
     const Kernel::ActorState& hero = context.world.Hero();
     const std::int32_t buttons = Kernel::BaseClassOf(hero.characterClass) == Kernel::CharacterClass::DarkLord ? 5 : 4;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         if (context.world.OwnCharacter().levelUpPoints != 0)
         {
             for (std::int32_t button = 0; button < buttons; ++button)
@@ -1225,7 +1225,7 @@ Core::Expected<void, std::string> StepTheTradeGrids(const Ui::GameUiContext& con
     Kernel::TradeState& trade = runtime.trade;
     const auto scan = [&](const HoverGrid& grid, std::int32_t top) -> Core::Expected<void, std::string>
     {
-        if (runtime.ui.field5767954 > 0 || runtime.ui.field78abb39 != 0 || runtime.cursorItemCount > 0)
+        if (runtime.ui.field5767954 > 0 || runtime.ui.field78abb39 != 0 || context.world.Cursor().count > 0)
             return {};
         runtime.ui.shopGridHovered = 0;
         const std::int32_t left = runtime.hud.tradeX + 15;
@@ -1263,7 +1263,7 @@ Core::Expected<void, std::string> StepTheTradeGrids(const Ui::GameUiContext& con
 Core::Expected<void, std::string> StepTheShopGrid(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.ui.field5767954 > 0 || runtime.ui.field78abb39 != 0 || runtime.cursorItemCount > 0)
+    if (runtime.ui.field5767954 > 0 || runtime.ui.field78abb39 != 0 || context.world.Cursor().count > 0)
         return {};
     runtime.ui.shopGridHovered = 0;
     const Kernel::PersonalShopState& shops = runtime.personalShop;
@@ -1412,7 +1412,7 @@ Core::Expected<void, std::string> StepTheInventoryWindow(const Ui::GameUiContext
     // 0x5e4f31..0x5e5128: the twelve equipment slots, each with its access, and +0x44 at 1 with a type.
     for (Kernel::ItemState& item : world.OwnCharacter().equipment)
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         item.warning = item.id == Kernel::EmptyOwnItemId ? std::uint8_t{0} : std::uint8_t{1};
     }
     // 0x5e512f..0x5e5207: the same in the grids: the inventory (0x78a9bb0), the other's in the trade (0x78a5a20,
@@ -1450,7 +1450,7 @@ Core::Expected<void, std::string> StepTheInventoryWindow(const Ui::GameUiContext
     runtime.items.field78abb10 = 0;
     std::uint16_t level = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         level = world.OwnCharacter().level;
     }
     if (auto buttons = StepTheFootButtons(context, panels, level); !buttons.HasValue())
@@ -1509,7 +1509,7 @@ Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& con
     if (!answered.Value())
         return {};
     // 0x5deac5..0x5deacc.
-    if (runtime.cursorItemCount <= 0)
+    if (context.world.Cursor().count <= 0)
         return {};
     // 0x5dead2..0x5deb0e: 0x5ca250(x + 15, y + 200, 0x78a9bb0, 8, 8, 0).
     const auto inGrid =
@@ -1721,7 +1721,6 @@ void StepTheSkillKeys(const Ui::GameUiContext& context, std::uint8_t index)
     const Input::InputState& input = context.input;
     if (!input.IsDown(Key::Ctrl))
         return;
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::OwnCharacterRecord& own = context.world.OwnCharacter();
     const std::size_t place = context.chosenSlot.value_or(std::uint8_t{0});
     constexpr std::size_t KeyedSlots = 0x40;
@@ -1731,7 +1730,8 @@ void StepTheSkillKeys(const Ui::GameUiContext& context, std::uint8_t index)
         const auto number = static_cast<std::uint8_t>(digit % 10);
         if (!input.IsDown(Digit(number).key) || place >= own.skillKeys.size())
             continue;
-        const Models::LogicalAccess access(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess access(context.world.OwnRecordDepth(), context.random,
+                                           Models::OwnRecordCloseRandoms);
         auto& keys = own.skillKeys[place];
         for (std::size_t slot = 0; slot < KeyedSlots; ++slot)
         {
@@ -1748,7 +1748,6 @@ void StepTheSkillKeys(const Ui::GameUiContext& context, std::uint8_t index)
 // (PointAtTheSkill) and the keys (StepTheSkillKeys). Then, the raven order buttons (0x420e90).
 Core::Expected<void, std::string> StepTheSkillList(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::OwnCharacterRecord& own = context.world.OwnCharacter();
     constexpr std::int32_t RowSize = 0x14;
     const std::int32_t width =
@@ -1769,7 +1768,7 @@ Core::Expected<void, std::string> StepTheSkillList(const Ui::GameUiContext& cont
             return Core::Unexpected(std::format("0x5a07a3: Skill.bmd no tiene la skill {}", skill));
         std::uint8_t hidden = 0;
         {
-            const Models::LogicalAccess entry(runtime.skillDepths[skill], context.random,
+            const Models::LogicalAccess entry(context.world.SkillDepths()[skill], context.random,
                                               static_cast<std::uint16_t>(Tables::SkillRecordSize));
             constexpr std::size_t HiddenOffset = 0x31;
             hidden = std::to_integer<std::uint8_t>((*record)[HiddenOffset]);
@@ -1822,7 +1821,7 @@ bool ChooseTheSkillByKey(const Ui::GameUiContext& context, std::uint8_t number)
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::OwnCharacterRecord& own = context.world.OwnCharacter();
     Kernel::ActorState& hero = context.world.Hero();
-    const Models::LogicalAccess access(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const std::size_t place = context.chosenSlot.value_or(std::uint8_t{0});
     if (place >= own.skillKeys.size())
         return false;
@@ -1836,7 +1835,7 @@ bool ChooseTheSkillByKey(const Ui::GameUiContext& context, std::uint8_t number)
             hero.skillIndex = slot;
             return true;
         }
-        const Maps::MapId map = runtime.map;
+        const Maps::MapId map = context.world.CurrentMap();
         if (runtime.ui.autoAttack && map != Maps::ArenaMap &&
             !(map >= Maps::FirstChaosCastleMap && map <= Maps::LastChaosCastleMap))
         {
@@ -1864,7 +1863,7 @@ Core::Expected<void, std::string> StepTheSkillBar(const Ui::GameUiContext& conte
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = runtime.ui;
-    const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     if (context.world.OwnCharacter().byte6a == 0)
         return {};
     // 0x5a066c..0x5a06f9: the bar's button.
@@ -2029,7 +2028,8 @@ void StepTheChatButtons(const Ui::GameUiContext& context)
 Core::Expected<void, std::string> StepTheMacros(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.hud.macroTime != 0 || (runtime.map >= FirstChaosCastleMap && runtime.map <= LastChaosCastleMap) ||
+    if (runtime.hud.macroTime != 0 ||
+        (context.world.CurrentMap() >= FirstChaosCastleMap && context.world.CurrentMap() <= LastChaosCastleMap) ||
         !context.input.IsDown(Key::Alt))
         return {};
     std::array<bool, Tables::MacroCount> pressed{};
@@ -2207,7 +2207,7 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
         if (!done && KeyEdge(ui, input, Letter('B')))
         {
             done = true;
-            if (panels.IsOpen(Ui::NpcShopPanel) && state.field78abb09 != 0 && runtime.cursorItemCount == 0)
+            if (panels.IsOpen(Ui::NpcShopPanel) && state.field78abb09 != 0 && context.world.Cursor().count == 0)
             {
                 if (state.repairCursor == 0)
                 {
@@ -2226,11 +2226,13 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
         {
             std::uint16_t level = 0;
             {
-                const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+                const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random,
+                                                Models::OwnRecordCloseRandoms);
                 level = context.world.OwnCharacter().level;
             }
             constexpr std::uint16_t RepairLevel = 0x32;
-            bool toggle = panels.IsOpen(Ui::NpcShopPanel) && state.field78abb09 != 0 && runtime.cursorItemCount == 0;
+            bool toggle =
+                panels.IsOpen(Ui::NpcShopPanel) && state.field78abb09 != 0 && context.world.Cursor().count == 0;
             if (!toggle && !panels.IsOpen(Ui::TradePanel) && !panels.IsOpen(Ui::NpcShopPanel) &&
                 panels.IsOpen(Ui::InventoryPanel) && level >= RepairLevel && !panels.IsOpen(Ui::WarehousePanel) &&
                 !panels.IsOpen(Ui::ChaosBoxPanel) && !panels.IsOpen(Ui::EventNpcPanel) && state.field78abb00 == 0)
@@ -2419,7 +2421,7 @@ Core::Expected<void, std::string> StepTheFunctionKeys(const Ui::GameUiContext& c
     // 0x5ac8d9..0x5ac9ce: without an item on the cursor (0x7879fbc), the space bar with the chat closed and the mouse
     // off the UI (0x775857c) picks up the first live, visible floor item within 300 of the hero (0x5650c0, CL9
     // milestone 5).
-    if (runtime.cursorItemCount == 0 && KeyEdge(ui, input, SpaceKey) && !ui.chatOpen && ui.mouseOnUi == 0)
+    if (context.world.Cursor().count == 0 && KeyEdge(ui, input, SpaceKey) && !ui.chatOpen && ui.mouseOnUi == 0)
     {
         if (auto picked = Items::PickUpTheNearestFloorItem(MovesOf(context), Terrain::TerrainOrEmpty(context.terrain),
                                                            context.fixedHeight);
@@ -2489,8 +2491,9 @@ void KeepTheChosen(const FramePickingContext& context)
     std::array<std::int32_t, 5>& targets = context.targets;
     constexpr std::int32_t LastRecord = 400;
     constexpr Maps::MapId SpectatorMap = Maps::ArenaMap;
-    const bool chaosCastle = runtime.map >= Maps::FirstChaosCastleMap && runtime.map <= Maps::LastChaosCastleMap;
-    if (!runtime.ui.autoAttack || runtime.map == SpectatorMap || chaosCastle || targets[2] < 0 ||
+    const bool chaosCastle = context.world.CurrentMap() >= Maps::FirstChaosCastleMap &&
+                             context.world.CurrentMap() <= Maps::LastChaosCastleMap;
+    if (!runtime.ui.autoAttack || context.world.CurrentMap() == SpectatorMap || chaosCastle || targets[2] < 0 ||
         targets[2] > LastRecord)
     {
         targets[2] = NoTarget;
@@ -2566,9 +2569,9 @@ Core::Expected<void, std::string> PickInTheFrame(const FramePickingContext& cont
     }
     // 0x59e2e0, the floor item search (CL9 milestone 5), without an item on the cursor (0x7879fbc: 0x59ef46 and
     // 0x59f4e3).
-    const auto pickTheFloorItem = [&context, &runtime, &targets]
+    const auto pickTheFloorItem = [&context, &targets]
     {
-        if (runtime.cursorItemCount == 0 && context.ray)
+        if (context.world.Cursor().count == 0 && context.ray)
             targets[0] = Items::PickTheFloorItem(context.floorItems, *context.ray);
     };
     // 0x59eb90, the objects of the registry (0x7d34818), with the same segment.
@@ -2576,8 +2579,9 @@ Core::Expected<void, std::string> PickInTheFrame(const FramePickingContext& cont
     {
         if (!context.ray)
             return;
-        targets[3] = Kernel::PickTheObject(context.objects, context.world.Map().registrations, context.ray->origin,
-                                           context.ray->end, runtime.castleFlags.siegeActive, runtime.map);
+        targets[3] =
+            Kernel::PickTheObject(context.objects, context.world.Map().registrations, context.ray->origin,
+                                  context.ray->end, runtime.castleFlags.siegeActive, context.world.CurrentMap());
     };
     if (context.altDown)
     {

@@ -77,9 +77,11 @@ Core::Expected<void, std::string> ConstructLoginActor(Kernel::ActorState& actor,
         return built;
     }
     EquipTheLoginActor(actor);
-    const auto stopped = Actors::SetActorStop(
-        actor,
-        {.runtime = runtime, .scene = Kernel::SceneId::Login, .playerSkeleton = skeleton, .random = cloth.random});
+    const auto stopped = Actors::SetActorStop(actor, {.runtime = runtime,
+                                                      .map = construction.map,
+                                                      .scene = Kernel::SceneId::Login,
+                                                      .playerSkeleton = skeleton,
+                                                      .random = cloth.random});
     if (!stopped.HasValue())
     {
         return Core::Unexpected(stopped.Error());

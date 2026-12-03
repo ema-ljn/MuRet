@@ -142,13 +142,13 @@ AdvanceEnvironmentPrefix(Client::Kernel::WorldState& world, Client::Session::Mod
     Client::Fauna::FaunaState fauna;
     const float cameraY = 0.0f; // The scene has not done its first game draw yet.
     const float worldClock = 0.0f;
-    Client::Weather::GameLeafContext leafContext{leaves,           weather,   *terrain.heights,    *terrain.attributes,
-                                                 hero.position,    cameraY,   world.Runtime().map, heroCellLayer,
+    Client::Weather::GameLeafContext leafContext{leaves,           weather,   *terrain.heights,   *terrain.attributes,
+                                                 hero.position,    cameraY,   world.CurrentMap(), heroCellLayer,
                                                  reference.random, worldClock};
     if (auto stepped = Client::Weather::StepGameLeaves(leafContext); !stepped.HasValue())
         return stepped;
     Client::Fauna::FaunaStepContext faunaContext{fauna,
-                                                 world.Runtime().map,
+                                                 world.CurrentMap(),
                                                  world.Runtime().events.storm,
                                                  hero.position,
                                                  hero.animation.action,
@@ -267,7 +267,7 @@ public:
 
     [[nodiscard]] ActorState& Hero()
     {
-        return world.Actors()[static_cast<std::size_t>(world.Runtime().heroSlot)];
+        return world.Actors()[static_cast<std::size_t>(world.HeroSlot())];
     }
 
     [[nodiscard]] std::size_t AliveArrivals() const
@@ -280,7 +280,7 @@ public:
     // The hero already dressed in `slot`, for what follows 0x512a30.
     ActorState& DressedHero(std::size_t slot)
     {
-        world.Runtime().heroSlot = static_cast<std::int32_t>(slot);
+        world.HeroSlot() = static_cast<std::int32_t>(slot);
         ActorState& hero = Hero();
         hero = Client::Tests::UnarmedPlayer();
         hero.alive = true;
@@ -352,7 +352,7 @@ TEST_F(WorldEntryTest, TheHeroSlotIsTheRandAfterTheGrassOffsets)
     static_cast<void>(ApplyWorldEntry(CableReply(), PlayerKey, tested.Resources(), publisher));
 
     CrtRandom replay = AfterDraws(Seed, OwnRecordClose + GrassRandoms);
-    EXPECT_EQ(tested.world.Runtime().heroSlot, replay.Next() % 400);
+    EXPECT_EQ(tested.world.HeroSlot(), replay.Next() % 400);
 }
 
 // Q-C175: direction 0 gives −45°, and the hero is at the center of the cell, with the key, the record's class, the
@@ -435,12 +435,12 @@ TEST_F(WorldEntryTest, AnEquipmentFailureLeavesTheHeroUnpublished)
     static_cast<void>(online.session.Poll());
 
     EXPECT_EQ(online.session.State(), Client::FrontEnd::SessionState::Failed);
-    EXPECT_EQ(tested.world.Runtime().hero, 0u);
+    EXPECT_EQ(tested.world.HeroIndex(), 0u);
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, Client::Kernel::WorldLoadingWait);
     EXPECT_EQ(tested.AliveArrivals(), 0u);
     EXPECT_EQ(tested.Hero().key, PlayerKey);
     EXPECT_EQ(tested.Hero().name, ActorState{}.name);
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     EXPECT_EQ(
         tested.cloth.random.State(),
         AfterDraws(Seed, 3 * OwnRecordClose + GrassRandoms + HeroRandom + ConstructionRandoms + StopRandom).State());
@@ -472,15 +472,15 @@ TEST_F(WorldEntryTest, WithTheSetTablesTheEntryRunsTheWholeRecalculation)
     WorldEntryResources resources = tested.Resources();
     resources.itemSetTables = &sets;
     RecordingPublisher publisher;
-    ASSERT_NE(HeroSlotOfSeed(), tested.world.Runtime().hero);
+    ASSERT_NE(HeroSlotOfSeed(), tested.world.HeroIndex());
 
     const auto entered = ApplyWorldEntry(CableReply(), PlayerKey, resources, publisher);
 
     ASSERT_TRUE(entered.HasValue()) << entered.Error();
     EXPECT_EQ(publisher.calls, 1);
-    EXPECT_EQ(tested.world.Runtime().hero, HeroSlotOfSeed());
+    EXPECT_EQ(tested.world.HeroIndex(), HeroSlotOfSeed());
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, Client::Kernel::WaitDrawThreshold);
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     ASSERT_TRUE(tested.world.Runtime().fullSetScan.has_value());
     EXPECT_EQ(tested.world.Runtime().fullSetScan->dword743a178, 0);
     EXPECT_EQ(tested.world.Runtime().fullSetScan->byte743a17c, 0);
@@ -626,8 +626,8 @@ TEST_F(WorldEntryTest, WithoutKnowingTheLastScanTheEntryStopsAt0x550990)
     ASSERT_FALSE(entered.HasValue());
     EXPECT_NE(entered.Error().find("0x550990"), std::string::npos) << entered.Error();
     EXPECT_EQ(publisher.calls, 0);
-    EXPECT_EQ(tested.world.Runtime().hero, 0u);
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.HeroIndex(), 0u);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     EXPECT_EQ(
         tested.cloth.random.State(),
         AfterDraws(Seed, 3 * OwnRecordClose + GrassRandoms + HeroRandom + ConstructionRandoms + StopRandom).State());
@@ -639,7 +639,7 @@ TEST_F(WorldEntryTest, WithoutKnowingTheLastScanTheEntryStopsAt0x550990)
 TEST_F(WorldEntryTest, WithThePublishedHeroSlotTheEntryScansTheHero)
 {
     Entry tested(m_dataRoot, Seed);
-    tested.world.Runtime().hero = HeroSlotOfSeed();
+    tested.world.SetHero(HeroSlotOfSeed());
     tested.world.Runtime().fullSetScan = std::nullopt;
     const Client::Tables::ItemSetTables sets = NoSets();
     WorldEntryResources resources = tested.Resources();
@@ -662,7 +662,7 @@ TEST_F(WorldEntryTest, TheEntryClosesTheOwnRecordAtItsThreeSites)
     constexpr int BeforeTheSettling = GrassRandoms + HeroRandom + ConstructionRandoms + StopRandom;
     Entry closing(m_dataRoot, Seed);
     Entry held(m_dataRoot, Seed);
-    held.world.Runtime().ownRecordDepth = 1;
+    held.world.OwnRecordDepth() = 1;
     RecordingPublisher publisher;
 
     static_cast<void>(ApplyWorldEntry(CableReply(), PlayerKey, closing.Resources(), publisher));
@@ -670,14 +670,14 @@ TEST_F(WorldEntryTest, TheEntryClosesTheOwnRecordAtItsThreeSites)
 
     EXPECT_EQ(closing.cloth.random.State(), AfterDraws(Seed, 3 * OwnRecordClose + BeforeTheSettling).State());
     EXPECT_EQ(held.cloth.random.State(), AfterDraws(Seed, BeforeTheSettling).State());
-    EXPECT_EQ(closing.world.Runtime().ownRecordDepth, 0);
-    EXPECT_EQ(held.world.Runtime().ownRecordDepth, 1);
+    EXPECT_EQ(closing.world.OwnRecordDepth(), 0);
+    EXPECT_EQ(held.world.OwnRecordDepth(), 1);
 
     Entry settling(m_dataRoot, Seed);
     Entry settlingHeld(m_dataRoot, Seed);
     settling.DressedHero(PublishedSlot);
     settlingHeld.DressedHero(PublishedSlot);
-    settlingHeld.world.Runtime().ownRecordDepth = 1;
+    settlingHeld.world.OwnRecordDepth() = 1;
     ASSERT_TRUE(SettleWorldEntry({}, settling.Resources(), publisher).HasValue());
     ASSERT_TRUE(SettleWorldEntry({}, settlingHeld.Resources(), publisher).HasValue());
     constexpr int AfterTheThirdClose = WaitClose + WindowRandoms + StopRandom;
@@ -689,7 +689,7 @@ TEST_F(WorldEntryTest, TheEntryClosesTheOwnRecordAtItsThreeSites)
 TEST_F(WorldEntryTest, TheSettlingFollowsTheNativeOrder)
 {
     Entry tested(m_dataRoot, Seed);
-    tested.world.Runtime().map = Client::Maps::MapId{0};
+    tested.world.CurrentMap() = Client::Maps::MapId{0};
     tested.world.Runtime().movement.warpCounter = Client::Kernel::WorldLoadingWait;
     tested.world.OwnCharacter().name[0] = std::byte{'h'};
     tested.world.OwnCharacter().equipment[3].id = 7;
@@ -699,7 +699,7 @@ TEST_F(WorldEntryTest, TheSettlingFollowsTheNativeOrder)
     publisher.onPublish = [&]
     {
         checked = true;
-        EXPECT_EQ(tested.world.Runtime().hero, PublishedSlot);
+        EXPECT_EQ(tested.world.HeroIndex(), PublishedSlot);
         EXPECT_EQ(hero.name[0], std::byte{'h'});
         EXPECT_EQ(tested.world.OwnCharacter().equipment[3].id, Client::Kernel::EmptyOwnItemId);
         EXPECT_EQ(tested.AliveArrivals(), 1u);
@@ -753,7 +753,7 @@ TEST_F(WorldEntryTest, AStopFailureKeepsCounterThirtyAndTwoArrivals)
     EXPECT_EQ(publisher.calls, 1);
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, Client::Kernel::WaitDrawThreshold);
     EXPECT_EQ(tested.AliveArrivals(), 2u);
-    EXPECT_EQ(tested.world.Runtime().hero, PublishedSlot);
+    EXPECT_EQ(tested.world.HeroIndex(), PublishedSlot);
     EXPECT_EQ(hero.alpha, 0.0f);
     EXPECT_EQ(hero.animation.action, 0xca);
 }
@@ -765,9 +765,9 @@ TEST_F(WorldEntryTest, TheSoundsSkipTheEventMaps)
     tested.DressedHero(PublishedSlot);
     RecordingPublisher publisher;
 
-    tested.world.Runtime().map = Client::Maps::MapId{12};
+    tested.world.CurrentMap() = Client::Maps::MapId{12};
     const auto bloodCastle = SettleWorldEntry({}, tested.Resources(), publisher);
-    tested.world.Runtime().map = Client::Maps::MapId{20};
+    tested.world.CurrentMap() = Client::Maps::MapId{20};
     const auto chaosCastle = SettleWorldEntry({}, tested.Resources(), publisher);
 
     ASSERT_TRUE(bloodCastle.HasValue()) << bloodCastle.Error();
@@ -955,7 +955,7 @@ TEST_F(WorldEntryTest, ASecondEntryReloadsAndRedrawsTheHeroSlot)
         const auto first =
             ApplyWorldEntry(ReplyAt(probe.map, probe.firstX, probe.firstY, 0), PlayerKey, resources, publisher);
         ASSERT_TRUE(first.HasValue()) << first.Error();
-        const std::size_t firstSlot = tested.world.Runtime().hero;
+        const std::size_t firstSlot = tested.world.HeroIndex();
         const ActorState previousBefore = tested.world.Actors()[firstSlot];
         const std::size_t objects = tested.world.Map().objects.size();
         const CrtRandom afterFirst = tested.cloth.random;
@@ -967,9 +967,9 @@ TEST_F(WorldEntryTest, ASecondEntryReloadsAndRedrawsTheHeroSlot)
 
         ASSERT_TRUE(second.HasValue()) << second.Error();
         EXPECT_EQ(publisher.calls, 2);
-        EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), probe.map);
-        EXPECT_EQ(tested.world.Runtime().heroSlot, static_cast<std::int32_t>(secondSlot));
-        EXPECT_EQ(tested.world.Runtime().hero, secondSlot);
+        EXPECT_EQ(Client::Maps::Number(tested.world.CurrentMap()), probe.map);
+        EXPECT_EQ(tested.world.HeroSlot(), static_cast<std::int32_t>(secondSlot));
+        EXPECT_EQ(tested.world.HeroIndex(), secondSlot);
         const ActorState& hero = tested.world.Actors()[secondSlot];
         EXPECT_TRUE(hero.alive);
         EXPECT_EQ(hero.key, PlayerKey);
@@ -992,7 +992,7 @@ TEST_F(WorldEntryTest, ASecondEntryReloadsAndRedrawsTheHeroSlot)
         CrtRandom grass = Advanced(afterFirst, OwnRecordClose);
         EXPECT_EQ(tested.world.Map().grassOffsets.front(), static_cast<float>(grass.Next() % 4) * 0.25f);
         EXPECT_EQ(tested.world.Runtime().movement.warpCounter, Client::Kernel::WaitDrawThreshold);
-        EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+        EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
         EXPECT_EQ(tested.cloth.random.State(), Advanced(afterFirst, WholeEntryRandoms).State());
     }
 }
@@ -1036,7 +1036,7 @@ TEST_F(WorldEntryTest, ASecondEntryToTheOtherReferenceMapLoadsItAndKeepsThePrevi
         RecordingPublisher publisher;
         ASSERT_TRUE(ApplyWorldEntry(ReplyAt(from.map, from.firstX, from.firstY, 0), PlayerKey, resources, publisher)
                         .HasValue());
-        const std::size_t firstSlot = tested.world.Runtime().hero;
+        const std::size_t firstSlot = tested.world.HeroIndex();
         const ActorState previousBefore = tested.world.Actors()[firstSlot];
         const CrtRandom afterFirst = tested.cloth.random;
         const std::size_t secondSlot = NextHeroSlot(afterFirst);
@@ -1045,7 +1045,7 @@ TEST_F(WorldEntryTest, ASecondEntryToTheOtherReferenceMapLoadsItAndKeepsThePrevi
         const auto second = ApplyWorldEntry(ReplyAt(to.map, to.firstX, to.firstY, 0), PlayerKey, resources, publisher);
 
         ASSERT_TRUE(second.HasValue()) << second.Error();
-        EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), to.map);
+        EXPECT_EQ(Client::Maps::Number(tested.world.CurrentMap()), to.map);
         EXPECT_EQ(tested.cameraInput.map, to.map);
         const auto terrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, to.map);
         ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
@@ -1053,7 +1053,7 @@ TEST_F(WorldEntryTest, ASecondEntryToTheOtherReferenceMapLoadsItAndKeepsThePrevi
         EXPECT_EQ(tested.states.terrain.current.attributes->cells, terrain.Value().attributes->cells);
         ASSERT_FALSE(tested.world.Map().objects.empty());
         EXPECT_EQ(tested.world.Map().objects.front().type == 0x201, to.map == Devias.map);
-        EXPECT_EQ(tested.world.Runtime().hero, secondSlot);
+        EXPECT_EQ(tested.world.HeroIndex(), secondSlot);
         const ActorState& hero = tested.world.Actors()[secondSlot];
         EXPECT_EQ(hero.position.x, (static_cast<float>(to.firstX) * 100.0f) + 50.0f);
         EXPECT_EQ(hero.position.y, (static_cast<float>(to.firstY) * 100.0f) + 50.0f);
@@ -1078,7 +1078,7 @@ TEST_F(WorldEntryTest, TheSecondEntryRecalculatesThe358OfThePreviousHero)
     ActorState& previous = tested.world.Hero();
     previous.byte358 = 1;
     const std::size_t secondSlot = NextHeroSlot(tested.cloth.random);
-    ASSERT_NE(secondSlot, tested.world.Runtime().hero);
+    ASSERT_NE(secondSlot, tested.world.HeroIndex());
     tested.world.Actors()[secondSlot].byte358 = 1;
 
     ASSERT_TRUE(ApplyWorldEntry(CableReply(), PlayerKey, resources, publisher).HasValue());
@@ -1098,7 +1098,7 @@ TEST_F(WorldEntryTest, AfterAGameFrameASecondEntryElsewhereReadsTheLastScan)
     resources.itemSetTables = &sets;
     RecordingPublisher publisher;
     ASSERT_TRUE(ApplyWorldEntry(CableReply(), PlayerKey, resources, publisher).HasValue());
-    const std::size_t firstSlot = tested.world.Runtime().hero;
+    const std::size_t firstSlot = tested.world.HeroIndex();
     ASSERT_NO_FATAL_FAILURE(DrawAGameFrame(tested));
     const Client::Kernel::Scan505820 scan = *tested.world.Runtime().fullSetScan;
     const CrtRandom afterTheFrame = tested.cloth.random;
@@ -1109,14 +1109,14 @@ TEST_F(WorldEntryTest, AfterAGameFrameASecondEntryElsewhereReadsTheLastScan)
 
     ASSERT_TRUE(second.HasValue()) << second.Error();
     EXPECT_EQ(publisher.calls, 2);
-    EXPECT_EQ(tested.world.Runtime().hero, secondSlot);
+    EXPECT_EQ(tested.world.HeroIndex(), secondSlot);
     EXPECT_TRUE(tested.world.Actors()[firstSlot].alive);
     EXPECT_TRUE(tested.world.Actors()[secondSlot].alive);
     EXPECT_EQ(tested.world.Actors()[secondSlot].key, PlayerKey);
     ASSERT_TRUE(tested.world.Runtime().fullSetScan.has_value());
     EXPECT_EQ(tested.world.Runtime().fullSetScan->dword743a178, scan.dword743a178);
     EXPECT_EQ(tested.world.Runtime().fullSetScan->byte743a17c, scan.byte743a17c);
-    EXPECT_EQ(tested.world.Runtime().ownRecordDepth, 0);
+    EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     EXPECT_EQ(tested.cloth.random.State(), Advanced(afterTheFrame, WholeEntryRandoms).State());
 }
 
@@ -1132,7 +1132,7 @@ TEST_F(WorldEntryTest, AfterAGameFrameASecondEntryOnTheSameSlotScansTheRebuiltHe
     resources.itemSetTables = &sets;
     RecordingPublisher publisher;
     ASSERT_TRUE(ApplyWorldEntry(CableReply(), PlayerKey, resources, publisher).HasValue());
-    const std::size_t slot = tested.world.Runtime().hero;
+    const std::size_t slot = tested.world.HeroIndex();
     ASSERT_NO_FATAL_FAILURE(DrawAGameFrame(tested));
     const CrtRandom afterTheFrame = tested.cloth.random;
     ASSERT_EQ(NextHeroSlot(afterTheFrame), slot);
@@ -1141,7 +1141,7 @@ TEST_F(WorldEntryTest, AfterAGameFrameASecondEntryOnTheSameSlotScansTheRebuiltHe
 
     ASSERT_TRUE(second.HasValue()) << second.Error();
     EXPECT_EQ(publisher.calls, 2);
-    EXPECT_EQ(tested.world.Runtime().hero, slot);
+    EXPECT_EQ(tested.world.HeroIndex(), slot);
     const ActorState& hero = tested.world.Actors()[slot];
     EXPECT_EQ(hero.revision, 2u);
     EXPECT_EQ(hero.cellX, 143);
@@ -1167,7 +1167,7 @@ TEST_F(WorldEntryTest, AnEntryInTheWorldIsAppliedAgainByTheSession)
     online.socket.reads = {EntryPacket(133, 127, serials)};
     static_cast<void>(online.session.Poll());
     ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::InWorld);
-    const std::size_t firstSlot = tested.world.Runtime().hero;
+    const std::size_t firstSlot = tested.world.HeroIndex();
     const std::size_t secondSlot = NextHeroSlot(tested.cloth.random);
     ASSERT_NE(secondSlot, firstSlot);
 
@@ -1175,7 +1175,7 @@ TEST_F(WorldEntryTest, AnEntryInTheWorldIsAppliedAgainByTheSession)
     static_cast<void>(online.session.Poll());
 
     EXPECT_EQ(online.session.State(), Client::FrontEnd::SessionState::InWorld);
-    EXPECT_EQ(tested.world.Runtime().hero, secondSlot);
+    EXPECT_EQ(tested.world.HeroIndex(), secondSlot);
     EXPECT_EQ(tested.Hero().cellX, 143);
     EXPECT_TRUE(tested.world.Actors()[firstSlot].alive);
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, Client::Kernel::WaitDrawThreshold);
@@ -1201,7 +1201,7 @@ TEST_F(WorldEntryTest, AnEntryInCrywolfAsksForItsState)
         static_cast<void>(online.session.Poll());
 
         ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::InWorld);
-        EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), map);
+        EXPECT_EQ(Client::Maps::Number(tested.world.CurrentMap()), map);
         Client::Network::PacketSerials sentSerials;
         const auto received = Client::Tests::AsTheGameServerReceives(online.socket.sent, sentSerials);
         const auto isTheCrywolfRequest = [](const Client::Network::Packet& packet)
@@ -1285,7 +1285,7 @@ TEST_F(WorldEntryTest, TheFirstGameStepReadsTheTrapezoidOfTheLastSelectionDraw)
         reference.random = Advanced(reference.random, OwnRecordClose + OwnRecordClose + GameUiStepRandoms);
         const auto heroBefore = tested.Hero();
         const auto weatherBefore = tested.world.Runtime().weather.leaves;
-        const auto layerBefore = tested.world.Runtime().heroCellLayer;
+        const auto layerBefore = tested.world.HeroCellLayer();
 
         game.Step(Client::Input::InputState{});
 
@@ -1298,7 +1298,7 @@ TEST_F(WorldEntryTest, TheFirstGameStepReadsTheTrapezoidOfTheLastSelectionDraw)
         reference.random = Advanced(reference.random,
                                     (seen ? 8 + 8 + body + 8 + 1 : 8 + 8 + body) + OwnRecordClose + 60 + 2 + 2 +
                                         GateProbeRandoms(*frameResources.data.gates,
-                                                         Client::Maps::Number(tested.world.Runtime().map), heroBefore));
+                                                         Client::Maps::Number(tested.world.CurrentMap()), heroBefore));
         Client::Models::StepTheClothWorld(reference);
         EXPECT_EQ(tested.world.Runtime().movement.warpCounter, Client::Kernel::WaitDrawThreshold - 1);
         EXPECT_EQ(tested.Hero().seen, seen);

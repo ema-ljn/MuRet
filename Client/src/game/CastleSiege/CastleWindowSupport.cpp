@@ -100,7 +100,7 @@ bool HeroCanRegister(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
     if (world.Hero().guildStatus != Master)
         return false;
-    const Models::LogicalAccess access(world.Runtime().ownRecordDepth, random, Models::OwnRecordCloseRandoms);
+    const Models::LogicalAccess access(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     return world.OwnCharacter().level >= 200;
 }
 

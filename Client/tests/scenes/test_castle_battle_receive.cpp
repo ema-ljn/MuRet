@@ -84,7 +84,7 @@ class CastleBattleReceiveTest : public ::testing::TestWithParam<std::int32_t>
 protected:
     CastleBattleReceiveTest() : m_world(std::make_unique<WorldState>()), m_random(Seed)
     {
-        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
+        m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
     }
 
     [[nodiscard]] CastleReceiveContext Context()
@@ -366,8 +366,7 @@ TEST_P(CastleBattleReceiveTest, CrownRegistrationKeepsUnsignedDurationWrapAndThe
 
 TEST_P(CastleBattleReceiveTest, SiegeSideClearsOnlyTheFirstOpposingBitAndZeroPreservesFlags)
 {
-    auto& runtime = m_world->Runtime();
-    auto& hero = Actor(runtime.hero);
+    auto& hero = Actor(m_world->HeroIndex());
     hero.flags78 = 0x80000u | 0x400000u | 0x800000u | 0x10u;
     Apply(Battle::SiegeSide{.side = 1});
     EXPECT_EQ(hero.flags78, 0xc40010u);

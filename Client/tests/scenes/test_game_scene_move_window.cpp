@@ -67,7 +67,7 @@ TEST(GameSceneMoveWindowTest, AClickOnADestinationSaysTheMoveTextOfTheScene)
     const std::filesystem::path dataRoot = Client::Tests::RepoDataDir();
     const Client::Tables::TextTable texts = Client::Tests::MakeTextTable(Client::Tests::ChatTexts());
     // Lorencia loaded: the step goes on after the UI (the leaves read the terrain).
-    world->Runtime().map = Client::Maps::MapId{0};
+    world->CurrentMap() = Client::Maps::MapId{0};
     const auto map =
         Client::Session::LoadMap(0, {dataRoot, *world, states.terrain, Client::Kernel::SceneId::Game, 0, cloth.random});
     ASSERT_TRUE(map.HasValue()) << map.Error();

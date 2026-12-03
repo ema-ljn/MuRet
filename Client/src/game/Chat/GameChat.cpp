@@ -218,7 +218,7 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
         .texts = *context.texts,
         .items = context.items,
         .setOptions = context.setOptions,
-        .map = runtime.map,
+        .map = context.world.CurrentMap(),
         .logoutRequested = runtime.ui.logoutRequested,
         .warehouseOpen = panels.IsOpen(Ui::WarehousePanel),
         .log = runtime.chat.log,
@@ -229,8 +229,8 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
         .signsShown = &runtime.personalShop.signsShown,
         .ownLevel = [&context]() -> std::uint16_t
         {
-            Kernel::WorldRuntime& own = context.world.Runtime();
-            const Models::LogicalAccess access(own.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+            const Models::LogicalAccess access(context.world.OwnRecordDepth(), context.random,
+                                               Models::OwnRecordCloseRandoms);
             return context.world.OwnCharacter().level;
         },
         .duelActive = runtime.duel.active != 0,
@@ -364,7 +364,7 @@ Core::Expected<bool, std::string> MayWhisper(const GameChatContext& context)
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Ui::ChatInputState& input = runtime.chatInput;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         if (context.world.OwnCharacter().level >= WhisperLevel)
             return true;
     }
@@ -595,7 +595,8 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     // 0x4b50c0..0x4b5106: in Chaos Castle outside the safe zone, nothing; if not, 0x5763588 at 1, the Enter the dialogs
     // read (0x6263df and 0x62da58). The scene is 5; with 0x77f3b68, the guild sign-up field (CL9 milestone 8), nothing
     // more (0x4b5115).
-    if (runtime.map >= FirstChaosCastleMap && runtime.map <= LastChaosCastleMap && hero.safeZone == 0)
+    if (context.world.CurrentMap() >= FirstChaosCastleMap && context.world.CurrentMap() <= LastChaosCastleMap &&
+        hero.safeZone == 0)
         return {};
     ui.enterPressed = true;
     if (input.dialogFieldOn)

@@ -125,6 +125,7 @@ Core::Expected<Actors::ActorStopContext, std::string> StopContextForHero(const K
     }
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(context.terrain);
     return Actors::ActorStopContext{.runtime = context.world.Runtime(),
+                                    .map = context.world.CurrentMap(),
                                     .scene = Kernel::SceneId::Game,
                                     .playerSkeleton = *playerSkeleton,
                                     .items = context.items,
@@ -143,7 +144,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
     mouse.updateTimeMax = ArrivalMouseUpdateTimeMax;
     // 0x5674d2..0x5674ed: outside an active Crywolf (0x435a00 && 0x4303c0), 0x4f2250 and +0x378 at 0 (on MoveHero's
     // arrival the hero is already stopped: 0x4f2250 picks the action again and spends its rand() suffix).
-    const bool crywolf = Events::Crywolf::InTheCrywolfDefense(runtime);
+    const bool crywolf = Events::Crywolf::InTheCrywolfDefense(runtime.crywolf, context.world.CurrentMap());
     if (!crywolf)
     {
         const auto stop = StopContextForHero(hero, context);
@@ -171,7 +172,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
     // 0x567521..0x5675ed: the level (+0xe, unsigned) of the own record, opened and closed through the table.
     std::int32_t level = 0;
     {
-        const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
+        const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         level = context.world.OwnCharacter().level;
     }
     // 0x567618..0x567651: the warning and the exit, without setting 0x6c8e54 to −1.
@@ -219,7 +220,8 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
         // 0x567b00..0x567c23 (CL9 milestone 11): the click on an altar. With an elf, 0x4365a0 and 0x435b00 show the
         // altar's state and go on at 0x569573, without the C1 30; without an elf, the C1 30 of 0x567c2d; another
         // target, 0x568288's.
-        const auto click = Events::Crywolf::ClickTheCrywolfAltar(runtime, context.texts, hero, npc);
+        const auto click =
+            Events::Crywolf::ClickTheCrywolfAltar(runtime, context.world.CurrentMap(), context.texts, hero, npc);
         if (!click.HasValue())
             return Core::Unexpected(click.Error());
         if (click.Value() != Events::Crywolf::AltarClick::Contract)
@@ -229,7 +231,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
                 return sent;
         }
     }
-    else if (runtime.map == CrywolfMap)
+    else if (context.world.CurrentMap() == CrywolfMap)
     {
         // 0x5688ca..0x5688fd: on map 34 without the event, an altar does not talk.
         if (!IsACrywolfAltar(npc))

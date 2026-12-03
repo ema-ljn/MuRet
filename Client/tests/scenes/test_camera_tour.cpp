@@ -77,7 +77,7 @@ struct Tour
         hero = Client::Tests::UnarmedPlayer();
         hero.alive = true;
         hero.key = 7;
-        world.Runtime().hero = 0;
+        world.SetHero(0);
     }
 
     [[nodiscard]] CameraTour& State()
@@ -164,7 +164,7 @@ TEST(CameraTourTest, TheSecondStageStartsTheTourFiveSecondsLater)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Tour>();
-        tested->world.Runtime().map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         CameraTour& tour = tested->State();
         tour.stage = 2;
         ASSERT_TRUE(tested->Step(1000).HasValue());
@@ -247,7 +247,7 @@ TEST(CameraTourTest, TheCameraLeavesFromTheHeroAndArrivesAtTheCell)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Tour>();
-        tested->world.Runtime().map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         tested->withResources = false;
         const glm::vec3 hero{CellCenter(0x71), CellCenter(0xe8) - 900.0f, 50.0f};
         tested->world.Actors()[0].position = hero;
@@ -355,7 +355,7 @@ TEST(CameraTourTest, TheScriptActorsTurnThenWalkToTheirCell)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Tour>();
-        tested->world.Runtime().map = Client::Maps::MapId{map};
+        tested->world.CurrentMap() = Client::Maps::MapId{map};
         tested->Running(1, true, 4);
         ActorState& there = tested->ScriptActor(1, 10000, {0x72 * 100 + 20.0f, 0xea * 100 + 70.0f, 0.0f}, 45.0f);
         ActorState& turning = tested->ScriptActor(2, 0x2711, {CellCenter(0x70), CellCenter(0xe8) - 500.0f, 0.0f});
@@ -365,9 +365,10 @@ TEST(CameraTourTest, TheScriptActorsTurnThenWalkToTheirCell)
         tour.turning[2] = true;
         ActorState walked = facing;
         walked.baseMovementSpeed = 0xc;
-        ASSERT_TRUE(Client::Actors::UpdateActorPosition(
-                        walked, {tested->world.Runtime(), tested->cloth.random, [](float, float) { return 0.0; }})
-                        .HasValue());
+        ASSERT_TRUE(
+            Client::Actors::UpdateActorPosition(walked, {tested->world.Runtime(), tested->world.CurrentMap(),
+                                                         tested->cloth.random, [](float, float) { return 0.0; }})
+                .HasValue());
         const auto before = tested->cloth.random.State();
         ASSERT_TRUE(tested->Step().HasValue());
         EXPECT_EQ(tested->cloth.random.State(), before);
@@ -436,7 +437,7 @@ protected:
         EXPECT_TRUE(loaded.HasValue()) << loaded.Error();
         if (loaded.HasValue())
             tour->states.terrain.current = std::move(loaded).Value();
-        tour->world.Runtime().map = Client::Maps::MapId{map};
+        tour->world.CurrentMap() = Client::Maps::MapId{map};
         tour->dataRoot = m_dataRoot;
         return tour;
     }

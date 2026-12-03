@@ -55,7 +55,7 @@ bool IsSwimmingMap(Maps::MapId map)
     return map == Atlans || (map >= FirstKalima && map <= LastKalima) || map == SeventhKalima;
 }
 
-void UpdateRun(Kernel::ActorState& actor, Kernel::WorldRuntime& runtime)
+void UpdateRun(Kernel::ActorState& actor, Kernel::WorldRuntime& runtime, Maps::MapId map)
 {
     if (actor.safeZone != 0)
     {
@@ -67,7 +67,7 @@ void UpdateRun(Kernel::ActorState& actor, Kernel::WorldRuntime& runtime)
         return;
     }
     const Kernel::CharacterClass characterClass = Kernel::BaseClassOf(actor.characterClass);
-    const Kernel::ActorItemPart& part = actor.body[IsSwimmingMap(runtime.map) ? Gloves : Boots];
+    const Kernel::ActorItemPart& part = actor.body[IsSwimmingMap(map) ? Gloves : Boots];
     const bool canRun = characterClass == FirstRunningClass || characterClass == SecondRunningClass ||
                         (part.model != Kernel::NoItemModel && part.level >= RunningPartLevel);
     if (actor.pet.model == Fenrir)
@@ -127,7 +127,7 @@ Core::Expected<std::uint8_t, std::string> GroundAction(const Kernel::ActorState&
     const bool running = actor.run >= RunThreshold;
     const std::uint8_t unarmed =
         running ? 0x16 : (Kernel::BaseClassOf(actor.characterClass) == Kernel::CharacterClass::Elf ? 0xe : 0xd);
-    const Maps::MapId map = context.stop.runtime.map;
+    const Maps::MapId map = context.stop.map;
     if ((right == -1 && left == -1) ||
         (actor.safeZone != 0 && (map < Maps::FirstBloodCastleMap || map > Maps::LastChaosCastleMap)))
     {
@@ -221,7 +221,7 @@ Core::Expected<std::optional<std::uint8_t>, std::string> ChooseAction(const Kern
     }
     if ((actor.pet.model == GroundMount || actor.pet.model == FlyingMount) && !safe)
     {
-        const auto map = context.stop.runtime.map;
+        const auto map = context.stop.map;
         if (actor.pet.model == FlyingMount && (map == Maps::TarkanMap || map == Maps::IcarusMap))
         {
             return std::optional<std::uint8_t>{}; // 0x4f3a14: keeps the action, but runs the suffix.
@@ -233,7 +233,7 @@ Core::Expected<std::optional<std::uint8_t>, std::string> ChooseAction(const Kern
     {
         return chosen(RightBow(Signed(actor.hands[0].model)) ? 0x1f : 0x1e);
     }
-    if (!safe && IsSwimmingMap(context.stop.runtime.map))
+    if (!safe && IsSwimmingMap(context.stop.map))
     {
         return chosen(actor.run < RunThreshold ? 0x15 : 0x1d);
     }
@@ -328,7 +328,7 @@ Core::Expected<ActorWalkResult, std::string> StepSound(const Kernel::ActorState&
 
 Core::Expected<ActorWalkResult, std::string> SetActorWalk(Kernel::ActorState& actor, const ActorWalkContext& context)
 {
-    UpdateRun(actor, context.stop.runtime);
+    UpdateRun(actor, context.stop.runtime, context.stop.map);
     if (actor.type == Tables::PlayerSkeletonModel)
     {
         context.actionSpeeds.SetWalking((actor.flags78 & SlowFlag) != 0);

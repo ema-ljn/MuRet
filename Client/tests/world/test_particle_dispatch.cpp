@@ -157,7 +157,7 @@ private:
         return Particles::StepParticlesChecked(
             particles, random, std::cref(clock), &map, trigonometry, terrainHeight,
             [](std::uint64_t) -> Kernel::WorldObject* { return nullptr; }, [](std::uint64_t)
-            { return std::optional<std::uint8_t>{3}; }, [](std::int32_t) { return std::optional<float>{16.0f}; },
+            { return std::optional(std::uint8_t{3}); }, [](std::int32_t) { return std::optional<float>{16.0f}; },
             lighting.get(), [](std::uint64_t, std::int32_t) { return std::optional(glm::vec3(5.0f, 6.0f, 7.0f)); },
             [](const Particles::Particle&) { return std::optional(glm::vec3(8.0f, 9.0f, 10.0f)); },
             [this](Audio::SoundId) { ++sounds; },

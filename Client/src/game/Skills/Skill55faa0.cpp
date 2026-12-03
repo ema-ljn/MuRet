@@ -12,7 +12,6 @@
 #include "Skills/HeroSkills.h"
 #include "Items/InventoryMoves.h"
 #include "Skills/Skill4f5290.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 
 #include <cstddef>
@@ -80,7 +79,7 @@ Core::Expected<bool, std::string> HasArrows(const HeroSkillContext& context)
     static const Items::InventoryServices NoServices{};
     return Items::CheckTheArrows(
         Items::InventoryMoveContext{.world = context.world,
-                                    .items = context.world.Runtime().items,
+                                    .items = context.itemsState,
                                     .random = context.random,
                                     .services = context.inventory != nullptr ? *context.inventory : NoServices});
 }
@@ -90,8 +89,7 @@ Core::Expected<void, std::string> UseTheElfSkillOnItsTarget(Kernel::ActorState& 
                                                             const HeroSkillContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    const Movement::WeaponSkillRequest request = runtime.movement.weaponSkill;
+    const Movement::WeaponSkillRequest request = context.movement.weaponSkill;
     // 0x55fac2..0x55ffcf: the turning D3, before anything, with the published hero's current angle.
     if (auto sent = TurnThePublishedHero(context, "0x55fd72"); !sent.HasValue())
         return sent;

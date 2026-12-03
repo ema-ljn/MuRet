@@ -319,7 +319,7 @@ Core::Expected<bool, std::string> AttackFromTheSkillTable(Kernel::ActorState& ac
     constexpr std::array<std::uint8_t, Tables::MonsterSkillCount> SkillActions{3, 4, 8, 9, 0xb};
     constexpr std::uint8_t UsedSkill = 0xff;
     const Models::LogicalAccess access(actor.byte42eAccesses, context.random, ByteCloseRandoms);
-    const Tables::MonsterSkills listed = context.world.Runtime().tables.monsterSkills.Of(actor.word376);
+    const Tables::MonsterSkills listed = context.monsterSkills.Of(actor.word376);
     const auto found = std::ranges::find(listed.skills, static_cast<std::int32_t>(actor.byte42e));
     const bool matched = found != listed.skills.end();
     if (matched)
@@ -499,6 +499,7 @@ Core::Expected<void, std::string> ScatterTheBones(Kernel::ActorState& actor, con
 ActorCombatContext CombatContextOf(const Kernel::WorldEntryResources& resources)
 {
     return ActorCombatContext{.world = resources.world,
+                              .monsterSkills = resources.world.Runtime().tables.monsterSkills,
                               .random = resources.cloth.random,
                               .playerSkeleton = resources.models.SkeletonOf(Tables::PlayerSkeletonModelId),
                               .models = &resources.models,

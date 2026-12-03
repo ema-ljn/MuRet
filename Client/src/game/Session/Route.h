@@ -34,6 +34,7 @@
 #include "Session/ViewportHooks.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Quests/QuestState.h"
+#include "Events/EventsState.h"
 #include "Weather/LeafWeather.h"
 #include "Weather/WeatherState.h"
 #include "CastleSiege/CastleReceiveContext.h"
@@ -196,6 +197,14 @@ template <> struct RoutedPart<Quests::QuestState&>
     static Quests::QuestState& Of(const Kernel::WorldEntryResources& world, Session::ServerSession&)
     {
         return world.world.Runtime().quest;
+    }
+};
+
+template <> struct RoutedPart<Events::EventsState&>
+{
+    static Events::EventsState& Of(const Kernel::WorldEntryResources& world, Session::ServerSession&)
+    {
+        return world.world.Runtime().events;
     }
 };
 

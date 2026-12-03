@@ -28,6 +28,7 @@
 #include "CastleSiege/SiegeBattleUi.h"
 #include "Kernel/JointRequest.h"
 #include "Effects/ObjectAlpha.h"
+#include "Tables/TablesState.h"
 #include "Terrain/DynamicWorldLight.h"
 #include "Particles/ObjectFire.h"
 
@@ -172,14 +173,16 @@ CharacterStepHooks::FinishTheModelAction(Kernel::ActorState& actor, const Models
 Core::Expected<void, std::string> CharacterStepHooks::SetActorDie(Kernel::ActorState& actor,
                                                                   const Actors::CharacterStepContext& context) const
 {
-    return Combat::SetActorDie(actor, Combat::ActorCombatContext{.world = context.world,
-                                                                 .random = context.random,
-                                                                 .playerSkeleton = context.playerSkeleton,
-                                                                 .models = context.models,
-                                                                 .items = context.items,
-                                                                 .terrain = context.terrain,
-                                                                 .dynamicLighting = context.dynamicLighting,
-                                                                 .faunaModels = context.faunaModels});
+    return Combat::SetActorDie(actor,
+                               Combat::ActorCombatContext{.world = context.world,
+                                                          .monsterSkills = context.world.Runtime().tables.monsterSkills,
+                                                          .random = context.random,
+                                                          .playerSkeleton = context.playerSkeleton,
+                                                          .models = context.models,
+                                                          .items = context.items,
+                                                          .terrain = context.terrain,
+                                                          .dynamicLighting = context.dynamicLighting,
+                                                          .faunaModels = context.faunaModels});
 }
 
 Core::Expected<void, std::string> CharacterStepHooks::CreateTheJoint(const Actors::StepJoint& joint,
@@ -207,7 +210,8 @@ Core::Expected<void, std::string> CharacterStepHooks::StepTheAttack(Kernel::Acto
                                                                     const Actors::CharacterStepContext& context,
                                                                     const std::optional<glm::vec3>& flareLight) const
 {
-    return Skills::StepTheAttack(actor, slot, context, flareLight.value_or(Skills::BodyLight), m_monsters);
+    const Skills::AttackStates states{.skills = context.world.Runtime().skills, .guild = context.world.Runtime().guild};
+    return Skills::StepTheAttack(actor, slot, context, states, flareLight.value_or(Skills::BodyLight), m_monsters);
 }
 
 Core::Expected<std::optional<std::size_t>, std::string>

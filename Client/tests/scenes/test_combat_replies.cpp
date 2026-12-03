@@ -138,6 +138,7 @@ protected:
     [[nodiscard]] ActorCombatContext Combat()
     {
         return ActorCombatContext{.world = *m_world,
+                                  .monsterSkills = m_world->Runtime().tables.monsterSkills,
                                   .random = m_random,
                                   .playerSkeleton = &m_playerSkeleton,
                                   .models = &m_models,
@@ -665,7 +666,9 @@ TEST_F(CombatRepliesTest, AnOrdinaryDeathOnlyMarksTheActor)
         ActorState& dead = MonsterAt(12, 0x123);
         dead.movement = 1;
         dead.byte1a1 = 1;
-        ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0x10, .killer = 0}, Combat()).HasValue());
+        ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0x10, .killer = 0}, Combat(),
+                                                   m_world->Runtime().events)
+                        .HasValue());
         EXPECT_EQ(dead.dying, 1);
         EXPECT_EQ(dead.movement, 0);
         EXPECT_EQ(dead.deathSkill, 0x10);
@@ -687,8 +690,9 @@ TEST_F(CombatRepliesTest, APushingSkillThrowsTheDeadAwayFromTheKiller)
         dead.floatCC = 9.0f;
         ActorState& killer = PlayerAt(20, 0x55);
         killer.position = {1300.0f, 2400.0f, 0.0f};
-        ASSERT_TRUE(
-            Client::Combat::In::ApplyDeath({.key = 0x123, .skill = skill, .killer = 0x55}, Combat()).HasValue());
+        ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = skill, .killer = 0x55}, Combat(),
+                                                   m_world->Runtime().events)
+                        .HasValue());
 
         CrtRandom expected = DrawnAfter(0);
         const std::int32_t first = expected.Next() % 5;
@@ -718,7 +722,9 @@ TEST_F(CombatRepliesTest, AnotherPlayerPushedToDeathFliesThroughItsDyingSteps)
     dead.position = {1000.0f, 2000.0f, 0.0f};
     ActorState& killer = PlayerAt(21, 0x55);
     killer.position = {1300.0f, 2000.0f, 0.0f};
-    ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x77, .skill = 0x3b, .killer = 0x55}, Combat()).HasValue());
+    ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x77, .skill = 0x3b, .killer = 0x55}, Combat(),
+                                               m_world->Runtime().events)
+                    .HasValue());
     ASSERT_EQ(dead.dying, 1);
     const std::uint32_t afterTheDeath = m_random.State();
     const Client::Actors::ActorDyingContext dying{.map = Client::Maps::MapId{0}, .hero = false, .random = m_random};
@@ -755,7 +761,9 @@ TEST_F(CombatRepliesTest, OnTheBloodCastleBridgeTheDeadIsPushedTowardsTheFall)
     dead.position = {1250.0f, 2350.0f, 0.0f};
     Wall(12, 23) = 0x20;
     Wall(13, 23) = 0x08;
-    ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat()).HasValue());
+    ASSERT_TRUE(
+        Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat(), m_world->Runtime().events)
+            .HasValue());
 
     CrtRandom expected = DrawnAfter(0);
     const std::int32_t e4 = expected.Next() % 10;
@@ -778,7 +786,9 @@ TEST_F(CombatRepliesTest, OnTheBloodCastleBridgeTheDeadIsPushedTowardsTheFall)
     m_random = CrtRandom(Seed);
     Wall(13, 23) = 0;
     Wall(11, 23) = 0x08;
-    ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat()).HasValue());
+    ASSERT_TRUE(
+        Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat(), m_world->Runtime().events)
+            .HasValue());
     EXPECT_EQ(dead.push, glm::vec3(0.0f, 0.0f, static_cast<float>(push + 85.0)));
 }
 
@@ -816,7 +826,8 @@ TEST_F(CombatRepliesTest, OnTheEdgeOfTheGridTheBridgePushIsDiscarded)
         Wall(probe.x, probe.y) = 0x20;
         Wall(1, 0) = probe.rightFalls ? std::uint16_t{0x08} : std::uint16_t{0};
 
-        const auto died = Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat());
+        const auto died = Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat(),
+                                                         m_world->Runtime().events);
 
         ASSERT_TRUE(died.HasValue()) << died.Error();
         EXPECT_EQ(dead.dying, 1);
@@ -842,7 +853,9 @@ TEST_F(CombatRepliesTest, InChaosCastleTheDeadFallsIntoTheVoid)
     dead.position = {1250.0f, 2350.0f, 0.0f};
     dead.floatD8 = 1.0f;
     Wall(12, 23) = 0x08;
-    ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0x28, .killer = 0}, Combat()).HasValue());
+    ASSERT_TRUE(
+        Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0x28, .killer = 0}, Combat(), m_world->Runtime().events)
+            .HasValue());
 
     CrtRandom expected = DrawnAfter(0);
     const std::int32_t e4 = expected.Next() % 10;
@@ -858,7 +871,9 @@ TEST_F(CombatRepliesTest, InChaosCastleTheDeadFallsIntoTheVoid)
     m_random = CrtRandom(Seed);
     m_world->CurrentMap() = Client::Maps::MapId{11};
     m_world->LastSoundId().reset();
-    ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0x28, .killer = 0}, Combat()).HasValue());
+    ASSERT_TRUE(
+        Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0x28, .killer = 0}, Combat(), m_world->Runtime().events)
+            .HasValue());
     EXPECT_EQ(dead.byte1a1, 0);
     EXPECT_FALSE(m_world->LastSoundId().has_value());
     EXPECT_EQ(m_random.State(), After(0));
@@ -873,14 +888,18 @@ TEST_F(CombatRepliesTest, TheHeroDyingInACastleResetsTheEventObject)
     object.field10 = 5;
     object.field14 = {1, 2, 3, 4};
     Runtime().events.eventObject = object;
-    ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = HeroKey, .skill = 0, .killer = 0}, Combat()).HasValue());
+    ASSERT_TRUE(
+        Client::Combat::In::ApplyDeath({.key = HeroKey, .skill = 0, .killer = 0}, Combat(), m_world->Runtime().events)
+            .HasValue());
     EXPECT_EQ(Runtime().events.eventObject->field10, 0);
     EXPECT_EQ(Runtime().events.eventObject->field14, (std::array<std::int32_t, 4>{-1, -1, -1, -1}));
     EXPECT_EQ(Hero().dying, 1);
 
     Runtime().events.eventObject = object;
     MonsterAt(12, 0x123);
-    ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat()).HasValue());
+    ASSERT_TRUE(
+        Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat(), m_world->Runtime().events)
+            .HasValue());
     EXPECT_EQ(Runtime().events.eventObject->field10, 5);
 }
 
@@ -889,7 +908,8 @@ TEST_F(CombatRepliesTest, ACastleDeathWithoutAttributesCuts)
 {
     m_world->CurrentMap() = Client::Maps::MapId{23};
     MonsterAt(12, 0x123);
-    const auto cut = Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat());
+    const auto cut =
+        Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat(), m_world->Runtime().events);
     EXPECT_TRUE(HasError(cut, "0x4d07ff"));
 }
 

@@ -3,7 +3,6 @@
 #include "Core/Expected.h"
 #include "Guild/GuildState.h"
 #include "Kernel/ActorState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Maps/MapId.h"
 #include "Tables/SkillId.h"
@@ -98,13 +97,12 @@ Core::Expected<bool, std::string> SameGuildAsTheHero(const Guild::GuildState& gu
 
 // 0x558bb0 after the cursor check with the chosen one, and 0x5588d0 with its argument: the same code. `guildCompare` is
 // where each compares the guild names (0x558da4 and 0x558aa9).
-Core::Expected<bool, std::string> AttackableTarget(const Kernel::WorldState& world, const Kernel::ActorState& target,
-                                                   bool controlDown, std::string_view guildCompare)
+Core::Expected<bool, std::string> AttackableTarget(const Kernel::WorldState& world, const Guild::GuildState& guild,
+                                                   const Kernel::ActorState& target, bool controlDown,
+                                                   std::string_view guildCompare)
 {
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     const Kernel::ActorState& hero = world.Hero();
     const bool isHero = &target == &hero;
-    const Guild::GuildState& guild = runtime.guild;
     if (world.CurrentMap() >= FirstChaosCastleMap && world.CurrentMap() <= LastChaosCastleMap && !isHero)
         return true;
     // 0x558c07: in the war (0x576796c), a monster only with 0x576796d (the war's type, the 61 and the 62).
@@ -158,7 +156,8 @@ std::string CNameOf(const Kernel::ActorState& actor)
     return name;
 }
 
-Core::Expected<bool, std::string> IsAttackable(const Kernel::WorldState& world, bool controlDown)
+Core::Expected<bool, std::string> IsAttackable(const Kernel::WorldState& world, const Guild::GuildState& guild,
+                                               bool controlDown)
 {
     if (world.Cursor().count > 0)
         return false;
@@ -168,28 +167,27 @@ Core::Expected<bool, std::string> IsAttackable(const Kernel::WorldState& world, 
     const auto actors = world.Actors();
     if (chosen < 0 || static_cast<std::size_t>(chosen) >= actors.size())
         return Core::Unexpected(std::format("0x558bce: el elegido {} está fuera del pool", chosen));
-    return AttackableTarget(world, actors[static_cast<std::size_t>(chosen)], controlDown, "0x558da4");
+    return AttackableTarget(world, guild, actors[static_cast<std::size_t>(chosen)], controlDown, "0x558da4");
 }
 
-Core::Expected<bool, std::string> IsAttackableActor(const Kernel::WorldState& world, const Kernel::ActorState& target,
-                                                    bool controlDown)
+Core::Expected<bool, std::string> IsAttackableActor(const Kernel::WorldState& world, const Guild::GuildState& guild,
+                                                    const Kernel::ActorState& target, bool controlDown)
 {
     if (world.Cursor().count > 0)
         return false;
-    return AttackableTarget(world, target, controlDown, "0x558aa9");
+    return AttackableTarget(world, guild, target, controlDown, "0x558aa9");
 }
 
-Core::Expected<std::int32_t, std::string> ChosenKeyOf(const Kernel::WorldState& world, std::size_t attacker,
-                                                      bool controlDown)
+Core::Expected<std::int32_t, std::string> ChosenKeyOf(const Kernel::WorldState& world, const Guild::GuildState& guild,
+                                                      std::size_t attacker, bool controlDown)
 {
-    return ChosenKeyOf(world, attacker, world.SelectedTargets()[2], controlDown);
+    return ChosenKeyOf(world, guild, attacker, world.SelectedTargets()[2], controlDown);
 }
 
-Core::Expected<std::int32_t, std::string> ChosenKeyOf(const Kernel::WorldState& world, std::size_t attacker,
-                                                      std::int32_t chosen, bool controlDown)
+Core::Expected<std::int32_t, std::string> ChosenKeyOf(const Kernel::WorldState& world, const Guild::GuildState& guild,
+                                                      std::size_t attacker, std::int32_t chosen, bool controlDown)
 {
     constexpr std::int32_t NoKey = -1;
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     // 0x558eb3..0x558ed8: the cursor (JG, signed), the chosen one and the published hero.
     if (world.Cursor().count > 0 || chosen == -1 || attacker != world.HeroIndex())
         return NoKey;
@@ -202,7 +200,6 @@ Core::Expected<std::int32_t, std::string> ChosenKeyOf(const Kernel::WorldState& 
     // 0x558ef0..0x558f08.
     if (world.CurrentMap() >= FirstChaosCastleMap && world.CurrentMap() <= LastChaosCastleMap)
         return key;
-    const Guild::GuildState& guild = runtime.guild;
     // 0x558f09..0x558f7c: the guild names, as at 0x558da4; equal, −1.
     if (guild.warOn != 0 && target.pk >= MinimumOutlawPk && target.word1f2 != NoGuild)
     {

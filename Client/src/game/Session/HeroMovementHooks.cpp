@@ -6,6 +6,7 @@
 #include "Combat/Attackable.h"
 #include "Hero/HeroAttack.h"
 #include "Kernel/WorldRuntime.h"
+#include "Tables/TablesState.h"
 #include "Ui/OldWindowRuntime.h"
 #include "Items/InventoryMoves.h"
 #include "Kernel/ActorState.h"
@@ -29,6 +30,7 @@ namespace
 Hero::HeroArrivalContext ArrivalContextOf(const Movement::HeroMovementContext& context)
 {
     return Hero::HeroArrivalContext{.combat = {.world = context.world,
+                                               .monsterSkills = context.world.Runtime().tables.monsterSkills,
                                                .random = context.random,
                                                .playerSkeleton = context.playerSkeleton,
                                                .models = context.models,
@@ -37,6 +39,8 @@ Hero::HeroArrivalContext ArrivalContextOf(const Movement::HeroMovementContext& c
                                                .dynamicLighting = context.dynamicLighting,
                                                .faunaModels = context.faunaModels},
                                     .movement = context.movement,
+                                    .itemsState = context.world.Runtime().items,
+                                    .guild = context.world.Runtime().guild,
                                     .sendWalk = context.sendWalk,
                                     .sendAttack = context.sendAttack,
                                     .sendAction = context.sendAction,
@@ -91,7 +95,7 @@ void HeroMovementHooks::CloseTheSerialEntry(Kernel::WorldState& world) const
 Core::Expected<bool, std::string> HeroMovementHooks::IsAttackable(const Kernel::WorldState& world,
                                                                   bool controlDown) const
 {
-    return Combat::IsAttackable(world, controlDown);
+    return Combat::IsAttackable(world, world.Runtime().guild, controlDown);
 }
 
 Core::Expected<void, std::string> HeroMovementHooks::TalkToTheNpc(Kernel::ActorState& hero,
@@ -111,6 +115,10 @@ Core::Expected<void, std::string> HeroMovementHooks::UseTheHeroSkill(Kernel::Act
 {
     return Skills::UseTheHeroSkill(
         hero, Skills::HeroSkillContext{.world = context.world,
+                                       .movement = context.movement,
+                                       .itemsState = context.world.Runtime().items,
+                                       .guild = context.world.Runtime().guild,
+                                       .monsterSkills = context.world.Runtime().tables.monsterSkills,
                                        .random = context.random,
                                        .skills = context.skills,
                                        .playerSkeleton = context.playerSkeleton,

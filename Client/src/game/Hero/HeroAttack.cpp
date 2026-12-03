@@ -241,6 +241,10 @@ ArrivalSkillKind ArrivalSkillKindOf(std::uint32_t skill)
 Skills::HeroSkillContext SkillContextOf(const HeroArrivalContext& context)
 {
     return Skills::HeroSkillContext{.world = context.combat.world,
+                                    .movement = context.movement,
+                                    .itemsState = context.itemsState,
+                                    .guild = context.guild,
+                                    .monsterSkills = context.combat.monsterSkills,
                                     .random = context.combat.random,
                                     .skills = context.skills,
                                     .playerSkeleton = context.combat.playerSkeleton,

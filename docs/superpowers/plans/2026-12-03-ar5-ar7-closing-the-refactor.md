@@ -316,6 +316,12 @@ The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in pa
       as `Npc::NpcWindowStates`). The short 22 and 23 and the quests' 9F reach the inventory's and the quests' states
       through new routed parts. Two reads wait for their groups: the UI item's set selection (the actors' render
       state, AR6.4j) and the hero's stop context (AR6.4h).
+- [x] AR6.4g: the attacks. `HeroSkillContext` carries the hero's walk, the inventory, the guild and MonsterSkill.bmd
+      (and the hero's arrival the inventory and the guild for it); `ActorCombatContext` carries MonsterSkill.bmd. The
+      attackable checks (`IsAttackable`, `IsAttackableActor`, `ChosenKeyOf`) take the guild, the attack step its
+      `AttackStates` (the skills' threshold and the guild), which the session's step hooks hand over, and the death
+      reply the events' state, through a new routed part. The skill reach reads only Skill.bmd and the entry's access,
+      so the attack step's 0x4c loop no longer builds a partial skill context.
 
 **AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
 `WorldRuntime.h` is gone (if Decision 2 keeps it in).

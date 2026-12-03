@@ -12,7 +12,6 @@
 #include "Skills/HeroSkillSupport.h"
 #include "Skills/HeroSkills.h"
 #include "Skills/Skill4f5290.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 
 #include <bit>
@@ -69,8 +68,7 @@ Core::Expected<void, std::string> UseTheSkillOnItsTarget(Kernel::ActorState& use
                                                          const HeroSkillContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    const Movement::WeaponSkillRequest& request = runtime.movement.weaponSkill;
+    const Movement::WeaponSkillRequest& request = context.movement.weaponSkill;
     // 0x55cbe4..0x55cc9a: the slot's skill, with the own record opened and closed.
     const std::uint8_t skill = ReadTheSlotSkill(context, request.slot);
     if (skill == 0x2b || skill == 0x2f)
@@ -117,7 +115,8 @@ Core::Expected<void, std::string> UseTheSkillOnItsTarget(Kernel::ActorState& use
     {
         // 0x55e67e..0x55e699: the key through 0x558eb0(p1, target), no rand(). With the target at −1 the original
         // leaves 0xffff, but that −1 already cut at 0x55ccd2 (Q-C1239): here the target is always in the pool.
-        const auto chosen = Combat::ChosenKeyOf(world, SlotOf(world, user), request.target, context.controlDown);
+        const auto chosen =
+            Combat::ChosenKeyOf(world, context.guild, SlotOf(world, user), request.target, context.controlDown);
         if (!chosen.HasValue())
             return Core::Unexpected(chosen.Error());
         const auto key = static_cast<std::uint16_t>(chosen.Value());

@@ -24,6 +24,11 @@ namespace Client::Items
 struct InventoryServices;
 } // namespace Client::Items
 
+namespace Client::Movement
+{
+struct GameMovementState;
+} // namespace Client::Movement
+
 namespace Client::Hero
 {
 
@@ -32,6 +37,7 @@ namespace Client::Hero
 struct HeroArrivalContext
 {
     Combat::ActorCombatContext combat;
+    Movement::GameMovementState& movement;
     std::function<void(std::span<const Protocol::Movement::Cell>, Protocol::Movement::Cell, float)> sendWalk{};
     std::function<void(std::uint16_t key, std::uint8_t action, std::uint8_t direction)> sendAttack{};
     // The C1 05 18 of using an object (case 4), with the published hero's heading.

@@ -245,7 +245,7 @@ void GameScene::PrepareFrame()
         counter = runtime.movement.warpCounter;
     }
     // 0x63722e: cmp esi, 0x1e and jle, signed.
-    m_frame->holdFrame = counter > Kernel::WaitDrawThreshold;
+    m_frame->holdFrame = counter > Movement::WaitDrawThreshold;
 }
 
 void GameScene::Render(Render::Frame::SceneCanvas& canvas, float /*alpha*/)

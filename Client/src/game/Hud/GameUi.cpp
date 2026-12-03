@@ -1618,7 +1618,7 @@ Core::Expected<void, std::string> StepThePanels(const Ui::GameUiContext& context
     if (context.world.Dialogs().current == Ui::EscapeMenuDialog)
         return {};
     // 0x5e7bf0: with 0x78abb20 at 0 it returns 0; otherwise, the password box and 1, and 0x5ee140 does not go on.
-    auto keypad = Warehouse::StepTheKeypad(context, panels);
+    auto keypad = Warehouse::StepTheKeypad(context, panels, context.world.Runtime().npcWindows);
     if (!keypad.HasValue())
         return Core::Unexpected(std::move(keypad).Error());
     if (keypad.Value())
@@ -1641,7 +1641,7 @@ Core::Expected<void, std::string> StepThePanels(const Ui::GameUiContext& context
             return siblings;
     }
     // 0x44b4e0: the trainer, through 0x724580.
-    if (auto trainer = PetTrainer::StepTheTrainer(context, panels); !trainer.HasValue())
+    if (auto trainer = PetTrainer::StepTheTrainer(context, panels, context.world.Runtime().items); !trainer.HasValue())
         return trainer;
     // 0x44dd50 and 0x44f810: the siege weapon and the gate.
     if (auto siege = CastleSiege::StepTheSiegeControls(context); !siege.HasValue())

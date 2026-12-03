@@ -50,6 +50,7 @@
 #include "Session/ModuleStates.h"
 #include "Audio/SoundId.h"
 
+#include "Items/ItemsState.h"
 #include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/FakeTextureStore.h"
@@ -268,6 +269,8 @@ protected:
         game->world.Mouse().updateTime = 6;
         const auto clicked = Client::Movement::StepHeroMovement(
             {.world = game->world,
+             .movement = game->world.Runtime().movement,
+             .floorItems = game->world.Runtime().items.floor,
              .random = game->cloth.random,
              .playerSkeleton = game->models.SkeletonOf(Client::Models::ModelId{PlayerSkeletonModel}),
              .items = &game->items,

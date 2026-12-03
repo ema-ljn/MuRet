@@ -168,7 +168,7 @@ protected:
                                .items = &m_items,
                                .mouse = {.x = x, .y = y},
                                .leftDown = leftDown};
-        return Client::PetTrainer::DrawTheTrainer(context);
+        return Client::PetTrainer::DrawTheTrainer(context, Runtime().items, Runtime().castleSiege.taxes);
     }
 
     void Restart()

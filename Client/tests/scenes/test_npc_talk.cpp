@@ -144,7 +144,12 @@ public:
 
     HeroMovementContext Context()
     {
-        HeroMovementContext context{.world = world, .random = random, .playerSkeleton = &skeleton, .skills = &skills};
+        HeroMovementContext context{.world = world,
+                                    .movement = world.Runtime().movement,
+                                    .floorItems = world.Runtime().items.floor,
+                                    .random = random,
+                                    .playerSkeleton = &skeleton,
+                                    .skills = &skills};
         context.hooks = &MovementHooks;
         context.terrain = &terrain;
         context.sendWalk = [this](std::span<const Client::Protocol::Movement::Cell> /*path*/,

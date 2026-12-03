@@ -52,7 +52,7 @@ constexpr int HeroSlots = 400;
 constexpr double DirectionOffset = 1.0;
 constexpr double DegreesPerDirection = 45.0;
 // 0x4c48eb: el contador de la espera en 30.
-constexpr std::int32_t EntryWait = Kernel::WaitDrawThreshold;
+constexpr std::int32_t EntryWait = Movement::WaitDrawThreshold;
 // 0x4c49d6..0x4c4a11: los sonidos fuera de Blood Castle (11 a 17) y de Chaos Castle (18 a 23).
 using Maps::FirstBloodCastleMap;
 using Maps::FirstChaosCastleMap;

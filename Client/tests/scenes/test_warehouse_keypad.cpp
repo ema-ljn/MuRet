@@ -181,7 +181,7 @@ protected:
                                .text = m_text,
                                .texts = m_drawnTexts,
                                .mouse = {.x = x, .y = y}};
-        return Client::Warehouse::DrawTheKeypad(context);
+        return Client::Warehouse::DrawTheKeypad(context, m_world->Runtime().npcWindows);
     }
 
     void Type(std::string_view digits)
@@ -204,7 +204,7 @@ protected:
         Client::Ui::PanelRegistry panels(*m_world, m_random);
         const Client::Ui::GameUiContext context{
             .world = *m_world, .random = m_random, .input = m_input, .mouseX = x, .mouseY = y, .sendNpcWindow = send};
-        return Client::Warehouse::StepTheKeypad(context, panels);
+        return Client::Warehouse::StepTheKeypad(context, panels, m_world->Runtime().npcWindows);
     }
 
     // The click on key `key` (0 to 12), inside what 0x5e7b50 hits.

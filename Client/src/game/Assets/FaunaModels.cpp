@@ -317,7 +317,7 @@ Core::Expected<void, std::string> FaunaModels::LoadMonster(std::int32_t number, 
     if (auto applied = ApplyMonsterTables(number, entry, context); !applied.HasValue())
         return applied;
     // 0x613127: the case of the `number` switch with its sound table (0x612c80), also in the table of the attack steps
-    // (WorldRuntime::modelSounds).
+    // (WorldState::ModelSounds()).
     if (context.sounds != nullptr)
         Sound::WriteMonsterSounds(number, *context.sounds);
     return {};

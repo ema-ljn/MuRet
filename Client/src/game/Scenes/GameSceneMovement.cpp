@@ -1,4 +1,5 @@
 #include "Events/EventsState.h"
+#include "Items/ItemsState.h"
 #include "Maps/MapId.h"
 #include "Pathfinding/PathCell.h"
 #include "Scenes/GameScene.h"
@@ -148,6 +149,8 @@ Core::Expected<void, std::string> StepTheHero(GameFrame& frame)
     // does not set it again.
     Movement::HeroMovementContext context{
         .world = world,
+        .movement = world.Runtime().movement,
+        .floorItems = world.Runtime().items.floor,
         .random = frame.context.cloth->random,
         .playerSkeleton = frame.models ? frame.models->SkeletonOf(Tables::PlayerSkeletonModelId) : nullptr,
         .items = frame.items,
@@ -217,7 +220,7 @@ Core::Expected<void, std::string> StepTheFauna(GameFrame& frame)
                                     time};
     context.fixedHeight = CameraState(frame).fixedHeight;
     context.prefixModel = LoadedFaunaModels(frame).PrefixModel();
-    context.runtime = &world.Runtime();
+    context.world = &world;
     auto* slots = frame.worldModels.TextureSlots();
     if (!slots)
         return Core::Unexpected(std::string("612d90: falta la tabla de texturas del mundo"));

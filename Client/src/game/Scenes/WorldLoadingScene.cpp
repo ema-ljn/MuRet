@@ -73,7 +73,7 @@ Core::Expected<void, std::string> WorldLoadingScene::Enter()
         // 0x635723..0x635963: opens the counter, writes 0x98967f and closes it (0x412890).
         const Models::LogicalAccess access(runtime.movement.warpDepth, m_context.cloth->random,
                                            Models::SmallLogicalCloseRandoms);
-        runtime.movement.warpCounter = Kernel::WorldLoadingWait;
+        runtime.movement.warpCounter = Movement::WorldLoadingWait;
     }
     // 0x635980, before the textures.
     m_context.world->LoadingOnceFlag() = 1;

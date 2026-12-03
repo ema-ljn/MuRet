@@ -18,7 +18,6 @@
 #include "Kernel/WarehouseLock.h"
 #include "Npc/NpcWindowSteps.h"
 #include "Kernel/MouseState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/Dialogs.h"
 #include "Ui/GameText.h"
@@ -216,10 +215,8 @@ Protocol::Npc::WarehouseNumber NumberOf(std::span<const std::uint8_t> bytes)
 
 // 0x5e7d80..0x5e9a88: the OK with all the digits and not four equal, by the mode it had (already at 0).
 Core::Expected<void, std::string> Confirm(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
-                                          std::int32_t mode)
+                                          Client::Npc::NpcWindowState& npc, std::int32_t mode)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Client::Npc::NpcWindowState& npc = runtime.npcWindows;
     const auto typed = NumberOf(context.world.WarehouseLock().typedNumber);
     switch (mode)
     {
@@ -279,7 +276,7 @@ Core::Expected<void, std::string> Confirm(const Ui::GameUiContext& context, Ui::
 
 // 0x5e7c69..0x5e9a88: the key with the click.
 Core::Expected<void, std::string> PressTheKey(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
-                                              std::int32_t key)
+                                              Client::Npc::NpcWindowState& npcWindows, std::int32_t key)
 {
     Kernel::WarehouseLock& lock = context.world.WarehouseLock();
     auto& typed = lock.typedNumber;
@@ -313,7 +310,7 @@ Core::Expected<void, std::string> PressTheKey(const Ui::GameUiContext& context, 
         }
         // 0x5e7d60..0x5e7d79: the mode at 0 before the table.
         context.world.GameUi().field78abb20 = 0;
-        return Confirm(context, panels, mode);
+        return Confirm(context, panels, npcWindows, mode);
     }
     default:
         break;
@@ -350,9 +347,9 @@ std::int32_t KeypadKeyAt(std::int32_t mouseX, std::int32_t mouseY)
     return NoKeypadKey;
 }
 
-Core::Expected<bool, std::string> StepTheKeypad(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<bool, std::string> StepTheKeypad(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
+                                                Client::Npc::NpcWindowState& npcWindows)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.world.GameUi().field78abb20 == 0)
         return false;
     Kernel::MouseState& mouse = context.world.Mouse();
@@ -361,30 +358,30 @@ Core::Expected<bool, std::string> StepTheKeypad(const Ui::GameUiContext& context
     {
         if (key >= 0)
         {
-            if (auto pressed = PressTheKey(context, panels, key); !pressed.HasValue())
+            if (auto pressed = PressTheKey(context, panels, npcWindows, key); !pressed.HasValue())
                 return Core::Unexpected(std::move(pressed).Error());
         }
         // 0x5e9aad..0x5e9ab8: reads the click again.
         if (mouse.pendingClick)
-            runtime.npcWindows.keypadPressed = 1;
+            npcWindows.keypadPressed = 1;
     }
     // 0x5e9abf..0x5e9ae1.
     if (mouse.releasedClick)
-        runtime.npcWindows.keypadPressed = 0;
+        npcWindows.keypadPressed = 0;
     mouse.pendingClick = false;
     mouse.leftHeld = false;
     return true;
 }
 
-Core::Expected<void, std::string> DrawTheKeypad(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheKeypad(Ui::GameHudContext& context,
+                                                const Client::Npc::NpcWindowState& npcWindows)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const std::int32_t mode = context.world.GameUi().field78abb20;
     if (mode == 0)
         return {};
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::HudState& hud = context.hud;
-    const Client::Npc::NpcWindowState& npc = runtime.npcWindows;
+    const Client::Npc::NpcWindowState& npc = npcWindows;
     const std::int32_t hovered = KeypadKeyAt(context.mouse.x, context.mouse.y);
 
     sprites.SetColor(White);

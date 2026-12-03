@@ -35,6 +35,7 @@ Hero::HeroArrivalContext ArrivalContextOf(const Movement::HeroMovementContext& c
                                                .terrain = context.terrain,
                                                .dynamicLighting = context.dynamicLighting,
                                                .faunaModels = context.faunaModels},
+                                    .movement = context.movement,
                                     .sendWalk = context.sendWalk,
                                     .sendAttack = context.sendAttack,
                                     .sendAction = context.sendAction,

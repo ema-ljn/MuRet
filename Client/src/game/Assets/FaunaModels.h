@@ -51,7 +51,7 @@ struct FaunaModelLoadContext
     Core::Log& log;
     Models::ModelTextureSlots& slots;
     ModelTextureTable* sharedTextures = nullptr;
-    // WorldRuntime::modelSounds: 0x612d90 writes the model's sound table (0x612c80, 0x613127) after loading it with
+    // WorldState::ModelSounds(): 0x612d90 writes the model's sound table (0x612c80, 0x613127) after loading it with
     // meshes. With nullptr it does not write it.
     Sound::ModelSoundTable* sounds = nullptr;
     Audio::IPlayback* audio = nullptr;

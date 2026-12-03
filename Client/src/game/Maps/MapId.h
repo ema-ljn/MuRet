@@ -10,7 +10,7 @@ enum class MapId : std::int32_t
 {
 };
 
-// Before the first map is written (WorldRuntime::map).
+// Before the first map is written (GameContext::CurrentMap()).
 inline constexpr MapId NoMap{-1};
 inline constexpr MapId LorenciaMap{0};
 inline constexpr MapId DungeonMap{1};

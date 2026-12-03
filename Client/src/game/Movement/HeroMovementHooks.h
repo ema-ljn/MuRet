@@ -9,7 +9,6 @@
 
 namespace Client::Kernel
 {
-struct WorldRuntime;
 class WorldState;
 struct ActorState;
 } // namespace Client::Kernel

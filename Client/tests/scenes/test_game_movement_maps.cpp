@@ -4,6 +4,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Items/ItemsState.h"
 #include "Maps/MapId.h"
 #include "Tables/SkillTable.h"
 #include "Data/Terrain/TerrainAttributes.h"
@@ -191,8 +192,12 @@ protected:
 
     Expected<void, std::string> Step(bool click = false)
     {
-        HeroMovementContext context{
-            .world = m_world, .random = m_random, .playerSkeleton = &m_skeleton, .skills = &*m_skills};
+        HeroMovementContext context{.world = m_world,
+                                    .movement = m_world.Runtime().movement,
+                                    .floorItems = m_world.Runtime().items.floor,
+                                    .random = m_random,
+                                    .playerSkeleton = &m_skeleton,
+                                    .skills = &*m_skills};
         context.hooks = &MovementHooks;
         context.terrain = &m_terrain.current;
         context.faunaModels = &m_faunaModels;

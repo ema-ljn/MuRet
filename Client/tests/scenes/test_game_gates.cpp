@@ -69,7 +69,8 @@ struct Harness
     Client::Crt::CrtRandom random{1};
     GateTable gates;
     std::vector<std::uint8_t> sent;
-    GameGateContext context{.world = *world, .gates = gates, .random = random, .ticksMs = 3000};
+    GameGateContext context{
+        .world = *world, .movement = world->Runtime().movement, .gates = gates, .random = random, .ticksMs = 3000};
 };
 
 // 0x599f41..0x59a038: X>=min, Y>=min, X<=max, Y<=max, then the counter.

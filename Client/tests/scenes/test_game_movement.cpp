@@ -1,6 +1,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelPoint.h"
 #include "Crt/CrtRandom.h"
+#include "Items/ItemsState.h"
 #include "Maps/MapId.h"
 #include "Pathfinding/PathCell.h"
 #include "Network/Xor32Packet.h"
@@ -120,6 +121,8 @@ public:
     HeroMovementContext Context()
     {
         return {.world = world,
+                .movement = world.Runtime().movement,
+                .floorItems = world.Runtime().items.floor,
                 .random = random,
                 .playerSkeleton = &skeleton,
                 .skills = &skills,
@@ -142,8 +145,11 @@ TEST(GameMovementTest, AStunnedHeroDoesNotTouchTheWaitCounter)
     world.Runtime().movement.warpCounter = 50;
     world.Actors()[0].flags78 = 0x1000;
     const auto before = random.State();
-    const auto result =
-        StepHeroMovement(HeroMovementContext{.world = world, .random = random, .hooks = &MovementHooks});
+    const auto result = StepHeroMovement(HeroMovementContext{.world = world,
+                                                             .movement = world.Runtime().movement,
+                                                             .floorItems = world.Runtime().items.floor,
+                                                             .random = random,
+                                                             .hooks = &MovementHooks});
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(world.Runtime().movement.warpCounter, 50);
     EXPECT_EQ(random.State(), before);
@@ -156,8 +162,11 @@ TEST(GameMovementTest, ADyingHeroDoesNotTouchTheWaitCounter)
     world.Runtime().movement.warpCounter = 50;
     world.Actors()[0].dying = 1;
     const auto before = random.State();
-    const auto result =
-        StepHeroMovement(HeroMovementContext{.world = world, .random = random, .hooks = &MovementHooks});
+    const auto result = StepHeroMovement(HeroMovementContext{.world = world,
+                                                             .movement = world.Runtime().movement,
+                                                             .floorItems = world.Runtime().items.floor,
+                                                             .random = random,
+                                                             .hooks = &MovementHooks});
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(world.Runtime().movement.warpCounter, 50);
     EXPECT_EQ(random.State(), before);
@@ -171,8 +180,11 @@ TEST(GameMovementTest, TheWaitCounterUsesTwoIndependentCloses)
     CrtRandom expected = random;
     for (int i = 0; i < 8; ++i)
         static_cast<void>(expected.Next());
-    const auto result =
-        StepHeroMovement(HeroMovementContext{.world = world, .random = random, .hooks = &MovementHooks});
+    const auto result = StepHeroMovement(HeroMovementContext{.world = world,
+                                                             .movement = world.Runtime().movement,
+                                                             .floorItems = world.Runtime().items.floor,
+                                                             .random = random,
+                                                             .hooks = &MovementHooks});
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(world.Runtime().movement.warpCounter, 49);
     EXPECT_EQ(random.State(), expected.State());

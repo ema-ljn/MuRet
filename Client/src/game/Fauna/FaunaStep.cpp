@@ -14,7 +14,7 @@
 #include "Fauna/FaunaMotion.h"
 #include "Fauna/FaunaObject.h"
 #include "Fauna/FaunaState.h"
-#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 #include "Fauna/Birds.h"
 #include "Fauna/Fish.h"
 #include "Math/Ftol.h"
@@ -98,11 +98,11 @@ public:
     std::error_code Audio(std::int32_t id, std::byte* owner) override
     {
         m_context.fauna.Sound(id, owner);
-        if (m_context.runtime != nullptr)
+        if (m_context.world != nullptr)
         {
             const auto* bird = reinterpret_cast<const FaunaObject*>(owner);
-            m_context.runtime->RequestSound(Audio::SoundId{id},
-                                            bird != nullptr ? std::optional{bird->position} : std::nullopt);
+            m_context.world->RequestSound(Audio::SoundId{id},
+                                          bird != nullptr ? std::optional{bird->position} : std::nullopt);
         }
         return {};
     }
@@ -234,11 +234,11 @@ public:
     Core::Expected<std::int32_t, std::error_code> Sound(std::int32_t id, void* owner, std::int32_t loop) override
     {
         m_context.fauna.Sound(id, owner);
-        if (m_context.runtime != nullptr)
+        if (m_context.world != nullptr)
         {
             const auto* fish = static_cast<const FaunaObject*>(owner);
-            m_context.runtime->RequestSound(Audio::SoundId{id},
-                                            fish != nullptr ? std::optional{fish->position} : std::nullopt, loop != 0);
+            m_context.world->RequestSound(Audio::SoundId{id},
+                                          fish != nullptr ? std::optional{fish->position} : std::nullopt, loop != 0);
         }
         return std::int32_t{0};
     }

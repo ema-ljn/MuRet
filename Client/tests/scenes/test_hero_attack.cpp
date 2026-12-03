@@ -121,6 +121,7 @@ protected:
     [[nodiscard]] Client::Hero::HeroArrivalContext Arrival()
     {
         return {.combat = {.world = *m_world, .random = m_random, .playerSkeleton = &m_skeleton, .terrain = &m_terrain},
+                .movement = m_world->Runtime().movement,
                 .sendWalk = [this](std::span<const Client::Protocol::Movement::Cell> path,
                                    Client::Protocol::Movement::Cell target,
                                    float angle) -> Client::Core::Expected<void, std::string>

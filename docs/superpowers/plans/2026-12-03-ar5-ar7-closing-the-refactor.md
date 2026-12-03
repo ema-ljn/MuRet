@@ -97,7 +97,7 @@ struct FrameStage
     Core::Expected<FrameFlow, std::string> (*run)(Frame&) = nullptr;
 };
 
-// Runs the stages in order until one ends the frame or fails; the error carries the stage's name.
+// Runs the stages in order until one ends the table or fails; the error is the stage's own text, which the tests pin.
 template <class Frame>
 [[nodiscard]] Core::Expected<void, std::string> RunTheStages(std::span<const FrameStage<Frame>> stages, Frame& frame);
 } // namespace Client::Scenes
@@ -122,23 +122,24 @@ not what).
 
 ### AR5.1 (design): the game's step as a script
 
-**Branch** `refactor/ar5.1-game-step`. **Files:** create `Scenes/FrameScript.h`, `Scenes/GameFrame.h`,
-`Scenes/GameStepStages.cpp` and module files for the bodies that leave (`WorldObjects/GameObjectStep.cpp`,
-`Effects/GameModelEffectStep.cpp`, `Movement/GameHeroStep.cpp`, names checked against the module's files when the
-task starts); modify `Scenes/GameScene.{h,cpp}`, `GameSceneLogic.cpp`, `GameSceneMovement.cpp`, `GameSceneUi.cpp`;
-test `tests/scenes/test_game_frame_script.cpp`.
+**Branch** `refactor/ar5.1-game-step`. **Files:** create `Scenes/FrameScript.h`, `Scenes/GameFrame.{h,cpp}`,
+`Scenes/GameStages.h` (the stages and the parts they share), `Scenes/GameStepStages.{h,cpp}` (the tables) and
+`Scenes/GameObjectStep.cpp`; modify `Scenes/GameScene.{h,cpp}`, `GameSceneLogic.cpp`, `GameSceneMovement.cpp`,
+`GameSceneUi.cpp`; tests `tests/scenes/test_frame_script.cpp` and `test_game_frame_script.cpp`. The bodies stay in
+`Scenes/`: each one reaches several modules (the objects' step reaches MapScripts, Events, Effects and Joints).
 
-- [ ] Move `GameScene`'s members that the stages use into `GameFrame`; the scene keeps the constructor's arguments
-      and owns one `GameFrame`.
-- [ ] `GameScene::Step` becomes `RunTheStages(GameStepStages, m_frame)`: the frame start (`0x4eb620`), the lost
-      connection (`0x638640`), the dialogs (`0x623e70`), the entry (`0x6362b2..0x63693a`), then `0x636da3` to
-      `0x63717f` as 06's table lists them, then the cloth and the cursor requests.
-- [ ] `StepTheObjects` (226 lines), `StepTheModelEffects` (214), `StepTheEffects`, `StepTheHero` (108),
-      `StepTheCharacters`, `StepTheFauna`, `StepTheFloorItems`, `StepTheLeaves` become stages; each body over ~60 lines
-      is split at the original's own sub-calls.
-- [ ] `ChatContext`, `InventoryContext` and `ArrowContext` become builders in `Chat`, `Items` and `Effects` that take
-      the parts they read.
-- [ ] The table test, the five goldens, the step's existing tests (`test_game_scene*`, `test_game_step*`).
+- [x] Move `GameScene`'s members into `GameFrame`; the scene keeps its public interface and owns one `GameFrame`.
+- [x] `GameScene::Step` becomes `RunTheStages(GameStepStages(), *m_frame)`: the frame start (`0x4eb620`), the lost
+      connection (`0x638640`), the dialogs (`0x623e70`), the entry (`0x6362b2..0x63693a`), the world (`0x636da3` to
+      `0x63717f` as 06's table lists them, in a table of its own that its first stage ends), then the cloth and the
+      cursor requests. What only MuRet does (the fauna's sounds, the world clock once per step, the cursor requests,
+      the chat rooms' orders) is a row with address 0.
+- [x] `StepTheObjects` (226 lines), `StepTheModelEffects` (214), `StepTheEffects`, `StepTheHero` (108) split at the
+      original's own sub-calls: the preludes of `0x6061c0`, one effect of `0x52d220` by its type, `0x637114` to
+      `0x637138` one stage each.
+- [x] `ChatContext`, `InventoryContext` and `ArrowContext` stay in `Scenes/`: they bind the session (layer 10),
+      which `Chat`, `Items` and `Effects` (layer 9) may not include.
+- [x] The table tests, the goldens, the step's existing tests (`test_game_scene*`, `test_game_step*`).
 
 ### AR5.2 (design): the game's draw as a script
 

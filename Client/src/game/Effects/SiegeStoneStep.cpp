@@ -97,6 +97,7 @@ Result CollideInFlight(Effects::ModelEffect& effect, const SiegeStoneStepService
     }
     return {};
 }
+// 0x528581..0x52861a and 0x528f52..0x528feb.
 Result ShakeTheGround(Effects::ModelEffect& effect, Crt::CrtRandom& random, const SiegeStoneStepServices& services)
 {
     const auto& position = effect.transform.position;

@@ -2099,9 +2099,9 @@ bool IsMissileSmoke(std::int32_t type, std::int32_t subtype)
            (subtype == MissileSmokeSubtype || subtype == ExplosionSmokeSubtype || subtype == ViperSmokeSubtype);
 }
 
-// 0x53fe70: the 5fd without a character owner (0x53fdb0), the three that read their owner's position at birth and the
-// mist that asks for the terrain height are rejected before the slot changes; then the binding, except for the
-// families with kernels of their own.
+// 0x53fe70: the 5fd without a character owner (0x53fdb0), the three that read their owner's position at birth (5c6/4,
+// 5de/4 and 5c5/5: 0x540686, 0x5417ba and 0x5403ad) and the mist that asks for the terrain height are rejected before
+// the slot changes; then the binding, except for the families with kernels of their own.
 std::optional<ParticleError> RejectionOf(const ParticleCreation& creation)
 {
     const std::int32_t type = creation.spawn.type;

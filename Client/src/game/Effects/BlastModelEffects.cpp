@@ -808,7 +808,7 @@ Core::Expected<void, std::string> StepTheBlast(ModelEffect& effect, float lumino
     return Light(services, position, color, 2, "0x521246");
 }
 
-// 0x5213d0..0x52147d: the 0xf6/5 rises and turns in blue, the /6 grows in orange.
+// 0x5213d5..0x52147d: the 0xf6/5 rises and turns in blue, the /6 grows in orange.
 Core::Expected<void, std::string> GlowTheInferno(ModelEffect& effect, float luminosity,
                                                  const ModelEffectStepServices& services)
 {

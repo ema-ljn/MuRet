@@ -81,6 +81,7 @@ float WithinATurn(float angle)
     return angle;
 }
 
+// 0x5209f1..0x520a56: the roll toward 30, −30 or 0 by +0x88, one step a frame.
 void RollTowardTheTurn(ModelEffect& dragon)
 {
     glm::vec3& angles = dragon.transform.angles;
@@ -95,6 +96,7 @@ void RollTowardTheTurn(ModelEffect& dragon)
     }
 }
 
+// 0x520a94..0x520b34.
 void TurnAwayFromTheStart(ModelEffect& dragon, double yaw)
 {
     glm::vec3& angles = dragon.transform.angles;
@@ -124,6 +126,7 @@ void TurnAwayFromTheStart(ModelEffect& dragon, double yaw)
     }
 }
 
+// 0x520b3b..0x520b72.
 void LoopTheDragon(ModelEffect& dragon)
 {
     if (dragon.life <= LifeRefill)
@@ -1041,6 +1044,7 @@ float Shifted(int offset, float value)
     return F32(static_cast<double>(offset) + static_cast<double>(value));
 }
 
+// 0x51dc42..0x51dda8: where the bolt goes, by rand() % 30.
 void PlaceTheLightning(ModelEffect& effect, Crt::CrtRandom& random,
                        const std::function<glm::vec3(std::size_t)>& bonePoint)
 {

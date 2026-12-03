@@ -1,3 +1,4 @@
+#include "Scenes/GameDrawStages.h"
 #include "Scenes/GameStepStages.h"
 
 #include "Scenes/FrameScript.h"
@@ -41,7 +42,36 @@ constexpr ExpectedStage WorldRows[] = {
     {"camera tour", 0x637138},     {"function keys", 0x63717f},
 };
 
-void ExpectTheRows(std::span<const FrameStage<GameFrame>> stages, std::span<const ExpectedStage> rows)
+// 06, "El dibujo del juego": the item glow's pulse, which the orchestrator publishes before the scene (0x639482), the
+// camera (0x637241), the trapezoid (0x637366), the world pass (0x637410), the picking (0x637641) and the 2D
+// (0x637646). 0 is what only MuRet does: the original frames a draw stands for, the map's upload (0x61a560 on
+// loading) and the map banner's.
+constexpr ExpectedStage DrawRows[] = {
+    {"original frames", 0},  {"item glow pulse", 0x639482}, {"map loaded", 0},     {"camera", 0x637241},
+    {"trapezoid", 0x637366}, {"world pass", 0x637410},      {"picking", 0x637641}, {"map banner", 0},
+    {"2D", 0x637646},
+};
+
+// 06, "El dibujo del juego", from 0x63741d to 0x6375ea. 0x6374ed (0x5fc260(1), the editor) does not run, and the tail
+// (0x63750d..0x6375e5) is one stage: GameTailPasses orders its passes.
+constexpr ExpectedStage WorldPassRows[] = {
+    {"castle siege fog", 0x63741d}, {"mouse ray", 0x6374aa},      {"terrain", 0x6374c6},
+    {"objects", 0x6374ce},          {"ground effects", 0x6374d3}, {"birds", 0x6374d8},
+    {"characters", 0x6374dd},       {"floor items", 0x6374fe},    {"fish", 0x637503},
+    {"helpers", 0x637508},          {"tail", 0x63750d},           {"castle siege fog off", 0x6375ea},
+};
+
+// 06, "El dibujo del juego", the 2D's row (0x637646..0x6376e6), call by call: the cursor twice, around the dialog's
+// item. The window list (0x637680) runs inside the old windows' stage, and the new UI (0x6376cb) draws nothing.
+constexpr ExpectedStage InterfaceRows[] = {
+    {"world texts", 0x63764b}, {"hover", 0x637650},        {"hud", 0x637660},       {"event time", 0x637668},
+    {"old windows", 0x637673}, {"duel request", 0x637683}, {"dialogs", 0x637696},   {"tooltips", 0x63769b},
+    {"messages", 0x6376a0},    {"overlays", 0x6376bb},     {"set label", 0x6376c6}, {"cursor", 0x6376d7},
+    {"dialog item", 0x6376dc}, {"cursor again", 0x6376e1},
+};
+
+template <class Frame>
+void ExpectTheRows(std::span<const FrameStage<Frame>> stages, std::span<const ExpectedStage> rows)
 {
     ASSERT_EQ(stages.size(), rows.size());
     for (std::size_t row = 0; row < rows.size(); ++row)
@@ -50,6 +80,19 @@ void ExpectTheRows(std::span<const FrameStage<GameFrame>> stages, std::span<cons
         EXPECT_EQ(stages[row].name, rows[row].name);
         EXPECT_EQ(stages[row].address, rows[row].address);
         EXPECT_NE(stages[row].run, nullptr);
+    }
+}
+
+template <class Frame> void ExpectGrowingAddresses(std::span<const FrameStage<Frame>> stages)
+{
+    std::uint32_t previous = 0;
+    for (const FrameStage<Frame>& stage : stages)
+    {
+        if (stage.address == 0)
+            continue;
+        SCOPED_TRACE(stage.name);
+        EXPECT_GT(stage.address, previous);
+        previous = stage.address;
     }
 }
 
@@ -65,14 +108,27 @@ TEST(GameFrameScriptTest, TheWorldStepFollowsTheResearchTable)
 
 TEST(GameFrameScriptTest, TheWorldStepsAddressesGrowInsideTheStep)
 {
-    std::uint32_t previous = 0;
-    for (const FrameStage<GameFrame>& stage : Client::Scenes::GameWorldStepStages())
-    {
-        if (stage.address == 0)
-            continue;
-        SCOPED_TRACE(stage.name);
-        EXPECT_GT(stage.address, previous);
-        previous = stage.address;
-    }
+    ExpectGrowingAddresses(Client::Scenes::GameWorldStepStages());
+}
+
+TEST(GameFrameScriptTest, TheDrawFollowsTheResearchTable)
+{
+    ExpectTheRows(Client::Scenes::GameDrawStages(), DrawRows);
+}
+
+TEST(GameFrameScriptTest, TheWorldPassFollowsTheResearchTable)
+{
+    ExpectTheRows(Client::Scenes::GameWorldPassStages(), WorldPassRows);
+}
+
+TEST(GameFrameScriptTest, TheInterfacePassFollowsTheResearchTable)
+{
+    ExpectTheRows(Client::Scenes::GameInterfaceStages(), InterfaceRows);
+}
+
+TEST(GameFrameScriptTest, TheDrawsPassesGoForwardInsideTheDraw)
+{
+    ExpectGrowingAddresses(Client::Scenes::GameWorldPassStages());
+    ExpectGrowingAddresses(Client::Scenes::GameInterfaceStages());
 }
 } // namespace

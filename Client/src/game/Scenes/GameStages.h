@@ -6,11 +6,8 @@
 #include "Npc/NpcWindows.h"
 #include "Pathfinding/PathCell.h"
 #include "Protocol/Outgoing.h"
-#include "Render/Pass3D.h"
+#include "Scenes/FrameScript.h"
 #include "Scenes/GameFrame.h"
-#include "Terrain/TerrainCulling.h"
-
-#include <glm/ext/vector_float3.hpp>
 
 #include <cstdint>
 #include <functional>
@@ -41,6 +38,16 @@ struct ArrowStepContext;
 class ModelEffects;
 } // namespace Client::Effects
 
+namespace Client::Fauna
+{
+struct FaunaDrawContext;
+} // namespace Client::Fauna
+
+namespace Client::Input
+{
+class InputState;
+} // namespace Client::Input
+
 namespace Client::Items
 {
 struct InventoryServices;
@@ -49,7 +56,6 @@ struct InventoryServices;
 namespace Client::Kernel
 {
 struct GameDrawTailState;
-struct GameProjection;
 class KalimaWater;
 struct ObjectModelStepState;
 struct PoseBuffer;
@@ -131,36 +137,33 @@ namespace Client::Scenes
 [[nodiscard]] Assets::FaunaModels& LoadedFaunaModels(const GameFrame& frame);
 // 0x63706a: 0x606560 with the seen objects (StepGameWorldObjects); the other maps stop if there is one.
 [[nodiscard]] Core::Expected<void, std::string> StepTheObjects(GameFrame& frame);
-// 0x63723a: a whole frame of the world, up to a missing dependency if one is reached.
-[[nodiscard]] Core::Expected<void, std::string> DrawTheFrame(GameFrame& frame, Render::Frame::SceneCanvas& canvas);
 // The object models of `map` (0x616ec0, WorldModels) and their textures, which the original reads in 0x61a560, on
 // loading; MuRet, the first time the draw or the step asks for them.
 [[nodiscard]] Core::Expected<void, std::string> LoadTheObjectModels(GameFrame& frame, std::int32_t map);
 // The tiles and the grass of `map` on the GPU, which the original uploads in 0x61a560, on loading.
 [[nodiscard]] Core::Expected<void, std::string> UploadTheTiles(GameFrame& frame, std::uint8_t map);
-// 0x635ae0, once per original frame, and the intermediate draws' query.
-[[nodiscard]] Render::Camera3D CameraOfTheFrame(GameFrame& frame, Render::Frame::SceneCanvas& canvas, int frames);
-// 0x5fbb00 → 0x5fb570: the trapezoid around `target`, with its transition if a frame runs. With a frame both stay
-// in WorldRuntime (TerrainPolygonFrame.h); in an intermediate draw, nothing.
-[[nodiscard]] Core::Expected<Terrain::TerrainPolygon, std::string>
-PolygonOfTheFrame(GameFrame& frame, const Render::Camera3D& camera, const glm::vec3& target, std::int32_t worldWidth,
-                  int frames);
-// 0x637410: terrain, objects, ground, birds and characters; then the frame's tail continues. `frames` are the
-// clock's original frames: with 0, the objects take no rand().
-[[nodiscard]] Core::Expected<void, std::string> DrawTheWorldPass(GameFrame& frame, Render::Frame::SceneCanvas& canvas,
-                                                                 const Render::Pass3D& pass,
-                                                                 const Terrain::TerrainPolygon& polygon, int frames);
-[[nodiscard]] Core::Expected<void, std::string> DrawTheCharacters(GameFrame& frame, Render::Frame::SceneCanvas& canvas,
-                                                                  const Terrain::TerrainPolygon& polygon, int frames);
-[[nodiscard]] Core::Expected<void, std::string> DrawTheBirds(GameFrame& frame, Render::Frame::SceneCanvas& canvas,
-                                                             const Terrain::TerrainPolygon& polygon, int frames);
-[[nodiscard]] Core::Expected<void, std::string> DrawTheTail(GameFrame& frame, Render::Frame::SceneCanvas& canvas,
-                                                            const Render::Pass3D& pass,
-                                                            const Terrain::TerrainPolygon& polygon, int frames);
-// 0x637641..0x6376eb: the frame's picking and the 2D pass: the HUD, the overlays and the cursor. `projection` is
-// the world pass's 0x6203c0, which the bubbles read (0x5a9050); nullptr if it could not be built.
-[[nodiscard]] Core::Expected<void, std::string> DrawTheInterface(GameFrame& frame, Render::Frame::SceneCanvas& canvas,
-                                                                 const Kernel::GameProjection* projection);
+// The world pass's stages (0x637410, GameDrawStages.cpp's table), over the frame's canvas, trapezoid and pass.
+[[nodiscard]] StageResult SetTheCastleSiegeFog(GameFrame& frame);
+[[nodiscard]] StageResult CastTheMouseRay(GameFrame& frame);
+[[nodiscard]] StageResult DrawTheTerrainPass(GameFrame& frame);
+[[nodiscard]] StageResult DrawTheObjects(GameFrame& frame);
+[[nodiscard]] StageResult DrawTheGroundEffects(GameFrame& frame);
+[[nodiscard]] StageResult DrawTheBirds(GameFrame& frame);
+[[nodiscard]] StageResult DrawTheCharacters(GameFrame& frame);
+[[nodiscard]] StageResult DrawTheFloorItems(GameFrame& frame);
+[[nodiscard]] StageResult DrawTheFish(GameFrame& frame);
+[[nodiscard]] StageResult DrawTheHelpers(GameFrame& frame);
+[[nodiscard]] StageResult RunTheEyePasses(GameFrame& frame);
+[[nodiscard]] StageResult LiftTheCastleSiegeFog(GameFrame& frame);
+// 0x637641: 0x59ec80, the frame's picking; then the map banner's upload and the 2D pass (0x637646..0x6376eb,
+// GameInterfacePass.cpp).
+[[nodiscard]] StageResult PickInTheFrame(GameFrame& frame);
+[[nodiscard]] StageResult UploadTheMapBanner(GameFrame& frame);
+[[nodiscard]] StageResult DrawThe2D(GameFrame& frame);
+// What the birds and the fish (0x446b60, 0x6370f0) are drawn with: the frame's trapezoid, light and copies.
+[[nodiscard]] Fauna::FaunaDrawContext FaunaDrawContextOf(GameFrame& frame);
+// The step's input in the draw; without one, an input with nothing down.
+[[nodiscard]] const Input::InputState& DrawInputOf(const GameFrame& frame);
 // The frame's 0x60b3d0 globals, shared by what hangs from the characters (0x509340) and the floor items (0x608a00):
 // `item` points at `special`.
 void FillTheItemContexts(GameFrame& frame, Actors::Drawing::ItemSpecialDrawContext& special,

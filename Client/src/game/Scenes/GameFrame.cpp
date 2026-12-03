@@ -3,6 +3,7 @@
 #include "Assets/TextureSets.h"
 #include "Camera/GameCamera.h"
 #include "Core/IClock.h"
+#include "Input/InputState.h"
 #include "Protocol/Outgoing.h"
 #include "Models/IModelLibrary.h"
 #include "Models/ModelTextureSlots.h"
@@ -42,6 +43,12 @@ GameFrame::GameFrame(const SceneContext& sceneContext, Session::ServerSession* s
 }
 
 GameFrame::~GameFrame() = default;
+
+const Input::InputState& DrawInputOf(const GameFrame& frame)
+{
+    static const Input::InputState noInput;
+    return frame.context.input != nullptr ? *frame.context.input : noInput;
+}
 
 std::uint32_t SystemTimeOf(const GameFrame& frame)
 {

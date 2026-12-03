@@ -1,5 +1,6 @@
 #include "Events/EventsState.h"
 #include "Scenes/GameScene.h"
+#include "Scenes/FrameScript.h"
 #include "Scenes/GameStages.h"
 #include "Actors/Drawing/CharacterDrawing.h"
 #include "Kernel/ObjectPass.h"
@@ -72,28 +73,58 @@ public:
 private:
     const Data::Terrain::TerrainAttributes& m_attributes;
 };
+
+// What 0x52d620 draws the model effects with in the tail: the frame's pose buffer, light, copies and 0x60b3d0's
+// contexts, the attribute query and Kalima's pass.
+Effects::ModelEffectDrawResources ModelEffectResourcesOf(GameFrame& frame, float clock,
+                                                         Terrain::ITerrainAttributeQuerySource& attributes,
+                                                         const Kernel::GameObjectPass& kalimaPass,
+                                                         const Actors::Drawing::ItemDrawContext& itemContext)
+{
+    Effects::ModelEffectDrawResources effectResources{*MapTerrain(frame).heights, clock};
+    effectResources.onPose = [&frame](const Actors::Drawing::DrawnObject& object)
+    { return Actors::Drawing::PublishPose(FramePoseCarry(frame), frame.worldModels, object, true); };
+    effectResources.onUntranslatedPose = [&frame](const Actors::Drawing::DrawnObject& object)
+    { return Actors::Drawing::PublishPose(FramePoseCarry(frame), frame.worldModels, object, false); };
+    effectResources.posedMeshes = [&frame]()
+    { return std::span<const Models::SkinnedMesh>(FramePoseCarry(frame).meshes); };
+    effectResources.sprites = &FrameSpritesForDraw(frame);
+    effectResources.dynamicLighting = &FrameLighting(frame);
+    effectResources.attributes = &attributes;
+    effectResources.siegeActive = frame.context.world->Runtime().castleFlags.siegeActive;
+    effectResources.random = &FrameCloth(frame).random;
+    effectResources.itemContext = &itemContext;
+    effectResources.kalimaPass = &kalimaPass;
+    effectResources.kalimaTail = &MapScripts::Kalima::DrawKalimaObjectTail;
+    effectResources.heroByte1a1 = frame.context.world->Hero().byte1a1;
+    effectResources.originalFrame = frame.drawFrames > 0;
+    effectResources.effects = &FrameEffects(frame);
+    effectResources.particles = &FrameParticles(frame);
+    effectResources.effectSpawner = &frame.effectSpawner;
+    effectResources.posedBones = [&frame]()
+    { return std::span<const Math::BoneTransform>(FramePoseCarry(frame).bones); };
+    return effectResources;
+}
 } // namespace
 
-Core::Expected<void, std::string> DrawTheBirds(GameFrame& frame, Render::Frame::SceneCanvas& canvas,
-                                               const Terrain::TerrainPolygon& polygon, int frames)
+Fauna::FaunaDrawContext FaunaDrawContextOf(GameFrame& frame)
 {
     Kernel::WorldState& world = *frame.context.world;
-    Fauna::FaunaDrawContext context{world.Fauna(),
-                                    LoadedFaunaModels(frame),
-                                    MapTerrain(frame),
-                                    FrameLighting(frame),
-                                    polygon,
-                                    FrameCloth(frame),
-                                    FrameSpritesForDraw(frame),
-                                    FramePoseCarry(frame),
-                                    world.Runtime().map,
-                                    world.Runtime().events.storm,
-                                    canvas.frameClock,
-                                    &FrameParticles(frame),
-                                    frames > 0,
-                                    CameraState(frame).fixedHeight,
-                                    true};
-    return Fauna::DrawGameBirds(canvas.models, context);
+    return Fauna::FaunaDrawContext{world.Fauna(),
+                                   LoadedFaunaModels(frame),
+                                   MapTerrain(frame),
+                                   FrameLighting(frame),
+                                   frame.drawPolygon,
+                                   FrameCloth(frame),
+                                   FrameSpritesForDraw(frame),
+                                   FramePoseCarry(frame),
+                                   world.Runtime().map,
+                                   world.Runtime().events.storm,
+                                   frame.canvas->frameClock,
+                                   &FrameParticles(frame),
+                                   frame.drawFrames > 0,
+                                   CameraState(frame).fixedHeight,
+                                   true};
 }
 
 void FillTheItemContexts(GameFrame& frame, Actors::Drawing::ItemSpecialDrawContext& special,
@@ -114,84 +145,88 @@ void FillTheItemContexts(GameFrame& frame, Actors::Drawing::ItemSpecialDrawConte
     Session::FillItemCreators(item, itemResources);
 }
 
-Core::Expected<void, std::string> DrawTheTail(GameFrame& frame, Render::Frame::SceneCanvas& canvas,
-                                              const Render::Pass3D& pass, const Terrain::TerrainPolygon& polygon,
-                                              int frames)
+StageResult DrawTheFloorItems(GameFrame& frame)
 {
+    // 0x6374e2..0x6374ed: 0x5fc260(1) only with 0x77f3b18, the editor mode, which nobody turns on. 0x6374f5: with
+    // 0x7d36899 at 0 (nobody writes it), 0x608a00, the floor items.
+    Render::Frame::SceneCanvas& canvas = *frame.canvas;
+    Kernel::GameDrawTailState& tail = FrameTail(frame);
+    auto& itemState = FrameItemRender(frame);
+    const auto projection = Kernel::MakeGameProjection(frame.drawPass, frame.drawnCamera.fieldOfView);
+    if (!projection.HasValue())
+        return Core::Unexpected(projection.Error());
+    if (std::ranges::none_of(tail.floorItems, [](const Kernel::FloorItemState& item) { return item.alive; }))
+        return FrameFlow::Next;
+    if (frame.models == nullptr)
+        return Core::Unexpected(std::string("0x608a98: faltan los modelos globales del piso"));
+    Actors::Drawing::ItemSpecialDrawContext special;
+    Actors::Drawing::ItemDrawContext itemContext;
+    FillTheItemContexts(frame, special, itemContext, canvas.frameClock, frame.drawFrames);
+    Items::FloorItemDrawContext floor{canvas.models, *frame.models, frame.frustum};
+    floor.lighting = &FrameLighting(frame);
+    floor.frameClock = canvas.frameClock;
+    floor.map = frame.context.world->Runtime().map;
+    floor.project = [&](const glm::vec3& point) { return Kernel::ProjectGamePoint(projection.Value(), point); };
+    floor.onPose = [&](const Actors::Drawing::DrawnObject& object)
+    { return Actors::Drawing::PublishFloorPose(FramePoseCarry(frame), *frame.models, object); };
+    floor.posedMeshes = [&]() { return std::span<const Models::SkinnedMesh>(FramePoseCarry(frame).meshes); };
+    floor.onSkin = [&](const Actors::Drawing::DrawnObject& object)
+    { return Actors::Drawing::TransformPose(FramePoseCarry(frame), *frame.models, object); };
+    if (itemState.initialized)
+        floor.randomTable = itemState.floorAngles;
+    floor.worldClock = static_cast<float>(std::chrono::duration<double, std::milli>(canvas.frameClock).count());
+    floor.waterHeight = [&](float x, float y) -> Core::Expected<float, std::string>
+    {
+        const auto* kalima = FrameKalima(frame);
+        if (kalima == nullptr)
+            return Core::Unexpected(std::string("0x4378e0: falta el dueño del agua del piso"));
+        const auto height = kalima->Height(x, y);
+        if (!height)
+            return Core::Unexpected(std::string("0x4378e0: la posición del piso excede la altura Kalima"));
+        return *height;
+    };
+    floor.itemContext = &itemContext;
+    return Then(DrawFloorItems(tail.floorItems, floor));
+}
+
+StageResult DrawTheFish(GameFrame& frame)
+{
+    // 0x637503: 0x446f00, the fish, with their shadow.
+    Fauna::FaunaDrawContext fauna = FaunaDrawContextOf(frame);
+    return Then(Fauna::DrawGameFish(frame.canvas->models, fauna));
+}
+
+StageResult DrawTheHelpers(GameFrame& frame)
+{
+    // 0x637508: 0x4453b0, the helpers and the dark horse.
+    Render::Frame::SceneCanvas& canvas = *frame.canvas;
+    const float clock = static_cast<float>(std::chrono::duration<double, std::milli>(canvas.frameClock).count());
+    return Then(Pets::DrawHelpers(
+        {canvas.models, frame.worldModels, *frame.context.world, FrameCloth(frame).random, canvas.frameClock, 0,
+         frame.drawFrames > 0, [&](const Actors::Drawing::DrawnObject& object)
+         { return Actors::Drawing::PublishPose(FramePoseCarry(frame), frame.worldModels, object, true); }, true,
+         [&]() { return std::span<const Models::SkinnedMesh>(FramePoseCarry(frame).meshes); }, Kernel::SceneId::Game,
+         &FrameLighting(frame), &FrameSpritesForDraw(frame), clock, &FrameEffects(frame), &FrameParticles(frame),
+         // timeGetTime (0x6b8544), from the Fenrirs' decal 0x14e: the draw clock in ms.
+         [systemTime = static_cast<std::uint32_t>(
+              std::chrono::duration_cast<std::chrono::milliseconds>(canvas.frameClock).count())]()
+         { return systemTime; },
+         [&]() { return std::span<const Math::BoneTransform>(FramePoseCarry(frame).bones); },
+         &frame.context.states->camera.trapezoid}));
+}
+
+StageResult RunTheEyePasses(GameFrame& frame)
+{
+    Render::Frame::SceneCanvas& canvas = *frame.canvas;
+    const Render::Pass3D& pass = frame.drawPass;
+    const int frames = frame.drawFrames;
     Kernel::WorldState& world = *frame.context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::GameDrawTailState& tail = FrameTail(frame);
-    auto& itemState = FrameItemRender(frame);
     const float clock = static_cast<float>(std::chrono::duration<double, std::milli>(canvas.frameClock).count());
-    const auto projection = Kernel::MakeGameProjection(pass, frame.drawnCamera.fieldOfView);
-    if (!projection.HasValue())
-        return Core::Unexpected(projection.Error());
     Actors::Drawing::ItemSpecialDrawContext special;
     Actors::Drawing::ItemDrawContext itemContext;
     FillTheItemContexts(frame, special, itemContext, canvas.frameClock, frames);
-    if (std::ranges::any_of(tail.floorItems, [](const Kernel::FloorItemState& item) { return item.alive; }))
-    {
-        if (frame.models == nullptr)
-            return Core::Unexpected(std::string("0x608a98: faltan los modelos globales del piso"));
-        Items::FloorItemDrawContext floor{canvas.models, *frame.models, frame.frustum};
-        floor.lighting = &FrameLighting(frame);
-        floor.frameClock = canvas.frameClock;
-        floor.map = runtime.map;
-        floor.project = [&](const glm::vec3& point) { return Kernel::ProjectGamePoint(projection.Value(), point); };
-        floor.onPose = [&](const Actors::Drawing::DrawnObject& object)
-        { return Actors::Drawing::PublishFloorPose(FramePoseCarry(frame), *frame.models, object); };
-        floor.posedMeshes = [&]() { return std::span<const Models::SkinnedMesh>(FramePoseCarry(frame).meshes); };
-        floor.onSkin = [&](const Actors::Drawing::DrawnObject& object)
-        { return Actors::Drawing::TransformPose(FramePoseCarry(frame), *frame.models, object); };
-        if (itemState.initialized)
-            floor.randomTable = itemState.floorAngles;
-        floor.worldClock = clock;
-        floor.waterHeight = [&](float x, float y) -> Core::Expected<float, std::string>
-        {
-            const auto* kalima = FrameKalima(frame);
-            if (kalima == nullptr)
-                return Core::Unexpected(std::string("0x4378e0: falta el dueño del agua del piso"));
-            const auto height = kalima->Height(x, y);
-            if (!height)
-                return Core::Unexpected(std::string("0x4378e0: la posición del piso excede la altura Kalima"));
-            return *height;
-        };
-        floor.itemContext = &itemContext;
-        if (auto result = DrawFloorItems(tail.floorItems, floor); !result.HasValue())
-            return result;
-    }
-    Fauna::FaunaDrawContext fauna{world.Fauna(),
-                                  LoadedFaunaModels(frame),
-                                  MapTerrain(frame),
-                                  FrameLighting(frame),
-                                  polygon,
-                                  FrameCloth(frame),
-                                  FrameSpritesForDraw(frame),
-                                  FramePoseCarry(frame),
-                                  runtime.map,
-                                  runtime.events.storm,
-                                  canvas.frameClock,
-                                  &FrameParticles(frame),
-                                  frames > 0,
-                                  CameraState(frame).fixedHeight,
-                                  true};
-    if (auto result = Fauna::DrawGameFish(canvas.models, fauna); !result.HasValue())
-        return result;
-    if (auto result = Pets::DrawHelpers(
-            {canvas.models, frame.worldModels, world, FrameCloth(frame).random, canvas.frameClock, 0, frames > 0,
-             [&](const Actors::Drawing::DrawnObject& object)
-             { return Actors::Drawing::PublishPose(FramePoseCarry(frame), frame.worldModels, object, true); }, true,
-             [&]() { return std::span<const Models::SkinnedMesh>(FramePoseCarry(frame).meshes); },
-             Kernel::SceneId::Game, &FrameLighting(frame), &FrameSpritesForDraw(frame), clock, &FrameEffects(frame),
-             &FrameParticles(frame),
-             // timeGetTime (0x6b8544), from the Fenrirs' decal 0x14e: the draw clock in ms.
-             [systemTime = static_cast<std::uint32_t>(
-                  std::chrono::duration_cast<std::chrono::milliseconds>(canvas.frameClock).count())]()
-             { return systemTime; },
-             [&]() { return std::span<const Math::BoneTransform>(FramePoseCarry(frame).bones); },
-             &frame.context.states->camera.trapezoid});
-        !result.HasValue())
-        return result;
     const auto view = Render::ViewRows(pass.view);
     const Joints::JointDrawResources jointResources{FrameCloth(frame).random, FrameSpritesForDraw(frame), frames > 0,
                                                     clock};
@@ -202,26 +237,8 @@ Core::Expected<void, std::string> DrawTheTail(GameFrame& frame, Render::Frame::S
                                             .retainedPose = &FramePoseCarry(frame),
                                             .waterTextureFrame = FrameCloth(frame).waterTextureFrame,
                                             .kalima = FrameKalima(frame)};
-    Effects::ModelEffectDrawResources effectResources{*MapTerrain(frame).heights, clock};
-    effectResources.onPose = [&](const Actors::Drawing::DrawnObject& object)
-    { return Actors::Drawing::PublishPose(FramePoseCarry(frame), frame.worldModels, object, true); };
-    effectResources.onUntranslatedPose = [&](const Actors::Drawing::DrawnObject& object)
-    { return Actors::Drawing::PublishPose(FramePoseCarry(frame), frame.worldModels, object, false); };
-    effectResources.posedMeshes = [&]() { return std::span<const Models::SkinnedMesh>(FramePoseCarry(frame).meshes); };
-    effectResources.sprites = &FrameSpritesForDraw(frame);
-    effectResources.dynamicLighting = &FrameLighting(frame);
-    effectResources.attributes = &attributes;
-    effectResources.siegeActive = runtime.castleFlags.siegeActive;
-    effectResources.random = &FrameCloth(frame).random;
-    effectResources.itemContext = &itemContext;
-    effectResources.kalimaPass = &kalimaPass;
-    effectResources.kalimaTail = &MapScripts::Kalima::DrawKalimaObjectTail;
-    effectResources.heroByte1a1 = world.Hero().byte1a1;
-    effectResources.originalFrame = frames > 0;
-    effectResources.effects = &FrameEffects(frame);
-    effectResources.particles = &FrameParticles(frame);
-    effectResources.effectSpawner = &frame.effectSpawner;
-    effectResources.posedBones = [&]() { return std::span<const Math::BoneTransform>(FramePoseCarry(frame).bones); };
+    Effects::ModelEffectDrawResources effectResources =
+        ModelEffectResourcesOf(frame, clock, attributes, kalimaPass, itemContext);
     const auto effects = FrameEffects(frame).Effects();
     const GameTailPassCallbacks callbacks{
         [&](GameTailStage stage, std::uint8_t mode) -> Core::Expected<void, std::string>
@@ -275,8 +292,9 @@ Core::Expected<void, std::string> DrawTheTail(GameFrame& frame, Render::Frame::S
             return Core::Unexpected(std::string("0x63750d: etapa de cola desconocida"));
         },
         [&]() -> Core::Expected<bool, std::string> { return FrameKalima(frame) != nullptr; }};
-    return RunGameTailPasses(runtime.map, runtime.heroCellLayer, callbacks);
+    return Then(RunGameTailPasses(runtime.map, runtime.heroCellLayer, callbacks));
 }
+
 Core::Expected<void, std::string> DrawKalimaWater(GameFrame& frame, Render::Frame::SceneCanvas& canvas)
 {
     auto* kalima = FrameKalima(frame);

@@ -82,7 +82,7 @@ class SharedTail
 {
 public:
     SharedTail(Kernel::ActorState& hero, std::uint8_t skill, const HeroSkillContext& context)
-        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world), m_runtime(context.world.Runtime()),
+        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world),
           m_state(context.world.Runtime().movement)
     {
     }
@@ -103,7 +103,6 @@ private:
     std::uint8_t m_skill;
     const HeroSkillContext& m_context;
     Kernel::WorldState& m_world;
-    Kernel::WorldRuntime& m_runtime;
     Movement::GameMovementState& m_state;
 };
 
@@ -233,7 +232,7 @@ Core::Expected<void, std::string> SharedTail::SendTheMagicAttack(const MagicAtta
     // building it.
     if (HasTheSilentName(m_world))
         return {};
-    const std::int32_t chosen = m_runtime.selectedTargets[2];
+    const std::int32_t chosen = m_world.SelectedTargets()[2];
     const auto passes = PassesTheSkillBrake(m_skill, m_context, chosen == -1 ? site.brake : site.chosenBrake);
     if (!passes.HasValue())
         return Core::Unexpected(passes.Error());

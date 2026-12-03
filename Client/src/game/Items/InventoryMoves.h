@@ -321,7 +321,7 @@ struct OtherGridDrop
 // with the shop open, the C1 04 3F 03 in C3 and, with the lock released, the 24 from grid 4 to 4. `inventoryOpen` and
 // `panels` are not used.
 // What opens the own shop's price dialog, 0x5eba70(2), which the shop lends (PersonalShop::OpenTheShopDialog).
-using PriceDialogOpener = void (*)(Kernel::WorldRuntime& runtime);
+using PriceDialogOpener = void (*)(Kernel::WorldState& world);
 
 [[nodiscard]] Core::Expected<bool, std::string>
 DropOnTheShopGrid(const InventoryMoveContext& context, const GridDrop& drop, PriceDialogOpener openThePriceDialog);

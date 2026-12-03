@@ -100,7 +100,7 @@ class ElfBranch
 {
 public:
     ElfBranch(Kernel::ActorState& hero, std::uint8_t skill, const HeroSkillContext& context)
-        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world), m_runtime(context.world.Runtime()),
+        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world),
           m_state(context.world.Runtime().movement)
     {
     }
@@ -130,7 +130,6 @@ private:
     std::uint8_t m_skill;
     const HeroSkillContext& m_context;
     Kernel::WorldState& m_world;
-    Kernel::WorldRuntime& m_runtime;
     Movement::GameMovementState& m_state;
 };
 
@@ -266,7 +265,7 @@ Core::Expected<void, std::string> ElfBranch::Shoot()
 // 0x57f008..0x57fa3f: the others by reach.
 Core::Expected<void, std::string> ElfBranch::UseByReach()
 {
-    const std::int32_t chosen = m_runtime.selectedTargets[2];
+    const std::int32_t chosen = m_world.SelectedTargets()[2];
     // 0x57f008..0x57f03e.
     if (chosen != -1)
         m_state.weaponSkill =
@@ -313,9 +312,9 @@ Core::Expected<void, std::string> ElfBranch::UseByReach()
                                                  std::bit_cast<std::int32_t>(m_state.targetX),
                                                  std::bit_cast<std::int32_t>(m_state.targetY))
                           .value_or(false);
-    if (seen && m_runtime.selectedTargets[2] != -1)
+    if (seen && m_world.SelectedTargets()[2] != -1)
     {
-        const auto target = ActorAt(m_runtime.selectedTargets[2], "0x57f211");
+        const auto target = ActorAt(m_world.SelectedTargets()[2], "0x57f211");
         if (!target.HasValue())
             return Core::Unexpected(target.Error());
         // 0x57f203..0x57f251: 0x1a to 0x1c on a player, 0x55faa0 and nothing more.
@@ -391,9 +390,9 @@ Core::Expected<void, std::string> ElfBranch::CastTheSkill4c()
     if (!casts)
     {
         // 0x5817e6..0x581877.
-        if (m_runtime.selectedTargets[2] == -1)
+        if (m_world.SelectedTargets()[2] == -1)
         {
-            m_runtime.selectedTargets[4] = -1;
+            m_world.SelectedTargets()[4] = -1;
             return UseTheSharedTail(m_hero, m_skill, m_context);
         }
         // 0x58182f..0x581848: FMUL and FSTP to a float on the stack.
@@ -411,7 +410,7 @@ Core::Expected<void, std::string> ElfBranch::CastTheSkill4c()
     const auto relative = RelativeTargetCell(m_hero.position.x, m_hero.position.y, *wholeX, *wholeY);
     if (!relative)
         return Core::Unexpected(std::string("0x580a1a: un ftol de la celda relativa de la 0x4c fuera de su perfil"));
-    const std::int32_t chosen = m_runtime.selectedTargets[2];
+    const std::int32_t chosen = m_world.SelectedTargets()[2];
     if (chosen == -1)
     {
         // 0x5817db.

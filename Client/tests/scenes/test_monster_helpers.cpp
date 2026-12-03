@@ -141,7 +141,7 @@ protected:
 
     void Name(std::string_view name, std::uint32_t bone)
     {
-        Client::Actors::NameABone(m_world->Runtime(), Slot, name, bone);
+        Client::Actors::NameABone(*m_world, Slot, name, bone);
     }
 
     MonsterHelperPass Pass(std::int32_t map, CrtRandom& random, bool originalFrame = true)

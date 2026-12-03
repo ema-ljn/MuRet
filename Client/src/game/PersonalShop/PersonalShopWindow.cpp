@@ -338,7 +338,6 @@ Core::Expected<bool, std::string> AnswerThePriceDialog(const Ui::GameUiContext& 
 Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& context,
                                                    const Items::InventoryMoveContext& moves, std::int32_t kind)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::TradeState& trade = context.world.Trade();
     const std::uint8_t answer = trade.warningByte;
     if (answer != Yes && answer != No)
@@ -394,7 +393,7 @@ Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& cont
         if (answer == No)
         {
             // 0x5dc765..0x5dc778.
-            OpenTheShopDialog(runtime, ShopPriceMode);
+            OpenTheShopDialog(context.world, ShopPriceMode);
             return false;
         }
         if (auto priced = SetThePrice(context, moves); !priced.HasValue())
@@ -407,20 +406,20 @@ Core::Expected<bool, std::string> AnswerTheWarning(const Ui::GameUiContext& cont
 }
 } // namespace
 
-void OpenTheShopDialog(Kernel::WorldRuntime& runtime, std::int32_t mode)
+void OpenTheShopDialog(Kernel::WorldState& world, std::int32_t mode)
 {
     if (mode != ShopTitleMode && mode != ShopPriceMode)
         return;
-    Ui::PushDialog(runtime.dialogs, ShopDialogId);
-    runtime.personalShop.dialogMode = mode;
-    runtime.ui.chatOpen = false;
-    runtime.chatInput.moneyField = mode == ShopPriceMode ? 1 : 0;
-    Ui::ResetTheTextBuffers(runtime.chatInput, false);
-    runtime.chatInput.dialogFieldLimit = mode == ShopPriceMode ? PriceFieldLimit : TitleFieldLimit;
+    Ui::PushDialog(world.Dialogs(), ShopDialogId);
+    world.PersonalShop().dialogMode = mode;
+    world.GameUi().chatOpen = false;
+    world.ChatInput().moneyField = mode == ShopPriceMode ? 1 : 0;
+    Ui::ResetTheTextBuffers(world.ChatInput(), false);
+    world.ChatInput().dialogFieldLimit = mode == ShopPriceMode ? PriceFieldLimit : TitleFieldLimit;
     // With 0x6c7b8c at 1: the vtable + 4 with 0 (in view), +0x4c, the + 0x44 with (0, 0, 0, 0) (the background), the
     // cap, the size and the position. The focus and the drawing belong to the 0x91's draw (0x6305c9).
     const bool price = mode == ShopPriceMode;
-    Ui::OldEdit& edit = runtime.chatInput.dialogEdit;
+    Ui::OldEdit& edit = world.ChatInput().dialogEdit;
     edit.base.state = Ui::ShownWindow;
     edit.filter = price ? PriceEditFilter : TitleEditFilter;
     edit.backgroundColor = Render::PackedColor{};
@@ -600,7 +599,6 @@ Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiCont
 {
     if (!panels.IsOpen(Ui::PersonalShopPanel) && !panels.IsOpen(Ui::OtherShopPanel))
         return {};
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::PersonalShopState& shops = context.world.PersonalShop();
     Kernel::TradeState& trade = context.world.Trade();
     if (shops.mode != Kernel::OwnShopView)
@@ -635,7 +633,7 @@ Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiCont
     const std::int32_t left = shops.windowX + TitleBoxLeft;
     const std::int32_t top = shops.windowY + TitleBoxTop;
     if (InRect(context, left, top, left + TitleBoxWidth, top + TitleBoxHeight) && click)
-        OpenTheShopDialog(runtime, ShopTitleMode);
+        OpenTheShopDialog(context.world, ShopTitleMode);
     return {};
 }
 

@@ -1,6 +1,7 @@
 #include "Ui/GameWindowDrawing.h"
 
 #include "Core/PixelSize.h"
+#include "Kernel/HudState.h"
 #include "Math/X87.h"
 #include "Render/OriginalQuad.h"
 #include "Render/PackedColor.h"
@@ -13,7 +14,6 @@
 #include "Render/TextureSlot.h"
 #include "Ui/GameHudContext.h"
 #include "Render/Frame/ITextDrawer.h"
-#include "Kernel/WorldRuntime.h"
 #include "Ui/HudPrimitives.h"
 #include "Ui/Widget.h"
 #include "Kernel/ItemState.h"

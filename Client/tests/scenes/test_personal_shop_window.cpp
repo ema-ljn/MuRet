@@ -535,7 +535,7 @@ TEST_P(PersonalShopWindowTest, TheShopDialogSetsUpItsEdit)
     Client::Ui::OldEdit& edit = shop->world.ChatInput().dialogEdit;
     edit.text.SetText("viejo");
     edit.base.state = Client::Ui::HiddenWindow;
-    Client::PersonalShop::OpenTheShopDialog(Runtime(), Client::PersonalShop::ShopTitleMode);
+    Client::PersonalShop::OpenTheShopDialog(shop->world, Client::PersonalShop::ShopTitleMode);
     EXPECT_EQ(shop->world.Dialogs().current, 0x91);
     EXPECT_EQ(edit.base.state, Client::Ui::ShownWindow);
     EXPECT_EQ(edit.filter, 0xc);
@@ -549,7 +549,7 @@ TEST_P(PersonalShopWindowTest, TheShopDialogSetsUpItsEdit)
     EXPECT_EQ(edit.text.Value().size(), 0x1cu);
 
     shop->world.Dialogs().current = 0;
-    Client::PersonalShop::OpenTheShopDialog(Runtime(), Client::PersonalShop::ShopPriceMode);
+    Client::PersonalShop::OpenTheShopDialog(shop->world, Client::PersonalShop::ShopPriceMode);
     EXPECT_EQ(edit.filter, 9);
     EXPECT_EQ(edit.base.width, 0x3c);
     EXPECT_EQ(edit.base.x, 0x125);
@@ -563,7 +563,7 @@ TEST_P(PersonalShopWindowTest, TheShopDialogSetsUpItsEdit)
 // rand().
 TEST_P(PersonalShopWindowTest, TheShopDialogOkKeepsTheTitle)
 {
-    Client::PersonalShop::OpenTheShopDialog(Runtime(), Client::PersonalShop::ShopTitleMode);
+    Client::PersonalShop::OpenTheShopDialog(shop->world, Client::PersonalShop::ShopTitleMode);
     Client::Ui::ChatInputState& chat = shop->world.ChatInput();
     Client::Ui::TypeInTheEdit(chat.dialogEdit, "Mi puesto");
     chat.focus = Client::Ui::ChatFocus::Dialog;
@@ -587,7 +587,7 @@ TEST_P(PersonalShopWindowTest, TheShopDialogOkReadsThePrice)
          {std::tuple<std::string_view, std::int32_t, std::uint8_t>{"1250", 1250, std::uint8_t{1}},
           std::tuple<std::string_view, std::int32_t, std::uint8_t>{"0", 0, std::uint8_t{2}}})
     {
-        Client::PersonalShop::OpenTheShopDialog(Runtime(), Client::PersonalShop::ShopPriceMode);
+        Client::PersonalShop::OpenTheShopDialog(shop->world, Client::PersonalShop::ShopPriceMode);
         Client::Ui::TypeInTheEdit(shop->world.ChatInput().dialogEdit, typed);
         const auto stepped = Dialogs(ShopOkLeft, ShopButtonTop, true);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
@@ -601,7 +601,7 @@ TEST_P(PersonalShopWindowTest, TheShopDialogOkReadsThePrice)
 // dialog change.
 TEST_P(PersonalShopWindowTest, TheShopDialogCancelAnswersNo)
 {
-    Client::PersonalShop::OpenTheShopDialog(Runtime(), Client::PersonalShop::ShopTitleMode);
+    Client::PersonalShop::OpenTheShopDialog(shop->world, Client::PersonalShop::ShopTitleMode);
     Client::Ui::TypeInTheEdit(shop->world.ChatInput().dialogEdit, "Otro");
     shop->world.Trade().warningByte = 0xff;
     auto stepped = Dialogs(ShopCancelRight + 1, ShopButtonTop, true);
@@ -626,7 +626,7 @@ TEST_P(PersonalShopWindowTest, EnterAnswersTheShopDialog)
     for (const auto& [title, answer] : {std::pair<std::string_view, std::uint8_t>{"Del Enter", std::uint8_t{1}},
                                         std::pair<std::string_view, std::uint8_t>{"", std::uint8_t{2}}})
     {
-        Client::PersonalShop::OpenTheShopDialog(Runtime(), Client::PersonalShop::ShopTitleMode);
+        Client::PersonalShop::OpenTheShopDialog(shop->world, Client::PersonalShop::ShopTitleMode);
         Client::Ui::TypeInTheEdit(shop->world.ChatInput().dialogEdit, "no se lee");
         Shops().ownTitle = std::string(title);
         shop->world.GameUi().enterPressed = true;
@@ -643,7 +643,7 @@ TEST_P(PersonalShopWindowTest, EnterAnswersTheShopDialog)
 // without a name, and answer 2 with the title empty.
 TEST_P(PersonalShopWindowTest, TheShopDialogRefusesABadTitle)
 {
-    Client::PersonalShop::OpenTheShopDialog(Runtime(), Client::PersonalShop::ShopTitleMode);
+    Client::PersonalShop::OpenTheShopDialog(shop->world, Client::PersonalShop::ShopTitleMode);
     Client::Ui::TypeInTheEdit(shop->world.ChatInput().dialogEdit, "Mal  ");
     LetterMeasure letters;
     Client::Ui::GameUiContext context = Context(ShopOkLeft, ShopButtonTop);

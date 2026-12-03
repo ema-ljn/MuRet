@@ -151,13 +151,13 @@ Core::Expected<std::uint8_t, std::string> OptionByte(const Kernel::ItemState& it
 }
 
 Core::Expected<std::uint32_t, std::string> PriceOf(const Kernel::ItemState& item, const Tables::ItemTable* items,
-                                                   std::int32_t mode, const Kernel::WorldRuntime& runtime,
+                                                   std::int32_t mode, const Kernel::WorldState& world,
                                                    std::string_view address)
 {
     if (items == nullptr)
         return Core::Unexpected(std::format("{}: 0x54d0f0 sin Item.bmd ([0x7758550])", address));
-    const Items::PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
-                                     .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
+    const Items::PetPriceLevels pets{.raven = world.PetStats()[Kernel::RavenPetStats].level,
+                                     .horse = world.PetStats()[Kernel::DarkHorsePetStats].level};
     auto price = Items::ItemPrice(item, *items, mode, pets);
     if (!price.HasValue())
         return Core::Unexpected(std::format("{}: {}", address, price.Error()));
@@ -188,7 +188,7 @@ Core::Expected<bool, std::string> WithTheFirstExcellent(const Kernel::ItemState&
 // 0x5fd9c3..0x5fda7b: what has no case of its own.
 Core::Expected<void, std::string> CountTheRest(Tally& tally, ChaosMixState& mix, const Kernel::ItemState& item,
                                                std::int32_t level, bool& checksLuck, const Tables::ItemTable* items,
-                                               const Kernel::WorldRuntime& runtime)
+                                               const Kernel::WorldState& world)
 {
     const std::int32_t type = Signed(item.id);
     bool found = false;
@@ -219,7 +219,7 @@ Core::Expected<void, std::string> CountTheRest(Tally& tally, ChaosMixState& mix,
         return {};
     }
     ++tally.excellent;
-    auto price = PriceOf(item, items, Items::ShopGridPrice, runtime, "0x5fda65");
+    auto price = PriceOf(item, items, Items::ShopGridPrice, world, "0x5fda65");
     if (!price.HasValue())
         return Core::Unexpected(price.Error());
     tally.excellentPrices += price.Value();
@@ -229,11 +229,11 @@ Core::Expected<void, std::string> CountTheRest(Tally& tally, ChaosMixState& mix,
 // 0x5fd7f7..0x5fda99: the first-level wings, with their price and the wings' option. Then it checks luck without
 // looking at [EBP − 8], in the local variable [EBP − 0x11] (and in 0x7d2dc9c if the level turned it on).
 Core::Expected<void, std::string> CountTheWings(Tally& tally, ChaosMixState& mix, const Kernel::ItemState& item,
-                                                const Tables::ItemTable* items, const Kernel::WorldRuntime& runtime)
+                                                const Tables::ItemTable* items, const Kernel::WorldState& world)
 {
     ++tally.wings;
     mix.mixWingOption = 0;
-    auto price = PriceOf(item, items, Items::ShopGridPrice, runtime, "0x5fd814");
+    auto price = PriceOf(item, items, Items::ShopGridPrice, world, "0x5fd814");
     if (!price.HasValue())
         return Core::Unexpected(price.Error());
     tally.wingsPrice = price.Value();
@@ -335,7 +335,7 @@ bool CountByType(Tally& tally, const Kernel::ItemState& item, std::int32_t level
 
 // A cell with a type and +0x3c (0x5fd5bd..0x5fd7b7).
 Core::Expected<void, std::string> CountTheItem(Tally& tally, ChaosMixState& mix, const Kernel::ItemState& item,
-                                               const Tables::ItemTable* items, const Kernel::WorldRuntime& runtime)
+                                               const Tables::ItemTable* items, const Kernel::WorldState& world)
 {
     ++tally.total;
     // 0x5fd5ca..0x5fd60d: the largest width and height.
@@ -364,7 +364,7 @@ Core::Expected<void, std::string> CountTheItem(Tally& tally, ChaosMixState& mix,
                                           ++tally.excellentWeapons;
                                       else if (type >= WeaponsEnd)
                                           ++tally.excellentArmors;
-                                      auto price = PriceOf(item, items, Items::InventoryPrice, runtime, "0x5fd671");
+                                      auto price = PriceOf(item, items, Items::InventoryPrice, world, "0x5fd671");
                                       if (!price.HasValue())
                                           return Core::Unexpected(price.Error());
                                       mix.mixExcellentValue = static_cast<std::int32_t>(
@@ -393,14 +393,14 @@ Core::Expected<void, std::string> CountTheItem(Tally& tally, ChaosMixState& mix,
     }
     if (InRange(type, FirstWings, LastFirstWings))
     {
-        if (auto wings = CountTheWings(tally, mix, item, items, runtime); !wings.HasValue())
+        if (auto wings = CountTheWings(tally, mix, item, items, world); !wings.HasValue())
             return wings;
         checksLuck = true;
         luckIsGlobal = false;
     }
     else if (!CountByType(tally, item, level))
     {
-        if (auto rest = CountTheRest(tally, mix, item, level, checksLuck, items, runtime); !rest.HasValue())
+        if (auto rest = CountTheRest(tally, mix, item, level, checksLuck, items, world); !rest.HasValue())
             return rest;
     }
     // 0x5fd785..0x5fd7b7: luck.
@@ -586,7 +586,7 @@ Core::Expected<std::int32_t, std::string> ChaosMixKind(Kernel::WorldState& world
     {
         if (item.id == NoItem || static_cast<std::int32_t>(item.occupied) <= 0)
             continue;
-        if (auto counted = CountTheItem(tally, mix, item, items, runtime); !counted.HasValue())
+        if (auto counted = CountTheItem(tally, mix, item, items, world); !counted.HasValue())
             return Core::Unexpected(counted.Error());
     }
     if (const std::optional<std::int32_t> kind = KindByTotal(tally, mix))

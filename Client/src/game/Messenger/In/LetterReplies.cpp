@@ -125,7 +125,7 @@ class OldWindowsFromAPacket
 public:
     explicit OldWindowsFromAPacket(const Chat::ChatReceiveContext& context)
         : m_texts(OldWindowTextsOf(context.texts)), m_measure(OldWindowMeasureOf(context)),
-          m_globals(Ui::OldWindowGlobalsOf(context.world.Runtime()))
+          m_globals(Ui::OldWindowGlobalsOf(context.world))
     {
         m_view.texts = &m_texts;
         m_view.measure = m_measure ? &*m_measure : nullptr;

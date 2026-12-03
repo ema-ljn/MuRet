@@ -72,8 +72,8 @@ TEST(LoginActorTest, MapCleanupForgetsTheNamedBonesOfTheKilled)
     world->Actors()[0].key = 7;
     world->Actors()[1].alive = true;
     world->Actors()[1].key = 8;
-    Client::Actors::NameABone(world->Runtime(), 0, "Hueso_Uno", 3);
-    Client::Actors::NameABone(world->Runtime(), 1, "Hueso_Dos", 4);
+    Client::Actors::NameABone(*world, 0, "Hueso_Uno", 3);
+    Client::Actors::NameABone(*world, 1, "Hueso_Dos", 4);
     Client::Session::KillOtherActors(*world, 7);
     ASSERT_EQ(world->NamedBones().size(), 1u);
     EXPECT_EQ(world->NamedBones()[0].actor, 0u);

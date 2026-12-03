@@ -10,7 +10,7 @@
 #include "Models/Skeleton.h"
 #include "Actors/ActorConstruction.h"
 #include "Kernel/ActorState.h"
-#include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 
 #include <array>
 #include <cmath>
@@ -78,7 +78,7 @@ void PutTheAction(Kernel::ActorState& actor, std::uint8_t action)
 }
 
 // 0x42d890(c, c): outside map 30, 0. In map 30, by +0x376.
-bool FinishTheCastleObject(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldRuntime& runtime,
+bool FinishTheCastleObject(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldState& world,
                            Maps::MapId map)
 {
     if (map != CastleMap)
@@ -113,7 +113,7 @@ bool FinishTheCastleObject(Kernel::ActorState& actor, const Models::Skeleton& sk
             PutTheAction(actor, OpenedAction);
             constexpr std::uint8_t Opened = 2;
             constexpr std::int32_t OpenedTime = 0x12c;
-            runtime.castleFlags.castleByte7239d8 = Opened;
+            world.CastleFlags().castleByte7239d8 = Opened;
             actor.byte110 = 1;
             actor.dword100 = OpenedTime;
             return true;
@@ -150,7 +150,7 @@ float ModelSpeedOf(std::uint16_t type, std::uint8_t action, float frame, float s
 
 Core::Expected<ModelActionEnd, std::string> FinishTheModelAction(Kernel::ActorState& actor,
                                                                  const Models::Skeleton& skeleton,
-                                                                 Kernel::WorldRuntime& runtime, Maps::MapId map,
+                                                                 Kernel::WorldState& world, Maps::MapId map,
                                                                  Crt::CrtRandom& random)
 {
     const std::uint16_t type = actor.type;
@@ -159,7 +159,7 @@ Core::Expected<ModelActionEnd, std::string> FinishTheModelAction(Kernel::ActorSt
         actor.animation.action = 1;
         return ModelActionEnd::Done;
     }
-    if (FinishTheCastleObject(actor, skeleton, runtime, map))
+    if (FinishTheCastleObject(actor, skeleton, world, map))
         return ModelActionEnd::AdvanceAgain;
     if (map == DungeonMap && type == DungeonModel)
     {

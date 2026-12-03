@@ -269,8 +269,7 @@ Core::Expected<bool, std::string> GuildPanels::Answer(Ui::PanelDialogOwner owner
 
 Core::Expected<void, std::string> GuildPanels::StepTheDialog(const Ui::GameUiContext& frame)
 {
-    Kernel::WorldRuntime& runtime = m_world.Runtime();
-    const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(runtime);
+    const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(m_world);
     Ui::PanelDialogState& dialog = m_world.Panels().delegated.panelDialog;
     const Ui::PanelDialogAnswer answer = [this](Ui::PanelDialogOwner owner, std::uint32_t reason)
     { return Answer(owner, reason); };

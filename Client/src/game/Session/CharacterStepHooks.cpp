@@ -161,9 +161,9 @@ CharacterStepHooks::FinishTheTurnedNpc(Kernel::ActorState& actor, std::size_t sl
 
 Core::Expected<Actors::ModelActionEnd, std::string>
 CharacterStepHooks::FinishTheModelAction(Kernel::ActorState& actor, const Models::Skeleton& skeleton,
-                                         Kernel::WorldRuntime& runtime, Maps::MapId map, Crt::CrtRandom& random) const
+                                         Kernel::WorldState& world, Maps::MapId map, Crt::CrtRandom& random) const
 {
-    auto end = Monsters::FinishTheModelAction(actor, skeleton, runtime, map, random);
+    auto end = Monsters::FinishTheModelAction(actor, skeleton, world, map, random);
     if (!end.HasValue())
         return Core::Unexpected(std::move(end).Error());
     return StepEndOf(end.Value());

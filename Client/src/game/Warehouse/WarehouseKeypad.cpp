@@ -235,7 +235,7 @@ Core::Expected<void, std::string> Confirm(const Ui::GameUiContext& context, Ui::
         // 0x5e7d80..0x5e7e1e: the typed digits to 0x78aba07, the keypad shuffled as in 0x5e7aa0 and the mode at 5.
         std::ranges::copy_n(context.world.WarehouseLock().typedNumber.begin(),
                             static_cast<std::ptrdiff_t>(npc.newPassword.size()), npc.newPassword.begin());
-        Client::Npc::OpenTheKeypad(runtime, context.random, RepeatPasswordMode);
+        Client::Npc::OpenTheKeypad(context.world, context.random, RepeatPasswordMode);
         return {};
     case 5:
         // 0x5e7e23..0x5e7e8b: a four-byte memcmp; when equal, its atoi in 0x78abb24, the typed digits at 0 and the mode

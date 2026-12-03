@@ -8,7 +8,6 @@
 #include "Ui/OldWindowRuntime.h"
 #include "Items/InventoryMoves.h"
 #include "Kernel/ActorState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Movement/GameMovement.h"
 #include "Npc/NpcTalk.h"
@@ -48,14 +47,14 @@ Hero::HeroArrivalContext ArrivalContextOf(const Movement::HeroMovementContext& c
 }
 } // namespace
 
-bool HeroMovementHooks::CameraTourRunning(const Kernel::WorldRuntime& runtime) const
+bool HeroMovementHooks::CameraTourRunning(const Kernel::WorldState& world) const
 {
-    return Events::Crywolf::CameraTourRunning(runtime.cameraTour);
+    return Events::Crywolf::CameraTourRunning(world.CameraTour());
 }
 
-Ui::OldWindowGlobals HeroMovementHooks::OldWindowGlobalsOf(Kernel::WorldRuntime& runtime) const
+Ui::OldWindowGlobals HeroMovementHooks::OldWindowGlobalsOf(Kernel::WorldState& world) const
 {
-    return Ui::OldWindowGlobalsOf(runtime);
+    return Ui::OldWindowGlobalsOf(world);
 }
 
 std::int32_t HeroMovementHooks::WorldWidth(const Movement::HeroMovementContext& context) const
@@ -81,10 +80,10 @@ Core::Expected<void, std::string> HeroMovementHooks::ClosePanel(const Movement::
     return {};
 }
 
-void HeroMovementHooks::CloseTheSerialEntry(Kernel::WorldRuntime& runtime) const
+void HeroMovementHooks::CloseTheSerialEntry(Kernel::WorldState& world) const
 {
-    if (runtime.panels.field78abb00 == Events::SerialNumberWindow)
-        Events::CloseTheSerialEntry(runtime);
+    if (world.Panels().field78abb00 == Events::SerialNumberWindow)
+        Events::CloseTheSerialEntry(world);
 }
 
 Core::Expected<bool, std::string> HeroMovementHooks::IsAttackable(const Kernel::WorldState& world,

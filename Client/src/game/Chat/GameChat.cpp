@@ -145,9 +145,9 @@ void HideTheDialogEdit(Ui::ChatInputState& input)
 
 // 0x4b8886..0x4b88e2: with 0x77f3b6b at 0, the 0x100 bytes of the field in use and its length at 0, and the chat
 // closed; with the serial number input (0x77f3b6b), nothing (0x4b888f).
-void ForgetWhatWasTyped(const Kernel::WorldRuntime& runtime, Ui::ChatInputState& input, Ui::GameUiState& ui)
+void ForgetWhatWasTyped(const Kernel::WorldState& world, Ui::ChatInputState& input, Ui::GameUiState& ui)
 {
-    if (runtime.serialEntry)
+    if (world.SerialEntry())
         return;
     input.messageBuffer.fill('\0');
     input.messageLength = 0;
@@ -671,7 +671,7 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     {
         context.world.ChatInput().typedMoney = Crt::Atoi(Ui::CStringOf(input.messageBuffer));
         HideTheDialogEdit(input);
-        ForgetWhatWasTyped(runtime, input, ui);
+        ForgetWhatWasTyped(context.world, input, ui);
         return {};
     }
     // 0x4b55b3..0x4b560f: with 0x78aba60 at 1, what was typed is the personal shop's title and is not said: with
@@ -684,7 +684,7 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
             context.world.PersonalShop().ownTitle = std::string(typed);
         else if (auto said = AddNotice(context, BadShopTitleText, Ui::SystemMessage, "0x4b5607"); !said.HasValue())
             return said;
-        ForgetWhatWasTyped(runtime, input, ui);
+        ForgetWhatWasTyped(context.world, input, ui);
         return {};
     }
     // 0x4b5614..0x4b561e and 0x4b8888: with the serial number input (0x77f3b6b), nothing more: it is not said, the
@@ -700,7 +700,7 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     Ui::SetTheChatFields(input, std::string_view{}, std::nullopt);
     Ui::ShowTheChatFields(input, Hide, &context.world.GameUi().focusedList);
     Ui::ScrollTheLog(runtime.chat.log, ui.chatModes, ScrollAfterSaying);
-    ForgetWhatWasTyped(runtime, input, ui);
+    ForgetWhatWasTyped(context.world, input, ui);
     return {};
 }
 

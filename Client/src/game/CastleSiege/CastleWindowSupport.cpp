@@ -88,11 +88,11 @@ Core::Expected<void, std::string> CancelPopup(Kernel::WorldState& world, const C
     return Ui::CancelThePanelDialog(world.Panels().delegated.panelDialog, answerer);
 }
 
-void ConsumeClick(Kernel::WorldRuntime& runtime)
+void ConsumeClick(Kernel::WorldState& world)
 {
-    runtime.mouse.pendingClick = false;
-    runtime.mouse.updateTime = 0;
-    runtime.mouse.updateTimeMax = 6;
+    world.Mouse().pendingClick = false;
+    world.Mouse().updateTime = 0;
+    world.Mouse().updateTimeMax = 6;
 }
 
 // 0x64b400, through 0x64b700.

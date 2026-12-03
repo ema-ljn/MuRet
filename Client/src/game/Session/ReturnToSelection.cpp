@@ -78,11 +78,11 @@ Core::Expected<void, std::string> ReleaseTheGame(const Kernel::WorldEntryResourc
 }
 
 // 0x42fdc0. Con 2 precede a 0x61eef0; con 1 va después.
-void ResetTheInterface(Kernel::WorldRuntime& runtime)
+void ResetTheInterface(Kernel::WorldState& world)
 {
     // Los globales de la interfaz de Crywolf a su valor inicial, el estado (0x42fe32), la etapa (0x723c05) y
     // 0x723c08 en 0 y el NPC elegido de la llegada (0x6c8e54, 0x42fdf8) en −1 (CL9 hito 11).
-    Events::Crywolf::In::ResetTheCrywolfInterface(runtime);
+    Events::Crywolf::In::ResetTheCrywolfInterface(world);
 }
 
 // 0x4c2480: los callbacks de red observan el estado en sus dos sitios nativos.
@@ -176,25 +176,25 @@ Core::Expected<void, std::string> RestoreTheCursor(const Kernel::WorldEntryResou
         {.world = resources.world, .random = resources.cloth.random, .services = services});
 }
 
-void StopAudioForSceneReturn(Kernel::WorldRuntime& runtime)
+void StopAudioForSceneReturn(Kernel::WorldState& world)
 {
-    if (runtime.audio == nullptr)
+    if (world.AudioPlayback() == nullptr)
         return;
-    Music::StopTheWorldMusic(runtime.music);
+    Music::StopTheWorldMusic(world.Music());
     for (std::int32_t sound = 0; sound < 0x27e; ++sound)
-        runtime.StopSound(Audio::SoundId{sound}, true);
+        world.StopSound(Audio::SoundId{sound}, true);
 }
 } // namespace
 
 Core::Expected<void, std::string> PrepareReturnToSelection(const Kernel::WorldEntryResources& resources)
 {
     // 0x4c3626..0x4c363a: sonidos, cursor vacío, 0x61eef0 y 0x42fdc0.
-    StopAudioForSceneReturn(resources.world.Runtime());
+    StopAudioForSceneReturn(resources.world);
     if (auto restored = RestoreTheCursor(resources); !restored.HasValue())
         return restored;
     if (auto released = ReleaseTheGame(resources); !released.HasValue())
         return released;
-    ResetTheInterface(resources.world.Runtime());
+    ResetTheInterface(resources.world);
     resources.world.OrderedScene() = Kernel::SceneId::CharacterSelect; // 0x4c363f
     return {};
 }
@@ -220,8 +220,8 @@ Core::Expected<void, std::string> PrepareReturnToServerList(const Kernel::WorldE
     // 0x4c275c..0x4c2779: sólo en escena 5, pero ANTES de comprobar el cifrado.
     if (!resources.scene || resources.scene() != Kernel::SceneId::Game)
         return {};
-    ResetTheInterface(resources.world.Runtime());
-    StopAudioForSceneReturn(resources.world.Runtime());
+    ResetTheInterface(resources.world);
+    StopAudioForSceneReturn(resources.world);
     if (auto restored = RestoreTheCursor(resources); !restored.HasValue())
         return restored;
     return ReleaseTheGame(resources);

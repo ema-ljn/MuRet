@@ -19,7 +19,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Player/OwnDamage.h"
 #include "Player/OwnStatHelpers.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/GameWindowDrawing.h"

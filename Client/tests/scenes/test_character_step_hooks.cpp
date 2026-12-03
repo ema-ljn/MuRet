@@ -107,7 +107,7 @@ public:
     {
         return Record("FinishTheTurnedNpc");
     }
-    Expected<ModelActionEnd, std::string> FinishTheModelAction(ActorState&, const Skeleton&, WorldRuntime&,
+    Expected<ModelActionEnd, std::string> FinishTheModelAction(ActorState&, const Skeleton&, WorldState&,
                                                                Client::Maps::MapId, CrtRandom&) const override
     {
         if (auto recorded = Record("FinishTheModelAction"); !recorded.HasValue())

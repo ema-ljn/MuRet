@@ -1015,7 +1015,7 @@ protected:
     Client::Ui::OldWindow* OpenTheWriteWindow(Game& game, const Client::Kernel::WorldEntryResources& resources)
     {
         auto view = View(game, resources);
-        auto globals = Client::Ui::OldWindowGlobalsOf(game.world.Runtime());
+        auto globals = Client::Ui::OldWindowGlobalsOf(game.world);
         auto created = Client::Ui::CreateTheOldWindow(
             game.world.OldWindows(),
             Client::Ui::OldWindowRequest{
@@ -1148,7 +1148,7 @@ TEST_F(LetterPortraitWindowsTest, TheStepFollowsZoomsAndTurns)
     Client::Ui::OldWindowManager& manager = game->world.OldWindows();
     game->Hero().byte360 = 4;
     game->world.GameUi().field78abaac = 1;
-    const auto globals = Client::Ui::OldWindowGlobalsOf(game->world.Runtime());
+    const auto globals = Client::Ui::OldWindowGlobalsOf(game->world);
     auto view = View(*game, resources);
     view.mouseX = part.base.x + part.base.width / 2;
     view.mouseY = part.base.y + part.base.height / 3;

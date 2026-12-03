@@ -237,17 +237,16 @@ Result StepTheSerialNumber(const Ui::GameUiContext& context)
 
 // 0x4dd8f2..0x4dd8fe, 0x56b719..0x56b725 and 0x5e74a3..0x5e74b0: the zen mode (0x77f3b6a), the typed zen (0x77f3b6c)
 // and 0x78abacc at 0.
-void ForgetTheMoneyField(Kernel::WorldRuntime& runtime)
+void ForgetTheMoneyField(Kernel::WorldState& world)
 {
-    runtime.chatInput.moneyField = 0;
-    runtime.chatInput.typedMoney = 0;
-    runtime.trade.field78abacc = 0;
+    world.ChatInput().moneyField = 0;
+    world.ChatInput().typedMoney = 0;
+    world.Trade().field78abacc = 0;
 }
 
 // 0x5e7255..0x5e74c6: the close button.
 Result StepTheCloseButton(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::MouseState& mouse = context.world.Mouse();
     if (!InBox(context.mouseX, context.mouseY, context.world.Hud().inventoryX + CloseLeft,
                context.world.Hud().inventoryY + CloseTop, CloseSize, CloseSize) ||
@@ -265,7 +264,7 @@ Result StepTheCloseButton(const Ui::GameUiContext& context, Ui::PanelRegistry& p
     Ui::ResetTheTextBuffers(context.world.ChatInput(), false);
     // 0x5e749c..0x5e74b6.
     context.world.GameUi().chatOpen = false;
-    ForgetTheMoneyField(runtime);
+    ForgetTheMoneyField(context.world);
     context.world.SerialEntry() = false;
     // 0x5e74bf: SetFocus([0x5763544]), with 0x6c7b8c at 1. 0x553570 (0x5535bd) already emptied the EDIT's text.
     context.world.ChatInput().focus = Ui::ChatFocus::Game;
@@ -501,29 +500,29 @@ Result DrawTheCount(Ui::GameHudContext& context, std::int32_t window, std::size_
 }
 } // namespace
 
-void OpenTheSerialEntry(Kernel::WorldRuntime& runtime)
+void OpenTheSerialEntry(Kernel::WorldState& world)
 {
-    runtime.events.serial = {};
-    Ui::ResetTheTextBuffers(runtime.chatInput, false);
-    runtime.ui.chatOpen = false;
-    ForgetTheMoneyField(runtime);
-    runtime.chatInput.dialogFieldLimit = SerialFieldLimit;
-    runtime.chatInput.fieldCount = 1;
-    runtime.serialEntry = true;
+    world.Runtime().events.serial = {};
+    Ui::ResetTheTextBuffers(world.ChatInput(), false);
+    world.GameUi().chatOpen = false;
+    ForgetTheMoneyField(world);
+    world.ChatInput().dialogFieldLimit = SerialFieldLimit;
+    world.ChatInput().fieldCount = 1;
+    world.SerialEntry() = true;
 }
 
-void CloseTheSerialEntry(Kernel::WorldRuntime& runtime)
+void CloseTheSerialEntry(Kernel::WorldState& world)
 {
-    Ui::ChatInputState& input = runtime.chatInput;
+    Ui::ChatInputState& input = world.ChatInput();
     input.field = Ui::MessageField;
     input.messageBuffer.fill('\0');
     input.messageLength = 0;
     // 0x56b6f6..0x56b70d: vtable + 0x4c with 0 of the two EDITs, [0x5763504] and [0x5763508].
     input.dialogEdit.text.SetText({});
     input.numberField.text.SetText({});
-    runtime.ui.chatOpen = false;
-    ForgetTheMoneyField(runtime);
-    runtime.serialEntry = false;
+    world.GameUi().chatOpen = false;
+    ForgetTheMoneyField(world);
+    world.SerialEntry() = false;
 }
 
 Core::Expected<void, std::string> StepTheEventChipWindow(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)

@@ -143,12 +143,12 @@ protected:
                                                                     .measure = &m_letters,
                                                                     .screen = Client::Core::PixelSize{640, 480},
                                                                     .texts = &m_texts},
-                                                 Client::Ui::OldWindowGlobalsOf(Runtime()), View());
+                                                 Client::Ui::OldWindowGlobalsOf(*m_world), View());
     }
 
     Client::Core::Expected<void, std::string> StepTheWindows()
     {
-        return Client::Ui::StepTheOldWindows(Manager(), Client::Ui::OldWindowGlobalsOf(Runtime()), View());
+        return Client::Ui::StepTheOldWindows(Manager(), Client::Ui::OldWindowGlobalsOf(*m_world), View());
     }
 
     [[nodiscard]] Client::Kernel::WorldRuntime& Runtime()

@@ -454,7 +454,6 @@ private:
     Core::Expected<void, std::string> ApplyOnTheActor(const MonsterStep& step)
     {
         Kernel::ActorState& actor = Actor();
-        Kernel::WorldRuntime& runtime = m_resources.world.Runtime();
         switch (step.kind)
         {
         case MonsterStepKind::Write:
@@ -519,7 +518,7 @@ private:
             return {};
         }
         case MonsterStepKind::BoneName:
-            Actors::NameABone(runtime, *m_index, step.text, step.value);
+            Actors::NameABone(m_resources.world, *m_index, step.text, step.value);
             return {};
         default:
             return Core::Unexpected(std::format("{:#x}: paso sin portar", step.address));

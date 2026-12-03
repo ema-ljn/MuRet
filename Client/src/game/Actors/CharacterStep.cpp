@@ -507,8 +507,8 @@ Core::Expected<void, std::string> StepTheAnimation(Kernel::ActorState& actor, st
         }
         // 0x4fce5e: the other models, to 0x4fcbb0. AdvanceTheBody already found the model.
         const Models::Skeleton& skeleton = *ModelSkeletonOf(actor, context);
-        const auto end = context.hooks->FinishTheModelAction(actor, skeleton, context.world.Runtime(),
-                                                             context.world.CurrentMap(), context.random);
+        const auto end = context.hooks->FinishTheModelAction(actor, skeleton, context.world, context.world.CurrentMap(),
+                                                             context.random);
         if (!end.HasValue())
         {
             return Core::Unexpected(end.Error());

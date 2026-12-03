@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/WorldState.h"
 #include "Maps/MapId.h"
 #include "Math/X87.h"
 #include "Models/ObjectState.h"
@@ -203,9 +204,9 @@ void ResetTheObjectCollapse(Kernel::ObjectCollapse& collapse)
     collapse = Kernel::ObjectCollapse{};
 }
 
-void CountDownTheObjectCollapse(Kernel::WorldRuntime& runtime)
+void CountDownTheObjectCollapse(Kernel::ObjectCollapse& collapse)
 {
-    std::int32_t& counter = runtime.objectCollapse.counter;
+    std::int32_t& counter = collapse.counter;
     counter = static_cast<std::int32_t>(static_cast<std::uint32_t>(counter) - 1U);
 }
 

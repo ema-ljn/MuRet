@@ -136,10 +136,10 @@ bool WithinFloat(const Ui::GameUiContext& context, float left, float right, floa
     return x >= left && x <= right && y >= top && y <= bottom;
 }
 
-void LeaveTheMouseTime(Kernel::WorldRuntime& runtime)
+void LeaveTheMouseTime(Kernel::WorldState& world)
 {
-    runtime.mouse.updateTime = 0;
-    runtime.mouse.updateTimeMax = DialogMouseUpdateTimeMax;
+    world.Mouse().updateTime = 0;
+    world.Mouse().updateTimeMax = DialogMouseUpdateTimeMax;
 }
 
 // The waiting dialog becomes the open one (0x6236f0(0) and the MOVs of 0x625a49, 0x625cbc and 0x6284ce).
@@ -307,7 +307,7 @@ Core::Expected<void, std::string> AskTheQuestion(const Ui::GameUiContext& contex
                                          Ui::ServerTimeDialog, nullptr, &arguments);
         !opened.HasValue())
         return opened;
-    LeaveTheMouseTime(runtime);
+    LeaveTheMouseTime(context.world);
     return {};
 }
 
@@ -395,7 +395,7 @@ Core::Expected<void, std::string> StepTheJewelMenu(const Ui::GameUiContext& cont
         CloseTheDialog(context.world.Dialogs());
         OpenAfter(context.world.Dialogs(), button == 0 ? ChoiceDialog : UnmixDialog);
         runtime.chaosMix.jewels.mode = button == 0 ? MixMode : UnmixMode;
-        LeaveTheMouseTime(runtime);
+        LeaveTheMouseTime(context.world);
         break;
     }
     // 0x625abb..0x625b0d.
@@ -421,7 +421,7 @@ Core::Expected<void, std::string> StepTheJewelChoice(const Ui::GameUiContext& co
         if (!Within(context, left, left + KindWidth, KindTop, KindTop + KindHeight))
             continue;
         kind = button != 0 ? SoulKind : BlessKind;
-        LeaveTheMouseTime(runtime);
+        LeaveTheMouseTime(context.world);
         break;
     }
     // 0x625bf9: with BL negative (no jewel), the bundles are not checked.
@@ -535,9 +535,8 @@ Core::Expected<void, std::string> StepTheJewelResult(const Ui::GameUiContext& co
 
 Core::Expected<void, std::string> AnswerTheJewelMix(const Ui::GameUiContext& context, bool yes)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     context.world.Trade().warningByte = yes ? YesAnswer : NoAnswer;
-    LeaveTheMouseTime(runtime);
+    LeaveTheMouseTime(context.world);
     context.world.RequestSound(DialogSound); // (CL10)
     if (!yes)
         return ReturnToTheChoice(context);

@@ -65,7 +65,7 @@ inline constexpr std::uint32_t TextBase = 0x76bd1dc;
 [[nodiscard]] Core::Expected<void, std::string> FailurePopup(const CastleReceiveContext& context,
                                                              std::uint32_t address);
 [[nodiscard]] CastleSender SenderOf(const Ui::GameUiContext& context);
-void ConsumeClick(Kernel::WorldRuntime& runtime);
+void ConsumeClick(Kernel::WorldState& world);
 [[nodiscard]] std::uint32_t CountMarks(Kernel::WorldState& world, Crt::CrtRandom& random, std::uint8_t& depth);
 [[nodiscard]] std::int32_t FirstMark(Kernel::WorldState& world, Crt::CrtRandom& random, std::uint8_t& depth);
 [[nodiscard]] bool HeroCanRegister(Kernel::WorldState& world, Crt::CrtRandom& random);

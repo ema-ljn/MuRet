@@ -570,7 +570,7 @@ Core::Expected<void, std::string> DrawTheTail(Render::ModelBatch& batch, const M
                                                .world = &world,
                                                .slot = slot,
                                                .scan = scan,
-                                               .party = Kernel::PartyMembers(world.Runtime()),
+                                               .party = Kernel::PartyMembers(world),
                                                .actors = world.Actors(),
                                                .worldClock = worldClock,
                                                .map = map,

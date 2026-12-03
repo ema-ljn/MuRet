@@ -243,18 +243,18 @@ Core::Expected<void, std::string> StepTheChat(const Ui::GameUiContext& context)
 // 0x77f3b69 the panels', 0x77f3b68 the guild sign-up's and 0x77f3b6a the zen mode of the 0x73 and of the 0x91's
 // price), the arrows' list at 0, 0x4a5e10 on the window list and the keyboard focus to the game window (SetFocus; the
 // IME of 0x467360, MuRet does not have it).
-void StepTheUnownedClick(Kernel::WorldRuntime& runtime)
+void StepTheUnownedClick(Kernel::WorldState& world)
 {
-    Ui::GameUiState& ui = runtime.ui;
-    if (!runtime.mouse.leftHeld || (ui.hovered != 0 && ui.hovered != Ui::ChatLogId))
+    Ui::GameUiState& ui = world.GameUi();
+    if (!world.Mouse().leftHeld || (ui.hovered != 0 && ui.hovered != Ui::ChatLogId))
         return;
-    runtime.oldWindows.focus = 0;
-    if (ui.chatOpen || runtime.chatInput.otherInput || runtime.chatInput.dialogFieldOn ||
-        runtime.chatInput.moneyField != 0)
+    world.OldWindows().focus = 0;
+    if (ui.chatOpen || world.ChatInput().otherInput || world.ChatInput().dialogFieldOn ||
+        world.ChatInput().moneyField != 0)
         return;
     ui.focusedList = 0;
-    Ui::HideTheWindowList(runtime.oldWindows.windowList);
-    runtime.chatInput.focus = Ui::ChatFocus::Game;
+    Ui::HideTheWindowList(world.OldWindows().windowList);
+    world.ChatInput().focus = Ui::ChatFocus::Game;
 }
 
 // 0x435bd0: the Crywolf interface's step (06 § La interfaz de Crywolf), only on map 34 (0x4303c0). With the results
@@ -271,7 +271,6 @@ Core::Expected<void, std::string> StepTheCrywolfInterface(const Ui::GameUiContex
     constexpr std::int32_t ButtonTop = 0x12c;
     constexpr std::int32_t ButtonBottom = 0x14a;
     constexpr std::int32_t ButtonPushed = 5;
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.world.CurrentMap() != CrywolfMap)
         return {};
     const std::int32_t mouseX = context.mouseX;
@@ -286,7 +285,7 @@ Core::Expected<void, std::string> StepTheCrywolfInterface(const Ui::GameUiContex
         mouse.pendingClick = false;
     }
     return Events::Crywolf::StepTheContractWindow(Events::Crywolf::ContractWindowContext{
-        .runtime = runtime,
+        .world = context.world,
         .map = context.world.CurrentMap(),
         .texts = context.texts,
         .heroPet = context.world.Hero().pet.model,
@@ -298,10 +297,10 @@ Core::Expected<void, std::string> StepTheCrywolfInterface(const Ui::GameUiContex
 // 0x636f04..0x637056: the chat log's corner (0x45a9d0). Outside its window, (−10, 0x65); in it, 0x1a4 tall and x at 0
 // under a window on the left, or 0xba. The queries go in the original's order, which stops at the first open one: the
 // trade's and the NPC shop's take a rand().
-void PlaceTheChatLog(Kernel::WorldRuntime& runtime, Ui::PanelRegistry& panels)
+void PlaceTheChatLog(Kernel::WorldState& world, Ui::PanelRegistry& panels)
 {
-    Ui::ChatLogFrame& frame = runtime.hud.chatFrame;
-    if (runtime.ui.chatModes.placement != 1)
+    Ui::ChatLogFrame& frame = world.Hud().chatFrame;
+    if (world.GameUi().chatModes.placement != 1)
     {
         frame.x = -10;
         frame.y = 0x65;
@@ -384,7 +383,7 @@ public:
     // 0x491080(0x186, 0x106) with the current globals.
     [[nodiscard]] Core::Expected<void, std::string> OpenTheFriendsWindow() const
     {
-        const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(m_context.world.Runtime());
+        const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(m_context.world);
         const Ui::OldWindowStepView view = View();
         return Messenger::OpenTheFriends(Messenger::FriendsOpenContext{.world = m_context.world,
                                                                        .random = m_context.random,
@@ -404,9 +403,8 @@ private:
 // Esc reaches 0x490490 already read by 0x623e70, except with the friends one open (Q-C446).
 Core::Expected<void, std::string> StepTheOldWindows(const Ui::GameUiContext& context, const OldWindowSight& sight)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Ui::OldWindowStepView view = sight.View();
-    const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(runtime);
+    const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(context.world);
     if (auto list = Ui::StepTheWindowList(context.world.OldWindows(), globals, view); !list.HasValue())
         return list;
     return Ui::StepTheOldWindows(context.world.OldWindows(), globals, view);
@@ -796,7 +794,7 @@ Core::Expected<void, std::string> RightClickWithTheShopOpen(const Ui::GameUiCont
     runtime.items.dialogItem = grid.cells[static_cast<std::size_t>(cell)];
     context.world.Cursor().slot78a6758 = cell + FirstPersonalShopSlot;
     if (context.world.PersonalShop().mode == Kernel::OwnShopView && from == Kernel::CursorGrid::PersonalShop)
-        PersonalShop::OpenTheShopDialog(runtime, PersonalShop::ShopPriceMode);
+        PersonalShop::OpenTheShopDialog(context.world, PersonalShop::ShopPriceMode);
     return {};
 }
 
@@ -1576,8 +1574,8 @@ Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& con
                                                      .top = shops.windowY + ShopGridTop,
                                                      .inventoryOpen = false,
                                                      .panels = nullptr},
-                                     [](Kernel::WorldRuntime& shopRuntime)
-                                     { PersonalShop::OpenTheShopDialog(shopRuntime, PersonalShop::ShopPriceMode); });
+                                     [](Kernel::WorldState& shopWorld)
+                                     { PersonalShop::OpenTheShopDialog(shopWorld, PersonalShop::ShopPriceMode); });
         if (!inShop.HasValue())
             return Core::Unexpected(inShop.Error());
         inAGrid = inAGrid || inShop.Value();
@@ -1936,11 +1934,11 @@ void StepTheArrowKey(const Ui::GameUiContext& context, GameKey key, std::int32_t
 // 0x468dab..0x468eb7: one arrow of a chat EDIT under the click. The first step EM_SCROLL and sound 0x19, then the
 // counter (+0xc8) climbs, since the chat EDITs have no parent, and after 0xf EM_SCROLL alone. In a one-line EDIT
 // EM_SCROLL does nothing, so only the sound is left (Q-C1009).
-void StepTheChatEditArrow(Kernel::WorldRuntime& runtime, std::int32_t& counter)
+void StepTheChatEditArrow(Kernel::WorldState& world, std::int32_t& counter)
 {
     if (counter == 0)
     {
-        runtime.RequestSound(ButtonSound);
+        world.RequestSound(ButtonSound);
         counter = 1;
     }
     else if (counter <= ChatEditRepeatSteps)
@@ -1954,7 +1952,6 @@ void StepTheChatEditArrow(Kernel::WorldRuntime& runtime, std::int32_t& counter)
 // does: the mouse in the big rectangle.
 bool StepTheChatEdit(const Ui::GameUiContext& context, const ChatEditPlace& edit)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
     Ui::OldEdit& control =
         edit.field == Ui::WhisperField ? context.world.ChatInput().whisper : context.world.ChatInput().message;
@@ -1980,9 +1977,9 @@ bool StepTheChatEdit(const Ui::GameUiContext& context, const ChatEditPlace& edit
         const std::int32_t upTop = edit.y - ChatEditArrowRise;
         const std::int32_t downTop = edit.y + edit.height - ChatEditArrowDrop;
         if (InRect(context, arrowLeft, upTop, arrowLeft + ChatEditArrowSize, upTop + ChatEditArrowSize))
-            StepTheChatEditArrow(runtime, control.arrowRepeat);
+            StepTheChatEditArrow(context.world, control.arrowRepeat);
         if (InRect(context, arrowLeft, downTop, arrowLeft + ChatEditArrowSize, downTop + ChatEditArrowSize))
-            StepTheChatEditArrow(runtime, control.arrowRepeat);
+            StepTheChatEditArrow(context.world, control.arrowRepeat);
     }
     else
     {
@@ -2131,12 +2128,12 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
             }
         }
     }
-    if (Ui::GameTextInputBusy(runtime))
+    if (Ui::GameTextInputBusy(context.world))
         StepTheChatButtons(context);
     // 0x5a343e..0x5a359a: Q, W and E only without a text field, with all this closed and the hero alive. The trade and
     // NPC shop queries take one rand() each on every step. 0x77f3b68, between 0x40000 and the dialog (0x5a34c3), was
     // already checked by 0x6578e0, the first.
-    if (!Ui::GameTextInputBusy(runtime) && !panels.IsOpen(Ui::TradePanel) && !panels.IsOpen(Ui::WarehousePanel) &&
+    if (!Ui::GameTextInputBusy(context.world) && !panels.IsOpen(Ui::TradePanel) && !panels.IsOpen(Ui::WarehousePanel) &&
         !panels.IsOpen(Ui::NpcShopPanel) && !panels.IsOpen(Ui::ChaosBoxPanel) && !panels.IsOpen(Ui::SecondGuildPanel) &&
         context.world.Dialogs().current == 0 && context.world.Panels().field78abb00 == 0 &&
         !panels.IsOpen(Ui::QuestPanel) && !panels.IsOpen(Ui::EventNpcPanel) &&
@@ -2167,7 +2164,7 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
     }
     // 0x5a4c6e..0x5a5504: the panel letters, B and R, without a text field, without a dialog and with the CS list
     // closed. The first one pressed does its thing and the following ones are not read on this step.
-    if (!Ui::GameTextInputBusy(runtime) && context.world.Dialogs().current == 0 &&
+    if (!Ui::GameTextInputBusy(context.world) && context.world.Dialogs().current == 0 &&
         context.world.Panels().delegated.castleSiegeList == 0)
     {
         struct PanelLetter
@@ -2353,7 +2350,6 @@ Core::Expected<void, std::string> StepTheGameDialogs(const Ui::GameUiContext& co
 
 Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
     // 0x636df2..0x636e04.
     ui.hoveredItem = {};
@@ -2383,7 +2379,7 @@ Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context
         return old;
     if (auto chat = StepTheChat(context); !chat.HasValue())
         return chat;
-    StepTheUnownedClick(runtime);
+    StepTheUnownedClick(context.world);
     // 0x636ed6: 0x5ebca0, does nothing with 0x78abad9 at 0.
     if (auto duel = Social::StepTheDuelRequest(context); !duel.HasValue())
         return duel;
@@ -2400,7 +2396,7 @@ Core::Expected<void, std::string> StepTheGameUi(const Ui::GameUiContext& context
         if (auto objects = panels.StepTheObjectPanels(); !objects.HasValue())
             return objects;
     }
-    PlaceTheChatLog(runtime, panels);
+    PlaceTheChatLog(context.world, panels);
     // 0x63705b.
     if (context.world.Dialogs().current != 0)
         ui.mouseOnUi = 1;

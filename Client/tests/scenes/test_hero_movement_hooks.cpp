@@ -67,15 +67,15 @@ public:
         return m_calls;
     }
 
-    bool CameraTourRunning(const WorldRuntime&) const override
+    bool CameraTourRunning(const WorldState&) const override
     {
         static_cast<void>(Record("CameraTourRunning"));
         return m_tourRunning;
     }
-    Client::Ui::OldWindowGlobals OldWindowGlobalsOf(WorldRuntime& runtime) const override
+    Client::Ui::OldWindowGlobals OldWindowGlobalsOf(WorldState& world) const override
     {
         static_cast<void>(Record("OldWindowGlobalsOf"));
-        return Client::Ui::OldWindowGlobalsOf(runtime);
+        return Client::Ui::OldWindowGlobalsOf(world);
     }
     std::int32_t WorldWidth(const HeroMovementContext&) const override
     {
@@ -91,7 +91,7 @@ public:
     {
         return Record(PanelCall("ClosePanel", panel));
     }
-    void CloseTheSerialEntry(WorldRuntime&) const override
+    void CloseTheSerialEntry(WorldState&) const override
     {
         static_cast<void>(Record("CloseTheSerialEntry"));
     }

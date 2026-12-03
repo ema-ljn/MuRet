@@ -49,10 +49,10 @@ constexpr std::size_t MemberReservation = 1600;
 using Tables::FirstSiegeSkill;
 using Tables::LastSiegeSkill;
 
-bool HasBattleRole(const Kernel::WorldRuntime& runtime, const Kernel::ActorState& hero, bool guildRequired)
+bool HasBattleRole(const Kernel::WorldState& world, const Kernel::ActorState& hero, bool guildRequired)
 {
     const bool role = hero.byte360 == 6 || hero.byte360 == 7 || hero.byte360 == 8 || hero.byte360 == 12;
-    return runtime.castleFlags.siegeActive && role && hero.guildStatus != 0 &&
+    return world.CastleFlags().siegeActive && role && hero.guildStatus != 0 &&
            (!guildRequired || static_cast<std::int16_t>(hero.word1f2) >= 0);
 }
 
@@ -95,10 +95,10 @@ bool InsideInclusive(std::int32_t x, std::int32_t y, std::int32_t left, std::int
     return left <= x && x <= right && top <= y && y <= bottom;
 }
 
-void ConsumeLeft(Kernel::WorldRuntime& runtime)
+void ConsumeLeft(Kernel::WorldState& world)
 {
-    runtime.mouse.pendingClick = false;
-    runtime.mouse.leftHeld = false;
+    world.Mouse().pendingClick = false;
+    world.Mouse().leftHeld = false;
 }
 
 Core::Expected<void, std::string> Send(const Ui::GameUiContext& context, Protocol::Outgoing packet)
@@ -145,13 +145,13 @@ Core::Expected<void, std::string> StepWeapon(const Ui::GameUiContext& context)
             InsideInclusive(x, y, 470 + index * stride, 140, 470 + index * stride + width, bottom))
         {
             runtime.castleSiege.siegeBattleUi.weaponChoice = static_cast<std::uint8_t>(index + 1);
-            ConsumeLeft(runtime);
+            ConsumeLeft(context.world);
         }
     }
     if (count != 0 && context.world.Mouse().pendingClick && InsideInclusive(x, y, 500, 200, 590, 264))
     {
         runtime.castleSiege.siegeBattleUi.weaponChoice = static_cast<std::uint8_t>(count + 1);
-        ConsumeLeft(runtime);
+        ConsumeLeft(context.world);
     }
     if (context.world.Mouse().pendingClick && runtime.castleSiege.siegeBattleUi.weaponChoice != 0 &&
         InsideInclusive(x, y, 470, 330, 620, 378))
@@ -165,7 +165,7 @@ Core::Expected<void, std::string> StepWeapon(const Ui::GameUiContext& context)
     }
     if (context.world.Mouse().pendingClick && 470 <= x && x < 494 && 395 <= y && y < 419)
     {
-        ConsumeLeft(runtime);
+        ConsumeLeft(context.world);
         return CloseWeapon(context);
     }
     return {};
@@ -182,7 +182,7 @@ Core::Expected<void, std::string> StepGate(const Ui::GameUiContext& context)
         context.world.GameUi().mouseOnUi = 1;
     if (context.world.Mouse().pendingClick && 470 <= x && x < 683 && 325 <= y && y < 389)
     {
-        ConsumeLeft(runtime);
+        ConsumeLeft(context.world);
         auto sent =
             Send(context,
                  Protocol::CastleSiege::WriteGate(runtime.castleSiege.siegeBattleUi.gateState != OpenGateFlag ? 1 : 0,
@@ -193,7 +193,7 @@ Core::Expected<void, std::string> StepGate(const Ui::GameUiContext& context)
     }
     if (context.world.Mouse().pendingClick && 470 <= x && x < 494 && 395 <= y && y < 419)
     {
-        ConsumeLeft(runtime);
+        ConsumeLeft(context.world);
         return CloseGate(context);
     }
     return {};
@@ -304,9 +304,8 @@ Core::Expected<void, std::string> StepTheSiegeControls(const Ui::GameUiContext& 
 
 void InitializeTheBattleSkill(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::ActorState& hero = world.Hero();
-    if (!HasBattleRole(runtime, hero, false))
+    if (!HasBattleRole(world, hero, false))
         return;
     std::uint32_t selected = FirstSiegeSkill;
     for (std::uint32_t skill = FirstSiegeSkill; skill <= LastSiegeSkill; ++skill)
@@ -322,9 +321,8 @@ void InitializeTheBattleSkill(Kernel::WorldState& world, Crt::CrtRandom& random)
 
 Core::Expected<void, std::string> StepTheBattleSkill(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::ActorState& hero = context.world.Hero();
-    if (!HasBattleRole(runtime, hero, false))
+    if (!HasBattleRole(context.world, hero, false))
         return {};
     auto cost = SkillCost(context);
     if (!cost.HasValue())
@@ -349,7 +347,7 @@ Core::Expected<void, std::string> StepTheBattleSkillChoice(const Ui::GameUiConte
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::ActorState& hero = context.world.Hero();
-    if (!HasBattleRole(runtime, hero, true))
+    if (!HasBattleRole(context.world, hero, true))
         return {};
     const std::int32_t x = context.mouseX;
     const std::int32_t y = context.mouseY;
@@ -358,12 +356,12 @@ Core::Expected<void, std::string> StepTheBattleSkillChoice(const Ui::GameUiConte
     std::uint8_t& pressed = runtime.castleSiege.siegeBattleUi.skillPressed;
     if (context.world.GameUi().wheel > 0 || (43 <= x && x < 56 && 4 <= y && y < 15 && context.world.Mouse().leftHeld))
     {
-        ConsumeLeft(runtime);
+        ConsumeLeft(context.world);
         pressed = 1;
     }
     if (context.world.GameUi().wheel < 0 || (43 <= x && x < 56 && 17 <= y && y < 29 && context.world.Mouse().leftHeld))
     {
-        ConsumeLeft(runtime);
+        ConsumeLeft(context.world);
         pressed = 2;
     }
     if (context.world.GameUi().wheel == 0 && pressed == 0)

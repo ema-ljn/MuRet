@@ -221,7 +221,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
         // altar's state and go on at 0x569573, without the C1 30; without an elf, the C1 30 of 0x567c2d; another
         // target, 0x568288's.
         const auto click =
-            Events::Crywolf::ClickTheCrywolfAltar(runtime, context.world.CurrentMap(), context.texts, hero, npc);
+            Events::Crywolf::ClickTheCrywolfAltar(context.world, context.world.CurrentMap(), context.texts, hero, npc);
         if (!click.HasValue())
             return Core::Unexpected(click.Error());
         if (click.Value() != Events::Crywolf::AltarClick::Contract)

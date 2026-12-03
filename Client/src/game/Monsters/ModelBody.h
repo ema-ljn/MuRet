@@ -26,6 +26,7 @@ struct Skeleton;
 namespace Client::Kernel
 {
 struct ActorState;
+class WorldState;
 struct WorldRuntime;
 } // namespace Client::Kernel
 
@@ -51,7 +52,7 @@ enum class ModelActionEnd : std::uint8_t
 // 0x52e810, CL9 milestone 3; with +0x38a at 1, nothing), actions 1, 3, 4, 5, 8, 9 and 0xb to 0; 0x1ce and 0x1cf, rand()
 // % 16 under 12 to 0 and otherwise to 1 + rand() % 2; the NewFace nothing; the others to rand() % 2.
 [[nodiscard]] GAME_API Core::Expected<ModelActionEnd, std::string>
-FinishTheModelAction(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldRuntime& runtime,
+FinishTheModelAction(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldState& world,
                      Maps::MapId map, Crt::CrtRandom& random);
 
 // 0x4ea190(c) from 0x5068e3, with a model other than 0x20a: action 6 does not touch the head's target; action 0 draws

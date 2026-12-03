@@ -123,11 +123,11 @@ TEST_F(ObjectCollapseTest, TheRequestOnlyActsOnItsMap)
     Request().type = -1;
     EXPECT_FALSE(Client::Events::ObjectCollapseActive(Request(), m_map));
     Request().type = Gate;
-    Client::Events::CountDownTheObjectCollapse(Runtime());
+    Client::Events::CountDownTheObjectCollapse(Request());
     EXPECT_EQ(Request().counter, -1);
     EXPECT_FALSE(Client::Events::ObjectCollapseActive(Request(), m_map));
     Request().counter = std::numeric_limits<std::int32_t>::min();
-    Client::Events::CountDownTheObjectCollapse(Runtime());
+    Client::Events::CountDownTheObjectCollapse(Request());
     EXPECT_EQ(Request().counter, std::numeric_limits<std::int32_t>::max());
 
     // Requested for 11 with the hero in Lorencia or Devias: neither the gate nor 9 and 10 move.
@@ -167,7 +167,7 @@ TEST_F(ObjectCollapseTest, TheGateStartsFallingAtTwenty)
     WorldObject second = Object(Gate);
     second.transform.angles.x = 10.0f;
     Runtime().lastSoundId = Client::Audio::SoundId{0};
-    Client::Events::CountDownTheObjectCollapse(Runtime());
+    Client::Events::CountDownTheObjectCollapse(Request());
     ASSERT_TRUE(Collapse(second).HasValue());
     EXPECT_EQ(second.transform.angles.x, 12.5f);
     EXPECT_EQ(Request().delay, 4.0f);

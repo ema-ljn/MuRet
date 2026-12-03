@@ -324,7 +324,7 @@ Core::Expected<void, std::string> StepTheObjects(GameFrame& frame)
     {
         if (auto walked = WorldObjects::WalkTheObjectSectors(objects, {}, collapse); !walked.HasValue())
             return Core::Unexpected(walked.Error() + ", en el " + MapText(map));
-        Events::CountDownTheObjectCollapse(world.Runtime());
+        Events::CountDownTheObjectCollapse(world.ObjectCollapse());
         return {};
     }
     if (!HasTheObjectCases(map, preludes.Value()))
@@ -338,7 +338,7 @@ Core::Expected<void, std::string> StepTheObjects(GameFrame& frame)
         !stepped.HasValue())
         return Core::Unexpected(stepped.Error() + ", en el " + MapText(map));
     // 0x606610..0x606618: the collapse count, at the end of each step.
-    Events::CountDownTheObjectCollapse(world.Runtime());
+    Events::CountDownTheObjectCollapse(world.ObjectCollapse());
     return {};
 }
 } // namespace Client::Scenes

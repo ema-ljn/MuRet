@@ -503,7 +503,7 @@ TEST_F(EventChipWindowTest, TheSerialEntryOpensAndCloses)
     chat.moneyField = 1;
     chat.typedMoney = 500;
     trade.field78abacc = 2;
-    Client::Events::OpenTheSerialEntry(Runtime());
+    Client::Events::OpenTheSerialEntry(*world);
     EXPECT_EQ(Runtime().events.serial[0], std::byte{0});
     EXPECT_FALSE(world->GameUi().chatOpen);
     EXPECT_EQ(chat.messageBuffer[0], '\0');
@@ -525,7 +525,7 @@ TEST_F(EventChipWindowTest, TheSerialEntryOpensAndCloses)
     chat.moneyField = 1;
     chat.typedMoney = 500;
     trade.field78abacc = 2;
-    Client::Events::CloseTheSerialEntry(Runtime());
+    Client::Events::CloseTheSerialEntry(*world);
     EXPECT_EQ(chat.field, Client::Ui::MessageField);
     EXPECT_EQ(chat.messageBuffer[0], '\0');
     EXPECT_EQ(chat.whisperBuffer[0], 'w');

@@ -18,6 +18,7 @@ namespace Client::Kernel
 {
 struct ActorState;
 struct CrywolfGlobals;
+class WorldState;
 struct WorldRuntime;
 } // namespace Client::Kernel
 
@@ -61,7 +62,7 @@ struct ContractMessage
 // which 0x39 turns into 1. Line 0 empties line 1; at the end, 0x723be0 = value. Outside its guard it does nothing.
 // Stops without the text, with a line or an altar outside its tables, or with a text of 200 bytes or more, which would
 // overwrite what follows the line (the strcpy and wsprintfA have no bound).
-[[nodiscard]] GAME_API Core::Expected<void, std::string> ShowTheContractMessage(Kernel::WorldRuntime& runtime,
+[[nodiscard]] GAME_API Core::Expected<void, std::string> ShowTheContractMessage(Kernel::WorldState& world,
                                                                                 Maps::MapId map,
                                                                                 const Tables::TextTable* texts,
                                                                                 const ContractMessage& message);
@@ -69,12 +70,12 @@ struct ContractMessage
 // 0x435ad0(altar, value): with the stage at 3 or 4 in map 34, the byte at 0x6c73cc + altar; ignores the requested exit.
 // The altar comes from the BD 03 key − 0x13c with no bound (Q-C1347): inside the guard and outside 0..4, the original
 // writes into the neighbouring .data; MuRet does not write and returns false, and BD 03 drops the rest.
-[[nodiscard]] GAME_API bool SetTheAltar(Kernel::WorldRuntime& runtime, Maps::MapId map, std::int32_t altar,
+[[nodiscard]] GAME_API bool SetTheAltar(Kernel::WorldState& world, Maps::MapId map, std::int32_t altar,
                                         std::uint8_t value);
 
 struct ContractWindowContext
 {
-    Kernel::WorldRuntime& runtime;
+    Kernel::WorldState& world;
     // 0x6c9dd0, the current map.
     Maps::MapId map;
     const Tables::TextTable* texts = nullptr;
@@ -113,6 +114,6 @@ enum class AltarClick : std::uint8_t
 // signed key +0x1f4. Called by the arrival at an NPC with Crywolf active (0x5650c0 with +0x379 at 2,
 // Npc::TalkToTheNpc), before the C1 30.
 [[nodiscard]] GAME_API Core::Expected<AltarClick, std::string>
-ClickTheCrywolfAltar(Kernel::WorldRuntime& runtime, Maps::MapId map, const Tables::TextTable* texts,
+ClickTheCrywolfAltar(Kernel::WorldState& world, Maps::MapId map, const Tables::TextTable* texts,
                      const Kernel::ActorState& hero, const Kernel::ActorState& target);
 } // namespace Client::Events::Crywolf

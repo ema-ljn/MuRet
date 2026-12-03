@@ -72,7 +72,7 @@ public:
     FinishTheTurnedNpc(Kernel::ActorState& actor, std::size_t slot,
                        const Actors::CharacterStepContext& context) const override;
     [[nodiscard]] Core::Expected<Actors::ModelActionEnd, std::string>
-    FinishTheModelAction(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldRuntime& runtime,
+    FinishTheModelAction(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldState& world,
                          Maps::MapId map, Crt::CrtRandom& random) const override;
 
     [[nodiscard]] Core::Expected<void, std::string>

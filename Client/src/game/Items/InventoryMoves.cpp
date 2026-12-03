@@ -1933,7 +1933,7 @@ Core::Expected<bool, std::string> DropOnTheShopGrid(const InventoryMoveContext& 
         runtime.items.dialogItem = cursor;
         if (openThePriceDialog == nullptr)
             return Core::Unexpected(std::string("0x5d5093: 0x5eba70 sin la tienda que lo presta"));
-        openThePriceDialog(runtime);
+        openThePriceDialog(world);
         return true;
     }
     // 0x5d5098..0x5d509e and 0x5d64c3: to the same slot, 0x5be150.

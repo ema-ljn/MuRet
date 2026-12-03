@@ -364,12 +364,12 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
 
 } // namespace
 
-void OpenTheKeypad(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random, std::int32_t mode)
+void OpenTheKeypad(Kernel::WorldState& world, Crt::CrtRandom& random, std::int32_t mode)
 {
-    Kernel::WarehouseLock& lock = runtime.warehouseLock;
+    Kernel::WarehouseLock& lock = world.WarehouseLock();
     Items::ShuffleTheKeypad(random, lock.keypad);
     lock.typedNumber.fill(0);
-    runtime.ui.field78abb20 = mode;
+    world.GameUi().field78abb20 = mode;
 }
 
 Core::Expected<void, std::string> StepTheNpcShop(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
@@ -461,7 +461,6 @@ Core::Expected<void, std::string> PriceTheRepairOfEverything(Kernel::WorldState&
 
 Core::Expected<void, std::string> StepTheWarehouse(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::MouseState& mouse = context.world.Mouse();
     if (!panels.IsOpen(Ui::WarehousePanel))
         return {};
@@ -496,7 +495,7 @@ Core::Expected<void, std::string> StepTheWarehouse(const Ui::GameUiContext& cont
         return {};
     case KeypadButton:
         // 0x5ea1aa..0x5ea24c: the keypad at 4, or at 3 with the lock.
-        OpenTheKeypad(runtime, context.random, UnlockedKeypadMode - (lock.locked != 0 ? 1 : 0));
+        OpenTheKeypad(context.world, context.random, UnlockedKeypadMode - (lock.locked != 0 ? 1 : 0));
         return {};
     case CloseWarehouseButton:
         // 0x5ea24d..0x5ea261.
@@ -574,7 +573,7 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
         // (0x78ab9fc..0x78aba06) at 0 and 0x78abb20 at 6. The no (0x5d9c47..0x5d9c56), 0x78abb08, the byte of panel
         // 0x2000, at 0.
         if (yes)
-            OpenTheKeypad(runtime, context.random, KeypadChoiceMode);
+            OpenTheKeypad(context.world, context.random, KeypadChoiceMode);
         else
             context.world.Panels().field78abb08 = 0;
         return {};
@@ -653,7 +652,7 @@ Core::Expected<void, std::string> MoveTheWarehouseMoney(const Ui::GameUiContext&
         // 0x627bf7..0x627c33: waits for the password.
         lock.pendingMove = Kernel::PendingWarehouseMove{
             .slot = PendingMoney, .second = WithdrawType, .third = money, .fourth = runtime.items.moveTarget};
-        OpenTheKeypad(runtime, context.random, PendingKeypadMode);
+        OpenTheKeypad(world, context.random, PendingKeypadMode);
     }
     else if (auto sent = Ui::SendToTheNpcWindow(context, Npc::WriteWarehouseMoney(WithdrawType, amount),
                                                 "0x627c46: el C1 08 81");

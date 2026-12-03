@@ -1452,7 +1452,7 @@ TEST_F(EventPacketsTest, TheCrywolfInterfaceResetMatchesTheData)
     ui.light = 3;
     world.Crywolf().state = 2;
     world.Crywolf().stage = 3;
-    Client::Events::Crywolf::In::ResetTheCrywolfInterface(Runtime());
+    Client::Events::Crywolf::In::ResetTheCrywolfInterface(world);
     EXPECT_EQ(ui.dwords6c73e0, (std::array<std::int32_t, 6>{-1, 2, 3, 4, 5, 6}));
     EXPECT_EQ(ui.dword6c73d4, 0x64);
     EXPECT_EQ(ui.light, 0);

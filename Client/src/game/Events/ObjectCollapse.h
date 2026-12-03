@@ -25,6 +25,7 @@ namespace Client::Kernel
 {
 struct ObjectCollapse;
 struct WorldObject;
+class WorldState;
 struct WorldRuntime;
 } // namespace Client::Kernel
 
@@ -63,7 +64,7 @@ void ResetTheObjectCollapse(Kernel::ObjectCollapse& collapse);
 
 // 0x606610..0x606618: the collapse count drops by one at the end of each object step, also from −1 (a 32-bit DEC,
 // which wraps around).
-GAME_API void CountDownTheObjectCollapse(Kernel::WorldRuntime& runtime);
+GAME_API void CountDownTheObjectCollapse(Kernel::ObjectCollapse& collapse);
 
 // 0x5ff960(object): without an active request, nothing. In maps 18 to 23, 0x405630 (the Chaos Castle steps by the area
 // of 0x6c634c, never going on); otherwise objects 9 and 10 with the count at 0 and those of the requested type (the

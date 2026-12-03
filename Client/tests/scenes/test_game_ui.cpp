@@ -806,7 +806,7 @@ TEST(GameUiTest, TheSiegeTabWaitsForTheCanonicalTextInputGateWithoutConsumingIts
         }
         Press(tested->input, Key::Tab);
         GameUiContext context{.world = tested->world, .random = tested->random, .input = tested->input};
-        EXPECT_TRUE(Client::Ui::GameTextInputBusy(runtime));
+        EXPECT_TRUE(Client::Ui::GameTextInputBusy(tested->world));
         ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 1);
         EXPECT_EQ(tested->world.GameUi().keyLatches[9], 0);
@@ -815,7 +815,7 @@ TEST(GameUiTest, TheSiegeTabWaitsForTheCanonicalTextInputGateWithoutConsumingIts
         tested->world.ChatInput().dialogFieldOn = false;
         tested->world.ChatInput().focus = Client::Ui::ChatFocus::Game;
         field.opened = 0;
-        EXPECT_FALSE(Client::Ui::GameTextInputBusy(runtime));
+        EXPECT_FALSE(Client::Ui::GameTextInputBusy(tested->world));
         ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 0);
         EXPECT_EQ(tested->world.GameUi().keyLatches[9], 1);
@@ -832,7 +832,7 @@ TEST(GameUiTest, APanelDialogWithoutTextStillAllowsTheSiegeTab)
     tested->world.Panels().delegated.panelDialog.opened = 1;
     tested->world.Panels().delegated.panelDialog.flags = Client::Ui::PanelDialogTimed;
     Press(tested->input, Key::Tab);
-    EXPECT_FALSE(Client::Ui::GameTextInputBusy(runtime));
+    EXPECT_FALSE(Client::Ui::GameTextInputBusy(tested->world));
     ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(
                     {.world = tested->world, .random = tested->random, .input = tested->input})
                     .HasValue());
@@ -1298,14 +1298,13 @@ std::int32_t OpenABox(WorldState& world, std::int32_t x, std::int32_t y)
 void OpenTheFriendsWindowIn(WorldState& world)
 {
     const TypedLetters letters;
-    auto& runtime = world.Runtime();
     const Client::Ui::OldWindowTexts texts{.notice = "Aviso", .question = "Pregunta", .yes = "Si", .no = "No"};
     const Client::Ui::OldWindowMeasure measure{
         .measure = letters, .dcFont = Client::Render::Text::FontKind::Normal, .screen = {640, 480}};
     const Client::Ui::OldWindowStepView view{.texts = &texts, .measure = &measure};
     const auto opened =
         Client::Ui::OpenTheFriendsWindow(world.OldWindows(), Client::Ui::FriendsWindowX, Client::Ui::FriendsWindowY,
-                                         Client::Ui::OldWindowGlobalsOf(runtime), view);
+                                         Client::Ui::OldWindowGlobalsOf(world), view);
     ASSERT_TRUE(opened.HasValue()) << opened.Error();
     EXPECT_TRUE(opened.Value());
 }

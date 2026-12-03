@@ -101,7 +101,7 @@ public:
     FinishTheTurnedNpc(Kernel::ActorState& actor, std::size_t slot, const CharacterStepContext& context) const = 0;
     // 0x4fce5e: 0x4fcbb0, the end of another model's action.
     [[nodiscard]] virtual Core::Expected<ModelActionEnd, std::string>
-    FinishTheModelAction(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldRuntime& runtime,
+    FinishTheModelAction(Kernel::ActorState& actor, const Models::Skeleton& skeleton, Kernel::WorldState& world,
                          Maps::MapId map, Crt::CrtRandom& random) const = 0;
 
     // The body again.

@@ -6,7 +6,6 @@
 #include "Render/Text/TextLayout.h"
 #include "CastleSiege/CastleWindowSupport.h"
 #include "Ui/GameHudContext.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "Ui/OldControls.h"

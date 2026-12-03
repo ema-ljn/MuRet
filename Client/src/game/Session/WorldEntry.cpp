@@ -245,17 +245,17 @@ Core::Expected<void, std::string> CloseTheWindows(const Kernel::WorldEntryResour
 }
 
 // 0x4c49e7..0x4c4a16: detener con rewind las pistas fuera de los mapas de evento.
-void AskForTheSounds(Maps::MapId map, Kernel::WorldRuntime& runtime, WorldEntryResult& result)
+void AskForTheSounds(Maps::MapId map, Kernel::WorldState& world, WorldEntryResult& result)
 {
     if (map < FirstBloodCastleMap || map > LastBloodCastleMap)
     {
-        runtime.StopSound(OutsideBloodCastleSound, true);
+        world.StopSound(OutsideBloodCastleSound, true);
         result.sounds.push_back(OutsideBloodCastleSound);
     }
     if (map < FirstChaosCastleMap || map > LastChaosCastleMap)
     {
-        runtime.StopSound(FirstOutsideChaosCastleSound, true);
-        runtime.StopSound(SecondOutsideChaosCastleSound, true);
+        world.StopSound(FirstOutsideChaosCastleSound, true);
+        world.StopSound(SecondOutsideChaosCastleSound, true);
         result.sounds.push_back(FirstOutsideChaosCastleSound);
         result.sounds.push_back(SecondOutsideChaosCastleSound);
     }
@@ -353,7 +353,7 @@ SettleWorldEntry(WorldEntryResult result, const Kernel::WorldEntryResources& res
     {
         return Core::Unexpected(stopped.Error());
     }
-    AskForTheSounds(resources.world.CurrentMap(), resources.world.Runtime(), result);
+    AskForTheSounds(resources.world.CurrentMap(), resources.world, result);
     // 0x4c4a19..0x4c4b0e, el chequeo de ResourceGuard, no hace nada (Q-C147). 0x4c4b22..0x4c4b28: 0x65dc30, el cartel
     // con el nombre del mapa.
     Hud::ShowTheMapBanner(resources.world.Hud().mapBanner, resources.world.CurrentMap());

@@ -128,7 +128,7 @@ protected:
             .mouseX = 639, .mouseY = 479, .texts = &m_texts, .measure = &m_measure};
         const auto opened = Client::Ui::OpenTheFriendsWindow(m_world->OldWindows(), Client::Ui::FriendsWindowX,
                                                              Client::Ui::FriendsWindowY,
-                                                             Client::Ui::OldWindowGlobalsOf(m_world->Runtime()), view);
+                                                             Client::Ui::OldWindowGlobalsOf(*m_world), view);
         ASSERT_TRUE(opened.HasValue()) << opened.Error();
         ASSERT_TRUE(opened.Value());
         Friends().base.state = Client::Ui::DraggedWindow;

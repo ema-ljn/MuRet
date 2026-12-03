@@ -21,6 +21,7 @@ struct DialogState;
 
 namespace Client::Kernel
 {
+class WorldState;
 struct WorldRuntime;
 } // namespace Client::Kernel
 
@@ -53,7 +54,7 @@ inline constexpr std::int32_t OpenShopConfirm = 1000;
 // of [0x5763504]) and the field length (0x6c8e78) at 0x1c or 8. With 0x6c7b8c at 1 (the .data) it also builds that
 // EDIT (ChatInputState::dialogEdit): in view, +0x4c at 0xc or 9 (digits only), the background at 0, the cap of 0x1c or
 // 8, the size of 0x85 or 0x3c by 10 and the position at (0xfd or 0x125, 0x8a). With another mode, nothing. No rand().
-GAME_API void OpenTheShopDialog(Kernel::WorldRuntime& runtime, std::int32_t mode);
+GAME_API void OpenTheShopDialog(Kernel::WorldState& world, std::int32_t mode);
 
 // 0x6260f6..0x6262e8, the 0x91's step: the OK (x from 0xff to 0x133, y from 0xa0 to 0xb0, with the edges) with the
 // click spends it, reads the EDIT into the message buffer and, with the title, keeps it in 0x78aba64 if 0x5ebbd0

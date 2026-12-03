@@ -159,7 +159,8 @@ public:
     std::vector<Call> calls;
 };
 
-class LetterMeasure final : public ITextMeasure
+// Two pixels per letter: the positions these tests expect are measured with it.
+class TwoPixelMeasure final : public ITextMeasure
 {
 public:
     [[nodiscard]] TextExtent Measure(FontKind /*font*/, std::string_view text) const override
@@ -379,7 +380,7 @@ protected:
 
     std::unique_ptr<WorldState> m_world;
     CrtRandom m_random;
-    LetterMeasure m_letters;
+    TwoPixelMeasure m_letters;
     Client::Tables::TextTable m_texts;
     Client::Ui::OldWindowTexts m_oldTexts = Client::Messenger::OldWindowTextsOf(&m_texts);
     Client::Ui::OldWindowMeasure m_oldMeasure{

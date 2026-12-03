@@ -10,13 +10,13 @@
 #include "Render/Text/TextLayout.h"
 #include "Render/Text/TextStyle.h"
 #include "Render/PackedColor.h"
-#include "Kernel/ActorState.h"
 #include "Ui/GameHudContext.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/Widget.h"
 #include "Audio/SoundId.h"
 
+#include "support/GameHudContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 
@@ -128,22 +128,12 @@ protected:
 
     GameHudContext Context(CrywolfInterface* copy = nullptr)
     {
-        Client::Kernel::WorldRuntime& runtime = world->Runtime();
-        Client::Kernel::ActorState& hero = world->Hero();
-        return GameHudContext{.world = *world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .crywolfInterface = copy,
-                              .sound = sound,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = &texts,
-                              .tickCount = tickCount,
-                              .mouse = mouse};
+        GameHudContext context = Client::Tests::HudContextOf(*world, random, sound, sprites, text);
+        context.crywolfInterface = copy;
+        context.texts = &texts;
+        context.tickCount = tickCount;
+        context.mouse = mouse;
+        return context;
     }
 
     // A frame: the batch empty, the texts cleared and 0x4365c0.

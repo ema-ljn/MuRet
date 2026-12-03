@@ -1,5 +1,6 @@
 #include "Models/IModelLibrary.h"
 #include "support/CheckedWorldObjectProjection.h"
+#include "support/FakeModelLibraries.h"
 
 #include "Kernel/WorldObject.h"
 #include "WorldObjects/WorldObjectsDrawing.h"
@@ -2021,22 +2022,7 @@ TEST(ParticlesDrawingTest, ABreathIsDrawnWithItsTextureTimesItsScale)
     EXPECT_TRUE(particles.All()[*index].alive);
 }
 
-class NoEffectTextures final : public Client::Models::IModelLibrary
-{
-public:
-    [[nodiscard]] const Model* Find(Client::Models::ModelId) const override
-    {
-        return nullptr;
-    }
-    [[nodiscard]] const Skeleton* SkeletonOf(Client::Models::ModelId) const override
-    {
-        return nullptr;
-    }
-    [[nodiscard]] std::span<const TextureSlot> MeshTextures(Client::Models::ModelId) const override
-    {
-        return {};
-    }
-};
+using NoEffectTextures = Client::Tests::NoModels;
 
 // Without its texture's size (a library that did not upload it), the pass cuts at that place with the error, at the
 // first boundary (the resource's +20/+24), before any service: it is not skipped silently.

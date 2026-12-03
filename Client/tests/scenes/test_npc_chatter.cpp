@@ -5,8 +5,6 @@
 #include "Tables/PlayerModels.h"
 #include "Tables/TextTable.h"
 #include "Models/Skeleton.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Kernel/ActorState.h"
 #include "Actors/CharacterStep.h"
 #include "Chat/ChatBubbles.h"
@@ -15,6 +13,7 @@
 #include "Kernel/WorldState.h"
 #include "Monsters/MonstersState.h"
 
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -48,15 +47,7 @@ constexpr std::int32_t CastleSiege = 30;
 // 0x6c88b0, the name of type 236.
 constexpr std::array<std::uint8_t, 11> MessageName{0xc8, 0xb2, 0xb1, 0xdd, 0xc0, 0xc7, 0x20, 0xb1, 0xc3, 0xbc, 0xf6};
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 std::uint32_t SeedWhere(const std::function<bool(CrtRandom&)>& wanted)
 {

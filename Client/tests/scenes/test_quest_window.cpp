@@ -36,6 +36,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
+#include "support/GameHudContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/RegisteredPanel.h"
 #include "support/SceneDataFiles.h"
@@ -360,20 +361,11 @@ protected:
 
     GameHudContext HudContext(std::int32_t x, std::int32_t y, CrtRandom& random)
     {
-        Client::Kernel::WorldRuntime& runtime = Runtime();
-        return GameHudContext{.world = *m_world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = Hero().cellXAccesses,
-                              .cellYDepth = Hero().cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = m_sound,
-                              .sprites = m_sprites,
-                              .text = m_text,
-                              .texts = &m_texts,
-                              .items = &m_items,
-                              .mouse = {.x = x, .y = y}};
+        GameHudContext context = Client::Tests::HudContextOf(*m_world, random, m_sound, m_sprites, m_text);
+        context.texts = &m_texts;
+        context.items = &m_items;
+        context.mouse = {.x = x, .y = y};
+        return context;
     }
 
     Client::Core::Expected<void, std::string> Draw(std::int32_t x, std::int32_t y)

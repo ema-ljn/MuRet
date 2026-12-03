@@ -15,6 +15,7 @@
 #include "Ui/GameUiState.h"
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
+#include "support/GameHudContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 #include "Kernel/DuelState.h"
@@ -129,20 +130,10 @@ protected:
 
     GameHudContext Context(std::int32_t x = 0, std::int32_t y = 0)
     {
-        Client::Kernel::WorldRuntime& runtime = Runtime();
-        Client::Kernel::ActorState& hero = m_world->Hero();
-        return GameHudContext{.world = *m_world,
-                              .random = m_random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = m_sound,
-                              .sprites = m_sprites,
-                              .text = m_text,
-                              .texts = &m_texts,
-                              .mouse = {.x = x, .y = y}};
+        GameHudContext context = Client::Tests::HudContextOf(*m_world, m_random, m_sound, m_sprites, m_text);
+        context.texts = &m_texts;
+        context.mouse = {.x = x, .y = y};
+        return context;
     }
 
     void Score()

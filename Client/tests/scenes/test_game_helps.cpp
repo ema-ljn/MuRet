@@ -8,7 +8,6 @@
 #include "Render/SpriteVertex.h"
 #include "Render/Text/FontSet.h"
 #include "Render/PackedColor.h"
-#include "Kernel/ActorState.h"
 #include "Hud/GameHud.h"
 #include "Tooltips/GameTooltips.h"
 #include "Tooltips/TooltipLines.h"
@@ -16,6 +15,7 @@
 #include "Kernel/WorldState.h"
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
+#include "support/GameHudContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 
@@ -115,20 +115,10 @@ protected:
 
     GameHudContext Context(bool projecting = false)
     {
-        Client::Kernel::WorldRuntime& runtime = m_world->Runtime();
-        Client::Kernel::ActorState& hero = m_world->Hero();
-        return GameHudContext{.world = *m_world,
-                              .random = m_random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = m_sound,
-                              .projecting = projecting,
-                              .sprites = m_sprites,
-                              .text = m_text,
-                              .texts = &m_texts};
+        GameHudContext context = Client::Tests::HudContextOf(*m_world, m_random, m_sound, m_sprites, m_text);
+        context.projecting = projecting;
+        context.texts = &m_texts;
+        return context;
     }
 
     Client::Core::Expected<void, std::string> Overlays(bool projecting = false)

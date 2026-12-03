@@ -11,7 +11,6 @@
 #include "Render/Text/FontSet.h"
 #include "Render/Text/TextStyle.h"
 #include "Render/PackedColor.h"
-#include "Kernel/ActorState.h"
 #include "Ui/GameHudContext.h"
 #include "Ui/PanelRegistry.h"
 #include "Kernel/OwnInventory.h"
@@ -21,6 +20,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "support/GameHudContexts.h"
 #include "support/ItemFiles.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
@@ -217,22 +217,12 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Kernel::WorldRuntime& runtime = Runtime();
-        Client::Kernel::ActorState& hero = shop->world.Hero();
-        return GameHudContext{.world = shop->world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = sound,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = withTexts ? &shop->texts : nullptr,
-                              .items = &shop->items,
-                              .worldClock = worldClock,
-                              .mouse = mouse};
+        GameHudContext context = Client::Tests::HudContextOf(shop->world, random, sound, sprites, text);
+        context.texts = withTexts ? &shop->texts : nullptr;
+        context.items = &shop->items;
+        context.worldClock = worldClock;
+        context.mouse = mouse;
+        return context;
     }
 
     Client::Core::Expected<void, std::string> Window()

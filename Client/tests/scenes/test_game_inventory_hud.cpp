@@ -1,16 +1,13 @@
 #include "Items/ItemsState.h"
-#include "Models/IModelLibrary.h"
 #include "Hud/GameInventoryHud.h"
 
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
-#include "Data/Models/Model.h"
 #include "Render/ModelBatch.h"
 #include "Math/HalfLifeMath.h"
 #include "Models/LogicalAccess.h"
 #include "Models/Skeleton.h"
-#include "Models/ModelId.h"
 #include "Render/Pass3D.h"
 #include "Render/SpriteBatch.h"
 #include "Render/SpriteVertex.h"
@@ -18,7 +15,6 @@
 #include "Render/Text/FontSet.h"
 #include "Render/Text/TextStyle.h"
 #include "Render/PackedColor.h"
-#include "Kernel/ActorState.h"
 #include "Actors/Drawing/CharacterDrawing.h"
 #include "Events/EventChipWindow.h"
 #include "Kernel/PoseBuffer.h"
@@ -38,6 +34,8 @@
 #include "Kernel/ItemState.h"
 #include "Particles/Sprites.h"
 #include "Audio/SoundId.h"
+#include "support/FakeModelLibraries.h"
+#include "support/GameHudContexts.h"
 #include "support/GoldenDir.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/WindowPanels.h"
@@ -138,39 +136,7 @@ std::optional<Corners> NthQuadOf(const SpriteBatch& sprites, std::uint16_t slot,
 }
 
 // The UI pass's made-up models: a triangle with vertex 0 at its bone's origin, which falls on the object's position.
-class UiModels final : public Client::Models::IModelLibrary
-{
-public:
-    UiModels()
-    {
-        Client::Data::Models::Mesh mesh;
-        mesh.vertices = {{0, {0, 0, 0}}, {0, {1, 0, 0}}, {0, {0, 1, 0}}};
-        mesh.normals = {{0, {0, 0, 1}, 0}};
-        mesh.texCoords = {{0, 0}};
-        mesh.triangles = {{3, {0, 1, 2, 0}, {0, 0, 0, 0}, {0, 0, 0, 0}}};
-        mesh.textureName = "plain.jpg";
-        model.meshes = {mesh};
-        Client::Models::SkeletonBone bone;
-        bone.actions = {{Client::Models::BoneKey{}}};
-        skeleton.bones = {bone};
-        skeleton.actions = {Client::Models::ActionInfo{.keyCount = 1}};
-    }
-    const Client::Data::Models::Model* Find(Client::Models::ModelId) const override
-    {
-        return &model;
-    }
-    const Client::Models::Skeleton* SkeletonOf(Client::Models::ModelId) const override
-    {
-        return &skeleton;
-    }
-    std::span<const Client::Render::TextureSlot> MeshTextures(Client::Models::ModelId) const override
-    {
-        return textures;
-    }
-    Client::Data::Models::Model model;
-    Client::Models::Skeleton skeleton;
-    std::array<Client::Render::TextureSlot, 1> textures{Client::Render::TextureSlot{0x400}};
-};
+using UiModels = Client::Tests::TriangleModels;
 
 class GameInventoryHudTest : public Client::Tests::GoldenDataTest
 {
@@ -196,23 +162,13 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        Client::Kernel::ActorState& hero = world.Hero();
-        return GameHudContext{.world = world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = sound,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = &*data.text,
-                              .items = &data.items->table,
-                              .skills = &*data.skills,
-                              .worldClock = worldClock,
-                              .mouse = mouse};
+        GameHudContext context = Client::Tests::HudContextOf(world, random, sound, sprites, text);
+        context.texts = &*data.text;
+        context.items = &data.items->table;
+        context.skills = &*data.skills;
+        context.worldClock = worldClock;
+        context.mouse = mouse;
+        return context;
     }
 
     Client::Core::Expected<void, std::string> Window()

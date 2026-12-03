@@ -14,8 +14,6 @@
 #include "Protocol/Party/Party.h"
 #include "Protocol/Social/Trade.h"
 #include "Models/Cloth.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Movement/GameMovementState.h"
 #include "FrontEnd/LoginModels.h"
 #include "Kernel/OwnCharacterRecord.h"
@@ -35,6 +33,7 @@
 #include "Audio/SoundId.h"
 
 #include "support/ItemFiles.h"
+#include "support/LetterMeasure.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
 #include "support/SceneDataFiles.h"
@@ -72,15 +71,7 @@ constexpr std::uint32_t Seed = 1;
 constexpr std::uint16_t TallType = 0x001;
 constexpr std::uint16_t SmallType = 0x003;
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 int DrawsSince(const CrtRandom& random)
 {

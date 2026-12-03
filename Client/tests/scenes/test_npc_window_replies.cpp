@@ -17,8 +17,6 @@
 #include "Protocol/Outgoing.h"
 #include "Models/Cloth.h"
 #include "Models/LogicalAccess.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "CastleSiege/CastleWindows.h"
 #include "Guild/GuildPanels.h"
 #include "Items/InventoryMoves.h"
@@ -46,6 +44,7 @@
 #include "support/Bytes.h"
 #include "support/ItemFiles.h"
 #include "support/ItemSetFiles.h"
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
@@ -67,7 +66,6 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -112,15 +110,7 @@ constexpr std::size_t ChaosBoxNotEmptyText = 593;
 constexpr std::size_t MixSucceededText = 595;
 constexpr std::size_t TrainerListText = 1208;
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 // The seven bytes of an item for `type`, as the GameServer builds them (0x54b3a0 reversed).
 Npc::ItemData ItemBytes(std::uint16_t type, std::uint8_t durability = 20)

@@ -20,9 +20,7 @@
 #include "Models/Cloth.h"
 #include "Models/LogicalAccess.h"
 #include "Models/ModelId.h"
-#include "Render/Text/FontSet.h"
 #include "Render/TextureSlot.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Actors/ActionSend.h"
 #include "Kernel/ActorState.h"
 #include "Chat/GameChat.h"
@@ -47,6 +45,7 @@
 
 #include "support/Bytes.h"
 #include "support/ChatTexts.h"
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/GoldenDir.h"
 #include "support/ItemSetFiles.h"
@@ -493,15 +492,7 @@ TEST_P(SocialRequestsTest, PurchaseWithAnEmptyNameAsksTheOneInFront)
     EXPECT_NE(unknown.Error().find("Q-C967"), std::string::npos) << unknown.Error();
 }
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 // The commands window (0x406050 from 0x40a499, CL9 milestone 7, phase 3): the chosen command on the character chosen
 // with the right click, in the open window's step.

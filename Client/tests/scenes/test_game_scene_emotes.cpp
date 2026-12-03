@@ -13,8 +13,6 @@
 #include "Models/Cloth.h"
 #include "Models/ModelTextureSlots.h"
 #include "Models/Skeleton.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Render/TextureSlot.h"
 #include "Kernel/ActorState.h"
 #include "Assets/FaunaModels.h"
@@ -29,6 +27,7 @@
 #include "support/ChatTexts.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
@@ -53,15 +52,7 @@ constexpr std::int32_t Monster32Resource = 0x1f;
 constexpr std::int32_t LorenciaMap = 0;
 constexpr Client::Render::TextureSlot FaunaFirstTexture{0x500};
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 TEST(GameSceneEmoteTest, ATransformedHeroSendsBothActionsAndTheChatBeforeTheFirstDraw)
 {

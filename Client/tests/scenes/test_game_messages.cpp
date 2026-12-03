@@ -9,6 +9,8 @@
 #include "Chat/ChatRuntime.h"
 #include "Ui/ChatInput.h"
 
+#include "support/LetterMeasure.h"
+
 #include <gtest/gtest.h>
 
 #include <string_view>
@@ -22,14 +24,7 @@ using Client::Render::Text::FontKind;
 using Client::Render::Text::ITextMeasure;
 using Client::Render::Text::TextExtent;
 
-class LetterMeasure final : public ITextMeasure
-{
-public:
-    [[nodiscard]] TextExtent Measure(FontKind /*font*/, std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 constexpr Client::Core::PixelSize Screen640{640, 480};
 constexpr Client::Core::PixelSize Screen1280{1280, 960};

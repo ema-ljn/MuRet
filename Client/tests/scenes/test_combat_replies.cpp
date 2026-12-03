@@ -14,8 +14,6 @@
 #include "Math/OriginalAngles.h"
 #include "Models/Skeleton.h"
 #include "Models/ModelId.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Render/TextureSlot.h"
 #include "Combat/ActorCombat.h"
 #include "Actors/ActorDying.h"
@@ -32,6 +30,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -68,15 +67,7 @@ constexpr std::uint32_t OwnRecordDraws = 0xf08;
 constexpr float DeathFrame = std::bit_cast<float>(0x3a83126fu);
 constexpr float UnorderedFrame = std::bit_cast<float>(0x7fc00000u);
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 // The skeletons of 0x4ea030 for the tests' monsters (Player.bmd goes apart, in the context).
 class CombatModels final : public Client::Models::IModelLibrary

@@ -37,6 +37,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 #include "support/Fnv1a.h"
+#include "support/GameHudContexts.h"
 #include "support/GoldenDir.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/TableFiles.h"
@@ -489,28 +490,18 @@ protected:
 
     GameHudContext Context(bool projecting = false)
     {
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        Client::Kernel::ActorState& hero = Hero();
-        return GameHudContext{.world = world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = sound,
-                              .projecting = projecting,
-                              .projection = projection,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = &*data.text,
-                              .items = &data.items->table,
-                              .skills = &*data.skills,
-                              .worldClock = worldClock,
-                              .tickCount = tickCount,
-                              .mouse = mouse,
-                              .leftDown = leftDown,
-                              .controlDown = controlDown};
+        GameHudContext context = Client::Tests::HudContextOf(world, random, sound, sprites, text);
+        context.projecting = projecting;
+        context.projection = projection;
+        context.texts = &*data.text;
+        context.items = &data.items->table;
+        context.skills = &*data.skills;
+        context.worldClock = worldClock;
+        context.tickCount = tickCount;
+        context.mouse = mouse;
+        context.leftDown = leftDown;
+        context.controlDown = controlDown;
+        return context;
     }
 
     Client::Core::Expected<void, std::string> Hud(bool projecting = false)

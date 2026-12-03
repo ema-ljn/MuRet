@@ -15,7 +15,6 @@
 #include "Protocol/Outgoing.h"
 #include "Protocol/PersonalShop/PersonalShop.h"
 #include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Render/PackedColor.h"
 #include "Hud/GameUi.h"
 #include "Items/InventoryMoves.h"
@@ -41,6 +40,7 @@
 #include "Audio/SoundId.h"
 
 #include "support/ItemFiles.h"
+#include "support/LetterMeasure.h"
 #include "support/RegisteredPanel.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -203,16 +203,7 @@ int Drawn(CrtRandom from, const CrtRandom& to)
     return -1;
 }
 
-// GetTextExtentPointA: 6 columns per letter and 13 high.
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 // The game's world, on the heap.
 struct ShopWorld

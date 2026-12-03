@@ -15,8 +15,6 @@
 #include "Math/HalfLifeMath.h"
 #include "Models/ItemGlow.h"
 #include "Models/Skeleton.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Render/TextureSlot.h"
 #include "Kernel/ActorState.h"
 #include "Actors/Drawing/CharacterDrawing.h"
@@ -47,6 +45,7 @@
 #include "support/FakeTextureStore.h"
 #include "support/FixedRandom.h"
 #include "support/JpegVectors.h"
+#include "support/LetterMeasure.h"
 #include "support/LoginLogoFiles.h"
 #include "support/RecordingFrameTarget.h"
 #include "support/RecordingSink.h"
@@ -194,16 +193,7 @@ private:
     std::array<TextureSlot, 1> m_horseSlots{TextureSlot{0x3bc}};
 };
 
-// Six pixels per byte: the tests' texts do not reach the 256 where 0x555190 cuts.
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 struct Harness
 {

@@ -37,8 +37,6 @@
 #include "Particles/ParticleOwner.h"
 #include "Particles/PortableParticleTrigonometry.h"
 #include "Particles/SelectionParticleKernels.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Tables/GameData.h"
 #include "Camera/SceneCameras.h"
 #include "Scenes/SceneContext.h"
@@ -81,6 +79,7 @@
 #include "support/ItemFiles.h"
 #include "support/ItemSetFiles.h"
 #include "support/GoldenDir.h"
+#include "support/LetterMeasure.h"
 #include "support/RecordingFrameTarget.h"
 #include "support/RecordingSink.h"
 #include "support/PlayerActors.h"
@@ -351,16 +350,7 @@ std::vector<Client::Render::ModelVertex> WingVertices(const std::vector<FrameEve
     return VerticesOf(events, TextureSlot{0x300});
 }
 
-// Six pixels per byte: the tests' texts do not reach the 256 of 0x555190's cut.
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 struct Harness
 {

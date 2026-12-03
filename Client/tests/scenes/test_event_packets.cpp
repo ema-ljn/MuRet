@@ -210,7 +210,8 @@ private:
     const Client::Models::Skeleton& m_player;
 };
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
+// LetterMeasure's six pixels per letter, which a test can change.
+class SettableLetterMeasure final : public Client::Render::Text::ITextMeasure
 {
 public:
     [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
@@ -394,7 +395,7 @@ protected:
     std::filesystem::path dataRoot{MU_CLIENT_REPO_DATA_DIR};
     CrtRandom random{1};
     Client::Tables::TextTable texts = Client::Tests::MakeTextTable(EventTexts());
-    LetterMeasure letters;
+    SettableLetterMeasure letters;
     Client::Tables::ItemTable items = EventItems();
     Client::Models::Skeleton player;
     EventModels models{player};

@@ -10,6 +10,7 @@
 #include "Kernel/WorldState.h"
 #include "Ui/ChatInput.h"
 #include "Audio/SoundId.h"
+#include "support/LetterMeasure.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/GameUiState.h"
@@ -40,14 +41,7 @@ using Client::Render::Text::FontKind;
 using Client::Render::Text::ITextMeasure;
 using Client::Render::Text::TextExtent;
 
-class LetterMeasure final : public ITextMeasure
-{
-public:
-    [[nodiscard]] TextExtent Measure(FontKind /*font*/, std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 class ChatBubblesTest : public ::testing::Test
 {

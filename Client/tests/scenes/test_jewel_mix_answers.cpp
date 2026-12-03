@@ -7,14 +7,13 @@
 #include "Network/Packet.h"
 #include "Protocol/Events/Events.h"
 #include "Protocol/Outgoing.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "ChaosMix/ChaosMixState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/MessageArea.h"
 
 #include "support/Bytes.h"
+#include "support/LetterMeasure.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
 #include "Protocol/Opcodes.h"
@@ -51,15 +50,7 @@ constexpr std::int32_t ChoiceDialog = 0xa2;
 constexpr std::int32_t UnmixDialog = 0xa4;
 constexpr std::int32_t ResultDialog = 0xa6;
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 struct Stage
 {

@@ -44,6 +44,7 @@
 
 #include "support/ChatTexts.h"
 #include "support/FakeTextureStore.h"
+#include "support/GameHudContexts.h"
 #include "support/GoldenDir.h"
 #include "support/ItemFiles.h"
 #include "support/ItemSetFiles.h"
@@ -325,24 +326,14 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Kernel::WorldRuntime& runtime = game->world.Runtime();
-        ActorState& hero = game->world.Hero();
-        return GameHudContext{.world = game->world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = sound,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = &windowTexts,
-                              .items = &game->items,
-                              .worldClock = worldClock,
-                              .mouse = mouse,
-                              .leftDown = leftDown,
-                              .guildMarks = withMarks ? &marks : nullptr};
+        GameHudContext context = Client::Tests::HudContextOf(game->world, random, sound, sprites, text);
+        context.texts = &windowTexts;
+        context.items = &game->items;
+        context.worldClock = worldClock;
+        context.mouse = mouse;
+        context.leftDown = leftDown;
+        context.guildMarks = withMarks ? &marks : nullptr;
+        return context;
     }
 
     Client::Core::Expected<void, std::string> Window()

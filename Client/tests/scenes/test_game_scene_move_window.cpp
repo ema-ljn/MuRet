@@ -10,8 +10,6 @@
 #include "Input/Key.h"
 #include "Network/PacketSerials.h"
 #include "Models/Cloth.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Kernel/ActorState.h"
 #include "FrontEnd/LoginModels.h"
 #include "Session/MapLoad.h"
@@ -28,6 +26,7 @@
 #include "support/ChatTexts.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
@@ -49,15 +48,7 @@
 // always loaded; in MuRet it comes through the context GameScene builds. The destination, hero and texts are made up.
 namespace
 {
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 TEST(GameSceneMoveWindowTest, AClickOnADestinationSaysTheMoveTextOfTheScene)
 {

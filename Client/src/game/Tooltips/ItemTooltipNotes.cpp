@@ -9,6 +9,7 @@
 #include "Kernel/ItemState.h"
 #include "Tables/TextIndex.h"
 #include "Tooltips/TooltipsTexts.h"
+#include "Tables/ItemCode.h"
 
 #include <algorithm>
 #include <array>
@@ -144,7 +145,7 @@ constexpr std::size_t LevelText = Tables::Texts::LevelText;               // 0x7
 constexpr std::size_t MinimumLevelText = Tables::Texts::MinimumLevelText; // 0x7701990
 constexpr std::size_t PriceText = Tables::Texts::ValueText;               // 0x7701abc
 constexpr std::size_t RightClickToEnterText = 1157;                       // 0x7711db8
-constexpr std::uint16_t LordSign = 0x1c15;
+constexpr std::uint16_t LordSign = static_cast<std::uint16_t>(Tables::ItemCodes::Rena);
 constexpr std::int32_t LordSignLevel = 3;
 constexpr std::size_t LordSignText = 1291;
 constexpr std::uint16_t LostMap = 0x1c1c;

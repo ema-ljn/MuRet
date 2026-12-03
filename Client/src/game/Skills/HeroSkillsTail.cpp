@@ -20,6 +20,7 @@
 #include "Skills/SkillDelays.h"
 #include "Kernel/WorldState.h"
 #include "Tables/PlayerActions.h"
+#include "Tables/ItemCode.h"
 
 #include <bit>
 #include <cstddef>
@@ -36,10 +37,10 @@ namespace
 constexpr std::uint8_t FirstSharedSkill = Tables::FirstSiegeSkill;
 constexpr std::uint8_t LastSharedSkill = Tables::LastSiegeSkill;
 constexpr std::uint8_t SternSkill = Tables::StunSkill;
-constexpr std::uint16_t UniriaModel = 0x1c14;
-constexpr std::uint16_t DinorantModel = 0x1c15;
-constexpr std::uint16_t DarkHorseModel = 0x1c16;
-constexpr std::uint16_t FenrirModel = 0x1c37;
+constexpr std::uint16_t UniriaModel = static_cast<std::uint16_t>(Tables::ItemModels::HornOfUnilia);
+constexpr std::uint16_t DinorantModel = static_cast<std::uint16_t>(Tables::ItemModels::HornOfDinorant);
+constexpr std::uint16_t DarkHorseModel = static_cast<std::uint16_t>(Tables::ItemModels::DarkHorse);
+constexpr std::uint16_t FenrirModel = static_cast<std::uint16_t>(Tables::ItemModels::HornOfDoom);
 constexpr Tables::PlayerAction DarkHorseAction = 0x52;
 constexpr Tables::PlayerAction UniriaAction = 0x40;
 constexpr Tables::PlayerAction DinorantAction = 0x41;

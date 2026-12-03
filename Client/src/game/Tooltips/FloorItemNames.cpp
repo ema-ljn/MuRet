@@ -25,6 +25,7 @@
 #include "Tables/TextIndex.h"
 #include "Tooltips/TooltipsTexts.h"
 #include "Tables/SkillId.h"
+#include "Tables/ItemCode.h"
 
 #include <array>
 #include <cstddef>
@@ -61,7 +62,7 @@ constexpr TextColors SetColors{.text = Render::PackedColor{0xff00ff00u},
 constexpr TextColors EndColors{.text = Render::PackedColor{0xffc8e6ffu},
                                .background = Render::PackedColor{0xff000000u}};
 // A type's model (0x212, as in 0x608350) and the text's y, 15 higher (0x5bb850 and 0x5bb873).
-constexpr std::int32_t ModelBase = 0x212;
+constexpr std::int32_t ModelBase = Tables::FirstItemModel;
 constexpr std::int32_t NameRise = 15;
 constexpr std::uint32_t DesignWidth = 640;
 // The entry's +8: the level (>> 3, & 0xf), the skill (0x80), the luck (4) and the option (3). +0x1f: the excellent
@@ -87,7 +88,7 @@ constexpr std::size_t SkillText = 176;
 constexpr std::size_t DinorantSkillText = Texts::WarriorSkillText;
 constexpr std::size_t OptionText = 177;
 constexpr std::size_t LuckText = 178;
-constexpr std::int16_t DinorantModel = 0x1c15;
+constexpr std::int16_t DinorantModel = Tables::ItemModels::HornOfDinorant;
 
 using Name = Core::Expected<std::string, std::string>;
 

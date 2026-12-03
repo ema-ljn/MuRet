@@ -44,6 +44,7 @@
 #include "Kernel/DuelState.h"
 #include "Kernel/PersonalShopState.h"
 #include "Tables/TextIndex.h"
+#include "Tables/ItemCode.h"
 
 #include <algorithm>
 #include <array>
@@ -90,8 +91,8 @@ constexpr std::uint16_t WhisperLevel = 6;
 constexpr std::string_view WebzenWord = "webzen";
 constexpr std::array<std::string_view, 2> WebzenPrefixes{"/", "!"};
 // The hero's +0x318: the Uniria, the Dinorant and the dark horse. Mounted and outside the safe zone, no emotes.
-constexpr std::uint16_t FirstMountModel = 0x1c14;
-constexpr std::uint16_t LastMountModel = 0x1c16;
+constexpr std::uint16_t FirstMountModel = static_cast<std::uint16_t>(Tables::ItemModels::HornOfUnilia);
+constexpr std::uint16_t LastMountModel = static_cast<std::uint16_t>(Tables::ItemModels::DarkHorse);
 // 0x4b8874: the vtable + 0x34 of 0x576350c with 100.
 constexpr std::int32_t ScrollAfterSaying = 100;
 // 0x4b54e1: the zen dialog, with the field in the EDIT of [0x5763504].

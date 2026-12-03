@@ -11,7 +11,6 @@
 #include "Core/PixelSize.h"
 #include "Hud/ModuleStates.h"
 #include "Kernel/QueuedHealthBar.h"
-#include "Tables/PlayerModels.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
 #include "Tables/TextTable.h"
@@ -90,6 +89,7 @@
 #include "Kernel/TradeState.h"
 #include "Kernel/PersonalShopState.h"
 #include "Tables/TextIndex.h"
+#include "Tables/ItemCode.h"
 
 #include <algorithm>
 #include <array>
@@ -142,10 +142,10 @@ constexpr std::size_t DarkHorseText = Tables::Texts::DarkHorseText;
 constexpr std::size_t FenrirText = 1916;
 
 // The pets' models: the Item.bmd type + 0x212.
-constexpr std::int16_t UniriaModel = 0x1c14;
-constexpr std::int16_t DinorantModel = 0x1c15;
-constexpr std::int16_t DarkHorseModel = 0x1c16;
-constexpr std::int16_t FenrirModel = 0x1c37;
+constexpr std::int16_t UniriaModel = Tables::ItemModels::HornOfUnilia;
+constexpr std::int16_t DinorantModel = Tables::ItemModels::HornOfDinorant;
+constexpr std::int16_t DarkHorseModel = Tables::ItemModels::DarkHorse;
+constexpr std::int16_t FenrirModel = Tables::ItemModels::HornOfDoom;
 
 // 0x5ab810
 constexpr std::uint16_t ArrowsType = 0x80f;

@@ -27,6 +27,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Ui/KitColors.h"
 #include "Tables/TextIndex.h"
+#include "Tables/ItemCode.h"
 
 #include <array>
 #include <cstddef>
@@ -182,7 +183,7 @@ Core::Expected<std::string, std::string> QuestItemNameOf(const Ui::GameHudContex
                                                          const Tables::TablesState& tables, std::int32_t type,
                                                          std::int32_t level)
 {
-    constexpr std::int32_t FirstQuestItem = 0x1c17;
+    constexpr std::int32_t FirstQuestItem = Tables::ItemCodes::ScrollOfTheEmperor;
     constexpr std::int32_t SecondQuestItem = 0x1c18;
     constexpr std::int32_t LastType = 0xffff;
     if (type < 0 || type > LastType)

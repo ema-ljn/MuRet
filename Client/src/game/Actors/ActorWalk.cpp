@@ -4,6 +4,7 @@
 #include "Crt/CrtRandom.h"
 #include "Kernel/CharacterClass.h"
 #include "Maps/MapId.h"
+#include "Tables/ItemCode.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/ItemTable.h"
 #include "Tables/PlayerActions.h"

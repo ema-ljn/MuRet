@@ -224,7 +224,7 @@ constexpr int YesNoBoxRows = 3;
 constexpr int ChaosCastleBoxRows = 4;
 // 0x630db4..0x630deb: in 0x9a, before each button, the yes in (1; 0.3; 0.3) without the item (the dword 0x78a59cc,
 // +4 of 0x78a59c8, at 0xff) and otherwise in white. The color stays.
-constexpr std::uint32_t NoDialogItem = 0xff;
+using Items::NoDialogItem;
 constexpr Color NoItemYesColor{1.0f, 0.3f, 0.3f, 1.0f};
 // 0x630e1f..0x630f53 and 0x630fdb..0x6310d5: 0xa8's three buttons, with the normal blend and in bold, 0x646 at
 // (x + 213, y + 100, w, h) with the UVs (0, 0, 0.765625, 1), and their text ("%s" of 1412 and 1903 in [EBP − 0x100],

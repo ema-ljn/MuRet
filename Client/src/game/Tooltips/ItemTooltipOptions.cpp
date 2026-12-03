@@ -13,6 +13,7 @@
 #include "Kernel/ItemState.h"
 #include "Tables/TextIndex.h"
 #include "Tooltips/TooltipsTexts.h"
+#include "Tables/ItemCode.h"
 
 #include <algorithm>
 #include <array>
@@ -56,7 +57,7 @@ constexpr std::int32_t BootsEnd = 0x1800;
 constexpr std::int32_t BonusLevel = 5;
 constexpr std::size_t BootsText = 78;
 constexpr std::size_t GlovesText = 93;
-constexpr std::int32_t FirstStaff = 0xa00;
+constexpr std::int32_t FirstStaff = Tables::FirstCodeOf(Tables::ItemGroup::Staffs);
 constexpr std::int32_t StaffsEnd = 0xc00;
 constexpr std::array<std::int32_t, 3> MagicSwords{0x1f, 0x17, 0x15};
 constexpr std::size_t MagicDamageText = Texts::MagicDamageIncreaseText;
@@ -599,7 +600,7 @@ Core::Expected<void, std::string> WriteTheSetOptions(Frame& frame)
 Core::Expected<void, std::string> WriteTheOptions(ItemTooltipFrame& frame)
 {
     const Kernel::ItemState& item = frame.item;
-    constexpr std::uint16_t AngelQuestItem = 0x1a13;
+    constexpr std::uint16_t AngelQuestItem = static_cast<std::uint16_t>(Tables::ItemCodes::AbsoluteWeaponOfArchangel);
     constexpr std::uint16_t SealedItem = 0x1a1d;
     if (item.id != AngelQuestItem && item.id != SealedItem)
         WriteTheItemClasses(frame.context, frame.lines, frame.record);

@@ -10,6 +10,7 @@
 #include "Kernel/ItemState.h"
 #include "Tables/TextIndex.h"
 #include "Tooltips/TooltipsTexts.h"
+#include "Tables/ItemCode.h"
 
 #include <array>
 #include <cstddef>
@@ -47,7 +48,7 @@ constexpr std::array<std::uint16_t, 5> WithoutDurability{0x1a1d, 0x1c07, 0x1a07,
 // 0x5b6aec..0x5b6c3f.
 constexpr std::int32_t LastPotion = 0x1c08;
 constexpr std::size_t CountText = 69;
-constexpr std::uint16_t LordSign = 0x1c15;
+constexpr std::uint16_t LordSign = static_cast<std::uint16_t>(Tables::ItemCodes::Rena);
 constexpr std::int32_t LordSignLevel = 3;
 constexpr std::uint16_t Bolts = 0x807;
 constexpr std::uint16_t Arrows = 0x80f;

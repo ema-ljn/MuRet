@@ -42,6 +42,7 @@
 #include "Audio/SoundId.h"
 #include "Sound/SoundIds.h"
 #include "Tables/PlayerActions.h"
+#include "Tables/ItemCode.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -484,7 +485,7 @@ std::int32_t HandOf(const Kernel::ActorState& actor, std::size_t hand)
 // o+0x8e = its level (+0x2ba), which effects 0xf4 and 0xfa read through their owner (Scenes/GameDrawTail.cpp).
 void KeepTheWeapon(Kernel::ActorState& actor)
 {
-    constexpr std::int32_t FirstWeaponModel = 0x212;
+    constexpr std::int32_t FirstWeaponModel = Tables::FirstItemModel;
     actor.word8c = static_cast<std::int16_t>(HandOf(actor, 0) - FirstWeaponModel);
     actor.byte8e = actor.hands[0].level;
 }

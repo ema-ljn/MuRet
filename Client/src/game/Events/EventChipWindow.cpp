@@ -30,6 +30,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Ui/GameUiState.h"
 #include "Tables/TextIndex.h"
+#include "Tables/ItemCode.h"
 
 #include <array>
 #include <cstddef>
@@ -123,7 +124,7 @@ constexpr std::int32_t CloseSize = 0x18;
 constexpr std::int32_t CloseMouseUpdateTimeMax = 6;
 
 // The Rena and the stone (14/21, level 0 and 1) that windows 1 and 2 count and register.
-constexpr std::uint16_t ChipItem = 0x1c15;
+constexpr std::uint16_t ChipItem = static_cast<std::uint16_t>(Tables::ItemCodes::Rena);
 constexpr std::int32_t StoneLevel = 1;
 // 0x5f70c7: the +4 of the models of windows 2 and 4.
 constexpr std::uint32_t StoneModelLevel = 0xf;

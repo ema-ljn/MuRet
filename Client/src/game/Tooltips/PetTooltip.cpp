@@ -25,6 +25,7 @@
 #include "Ui/GameUiState.h"
 #include "Tables/TextIndex.h"
 #include "Tooltips/TooltipsTexts.h"
+#include "Tables/ItemCode.h"
 
 #include <array>
 #include <cstddef>
@@ -39,8 +40,8 @@ namespace Client::Tooltips
 namespace
 {
 // 0x4229b5..0x4229c1: the two types; with another, 0x422990 returns 0.
-constexpr std::uint16_t DarkHorseItem = 0x1a04;
-constexpr std::uint16_t DarkRavenItem = 0x1a05;
+constexpr std::uint16_t DarkHorseItem = static_cast<std::uint16_t>(Tables::ItemCodes::DarkHorse);
+constexpr std::uint16_t DarkRavenItem = static_cast<std::uint16_t>(Tables::ItemCodes::DarkRaven);
 
 // 0x4229da..0x4229e8: the request's key, ((y & 0xffff) << 16) | (x & 0xffff).
 constexpr std::uint32_t KeyMask = 0xffff;

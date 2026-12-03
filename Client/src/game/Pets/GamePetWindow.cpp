@@ -33,6 +33,7 @@
 #include "Protocol/Outgoing.h"
 #include "Protocol/Pets/PetInfo.h"
 #include "Tables/TextIndex.h"
+#include "Tables/ItemCode.h"
 
 #include <array>
 #include <cstddef>
@@ -213,9 +214,9 @@ constexpr std::int32_t OrderHelpTop = 25;
 
 // 0x418486..0x4184c9, and the Dark Horse at 0x424e7d.
 constexpr std::int16_t FirstPetModel = 0x1c12;
-constexpr std::int16_t LastPetModel = 0x1c16;
-constexpr std::int16_t FenrirModel = 0x1c37;
-constexpr std::uint16_t DarkHorseModel = 0x1c16;
+constexpr std::int16_t LastPetModel = Tables::ItemModels::DarkHorse;
+constexpr std::int16_t FenrirModel = Tables::ItemModels::HornOfDoom;
+constexpr std::uint16_t DarkHorseModel = static_cast<std::uint16_t>(Tables::ItemModels::DarkHorse);
 
 // Text.bmd indices (the address − 0x76bd1dc, over 300).
 constexpr std::size_t CloseHelpText = Tables::Texts::CloseText;

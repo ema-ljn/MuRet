@@ -32,6 +32,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainDefines.h"
 #include "Tables/SkillTable.h"
+#include "Tables/ItemCode.h"
 
 #include <array>
 #include <bit>
@@ -52,10 +53,10 @@ namespace
 constexpr std::uint8_t ArrivalAttack = 3;
 constexpr std::uint8_t ArrivalObject = 4;
 constexpr std::uint8_t ArrivalSkillUse = 5;
-constexpr std::uint16_t UniriaModel = 0x1c14;
-constexpr std::uint16_t DinorantModel = 0x1c15;
-constexpr std::uint16_t DarkHorseModel = 0x1c16;
-constexpr std::uint16_t FenrirModel = 0x1c37;
+constexpr std::uint16_t UniriaModel = static_cast<std::uint16_t>(Tables::ItemModels::HornOfUnilia);
+constexpr std::uint16_t DinorantModel = static_cast<std::uint16_t>(Tables::ItemModels::HornOfDinorant);
+constexpr std::uint16_t DarkHorseModel = static_cast<std::uint16_t>(Tables::ItemModels::DarkHorse);
+constexpr std::uint16_t FenrirModel = static_cast<std::uint16_t>(Tables::ItemModels::HornOfDoom);
 constexpr std::uint32_t LastSkill = static_cast<std::uint32_t>(Tables::SkillCount - 1);
 constexpr std::int32_t LastCell = 0xff;
 using Terrain::CellSize;                                                          // [0x6b86b4], 100

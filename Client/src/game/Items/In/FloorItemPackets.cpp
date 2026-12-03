@@ -34,6 +34,7 @@
 #include "Sound/SoundIds.h"
 #include "Ui/GameUiState.h"
 #include "Tables/TextIndex.h"
+#include "Tables/ItemCode.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -50,7 +51,7 @@ namespace Client::Items::In
 namespace
 {
 // 0x608417.
-constexpr std::int32_t ItemModelBase = 0x212;
+constexpr std::int32_t ItemModelBase = Tables::FirstItemModel;
 // 0x6085c4..0x6085ef: the ±30 box (0xc1f00000 and 0x41f00000).
 constexpr float BoundingHalf = 30.0f;
 // 0x607b68..0x607bfd: the light of 0.3, the scale of 0.8 (0.7 from 0x812 to 0xe11), the alpha and the pass light at 1.

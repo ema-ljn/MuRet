@@ -6,6 +6,7 @@
 #include "Tables/SkillId.h"
 #include "Tables/TextIndex.h"
 #include "Tooltips/TooltipsTexts.h"
+#include "Tables/ItemCode.h"
 
 #include <algorithm>
 #include <array>
@@ -29,7 +30,7 @@ bool InRange(std::int32_t type, std::int32_t first, std::int32_t last)
 
 // 0x1a13 (0x5b45fb..0x5b4c07), the angel quest's item: 730 and 815, the damage and the fixed stats of its level (0 to
 // 2), 87, 94 and the four options of its level (with the mana of skill 0x16 or 0x18 at levels 1 and 2).
-constexpr std::uint16_t AngelQuestItem = 0x1a13;
+constexpr std::uint16_t AngelQuestItem = static_cast<std::uint16_t>(Tables::ItemCodes::AbsoluteWeaponOfArchangel);
 constexpr std::size_t QuestText = 730;
 constexpr std::size_t AngelText = 815;
 constexpr std::size_t DamageFormatText = 42;

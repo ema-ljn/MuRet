@@ -26,6 +26,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstddef>
 #include <initializer_list>
 #include <memory>
 #include <optional>
@@ -170,22 +171,24 @@ TEST(ServerSessionTest, AChatRoomThatDoesNotConnectIsForgotten)
 TEST(ServerSessionTest, TheExitLeavesTheRoomOfEachChatWindow)
 {
     const auto world = std::make_unique<Client::Tests::BareWorld>();
-    std::vector<FakeSocket*> sockets;
+    // The room's socket goes away with its room: what it sent is kept here.
+    std::vector<std::byte> sent;
+    int sockets = 0;
     Harness tested(IdentityObfuscation::Shared(), Client::Tests::ServerSessionSupport::Settings(), &world->resources);
     ServerSession& session = tested.session;
     session.EnableChatRooms(Client::Session::ChatRoomSockets{.make =
-                                                                 [&sockets]
+                                                                 [&sent, &sockets]
                                                              {
                                                                  auto socket = std::make_unique<FakeSocket>();
                                                                  socket->pollsUntilConnected = 1;
-                                                                 sockets.push_back(socket.get());
+                                                                 socket->sentCopy = &sent;
+                                                                 ++sockets;
                                                                  return socket;
                                                              },
                                                              .obfuscation = &IdentityObfuscation::Shared(),
                                                              .paddingSeed = PaddingSeed});
     session.OpenChatRoom(0x0304, 42, "10.0.0.9");
-    ASSERT_EQ(sockets.size(), 1u);
-    FakeSocket& socket = *sockets[0];
+    ASSERT_EQ(sockets, 1);
     ASSERT_TRUE(session.Poll().HasValue());
     ASSERT_TRUE(session.Poll().HasValue());
     Client::Ui::OldWindowManager& manager = world->world.Runtime().oldWindows;
@@ -195,11 +198,11 @@ TEST(ServerSessionTest, TheExitLeavesTheRoomOfEachChatWindow)
     chat.chat.room = 0x0304;
     manager.windows.emplace(42, std::move(chat));
     manager.chatRooms.rooms.emplace(0x0304, Client::Ui::ChatRoom{.room = 0x0304, .window = 42});
-    ASSERT_TRUE(socket.sent.empty());
+    ASSERT_TRUE(sent.empty());
 
     session.ReleaseTheOldWindowsOnExit();
 
-    EXPECT_TRUE(SameBytes(socket.sent, Bytes({0xc1, 0x03, 0x01})));
+    EXPECT_TRUE(SameBytes(sent, Bytes({0xc1, 0x03, 0x01})));
     EXPECT_EQ(session.ChatRoomCount(), 0u);
     EXPECT_TRUE(manager.windows.empty());
     EXPECT_TRUE(manager.chatRooms.rooms.empty());

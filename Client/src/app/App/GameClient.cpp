@@ -161,11 +161,7 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
                 .clipboard = devices.clipboard,
                 .states = &m_states,
                 .savedAccount = m_options.savedAccount},
-      m_manager([this](Kernel::SceneId id) { return MakeScene(id); }, devices.frame, devices.clock,
-                [this] { return PollNetwork(); }, devices.log, [this] { return TakeSceneOrder(); },
-                [this](Core::Duration now) { BeforeSceneFrame(now); }, [this](Core::Duration now)
-                { AfterSceneFrame(now); }, [this] { return AfterSceneStep(); }, [this] { return BeforeSceneDraw(); },
-                [this](Render::Frame::SceneCanvas& canvas) { return AfterSceneDraw(canvas); })
+      m_manager([this](Kernel::SceneId id) { return MakeScene(id); }, devices.frame, devices.clock, *this, devices.log)
 {
     m_world.LendEffectSpawner(m_effectSpawner);
     Kernel::WorldRuntime& runtime = m_world.Runtime();

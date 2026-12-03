@@ -35,6 +35,7 @@
 #include "Terrain/TerrainPickingSegment.h"
 
 #include "support/FakeClock.h"
+#include "support/FakeSceneFrameHooks.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
 #include "support/LetterMeasure.h"
@@ -206,7 +207,7 @@ protected:
                 m_game = game.get();
                 return game;
             },
-            m_target, m_clock, nullptr, m_log);
+            m_target, m_clock, m_hooks, m_log);
         const auto started = m_manager->Start(Client::Kernel::SceneId::Game);
         ASSERT_TRUE(started.HasValue()) << started.Error();
     }
@@ -275,6 +276,7 @@ protected:
     // The F3 03 welcome line (0x4c4b60).
     Client::Tests::LetterMeasure m_letters;
     Client::Tests::RecordingFrameTarget m_target;
+    Client::Tests::FakeSceneFrameHooks m_hooks;
     Client::Scenes::GameScene* m_game = nullptr;
     std::unique_ptr<Client::Scenes::SceneManager> m_manager;
 };

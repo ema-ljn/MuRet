@@ -1,6 +1,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelPoint.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Pathfinding/PathCell.h"
 #include "Network/Xor32Packet.h"
 #include "Models/IModelLibrary.h"
@@ -94,7 +95,7 @@ class MovingHero
 public:
     MovingHero()
     {
-        world.Runtime().map = 0;
+        world.Runtime().map = Client::Maps::MapId{0};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
         terrain.mapping = std::make_unique<Client::Data::Terrain::TerrainMapping>();
@@ -289,7 +290,7 @@ TEST(GameMovementTest, AWalkWithTheEventWindowOpenLeavesItAndAsksForTheCursor)
     const auto walk = [](std::int32_t map, std::int32_t window, Walk& out)
     {
         out.tested = std::make_unique<MovingHero>();
-        out.tested->world.Runtime().map = map;
+        out.tested->world.Runtime().map = Client::Maps::MapId{map};
         out.tested->world.Runtime().mouse.updateTime = 6;
         out.tested->world.Runtime().panels.field78abb00 = window;
         if (window == 3)
@@ -369,7 +370,7 @@ TEST(GameMovementTest, AWalkWithTheTradeOpenCancelsItAfterTheD3)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<MovingHero>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{map};
         tested->world.Runtime().mouse.updateTime = 6;
         tested->world.Runtime().panels.trade = 1;
         tested->world.Runtime().panels.inventory = 1;
@@ -410,7 +411,7 @@ TEST(GameMovementTest, AWalkWithTheSecondGuildWindowOpenClosesItAfterTheD3)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<MovingHero>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{map};
         tested->world.Runtime().mouse.updateTime = 6;
         tested->world.Runtime().panels.delegated.secondGuild = 1;
         std::vector<std::vector<std::byte>> sent;
@@ -465,7 +466,7 @@ TEST(GameMovementTest, AWalkWithAnNpcWindowOpenClosesItAfterTheD3)
             SCOPED_TRACE(map);
             auto tested = std::make_unique<MovingHero>();
             auto& runtime = tested->world.Runtime();
-            runtime.map = map;
+            runtime.map = Client::Maps::MapId{map};
             runtime.mouse.updateTime = 6;
             runtime.panels.*window.open = 1;
             runtime.panels.inventory = 1;
@@ -802,7 +803,7 @@ std::unique_ptr<MovingHero> AHeroRightClickingTheChosen(std::int32_t map)
 {
     auto tested = std::make_unique<MovingHero>();
     auto& runtime = tested->world.Runtime();
-    runtime.map = map;
+    runtime.map = Client::Maps::MapId{map};
     runtime.ui.chatOpen = true;
     runtime.ui.rightClick = true;
     runtime.selectedTargets[2] = 5;
@@ -1224,7 +1225,7 @@ TEST(GameMovementTest, AChosenOffTheGridDiscardsTheClickAndACrywolfAltarClearsTh
         SCOPED_TRACE(probe.name);
         const auto tested = AHeroClickingAPlayer(185);
         auto& runtime = tested->world.Runtime();
-        runtime.map = probe.map;
+        runtime.map = Client::Maps::MapId{probe.map};
         runtime.crywolf.stage = probe.stage;
         tested->world.Actors()[ChosenSlot].position = {probe.position.x, probe.position.y, 0.0f};
         auto& goalWall = tested->terrain.attributes->cells[115 * 256 + 185];
@@ -1378,7 +1379,7 @@ TEST(GameMovementTest, TheAutomaticAttackClicksAgainAndHoldsTheHead)
         SCOPED_TRACE(map);
         const auto tested = AHeroClickingAPlayer(185);
         auto& runtime = tested->world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.selectedTargets[4] = 1;
         tested->world.Actors()[ChosenSlot].byte88 = 2;
         auto context = tested->Context();

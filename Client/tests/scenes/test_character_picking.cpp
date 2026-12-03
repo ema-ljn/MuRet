@@ -4,6 +4,7 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainGrid.h"
 #include "Data/Terrain/TerrainMapping.h"
+#include "Maps/MapId.h"
 #include "Models/LogicalAccess.h"
 #include "Models/RayPicking.h"
 #include "Kernel/ActorState.h"
@@ -265,7 +266,7 @@ TEST(CharacterPickingTest, TheUpperFloorsCountOnlyOnTheHerosLayer)
         SCOPED_TRACE(tried.map);
         Picking tested;
         WorldState& world = *tested.world;
-        world.Runtime().map = tried.map;
+        world.Runtime().map = Client::Maps::MapId{tried.map};
         auto& mapping = tested.terrain.mapping;
         mapping = std::make_unique<Client::Data::Terrain::TerrainMapping>();
         Place(world, 1, 1250.0f, Players);
@@ -277,7 +278,7 @@ TEST(CharacterPickingTest, TheUpperFloorsCountOnlyOnTheHerosLayer)
         EXPECT_EQ(PickTheCharacter(world, tested.terrain, Players, Ray.origin, Ray), 1);
         // On another map the layer does not count.
         world.Runtime().heroCellLayer = 0;
-        world.Runtime().map = 1;
+        world.Runtime().map = Client::Maps::MapId{1};
         EXPECT_EQ(PickTheCharacter(world, tested.terrain, Players, Ray.origin, Ray), 1);
     }
 }
@@ -351,7 +352,7 @@ TEST(CharacterPickingTest, ThePlayersFindTheirPartySlotsWhilePicking)
         SCOPED_TRACE(map);
         Picking tested;
         WorldState& world = *tested.world;
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         Name(world.Actors()[0].name, "Tejon");
         Place(world, 3, 2000.0f, Players);
         Name(world.Actors()[3].name, "Brezal");
@@ -388,7 +389,7 @@ TEST(CharacterPickingTest, IsInThePartyComparesTheNameAsAPrefix)
         SCOPED_TRACE(map);
         Picking tested;
         WorldState& world = *tested.world;
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         Client::Kernel::ActorState& actor = world.Actors()[3];
         Name(actor.name, "Brezal");
         EXPECT_FALSE(Client::Party::IsInTheParty(world, actor));
@@ -414,7 +415,7 @@ TEST(CharacterPickingTest, OverTheUiOnlyThePartyIsLookedFor)
 {
     Frame tested;
     WorldState& world = *tested.world;
-    world.Runtime().map = 2;
+    world.Runtime().map = Client::Maps::MapId{2};
     world.Runtime().ui.mouseOnUi = 1;
     Name(world.Actors()[0].name, "Tejon");
     Place(world, 3, 2000.0f, Players);
@@ -532,7 +533,7 @@ TEST(CharacterPickingTest, TheSiegeLeavesTheObjectsUnpicked)
 {
     Frame tested;
     WorldState& world = *tested.world;
-    world.Runtime().map = 30;
+    world.Runtime().map = Client::Maps::MapId{30};
     world.Runtime().castleFlags.siegeActive = true;
     world.Runtime().selectedTargets[3] = 2;
     std::vector<Client::Kernel::WorldObject> objects(1);
@@ -562,7 +563,7 @@ TEST(CharacterPickingTest, TheListOnTheRightPicksAMember)
         SCOPED_TRACE(map);
         Frame tested;
         WorldState& world = *tested.world;
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Actors()[0].characterClass = 2;
         world.Actors()[0].type = 0x20a;
         world.OwnCharacter().words6c[0] = 0x1a;

@@ -6,6 +6,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemSetTables.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
@@ -895,7 +896,7 @@ TEST_F(ItemTooltipsTest, TheNpcShopGridShowsTheBuyingPriceWithTheTax)
     for (const std::int32_t map : {0, 2, 3})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Runtime().panels.npcShop = 1;
         world.Runtime().castleSiege.taxes.shop = 3;
         const ItemState item = ExcellentWeapon();
@@ -1021,7 +1022,7 @@ class PersonalShopPriceTest : public ItemTooltipsTest, public ::testing::WithPar
 protected:
     void SetUp() override
     {
-        world.Runtime().map = GetParam();
+        world.Runtime().map = Client::Maps::MapId{GetParam()};
     }
 
     // The gem in cell (2, 1) of the grid, with the shop in `mode` (0x6c931c) and the mouse over it.

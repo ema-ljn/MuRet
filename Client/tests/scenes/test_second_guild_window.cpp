@@ -31,6 +31,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/RegisteredPanel.h"
@@ -179,7 +180,7 @@ protected:
     SecondGuildWindowTest() : m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        Runtime().map = GetParam();
+        Runtime().map = Client::Maps::MapId{GetParam()};
         Hero().guildStatus = 0xff;
         Hero().word1f2 = 0xffff;
     }

@@ -2,6 +2,7 @@
 
 #include "Core/IClock.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Models/Animation.h"
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
@@ -237,7 +238,7 @@ TEST(WinMainLoopTest, CrywolfAtStageFiveRequestsItsSound)
     {
         LoopTail tail;
         auto& runtime = tail.world->Runtime();
-        runtime.map = CrywolfMap;
+        runtime.map = Client::Maps::MapId{CrywolfMap};
         runtime.crywolf.stage = CrywolfResultStage;
         runtime.crywolf.ui.dword6c73dc = banner;
 
@@ -251,7 +252,7 @@ TEST(WinMainLoopTest, OutsideTheGameSceneTheMusicDoesNotStep)
 {
     LoopTail tail;
     auto& runtime = tail.world->Runtime();
-    runtime.map = CrywolfMap;
+    runtime.map = Client::Maps::MapId{CrywolfMap};
     runtime.crywolf.stage = CrywolfResultStage;
     runtime.crywolf.ui.dword6c73dc = SuccessBanner;
 
@@ -268,7 +269,7 @@ TEST(WinMainLoopTest, TheGameMusicStepsBeforeTheFrameCounterCloses)
     constexpr std::int32_t NoriaMap = 3;
     constexpr std::int32_t ForestSound = 2;
     LoopTail tail(SeedOfAForestSound);
-    tail.world->Runtime().map = NoriaMap;
+    tail.world->Runtime().map = Client::Maps::MapId{NoriaMap};
 
     tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, true);
 
@@ -287,7 +288,7 @@ TEST(WinMainLoopTest, TheCrywolfSoundNeedsItsMapAndItsStage)
     {
         LoopTail tail;
         auto& runtime = tail.world->Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.crywolf.stage = stage;
 
         tail.FinishAt(FirstTurn, OriginalFramePace::ByTheClock, true);
@@ -310,7 +311,7 @@ TEST(WinMainLoopTest, TheMapMusicReadsTheDeviasChurchWithTheLoopsRandom)
     {
         LoopTail tail;
         auto& runtime = tail.world->Runtime();
-        runtime.map = DeviasMap;
+        runtime.map = Client::Maps::MapId{DeviasMap};
         auto& hero = tail.world->Hero();
         hero.safeZone = safeZone;
         hero.cellX = 205;

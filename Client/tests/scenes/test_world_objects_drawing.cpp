@@ -13,6 +13,7 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Models/Model.h"
 #include "Data/Terrain/TerrainObjects.h"
+#include "Maps/MapId.h"
 #include "Render/ModelBatch.h"
 #include "Render/TextureEnvMode.h"
 #include "Particles/BloodCastleParticleKernels.h"
@@ -816,7 +817,7 @@ TEST(WorldObjectsDrawingTest, RejectedKalimaDecalKeepsTheCommonPrefixAndDisabled
     effects[0].transform.scale = 1;
     effects[0].transform.position.x = std::numeric_limits<float>::infinity();
     auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
-    Client::MapScripts::Kalima::KalimaWorld water(24);
+    Client::MapScripts::Kalima::KalimaWorld water(Client::Maps::MapId{24});
     Client::Crt::CrtRandom random;
     ModelBatch batch;
     batch.Begin(Client::Render::Pass3D{});

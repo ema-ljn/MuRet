@@ -11,6 +11,7 @@
 #include "Events/Crywolf/CameraTour.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
+#include "Maps/MapId.h"
 #include "Math/X87.h"
 #include "Render/Frame/SceneCanvas.h"
 #include "Render/Pass3D.h"
@@ -47,7 +48,7 @@ namespace Client::Scenes
 namespace
 {
 // 0x635b3d and 0x63726f: on map 6 the camera and the trapezoid point compare the hero's name.
-constexpr std::int32_t NamedCameraMap = 6;
+constexpr Maps::MapId NamedCameraMap = Maps::ArenaMap;
 // 0x6372e0..0x6372f1: the point of the "webzen" branch (0x45c80000 and 0x4670a000) with the hero's z.
 constexpr float SpectatorTargetX = 6400.0f;
 constexpr float SpectatorTargetY = 15400.0f;
@@ -96,7 +97,7 @@ Render::Camera3D CameraOfTheFrame(GameFrame& frame, Render::Frame::SceneCanvas& 
     // others run.
     // 0x635b3d..0x635b9e: the map 6 branch with "webzen" reads neither the hero's cell (nor its rand() calls) nor the
     // tour.
-    if (!(input.map == NamedCameraMap && input.webzen))
+    if (!(Maps::MapId{input.map} == NamedCameraMap && input.webzen))
     {
         input.cellAttribute = HeroCellAttribute(hero, *MapTerrain(frame).attributes, frame.context.cloth->random);
         // 0x635ec0: with the tour running, the hero's z at 300; it stays so for the rest of the frame (the hero's draw)

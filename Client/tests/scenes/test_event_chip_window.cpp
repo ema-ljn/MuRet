@@ -33,6 +33,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
@@ -170,7 +171,7 @@ protected:
         // The game arrives after 0x5bbe10: the chaos box has types 0xffff, not the BSS zero.
         Client::FrontEnd::ClearSelectionInventory(*world, random);
         world->Inventory().ClearForInventoryReply();
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().panels.inventory = 1;
         sprites.Begin(Screen640);
         text.texts.clear();

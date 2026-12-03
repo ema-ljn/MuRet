@@ -5,6 +5,7 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainHeights.h"
+#include "Maps/MapId.h"
 #include "Models/Skeleton.h"
 #include "Kernel/ActorState.h"
 #include "Actors/PlayerActionSpeeds.h"
@@ -33,7 +34,7 @@ class CharacterMotionStepTest : public ::testing::Test
 protected:
     void SetUp() override
     {
-        m_world.Runtime().map = 0;
+        m_world.Runtime().map = Client::Maps::MapId{0};
         m_world.Runtime().hero = 0;
         m_trapezoid.everything = true;
         m_terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
@@ -129,7 +130,7 @@ TEST_F(GoldenCharacterMotionStep, RealWalkUpdatesSafeZoneFromTheCellAheadInLoren
     {
         SCOPED_TRACE(border.map);
         Client::Kernel::WorldState world;
-        world.Runtime().map = border.map;
+        world.Runtime().map = Client::Maps::MapId{border.map};
         world.Runtime().hero = 0;
         const Client::Terrain::TerrainPolygon trapezoid{.everything = true};
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, border.map);

@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemSetTables.h"
 #include "Tables/ItemTable.h"
 #include "Tables/TextTable.h"
@@ -225,7 +226,7 @@ protected:
     {
         m_sprites.Begin(Screen640);
         Client::Kernel::WorldRuntime& runtime = m_world->Runtime();
-        runtime.map = GetParam();
+        runtime.map = Client::Maps::MapId{GetParam()};
         runtime.panels.overlayMode = Client::Ui::ItemHelpMode;
         m_world->Hero().characterClass = 0;
         Client::Kernel::OwnCharacterRecord& own = m_world->OwnCharacter();

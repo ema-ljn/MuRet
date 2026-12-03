@@ -5,6 +5,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Tables/TextTable.h"
 #include "Models/LogicalAccess.h"
@@ -215,7 +216,7 @@ TEST_F(PetTrainerDrawingTest, TheMenuDrawsItsTitleLinesAndLabels)
     {
         SCOPED_TRACE(map);
         Restart();
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         ASSERT_TRUE(Draw(1, 0x103, 0xb4).HasValue());
         EXPECT_EQ(m_random.State(), Seed);
         EXPECT_EQ(QuadsOf(m_sprites), (std::vector<int>{0xfb, 0xfb, 0xfb, 0xfb, 0xfb, 0xfc, 0xfc, 0xf0, 0xf0, 0x118}));
@@ -268,7 +269,7 @@ TEST_F(PetTrainerDrawingTest, TheRecoveryQuotesEachPetWithItsRecordCloses)
     {
         SCOPED_TRACE(map);
         Restart();
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().items.field78abb10 = 1;
         m_world->OwnCharacter().equipment[HorseSlot] = ItemState{.id = Horse, .durability = 100, .occupied = 1};
         m_world->OwnCharacter().zen = 0;
@@ -321,7 +322,7 @@ TEST_F(PetTrainerDrawingTest, TheBoxWithoutAMixShowsTheEmptyName)
     {
         SCOPED_TRACE(map);
         Restart();
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().npcGrids.trainerBox[1] = ItemState{.id = 0x1c0d, .occupied = 1};
         Runtime().castleSiege.taxes.chaosBox = 4;
         Runtime().panels.delegated.field724584 = 0;

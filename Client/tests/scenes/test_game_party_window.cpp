@@ -29,6 +29,7 @@
 #include "support/RegisteredPanel.h"
 #include "support/SceneDataFiles.h"
 
+#include "Maps/MapId.h"
 #include "Network/Packet.h"
 #include "Protocol/Outgoing.h"
 #include "Audio/SoundId.h"
@@ -191,7 +192,7 @@ protected:
     GamePartyWindowTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        m_world->Runtime().map = GetParam();
+        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
     }
 
     Client::Kernel::WorldRuntime& Runtime()

@@ -19,6 +19,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/ItemFiles.h"
 #include "support/SameBytes.h"
@@ -318,7 +319,7 @@ TEST_F(CursorItemTest, TheTrainerBoxTakesOnlyItsJewels)
         SetUp();
         outside = Outside{};
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
         runtime.panels.delegated.trainer = 3;
         runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
@@ -377,7 +378,7 @@ TEST_F(CursorItemTest, TheTrainerBoxItemGoesBackOrToTheInventory)
         SetUp();
         outside = Outside{};
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
         runtime.cursorItemCount = 0;
         runtime.panels.delegated.trainer = 3;
@@ -510,7 +511,7 @@ TEST_F(CursorItemTest, TheItemOfAnotherGridGoesToTheEquipment)
         SetUp();
         outside = Outside{};
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
         runtime.cursorItemCount = 0;
         runtime.panels.delegated.trainer = 3;
@@ -801,7 +802,7 @@ TEST_F(CursorItemTest, PickingUpFromTheEquipmentEmptiesThePlace)
     EXPECT_FALSE(runtime.mouse.pendingClick);
 
     world.Runtime().cursorItemCount = 0;
-    world.Runtime().map = 10;
+    world.Runtime().map = Client::Maps::MapId{10};
     world.OwnCharacter().equipment[WingSlot] = Invented(Wings);
     world.Runtime().mouse.pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheEquipment(Moves(), WingSlot).HasValue());
@@ -1128,7 +1129,7 @@ TEST_F(CursorItemTest, EntryTicketsRespectTheNativeThresholdMapAndSafeZone)
     for (const Case& entry : Cases)
     {
         auto& runtime = world.Runtime();
-        runtime.map = entry.map;
+        runtime.map = Client::Maps::MapId{entry.map};
         world.Hero().characterClass = entry.characterClass;
         world.Hero().safeZone = entry.safeZone;
         world.OwnCharacter().level = entry.heroLevel;

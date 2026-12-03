@@ -23,6 +23,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
@@ -148,7 +149,7 @@ protected:
     GuildDrawingTest() : m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        Runtime().map = GetParam();
+        Runtime().map = Client::Maps::MapId{GetParam()};
         Client::Guild::GuildState& guild = Runtime().guild;
         guild.tableCount = 6;
         guild.table[HeroGuild].key = 30;

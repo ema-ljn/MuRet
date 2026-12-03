@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Input/InputEvent.h"
 #include "Input/InputState.h"
@@ -142,7 +143,7 @@ protected:
     GameCommandsWindowTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        m_world->Runtime().map = GetParam();
+        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
     }
 
     Client::Kernel::WorldRuntime& Runtime()
@@ -242,7 +243,7 @@ TEST_P(GameCommandsWindowTest, TheDLetterOpensTheCommands)
     EXPECT_EQ(Runtime().panels.delegated.commands, 0);
 
     auto chaosCastle = std::make_unique<WorldState>();
-    chaosCastle->Runtime().map = ChaosCastle;
+    chaosCastle->Runtime().map = Client::Maps::MapId{ChaosCastle};
     Client::Input::InputState input;
     input.Apply(
         Client::Input::InputEvent{.kind = Client::Input::InputEvent::Kind::KeyDown, .key = Client::Input::Key::D});

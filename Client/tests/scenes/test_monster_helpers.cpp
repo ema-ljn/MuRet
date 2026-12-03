@@ -10,6 +10,7 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Models/Model.h"
 #include "Data/Terrain/TerrainHeights.h"
+#include "Maps/MapId.h"
 #include "Render/ModelBatch.h"
 #include "Math/HalfLifeMath.h"
 #include "Math/OriginalRetainedMath.h"
@@ -153,7 +154,7 @@ protected:
                 .sprites = &m_sprites,
                 .particles = m_particles.get(),
                 .worldClock = 0.0f,
-                .map = map,
+                .map = Client::Maps::MapId{map},
                 .originalFrame = originalFrame};
     }
 
@@ -2060,7 +2061,7 @@ TEST_F(MonsterHelpersTest, The1b0SwingSparksInEveryPose)
         SCOPED_TRACE(map);
         ClearParticles();
         m_world->PoseCarry() = {};
-        m_world->Runtime().map = map;
+        m_world->Runtime().map = Client::Maps::MapId{map};
         ActorState& actor = Monster(0x1b0, 4, 6.0f);
         actor.angles = {0.0f, 0.0f, 90.0f};
         CrtRandom random(1);
@@ -2130,7 +2131,7 @@ TEST_F(MonsterHelpersTest, OtherSwingsEmitTheirRibbonSamplesAndKeepPoolLimits)
         if (value.effectPoolFull)
             FillModelEffects();
         m_world->PoseCarry() = {};
-        m_world->Runtime().map = value.type % 2 == 0 ? Lorencia : Devias;
+        m_world->Runtime().map = Client::Maps::MapId{value.type % 2 == 0 ? Lorencia : Devias};
         ActorState& actor = Monster(value.type, value.action, value.frame);
         actor.scale = 2.0f;
         actor.hands[0].bone = 7;

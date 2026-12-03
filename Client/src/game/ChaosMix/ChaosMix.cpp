@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Models/LogicalAccess.h"
 #include "Items/InventoryMoves.h"
@@ -795,9 +796,9 @@ Core::Expected<MixQuote, std::string> MixQuoteOf(const ChaosMixState& mix, const
                                                                     0x25642520,
                                                                     0x25,
                                                                     data.glowDetail,
-                                                                    data.map,
+                                                                    Maps::Number(data.map),
                                                                     data.collapseType,
-                                                                    data.collapseMap,
+                                                                    Maps::Number(data.collapseMap),
                                                                     data.collapseCounter,
                                                                     std::bit_cast<std::int32_t>(data.collapseDelay)};
                 const auto past = static_cast<std::size_t>(at) - mix.chaosRates.size();

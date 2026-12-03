@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Math/Angles.h"
 #include "Math/FloatConstants.h"
 #include "Math/X87.h"
@@ -56,7 +57,7 @@ constexpr float Cloud8Fall = std::bit_cast<float>(0x3ccccccdu);
 constexpr double Cloud8RandomStep = static_cast<double>(std::bit_cast<float>(0x3c23d70au));
 constexpr float Cloud8InitialQ = std::bit_cast<float>(0x3dcccccdu);
 // 5446e0_ext_67 and the full historical contract leaf-4303c0 (predicate raw32 == 34, no calls).
-constexpr std::int32_t Particle67ColorMap = 34;
+constexpr Maps::MapId Particle67ColorMap = Maps::CrywolfMap;
 constexpr double Particle67Growth = static_cast<double>(std::bit_cast<float>(0x3cf5c28fu));
 constexpr double Particle67Fade = static_cast<double>(std::bit_cast<float>(0x3d4ccccdu));
 constexpr float Particle67Blue = std::bit_cast<float>(0x3f333333u);
@@ -1502,7 +1503,7 @@ void CreateTheParticle68(Particle& particle, Crt::CrtRandom& random)
     }
 }
 
-std::optional<ParticleError> StepTheParticle67Or68(Particle& particle, const std::int32_t* map)
+std::optional<ParticleError> StepTheParticle67Or68(Particle& particle, const Maps::MapId* map)
 {
     if (particle.life <= 0)
     {
@@ -2646,7 +2647,7 @@ const ParticleWind& Particles::Wind() const
 namespace
 {
 Core::Expected<void, ParticleError> StepParticlesImpl(
-    Particles& particles, Crt::CrtRandom& random, const float* worldClock, const std::int32_t* map,
+    Particles& particles, Crt::CrtRandom& random, const float* worldClock, const Maps::MapId* map,
     IParticleTrigonometry* trigonometry, const ParticleTerrainHeight& terrainHeight, const ParticleObjectOwners& owners,
     const ParticleActorActions& actorActions, const ParticleTextureHeight& textureHeight,
     Terrain::TerrainLighting* lighting, const ParticleActorHands& actorHands, const ParticleOwnerBones& ownerBones,
@@ -3021,7 +3022,7 @@ Core::Expected<void, ParticleError> StepParticlesImpl(
 } // namespace
 
 Core::Expected<void, ParticleError> StepParticlesChecked(Particles& particles, Crt::CrtRandom& random,
-                                                         const std::int32_t* map,
+                                                         const Maps::MapId* map,
                                                          const ParticleTerrainHeight& terrainHeight)
 {
     return StepParticlesImpl(particles, random, nullptr, map, nullptr, terrainHeight, {}, {}, {}, nullptr, {}, {}, {},
@@ -3030,7 +3031,7 @@ Core::Expected<void, ParticleError> StepParticlesChecked(Particles& particles, C
 
 Core::Expected<void, ParticleError>
 StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, std::reference_wrapper<const float> worldClock,
-                     const std::int32_t* map, IParticleTrigonometry& trigonometry,
+                     const Maps::MapId* map, IParticleTrigonometry& trigonometry,
                      const ParticleTerrainHeight& terrainHeight, const ParticleObjectOwners& owners,
                      const ParticleActorActions& actorActions, const ParticleTextureHeight& textureHeight,
                      Terrain::TerrainLighting* lighting, const ParticleActorHands& actorHands,
@@ -3042,7 +3043,7 @@ StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, std::referenc
 
 Core::Expected<void, ParticleError>
 StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, std::reference_wrapper<const float> worldClock,
-                     const std::int32_t* map, IParticleTrigonometry& trigonometry,
+                     const Maps::MapId* map, IParticleTrigonometry& trigonometry,
                      const ParticleTerrainHeight& terrainHeight, const ParticleObjectOwners& owners,
                      const ParticleActorActions& actorActions, const ParticleTextureHeight& textureHeight,
                      Terrain::TerrainLighting* lighting, const ParticleActorHands& actorHands,

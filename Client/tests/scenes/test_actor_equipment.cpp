@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemSetTables.h"
 #include "Tables/ItemTable.h"
 #include "Models/LogicalAccess.h"
@@ -124,7 +125,7 @@ protected:
     Client::Kernel::WorldRuntime m_runtime = []
     {
         Client::Kernel::WorldRuntime runtime;
-        runtime.map = 0;
+        runtime.map = Client::Maps::MapId{0};
         return runtime;
     }();
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
@@ -257,7 +258,7 @@ TEST_F(ActorEquipmentTest, TheStopRunsInTheMiddleUnlessBusyOrInMaps18To23)
     m_own.equipment[1].id = 0xffff;
     const auto stopsWith = [this](std::uint8_t action, std::int32_t map)
     {
-        m_runtime.map = map;
+        m_runtime.map = Client::Maps::MapId{map};
         ActorState actor = DressedInUntouched(0);
         actor.byte3e3 = 1;
         actor.animation.action = action;
@@ -283,7 +284,7 @@ TEST_F(ActorEquipmentTest, TheStopRunsInTheMiddleUnlessBusyOrInMaps18To23)
 
     // 0x4f2250 sees what it has just set: with the new wings it flies (9); without them, the new right hand, 0x212
     // without the mark, chooses 3.
-    m_runtime.map = 0;
+    m_runtime.map = Client::Maps::MapId{0};
     ActorState actor = DressedInUntouched(0);
     actor.byte3e3 = 1;
     actor.animation.action = 0;
@@ -455,7 +456,7 @@ TEST_F(ActorEquipmentTest, Maps18To23LeaveOnlyTheWeaponOfTheClass)
     m_own.equipment[8].id = 0x1c15 - 0x212;
     for (const std::int32_t map : {18, 23})
     {
-        m_runtime.map = map;
+        m_runtime.map = Client::Maps::MapId{map};
         for (std::uint8_t characterClass = 0; characterClass < 16; ++characterClass)
         {
             SCOPED_TRACE(testing::Message() << "mapa " << map << ", clase " << int{characterClass});

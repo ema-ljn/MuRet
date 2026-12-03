@@ -1,6 +1,7 @@
 #include "Actors/ActorEquipment.h"
 
 #include "Core/Expected.h"
+#include "Maps/MapId.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/PlayerActions.h"
 #include "Kernel/CharacterAppearance.h"
@@ -38,8 +39,8 @@ constexpr std::uint32_t LevelMask = 0xf;
 
 // With these, 0x512a30 does not call 0x4f2250 (0x512ba1..0x512bcd): maps 18 to 23, actions 0xc5 to
 // 0xcc and those from 0x22 to 0x97.
-constexpr std::int32_t FirstNoStopMap = 18;
-constexpr std::int32_t LastNoStopMap = 23;
+constexpr Maps::MapId FirstNoStopMap = Maps::FirstChaosCastleMap;
+constexpr Maps::MapId LastNoStopMap = Maps::LastChaosCastleMap;
 constexpr std::uint8_t FirstNoStopAction = Tables::FirstEmoteAction;
 constexpr std::uint8_t LastNoStopAction = Tables::LastEmoteAction;
 using Tables::FirstBusyAction;
@@ -56,7 +57,7 @@ constexpr std::uint16_t EventCrossbowModel = Tables::ItemModel(4, 19);
 constexpr std::uint16_t EventStaffModel = Tables::ItemModel(5, 5);
 static_assert(EventSwordModel == 0x222 && EventCrossbowModel == 0xa25 && EventStaffModel == 0xc17);
 
-bool InNoStopMaps(std::int32_t map)
+bool InNoStopMaps(Maps::MapId map)
 {
     return map >= FirstNoStopMap && map <= LastNoStopMap;
 }
@@ -95,7 +96,7 @@ void ProjectCarried(Kernel::ActorState& actor, const Kernel::OwnCharacterRecord&
 }
 
 // 0x512bb3..0x512bcd.
-bool CallsStop(const Kernel::ActorState& actor, std::int32_t map)
+bool CallsStop(const Kernel::ActorState& actor, Maps::MapId map)
 {
     const std::uint8_t action = actor.animation.action;
     const bool skipped = action >= FirstNoStopAction && action <= LastNoStopAction;
@@ -159,7 +160,7 @@ Core::Expected<void, std::string> Dress(Kernel::ActorState& actor, const ActorEq
 }
 } // namespace
 
-void ArmForTheEventMaps(Kernel::ActorState& actor, std::int32_t map)
+void ArmForTheEventMaps(Kernel::ActorState& actor, Maps::MapId map)
 {
     if (!InNoStopMaps(map))
     {

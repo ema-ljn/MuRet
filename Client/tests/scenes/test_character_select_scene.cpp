@@ -70,6 +70,7 @@
 #include "Terrain/TerrainCulling.h"
 #include "Terrain/WorldTerrain.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
 #include "support/EffectTextures.h"
@@ -279,7 +280,7 @@ void RetainLoginTerrain(Client::FrontEnd::SelectionState& selection)
     constexpr std::uint8_t LoginMap = 55;
     auto terrain = Client::Terrain::LoadWorldTerrain(Client::Tests::RepoDataDir(), LoginMap);
     ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
-    selection.RetainTerrain(LoginMap, std::move(terrain).Value());
+    selection.RetainTerrain(Client::Maps::MapId{LoginMap}, std::move(terrain).Value());
 }
 
 // The selection with its world and its terrain, as main.cpp gives it: only then does 0x50ba30 draw the characters.
@@ -2071,7 +2072,7 @@ TEST(CharacterSelectSceneTest, AnIdenticalCreationRebuildsItsCharacter)
     Harness tested(true, true, false, &with.selection, &with.world, &with.cloth);
     ASSERT_NO_FATAL_FAILURE(tested.ReachTheChoiceWith({}));
     ASSERT_TRUE(with.selection.IsInitialized());
-    ASSERT_EQ(with.selection.Map(), SelectionMap);
+    ASSERT_EQ(Client::Maps::Number(with.selection.Map()), SelectionMap);
     const auto create = [&tested]
     {
         tested.online.session.CreateCharacter("char0003", 1);
@@ -2818,7 +2819,7 @@ TEST(CharacterSelectSceneTest, TheShadowsOfTheListPlaceTheSharedShadowModel)
     ASSERT_NO_FATAL_FAILURE(RetainLoginTerrain(selection));
     Harness tested(true, true, false, &selection, world.get(), &cloth);
     ASSERT_NO_FATAL_FAILURE(tested.ReachTheChoiceWith(TwoWingedCharacters()));
-    ASSERT_EQ(world->Runtime().map, 54);
+    ASSERT_EQ(Client::Maps::Number(world->Runtime().map), 54);
     const auto drawAt = [&tested](Client::Core::Duration clock)
     {
         auto& canvas = tested.target.BeginFrame(clock);
@@ -3060,7 +3061,7 @@ TEST(CharacterSelectSceneTest, TheChosenOneGlowsAndRaisesItsTwoChaseLightsOnNati
     ASSERT_NE(tested.online.session.ChosenCharacter(), nullptr);
     tested.Step();
     ASSERT_FALSE(tested.scene->Failure().has_value()) << *tested.scene->Failure();
-    ASSERT_EQ(world.Runtime().map, 54);
+    ASSERT_EQ(Client::Maps::Number(world.Runtime().map), 54);
 
     static_cast<void>(tested.Frame());
 

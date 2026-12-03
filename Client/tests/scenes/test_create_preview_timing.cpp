@@ -21,6 +21,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Session/ModuleStates.h"
 
+#include "Maps/MapId.h"
 #include "support/FakeClock.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
@@ -77,7 +78,7 @@ protected:
         ASSERT_TRUE(entered.HasValue()) << entered.Error();
         auto terrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, 54);
         ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
-        m_selection.RetainTerrain(54, std::move(terrain).Value());
+        m_selection.RetainTerrain(Client::Maps::MapId{54}, std::move(terrain).Value());
         ASSERT_NO_FATAL_FAILURE(Step());
         ASSERT_EQ(&m_scene->PreviewActor(), &m_selection.PreviewActor());
     }

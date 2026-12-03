@@ -155,9 +155,9 @@ constexpr std::array<glm::vec3, 5> BootsLights{{
 }};
 
 // 0x510a7a: the maps without 0x510ef0 (Blood Castle, Chaos Castle and the siege).
-constexpr std::int32_t FirstBloodCastle = 11;
-constexpr std::int32_t LastBloodCastle = 17;
-constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+constexpr Maps::MapId FirstBloodCastle = Maps::FirstBloodCastleMap;
+constexpr Maps::MapId LastBloodCastle = Maps::LastBloodCastleMap;
+constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
 // 0x51e121: the guild mark follows the owner's head (+0x120 + 0x3c0).
 constexpr std::size_t GuildMarkBone = static_cast<std::size_t>(Tables::PlayerHeadBone);
 
@@ -705,7 +705,7 @@ Result FullSet(Tail& tail)
 Result GuildMark(const Tail& tail)
 {
     Kernel::ActorState& actor = tail.actor;
-    const std::int32_t map = tail.pass.map;
+    const Maps::MapId map = tail.pass.map;
     // 0x510a7a: only in scene 5.
     if (!tail.pass.gameScene || actor.byte88 != 1 || (map >= FirstBloodCastle && map <= LastBloodCastle) ||
         Maps::IsChaosCastle(map) || map == CastleMap)

@@ -7,6 +7,7 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Models/Model.h"
+#include "Maps/MapId.h"
 #include "Math/OriginalAngles.h"
 #include "Models/Skeleton.h"
 #include "Kernel/ActorState.h"
@@ -168,7 +169,7 @@ TEST(ModelBodyTest, TheNpcsDrawTheirNextAction)
     EXPECT_EQ(named.animation.action, 1);
     EXPECT_EQ(named.animation.frame, 4.0f);
     EXPECT_EQ(random.State(), Seed);
-    runtime.map = 1;
+    runtime.map = Client::Maps::MapId{1};
     ActorState statue = Monster(0x28, 3);
     ASSERT_TRUE(Client::Monsters::FinishTheModelAction(statue, skeleton, runtime, random).HasValue());
     EXPECT_EQ(statue.animation.action, 0);
@@ -182,7 +183,7 @@ TEST(ModelBodyTest, TheCastleObjectsFinishByTheirKind)
 {
     const Skeleton skeleton = EightActions();
     Client::Kernel::WorldRuntime runtime;
-    runtime.map = 30;
+    runtime.map = Client::Maps::MapId{30};
     CrtRandom random(Seed);
     ActorState guard = Monster(0x1c0, 3);
     guard.word376 = 221;
@@ -224,7 +225,7 @@ TEST(ModelBodyTest, TheCastleObjectsFinishByTheirKind)
     EXPECT_EQ(gate.animation.action, 0);
     EXPECT_EQ(random.State(), Seed);
 
-    runtime.map = 0;
+    runtime.map = Client::Maps::MapId{0};
     ActorState outside = Monster(0x1c0, 2);
     outside.word376 = 221;
     ASSERT_EQ(Client::Monsters::FinishTheModelAction(outside, skeleton, runtime, random).Value(), ModelActionEnd::Done);
@@ -308,7 +309,7 @@ protected:
         ASSERT_TRUE(context.has_value());
         for (const std::int32_t number : {0, 1})
         {
-            const auto loaded = m_faunaModels.LoadMonster(number, 0, *context);
+            const auto loaded = m_faunaModels.LoadMonster(number, Client::Maps::MapId{0}, *context);
             ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         }
         ASSERT_NE(m_faunaModels.SkeletonOf(Client::Models::ModelId{0x153}), nullptr);
@@ -468,7 +469,7 @@ TEST_F(MonsterStep, AMonsterThatEndsDyingBleedsOnceAtItsPublishedPosition)
 // its 0x505de0 case (0x507e63, the texture scroll, no rand()), after the & 7.
 TEST_F(MonsterStep, TheIceMonsterOfDeviasBreaksIntoShards)
 {
-    m_world->Runtime().map = 2;
+    m_world->Runtime().map = Client::Maps::MapId{2};
     auto model = Client::Tests::SampleModel();
     {
         const auto first = model.actions.front();
@@ -485,7 +486,7 @@ TEST_F(MonsterStep, TheIceMonsterOfDeviasBreaksIntoShards)
                                   Client::Tests::PlainBmd(Client::Tests::BmdContent(model), 0x0a));
     auto context = m_faunaModels.LoadContextOf(m_folder.Path(), m_log);
     ASSERT_TRUE(context.has_value());
-    const auto loaded = m_faunaModels.LoadMonster(15, 2, *context);
+    const auto loaded = m_faunaModels.LoadMonster(15, Client::Maps::MapId{2}, *context);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     const Skeleton* ice = m_faunaModels.SkeletonOf(Client::Models::ModelId{0x161});
     ASSERT_NE(ice, nullptr);
@@ -522,7 +523,7 @@ TEST_F(MonsterStep, AModelThatIsNotLoadedOnlyBoxesItself)
     for (const std::int32_t map : {0, 2, 7})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = map;
+        m_world->Runtime().map = Client::Maps::MapId{map};
         m_actor.type = 0x154;
         m_actor.animation = {};
         m_actor.animation.action = 1;
@@ -685,7 +686,7 @@ TEST_F(MonsterStep, AStanding1a7GoesPastItsTrailHelper)
     for (const std::int32_t map : {0, 2, 31})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = map;
+        m_world->Runtime().map = Client::Maps::MapId{map};
         m_actor.type = 0x1a7;
         m_actor.animation.action = 0;
         m_actor.animation.frame = 3.0f;

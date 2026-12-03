@@ -95,7 +95,7 @@ Core::Expected<void, std::string> LoadTheWorld(std::uint8_t map, std::uint16_t p
                                                const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    world.Runtime().map = map;
+    world.Runtime().map = Maps::MapId{map};
     if (resources.states == nullptr)
     {
         return Core::Unexpected(std::string("0x61a560: no hay estado del terreno para la carga"));
@@ -246,7 +246,7 @@ Core::Expected<void, std::string> CloseTheWindows(const Kernel::WorldEntryResour
 }
 
 // 0x4c49e7..0x4c4a16: detener con rewind las pistas fuera de los mapas de evento.
-void AskForTheSounds(std::int32_t map, Kernel::WorldRuntime& runtime, WorldEntryResult& result)
+void AskForTheSounds(Maps::MapId map, Kernel::WorldRuntime& runtime, WorldEntryResult& result)
 {
     if (map < FirstBloodCastleMap || map > LastBloodCastleMap)
     {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "Maps/MapId.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -83,7 +84,7 @@ public:
 
     // The animation (0x4fcd00).
     // 0x4fcd0c..0x4fcd55: the NPC that turns on maps 0 and 2.
-    [[nodiscard]] virtual bool TurnTheNpc(Kernel::ActorState& actor, std::int32_t map) const = 0;
+    [[nodiscard]] virtual bool TurnTheNpc(Kernel::ActorState& actor, Maps::MapId map) const = 0;
     // 0x4fcd60: 0x4fc790, the NPC's message.
     [[nodiscard]] virtual Core::Expected<void, std::string>
     SayTheNpcLine(const Kernel::ActorState& actor, std::size_t slot, const CharacterStepContext& context) const = 0;

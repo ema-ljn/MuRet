@@ -196,7 +196,8 @@ Result FellTheObject(Kernel::WorldObject& object, const ObjectCollapseContext& c
 bool ObjectCollapseActive(const Kernel::WorldRuntime& runtime)
 {
     const Kernel::ObjectCollapse& collapse = runtime.objectCollapse;
-    return collapse.map >= 0 && collapse.type >= 0 && collapse.counter >= 0 && runtime.map == collapse.map;
+    return Maps::Number(collapse.map) >= 0 && collapse.type >= 0 && collapse.counter >= 0 &&
+           runtime.map == collapse.map;
 }
 
 void ResetTheObjectCollapse(Kernel::ObjectCollapse& collapse)

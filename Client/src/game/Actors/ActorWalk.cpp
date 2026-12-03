@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Kernel/CharacterClass.h"
+#include "Maps/MapId.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/ItemTable.h"
 #include "Tables/PlayerActions.h"
@@ -45,12 +46,12 @@ constexpr std::uint16_t BowSentinel = 0xa19;
 constexpr std::uint16_t CrossbowSentinel = 0xa21;
 constexpr std::int32_t FastFenrirCounter = 20;
 
-bool IsSwimmingMap(std::int32_t map)
+bool IsSwimmingMap(Maps::MapId map)
 {
-    constexpr std::int32_t Atlans = 7;
-    constexpr std::int32_t FirstKalima = 24;
-    constexpr std::int32_t LastKalima = 29;
-    constexpr std::int32_t SeventhKalima = 36;
+    constexpr Maps::MapId Atlans = Maps::AtlansMap;
+    constexpr Maps::MapId FirstKalima = Maps::FirstKalimaMap;
+    constexpr Maps::MapId LastKalima = Maps::LastKalimaMap;
+    constexpr Maps::MapId SeventhKalima = Maps::SeventhKalimaMap;
     return map == Atlans || (map >= FirstKalima && map <= LastKalima) || map == SeventhKalima;
 }
 
@@ -126,8 +127,9 @@ Core::Expected<std::uint8_t, std::string> GroundAction(const Kernel::ActorState&
     const bool running = actor.run >= RunThreshold;
     const std::uint8_t unarmed =
         running ? 0x16 : (Kernel::BaseClassOf(actor.characterClass) == Kernel::CharacterClass::Elf ? 0xe : 0xd);
-    const std::int32_t map = context.stop.runtime.map;
-    if ((right == -1 && left == -1) || (actor.safeZone != 0 && (map < 11 || map > 23)))
+    const Maps::MapId map = context.stop.runtime.map;
+    if ((right == -1 && left == -1) ||
+        (actor.safeZone != 0 && (map < Maps::FirstBloodCastleMap || map > Maps::LastChaosCastleMap)))
     {
         return unarmed;
     }
@@ -220,7 +222,7 @@ Core::Expected<std::optional<std::uint8_t>, std::string> ChooseAction(const Kern
     if ((actor.pet.model == GroundMount || actor.pet.model == FlyingMount) && !safe)
     {
         const auto map = context.stop.runtime.map;
-        if (actor.pet.model == FlyingMount && (map == 8 || map == 10))
+        if (actor.pet.model == FlyingMount && (map == Maps::TarkanMap || map == Maps::IcarusMap))
         {
             return std::optional<std::uint8_t>{}; // 0x4f3a14: keeps the action, but runs the suffix.
         }
@@ -243,17 +245,17 @@ Core::Expected<std::optional<std::uint8_t>, std::string> ChooseAction(const Kern
     return chosen(ground.Value());
 }
 
-std::optional<std::int32_t> FootstepSound(const Kernel::ActorState& actor, std::int32_t map, std::int32_t layer)
+std::optional<std::int32_t> FootstepSound(const Kernel::ActorState& actor, Maps::MapId map, std::int32_t layer)
 {
     if (actor.animation.action == Tables::FirstFlyingAction || actor.animation.action == Tables::SecondFlyingAction)
     {
         return std::nullopt;
     }
-    if (map == 2 && layer != 3 && layer < 10)
+    if (map == Maps::DeviasMap && layer != 3 && layer < 10)
     {
         return 10;
     }
-    if ((map == 0 || map == 3) && layer == 0)
+    if ((map == Maps::LorenciaMap || map == Maps::NoriaMap) && layer == 0)
     {
         return 9;
     }
@@ -349,7 +351,7 @@ Core::Expected<ActorWalkResult, std::string> SetActorWalk(Kernel::ActorState& ac
     }
     return StepSound(actor, context);
 }
-std::array<std::optional<std::int32_t>, 2> TakeActorFootstepSounds(Kernel::ActorState& actor, std::int32_t map,
+std::array<std::optional<std::int32_t>, 2> TakeActorFootstepSounds(Kernel::ActorState& actor, Maps::MapId map,
                                                                    std::int32_t heroCellLayer)
 {
     constexpr std::uint8_t SpecialWalkAction = 0x8b;

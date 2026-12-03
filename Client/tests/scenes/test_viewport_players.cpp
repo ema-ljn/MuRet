@@ -56,6 +56,7 @@
 #include "Session/ViewportHooks.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/DamageCreators.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
@@ -184,7 +185,7 @@ protected:
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, map);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = map;
+        game->world.Runtime().map = Client::Maps::MapId{map};
         game->dataRoot = m_dataRoot;
     }
 
@@ -509,7 +510,7 @@ TEST_F(ViewportPlayersTest, InKalimaTheEnteringPlayerTakesTheJoint0x610Of8)
     {
         SCOPED_TRACE(map);
         Load(map == 2 ? std::uint8_t{2} : std::uint8_t{0});
-        game->world.Runtime().map = map;
+        game->world.Runtime().map = Client::Maps::MapId{map};
         const Cell cell = FreeRow();
         const std::array<ViewportPlayerRecord, 1> records{
             {{.key = 0x0040, .isNew = true, .x = cell.x, .y = cell.y, .name = "Hornero", .directionAndPk = 0x30}}};
@@ -552,7 +553,7 @@ TEST_F(ViewportPlayersTest, InKalimaTheEnteringPlayerTakesTheJoint0x610Of8)
 TEST_F(ViewportPlayersTest, TheKalimaJointFollowsItsPlayerAndDiesWithIt)
 {
     Load(0);
-    game->world.Runtime().map = 36;
+    game->world.Runtime().map = Client::Maps::MapId{36};
     const Cell cell = FreeRow();
     const std::array<ViewportPlayerRecord, 1> records{
         {{.key = 0x0041, .isNew = true, .x = cell.x, .y = cell.y, .name = "Hornero"}}};
@@ -574,7 +575,7 @@ TEST_F(ViewportPlayersTest, TheKalimaJointFollowsItsPlayerAndDiesWithIt)
 TEST_F(ViewportPlayersTest, InKalimaWithTheJointsFullThePlayerStillEnters)
 {
     Load(0);
-    game->world.Runtime().map = 24;
+    game->world.Runtime().map = Client::Maps::MapId{24};
     auto& joints = game->world.DrawTail().joints;
     for (auto& joint : joints)
     {
@@ -753,8 +754,9 @@ TEST_F(ViewportPlayersTest, FinishingTheTransformedWalksOrRaisesItsCircleWhenItA
 {
     Load(0);
     const Cell cell = FreeRow();
-    const Client::Actors::ActorConstructionContext construction{
-        game->states.terrain.current, 0, Client::Terrain::CullingScene::Game, game->camera.fixedHeight};
+    const Client::Actors::ActorConstructionContext construction{game->states.terrain.current, Client::Maps::MapId{0},
+                                                                Client::Terrain::CullingScene::Game,
+                                                                game->camera.fixedHeight};
     auto created = Client::Actors::CreateActor(game->world, 0x0456, PlayerSkeletonModel, {cell.x, cell.y, 0.0f},
                                                construction, game->cloth);
     ASSERT_TRUE(created.HasValue()) << created.Error();
@@ -1296,7 +1298,7 @@ private:
 TEST_F(ViewportPlayersTest, TheEnteringPlayerAsksItsSlotsInTheOriginalsOrder)
 {
     Load(0);
-    game->world.Runtime().map = 24;
+    game->world.Runtime().map = Client::Maps::MapId{24};
     const Cell cell = FreeRow();
     const std::array<ViewportPlayerRecord, 1> records{
         {{.key = 0x0050, .isNew = true, .x = cell.x, .y = cell.y, .classAndState = 0x01, .name = "Hornero"}}};

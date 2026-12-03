@@ -25,6 +25,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/PlayerActors.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -107,7 +108,7 @@ struct FrameWorld
 {
     explicit FrameWorld(std::int32_t map)
     {
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Runtime().hero = HeroSlot;
         world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
         world.Runtime().skills.threshold = FullThreshold;

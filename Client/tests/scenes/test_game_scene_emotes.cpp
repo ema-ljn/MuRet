@@ -22,6 +22,7 @@
 #include "Kernel/WorldState.h"
 #include "Session/ModuleStates.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
 #include "support/ChatTexts.h"
@@ -90,7 +91,7 @@ TEST(GameSceneEmoteTest, ATransformedHeroSendsBothActionsAndTheChatBeforeTheFirs
 
     Client::Models::ModelTextureSlots slots{FaunaFirstTexture};
     Client::Assets::FaunaModelLoadContext load{dataRoot, store, online.log, slots};
-    const auto loaded = states.assets.fauna.LoadMonster(Monster32Resource, LorenciaMap, load);
+    const auto loaded = states.assets.fauna.LoadMonster(Monster32Resource, Client::Maps::MapId{LorenciaMap}, load);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     ASSERT_EQ(models.SkeletonOf(Client::Models::ModelId{TransformedModel}), nullptr);
     const auto* skeleton = states.assets.fauna.SkeletonOf(Client::Models::ModelId{TransformedModel});

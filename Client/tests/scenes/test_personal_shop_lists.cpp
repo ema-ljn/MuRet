@@ -32,6 +32,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/ItemFiles.h"
 #include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
@@ -114,7 +115,7 @@ protected:
     {
         WorldState& world = *m_world;
         Client::FrontEnd::ClearSelectionInventory(world, m_cloth.random);
-        world.Runtime().map = GetParam();
+        world.Runtime().map = Client::Maps::MapId{GetParam()};
         world.Runtime().hero = Hero;
         Place(Hero, HeroKey, "Tejon");
         Place(Seller, SellerKey, "Brezal");

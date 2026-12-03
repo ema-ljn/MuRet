@@ -32,6 +32,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/ItemFiles.h"
 #include "support/LetterMeasure.h"
 #include "support/RecordingSink.h"
@@ -198,7 +199,7 @@ protected:
     std::unique_ptr<Stage> MakeStage()
     {
         auto stage = std::make_unique<Stage>();
-        stage->Runtime().map = GetParam();
+        stage->Runtime().map = Client::Maps::MapId{GetParam()};
         return stage;
     }
 };

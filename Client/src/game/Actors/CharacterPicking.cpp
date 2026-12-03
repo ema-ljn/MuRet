@@ -3,6 +3,7 @@
 #include "Actors/ActorPickingBox.h"
 #include "Data/Terrain/TerrainGrid.h"
 #include "Data/Terrain/TerrainMapping.h"
+#include "Maps/MapId.h"
 #include "Models/RayPicking.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/PartyMembers.h"
@@ -77,8 +78,8 @@ bool OnTheHeroLayer(const Kernel::ActorState& actor, const Kernel::WorldState& w
                     const Terrain::WorldTerrain& terrain)
 {
     const Kernel::WorldRuntime& runtime = world.Runtime();
-    constexpr std::int32_t Lorencia = 0;
-    constexpr std::int32_t Devias = 2;
+    constexpr Maps::MapId Lorencia = Maps::LorenciaMap;
+    constexpr Maps::MapId Devias = Maps::DeviasMap;
     if (runtime.map != Lorencia && runtime.map != Devias)
         return true;
     const auto& mapping = terrain.mapping;

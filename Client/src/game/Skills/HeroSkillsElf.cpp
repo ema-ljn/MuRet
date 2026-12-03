@@ -50,7 +50,7 @@ namespace
 constexpr std::uint8_t ShotSkill = Tables::PenetrationSkill;
 constexpr std::uint8_t Skill4c = 0x4c;
 constexpr std::uint8_t PlayerObject = 1;
-constexpr std::int32_t SummonForbiddenMap = 10;
+constexpr Maps::MapId SummonForbiddenMap = Maps::IcarusMap;
 using Maps::FirstChaosCastleMap;
 using Maps::LastChaosCastleMap;
 constexpr float CellReciprocal = std::bit_cast<float>(std::uint32_t{0x3c23d70a}); // [0x6b86c0], 0.01
@@ -211,8 +211,8 @@ Core::Expected<void, std::string> ElfBranch::Use()
 // 0x57f252..0x57f9af: the summons. On map 10 or 18 to 23 (0x6c9dd0), nothing.
 Core::Expected<void, std::string> ElfBranch::Summon()
 {
-    const std::int32_t map = m_runtime.map;
-    if (map == SummonForbiddenMap || InRange(map, FirstChaosCastleMap, LastChaosCastleMap))
+    const Maps::MapId map = m_runtime.map;
+    if (map == SummonForbiddenMap || (map >= FirstChaosCastleMap && map <= LastChaosCastleMap))
         return {};
     if (auto sent = SendTheMagicAttack("0x57f2df"); !sent.HasValue())
         return sent;

@@ -26,6 +26,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/ItemFiles.h"
 #include "support/RegisteredPanel.h"
@@ -121,7 +122,7 @@ TEST_F(InventoryStepTest, TheQuietStepSpendsTheRandomsOfItsAccessesInLorenciaAnd
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         CrtRandom expected = Advanced(random, BaseStepRandoms + InventoryStepRandoms);
         ASSERT_TRUE(Step(100, 300).HasValue());
         EXPECT_EQ(random.State(), expected.State());

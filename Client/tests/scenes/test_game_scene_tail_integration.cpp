@@ -1,4 +1,5 @@
 #include "Movement/GameMovementState.h"
+#include "Maps/MapId.h"
 #include "Scenes/GameScene.h"
 #include "App/GameLoop.h"
 #include "Kernel/PacingMode.h"
@@ -107,7 +108,7 @@ protected:
         auto& frame = *m_frame;
         const auto models = frame.models.Load(m_dataRoot, frame.textures, frame.log);
         ASSERT_TRUE(models.HasValue()) << models.Error();
-        frame.world.Runtime().map = 0;
+        frame.world.Runtime().map = Client::Maps::MapId{0};
         const auto loaded = Client::Session::LoadMap(
             0, {m_dataRoot, frame.world, frame.states.terrain, Client::Kernel::SceneId::Game, 0, frame.cloth.random});
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
@@ -301,7 +302,7 @@ TEST_F(GameSceneTailIntegrationTest, IntermediateDrawLeavesFloorJointLightingAnd
 TEST_F(GameSceneTailIntegrationTest, KalimaWaterRunsBothModesWithAnExplicitEmptyObjectTable)
 {
     auto& frame = *m_frame;
-    frame.world.Runtime().map = 24;
+    frame.world.Runtime().map = Client::Maps::MapId{24};
     const auto loaded = Client::Session::LoadMap(
         24, {m_dataRoot, frame.world, frame.states.terrain, Client::Kernel::SceneId::Game, 0, frame.cloth.random});
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();

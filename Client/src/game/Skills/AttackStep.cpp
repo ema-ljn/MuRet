@@ -302,7 +302,7 @@ Core::Expected<void, std::string> StrikeTheTarget(Kernel::ActorState& actor, std
                 context.soundRequest(SmokeSound);
         }
         // 0x50428c: 0x42ea00(target).
-        constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+        constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
         if (runtime.map == CastleMap && (victim.type == 0x19b || victim.type == 0x19c))
         {
             const auto heroFlags = context.world.Hero().flags78;

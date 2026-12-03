@@ -40,6 +40,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/ChatTexts.h"
 #include "support/GoldenDir.h"
 #include "support/ItemFiles.h"
@@ -216,7 +217,7 @@ protected:
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, map);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = map;
+        game->world.Runtime().map = Client::Maps::MapId{map};
         TheOtherArrives();
         TradeWithTheOther();
         services.items = &game->items;
@@ -560,7 +561,7 @@ class ItemMoveReplyTest : public ::testing::TestWithParam<std::int32_t>
 protected:
     ItemMoveReplyTest()
     {
-        game->world.Runtime().map = GetParam();
+        game->world.Runtime().map = Client::Maps::MapId{GetParam()};
         game->world.Runtime().ownRecordDepth = 1;
     }
     std::unique_ptr<Game> game = std::make_unique<Game>();

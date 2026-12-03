@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Actors/ActorActions.h"
 #include "GameApi.h"
+#include "Maps/MapId.h"
 
 #include <array>
 #include <cstdint>
@@ -34,5 +35,5 @@ using ActorWalkResult = ActorStopResult;
                                                                                  const ActorWalkContext& context);
 // 0x508668/0x505770: per-frame latches and sound requests. The caller selects the hero.
 [[nodiscard]] GAME_API std::array<std::optional<std::int32_t>, 2>
-TakeActorFootstepSounds(Kernel::ActorState& actor, std::int32_t map, std::int32_t heroCellLayer);
+TakeActorFootstepSounds(Kernel::ActorState& actor, Maps::MapId map, std::int32_t heroCellLayer);
 } // namespace Client::Actors

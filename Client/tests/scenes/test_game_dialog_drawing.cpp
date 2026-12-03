@@ -30,6 +30,7 @@
 #include "Ui/Widget.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -123,7 +124,7 @@ class DrawingDialogs
 public:
     explicit DrawingDialogs(std::int32_t map)
     {
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         sprites.Begin(Screen640);
     }
 

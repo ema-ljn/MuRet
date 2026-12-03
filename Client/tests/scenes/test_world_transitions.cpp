@@ -46,6 +46,7 @@
 #include "Ui/OldWindows.h"
 #include "Camera/GameCamera.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/FakeClock.h"
 #include "support/FakeTextureStore.h"
@@ -90,7 +91,7 @@ struct Transition
         models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
         world.Runtime().hero = 7;
         world.Runtime().heroSlot = 7;
-        world.Runtime().map = 0;
+        world.Runtime().map = Client::Maps::MapId{0};
         states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         states.terrain.current.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
         Hero() = Client::Tests::UnarmedPlayer();
@@ -325,7 +326,7 @@ TEST(WorldTransitionsTest, AnotherMapFailureRetainsThePrefixBeforeConfirmation)
                                                        Transition::PlayerKey, tested.Resources(), publisher);
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("EncTerrain4.att"), std::string::npos) << result.Error();
-    EXPECT_EQ(tested.world.Runtime().map, 3);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 3);
     EXPECT_FALSE(tested.world.Actors()[8].alive);
     EXPECT_EQ(tested.Hero().position.x, 3050.0f);
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, 9999999);
@@ -400,7 +401,7 @@ TEST(WorldTransitionsTest, MagicTeleportRetainsTheCounterAndOtherActorsWithoutAc
                                                        Transition::PlayerKey, tested.Resources(), publisher);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(publisher.confirmations, 0);
-    EXPECT_EQ(tested.world.Runtime().map, 0);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 0);
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, 42);
     EXPECT_EQ(tested.world.Runtime().movement.gateRequestBlocked, 0);
     EXPECT_TRUE(tested.world.Actors()[8].alive);
@@ -423,7 +424,7 @@ void LoadTheFirstMonster(Transition& tested, Client::Tests::FakeTextureStore& st
     fauna.TextureTable().Bind(store);
     auto context = fauna.LoadContextOf(tested.dataRoot, tested.log);
     ASSERT_TRUE(context.has_value());
-    const auto loaded = fauna.LoadMonster(0, 0, *context);
+    const auto loaded = fauna.LoadMonster(0, Client::Maps::MapId{0}, *context);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     ASSERT_FALSE(fauna.MeshTextures(FirstMonsterModel).empty());
     slot = fauna.MeshTextures(FirstMonsterModel).front();
@@ -483,20 +484,20 @@ TEST_F(WorldTransitionsMapsTest, ReentersLorenciaAndNoriaWithTheSameDurableState
     const auto first = Client::Session::ApplyTeleport(Client::Protocol::Movement::Teleport{23, 3, 30, 31, 2},
                                                       Transition::PlayerKey, tested.Resources(), publisher);
     ASSERT_TRUE(first.HasValue()) << first.Error();
-    EXPECT_EQ(tested.world.Runtime().map, 3);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 3);
     EXPECT_EQ(tested.Hero().key, Transition::PlayerKey);
     EXPECT_EQ(publisher.confirmations, 1);
     EXPECT_EQ(tested.world.Map().effects.Effects()[0].type, 322);
     const auto back = Client::Session::ApplyTeleport(Client::Protocol::Movement::Teleport{25, 0, 133, 127, 4},
                                                      Transition::PlayerKey, tested.Resources(), publisher);
     ASSERT_TRUE(back.HasValue()) << back.Error();
-    EXPECT_EQ(tested.world.Runtime().map, 0);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 0);
     EXPECT_EQ(tested.Hero().cellX, 133);
     EXPECT_EQ(publisher.confirmations, 2);
     const auto again = Client::Session::ApplyTeleport(Client::Protocol::Movement::Teleport{23, 3, 32, 33, 0},
                                                       Transition::PlayerKey, tested.Resources(), publisher);
     ASSERT_TRUE(again.HasValue()) << again.Error();
-    EXPECT_EQ(tested.world.Runtime().map, 3);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 3);
     EXPECT_EQ(publisher.confirmations, 3);
 }
 std::vector<std::byte> EntryPacket(Client::Network::PacketSerials& serials)
@@ -527,7 +528,7 @@ TEST_F(WorldTransitionsMapsTest, AGameServerBatchAppliesTheLoadedMapBeforeTheFol
         Client::Tests::Bytes({0xc1, 8, 0xd3, 0, 5, 40, 41, 0xf0})};
     static_cast<void>(online.session.Poll());
     ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::InWorld);
-    EXPECT_EQ(tested.world.Runtime().map, 3);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 3);
     const auto& hero = tested.Hero();
     EXPECT_EQ(hero.position.x, 3050.0f);
     EXPECT_EQ(hero.cellX, 40);
@@ -542,7 +543,7 @@ TEST_F(WorldTransitionsMapsTest, AGameServerBatchAppliesTheLoadedMapBeforeTheFol
         Client::Tests::FromTheGameServer(Client::Tests::Bytes({0xc1, 8, 0x1c, 25, 0, 133, 127, 4}), serials)};
     static_cast<void>(online.session.Poll());
     ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::InWorld);
-    EXPECT_EQ(tested.world.Runtime().map, 0);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 0);
     EXPECT_EQ(tested.Hero().cellX, 133);
     EXPECT_EQ(tested.Hero().position.x, 13350.0f);
     const auto confirmedBack = Client::Tests::AsTheGameServerReceives(online.socket.sent, receivedSerials);
@@ -566,13 +567,13 @@ TEST_F(WorldTransitionsMapsTest, AGameServerCanReturnToSelectionAndEnterAgain)
     static_cast<void>(online.session.Poll());
     ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::WaitingCharacterList);
     EXPECT_EQ(tested.world.Runtime().hero, firstSlot);
-    EXPECT_EQ(tested.world.Runtime().map, -1);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), -1);
     EXPECT_EQ(tested.world.Runtime().orderedScene, Client::Kernel::SceneId::CharacterSelect);
     EXPECT_FALSE(tested.world.DrawTail().damage[0].alive);
     online.socket.reads = {EntryPacket(serials)};
     static_cast<void>(online.session.Poll());
     ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::InWorld);
-    EXPECT_EQ(tested.world.Runtime().map, 0);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 0);
     EXPECT_TRUE(tested.Hero().alive);
 }
 // 0x61eef5 and 0x61eefa: the return to the selection releases them too.
@@ -658,7 +659,7 @@ TEST_F(WorldTransitionsMapsTest, RegenChangesMapsWithoutAcknowledgingOrResetting
         ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::InWorld);
         EXPECT_EQ(tested.world.Runtime().hero, slot);
         EXPECT_EQ(tested.world.Runtime().movement.warpCounter, 42);
-        EXPECT_EQ(tested.world.Runtime().map, map);
+        EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), map);
         EXPECT_EQ(tested.Hero().guildStatus, 5);
         EXPECT_EQ(tested.Hero().word1f2, 0x1234);
         EXPECT_EQ(tested.world.OwnCharacter().life, 70);
@@ -689,7 +690,7 @@ TEST_F(WorldTransitionsMapsTest, LeavingChaosCastleResetsTheCommandsAndContinues
     Transition tested;
     Publisher publisher;
     tested.dataRoot = m_dataRoot;
-    tested.world.Runtime().map = 18;
+    tested.world.Runtime().map = Client::Maps::MapId{18};
     tested.world.Runtime().movement.warpCounter = 9999999;
     auto& commands = tested.world.Runtime().panels.delegated;
     commands.commands = 1;
@@ -704,7 +705,7 @@ TEST_F(WorldTransitionsMapsTest, LeavingChaosCastleResetsTheCommandsAndContinues
     EXPECT_EQ(commands.commandsWindow.target, -1);
     EXPECT_EQ(commands.commandsWindow.chosen, -1);
     EXPECT_EQ(commands.commandsWindow.states, (std::array<std::uint8_t, 12>{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}));
-    EXPECT_EQ(tested.world.Runtime().map, 0);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 0);
     EXPECT_EQ(publisher.confirmations, 1);
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, 30);
 }
@@ -713,7 +714,7 @@ TEST_F(WorldTransitionsMapsTest, LeavingChaosCastleKeepsTheUiPrefixBeforeAnyEqui
     Transition tested;
     Publisher publisher;
     tested.dataRoot = m_dataRoot;
-    tested.world.Runtime().map = 18;
+    tested.world.Runtime().map = Client::Maps::MapId{18};
     tested.world.Runtime().movement.warpCounter = 9999999;
     auto resources = tested.Resources();
     resources.itemSetTables = nullptr;
@@ -722,7 +723,7 @@ TEST_F(WorldTransitionsMapsTest, LeavingChaosCastleKeepsTheUiPrefixBeforeAnyEqui
     ASSERT_FALSE(result.HasValue());
     EXPECT_EQ(result.Error().find("0x4c7b34"), std::string::npos) << result.Error();
     EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x9e});
-    EXPECT_EQ(tested.world.Runtime().map, 0);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), 0);
     EXPECT_EQ(publisher.confirmations, 0);
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, 9999999);
 }
@@ -810,7 +811,7 @@ TEST_F(WorldTransitionsMapsTest, TheChaosCastlePrefixHidesTheOldWindowsWithoutNo
         runtime.audio = &playback;
         Client::Sound::SoundRequests playbackRequests(&playback);
         runtime.sounds = &playbackRequests;
-        runtime.map = pass.from;
+        runtime.map = Client::Maps::MapId{pass.from};
         runtime.movement.warpCounter = 9999999;
         const Letters letters;
         const auto box = Client::Ui::CreateTheOldWindow(
@@ -827,7 +828,7 @@ TEST_F(WorldTransitionsMapsTest, TheChaosCastlePrefixHidesTheOldWindowsWithoutNo
             Client::Session::ApplyTeleport(Client::Protocol::Movement::Teleport{23, pass.to, 133, 127, 0},
                                            Transition::PlayerKey, tested.Resources(), publisher);
         ASSERT_TRUE(result.HasValue()) << result.Error();
-        EXPECT_EQ(runtime.map, pass.to);
+        EXPECT_EQ(Client::Maps::Number(runtime.map), pass.to);
         EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x9e});
         const bool fromChaos = pass.from >= 18 && pass.from <= 23;
         const bool toChaos = pass.to >= 18 && pass.to <= 23;

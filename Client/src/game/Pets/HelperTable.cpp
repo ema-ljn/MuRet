@@ -187,7 +187,7 @@ Core::Expected<void, std::string> RaiseTheIcarusDust(const Kernel::HelperState& 
 Core::Expected<void, std::string> RaiseTheDust(const Kernel::HelperState& helper, const Kernel::ActorState& rider,
                                                const HelperStepContext& context)
 {
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     if (map == IcarusMap)
     {
         return RaiseTheIcarusDust(helper, context);
@@ -583,7 +583,7 @@ Core::Expected<void, std::string> DrawTheFenrir(Kernel::HelperState& helper, con
     if (!sine)
         return Core::Unexpected(std::string("0x60278a: el seno del reloj del Fenrir no cabe en el perfil PC53"));
     const double pulse = static_cast<double>(F32(*sine));
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     auto drawn = DrawnHelper(helper, context.models.SkeletonOf(Models::ModelId{helper.type}), glm::vec3(0.0f),
                              context.stepAlpha);
     if (context.onPose)
@@ -673,7 +673,7 @@ Core::Expected<void, std::string> DrawTheFenrir(Kernel::HelperState& helper, con
 // 0x6002e0, with the helper already posed by 0x5ffdf0.
 Core::Expected<void, std::string> DrawTheBody(Kernel::HelperState& helper, const HelperDrawContext& context)
 {
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     if (helper.type == DarkHorseModel)
     {
         const Models::ObjectTransform place{.position = helper.position, .angles = helper.angles};
@@ -814,7 +814,7 @@ Core::Expected<void, std::string> DrawHelper(Kernel::HelperState& helper, const 
 
 Core::Expected<bool, std::string> ConstructHelper(Kernel::HelperState& helper, std::uint16_t type,
                                                   const glm::vec3& position, const Kernel::ActorState& rider,
-                                                  std::size_t riderSlot, std::int32_t map, Crt::CrtRandom* random)
+                                                  std::size_t riderSlot, Maps::MapId map, Crt::CrtRandom* random)
 {
     // 0x443d73..0x443d87 (returns 0).
     if (IsChaosCastle(map))
@@ -869,7 +869,7 @@ Core::Expected<std::optional<std::size_t>, std::string> CreateHelper(Kernel::Wor
                                                                      const glm::vec3& position, std::size_t rider,
                                                                      Crt::CrtRandom* random)
 {
-    const std::int32_t map = world.Runtime().map;
+    const Maps::MapId map = world.Runtime().map;
     const Kernel::ActorState& riding = world.Actors()[rider];
     if (IsChaosCastle(map) || (riding.type != Tables::PlayerSkeletonModel && type != RiderlessHelper))
     {

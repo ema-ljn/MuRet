@@ -44,6 +44,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/DamageCreators.h"
 #include "support/FakeTextureStore.h"
@@ -203,7 +204,7 @@ protected:
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, map);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = map;
+        game->world.Runtime().map = Client::Maps::MapId{map};
         game->dataRoot = m_dataRoot;
     }
 
@@ -340,7 +341,8 @@ TEST_F(MonsterCombatTest, AMonsterIsHurtKilledAndDies)
     while (monster.alive && steps < 200)
     {
         const auto stepped = Client::Actors::StepActorDying(
-            monster, slot, {.map = 0, .scene = Client::Kernel::SceneId::Game, .random = game->cloth.random});
+            monster, slot,
+            {.map = Client::Maps::MapId{0}, .scene = Client::Kernel::SceneId::Game, .random = game->cloth.random});
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         ++steps;
     }
@@ -413,9 +415,11 @@ TEST_F(MonsterCombatTest, APlainDeathThenKillExperienceReplyFinishesTheMonster)
     int steps = 0;
     while (monster.alive && steps < 200)
     {
-        const auto stepped = Client::Actors::StepActorDying(
-            monster, slot,
-            {.map = 0, .scene = Client::Kernel::SceneId::Game, .random = game->cloth.random, .world = &game->world});
+        const auto stepped = Client::Actors::StepActorDying(monster, slot,
+                                                            {.map = Client::Maps::MapId{0},
+                                                             .scene = Client::Kernel::SceneId::Game,
+                                                             .random = game->cloth.random,
+                                                             .world = &game->world});
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         ++steps;
     }

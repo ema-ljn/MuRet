@@ -485,7 +485,7 @@ Result DrawTheCastleTimeAndPoints(Ui::GameHudContext& context, EventMapObject& e
     if (event.field10 == 0)
         return {};
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const std::int32_t map = runtime.map;
+    const Maps::MapId map = runtime.map;
     if (bloodCastle ? map < FirstBloodCastleMap || map > LastBloodCastleMap
                     : map < FirstChaosCastleMap || map > LastChaosCastleMap)
         return {};

@@ -4,6 +4,7 @@
 #include "Audio/Playback.h"
 #include "Kernel/WorldRuntime.h"
 #include "Audio/SoundId.h"
+#include "Maps/MapId.h"
 #include "Sound/SoundRequests.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -86,7 +87,7 @@ struct Frame
         runtime.audio = &playback;
         runtime.sounds = &sounds;
         runtime.music.Attach(&playback);
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
     }
 
     void StepAt(std::uint8_t stage)

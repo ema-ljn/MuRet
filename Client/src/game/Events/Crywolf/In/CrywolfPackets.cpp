@@ -143,19 +143,21 @@ private:
         if (m_context.dataRoot.empty())
             return Core::Unexpected(std::format("0x42ff81: la luz y el .att de World{} con el estado {} de Crywolf "
                                                 "se leen de la carpeta Data, que no llegó",
-                                                m_runtime.map + 1, static_cast<int>(state)));
+                                                Maps::Number(m_runtime.map) + 1, static_cast<int>(state)));
         static constexpr std::array<std::string_view, 3> LightNames{"TerrainLight", "TerrainLight1", "TerrainLight2"};
-        const std::int32_t map = m_runtime.map;
-        const std::string folder = std::format("World{}", map + 1);
+        const Maps::MapId map = m_runtime.map;
+        const std::string folder = std::format("World{}", Maps::Number(map) + 1);
         if (m_context.terrain == nullptr)
-            return Core::Unexpected(std::format("0x42ff81: no hay terreno para la luz y el .att de World{}", map + 1));
+            return Core::Unexpected(
+                std::format("0x42ff81: no hay terreno para la luz y el .att de World{}", Maps::Number(map) + 1));
         Terrain::WorldTerrain& terrain = *m_context.terrain;
         std::optional<std::string>& fatal = m_runtime.fatalDataMessage;
         if (auto light = Terrain::ReloadWorldTerrainLight(m_context.dataRoot, folder, LightNames[state],
                                                           static_cast<std::uint8_t>(map), terrain, fatal);
             !light.HasValue())
             return light;
-        const std::int32_t number = state == Events::CrywolfPeaceState ? map + 1 : map * 10 + 0xa + state;
+        const std::int32_t number =
+            state == Events::CrywolfPeaceState ? Maps::Number(map) + 1 : Maps::Number(map) * 10 + 0xa + state;
         return Terrain::ReloadWorldTerrainAttributes(m_context.dataRoot, folder, number, terrain, fatal);
     }
 

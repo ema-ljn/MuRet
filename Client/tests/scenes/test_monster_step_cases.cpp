@@ -1,6 +1,7 @@
 #include "Monsters/MonsterStepCases.h"
 
 #include "Core/Expected.h"
+#include "Maps/MapId.h"
 #include "Tables/PlayerModels.h"
 #include "Data/Terrain/TerrainGrid.h"
 #include "Models/Skeleton.h"
@@ -243,7 +244,7 @@ protected:
     void SetUp() override
     {
         m_runtime = std::make_unique<WorldRuntime>();
-        m_runtime->map = 30;
+        m_runtime->map = Client::Maps::MapId{30};
         m_pool = std::make_unique<std::array<ActorState, 400>>();
         m_skeleton.actions.assign(6, Client::Models::ActionInfo{.repeats = true, .speed = 0.25f, .keyCount = 10});
     }
@@ -276,7 +277,7 @@ TEST_F(CastleObjectTest, OutsideTheCastleMapNothingMoves)
 {
     for (const std::int32_t map : {0, 2, 24})
     {
-        m_runtime->map = map;
+        m_runtime->map = Client::Maps::MapId{map};
         for (const std::uint16_t monster : std::array<std::uint16_t, 6>{216, 277, 278, 283, 286, 287})
         {
             SCOPED_TRACE(testing::Message() << map << ' ' << monster);

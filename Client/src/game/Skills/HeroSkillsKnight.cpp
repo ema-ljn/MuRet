@@ -135,7 +135,7 @@ bool UsableHere(std::uint8_t skill, const Kernel::ActorState& published, const H
     else if (skill == 0x3e && HorseDurability(context) == 0)
         usable = false;
     // 0x581a71..0x581ab1: in Chaos Castle, the listed ones cannot; outside, 0x3e checks the horse again.
-    if (InRange(runtime.map, FirstChaosCastleMap, LastChaosCastleMap))
+    if (runtime.map >= FirstChaosCastleMap && runtime.map <= LastChaosCastleMap)
     {
         if (skill == 0x3e || skill == 0x31 || InRange(skill, 0x78, 0x7b) || skill == 0x4c)
             usable = false;

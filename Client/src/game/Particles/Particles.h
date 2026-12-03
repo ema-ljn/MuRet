@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "GameApi.h"
+#include "Maps/MapId.h"
 #include "Particles/ParticleOwner.h"
 #include "Audio/SoundId.h"
 
@@ -381,7 +382,7 @@ GAME_API std::optional<ParticleError> StepParticles(Particles& particles, Crt::C
 // transactional. Repeating the tick consumes wind and steps the earlier slots again. It neither copies nor owns
 // WorldState.
 [[nodiscard]] GAME_API Core::Expected<void, ParticleError>
-StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, const std::int32_t* map = nullptr,
+StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, const Maps::MapId* map = nullptr,
                      const ParticleTerrainHeight& terrainHeight = {});
 // Loads the clock per slot for 6 after the common movement, without a snapshot of the pass. `owners` resolves 622/1's
 // owner (0x5476f0), read and written in the step, and `actorActions` the action of orbit 60f/0's owner character
@@ -392,7 +393,7 @@ StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, const std::in
 // (`actorHands`, 0x53fdb0): without it, it cuts with MissingOwner after the scale and the rotation.
 [[nodiscard]] GAME_API Core::Expected<void, ParticleError>
 StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, std::reference_wrapper<const float> worldClock,
-                     const std::int32_t* map, IParticleTrigonometry& trigonometry,
+                     const Maps::MapId* map, IParticleTrigonometry& trigonometry,
                      const ParticleTerrainHeight& terrainHeight = {}, const ParticleObjectOwners& owners = {},
                      const ParticleActorActions& actorActions = {}, const ParticleTextureHeight& textureHeight = {},
                      Terrain::TerrainLighting* lighting = nullptr, const ParticleActorHands& actorHands = {},
@@ -405,7 +406,7 @@ StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, std::referenc
 // fading.
 [[nodiscard]] GAME_API Core::Expected<void, ParticleError>
 StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, std::reference_wrapper<const float> worldClock,
-                     const std::int32_t* map, IParticleTrigonometry& trigonometry,
+                     const Maps::MapId* map, IParticleTrigonometry& trigonometry,
                      const ParticleTerrainHeight& terrainHeight, const ParticleObjectOwners& owners,
                      const ParticleActorActions& actorActions, const ParticleTextureHeight& textureHeight,
                      Terrain::TerrainLighting* lighting, const ParticleActorHands& actorHands,

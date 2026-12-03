@@ -1,6 +1,7 @@
 #include "CastleSiege/SiegeBattleUi.h"
 
 #include "Core/Expected.h"
+#include "Maps/MapId.h"
 #include "Tables/SkillTable.h"
 #include "Models/LogicalAccess.h"
 #include "Render/OriginalQuad.h"
@@ -219,7 +220,7 @@ Core::Expected<void, std::string> DrawTheSiegeControls(Ui::GameHudContext& conte
 void DrawTheBattleClock(Ui::GameHudContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (!runtime.castleFlags.siegeActive || runtime.map != 30)
+    if (!runtime.castleFlags.siegeActive || runtime.map != Maps::CastleSiegeMap)
         return;
     auto copy = runtime.castleSiege.siegeBattleUi.clock;
     auto& clock = context.projecting ? copy : runtime.castleSiege.siegeBattleUi.clock;

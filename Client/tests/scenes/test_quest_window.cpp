@@ -5,6 +5,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Tables/QuestTable.h"
 #include "Tables/DialogTable.h"
@@ -243,7 +244,7 @@ protected:
     {
         m_sprites.Begin(Screen640);
         Client::Kernel::WorldRuntime& runtime = Runtime();
-        runtime.map = GetParam();
+        runtime.map = Client::Maps::MapId{GetParam()};
         runtime.hero = 3;
         Hero().alive = true;
         Hero().characterClass = 0;

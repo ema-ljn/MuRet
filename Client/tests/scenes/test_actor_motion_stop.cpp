@@ -9,6 +9,7 @@
 #include "Actors/PlayerActionSpeeds.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
+#include "Maps/MapId.h"
 #include "Pathfinding/TerrainWalls.h"
 #include "support/PlayerActors.h"
 
@@ -26,7 +27,7 @@ TEST(ActorMotionStopTest, SwimmingMapReadsTheVisiblePositionAttributeWithoutLogi
     actor.cellX = 11;
     actor.cellY = 21;
     Client::Kernel::WorldRuntime runtime{};
-    runtime.map = 7;
+    runtime.map = Client::Maps::MapId{7};
     auto skeleton = Client::Tests::PlayerActionsSkeleton();
     Client::Crt::CrtRandom random(1);
     const Client::Actors::ActorStopContext context{runtime,    Client::Kernel::SceneId::Game, skeleton, nullptr, random,
@@ -55,7 +56,7 @@ TEST(ActorMotionStopTest, PlayerSubtype209CarriesItsModelSoundsThroughArrivalSto
     actor.path.cells[0] = {10, 20};
     actor.path.cells[1] = {11, 20};
     Client::Kernel::WorldRuntime runtime{};
-    runtime.map = 0;
+    runtime.map = Client::Maps::MapId{0};
     auto player = Client::Tests::PlayerActionsSkeleton();
     Client::Crt::CrtRandom random(1);
     Client::Actors::PlayerActionSpeeds speeds;

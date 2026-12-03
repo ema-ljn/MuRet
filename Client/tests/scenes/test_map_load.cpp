@@ -28,6 +28,7 @@
 #include "Terrain/TerrainCulling.h"
 #include "Tables/PlayerModels.h"
 
+#include "Maps/MapId.h"
 #include "support/FileBytes.h"
 #include "support/GoldenDir.h"
 #include "support/PlayerActors.h"
@@ -152,7 +153,7 @@ protected:
     // Like 0x4c41cf: the current world first, then 0x61a560.
     [[nodiscard]] Client::Core::Expected<void, std::string> Load(std::uint8_t map, SceneId scene = SceneId::Game)
     {
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         return LoadMap(map, MapLoadContext{.dataRoot = m_dataRoot,
                                            .world = world,
                                            .terrain = terrainState,
@@ -189,7 +190,7 @@ TEST_F(MapLoadTest, MapThirtyTwoLoadsWorldTenAsNine)
 {
     ASSERT_TRUE(Load(32).HasValue());
 
-    EXPECT_EQ(world.Runtime().map, 9);
+    EXPECT_EQ(Client::Maps::Number(world.Runtime().map), 9);
     const auto worldTen = Client::Terrain::LoadWorldTerrain(m_dataRoot, 9);
     ASSERT_TRUE(worldTen.HasValue());
     EXPECT_EQ(terrainState.current.attributes->cells, worldTen.Value().attributes->cells);
@@ -223,7 +224,7 @@ TEST_F(MapLoadTest, CreatingAnActorInAFreeSlotDropsItsClothAndLiveKeyRecreationK
 
     buildCloth(world.ActorCloths()[0]);
     ASSERT_FALSE(world.ActorCloths()[0].Cloths().empty());
-    const Client::Actors::ActorConstructionContext construction{terrainState.current, 0,
+    const Client::Actors::ActorConstructionContext construction{terrainState.current, Client::Maps::MapId{0},
                                                                 Client::Terrain::CullingScene::Game, 450.0f};
     Client::Models::ClothWorld actorClothWorld{.random = CrtRandom(Seed)};
 
@@ -258,9 +259,9 @@ TEST(MapLoadEventTest, AnEventMapArmsItsObjectAndTheOthersKeepThePreviousOne)
     {
         SCOPED_TRACE(map);
         WorldRuntime runtime;
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.events.chaosCastleArea = 3;
-        ArmEventMapObject(map, runtime);
+        ArmEventMapObject(Client::Maps::MapId{map}, runtime);
         const bool devilSquare = map == 9;
         const bool bloodCastle = map >= 11 && map <= 17;
         const bool chaosCastle = map >= 18 && map <= 23;
@@ -281,11 +282,11 @@ TEST(MapLoadEventTest, AnEventMapArmsItsObjectAndTheOthersKeepThePreviousOne)
     }
 
     WorldRuntime leaving;
-    leaving.map = 11;
-    ArmEventMapObject(11, leaving);
+    leaving.map = Client::Maps::MapId{11};
+    ArmEventMapObject(Client::Maps::MapId{11}, leaving);
     leaving.events.eventObject->field0c = 7;
-    leaving.map = 0;
-    ArmEventMapObject(0, leaving);
+    leaving.map = Client::Maps::MapId{0};
+    ArmEventMapObject(Client::Maps::MapId{0}, leaving);
     ASSERT_TRUE(leaving.events.eventObject.has_value());
     EXPECT_EQ(leaving.events.eventObject->kind, EventMapKind::BloodCastle);
     EXPECT_EQ(leaving.events.eventObject->field0c, 7);
@@ -296,16 +297,16 @@ TEST(MapLoadEventTest, AnEventMapArmsItsObjectAndTheOthersKeepThePreviousOne)
 TEST(MapLoadEventTest, ChaosCastleReadsTheCurrentWorldInsteadOfTheArgument)
 {
     WorldRuntime runtime;
-    runtime.map = 20;
-    ArmEventMapObject(9, runtime);
+    runtime.map = Client::Maps::MapId{20};
+    ArmEventMapObject(Client::Maps::MapId{9}, runtime);
     ASSERT_TRUE(runtime.events.eventObject.has_value());
     EXPECT_EQ(runtime.events.eventObject->kind, EventMapKind::ChaosCastle);
-    ArmEventMapObject(12, runtime);
+    ArmEventMapObject(Client::Maps::MapId{12}, runtime);
     EXPECT_EQ(runtime.events.eventObject->kind, EventMapKind::BloodCastle);
 
     WorldRuntime elsewhere;
-    elsewhere.map = 0;
-    ArmEventMapObject(20, elsewhere);
+    elsewhere.map = Client::Maps::MapId{0};
+    ArmEventMapObject(Client::Maps::MapId{20}, elsewhere);
     EXPECT_FALSE(elsewhere.events.eventObject.has_value());
     EXPECT_EQ(elsewhere.events.chaosCastleArea, 0xff);
 }
@@ -347,7 +348,7 @@ TEST_F(MapLoadTest, AMissingTerrainHeightNamesTheFile)
         ASSERT_TRUE(source.has_value());
         std::filesystem::copy_file(*source, worldOne / name);
     }
-    world.Runtime().map = 0;
+    world.Runtime().map = Client::Maps::MapId{0};
 
     const auto loaded = LoadMap(0, MapLoadContext{.dataRoot = folder.Path(),
                                                   .world = world,
@@ -405,7 +406,7 @@ TEST_F(MapLoadTest, AKeyAbove7fffKillsEvenItsOwnerAndTheSelectionKillsNobody)
     actors[3].key = 0x8005;
     actors[4].alive = true;
     actors[4].key = 4;
-    world.Runtime().map = 0;
+    world.Runtime().map = Client::Maps::MapId{0};
     const auto selection = LoadMap(0, MapLoadContext{.dataRoot = m_dataRoot,
                                                      .world = world,
                                                      .terrain = terrainState,
@@ -482,7 +483,7 @@ TEST_F(MapLoadTest, NoriaCreatesItsSpecialWithTheHeightAndYawInTheNativeArgument
 // 0x19f spearmen at (x, 11300, 270), before the .obj ones (06 § Los objetos de Castle Siege).
 TEST_F(MapLoadTest, CastleSiegeAsksForItsStateAndPlacesTheFiveSpearmen)
 {
-    world.Runtime().map = 30;
+    world.Runtime().map = Client::Maps::MapId{30};
     world.Runtime().castleFlags.siegeMusicTime = 1234.0f;
     int requests = 0;
     const auto loaded = LoadMap(30, MapLoadContext{.dataRoot = m_dataRoot,
@@ -601,7 +602,7 @@ TEST_F(MapLoadTest, CrywolfReusesTerrainTablesAfterTheAttributeReaderRejectsTheM
         ASSERT_NE(retainedLight, nullptr);
         ASSERT_NE(oldHeights, nullptr);
         world.Runtime().crywolf.state = aliasExists ? 3 : 255;
-        world.Runtime().map = 34;
+        world.Runtime().map = Client::Maps::MapId{34};
 
         const auto loaded = LoadMap(34, MapLoadContext{.dataRoot = folder.Path(),
                                                        .world = world,

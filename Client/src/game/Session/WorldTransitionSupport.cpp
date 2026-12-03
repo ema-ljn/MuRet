@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Kernel/ModelEffectArguments.h"
+#include "Maps/MapId.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/TextTable.h"
 #include "Models/Animation.h"
@@ -60,7 +61,7 @@ Core::Expected<void, std::string> StopTransitionHero(Kernel::ActorState& actor,
 Core::Expected<void, std::string> LoadTransitionMap(std::uint8_t map, std::uint16_t playerKey,
                                                     const Kernel::WorldEntryResources& resources)
 {
-    resources.world.Runtime().map = map;
+    resources.world.Runtime().map = Maps::MapId{map};
     if (resources.states == nullptr)
         return Core::Unexpected(std::string("0x61a560: no hay estado del terreno para la carga"));
     Terrain::TerrainState& terrain = resources.states->terrain;

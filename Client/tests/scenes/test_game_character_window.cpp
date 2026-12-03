@@ -25,6 +25,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/ItemSetFiles.h"
 #include "support/RegisteredPanel.h"
 #include "support/SameBytes.h"
@@ -107,7 +108,7 @@ public:
     explicit SteppingCharacter(std::int32_t map)
     {
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.fullSetScan = Client::Kernel::Scan505820{};
         runtime.hud.characterX = WindowX;
         runtime.hud.characterY = WindowY;

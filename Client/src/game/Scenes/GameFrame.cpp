@@ -4,6 +4,7 @@
 #include "Camera/GameCamera.h"
 #include "Core/IClock.h"
 #include "Input/InputState.h"
+#include "Maps/MapId.h"
 #include "Protocol/Outgoing.h"
 #include "Models/IModelLibrary.h"
 #include "Models/ModelTextureSlots.h"
@@ -65,9 +66,9 @@ float WorldClockOf(const GameFrame& frame)
     return static_cast<float>(std::chrono::duration<double, std::milli>(frame.context.clock->Now()).count());
 }
 
-std::string MapText(std::int32_t map)
+std::string MapText(Maps::MapId map)
 {
-    return "mapa " + std::to_string(map);
+    return "mapa " + std::to_string(Maps::Number(map));
 }
 
 std::function<void(Protocol::Outgoing)> WorldSendOf(Session::ServerSession* session)

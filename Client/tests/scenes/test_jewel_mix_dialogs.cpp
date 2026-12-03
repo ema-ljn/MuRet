@@ -20,6 +20,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
 #include "support/SameBytes.h"
@@ -80,7 +81,7 @@ class JewelMixDialogs
 public:
     explicit JewelMixDialogs(std::int32_t map)
     {
-        world->Runtime().map = map;
+        world->Runtime().map = Client::Maps::MapId{map};
         for (ItemState& cell : world->Inventory().cells)
             cell.id = EmptyItem;
     }

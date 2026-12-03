@@ -43,6 +43,7 @@
 #include "Camera/GameCamera.h"
 #include "Terrain/WorldTerrain.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/ChatTexts.h"
 #include "support/LetterMeasure.h"
@@ -161,7 +162,7 @@ protected:
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, map);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = map;
+        game->world.Runtime().map = Client::Maps::MapId{map};
         TwoPlayersArrive();
     }
 

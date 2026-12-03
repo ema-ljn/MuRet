@@ -10,6 +10,7 @@
 #include "Guild/GuildMarks.h"
 #include "Joints/EffectSpawner.h"
 #include "Kernel/PoseBuffer.h"
+#include "Maps/MapId.h"
 #include "Models/ModelTextureSlots.h"
 #include "Models/SkinningBuffers.h"
 #include "Particles/Sprites.h"
@@ -111,7 +112,7 @@ struct GameFrame
     Assets::TerrainTiles tiles;
     // The object models of the map that loaded them, if any.
     Assets::WorldModels worldModels;
-    std::optional<std::int32_t> worldModelsMap;
+    std::optional<Maps::MapId> worldModelsMap;
     std::optional<std::uint64_t> loadedRevision;
     // The block range of the scene's last 0x5fbb00, which 0x5fbf60 reads in the step.
     Terrain::TerrainRange terrainRange;

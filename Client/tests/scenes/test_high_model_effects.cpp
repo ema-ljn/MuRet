@@ -29,6 +29,7 @@
 #include "Assets/FaunaModels.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/LentWorld.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -103,7 +104,7 @@ struct HighWorld
 {
     HighWorld()
     {
-        world->Runtime().map = 30;
+        world->Runtime().map = Client::Maps::MapId{30};
         world->Runtime().hero = HeroSlot;
         world->Actors()[HeroSlot].alive = true;
         world->Actors()[HeroSlot].position = {5000, 5000, 0};

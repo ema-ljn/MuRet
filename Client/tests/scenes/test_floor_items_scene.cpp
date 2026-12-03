@@ -49,6 +49,7 @@
 #include "Terrain/TerrainPickingSegment.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/ItemSetFiles.h"
 #include "support/PlayerActors.h"
@@ -181,7 +182,7 @@ struct Stage
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.hero = HeroSlot;
         Client::Kernel::ActorState& hero = world.Actors()[HeroSlot];
         hero = Client::Tests::UnarmedPlayer();

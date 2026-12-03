@@ -177,7 +177,7 @@ FullSetScan ScanTheActor(Kernel::WorldState& world, const Kernel::ActorState& ac
 }
 
 DrawnCharacter CharacterToDraw(Kernel::ActorState& actor, std::size_t slot, CharacterCloth* cloth,
-                               const GameCharacterPass& pass, std::int32_t map)
+                               const GameCharacterPass& pass, Maps::MapId map)
 {
     DrawnCharacter character;
     character.appearance = AppearanceOfActor(actor);
@@ -277,10 +277,10 @@ Core::Expected<void, std::string> DressForSoccer(const Kernel::WorldState& world
 }
 
 Core::Expected<ClothLook, std::string> LookOfTheCloth(const Kernel::WorldState& world, const Kernel::ActorState& actor,
-                                                      std::int32_t map)
+                                                      Maps::MapId map)
 {
-    constexpr std::int32_t FirstClothlessMap = 0x12;
-    constexpr std::int32_t LastClothlessMap = 0x17;
+    constexpr Maps::MapId FirstClothlessMap = Maps::FirstChaosCastleMap;
+    constexpr Maps::MapId LastClothlessMap = Maps::LastChaosCastleMap;
     ClothLook look;
     const Kernel::CharacterClass base = Kernel::BaseClassOf(actor.characterClass);
     constexpr std::uint16_t ClothMonster = 0x37;
@@ -326,7 +326,7 @@ Core::Expected<void, std::string> CheckTheEarlyBranches(const Kernel::ActorState
 constexpr std::int32_t FirstSkeletonBody = 0xd1;
 constexpr std::int32_t LastSkeletonBody = 0xd3;
 // 0x50d2b9..0x50d2bd: the branch with the level, +0x88 at 4 (an NPC) and the map [0x6c9dd0] at 0.
-constexpr std::int32_t SkeletonNpcMap = 0;
+constexpr Maps::MapId SkeletonNpcMap = Maps::LorenciaMap;
 
 bool WearsTheSkeletonBody(const Kernel::ActorState& actor)
 {
@@ -340,7 +340,7 @@ Core::Expected<void, std::string> DrawTheSkeletonBody(Render::ModelBatch& batch,
                                                       Kernel::ActorState& actor, const DrawnCharacter& character,
                                                       const GameCharacterPass& pass, const ItemDrawContext& context)
 {
-    const bool npcOfLorencia = actor.byte88 == NpcKind && character.map == SkeletonNpcMap;
+    const bool npcOfLorencia = actor.byte88 == NpcKind && Maps::MapId{character.map} == SkeletonNpcMap;
     const std::uint8_t level = npcOfLorencia ? static_cast<std::uint8_t>(actor.level & 15) : std::uint8_t{0};
     return DrawSkeletonBody(batch, models, character, actor, pass.frameClock, static_cast<std::uint16_t>(actor.subtype),
                             level, context);
@@ -421,7 +421,8 @@ Core::Expected<void, std::string> DrawTheGuildMark(Render::ModelBatch& batch, co
                                                    const GameCharacterPass& pass, const Kernel::GuildDirectory& guild)
 {
     const auto index = static_cast<std::int16_t>(actor.word1f2);
-    if (IsChaosCastle(character.map) || index < 0 || actor.type != Tables::PlayerSkeletonModel || actor.alpha == 0.0f)
+    if (IsChaosCastle(Maps::MapId{character.map}) || index < 0 || actor.type != Tables::PlayerSkeletonModel ||
+        actor.alpha == 0.0f)
         return {};
     if (index != Kernel::CreatingGuildIndex)
     {
@@ -480,7 +481,7 @@ Core::Expected<void, std::string> DrawTheBody(Render::ModelBatch& batch, const M
     {
         // 0x50d374: in Chaos Castle, a player goes with the Angel, with the chrome if it is the hero (0x743a170), and
         // jumps to 0x50d4fb, which in those maps does not draw the guild mark.
-        if (actor.byte88 == PlayerKind && IsChaosCastle(character.map))
+        if (actor.byte88 == PlayerKind && IsChaosCastle(Maps::MapId{character.map}))
         {
             if (pass.worldModels == nullptr)
                 return Core::Unexpected<std::string>(
@@ -535,7 +536,7 @@ Core::Expected<void, std::string> DrawTheTail(Render::ModelBatch& batch, const M
     std::optional<Crt::CrtRandom> projectedRandom;
     Kernel::ActorState& drawn = originalFrame ? actor : projectedActor.emplace(actor);
     Crt::CrtRandom& random = originalFrame ? pass.clothWorld->random : projectedRandom.emplace(pass.clothWorld->random);
-    const std::int32_t map = world.Runtime().map;
+    const Maps::MapId map = world.Runtime().map;
     const std::uint8_t heroByte1a1 = world.Hero().byte1a1;
     const float worldClock = static_cast<float>(std::chrono::duration<double, std::milli>(pass.frameClock).count());
     const GameHangingPass hangingPass{.batch = batch,
@@ -650,7 +651,7 @@ Core::Expected<void, std::string> DrawOne(Render::ModelBatch& batch, const Model
     }
     if (auto supported = CheckTheEarlyBranches(actor); !supported.HasValue())
         return supported;
-    const std::int32_t map = world.Runtime().map;
+    const Maps::MapId map = world.Runtime().map;
     DrawnCharacter character = CharacterToDraw(actor, slot, cloth, pass, map);
     character.advanceCloth = originalFrame;
     const auto look = LookOfTheCloth(world, actor, map);
@@ -722,7 +723,7 @@ Core::Expected<void, std::string> DrawThePool(Render::ModelBatch& batch, const M
             return Core::Unexpected(std::format("{}, en el personaje {}", drawn.Error(), slot));
         // 0x510ea9..0x510eb3: with the 0x20a, 0x42afe0, which only in map 30, with the siege and with +0x16c calls
         // 0x42ddb0(character, 380); without the siege it does nothing.
-        if (world.Runtime().map == 30 && actor.type == Tables::PlayerSkeletonModel &&
+        if (world.Runtime().map == Maps::CastleSiegeMap && actor.type == Tables::PlayerSkeletonModel &&
             world.Runtime().castleFlags.siegeActive && actor.seen && originalFrame)
         {
             if (pass.clothWorld == nullptr || pass.particles == nullptr)
@@ -743,9 +744,9 @@ Core::Expected<void, std::string> DrawThePool(Render::ModelBatch& batch, const M
 }
 } // namespace
 
-bool CastsShadow(const Kernel::ActorState& actor, std::int32_t map)
+bool CastsShadow(const Kernel::ActorState& actor, Maps::MapId map)
 {
-    constexpr std::int32_t NoShadowMap = 10;
+    constexpr Maps::MapId NoShadowMap = Maps::IcarusMap;
     using Maps::FirstKalimaMap;
     using Maps::LastKalimaMap;
     using Maps::SeventhKalimaMap;
@@ -894,14 +895,14 @@ Core::Expected<void, std::string> CheckMonsterDecorations(std::uint16_t monster)
     return {};
 }
 
-glm::vec3 HangingLightOf(const Kernel::ActorState& actor, const glm::vec3& terrainLight, std::int32_t map)
+glm::vec3 HangingLightOf(const Kernel::ActorState& actor, const glm::vec3& terrainLight, Maps::MapId map)
 {
     const float faint = std::bit_cast<float>(0x3dcccccdu);
     if (actor.pk >= RedPk)
         return {1.0f, faint, faint};
     glm::vec3 light{F32(D(terrainLight.x) + D(actor.light.x)), F32(D(terrainLight.y) + D(actor.light.y)),
                     F32(D(terrainLight.z) + D(actor.light.z))};
-    const std::int32_t level = map - 9;
+    const std::int32_t level = Maps::Number(map) - 9;
     if (level <= 0 || level > 8)
         return light;
     const std::uint16_t monster = actor.word376;
@@ -939,7 +940,7 @@ SkullStackOf(const Kernel::IEffectSpawner* spawner, Kernel::WorldState& world, K
 }
 
 Core::Expected<float, std::string> ShadowGroundOf(const GameCharacterPass& pass, const Kernel::ActorState& actor,
-                                                  std::int32_t map, std::uint32_t address)
+                                                  Maps::MapId map, std::uint32_t address)
 {
     if (!IsBloodCastle(map) || actor.byte1a1 == 0 || actor.dying == 0)
         return actor.position.z;

@@ -41,6 +41,7 @@
 #include "Audio/SoundId.h"
 #include "Sound/SoundRequests.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/ItemFiles.h"
 #include "support/ItemSetFiles.h"
@@ -351,7 +352,7 @@ TEST_F(NpcWindowRepliesTest, TheFifthTalkResultOpensPanel2000WithoutTheInventory
     for (const std::int32_t map : {0, 2, 3})
     {
         stage = std::make_unique<Stage>();
-        stage->world.Runtime().map = map;
+        stage->world.Runtime().map = Client::Maps::MapId{map};
         const auto talked = Talk(5);
         ASSERT_TRUE(talked.HasValue()) << talked.Error();
         EXPECT_EQ(stage->world.Runtime().panels.panel2000, 1);

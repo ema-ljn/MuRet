@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Render/ModelBatch.h"
 #include "Math/HalfLifeMath.h"
 #include "Models/LogicalAccess.h"
@@ -298,7 +299,7 @@ TEST_F(GameInventoryHudTest, TheWindowDrawsItsQuadsAndSpendsItsRandomsInLorencia
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         sprites.Begin(Screen640);
         text.texts.clear();
         random = CrtRandom{Seed};
@@ -387,7 +388,7 @@ TEST_F(GameInventoryHudTest, TheTitleFillsItsWholeBoxInThreeResolutions)
         {
             SCOPED_TRACE(testing::Message()
                          << "mapa " << map << ", " << probe.screen.width << " de ancho, party " << int{probe.party});
-            world.Runtime().map = map;
+            world.Runtime().map = Client::Maps::MapId{map};
             world.Runtime().panels.party = probe.party;
             sprites.Begin(probe.screen);
             text.texts.clear();
@@ -692,7 +693,7 @@ TEST_F(GameInventoryHudTest, TheChaosBoxGridDrawsFromTheNpcWindowCorner)
     {
         SCOPED_TRACE(map);
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.panels.inventory = 0;
         runtime.panels.chaosBox = 1;
         runtime.ui.npcWindowX = 0x104;
@@ -727,7 +728,7 @@ TEST_F(GameInventoryHudTest, TheTrainerBoxGridDrawsAtItsFixedCorner)
     {
         SCOPED_TRACE(map);
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.panels.inventory = 0;
         runtime.panels.delegated.trainer = 3;
         runtime.ui.npcWindowX = 0x40;
@@ -908,7 +909,7 @@ TEST_F(GameInventoryHudTest, TheHudWithTheInventoryOpenSpendsItsRandomsInLorenci
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         random = CrtRandom{Seed};
         sprites.Begin(Screen640);
         const CrtRandom expected = Advanced(random, HudBaseDraws + WindowDraws + Own + 2 * WorldWidthDraws);
@@ -940,7 +941,7 @@ TEST_F(GameInventoryHudTest, TheGridItemsDrawInTheUiPassInTwoMapsAndTwoResolutio
         for (const Client::Core::PixelSize screen : {Screen640, Client::Core::PixelSize{1024, 768}})
         {
             SCOPED_TRACE(testing::Message() << map << " " << screen.width);
-            world.Runtime().map = map;
+            world.Runtime().map = Client::Maps::MapId{map};
             random = CrtRandom{Seed};
             ASSERT_TRUE(GridItems().HasValue());
             const CrtRandom withoutModels = random;
@@ -1039,7 +1040,7 @@ TEST_F(GameInventoryHudTest, TheChipWindowDrawsItsModels)
              {Case{1, 0x1c15, 0, true}, Case{2, 0x1c15, 0xf, true}, Case{4, 0x1c15, 0xf, false}, Case{5, 0, 0, true}})
         {
             SCOPED_TRACE(testing::Message() << map << " " << probe.window);
-            world.Runtime().map = map;
+            world.Runtime().map = Client::Maps::MapId{map};
             world.Runtime().panels.field78abb00 = probe.window;
             const auto chips = [](GameHudContext& context) { return Client::Events::DrawTheEventChipItems(context); };
             static_cast<void>(pass(chips));
@@ -1084,7 +1085,7 @@ TEST_F(GameInventoryHudTest, TheHudDrawsTheUiItemsBetweenItsTwoDimensionalParts)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         random = CrtRandom{Seed};
         sprites.Begin(Screen640);
         const CrtRandom expected = Advanced(random, HudBaseDraws + WindowDraws + Own + 2 * WorldWidthDraws + 1);

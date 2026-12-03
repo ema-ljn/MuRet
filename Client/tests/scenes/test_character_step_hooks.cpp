@@ -8,6 +8,7 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
+#include "Maps/MapId.h"
 #include "Models/Skeleton.h"
 #include "Terrain/WorldTerrain.h"
 #include "support/PlayerActors.h"
@@ -77,7 +78,7 @@ public:
     {
         static_cast<void>(Record("StepTheAlpha"));
     }
-    bool TurnTheNpc(ActorState&, std::int32_t) const override
+    bool TurnTheNpc(ActorState&, Client::Maps::MapId) const override
     {
         static_cast<void>(Record("TurnTheNpc"));
         return false;

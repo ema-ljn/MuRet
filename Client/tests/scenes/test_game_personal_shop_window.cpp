@@ -20,6 +20,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/GameHudContexts.h"
 #include "support/ItemFiles.h"
 #include "support/RecordingTextDrawer.h"
@@ -192,7 +193,7 @@ protected:
     void SetUp() override
     {
         shop = std::make_unique<ShopWorld>();
-        Runtime().map = GetParam();
+        Runtime().map = Client::Maps::MapId{GetParam()};
         shop->world.Inventory().ClearForInventoryReply();
         sprites.Begin(Screen640);
     }

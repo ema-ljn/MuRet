@@ -21,6 +21,7 @@
 #include "Terrain/TerrainAttributeNeighbours.h"
 #include "Terrain/WorldTerrain.h"
 
+#include "Maps/MapId.h"
 #include "support/SameBytes.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -105,7 +106,7 @@ struct HeroWorld
 {
     HeroWorld()
     {
-        world.Runtime().map = 0;
+        world.Runtime().map = Client::Maps::MapId{0};
         world.Runtime().hero = HeroSlot;
         world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().SetSkillAt(SkillPlace, Skill);

@@ -39,6 +39,7 @@
 #include "Ui/OldWindows.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -1053,7 +1054,7 @@ class GameLettersMapsTest : public GameLettersTest, public ::testing::WithParamI
 // 0x637680), without drawing rand().
 TEST_P(GameLettersMapsTest, TheChatAndItsRowInTheWindowListAreDrawnInEveryMap)
 {
-    Runtime().map = GetParam();
+    Runtime().map = Client::Maps::MapId{GetParam()};
     const std::int32_t chatId = JoinARoomWithTordo();
     ASSERT_NE(chatId, 0);
     ASSERT_TRUE(Client::Messenger::In::ApplyFriendState(
@@ -1105,7 +1106,7 @@ TEST_P(GameLettersMapsTest, TheChatAndItsRowInTheWindowListAreDrawnInEveryMap)
 // drawing rand().
 TEST_P(GameLettersMapsTest, TheLongLinesOfAChatAndOfALetterAreWrappedInEveryMap)
 {
-    Runtime().map = GetParam();
+    Runtime().map = Client::Maps::MapId{GetParam()};
     const std::int32_t chatId = JoinARoomWithTordo();
     ASSERT_NE(chatId, 0);
     constexpr std::string_view Said =

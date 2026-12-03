@@ -6,6 +6,7 @@
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainLight.h"
 #include "Data/Terrain/TerrainMapping.h"
+#include "Maps/MapId.h"
 #include "Math/OriginalRetainedMath.h"
 #include "Math/OriginalRotation.h"
 #include "Models/Skeleton.h"
@@ -57,7 +58,7 @@ class BirdServices final : public Fauna::IBirdStepServices
 {
 public:
     explicit BirdServices(FaunaStepContext& context) : m_context(context) {}
-    std::int32_t Map() override
+    Maps::MapId Map() override
     {
         return m_context.map;
     }

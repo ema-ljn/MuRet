@@ -21,6 +21,7 @@
 #include "Ui/MessageArea.h"
 #include "Ui/PanelRegistry.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
 #include "support/RecordingSink.h"
@@ -86,7 +87,7 @@ class CastleSiegeReceiveTest : public ::testing::TestWithParam<std::int32_t>
 protected:
     CastleSiegeReceiveTest() : m_world(std::make_unique<WorldState>()), m_random(Seed)
     {
-        m_world->Runtime().map = GetParam();
+        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
     }
 
     [[nodiscard]] CastleReceiveContext Context(bool withSender = true)

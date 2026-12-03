@@ -3,6 +3,7 @@
 #include "Actors/CharacterStepHooks.h"
 #include "Core/Expected.h"
 #include "GameApi.h"
+#include "Maps/MapId.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -57,7 +58,7 @@ public:
                             const std::function<double(float, float)>& height) const override;
     void StepTheAlpha(Kernel::ActorState& actor) const override;
 
-    [[nodiscard]] bool TurnTheNpc(Kernel::ActorState& actor, std::int32_t map) const override;
+    [[nodiscard]] bool TurnTheNpc(Kernel::ActorState& actor, Maps::MapId map) const override;
     [[nodiscard]] Core::Expected<void, std::string>
     SayTheNpcLine(const Kernel::ActorState& actor, std::size_t slot,
                   const Actors::CharacterStepContext& context) const override;

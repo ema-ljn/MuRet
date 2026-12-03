@@ -41,6 +41,7 @@
 #include "Audio/SoundId.h"
 #include "Sound/SoundRequests.h"
 
+#include "Maps/MapId.h"
 #include "support/RegisteredPanel.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -207,7 +208,7 @@ public:
     explicit SteppingDialogs(std::int32_t map)
     {
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.dialogs.current = Client::Ui::EscapeMenuDialog;
         auto& keys = world.OwnCharacter().skillKeys[ChosenSlot];
         keys.fill(0xff);

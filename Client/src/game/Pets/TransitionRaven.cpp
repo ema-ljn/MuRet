@@ -50,7 +50,7 @@ Core::Expected<void, std::string> RecreateTheRaven(Kernel::ActorState& actor, co
     return CreateTheRaven(actor, placement, "0x420d60");
 }
 
-Core::Expected<void, std::string> ReplaceTheRaven(Kernel::ActorState& actor, std::int32_t map,
+Core::Expected<void, std::string> ReplaceTheRaven(Kernel::ActorState& actor, Maps::MapId map,
                                                   const RavenPlacement& placement)
 {
     actor.darkSpirit.reset();

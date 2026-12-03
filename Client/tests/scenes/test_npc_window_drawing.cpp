@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Models/LogicalAccess.h"
 #include "Render/SpriteBatch.h"
@@ -151,7 +152,7 @@ protected:
     NpcWindowDrawingTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        m_world->Runtime().map = GetParam();
+        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
     }
 
     Client::Kernel::WorldRuntime& Runtime()

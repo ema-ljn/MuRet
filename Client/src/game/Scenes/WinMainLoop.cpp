@@ -2,6 +2,7 @@
 
 #include "Core/IClock.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Models/Animation.h"
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
@@ -95,10 +96,10 @@ void StepWorldAmbience(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
 {
     constexpr Audio::SoundId Wind{0}, Rain{1}, Forest{2}, Dungeon{3}, Tower{5}, Atlans{6}, Tarkan{7}, Icarus{0x14};
     const auto loop = [&runtime](Audio::SoundId id) { runtime.RequestSound(id, std::nullopt, true); };
-    const std::int32_t map = runtime.map;
-    switch (map)
+    const Maps::MapId map = runtime.map;
+    switch (Maps::Number(map))
     {
-    case 0:
+    case Maps::Number(Maps::LorenciaMap):
         if (runtime.heroCellLayer == 4)
         {
             runtime.StopSound(Wind, true);
@@ -111,30 +112,30 @@ void StepWorldAmbience(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
                 loop(Rain);
         }
         break;
-    case 1:
+    case Maps::Number(Maps::DungeonMap):
         loop(Dungeon);
         break;
-    case 2:
+    case Maps::Number(Maps::DeviasMap):
         if (runtime.heroCellLayer == 3 || runtime.heroCellLayer >= 10)
             runtime.StopSound(Wind, true);
         else
             loop(Wind);
         break;
-    case 3:
+    case Maps::Number(Maps::NoriaMap):
         loop(Wind);
         if (random.Next() % 512 == 0)
             runtime.RequestSound(Forest);
         break;
-    case 4:
+    case Maps::Number(Maps::LostTowerMap):
         loop(Tower);
         break;
-    case 7:
+    case Maps::Number(Maps::AtlansMap):
         loop(Atlans);
         break;
-    case 8:
+    case Maps::Number(Maps::TarkanMap):
         loop(Tarkan);
         break;
-    case 10:
+    case Maps::Number(Maps::IcarusMap):
         loop(Icarus);
         if (random.Next() % 100 != 0)
             random.Discard(1);
@@ -142,21 +143,21 @@ void StepWorldAmbience(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
     default:
         break;
     }
-    if (map != 0 && map != 2 && map != 3)
+    if (map != Maps::LorenciaMap && map != Maps::DeviasMap && map != Maps::NoriaMap)
         runtime.StopSound(Wind, true);
-    if (map != 0 && map != 9)
+    if (map != Maps::LorenciaMap && map != Maps::DevilSquareMap)
         runtime.StopSound(Rain, true);
-    if (map != 1)
+    if (map != Maps::DungeonMap)
         runtime.StopSound(Dungeon, true);
-    if (map != 3)
+    if (map != Maps::NoriaMap)
         runtime.StopSound(Forest, true);
-    if (map != 4)
+    if (map != Maps::LostTowerMap)
         runtime.StopSound(Tower, true);
-    if (map != 7)
+    if (map != Maps::AtlansMap)
         runtime.StopSound(Atlans, true);
-    if (map != 8)
+    if (map != Maps::TarkanMap)
         runtime.StopSound(Tarkan, true);
-    if (map != 10)
+    if (map != Maps::IcarusMap)
         runtime.StopSound(Icarus, true);
 }
 

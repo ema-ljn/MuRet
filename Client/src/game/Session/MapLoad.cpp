@@ -72,7 +72,7 @@ constexpr int GrassSteps = 4;
 constexpr float GrassStep = 0.25f;
 
 // Los especiales de 0x616ec0 (el segundo switch, 0x61733e) que crea con 0x606660. El 0 no tiene.
-std::vector<Data::Terrain::TerrainObject> SpecialObjectsOf(std::int32_t map)
+std::vector<Data::Terrain::TerrainObject> SpecialObjectsOf(Maps::MapId map)
 {
     constexpr std::array<float, 3> NoAngle{};
     if (map == DeviasMap)
@@ -132,7 +132,7 @@ WorldObjects::ObjectScene ObjectSceneOf(Kernel::SceneId scene)
 }
 
 Core::Expected<void, std::string> CreateTheObjects(std::span<const Data::Terrain::TerrainObject> records,
-                                                   const char* source, Kernel::WorldMap& loaded, std::int32_t map,
+                                                   const char* source, Kernel::WorldMap& loaded, Maps::MapId map,
                                                    const MapLoadContext& context)
 {
     Crt::CrtRandom& random = context.random;
@@ -174,7 +174,7 @@ void FillTheGrassOffsets(std::vector<float>& offsets, Crt::CrtRandom& random)
 // objetos con 0x606660 (0x42aa70..0x42ab27), en (x; 11.300; 270), ángulos en 0 y escala 1. El byte 0x7239d8
 // (CastleSiegeFlags::castleByte7239d8), que también pone en 0 (0x42a78e), lo escribe 0x42d890 y lo lee 0x42da90 con los
 // monstruos 0x11e y 0x11f.
-Core::Expected<void, std::string> PrepareTheCastleSiege(Kernel::WorldMap& loaded, std::int32_t map,
+Core::Expected<void, std::string> PrepareTheCastleSiege(Kernel::WorldMap& loaded, Maps::MapId map,
                                                         const MapLoadContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
@@ -204,8 +204,8 @@ struct TerrainFileNames
 };
 
 // Lo que no depende de un mapa de frontera: el terreno, el .obj y sus objetos.
-Core::Expected<void, std::string> LoadTheFiles(const MapLoadContext& context, Kernel::WorldMap& loaded,
-                                               std::int32_t map, const TerrainFileNames& names)
+Core::Expected<void, std::string> LoadTheFiles(const MapLoadContext& context, Kernel::WorldMap& loaded, Maps::MapId map,
+                                               const TerrainFileNames& names)
 {
     const auto folderMap = static_cast<std::uint8_t>(map);
     auto& fatalMessage = context.world.Runtime().fatalDataMessage;
@@ -294,8 +294,8 @@ Core::Expected<void, std::string> LoadMap(std::uint8_t argumentMap, const MapLoa
             return Core::Unexpected(std::string("0x61a560: no fauna models (0x5769ad8)"));
         context.faunaModels->ResetSoundRegistrationStamps();
     }
-    runtime.map = Maps::MapAtWorldLoadStart(argumentMap, runtime.map);
-    const std::int32_t map = runtime.map;
+    runtime.map = Maps::MapAtWorldLoadStart(Maps::MapId{argumentMap}, runtime.map);
+    const Maps::MapId map = runtime.map;
     if (runtime.audio != nullptr)
         for (const Audio::SoundDefinition& sound : Sound::WorldSoundsForMap(map))
             runtime.audio->RegisterSound(sound.id, sound.path);
@@ -347,7 +347,8 @@ Core::Expected<void, std::string> LoadMap(std::uint8_t argumentMap, const MapLoa
         }
         else if (crywolfState != Protocol::Events::CrywolfPeaceState)
         {
-            names.attributesNumber = static_cast<std::int32_t>(Maps::WorldFolderNumber(CrywolfMap)) * 10 + crywolfState;
+            names.attributesNumber =
+                static_cast<std::int32_t>(Maps::WorldFolderNumber(Maps::LowByte(CrywolfMap))) * 10 + crywolfState;
             names.lightName =
                 crywolfState == Protocol::Events::CrywolfOccupiedState ? "TerrainLight1" : "TerrainLight2";
         }
@@ -390,7 +391,7 @@ Core::Expected<void, std::string> LoadTheSelectionMap(std::uint8_t map, const Fr
                          .faunaModels = load.faunaModels});
 }
 
-void ArmEventMapObject(std::int32_t map, Kernel::WorldRuntime& runtime)
+void ArmEventMapObject(Maps::MapId map, Kernel::WorldRuntime& runtime)
 {
     // 0x447d84..0x447de2: el argumento entre 11 y 17, la vtable 0x6b8c30.
     if (map >= FirstBloodCastleMap && map <= LastBloodCastleMap)

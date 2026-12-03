@@ -13,6 +13,7 @@
 #include "Kernel/WorldState.h"
 #include "Monsters/MonstersState.h"
 
+#include "Maps/MapId.h"
 #include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/SceneDataFiles.h"
@@ -72,7 +73,7 @@ class NpcChatterTest : public ::testing::Test
 protected:
     NpcChatterTest()
     {
-        m_world->Runtime().map = Devias;
+        m_world->Runtime().map = Client::Maps::MapId{Devias};
         ActorState& npc = Npc();
         npc = Client::Tests::UnarmedPlayer();
         npc.alive = true;
@@ -160,9 +161,9 @@ protected:
 TEST_F(NpcChatterTest, TheArcherTurnsInLorenciaAndDevias)
 {
     Npc().angles = {10.0f, 20.0f, 30.0f};
-    EXPECT_TRUE(Client::Monsters::TurnTheNpc(Npc(), Lorencia));
+    EXPECT_TRUE(Client::Monsters::TurnTheNpc(Npc(), Client::Maps::MapId{Lorencia}));
     EXPECT_EQ(Npc().angles, glm::vec3(0.0f, 0.0f, 90.0f));
-    EXPECT_TRUE(Client::Monsters::TurnTheNpc(Npc(), Devias));
+    EXPECT_TRUE(Client::Monsters::TurnTheNpc(Npc(), Client::Maps::MapId{Devias}));
     EXPECT_EQ(Npc().angles, glm::vec3(0.0f));
 
     struct Case
@@ -184,7 +185,7 @@ TEST_F(NpcChatterTest, TheArcherTurnsInLorenciaAndDevias)
         ActorState npc = Npc();
         probe.prepare(npc);
         npc.angles = {10.0f, 20.0f, 30.0f};
-        EXPECT_FALSE(Client::Monsters::TurnTheNpc(npc, probe.map));
+        EXPECT_FALSE(Client::Monsters::TurnTheNpc(npc, Client::Maps::MapId{probe.map}));
         EXPECT_EQ(npc.angles, glm::vec3(10.0f, 20.0f, 30.0f));
     }
 }
@@ -241,7 +242,7 @@ TEST_F(NpcChatterTest, AnOddRandomOrAnotherKindSaysNothing)
 
     Npc().byte88 = 4;
     Npc().type = 0x1cd;
-    m_world->Runtime().map = CastleSiege;
+    m_world->Runtime().map = Client::Maps::MapId{CastleSiege};
     const std::uint32_t even = SeedWhere([](CrtRandom& random) { return random.Next() % 2 == 0; });
     UseTheSeed(even);
     ASSERT_TRUE(Client::Monsters::SayTheNpcLine(Npc(), NpcSlot, Context()).HasValue());
@@ -390,7 +391,7 @@ TEST_F(NpcChatterTest, TheRestingArcherDrawsItsNextAction)
                                (random.Next() % probe.oneIn == 0) == speaks;
                     });
                 m_world->Runtime().chat.bubbles = {};
-                m_world->Runtime().map = map;
+                m_world->Runtime().map = Client::Maps::MapId{map};
                 Npc().animation.action = 1;
                 UseTheSeed(seed);
 

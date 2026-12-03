@@ -39,6 +39,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/ItemFiles.h"
 #include "support/LetterMeasure.h"
 #include "support/RegisteredPanel.h"
@@ -225,7 +226,7 @@ protected:
         Client::Kernel::WorldState& world = shop->world;
         Client::FrontEnd::ClearSelectionInventory(world, random);
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.map = GetParam();
+        runtime.map = Client::Maps::MapId{GetParam()};
         world.OwnCharacter().ClearEquipmentForEntry();
         world.Inventory().ClearForInventoryReply();
         runtime.panels.inventory = 1;

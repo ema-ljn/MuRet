@@ -183,16 +183,11 @@ Core::Expected<void, std::string> StepTheCastleSiegePrelude(GameFrame& frame)
     return {};
 }
 
-bool IsBloodCastle(std::int32_t map)
-{
-    return map >= FirstBloodCastleMap && map <= LastBloodCastleMap;
-}
-
 // 0x6061c0's links, each before the early return of 0x606560 and the reset of 0x60657a.
 Core::Expected<ObjectPreludes, std::string> RunTheObjectPreludes(GameFrame& frame)
 {
     Kernel::WorldState& world = *frame.context.world;
-    const std::int32_t map = world.Runtime().map;
+    const Maps::MapId map = world.Runtime().map;
     ObjectPreludes preludes;
     if (Maps::IsKalimaMap(map))
     {
@@ -225,7 +220,7 @@ Core::Expected<ObjectPreludes, std::string> RunTheObjectPreludes(GameFrame& fram
 
 // The maps whose seen objects 0x604ab0 steps in MuRet; 0x4250f0 carries those of 33 and 54. The selection's exit
 // turns the 54's off (0x61cc7c), so the wait for the game entry has none to step.
-bool HasTheObjectCases(std::int32_t map, const ObjectPreludes& preludes)
+bool HasTheObjectCases(Maps::MapId map, const ObjectPreludes& preludes)
 {
     const bool aida = map == AidaMap || map == CharacterSelectMap;
     return map == LorenciaMap || map == DungeonMap || map == DeviasMap || map == NoriaMap || map == LostTowerMap ||
@@ -280,7 +275,7 @@ Core::Expected<void, std::string> StepTheCastleSeenObject(Kernel::WorldState& wo
 // What 0x6063d0 runs after each seen object, by map.
 WorldObjects::AfterObjectStep AfterTheSeenObject(Kernel::WorldState& world, ObjectPreludes& preludes, float worldClock)
 {
-    const std::int32_t map = world.Runtime().map;
+    const Maps::MapId map = world.Runtime().map;
     if (map == CastleSiegeMap)
         return [&world, worldClock](Kernel::WorldObject& object)
         { return StepTheCastleSeenObject(world, object, worldClock); };
@@ -305,7 +300,7 @@ WorldObjects::AfterObjectStep AfterTheSeenObject(Kernel::WorldState& world, Obje
 Core::Expected<void, std::string> StepTheObjects(GameFrame& frame)
 {
     Kernel::WorldState& world = *frame.context.world;
-    const std::int32_t map = world.Runtime().map;
+    const Maps::MapId map = world.Runtime().map;
     std::span<Kernel::WorldObject> objects = world.Map().objects;
     auto preludes = RunTheObjectPreludes(frame);
     if (!preludes.HasValue())

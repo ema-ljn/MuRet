@@ -689,7 +689,7 @@ TEST_F(WorldEntryTest, TheEntryClosesTheOwnRecordAtItsThreeSites)
 TEST_F(WorldEntryTest, TheSettlingFollowsTheNativeOrder)
 {
     Entry tested(m_dataRoot, Seed);
-    tested.world.Runtime().map = 0;
+    tested.world.Runtime().map = Client::Maps::MapId{0};
     tested.world.Runtime().movement.warpCounter = Client::Kernel::WorldLoadingWait;
     tested.world.OwnCharacter().name[0] = std::byte{'h'};
     tested.world.OwnCharacter().equipment[3].id = 7;
@@ -765,9 +765,9 @@ TEST_F(WorldEntryTest, TheSoundsSkipTheEventMaps)
     tested.DressedHero(PublishedSlot);
     RecordingPublisher publisher;
 
-    tested.world.Runtime().map = 12;
+    tested.world.Runtime().map = Client::Maps::MapId{12};
     const auto bloodCastle = SettleWorldEntry({}, tested.Resources(), publisher);
-    tested.world.Runtime().map = 20;
+    tested.world.Runtime().map = Client::Maps::MapId{20};
     const auto chaosCastle = SettleWorldEntry({}, tested.Resources(), publisher);
 
     ASSERT_TRUE(bloodCastle.HasValue()) << bloodCastle.Error();
@@ -967,7 +967,7 @@ TEST_F(WorldEntryTest, ASecondEntryReloadsAndRedrawsTheHeroSlot)
 
         ASSERT_TRUE(second.HasValue()) << second.Error();
         EXPECT_EQ(publisher.calls, 2);
-        EXPECT_EQ(tested.world.Runtime().map, probe.map);
+        EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), probe.map);
         EXPECT_EQ(tested.world.Runtime().heroSlot, static_cast<std::int32_t>(secondSlot));
         EXPECT_EQ(tested.world.Runtime().hero, secondSlot);
         const ActorState& hero = tested.world.Actors()[secondSlot];
@@ -1045,7 +1045,7 @@ TEST_F(WorldEntryTest, ASecondEntryToTheOtherReferenceMapLoadsItAndKeepsThePrevi
         const auto second = ApplyWorldEntry(ReplyAt(to.map, to.firstX, to.firstY, 0), PlayerKey, resources, publisher);
 
         ASSERT_TRUE(second.HasValue()) << second.Error();
-        EXPECT_EQ(tested.world.Runtime().map, to.map);
+        EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), to.map);
         EXPECT_EQ(tested.cameraInput.map, to.map);
         const auto terrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, to.map);
         ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
@@ -1201,7 +1201,7 @@ TEST_F(WorldEntryTest, AnEntryInCrywolfAsksForItsState)
         static_cast<void>(online.session.Poll());
 
         ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::InWorld);
-        EXPECT_EQ(tested.world.Runtime().map, map);
+        EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), map);
         Client::Network::PacketSerials sentSerials;
         const auto received = Client::Tests::AsTheGameServerReceives(online.socket.sent, sentSerials);
         const auto isTheCrywolfRequest = [](const Client::Network::Packet& packet)
@@ -1210,7 +1210,7 @@ TEST_F(WorldEntryTest, AnEntryInCrywolfAsksForItsState)
                                                               Client::Tests::Bytes({0xc1, 4, 0xbd, 0})));
         };
         EXPECT_EQ(std::ranges::count_if(received.packets, isTheCrywolfRequest),
-                  map == Client::Maps::CrywolfMap ? 1 : 0);
+                  Client::Maps::MapId{map} == Client::Maps::CrywolfMap ? 1 : 0);
     }
 }
 
@@ -1295,9 +1295,10 @@ TEST_F(WorldEntryTest, TheFirstGameStepReadsTheTrapezoidOfTheLastSelectionDraw)
                 .HasValue());
         const int body = OwnRecordClose + 1;
         // 0x57cfc0 closes own (3848) and Skill.bmd (60); the two live Arrival add one each.
-        reference.random = Advanced(
-            reference.random, (seen ? 8 + 8 + body + 8 + 1 : 8 + 8 + body) + OwnRecordClose + 60 + 2 + 2 +
-                                  GateProbeRandoms(*frameResources.data.gates, tested.world.Runtime().map, heroBefore));
+        reference.random = Advanced(reference.random,
+                                    (seen ? 8 + 8 + body + 8 + 1 : 8 + 8 + body) + OwnRecordClose + 60 + 2 + 2 +
+                                        GateProbeRandoms(*frameResources.data.gates,
+                                                         Client::Maps::Number(tested.world.Runtime().map), heroBefore));
         Client::Models::StepTheClothWorld(reference);
         EXPECT_EQ(tested.world.Runtime().movement.warpCounter, Client::Kernel::WaitDrawThreshold - 1);
         EXPECT_EQ(tested.Hero().seen, seen);

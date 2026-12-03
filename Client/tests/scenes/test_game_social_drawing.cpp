@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Render/SpriteBatch.h"
 #include "Render/SpriteVertex.h"
@@ -118,7 +119,7 @@ protected:
     GameSocialDrawingTest() : m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        Runtime().map = GetParam();
+        Runtime().map = Client::Maps::MapId{GetParam()};
         Write(m_world->Hero().name, "Tejon");
         Write(Runtime().duel.rivalName, "Brezal");
     }

@@ -13,6 +13,7 @@
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 
+#include "Maps/MapId.h"
 #include "support/SameBytes.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -61,7 +62,7 @@ struct HitsWorld
 {
     HitsWorld(std::int32_t map, std::uint8_t skill)
     {
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Runtime().hero = HeroSlot;
         world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().SetSkillAt(SkillPlace, skill);

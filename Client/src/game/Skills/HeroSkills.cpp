@@ -49,7 +49,7 @@ constexpr std::uint16_t PlayerType = Tables::PlayerSkeletonModel;
 constexpr float TeleportFade = 0.1f;
 constexpr float SecondsPerMillisecond = std::bit_cast<float>(std::uint32_t{0x3a83126f}); // [0x6ba128], 0.001
 constexpr double MaximumHoldSeconds = 3600.0;                                            // [0x6ba43c]
-constexpr std::int32_t SpectatorMap = 6;
+constexpr Maps::MapId SpectatorMap = Maps::ArenaMap;
 using Kernel::BaseClassOf;
 using Kernel::CharacterClass;
 using Maps::CastleSiegeMap;
@@ -485,7 +485,7 @@ Core::Expected<void, std::string> UseTheHeroSkill(Kernel::ActorState& hero, cons
     // 0x57d33d..0x57d3a5: in the safe zone, only in Blood Castle or Chaos Castle and with the listed skills.
     if (hero.safeZone != 0)
     {
-        if (!InRange(runtime.map, FirstBloodCastleMap, LastBloodCastleMap) && !IsChaosCastle(runtime.map))
+        if (!(runtime.map >= FirstBloodCastleMap && runtime.map <= LastBloodCastleMap) && !IsChaosCastle(runtime.map))
             return {};
         if (!UsableInTheSafeZone(skill))
             return {};

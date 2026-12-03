@@ -141,7 +141,7 @@ Core::Expected<void, std::string> ScatterTheDust(const Kernel::HelperState& help
     const int y = (random.Next() % DustSpread) - DustSpreadCentre;
     const int z = (random.Next() % DustHeight) - DustHeightCentre;
     const glm::vec3 place(Shifted(x, helper.position.x), Shifted(y, helper.position.y), Shifted(z, helper.position.z));
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     if (map == IcarusMap)
     {
         return {};

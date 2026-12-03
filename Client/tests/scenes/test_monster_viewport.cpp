@@ -50,6 +50,7 @@
 #include "Session/ModuleStates.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/FakeTextureStore.h"
 #include "support/FileBytes.h"
@@ -205,7 +206,7 @@ protected:
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, map);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = map;
+        game->world.Runtime().map = Client::Maps::MapId{map};
         game->dataRoot = m_dataRoot;
     }
 
@@ -568,7 +569,7 @@ TEST_F(MonsterViewportTest, ANewNpcStartsTransparentWithItsClass)
 // 28 and before the cells, and the subtype is 10 plus the remainder.
 TEST_F(MonsterViewportTest, TheCastleSiegeCreatorDrawsAfterTheCreation)
 {
-    ASSERT_EQ(Client::Monsters::MonsterCreationOf(224, 30).creator, 0x42d070u);
+    ASSERT_EQ(Client::Monsters::MonsterCreationOf(224, Client::Maps::MapId{30}).creator, 0x42d070u);
     for (const int wanted : {0, 1})
     {
         SCOPED_TRACE(wanted);

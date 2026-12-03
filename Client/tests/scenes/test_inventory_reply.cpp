@@ -45,6 +45,7 @@
 #include "Kernel/ItemState.h"
 #include "Effects/ModelEffects.h"
 
+#include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Audio/SoundId.h"
 #include "support/FileBytes.h"
@@ -188,7 +189,7 @@ public:
     // The hero published at PublishedSlot: an unarmed player on map 0.
     ActorState& PublishedHero()
     {
-        world.Runtime().map = 0;
+        world.Runtime().map = Client::Maps::MapId{0};
         world.Runtime().hero = PublishedSlot;
         ActorState& hero = world.Actors()[PublishedSlot];
         hero = Client::Tests::UnarmedPlayer();
@@ -677,7 +678,7 @@ TEST_F(InventoryReplyTest, InChaosCastleNeitherThePetNorTheRavenIsCreated)
 {
     Stage tested = Fresh();
     tested.PublishedHero();
-    tested.world.Runtime().map = ChaosCastleMap;
+    tested.world.Runtime().map = Client::Maps::MapId{ChaosCastleMap};
 
     const auto applied = ApplyInventory(ListOf({Entry(8, GuardianAngel), Entry(1, DarkRaven)}), tested.Resources());
 
@@ -770,7 +771,7 @@ TEST_F(InventoryReplyTest, TheDarkRavenOfSlot1ReplacesTheRavenAt420cf0)
     const auto chaosStage = FreshOnTheHeap();
     Stage& chaos = *chaosStage;
     ActorState& rider = chaos.PublishedHero();
-    chaos.world.Runtime().map = ChaosCastleMap;
+    chaos.world.Runtime().map = Client::Maps::MapId{ChaosCastleMap};
     rider.darkSpirit.emplace();
 
     const auto inChaos = Client::Items::PlaceInventoryItem(1, ItemBytes(DarkRaven), chaos.Resources());
@@ -778,7 +779,7 @@ TEST_F(InventoryReplyTest, TheDarkRavenOfSlot1ReplacesTheRavenAt420cf0)
     const auto shieldedStage = FreshOnTheHeap();
     Stage& shielded = *shieldedStage;
     shielded.PublishedHero();
-    shielded.world.Runtime().map = ChaosCastleMap;
+    shielded.world.Runtime().map = Client::Maps::MapId{ChaosCastleMap};
     const auto withShield = Client::Items::PlaceInventoryItem(1, ItemBytes(SmallShield), shielded.Resources());
 
     ASSERT_TRUE(inChaos.HasValue()) << inChaos.Error();
@@ -797,7 +798,7 @@ TEST_F(InventoryReplyTest, AnEquipmentSlotInAtlansReadsTheHerosCellForTheStand)
     Stage& tested = *testedStage;
     tested.states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     ActorState& hero = tested.PublishedHero();
-    tested.world.Runtime().map = AtlansMap;
+    tested.world.Runtime().map = Client::Maps::MapId{AtlansMap};
     hero.position = {13350.0f, 12750.0f, 0.0f};
 
     const auto flying = Client::Items::PlaceInventoryItem(0, ItemBytes(Kris), tested.Resources());

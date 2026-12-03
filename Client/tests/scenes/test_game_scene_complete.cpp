@@ -1,4 +1,5 @@
 #include "Movement/GameMovementState.h"
+#include "Maps/MapId.h"
 #include "Scenes/GameScene.h"
 #include "Tables/GameData.h"
 #include "Assets/GameModels.h"
@@ -90,7 +91,7 @@ TEST_F(CompleteGameFrameTest, EmptyTailPoolsAllowTheWholeWorldPassInBothReferenc
         Client::Assets::GameModels models;
         const auto modelsLoaded = models.Load(m_dataRoot, textures, log);
         ASSERT_TRUE(modelsLoaded.HasValue()) << modelsLoaded.Error();
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         const auto loaded = Client::Session::LoadMap(
             map, {m_dataRoot, world, states.terrain, Client::Kernel::SceneId::Game, 0, cloth.random});
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
@@ -275,7 +276,7 @@ TEST_P(CompleteWorldEntryTest, ARealWorldEntryRunsLogicBetweenCompleteFrames)
             const auto changed = Client::Session::ApplyTeleport(teleport, 1, resources, publisher);
             ASSERT_TRUE(changed.HasValue()) << changed.Error();
             EXPECT_EQ(world.Runtime().hero, hero);
-            EXPECT_EQ(world.Runtime().map, destination);
+            EXPECT_EQ(Client::Maps::Number(world.Runtime().map), destination);
             EXPECT_EQ(world.Runtime().movement.warpCounter, 30);
             clock.Advance(std::chrono::milliseconds(47));
             scene.Step(input);

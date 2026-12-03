@@ -1,6 +1,7 @@
 #include "Crt/CrtRandom.h"
 #include "Kernel/WorldRuntime.h"
 #include "Audio/Playback.h"
+#include "Maps/MapId.h"
 #include "Scenes/WinMainLoop.h"
 #include "Ui/ChatInput.h"
 #include "Ui/OldWindows.h"
@@ -111,7 +112,7 @@ TEST(WorldRuntimeAudioTest, TheInnStopsRainAndAtlantisStartsOnlyItsOwnAmbience)
     Sound::SoundRequests requests(&playback);
     runtime.sounds = &requests;
     Crt::CrtRandom random(1);
-    runtime.map = 0;
+    runtime.map = Client::Maps::MapId{0};
     runtime.heroCellLayer = 4;
     runtime.weather.leaves.current = 1;
     StepWorldAmbience(runtime, random);
@@ -121,7 +122,7 @@ TEST(WorldRuntimeAudioTest, TheInnStopsRainAndAtlantisStartsOnlyItsOwnAmbience)
               (std::vector<std::pair<std::int32_t, bool>>{
                   {0, true}, {1, true}, {3, true}, {2, true}, {5, true}, {6, true}, {7, true}, {0x14, true}}));
     playback.stops.clear();
-    runtime.map = 7;
+    runtime.map = Client::Maps::MapId{7};
     StepWorldAmbience(runtime, random);
 
     EXPECT_EQ(playback.sounds, std::vector<std::int32_t>{6});
@@ -135,12 +136,12 @@ TEST(WorldRuntimeAudioTest, AmbienceDrawsEvenWithoutAnAudioSink)
     Kernel::WorldRuntime runtime;
     Crt::CrtRandom random(1);
     Crt::CrtRandom expected(1);
-    runtime.map = 3;
+    runtime.map = Client::Maps::MapId{3};
     expected.Discard(1);
     StepWorldAmbience(runtime, random);
     EXPECT_EQ(random.State(), expected.State());
 
-    runtime.map = 10;
+    runtime.map = Client::Maps::MapId{10};
     if (expected.Next() % 100 != 0)
         expected.Discard(1);
     StepWorldAmbience(runtime, random);

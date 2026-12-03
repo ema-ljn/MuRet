@@ -34,7 +34,7 @@ namespace
 using Maps::IcarusMap;
 using Maps::TarkanMap;
 // 0x444881: with the world at −1 the Dinorant stays at the rider's height.
-constexpr std::int32_t NoMap = -1;
+constexpr Maps::MapId NoMap = Maps::NoMap;
 constexpr double FlyingDrop = 10.0;  // 0x6b87a8
 constexpr double WalkingDrop = 30.0; // 0x6b8858
 // 0x444ab6: the Uniria's and the Dinorant's speed.
@@ -99,7 +99,7 @@ struct RidingGait
     bool gallop = false;
 };
 
-RidingGait RidingGaitOf(std::uint16_t type, std::int32_t map, std::uint8_t riderAction)
+RidingGait RidingGaitOf(std::uint16_t type, Maps::MapId map, std::uint8_t riderAction)
 {
     const bool dinorant = type == DinorantModel;
     const bool flying = map == TarkanMap || map == IcarusMap;
@@ -119,7 +119,7 @@ RidingGait RidingGaitOf(std::uint16_t type, std::int32_t map, std::uint8_t rider
 }
 
 // 0x444867..0x44489a: on the x87 until its fstp.
-float DinorantHeight(std::int32_t map, float riderZ)
+float DinorantHeight(Maps::MapId map, float riderZ)
 {
     if (map == TarkanMap || map == IcarusMap)
     {
@@ -224,7 +224,7 @@ Core::Expected<void, std::string> RaiseTheIcarusFenrirDust(const Kernel::HelperS
 Core::Expected<void, std::string> RaiseTheFenrirDust(const Kernel::HelperState& helper, const Kernel::ActorState& rider,
                                                      const HelperStepContext& context)
 {
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     if (map == IcarusMap)
     {
         return RaiseTheIcarusFenrirDust(helper, context);
@@ -257,7 +257,7 @@ Core::Expected<void, std::string> StepRidingHelper(Kernel::HelperState& helper, 
         return {};
     }
     FadeWithTheRider(helper, rider);
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     helper.position = rider.position;
     if (helper.type == DinorantModel)
     {

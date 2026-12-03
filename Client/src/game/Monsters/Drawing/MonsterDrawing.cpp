@@ -84,8 +84,8 @@ constexpr std::uint8_t NpcKind = 4;
 constexpr std::uint8_t UnwalledKind = 8;
 using Maps::IsBloodCastle;
 using Maps::IsChaosCastle;
-constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
-constexpr std::int32_t NoShadowMap = 10;
+constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
+constexpr Maps::MapId NoShadowMap = Maps::IcarusMap;
 // 0x5ffdf0: below 0.01f (0x6b88d4) it neither poses nor draws; in Chaos Castle, with the hero's +0x1a1, 0.15f less
 // (0x6b8ae8) on each call.
 constexpr float DrawnAlpha = std::bit_cast<float>(0x3c23d70au);
@@ -198,7 +198,7 @@ ModelLight ModelLightOf(const Kernel::ActorState& actor, const Terrain::TerrainL
 
 // 0x5fffbd..0x600135: the two outline passes of 0x5ffdf0, with the NPC's colors (+0x88 at 4, outside Chaos Castle) or
 // the others', and the scale of +0x94 or the object's (+0xc). 0x622150 is the larger of the two (on a tie, the second).
-std::array<Actors::Drawing::ObjectOutlinePass, 2> OutlinePassesOf(const Kernel::ActorState& actor, std::int32_t map)
+std::array<Actors::Drawing::ObjectOutlinePass, 2> OutlinePassesOf(const Kernel::ActorState& actor, Maps::MapId map)
 {
     const float scale94 = actor.float94;
     const auto atLeast = [](float value) { return value > MinimumOutline ? value : MinimumOutline; };
@@ -241,7 +241,7 @@ struct MonsterFrame
     Models::SkinningBuffers& buffers;
     Crt::CrtRandom& random;
     std::size_t slot = 0;
-    std::int32_t map = 0;
+    Maps::MapId map{};
     float worldClock = 0.0f;
     bool originalFrame = true;
     // The third argument of 0x50ba30 (0x510ea1: the slot in 0x6c8e30 or 0x6c8e2c): Outlined or Plain.

@@ -32,6 +32,7 @@
 #include "Effects/WizardModelEffects.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
 #include "support/ItemSetFiles.h"
@@ -219,7 +220,7 @@ protected:
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, terrain);
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         game->states.terrain.current = std::move(loaded).Value();
-        game->world.Runtime().map = map;
+        game->world.Runtime().map = Client::Maps::MapId{map};
         game->dataRoot = m_dataRoot;
     }
     void Load(std::uint8_t map)
@@ -986,7 +987,7 @@ TEST_F(MonsterAttackCasesTest, TheSiegeEffectGatesUseTheMapAndKindFrameWithoutAn
                                                 << " frame=" << static_cast<int>(frame));
                 // The creation uses the 30; this case only varies the caller's gate, without loading other maps'
                 // worlds.
-                game->world.Runtime().map = 30;
+                game->world.Runtime().map = Client::Maps::MapId{30};
                 ActorState& monster = Prepare(Probe{.name = "gate del efecto del asedio",
                                                     .type = kind,
                                                     .step = frame,
@@ -994,7 +995,7 @@ TEST_F(MonsterAttackCasesTest, TheSiegeEffectGatesUseTheMapAndKindFrameWithoutAn
                                                     .target = NoTarget,
                                                     .model = std::uint16_t{0x160}});
                 game->world.Map().effects.Clear();
-                game->world.Runtime().map = map;
+                game->world.Runtime().map = Client::Maps::MapId{map};
 
                 const auto result = Step(monster);
 

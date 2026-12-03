@@ -173,7 +173,7 @@ Terrain::TerrainPolygonInput SelectionPolygonInput(const Camera::GameCameraInput
 {
     Terrain::TerrainPolygonInput polygon;
     polygon.scene = static_cast<std::int32_t>(Terrain::CullingScene::CharacterSelect);
-    polygon.map = input.map;
+    polygon.map = Maps::MapId{input.map};
     polygon.translation = Camera::SelectionCullingPoint;
     polygon.objectPosition = glm::vec2(input.hero.x, input.hero.y);
     polygon.cameraYaw = camera.angles.z;
@@ -1685,7 +1685,7 @@ Actors::Drawing::DrawnCharacter CharacterSelectScene::DrawnCharacterOf(const Dra
         drawn.safeZone = actor->safeZone != 0;
         // 0x50bbff..0x50bc71: the shadow guards of the same 0x50ba30 (0x634851 → 0x510d00): the alpha from 0.5, without
         // +0x3e4 and outside the shadowless maps (the 54 is none of them).
-        drawn.castsShadow = Actors::Drawing::CastsShadow(*actor, draw.map);
+        drawn.castsShadow = Actors::Drawing::CastsShadow(*actor, Maps::MapId{draw.map});
     }
     const bool isChosen = chosen != nullptr && chosen->slot == character.slot;
     // 0x50ba30: the slot's base plus +0xf4, which the draw left at 1 for the living chosen one and at 0 for the others
@@ -1949,7 +1949,7 @@ void CharacterSelectScene::DrawTheBalloons(Render::Frame::SceneCanvas& canvas, c
 
 bool CharacterSelectScene::HasTheWorld() const
 {
-    constexpr int SelectionWorldMap = Maps::CharacterSelectMap;
+    constexpr Maps::MapId SelectionWorldMap = Maps::CharacterSelectMap;
     return m_context.world != nullptr && m_context.cloth != nullptr && m_context.selection != nullptr &&
            m_context.states != nullptr && m_context.selection->IsInitialized() &&
            m_context.selection->Terrain() != nullptr && m_context.world->Runtime().map == SelectionWorldMap;

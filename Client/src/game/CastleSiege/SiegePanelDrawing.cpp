@@ -10,7 +10,6 @@
 #include "Render/TextureSlot.h"
 #include "Kernel/ActorState.h"
 #include "Ui/GameHudContext.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Ui/HudPrimitives.h"
@@ -282,20 +281,17 @@ Core::Expected<void, std::string> DrawCommands(Ui::GameHudContext& context, Cast
 }
 } // namespace
 
-Core::Expected<void, std::string> DrawTheBattlePanel(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheBattlePanel(Ui::GameHudContext& context, CastleSiegeState& castle)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::PanelRegistry panels(context.world, context.random);
-    if (panels.IsOpen(Ui::AnyPanel) || !runtime.castleSiege.siegePanelKind ||
-        runtime.castleSiege.siegePanel.visible == 0)
+    if (panels.IsOpen(Ui::AnyPanel) || !castle.siegePanelKind || castle.siegePanel.visible == 0)
         return {};
     // The changes the original makes while drawing last until the next frame; a projected frame uses its copy.
     CastleSiege::SiegePanelState copy;
-    CastleSiege::SiegePanelState& panel =
-        context.projecting ? (copy = runtime.castleSiege.siegePanel) : runtime.castleSiege.siegePanel;
+    CastleSiege::SiegePanelState& panel = context.projecting ? (copy = castle.siegePanel) : castle.siegePanel;
     if (panel.page <= 0)
         return Core::Unexpected(std::string("0x40fba8: la escala del minimapa dividiría por cero o sería negativa"));
-    const std::uint8_t kind = *runtime.castleSiege.siegePanelKind;
+    const std::uint8_t kind = *castle.siegePanelKind;
     if (auto base = DrawBase(context, panel, kind); !base.HasValue())
         return base;
     if (kind == 1)

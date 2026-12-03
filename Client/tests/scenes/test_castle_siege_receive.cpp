@@ -24,6 +24,7 @@
 #include "Maps/MapId.h"
 #include "Session/SessionContexts.h"
 #include "support/Bytes.h"
+#include "support/CastleStates.h"
 #include "support/LetterMeasure.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
@@ -94,6 +95,8 @@ protected:
     [[nodiscard]] CastleReceiveContext Context(bool withSender = true)
     {
         CastleReceiveContext context{.world = *m_world,
+                                     .castle = m_world->Runtime().castleSiege,
+                                     .chat = m_world->Runtime().chat,
                                      .random = m_random,
                                      .log = m_log,
                                      .measure = &m_letters,
@@ -167,6 +170,7 @@ protected:
     std::vector<Client::Protocol::Outgoing> m_sent;
     Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels> m_castlePanels{
         *m_world,
+        Client::Tests::CastleStatesOf(*m_world),
         m_random,
         [this](Client::Protocol::Outgoing packet) { m_sent.push_back(std::move(packet)); },
         &Client::Session::AnswerThePanelDialog,
@@ -219,7 +223,7 @@ TEST_P(CastleSiegeReceiveTest, StateWithTheRegistrationOpenStoresTheCastleState)
 // 0x64b0f0 alone: +4 at 1 even if the panel was closed.
 TEST_P(CastleSiegeReceiveTest, StoreTheCastleStateMarksTheRegistrationOpen)
 {
-    Client::CastleSiege::In::StoreTheCastleState(OwnedState(1), Runtime());
+    Client::CastleSiege::In::StoreTheCastleState(OwnedState(1), *m_world, Runtime().castleSiege);
     EXPECT_EQ(m_world->Panels().delegated.castleSiege, 1);
     EXPECT_EQ(Castle().registration.state, -2);
 }

@@ -9,7 +9,6 @@
 #include "Ui/GameUiContext.h"
 #include "Chat/GameMessages.h"
 #include "Kernel/GuildDirectory.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "CastleSiege/CastleSiegeState.h"
@@ -51,20 +50,19 @@ CastleSender SenderOf(const Ui::GameUiContext& context)
     return [requests = context.requests](Protocol::Outgoing packet) { requests->SendGamePacket(std::move(packet)); };
 }
 
-Core::Expected<std::uint32_t, std::string> Popup(const Ui::GameUiContext& context, std::span<const std::string> lines,
-                                                 Ui::PanelDialogOwner owner, std::uint32_t flags, std::int32_t placed)
+Core::Expected<std::uint32_t, std::string> Popup(const Ui::GameUiContext& context, Chat::ChatRuntime& chat,
+                                                 std::span<const std::string> lines, Ui::PanelDialogOwner owner,
+                                                 std::uint32_t flags, std::int32_t placed)
 {
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x6600d0: el diálogo del castillo sin medidor"));
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Chat::ChatMessages messages(context.world, runtime.chat, *context.measure,
-                                [screen = context.screen] { return screen; });
+    Chat::ChatMessages messages(context.world, chat, *context.measure, [screen = context.screen] { return screen; });
     return Ui::PopUpThePanelDialog(context.world.Panels().delegated.panelDialog,
                                    {.lines = lines, .flags = flags, .owner = owner, .placed = placed}, *context.measure,
                                    context.world.Hud().dcFont, messages, context.systemTime);
 }
 
-Core::Expected<std::uint32_t, std::string> PopupAt(const Ui::GameUiContext& context,
+Core::Expected<std::uint32_t, std::string> PopupAt(const Ui::GameUiContext& context, Chat::ChatRuntime& chat,
                                                    std::initializer_list<std::uint32_t> addresses,
                                                    Ui::PanelDialogOwner owner, std::uint32_t flags, std::int32_t placed)
 {
@@ -76,7 +74,7 @@ Core::Expected<std::uint32_t, std::string> PopupAt(const Ui::GameUiContext& cont
             return Core::Unexpected(std::move(line).Error());
         lines.push_back(std::move(line).Value());
     }
-    return Popup(context, lines, owner, flags, placed);
+    return Popup(context, chat, lines, owner, flags, placed);
 }
 
 Core::Expected<void, std::string> CancelPopup(Kernel::WorldState& world, const CastleSender& send,

@@ -99,7 +99,7 @@ Actors::ModelActionEnd StepEndOf(Monsters::ModelActionEnd end)
 
 Core::Expected<void, std::string> CharacterStepHooks::RefreshTheSiegePanel(Kernel::WorldState& world) const
 {
-    return CastleSiege::RefreshTheSiegePanel(world.Runtime(), world.CurrentMap());
+    return CastleSiege::RefreshTheSiegePanel(world.Runtime().castleSiege, world.GuildDirectory(), world.CurrentMap());
 }
 
 Core::Expected<void, std::string>

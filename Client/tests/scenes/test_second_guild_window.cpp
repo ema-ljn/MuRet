@@ -31,6 +31,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
 
+#include "CastleSiege/CastleSiegeState.h"
 #include "Events/EventsState.h"
 #include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
@@ -214,8 +215,8 @@ protected:
     // What the 54 does (0x4e4279): opens panel 0x40000.
     void OpenIt()
     {
-        Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(*m_world, m_world->Runtime().guild,
-                                                                         m_world->Runtime().chat, Sender());
+        Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(
+            *m_world, m_world->Runtime().guild, m_world->Runtime().castleSiege.data, m_world->Runtime().chat, Sender());
         Client::Ui::PanelRegistry panels(*m_world, m_random);
         auto opened = panels.Open(Client::Ui::SecondGuildPanel);
         ASSERT_TRUE(opened.HasValue()) << opened.Error();

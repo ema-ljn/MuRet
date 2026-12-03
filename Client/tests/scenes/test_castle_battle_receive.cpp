@@ -26,6 +26,7 @@
 
 #include "Maps/MapId.h"
 #include "Session/SessionContexts.h"
+#include "support/CastleStates.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
 #include "support/FakeTextureStore.h"
@@ -91,6 +92,8 @@ protected:
     [[nodiscard]] CastleReceiveContext Context()
     {
         return CastleReceiveContext{.world = *m_world,
+                                    .castle = m_world->Runtime().castleSiege,
+                                    .chat = m_world->Runtime().chat,
                                     .random = m_random,
                                     .log = m_log,
                                     .measure = &m_measure,
@@ -141,6 +144,7 @@ protected:
     Client::Core::Log m_log{m_sink, Client::Core::LogLevel::Debug};
     Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels> m_castlePanels{
         *m_world,
+        Client::Tests::CastleStatesOf(*m_world),
         m_random,
         [this](Client::Protocol::Outgoing packet) { m_sent.push_back(std::move(packet)); },
         &Client::Session::AnswerThePanelDialog,
@@ -310,14 +314,14 @@ TEST_P(CastleBattleReceiveTest, SwitchHolderUpdatesItsHalfWithTheLastByteInZero)
 // 0x4ca799: the 0x14 clears +4..+6 with key 0x13d and +0x1f..+0x21 with any other; without an object, nothing.
 TEST_P(CastleBattleReceiveTest, ForgetTheSwitchHolderClearsTheKeyAndTheShownByte)
 {
-    auto& runtime = m_world->Runtime();
-    Client::CastleSiege::ForgetTheSwitchHolder(runtime, 0x013d);
-    EXPECT_FALSE(runtime.castleSiege.castleSiegeInfo.has_value());
+    auto& castle = Castle();
+    Client::CastleSiege::ForgetTheSwitchHolder(castle, 0x013d);
+    EXPECT_FALSE(castle.castleSiegeInfo.has_value());
 
     Apply(Holder(0x013d, 0x10));
     Apply(Holder(0x0002, 0x60));
-    Client::CastleSiege::ForgetTheSwitchHolder(runtime, 0x0777);
-    const auto& holders = *runtime.castleSiege.castleSiegeInfo;
+    Client::CastleSiege::ForgetTheSwitchHolder(castle, 0x0777);
+    const auto& holders = *castle.castleSiegeInfo;
     EXPECT_EQ(holders.at(3), 0x13);
     for (const std::size_t at : {std::size_t{4}, std::size_t{5}, std::size_t{6}})
     {
@@ -326,9 +330,9 @@ TEST_P(CastleBattleReceiveTest, ForgetTheSwitchHolderClearsTheKeyAndTheShownByte
     }
     EXPECT_EQ(holders.at(SwitchHolderHalf + 7), 0x67);
     // With the top bit, the whole key is not 0x13d.
-    Client::CastleSiege::ForgetTheSwitchHolder(runtime, 0x813d);
+    Client::CastleSiege::ForgetTheSwitchHolder(castle, 0x813d);
     EXPECT_EQ(holders.at(6), 0x16);
-    Client::CastleSiege::ForgetTheSwitchHolder(runtime, 0x013d);
+    Client::CastleSiege::ForgetTheSwitchHolder(castle, 0x013d);
     for (const std::size_t at : {std::size_t{4}, std::size_t{5}, std::size_t{6}})
         EXPECT_EQ(holders.at(at), 0) << at;
     EXPECT_EQ(holders.at(7), 0x17);

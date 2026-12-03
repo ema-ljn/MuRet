@@ -72,7 +72,8 @@ Core::Expected<void, std::string> ViewportHooks::CreateTheKalimaBeam(Kernel::Act
 
 Core::Expected<void, std::string> ViewportHooks::RefreshTheSiegePanel() const
 {
-    return CastleSiege::RefreshTheSiegePanel(m_resources.world.Runtime(), m_resources.world.CurrentMap());
+    return CastleSiege::RefreshTheSiegePanel(m_resources.world.Runtime().castleSiege,
+                                             m_resources.world.GuildDirectory(), m_resources.world.CurrentMap());
 }
 
 std::uint8_t ViewportHooks::PublishedHeroClass() const
@@ -146,7 +147,7 @@ ViewportLeaveHooks::ViewportLeaveHooks(Kernel::WorldState& world) : m_world(worl
 
 void ViewportLeaveHooks::ForgetTheSwitchHolder(std::uint16_t key) const
 {
-    CastleSiege::ForgetTheSwitchHolder(m_world.Runtime(), key);
+    CastleSiege::ForgetTheSwitchHolder(m_world.Runtime().castleSiege, key);
 }
 
 void ViewportLeaveHooks::RemoveTheShopTitle(std::int32_t key) const

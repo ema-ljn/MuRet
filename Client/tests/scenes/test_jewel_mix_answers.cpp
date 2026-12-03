@@ -71,6 +71,10 @@ struct Stage
     [[nodiscard]] Client::Core::Expected<void, std::string> Answer(Client::Network::Subcode subcode, int result)
     {
         const Client::Events::In::EventPacketContext context{.world = world,
+                                                             .events = world.Runtime().events,
+                                                             .chat = world.Runtime().chat,
+                                                             .chaosMix = world.Runtime().chaosMix,
+                                                             .tables = world.Runtime().tables,
                                                              .random = random,
                                                              .texts = &texts,
                                                              .measure = &measure,

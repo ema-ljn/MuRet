@@ -9,7 +9,6 @@
 #include "Kernel/ObjectCollapse.h"
 #include "Events/EventsState.h"
 #include "Terrain/TerrainMarks.h"
-#include "Kernel/WorldRuntime.h"
 #include "Events/ChaosCastle/ChaosCastle.h"
 #include "Particles/Particles.h"
 #include "Kernel/WorldObject.h"
@@ -99,15 +98,14 @@ Result CreateParticle(const ObjectCollapseContext& context, std::int32_t type, c
 // 0x405630 in maps 18 to 23: always returns 1, so 0x5ff960 goes on with no object.
 Result StepChaosCastleCollapse(Kernel::WorldObject& object, const ObjectCollapseContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.runtime;
-    Kernel::ObjectCollapse& collapse = runtime.objectCollapse;
+    Kernel::ObjectCollapse& collapse = context.world.ObjectCollapse();
     if (object.type < 0 || object.type > LastChaosCastleType)
         return {};
     const std::uint8_t kind = ChaosCastleStepOfType[static_cast<std::size_t>(object.type)];
     if (kind >= ChaosCastleSteps.size())
         return {};
     const ChaosCastleStep& step = ChaosCastleSteps[kind];
-    if (runtime.events.chaosCastleArea != step.expected)
+    if (context.events.chaosCastleArea != step.expected)
         return {};
     const std::int32_t counter = collapse.counter;
     if (counter >= ChaosCastleStoneCounter)
@@ -132,7 +130,7 @@ Result StepChaosCastleCollapse(Kernel::WorldObject& object, const ObjectCollapse
     {
         // 0x405715..0x40572c: the object hidden, the next area and the request cleared.
         object.state.hiddenMesh = Kernel::HiddenObject;
-        runtime.events.chaosCastleArea = step.next;
+        context.events.chaosCastleArea = step.next;
         ResetTheObjectCollapse(collapse);
         return {};
     }
@@ -147,14 +145,14 @@ Result StepChaosCastleCollapse(Kernel::WorldObject& object, const ObjectCollapse
 // 0x5ffa24..0x5ffb59: the object of the requested type (the Blood Castle gate, 0x24).
 Result FellTheObject(Kernel::WorldObject& object, const ObjectCollapseContext& context)
 {
-    Kernel::ObjectCollapse& collapse = context.runtime.objectCollapse;
+    Kernel::ObjectCollapse& collapse = context.world.ObjectCollapse();
     float& angle = object.transform.angles.x;
     if (collapse.counter == FallStartCounter)
     {
         angle = FallStartAngle;
         object.state.hiddenMesh = Models::NoHiddenMesh;
         // 0x41ed10(0x89, 0, 0): RequestSound dispatches the effect.
-        context.runtime.RequestSound(FallSound);
+        context.world.RequestSound(FallSound);
     }
     if (collapse.counter < 0)
         return {};
@@ -212,11 +210,11 @@ void CountDownTheObjectCollapse(Kernel::ObjectCollapse& collapse)
 
 Result CollapseTheObject(Kernel::WorldObject& object, const ObjectCollapseContext& context)
 {
-    if (!ObjectCollapseActive(context.runtime.objectCollapse, context.map))
+    if (!ObjectCollapseActive(context.world.ObjectCollapse(), context.map))
         return {};
     if (Maps::IsChaosCastle(context.map))
         return StepChaosCastleCollapse(object, context);
-    Kernel::ObjectCollapse& collapse = context.runtime.objectCollapse;
+    Kernel::ObjectCollapse& collapse = context.world.ObjectCollapse();
     if (object.type == FirstOpeningObject || object.type == SecondOpeningObject)
     {
         if (collapse.counter != 0)

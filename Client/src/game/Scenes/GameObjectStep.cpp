@@ -308,7 +308,8 @@ Core::Expected<void, std::string> StepTheObjects(GameFrame& frame)
     // 0x6065bd and 0x6065da: the collapse (0x5ff960, Events/ObjectCollapse.h) with each living one of the walk, the
     // seen ones of a sector that passed after its step and all of one that did not pass; the Chaos Castle stone comes
     // out with the hero's z and the shake is the camera's (0x7d325c8).
-    const Events::ObjectCollapseContext collapseContext{.runtime = world.Runtime(),
+    const Events::ObjectCollapseContext collapseContext{.world = world,
+                                                        .events = world.Runtime().events,
                                                         .map = world.CurrentMap(),
                                                         .random = frame.context.cloth->random,
                                                         .particles = &world.Particles(),

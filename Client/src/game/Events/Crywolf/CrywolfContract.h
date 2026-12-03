@@ -19,7 +19,6 @@ namespace Client::Kernel
 struct ActorState;
 struct CrywolfGlobals;
 class WorldState;
-struct WorldRuntime;
 } // namespace Client::Kernel
 
 // CL9 milestone 11, phase 4: the Crywolf altar contract (06 § La interfaz de Crywolf), *static*. GS 0.97 has no

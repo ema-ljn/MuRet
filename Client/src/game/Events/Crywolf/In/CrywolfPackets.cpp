@@ -10,7 +10,6 @@
 #include "Kernel/CrywolfGlobals.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Maps/MapId.h"
 #include "Models/Animation.h"
@@ -63,8 +62,7 @@ constexpr std::size_t CrywolfRankingPlaces = 5;
 class Applier
 {
 public:
-    explicit Applier(const Client::Events::In::EventPacketContext& context)
-        : m_context(context), m_world(context.world), m_runtime(context.world.Runtime())
+    explicit Applier(const Client::Events::In::EventPacketContext& context) : m_context(context), m_world(context.world)
     {
     }
 
@@ -336,13 +334,12 @@ private:
 
     Applied On(const Events::CrywolfChaosBox& packet)
     {
-        m_runtime.chaosMix.field7d2dc9d = packet.value;
+        m_context.chaosMix.field7d2dc9d = packet.value;
         return {};
     }
 
     const Client::Events::In::EventPacketContext& m_context;
     Kernel::WorldState& m_world;
-    Kernel::WorldRuntime& m_runtime;
     Client::Events::In::EventPacketResult m_result{};
 };
 } // namespace

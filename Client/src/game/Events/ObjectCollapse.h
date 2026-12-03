@@ -26,20 +26,23 @@ namespace Client::Kernel
 struct ObjectCollapse;
 struct WorldObject;
 class WorldState;
-struct WorldRuntime;
 } // namespace Client::Kernel
 
 // The collapse of the Blood Castle and Chaos Castle objects (CL9 milestone 11, phase 3; 06 § El derrumbe de los
-// objetos): 0x5ff930 requests it from the event packets (WorldRuntime::objectCollapse) and 0x5ff960 performs it on
+// objetos): 0x5ff930 requests it from the event packets (the world's ObjectCollapse()) and 0x5ff960 performs it on
 // each object the object step walks (0x606560).
 namespace Client::Events
 {
+struct EventsState;
+
 // What 0x5ff960 and 0x405630 read and write outside the object.
 struct ObjectCollapseContext
 {
-    // The request (0x6c9dd4..0x6c9de0), the current map (0x6c9dd0), the Chaos Castle area (0x6c634c) and the last sound
-    // (0x41ed10, CL10).
-    Kernel::WorldRuntime& runtime;
+    // The request (0x6c9dd4..0x6c9de0) and the sounds (0x41ed10, CL10).
+    Kernel::WorldState& world;
+    // The Chaos Castle area (0x6c634c).
+    EventsState& events;
+    // The current map (0x6c9dd0).
     Maps::MapId map;
     Crt::CrtRandom& random;
     // 0x53fe70: the Blood Castle gate's 0x5f3/0 dust and the Chaos Castle 0x5f6/0 stone. Without the pool, stops where

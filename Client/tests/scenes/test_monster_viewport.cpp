@@ -54,6 +54,7 @@
 #include "Maps/MapId.h"
 #include "Session/SessionContexts.h"
 #include "support/Bytes.h"
+#include "support/CastleStates.h"
 #include "support/FakeTextureStore.h"
 #include "support/FileBytes.h"
 #include "support/GoldenDir.h"
@@ -655,10 +656,12 @@ TEST_F(MonsterViewportTest, TheSiegeSwitchAndBothCatapultsCanBePickedForTalkAndO
         ASSERT_TRUE(reply.HasValue());
         std::size_t extraSends = 0;
         const Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels> castlePanels(
-            game->world, game->cloth.random, [&](Client::Protocol::Outgoing) { ++extraSends; },
-            &Client::Session::AnswerThePanelDialog, nullptr, nullptr, nullptr);
+            game->world, Client::Tests::CastleStatesOf(game->world), game->cloth.random, [&](Client::Protocol::Outgoing)
+            { ++extraSends; }, &Client::Session::AnswerThePanelDialog, nullptr, nullptr, nullptr);
         const auto opened = Client::CastleSiege::In::ApplyCastleBattlePacket(
             reply.Value(), {.world = game->world,
+                            .castle = game->world.Runtime().castleSiege,
+                            .chat = game->world.Runtime().chat,
                             .random = game->cloth.random,
                             .log = game->log,
                             .send = [&](Client::Protocol::Outgoing) { ++extraSends; }});

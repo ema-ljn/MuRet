@@ -10,6 +10,7 @@
 
 #include "support/GoldenDir.h"
 #include "support/RecordingSink.h"
+#include "support/TemporaryFile.h"
 #include "support/TemporaryFolder.h"
 
 #include <gtest/gtest.h>
@@ -65,15 +66,6 @@ bool Contains(const std::vector<std::string>& lines, std::string_view part)
     return false;
 }
 
-std::string ReadBack(std::FILE* file)
-{
-    std::rewind(file);
-    std::string text;
-    for (int c = std::fgetc(file); c != EOF; c = std::fgetc(file))
-        text += static_cast<char>(c);
-    return text;
-}
-
 TEST(StartupTest, TheArgumentsStartAfterTheProgramsName)
 {
     char program[] = "Main";
@@ -102,18 +94,17 @@ TEST(StartupTest, TheVersionEndsTheStartWithItsText)
 
 TEST(StartupTest, TheEarlyExitGoesToStdoutOnSuccessAndToStderrOtherwise)
 {
-    std::FILE* output = std::tmpfile();
-    std::FILE* errors = std::tmpfile();
+    const Client::Tests::TemporaryFile output = Client::Tests::OpenTemporaryFile();
+    const Client::Tests::TemporaryFile errors = Client::Tests::OpenTemporaryFile();
     ASSERT_NE(output, nullptr);
     ASSERT_NE(errors, nullptr);
 
-    EXPECT_EQ(PrintTheEarlyExit({.text = "la ayuda\n", .exitCode = EXIT_SUCCESS}, output, errors), EXIT_SUCCESS);
-    EXPECT_EQ(PrintTheEarlyExit({.text = "mal uso\n", .exitCode = 2}, output, errors), 2);
+    EXPECT_EQ(PrintTheEarlyExit({.text = "la ayuda\n", .exitCode = EXIT_SUCCESS}, output.get(), errors.get()),
+              EXIT_SUCCESS);
+    EXPECT_EQ(PrintTheEarlyExit({.text = "mal uso\n", .exitCode = 2}, output.get(), errors.get()), 2);
 
-    EXPECT_EQ(ReadBack(output), "la ayuda\n");
-    EXPECT_EQ(ReadBack(errors), "mal uso\n");
-    std::fclose(output);
-    std::fclose(errors);
+    EXPECT_EQ(Client::Tests::ReadAll(output.get()), "la ayuda\n");
+    EXPECT_EQ(Client::Tests::ReadAll(errors.get()), "mal uso\n");
 }
 
 // 0x4ad4a0's GetCommandLineA: the program and its arguments, one space apart.

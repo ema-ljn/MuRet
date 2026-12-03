@@ -42,6 +42,7 @@
 #include "Audio/SoundId.h"
 
 #include "Session/SessionContexts.h"
+#include "support/NpcStates.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
 #include "Kernel/QuickSlots.h"
@@ -467,7 +468,7 @@ TEST_F(ChatReceiveTest, TheGuildMasterKeepsTheWarehouseWhenTheNativeGuardRefuses
     const RegisteredCastle castle =
         CastlePanels([&](Client::Protocol::Outgoing packet) { sent.push_back(std::move(packet)); });
     const Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcs(
-        *m_world, m_random, Client::Items::InventoryServicesOf(resources),
+        *m_world, Client::Tests::NpcStatesOf(*m_world), m_random, Client::Items::InventoryServicesOf(resources),
         [&](Client::Protocol::Outgoing packet)
         {
             sent.push_back(std::move(packet));

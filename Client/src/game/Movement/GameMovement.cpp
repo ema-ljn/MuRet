@@ -159,6 +159,7 @@ Core::Expected<void, std::string> CloseTheClickRecord(const HeroMovementContext&
         static const Items::InventoryServices NoServices{};
         return Items::MoveTheLeftWeaponToTheRight(
             Items::InventoryMoveContext{.world = context.world,
+                                        .items = context.world.Runtime().items,
                                         .random = context.random,
                                         .services = context.inventory != nullptr ? *context.inventory : NoServices});
     }
@@ -438,6 +439,7 @@ Core::Expected<MoveHeroEnd, std::string> AttackTheChosen(Kernel::ActorState& her
     static const Items::InventoryServices NoServices{};
     const auto arrows = Items::CheckTheArrows(
         Items::InventoryMoveContext{.world = context.world,
+                                    .items = context.world.Runtime().items,
                                     .random = context.random,
                                     .services = context.inventory != nullptr ? *context.inventory : NoServices});
     if (!arrows.HasValue())
@@ -462,6 +464,7 @@ Core::Expected<void, std::string> ArriveAtTheTarget(Kernel::ActorState& hero, co
         static const Items::InventoryServices NoServices{};
         return Items::PickUpTheFloorItem(
             Items::InventoryMoveContext{.world = context.world,
+                                        .items = context.world.Runtime().items,
                                         .random = context.random,
                                         .services = context.inventory != nullptr ? *context.inventory : NoServices},
             hero.position, WalkTargetOf(context.movement), Terrain::TerrainOrEmpty(context.terrain),
@@ -591,6 +594,7 @@ Core::Expected<void, std::string> WalkToTheFloorItem(Kernel::ActorState& hero, c
     static const Items::InventoryServices NoServices{};
     auto picked = Items::PickUpTheFloorItem(
         Items::InventoryMoveContext{.world = context.world,
+                                    .items = context.world.Runtime().items,
                                     .random = context.random,
                                     .services = context.inventory != nullptr ? *context.inventory : NoServices},
         hero.position, WalkTargetOf(context.movement), Terrain::TerrainOrEmpty(context.terrain), context.fixedHeight);

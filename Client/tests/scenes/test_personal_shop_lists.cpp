@@ -453,7 +453,8 @@ TEST_P(PersonalShopListsTest, TheCursorItemGoesBackToItsGrid)
     // The services keep references to the resources: they must live the whole test.
     const Client::Kernel::WorldEntryResources resources = Resources();
     const auto services = Client::Items::InventoryServicesOf(resources);
-    const Client::Items::InventoryMoveContext context{.world = world, .random = m_cloth.random, .services = services};
+    const Client::Items::InventoryMoveContext context{
+        .world = world, .items = world.Runtime().items, .random = m_cloth.random, .services = services};
     world.Cursor().item.id = TallType;
     world.Cursor().item.gridColumn = 5;
     world.Cursor().item.gridRow = 2;

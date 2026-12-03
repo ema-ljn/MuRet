@@ -58,8 +58,10 @@ constexpr std::size_t KeysSearched = 400;
 Core::Expected<void, std::string> ReturnTheCursor(const Kernel::WorldEntryResources& resources)
 {
     const Items::InventoryServices services = Items::InventoryServicesOf(resources);
-    return Items::ReturnTheCursorItem(
-        Items::InventoryMoveContext{.world = resources.world, .random = resources.cloth.random, .services = services});
+    return Items::ReturnTheCursorItem(Items::InventoryMoveContext{.world = resources.world,
+                                                                  .items = resources.world.Runtime().items,
+                                                                  .random = resources.cloth.random,
+                                                                  .services = services});
 }
 
 // 0x4db933..0x4db951 and 0x4dbb64..0x4dbb82: in the 32 cells of 0x78ab0b8, the type at −1, +0x3c and +0x1b at 0.
@@ -232,9 +234,11 @@ Core::Expected<void, std::string> ApplyShopPurchase(const Shop::ShopPurchase& pu
             if (shops.pricesBuilt)
                 shops.otherPrices.erase(world.Cursor().slot78a6758);
             const Items::InventoryServices services = Items::InventoryServicesOf(resources);
-            if (auto removed = Items::RemoveInventoryItem(
-                    Items::InventoryMoveContext{.world = world, .random = resources.cloth.random, .services = services},
-                    world.Cursor().slot78a6758);
+            if (auto removed = Items::RemoveInventoryItem(Items::InventoryMoveContext{.world = world,
+                                                                                      .items = world.Runtime().items,
+                                                                                      .random = resources.cloth.random,
+                                                                                      .services = services},
+                                                          world.Cursor().slot78a6758);
                 !removed.HasValue())
                 return removed;
         }

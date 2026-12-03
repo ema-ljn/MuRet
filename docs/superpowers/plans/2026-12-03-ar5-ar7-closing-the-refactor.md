@@ -310,6 +310,12 @@ The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in pa
       personal shop's steps take theirs as parameters. The castle's hooks answer the panels' dialog through
       `Session::AnswerThePanelDialog`, which hands `Guild::AnswerThePanelDialog` the world's guild. The appliers that
       take the whole bag (`WorldEntryResources`) still reach their states through it until AR6.4k.
+- [x] AR6.4f: the items and the NPC windows. `InventoryMoveContext` carries the inventory's `ItemsState`; the quest
+      window, the chaos box, the jewel mix and its bundle list, the NPC windows' steps and drawings and the pet window
+      take their states as parameters, and the quest, pet and NPC panels get theirs when they are built (the NPC ones
+      as `Npc::NpcWindowStates`). The short 22 and 23 and the quests' 9F reach the inventory's and the quests' states
+      through new routed parts. Two reads wait for their groups: the UI item's set selection (the actors' render
+      state, AR6.4j) and the hero's stop context (AR6.4h).
 
 **AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
 `WorldRuntime.h` is gone (if Decision 2 keeps it in).

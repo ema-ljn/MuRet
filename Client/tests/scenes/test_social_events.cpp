@@ -327,8 +327,8 @@ TEST_P(SocialEventsTest, TheAcceptedTradeClosesTheQuestsWithTheWindowClose)
     bound->world->Panels().delegated.quest = Client::Quests::QuestListWindow;
     std::vector<Client::Protocol::Outgoing> sent;
     const Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests(
-        *bound->world, bound->cloth.random, &bound->texts,
-        [&sent](Client::Protocol::Outgoing outgoing) { sent.push_back(std::move(outgoing)); });
+        *bound->world, bound->world->Runtime().quest, bound->world->Runtime().tables, bound->cloth.random,
+        &bound->texts, [&sent](Client::Protocol::Outgoing outgoing) { sent.push_back(std::move(outgoing)); });
     const auto opened = Client::Social::In::ApplyTradeResponse({1, NameOf<10>("Brezal"), 50, 7}, bound->Resources());
     ASSERT_TRUE(opened.HasValue()) << opened.Error();
     ASSERT_EQ(sent.size(), 1u);

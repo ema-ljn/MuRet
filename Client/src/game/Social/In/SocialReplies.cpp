@@ -371,8 +371,8 @@ ApplyTradeRequest(const Protocol::Social::TradeRequest& request, const Kernel::W
     if (world.Cursor().count > 0)
     {
         const Items::InventoryServices services = Items::InventoryServicesOf(resources);
-        if (auto returned =
-                Items::ReturnTheCursorItem(Items::InventoryMoveContext{world, resources.cloth.random, services});
+        if (auto returned = Items::ReturnTheCursorItem(
+                Items::InventoryMoveContext{world, world.Runtime().items, resources.cloth.random, services});
             !returned.HasValue())
             return Core::Unexpected(std::move(returned).Error());
     }

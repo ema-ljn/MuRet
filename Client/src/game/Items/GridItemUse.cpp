@@ -9,7 +9,6 @@
 #include "Items/InventoryMoves.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameDialogs.h"
 #include "Ui/GameText.h"
@@ -133,7 +132,6 @@ Core::Expected<void, std::string> UseTheFruit(const InventoryMoveContext& contex
                                               std::int32_t cell)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     std::uint16_t level = 0;
     {
         const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
@@ -143,8 +141,8 @@ Core::Expected<void, std::string> UseTheFruit(const InventoryMoveContext& contex
         return Notice(context, FruitLevelText, "0x5c842f");
     // 0x5c806b..0x5c8099: the fruit of the top left cell in 0x78a59c8, with the cell at +9.
     const ItemState& fruit = world.Inventory().cells[static_cast<std::size_t>(cell)];
-    runtime.items.dialogItem = fruit;
-    runtime.items.dialogItemCell = static_cast<std::uint8_t>(cell & 0xff);
+    context.items.dialogItem = fruit;
+    context.items.dialogItemCell = static_cast<std::uint8_t>(cell & 0xff);
     bool unequipped = true;
     std::uint8_t heroClass = 0;
     {
@@ -164,7 +162,7 @@ Core::Expected<void, std::string> UseTheFruit(const InventoryMoveContext& contex
         return Notice(context, FruitClassText, "0x5c83be");
     // 0x5c83e7..0x5c83f3: dialog 0x96 names the item copied from 0x78a59c8.
     return Ui::OpenTextDialog(world.DialogBox(), world.Dialogs(), context.services.texts, FruitDialogLines,
-                              FruitDialogText, Ui::ItemNameDialog, &runtime.items.dialogItem);
+                              FruitDialogText, Ui::ItemNameDialog, &context.items.dialogItem);
 }
 
 // 0x5c9e10: keeps the temporary mouse target until 0x5ca250 consumes it.
@@ -268,9 +266,8 @@ Core::Expected<void, std::string> UseTheEventTicket(const InventoryMoveContext& 
         const auto cell = static_cast<std::size_t>(item.gridRow) * Kernel::InventoryColumns + item.gridColumn;
         if (cell >= grid.cells.size())
             return Core::Unexpected(std::string("0x5c6c20: el origen de la entrada está fuera de la grilla"));
-        Kernel::WorldRuntime& runtime = context.world.Runtime();
         context.world.Cursor().slot78a6758 = static_cast<std::int32_t>(cell) + FirstGridSlot;
-        runtime.items.dialogItem = grid.cells[cell];
+        context.items.dialogItem = grid.cells[cell];
     }
     return {};
 }

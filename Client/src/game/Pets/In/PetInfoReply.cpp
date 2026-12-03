@@ -63,12 +63,12 @@ constexpr std::size_t HorseEquipmentSlot = 8;
 
 // Whether 0x421db0 writes the pet's entry in the 0x723960 table: always with the window open (0x421e00); with it
 // closed, with an item in the label and without the trainer open with the slot under 12 (0x421eee..0x421f16).
-bool WritesTheTable(const Protocol::Pets::PetInfoReply& reply, Kernel::WorldState& world, Crt::CrtRandom& random,
-                    bool windowOpen)
+bool WritesTheTable(const Protocol::Pets::PetInfoReply& reply, Kernel::WorldState& world,
+                    const Items::ItemsState& items, Crt::CrtRandom& random, bool windowOpen)
 {
     if (windowOpen)
         return true;
-    if (world.Runtime().items.hoveredCopy.id == NoHoveredItem)
+    if (items.hoveredCopy.id == NoHoveredItem)
         return false;
     if (reply.slot >= EquipmentSlots)
         return true;
@@ -158,14 +158,14 @@ Core::Expected<void, std::string> WithTheWindowClosed(const Protocol::Pets::PetI
                                                       const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
+    const Items::ItemsState& items = resources.world.Runtime().items;
     Crt::CrtRandom& random = resources.cloth.random;
     // 0x421f18..0x421f40. ApplyPetInfo already dropped a pet outside the table.
-    if (WritesTheTable(reply, world, random, false))
+    if (WritesTheTable(reply, world, items, random, false))
     {
         Kernel::PetStats& entry = world.PetStats()[reply.pet];
         entry.level = reply.level;
-        entry.durability = runtime.items.hoveredCopy.durability;
+        entry.durability = items.hoveredCopy.durability;
         entry.experience = reply.experience;
     }
     UpdatePetStats(reply.pet, world, random);
@@ -198,7 +198,7 @@ Core::Expected<void, std::string> ApplyPetInfo(const Protocol::Pets::PetInfoRepl
     // 0x421dfd and 0x421f2c: a pet of 3 or more writes outside the three 0x723960 entries (0x14 bytes each) and goes
     // on. MuRet drops the whole A9, before any rand() (07, Q-C1208).
     if (reply.pet >= resources.world.PetStats().size() &&
-        WritesTheTable(reply, resources.world, resources.cloth.random, windowOpen))
+        WritesTheTable(reply, resources.world, resources.world.Runtime().items, resources.cloth.random, windowOpen))
     {
         resources.log.Warning("se descarta un A9 con la mascota {}: el original escribe fuera de la tabla de 0x723960",
                               reply.pet);

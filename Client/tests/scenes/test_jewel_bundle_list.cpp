@@ -117,7 +117,8 @@ public:
     Client::ChaosMix::BundleListStep Run(std::int32_t x, std::int32_t y)
     {
         return Client::ChaosMix::StepTheBundleList(
-            Client::Ui::GameUiContext{.world = *world, .random = random, .input = input, .mouseX = x, .mouseY = y});
+            Client::Ui::GameUiContext{.world = *world, .random = random, .input = input, .mouseX = x, .mouseY = y},
+            List());
     }
 
     void Press(Key key)
@@ -410,7 +411,7 @@ public:
                                            .text = text,
                                            .texts = withTexts ? &texts : nullptr,
                                            .mouse = mouse};
-        return Client::ChaosMix::DrawTheBundleList(context, ListX, ListY);
+        return Client::ChaosMix::DrawTheBundleList(context, world->Runtime().chaosMix.jewels, ListX, ListY);
     }
 
     // Quad `index` of the batch, without the texts' marks: its first vertex (top left) and the third.

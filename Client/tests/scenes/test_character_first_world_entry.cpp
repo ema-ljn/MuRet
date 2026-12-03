@@ -304,8 +304,10 @@ TEST_F(CharacterFirstWorldEntryTest, TheServerListResponseReturnsTheHeldItemBefo
     const auto hero = m_world->HeroIndex();
     m_world->GameUi().logoutRequested = true;
     m_online.session.RequestLogout(2);
-    ASSERT_TRUE(Client::Items::PickUpFromTheGrid({.world = *m_world, .random = m_cloth.random, .services = services}, 0)
-                    .HasValue());
+    ASSERT_TRUE(
+        Client::Items::PickUpFromTheGrid(
+            {.world = *m_world, .items = m_world->Runtime().items, .random = m_cloth.random, .services = services}, 0)
+            .HasValue());
     ASSERT_GT(m_world->Cursor().count, 0);
     m_online.socket.reads = {
         Client::Tests::FromTheGameServer(Client::Tests::Bytes({0xc1, 5, 0xf1, 2, 2}), m_serverSends)};

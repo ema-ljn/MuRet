@@ -20,7 +20,6 @@
 #include "ChaosMix/ChaosMixState.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ChatInput.h"
 #include "Ui/Dialogs.h"
@@ -183,10 +182,10 @@ const Items::InventoryServices& ServicesOf(const Ui::GameUiContext& context)
     return context.inventory != nullptr ? *context.inventory : None;
 }
 
-Items::InventoryMoveContext MovesOf(const Ui::GameUiContext& context)
+Items::InventoryMoveContext MovesOf(const Ui::GameUiContext& context, Items::ItemsState& items)
 {
     return Items::InventoryMoveContext{
-        .world = context.world, .random = context.random, .services = ServicesOf(context)};
+        .world = context.world, .items = items, .random = context.random, .services = ServicesOf(context)};
 }
 
 // 0x62da70 and its copies: the waiting one becomes open.
@@ -206,11 +205,11 @@ bool IsLeftOutOfTheRepair(std::uint16_t id)
 }
 
 // 0x5b17bf..0x5b1884: what a worn item adds to the repair-all price. 0x5b1ba0 runs before looking at the type.
-Core::Expected<void, std::string> AddTheRepairOf(Kernel::WorldState& world, const Kernel::ItemState& item,
-                                                 const Tables::ItemTable& items)
+Core::Expected<void, std::string> AddTheRepairOf(const Kernel::WorldState& world, NpcWindowState& npc,
+                                                 const Items::ItemsState& items, const Kernel::ItemState& item,
+                                                 const Tables::ItemTable& table)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    const auto record = items.Record(item.id);
+    const auto record = table.Record(item.id);
     if (!record)
         return Core::Unexpected(
             std::format("0x5b17d3: el tipo {:#x} lee fuera de Item.bmd ([0x7758550] + tipo · 0x54)", item.id));
@@ -219,13 +218,11 @@ Core::Expected<void, std::string> AddTheRepairOf(Kernel::WorldState& world, cons
         return {};
     const Items::PetPriceLevels pets{.raven = world.PetStats()[Kernel::RavenPetStats].level,
                                      .horse = world.PetStats()[Kernel::DarkHorsePetStats].level};
-    auto price = Items::ItemPrice(item, items, Items::RepairPriceMode, pets);
+    auto price = Items::ItemPrice(item, table, Items::RepairPriceMode, pets);
     if (!price.HasValue())
         return Core::Unexpected(std::move(price).Error());
-    const Items::RepairPrice repair =
-        Items::RepairPriceOf(price.Value(), item.durability, maximum, runtime.items.field78abb10);
+    const Items::RepairPrice repair = Items::RepairPriceOf(price.Value(), item.durability, maximum, items.field78abb10);
     // 0x5b1879..0x5b1884: the sum in the int at 0x78ababc, which wraps around.
-    NpcWindowState& npc = runtime.npcWindows;
     npc.repairAllPrice = static_cast<std::int32_t>(static_cast<std::uint32_t>(npc.repairAllPrice) +
                                                    static_cast<std::uint32_t>(repair.gold));
     return {};
@@ -256,13 +253,12 @@ bool IsUnsellable(const Kernel::ItemState& item)
 }
 
 // 0x555190(0x6e57a4, text, 2): the error warning, with no name.
-Core::Expected<void, std::string> ErrorMessage(const Ui::GameUiContext& context, std::string_view text,
-                                               std::string_view where)
+Core::Expected<void, std::string> ErrorMessage(const Ui::GameUiContext& context, Chat::ChatRuntime& chat,
+                                               std::string_view text, std::string_view where)
 {
     if (context.measure == nullptr)
         return Core::Unexpected(std::format("{}: el aviso (0x555190) sin el medidor de los textos", where));
-    return Chat::AddGameMessage(context.world, context.world.Runtime().chat, *context.measure, context.screen, {}, text,
-                                ErrorMessageType);
+    return Chat::AddGameMessage(context.world, chat, *context.measure, context.screen, {}, text, ErrorMessageType);
 }
 
 Core::Expected<std::string_view, std::string> TextOf(const Ui::GameUiContext& context, std::size_t index,
@@ -271,13 +267,13 @@ Core::Expected<std::string_view, std::string> TextOf(const Ui::GameUiContext& co
     return Ui::TextOrError(context.texts, index, where);
 }
 
-Core::Expected<void, std::string> TextMessage(const Ui::GameUiContext& context, std::size_t index,
-                                              std::string_view where)
+Core::Expected<void, std::string> TextMessage(const Ui::GameUiContext& context, Chat::ChatRuntime& chat,
+                                              std::size_t index, std::string_view where)
 {
     auto text = TextOf(context, index, where);
     if (!text.HasValue())
         return Core::Unexpected(text.Error());
-    return ErrorMessage(context, text.Value(), where);
+    return ErrorMessage(context, chat, text.Value(), where);
 }
 
 // 0x5fe690..0x5feb0e: the mix button. The own record's zen (+0xecc, opened and closed: 3848 rand() without other
@@ -285,10 +281,9 @@ Core::Expected<void, std::string> TextMessage(const Ui::GameUiContext& context, 
 // Otherwise, what the mix kind (0x7d2dc98) asks for: the warnings of the negatives and the 0, or, with room in the
 // inventory (0x5fd200) and no item on the cursor, 0x78abb14 at 2 and dialog 0x98 with text 0x21b. The click is spent
 // and 0x19 sounds, except when the zen is not enough, which does not sound.
-Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& context,
+                                                    const ChaosMix::ChaosMixState& mix, Chat::ChatRuntime& chat)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    ChaosMix::ChaosMixState& mix = runtime.chaosMix;
     std::uint32_t zen = 0;
     {
         const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
@@ -297,7 +292,7 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
     if (mix.mixPrice >= zen)
     {
         // 0x5feafa..0x5feb0e.
-        if (auto shown = TextMessage(context, NotEnoughZenText, "0x5feb06"); !shown.HasValue())
+        if (auto shown = TextMessage(context, chat, NotEnoughZenText, "0x5feb06"); !shown.HasValue())
             return shown;
         context.world.Mouse().pendingClick = false;
         return {};
@@ -311,14 +306,14 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
         auto format = TextOf(context, LevelTooLowText, "0x5feab6");
         if (!format.HasValue())
             return Core::Unexpected(format.Error());
-        if (auto shown = ErrorMessage(context, Crt::Sprintf(format.Value(), std::int32_t{CapeLevel}), "0x5feae2");
+        if (auto shown = ErrorMessage(context, chat, Crt::Sprintf(format.Value(), std::int32_t{CapeLevel}), "0x5feae2");
             !shown.HasValue())
             return shown;
         break;
     }
     case ChaosMix::MixButtonAction::NotTheSame:
         // 0x5fea87..0x5fea93.
-        if (auto shown = TextMessage(context, NotTheSameText, "0x5fea93"); !shown.HasValue())
+        if (auto shown = TextMessage(context, chat, NotTheSameText, "0x5fea93"); !shown.HasValue())
             return shown;
         break;
     case ChaosMix::MixButtonAction::NothingToMix:
@@ -330,7 +325,7 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
             return Core::Unexpected(format.Error());
         if (!mixing.HasValue())
             return Core::Unexpected(mixing.Error());
-        if (auto shown = ErrorMessage(context, Crt::Sprintf(format.Value(), mixing.Value()), "0x5feae2");
+        if (auto shown = ErrorMessage(context, chat, Crt::Sprintf(format.Value(), mixing.Value()), "0x5feae2");
             !shown.HasValue())
             return shown;
         break;
@@ -342,7 +337,7 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
         if (!ChaosMix::HasRoomFor(context.world.Inventory().cells, Kernel::NpcGridColumns, Kernel::NpcGridColumns,
                                   room.width, room.height))
         {
-            if (auto shown = TextMessage(context, NoRoomText, "0x5fea27"); !shown.HasValue())
+            if (auto shown = TextMessage(context, chat, NoRoomText, "0x5fea27"); !shown.HasValue())
                 return shown;
             break;
         }
@@ -373,7 +368,8 @@ void OpenTheKeypad(Kernel::WorldState& world, Crt::CrtRandom& random, std::int32
     world.GameUi().field78abb20 = mode;
 }
 
-Core::Expected<void, std::string> StepTheNpcShop(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheNpcShop(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
+                                                 NpcWindowState& npc, const Items::ItemsState& items)
 {
     Kernel::MouseState& mouse = context.world.Mouse();
     Ui::PanelState& state = context.world.Panels();
@@ -406,7 +402,8 @@ Core::Expected<void, std::string> StepTheNpcShop(const Ui::GameUiContext& contex
                 !sent.HasValue())
                 return sent;
         }
-        if (auto priced = PriceTheRepairOfEverything(context.world, context.random, ServicesOf(context).items);
+        if (auto priced =
+                PriceTheRepairOfEverything(context.world, npc, items, context.random, ServicesOf(context).items);
             !priced.HasValue())
             return priced;
     }
@@ -423,17 +420,17 @@ Core::Expected<void, std::string> StepTheNpcShop(const Ui::GameUiContext& contex
     return {};
 }
 
-Core::Expected<void, std::string> PriceTheRepairOfEverything(Kernel::WorldState& world, Crt::CrtRandom& random,
-                                                             const Tables::ItemTable* items)
+Core::Expected<void, std::string> PriceTheRepairOfEverything(Kernel::WorldState& world, NpcWindowState& npc,
+                                                             const Items::ItemsState& items, Crt::CrtRandom& random,
+                                                             const Tables::ItemTable* itemTable)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    runtime.npcWindows.repairAllPrice = 0;
+    npc.repairAllPrice = 0;
     const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
-    const auto table = [items]() -> Core::Expected<const Tables::ItemTable*, std::string>
+    const auto table = [itemTable]() -> Core::Expected<const Tables::ItemTable*, std::string>
     {
-        if (items == nullptr)
+        if (itemTable == nullptr)
             return Core::Unexpected(std::string("0x5b17ce: reparar todo sin Item.bmd ([0x7758550])"));
-        return items;
+        return itemTable;
     };
     // 0x5b1793..0x5b1893: the twelve equipment slots with a type and +0x3c.
     for (const Kernel::ItemState& worn : world.OwnCharacter().equipment)
@@ -443,7 +440,7 @@ Core::Expected<void, std::string> PriceTheRepairOfEverything(Kernel::WorldState&
         auto read = table();
         if (!read.HasValue())
             return Core::Unexpected(std::move(read).Error());
-        if (auto added = AddTheRepairOf(world, worn, *read.Value()); !added.HasValue())
+        if (auto added = AddTheRepairOf(world, npc, items, worn, *read.Value()); !added.HasValue())
             return added;
     }
     // 0x5b1899..0x5b198a: the 64 cells with +0x3c, without looking at the type.
@@ -454,7 +451,7 @@ Core::Expected<void, std::string> PriceTheRepairOfEverything(Kernel::WorldState&
         auto read = table();
         if (!read.HasValue())
             return Core::Unexpected(std::move(read).Error());
-        if (auto added = AddTheRepairOf(world, cell, *read.Value()); !added.HasValue())
+        if (auto added = AddTheRepairOf(world, npc, items, cell, *read.Value()); !added.HasValue())
             return added;
     }
     return {};
@@ -510,7 +507,8 @@ Core::Expected<void, std::string> StepTheWarehouse(const Ui::GameUiContext& cont
     }
 }
 
-Core::Expected<void, std::string> StepTheChaosBox(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheChaosBox(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
+                                                  const ChaosMix::ChaosMixState& mix, Chat::ChatRuntime& chat)
 {
     Kernel::MouseState& mouse = context.world.Mouse();
     if (!panels.IsOpen(Ui::ChaosBoxPanel))
@@ -521,7 +519,7 @@ Core::Expected<void, std::string> StepTheChaosBox(const Ui::GameUiContext& conte
     if (context.world.NpcGrids().chaosMixState == 0 &&
         InRect(context, left, top, left + MixButtonWidth, top + MixButtonHeight) && mouse.pendingClick)
     {
-        if (auto mixed = PressTheMixButton(context); !mixed.HasValue())
+        if (auto mixed = PressTheMixButton(context, mix, chat); !mixed.HasValue())
             return mixed;
     }
     // 0x5feb15..0x5feb69: closing the box, without MouseUpdateTime.
@@ -535,9 +533,9 @@ Core::Expected<void, std::string> StepTheChaosBox(const Ui::GameUiContext& conte
     return {};
 }
 
-Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& context, std::int32_t kind)
+Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& context, Items::ItemsState& items,
+                                                      const ChaosMix::ChaosMixState& mix, std::int32_t kind)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::TradeState& trade = context.world.Trade();
     const bool yes = trade.warningByte == YesAnswer;
     trade.warningKind = 0;
@@ -555,7 +553,7 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
             return {};
         }
         // 0x5d9327..0x5d9334 → 0x5e0709.
-        return Items::ReturnTheCursorItem(MovesOf(context));
+        return Items::ReturnTheCursorItem(MovesOf(context, items));
     }
     if (kind == MixChoice)
     {
@@ -564,8 +562,7 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
         if (!yes)
             return {};
         context.world.NpcGrids().chaosMixState = MixRequested;
-        return Ui::SendToTheNpcWindow(context,
-                                      Npc::WriteChaosMix(static_cast<std::uint8_t>(runtime.chaosMix.mixKind & 0xff)),
+        return Ui::SendToTheNpcWindow(context, Npc::WriteChaosMix(static_cast<std::uint8_t>(mix.mixKind & 0xff)),
                                       "0x5d9362: el C1 04 86");
     }
     if (kind == KeypadChoice)
@@ -616,10 +613,10 @@ Core::Expected<bool, std::string> SellTheCursorItem(const Ui::GameUiContext& con
     return true;
 }
 
-Core::Expected<void, std::string> MoveTheWarehouseMoney(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> MoveTheWarehouseMoney(const Ui::GameUiContext& context,
+                                                        const Items::ItemsState& items)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::WarehouseLock& lock = world.WarehouseLock();
     Ui::DialogState& dialogs = world.Dialogs();
     const std::int32_t money = world.ChatInput().typedMoney;
@@ -652,7 +649,7 @@ Core::Expected<void, std::string> MoveTheWarehouseMoney(const Ui::GameUiContext&
     {
         // 0x627bf7..0x627c33: waits for the password.
         lock.pendingMove = Kernel::PendingWarehouseMove{
-            .slot = PendingMoney, .second = WithdrawType, .third = money, .fourth = runtime.items.moveTarget};
+            .slot = PendingMoney, .second = WithdrawType, .third = money, .fourth = items.moveTarget};
         OpenTheKeypad(world, context.random, PendingKeypadMode);
     }
     else if (auto sent = Ui::SendToTheNpcWindow(context, Npc::WriteWarehouseMoney(WithdrawType, amount),

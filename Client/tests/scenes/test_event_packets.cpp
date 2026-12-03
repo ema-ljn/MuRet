@@ -60,6 +60,7 @@
 #include "Kernel/CrywolfGlobals.h"
 #include "Maps/MapId.h"
 #include "Session/SessionContexts.h"
+#include "support/NpcStates.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/ChatInput.h"
@@ -664,8 +665,8 @@ TEST_F(EventPacketsTest, TheBloodCastleEntryClosesAnOpenNpcWindow)
         world.Panels().*window.open = 1;
         world.Panels().inventory = 1;
         {
-            Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> unwired(world, random,
-                                                                           Client::Items::InventoryServices{}, nullptr);
+            Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> unwired(
+                world, Client::Tests::NpcStatesOf(world), random, Client::Items::InventoryServices{}, nullptr);
             const std::string cut = Cut(Events::BloodCastleEntryResult{0});
             EXPECT_NE(cut.find("sin la sesión"), std::string::npos) << cut;
         }
@@ -676,7 +677,7 @@ TEST_F(EventPacketsTest, TheBloodCastleEntryClosesAnOpenNpcWindow)
         world.NpcGrids().grid[5].occupied = 1;
         std::vector<std::vector<std::byte>> sent;
         Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcs(
-            world, random, Client::Items::InventoryServices{},
+            world, Client::Tests::NpcStatesOf(world), random, Client::Items::InventoryServices{},
             [&sent](Client::Protocol::Outgoing outgoing) -> Client::Core::Expected<void, std::string>
             {
                 EXPECT_EQ(outgoing.delivery, Client::Network::Delivery::Clear);

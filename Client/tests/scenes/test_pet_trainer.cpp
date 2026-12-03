@@ -28,6 +28,7 @@
 #include "Kernel/PetStats.h"
 #include "Maps/MapId.h"
 #include "support/Bytes.h"
+#include "support/NpcStates.h"
 #include "support/RegisteredPanel.h"
 #include "support/SameBytes.h"
 #include "support/TableFiles.h"
@@ -144,7 +145,8 @@ public:
     // The registry as the UI step builds it, with the NPC windows' wiring.
     template <typename Body> void WithThePanels(Body body)
     {
-        Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcs(*world, random, services, Sender());
+        Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcs(*world, Client::Tests::NpcStatesOf(*world), random,
+                                                                    services, Sender());
         Client::Ui::PanelRegistry panels(*world, random);
         body(panels);
     }

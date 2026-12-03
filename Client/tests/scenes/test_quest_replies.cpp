@@ -109,8 +109,13 @@ struct Replies
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
     Client::Tables::TextTable texts = Client::Tests::MakeTextTable({{609, "Cerrar"}});
     int windowCloses = 0;
-    Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests{
-        world, cloth.random, &texts, [this](Client::Protocol::Outgoing /*packet*/) { ++windowCloses; }};
+    Client::Tests::RegisteredPanel<Client::Quests::QuestPanels> quests{world,
+                                                                       world.Runtime().quest,
+                                                                       world.Runtime().tables,
+                                                                       cloth.random,
+                                                                       &texts,
+                                                                       [this](Client::Protocol::Outgoing /*packet*/)
+                                                                       { ++windowCloses; }};
 };
 
 std::unique_ptr<Replies> MakeReplies()
@@ -122,8 +127,8 @@ TEST(QuestRepliesTest, TheFlagWritesOnlyTheFirstFour)
 {
     auto tested = MakeReplies();
     auto& flags = tested->world.Runtime().quest.flags;
-    Client::Quests::In::ApplyQuestFlag(Quest::QuestFlag{3, 0x41}, tested->world);
-    Client::Quests::In::ApplyQuestFlag(Quest::QuestFlag{4, 0x42}, tested->world);
+    Client::Quests::In::ApplyQuestFlag(Quest::QuestFlag{3, 0x41}, tested->world.Runtime().quest);
+    Client::Quests::In::ApplyQuestFlag(Quest::QuestFlag{4, 0x42}, tested->world.Runtime().quest);
     EXPECT_EQ(flags, (std::array<std::uint8_t, 4>{0, 0, 0, 0x41}));
 }
 

@@ -125,8 +125,8 @@ public:
     Client::Core::Expected<void, std::string> Step(std::int32_t x = 0, std::int32_t y = 0)
     {
         const Client::Tests::RegisteredPanel<Client::Hud::HudPanels> hudPanels(world, random, &items, sets);
-        const Client::Tests::RegisteredPanel<Client::Pets::PetPanels> petPanels(world, [this](Outgoing packet)
-                                                                                { sent.push_back(std::move(packet)); });
+        const Client::Tests::RegisteredPanel<Client::Pets::PetPanels> petPanels(
+            world, world.Runtime().petWindow, [this](Outgoing packet) { sent.push_back(std::move(packet)); });
         return Client::Hud::StepTheGameUi(GameUiContext{.world = world,
                                                         .random = random,
                                                         .input = input,

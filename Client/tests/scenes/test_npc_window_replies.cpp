@@ -47,6 +47,7 @@
 #include "support/ItemFiles.h"
 #include "support/ItemSetFiles.h"
 #include "support/LetterMeasure.h"
+#include "support/NpcStates.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
@@ -195,7 +196,8 @@ struct Stage
     // The session's NPC panels over these resources.
     WorldEntryResources entry = Resources();
     Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcPanels{
-        world, cloth.random, Client::Items::InventoryServicesOf(entry), entry.sendNpcWindowPacket};
+        world, Client::Tests::NpcStatesOf(world), cloth.random, Client::Items::InventoryServicesOf(entry),
+        entry.sendNpcWindowPacket};
 };
 
 class NpcWindowRepliesTest : public ::testing::Test

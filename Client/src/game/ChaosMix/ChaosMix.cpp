@@ -11,7 +11,6 @@
 #include "Kernel/NpcGrids.h"
 #include "ChaosMix/ChaosMixState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/ItemState.h"
 
@@ -572,11 +571,9 @@ Core::Expected<std::int32_t, std::string> ChaosBoxValue(std::span<const Kernel::
     return chaos ? value : 0;
 }
 
-Core::Expected<std::int32_t, std::string> ChaosMixKind(Kernel::WorldState& world, Crt::CrtRandom& random,
-                                                       const Tables::ItemTable* items)
+Core::Expected<std::int32_t, std::string> ChaosMixKind(Kernel::WorldState& world, ChaosMixState& mix,
+                                                       Crt::CrtRandom& random, const Tables::ItemTable* items)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    ChaosMixState& mix = runtime.chaosMix;
     // 0x5fd4fc..0x5fd552.
     mix.mixExcellentValue = 0;
     mix.mixHeight = 1;
@@ -627,20 +624,19 @@ std::int32_t ChaosMixKindForMode(std::int32_t kind, std::int32_t mode)
     return kind;
 }
 
-Core::Expected<void, std::string> ScanTheChaosBox(Kernel::WorldState& world, Crt::CrtRandom& random,
+Core::Expected<void, std::string> ScanTheChaosBox(Kernel::WorldState& world, ChaosMixState& mix, Crt::CrtRandom& random,
                                                   const Tables::ItemTable* items)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const Items::PetPriceLevels pets{.raven = world.PetStats()[Kernel::RavenPetStats].level,
                                      .horse = world.PetStats()[Kernel::DarkHorsePetStats].level};
     auto value = ChaosBoxValue(world.NpcGrids().chaosBox, items, pets);
     if (!value.HasValue())
         return Core::Unexpected(value.Error());
-    runtime.chaosMix.chaosBoxValue = value.Value();
-    auto kind = ChaosMixKind(world, random, items);
+    mix.chaosBoxValue = value.Value();
+    auto kind = ChaosMixKind(world, mix, random, items);
     if (!kind.HasValue())
         return Core::Unexpected(kind.Error());
-    runtime.chaosMix.mixKind = ChaosMixKindForMode(kind.Value(), runtime.chaosMix.chaosMixMode);
+    mix.mixKind = ChaosMixKindForMode(kind.Value(), mix.chaosMixMode);
     return {};
 }
 

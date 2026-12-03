@@ -479,8 +479,10 @@ const Items::InventoryServices& ServicesOf(const Ui::GameUiContext& context)
 
 Items::InventoryMoveContext MovesOf(const Ui::GameUiContext& context)
 {
-    return Items::InventoryMoveContext{
-        .world = context.world, .random = context.random, .services = ServicesOf(context)};
+    return Items::InventoryMoveContext{.world = context.world,
+                                       .items = context.world.Runtime().items,
+                                       .random = context.random,
+                                       .services = ServicesOf(context)};
 }
 
 // The mouse in [left, left + w) × [top, top + h), with the right and bottom edges on the x87:
@@ -1464,7 +1466,9 @@ Core::Expected<void, std::string> StepTheInventorySiblings(const Ui::GameUiConte
     // 0x5e5920: the event NPCs (CL9 milestone 11).
     if (auto events = Events::StepTheEventNpcWindow(context, panels); !events.HasValue())
         return events;
-    if (auto chaos = Npc::StepTheChaosBox(context, panels); !chaos.HasValue())
+    if (auto chaos =
+            Npc::StepTheChaosBox(context, panels, context.world.Runtime().chaosMix, context.world.Runtime().chat);
+        !chaos.HasValue())
         return chaos;
     if (auto warehouse = Npc::StepTheWarehouse(context, panels); !warehouse.HasValue())
         return warehouse;
@@ -1474,7 +1478,7 @@ Core::Expected<void, std::string> StepTheInventorySiblings(const Ui::GameUiConte
     if (auto shop = PersonalShop::StepThePersonalShopWindow(context, panels, context.world.Runtime().social.confirmBox);
         !shop.HasValue())
         return shop;
-    return Npc::StepTheNpcShop(context, panels);
+    return Npc::StepTheNpcShop(context, panels, context.world.Runtime().npcWindows, context.world.Runtime().items);
 }
 
 // 0x5ee140: the panels with their own step, without a dialog and without the Esc menu.
@@ -1493,7 +1497,8 @@ Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& con
         (panels.IsOpen(Ui::CastleSiegeListPanel) && state.delegated.castleSiegeListMode == SiegeListWithInventory &&
          Ui::HeroCanCraftAtTheCastle(context.world)))
     {
-        if (auto scanned = ChaosMix::ScanTheChaosBox(context.world, context.random, ServicesOf(context).items);
+        if (auto scanned = ChaosMix::ScanTheChaosBox(context.world, context.world.Runtime().chaosMix, context.random,
+                                                     ServicesOf(context).items);
             !scanned.HasValue())
             return scanned;
     }
@@ -1502,7 +1507,8 @@ Core::Expected<void, std::string> StepTheCursorItem(const Ui::GameUiContext& con
         return {};
     const Items::InventoryMoveContext moves = MovesOf(context);
     // 0x5d8dee..0x5dc798 and 0x5deaa7..0x5deac0.
-    const auto answered = PersonalShop::StepTheWarningAnswers(context, moves, context.world.Runtime().items);
+    const auto answered = PersonalShop::StepTheWarningAnswers(context, moves, context.world.Runtime().items,
+                                                              context.world.Runtime().chaosMix);
     if (!answered.HasValue())
         return Core::Unexpected(answered.Error());
     if (!answered.Value())
@@ -1668,7 +1674,9 @@ Core::Expected<void, std::string> StepThePanels(const Ui::GameUiContext& context
     if (auto commands = StepTheCommandsWindow(context); !commands.HasValue())
         return commands;
     // 0x5ee20d (CL9 milestone 2): 0x41b5a0, the quest window and its button in the character's.
-    if (auto quest = Quests::StepTheQuestWindow(context, panels); !quest.HasValue())
+    if (auto quest =
+            Quests::StepTheQuestWindow(context, panels, context.world.Runtime().quest, context.world.Runtime().tables);
+        !quest.HasValue())
         return quest;
     // 0x5ee212: 0x424130.
     return StepThePetButton(context, panels);

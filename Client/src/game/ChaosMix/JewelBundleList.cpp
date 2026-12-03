@@ -15,7 +15,6 @@
 #include "Ui/GameUiContext.h"
 #include "Render/Frame/ITextDrawer.h"
 #include "ChaosMix/ChaosMixState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ChatLogWindow.h"
 #include "Ui/GameText.h"
@@ -456,11 +455,9 @@ std::optional<ChaosMix::JewelBundleList::Row> ChosenBundle(ChaosMix::JewelBundle
     return list.rows[static_cast<std::size_t>(list.selection - 1)];
 }
 
-BundleListStep StepTheBundleList(const Ui::GameUiContext& context)
+BundleListStep StepTheBundleList(const Ui::GameUiContext& context, ChaosMix::JewelBundleList& list)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
-    ChaosMix::JewelBundleList& list = runtime.chaosMix.jewels.bundles;
     bool& click = context.world.Mouse().pendingClick;
     ui.capture = list.id;
     // 0x45aa8c..0x45aab1: the queue, in order. vtable + 0x24 (0x45abc0) only handles 8, and + 0x1c (0x403160) does
@@ -518,14 +515,14 @@ BundleListStep StepTheBundleList(const Ui::GameUiContext& context)
     return result;
 }
 
-Core::Expected<void, std::string> DrawTheBundleList(Ui::GameHudContext& context, std::int32_t x, std::int32_t y)
+Core::Expected<void, std::string> DrawTheBundleList(Ui::GameHudContext& context, ChaosMix::JewelMixState& jewels,
+                                                    std::int32_t x, std::int32_t y)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     // A MuRet intermediate draw writes neither the corner nor the bar the step reads: it draws a copy.
     ChaosMix::JewelBundleList projected{};
     if (context.projecting)
-        projected = runtime.chaosMix.jewels.bundles;
-    ChaosMix::JewelBundleList& list = context.projecting ? projected : runtime.chaosMix.jewels.bundles;
+        projected = jewels.bundles;
+    ChaosMix::JewelBundleList& list = context.projecting ? projected : jewels.bundles;
     // 0x45a9d0(x, y).
     list.x = x;
     list.y = y;
@@ -537,7 +534,7 @@ Core::Expected<void, std::string> DrawTheBundleList(Ui::GameHudContext& context,
     auto at = static_cast<std::size_t>(list.scroll);
     for (std::int32_t row = 0; row < list.shownRows && at < list.rows.size(); ++row, ++at)
     {
-        if (auto drawn = DrawTheRow(context, list, row, list.rows[at], runtime.chaosMix.jewels.kind); !drawn.HasValue())
+        if (auto drawn = DrawTheRow(context, list, row, list.rows[at], jewels.kind); !drawn.HasValue())
             return drawn;
     }
     return {};

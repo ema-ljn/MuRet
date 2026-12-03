@@ -1152,7 +1152,7 @@ private:
     // sends C1 03 31 in the clear through the world packets' send(). Without it, that send stops.
     Applied CloseTheJewelWindow()
     {
-        return ChaosMix::ReturnToTheJewelChoice(m_world,
+        return ChaosMix::ReturnToTheJewelChoice(m_world, m_runtime.chaosMix,
                                                 [this](Protocol::Outgoing packet) -> Core::Expected<void, std::string>
                                                 {
                                                     if (!m_context.send)

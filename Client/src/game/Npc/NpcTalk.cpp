@@ -16,7 +16,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Quests/QuestState.h"
 #include "Kernel/SceneId.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/MessageArea.h"
@@ -91,13 +90,12 @@ Core::Expected<void, std::string> SendTheTalk(const Movement::HeroMovementContex
 }
 
 // 0x555190("", text, type) with the empty .bss names (0x77f3bf0 and 0x77f3bf4, which nobody writes).
-Core::Expected<void, std::string> SayIt(const Movement::HeroMovementContext& context, std::string_view text,
-                                        std::int32_t type, std::string_view where)
+Core::Expected<void, std::string> SayIt(const Movement::HeroMovementContext& context, Chat::ChatRuntime& chat,
+                                        std::string_view text, std::int32_t type, std::string_view where)
 {
     if (context.measure == nullptr)
         return Core::Unexpected(std::format("{}: el aviso sin medidor", where));
-    return Chat::AddGameMessage(context.world, context.world.Runtime().chat, *context.measure, context.screen, {}, text,
-                                type);
+    return Chat::AddGameMessage(context.world, chat, *context.measure, context.screen, {}, text, type);
 }
 
 Core::Expected<std::string_view, std::string> TextOf(const Movement::HeroMovementContext& context, std::size_t index,
@@ -138,9 +136,9 @@ Core::Expected<Actors::ActorStopContext, std::string> StopContextForHero(const K
 }
 } // namespace
 
-Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const Movement::HeroMovementContext& context)
+Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const Movement::HeroMovementContext& context,
+                                               Chat::ChatRuntime& chat, Quests::QuestState& quest)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::MouseState& mouse = context.world.Mouse();
     mouse.updateTimeMax = ArrivalMouseUpdateTimeMax;
     // 0x5674d2..0x5674ed: outside an active Crywolf (0x435a00 && 0x4303c0), 0x4f2250 and +0x378 at 0 (on MoveHero's
@@ -182,7 +180,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
         auto format = TextOf(context, LevelLimitText, "0x567618");
         if (!format.HasValue())
             return Core::Unexpected(std::move(format).Error());
-        return SayIt(context, Crt::Sprintf(format.Value(), LevelLimit), Ui::SystemMessage, "0x567639");
+        return SayIt(context, chat, Crt::Sprintf(format.Value(), LevelLimit), Ui::SystemMessage, "0x567639");
     }
     const std::uint16_t word = npc.word376;
     context.world.Panels().field78abb09 =
@@ -198,7 +196,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
         }
     }
     // 0x56769c..0x567a85: the C3 A0 if the quests do not have the class yet ([0x710148] + 4 at 0xff).
-    if (runtime.quest.characterClass == Quests::QuestClassUnknown)
+    if (quest.characterClass == Quests::QuestClassUnknown)
     {
         if (!context.requestQuestList)
             return Core::Unexpected(std::string("0x5676b0: falta el servicio del C3 A0"));
@@ -211,7 +209,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
         auto text = TextOf(context, FlagLimitText, "0x567ad3");
         if (!text.HasValue())
             return Core::Unexpected(std::move(text).Error());
-        if (auto said = SayIt(context, text.Value(), Ui::ErrorMessage, "0x567add"); !said.HasValue())
+        if (auto said = SayIt(context, chat, text.Value(), Ui::ErrorMessage, "0x567add"); !said.HasValue())
             return said;
         context.world.ChosenNpc().index = -1;
         return {};
@@ -244,7 +242,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
     else if (auto sent = SendTheTalk(context, npc, "0x568f54"); !sent.HasValue())
         return sent;
     // 0x569573..0x56959b.
-    runtime.quest.byte6eeda8 = npc.word376 == QuestDialogNpc ? 1 : 0;
+    quest.byte6eeda8 = npc.word376 == QuestDialogNpc ? 1 : 0;
     context.world.ChosenNpc().index = -1;
     return {};
 }

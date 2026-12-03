@@ -120,8 +120,10 @@ Core::Expected<void, std::string> OpenTheBox(const Kernel::WorldEntryResources& 
 Items::InventoryMoveContext MovesOf(const Kernel::WorldEntryResources& resources,
                                     const Items::InventoryServices& services)
 {
-    return Items::InventoryMoveContext{
-        .world = resources.world, .random = resources.cloth.random, .services = services};
+    return Items::InventoryMoveContext{.world = resources.world,
+                                       .items = resources.world.Runtime().items,
+                                       .random = resources.cloth.random,
+                                       .services = services};
 }
 } // namespace
 

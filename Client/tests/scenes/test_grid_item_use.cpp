@@ -126,7 +126,8 @@ protected:
 
     [[nodiscard]] InventoryMoveContext Moves()
     {
-        return InventoryMoveContext{.world = world, .random = random, .services = services};
+        return InventoryMoveContext{
+            .world = world, .items = world.Runtime().items, .random = random, .services = services};
     }
 
     // The item `type` from cell (column, row), as 0x5bc740 leaves it: the copy in each cell, with the origin.

@@ -134,8 +134,10 @@ Core::Expected<void, std::string> PlaceTheMovedItem(const Protocol::Items::ItemM
     if (result.result == Protocol::Items::ItemMoveRejected)
     {
         const InventoryServices services = InventoryServicesOf(resources);
-        return ReturnTheCursorItem(
-            InventoryMoveContext{.world = resources.world, .random = resources.cloth.random, .services = services});
+        return ReturnTheCursorItem(InventoryMoveContext{.world = resources.world,
+                                                        .items = resources.world.Runtime().items,
+                                                        .random = resources.cloth.random,
+                                                        .services = services});
     }
     MoveTheShopPrice(resources.world.PersonalShop(), resources.world.Cursor().slot78a6758, result.slot);
     resources.world.Cursor().count = 0;
@@ -210,8 +212,10 @@ Core::Expected<void, std::string> ApplyItemDelete(const Protocol::Items::ItemDel
     if (deleted.slot != Protocol::Items::NoItemToDelete)
     {
         const InventoryServices services = InventoryServicesOf(resources);
-        const InventoryMoveContext context{
-            .world = resources.world, .random = resources.cloth.random, .services = services};
+        const InventoryMoveContext context{.world = resources.world,
+                                           .items = resources.world.Runtime().items,
+                                           .random = resources.cloth.random,
+                                           .services = services};
         if (deleted.slot >= FirstSecondGridSlot && resources.world.PersonalShop().mode == Kernel::OtherShopView)
         {
             // 0x4c5ee3: viewing another's shop, 0x5bd750 with the own one's copy (0x78a6768, from the slot − 0x4c).
@@ -333,15 +337,15 @@ Core::Expected<void, std::string> ApplyDropResult(const Protocol::Items::DropRes
                                                   const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const InventoryServices services = InventoryServicesOf(resources);
-    const InventoryMoveContext context{.world = world, .random = resources.cloth.random, .services = services};
+    const InventoryMoveContext context{
+        .world = world, .items = world.Runtime().items, .random = resources.cloth.random, .services = services};
     if (result.result == Protocol::Items::DropRejected)
     {
         // 0x4d13e0..0x4d13e5.
         if (auto returned = ReturnTheCursorItem(context); !returned.HasValue())
             return returned;
-        runtime.items.floor.pendingDrop = -1;
+        context.items.floor.pendingDrop = -1;
         return {};
     }
     if (result.slot < FirstInventoryGridSlot)
@@ -368,7 +372,7 @@ Core::Expected<void, std::string> ApplyDropResult(const Protocol::Items::DropRes
     // 0x4d13c7..0x4d13d1.
     world.Cursor().count = 0;
     world.Cursor().item.occupied = 0;
-    runtime.items.floor.pendingDrop = -1;
+    context.items.floor.pendingDrop = -1;
     return {};
 }
 

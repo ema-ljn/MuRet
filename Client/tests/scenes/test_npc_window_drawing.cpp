@@ -174,7 +174,7 @@ protected:
     {
         GameHudContext context = Context(x, y, projecting);
         Client::Ui::PanelRegistry panels(*m_world, m_random);
-        return Client::Npc::DrawTheNpcShop(context, panels);
+        return Client::Npc::DrawTheNpcShop(context, panels, Runtime().npcWindows, Runtime().castleSiege.taxes);
     }
 
     Client::Core::Expected<void, std::string> DrawTheWarehouse(std::int32_t x, std::int32_t y, bool leftDown = false)

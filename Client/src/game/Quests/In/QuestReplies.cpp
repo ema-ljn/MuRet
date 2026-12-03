@@ -50,12 +50,17 @@ Core::Expected<void, std::string> ShowTheNewState(const Kernel::WorldEntryResour
                                                   std::uint8_t state)
 {
     Kernel::WorldState& world = resources.world;
-    SetTheQuestState(world, index, state);
+    QuestState& quest = world.Runtime().quest;
+    SetTheQuestState(world, quest, index, state);
     Ui::PanelRegistry panels(world, resources.cloth.random);
     if (auto closed = panels.CloseAll(); !closed.HasValue())
         return closed;
-    auto opened = OpenTheQuestDialog(
-        QuestContext{.world = world, .random = resources.cloth.random, .texts = resources.texts}, -1);
+    auto opened = OpenTheQuestDialog(QuestContext{.world = world,
+                                                  .quest = quest,
+                                                  .tables = world.Runtime().tables,
+                                                  .random = resources.cloth.random,
+                                                  .texts = resources.texts},
+                                     -1);
     // Q-C842: with the current quest outside the 200 records (the 255 of the wraparound, or one from the A1 from 200
     // on), the original reads the record past the object, memory MuRet does not model. From the packet, what is missing
     // from the dialog is discarded with a warning, without cutting the session: what was written so far stays.
@@ -140,9 +145,8 @@ Core::Expected<void, std::string> DressTheNewClass(Kernel::ActorState& actor,
 }
 } // namespace
 
-void ApplyQuestFlag(const Protocol::Quests::QuestFlag& flag, Kernel::WorldState& world)
+void ApplyQuestFlag(const Protocol::Quests::QuestFlag& flag, QuestState& quest)
 {
-    QuestState& quest = world.Runtime().quest;
     if (flag.index < quest.flags.size())
         quest.flags[flag.index] = flag.value;
 }
@@ -150,7 +154,8 @@ void ApplyQuestFlag(const Protocol::Quests::QuestFlag& flag, Kernel::WorldState&
 void ApplyQuestList(const Protocol::Quests::QuestList& list, const Kernel::WorldEntryResources& resources)
 {
     // 0x418e20: what the copy would write past the object (+0x21398) is discarded with a warning (Q-C1126).
-    if (const std::size_t outside = ApplyTheQuestList(resources.world, list.count, std::span(list.states));
+    if (const std::size_t outside =
+            ApplyTheQuestList(resources.world, resources.world.Runtime().quest, list.count, std::span(list.states));
         outside != 0)
         resources.log.Warning("el A0 copia {} bytes: se descartan los {} que pasan el objeto de las misiones (Q-C1126)",
                               list.count, outside);

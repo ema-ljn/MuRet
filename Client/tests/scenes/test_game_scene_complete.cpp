@@ -17,6 +17,7 @@
 #include "Protocol/FrontEnd/CharacterSelectResult.h"
 #include "Input/InputState.h"
 #include "Camera/GameCamera.h"
+#include "Effects/ModelEffects.h"
 #include "Models/Cloth.h"
 #include "Render/ModelVertex.h"
 #include "Render/TextureSlot.h"

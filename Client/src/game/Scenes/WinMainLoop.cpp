@@ -97,9 +97,9 @@ void StepWorldAmbience(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
     constexpr Audio::SoundId Wind{0}, Rain{1}, Forest{2}, Dungeon{3}, Tower{5}, Atlans{6}, Tarkan{7}, Icarus{0x14};
     const auto loop = [&runtime](Audio::SoundId id) { runtime.RequestSound(id, std::nullopt, true); };
     const Maps::MapId map = runtime.map;
-    switch (map)
+    switch (Maps::Number(map))
     {
-    case Maps::LorenciaMap:
+    case Maps::Number(Maps::LorenciaMap):
         if (runtime.heroCellLayer == 4)
         {
             runtime.StopSound(Wind, true);
@@ -112,30 +112,30 @@ void StepWorldAmbience(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
                 loop(Rain);
         }
         break;
-    case Maps::DungeonMap:
+    case Maps::Number(Maps::DungeonMap):
         loop(Dungeon);
         break;
-    case Maps::DeviasMap:
+    case Maps::Number(Maps::DeviasMap):
         if (runtime.heroCellLayer == 3 || runtime.heroCellLayer >= 10)
             runtime.StopSound(Wind, true);
         else
             loop(Wind);
         break;
-    case Maps::NoriaMap:
+    case Maps::Number(Maps::NoriaMap):
         loop(Wind);
         if (random.Next() % 512 == 0)
             runtime.RequestSound(Forest);
         break;
-    case Maps::LostTowerMap:
+    case Maps::Number(Maps::LostTowerMap):
         loop(Tower);
         break;
-    case Maps::AtlansMap:
+    case Maps::Number(Maps::AtlansMap):
         loop(Atlans);
         break;
-    case Maps::TarkanMap:
+    case Maps::Number(Maps::TarkanMap):
         loop(Tarkan);
         break;
-    case Maps::IcarusMap:
+    case Maps::Number(Maps::IcarusMap):
         loop(Icarus);
         if (random.Next() % 100 != 0)
             random.Discard(1);

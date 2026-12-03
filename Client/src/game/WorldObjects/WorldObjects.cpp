@@ -315,41 +315,41 @@ std::optional<WorldObjectCreationError> ApplyDirectMapCases(Kernel::WorldObject&
                                                             WorldObjectCreationContext* context)
 {
     const bool projection = context == nullptr;
-    switch (map)
+    switch (Maps::Number(map))
     {
-    case Maps::LorenciaMap:
+    case Maps::Number(Maps::LorenciaMap):
         ApplyLorenciaCases(object, type, registrations);
         return std::nullopt;
-    case Maps::DungeonMap:
+    case Maps::Number(Maps::DungeonMap):
         ApplyMapOneCases(object, type, registrations);
         return std::nullopt;
-    case Maps::DeviasMap:
+    case Maps::Number(Maps::DeviasMap):
         if (!ApplyMapTwoCases(object, type, registrations))
         {
             return WorldObjectCreationError::InvalidAngle;
         }
         return std::nullopt;
-    case Maps::NoriaMap:
+    case Maps::Number(Maps::NoriaMap):
         ApplyMapThreeCases(object, type, registrations);
         if (!projection && type == 322 && !EmitNoriaTowerEffects(object, context->services))
         {
             return WorldObjectCreationError::UnsupportedEffect;
         }
         return std::nullopt;
-    case Maps::AtlansMap:
+    case Maps::Number(Maps::AtlansMap):
         if (type == 39)
         {
             RegisterAuxiliaryObject(object, registrations);
             object.state.hiddenMesh = Kernel::HiddenObject;
         }
         return std::nullopt;
-    case Maps::TarkanMap:
+    case Maps::Number(Maps::TarkanMap):
         if (type == 78)
         {
             RegisterAuxiliaryObject(object, registrations);
         }
         return std::nullopt;
-    case Maps::LoginMap:
+    case Maps::Number(Maps::LoginMap):
         if (type == RedWhirlpool || type == DarkWhirlpool)
         {
             object.transform.position = WhirlpoolPlace;

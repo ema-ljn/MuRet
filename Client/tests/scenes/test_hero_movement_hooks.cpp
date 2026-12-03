@@ -6,6 +6,7 @@
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainHeights.h"
 #include "Data/Terrain/TerrainMapping.h"
+#include "Items/ItemsState.h"
 #include "Maps/MapId.h"
 #include "Ui/OldWindowRuntime.h"
 #include "Kernel/ActorState.h"
@@ -156,6 +157,8 @@ public:
     [[nodiscard]] HeroMovementContext Context(const Client::Movement::IHeroMovementHooks* hooks)
     {
         return {.world = *world,
+                .movement = world->Runtime().movement,
+                .floorItems = world->Runtime().items.floor,
                 .random = random,
                 .playerSkeleton = &skeleton,
                 .skills = &skills,

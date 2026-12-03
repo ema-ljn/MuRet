@@ -41,7 +41,6 @@
 #include "Pathfinding/TerrainWalls.h"
 #include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainHeight.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldObject.h"
@@ -95,9 +94,8 @@ constexpr std::uint16_t ObjectCellWord = 0x40;
 constexpr std::uint16_t FirstObjectWallWord = 2;
 constexpr std::string_view NoHooks = "0x59adf0: no hero movement hooks (Session::HeroMovementHooks)";
 
-Items::WalkTarget WalkTargetOf(const Kernel::WorldState& world)
+Items::WalkTarget WalkTargetOf(const GameMovementState& state)
 {
-    const GameMovementState& state = world.Runtime().movement;
     return {.x = state.targetX, .y = state.targetY};
 }
 
@@ -231,7 +229,6 @@ std::pair<std::int32_t, std::int32_t> EventWindowCursor(std::int32_t mouseX, std
 // 0x78abb00 at 0, SetCursorPos, 0x6c8dcc at 6 and the left button released (0x7d36874).
 Core::Expected<void, std::string> LeaveTheEventWindow(const HeroMovementContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (!context.sendEventWindowLeave)
         return Core::Unexpected(std::string("0x56b4e8: falta el servicio de envío del C1 03 97"));
     if (auto sent = context.sendEventWindowLeave(); !sent.HasValue())
@@ -242,7 +239,7 @@ Core::Expected<void, std::string> LeaveTheEventWindow(const HeroMovementContext&
     // 0x56b77f: SetCursorPos moves the Windows cursor; it stays requested for the platform.
     const auto [x, y] =
         EventWindowCursor(context.input.mouseX, context.input.mouseY, context.screen.width, context.screen.height);
-    runtime.movement.cursorWarpRequest = Core::PixelPoint{.x = x, .y = y};
+    context.movement.cursorWarpRequest = Core::PixelPoint{.x = x, .y = y};
     context.world.Mouse().updateTimeMax = EventWindowUpdateTimeMax;
     context.world.Mouse().leftHeld = false;
     return {};
@@ -298,7 +295,7 @@ Core::Expected<void, std::string> UseGroundClick(Kernel::ActorState& hero, const
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(context.terrain);
     if (!terrain.attributes)
         return Core::Unexpected(std::string("0x4eac00: falta TerrainWall para caminar"));
-    GameMovementState& state = context.world.Runtime().movement;
+    GameMovementState& state = context.movement;
     Kernel::MouseState& mouse = context.world.Mouse();
     if (hero.movement != 0)
     {
@@ -384,8 +381,7 @@ Core::Expected<void, std::string> SendTheElfCell(Kernel::ActorState& hero, const
 // does not read the third. Without arrows, MoveHero leaves there (Leave).
 Core::Expected<MoveHeroEnd, std::string> AttackTheChosen(Kernel::ActorState& hero, const HeroMovementContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GameMovementState& state = runtime.movement;
+    GameMovementState& state = context.movement;
     if (auto sent = SendTheElfCell(hero, context); !sent.HasValue())
         return Core::Unexpected(sent.Error());
     // IsAttackable already checked that the chosen one is in the pool (0x558bce).
@@ -468,7 +464,8 @@ Core::Expected<void, std::string> ArriveAtTheTarget(Kernel::ActorState& hero, co
             Items::InventoryMoveContext{.world = context.world,
                                         .random = context.random,
                                         .services = context.inventory != nullptr ? *context.inventory : NoServices},
-            hero.position, WalkTargetOf(context.world), Terrain::TerrainOrEmpty(context.terrain), context.fixedHeight);
+            hero.position, WalkTargetOf(context.movement), Terrain::TerrainOrEmpty(context.terrain),
+            context.fixedHeight);
     }
     return context.hooks->InteractOnArrival(hero, context);
 }
@@ -481,8 +478,7 @@ Core::Expected<void, std::string> ArriveAtTheTarget(Kernel::ActorState& hero, co
 Core::Expected<void, std::string> WalkToTheObject(Kernel::ActorState& hero, const HeroMovementContext& context,
                                                   std::int32_t entry)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GameMovementState& state = runtime.movement;
+    GameMovementState& state = context.movement;
     Kernel::WorldMap& map = context.world.Map();
     const Kernel::WorldObject* object = Kernel::RegisteredObject(map.objects, map.registrations, entry);
     if (object == nullptr)
@@ -525,8 +521,7 @@ Core::Expected<void, std::string> WalkToTheObject(Kernel::ActorState& hero, cons
 Core::Expected<void, std::string> WalkToTheNpc(Kernel::ActorState& hero, const HeroMovementContext& context,
                                                std::int32_t npc)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GameMovementState& state = runtime.movement;
+    GameMovementState& state = context.movement;
     if (npc < 0 || static_cast<std::size_t>(npc) >= context.world.Actors().size())
         return Core::Unexpected(std::format("0x59dad9: el NPC elegido {} está fuera de la tabla de personajes", npc));
     if ((hero.flags7c & NpcTalkBlockedFlag) != NpcTalkBlockedFlag)
@@ -566,12 +561,11 @@ Core::Expected<void, std::string> WalkToTheNpc(Kernel::ActorState& hero, const H
 Core::Expected<void, std::string> WalkToTheFloorItem(Kernel::ActorState& hero, const HeroMovementContext& context,
                                                      std::int32_t index)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GameMovementState& state = runtime.movement;
+    GameMovementState& state = context.movement;
     if (index < 0 || index >= Items::FloorItemCount)
         return Core::Unexpected(std::format("0x59dc82: el ítem del piso {} está fuera de la tabla 0x77f46c8", index));
     hero.movementType = PickUpMovement;
-    runtime.items.floor.chosen = index;
+    context.floorItems.chosen = index;
     const glm::vec3& position = context.world.DrawTail().floorItems[static_cast<std::size_t>(index)].position;
     const auto x = Math::OriginalFtolLow(static_cast<double>(position.x) * CellReciprocal);
     const auto y = Math::OriginalFtolLow(static_cast<double>(position.y) * CellReciprocal);
@@ -599,7 +593,7 @@ Core::Expected<void, std::string> WalkToTheFloorItem(Kernel::ActorState& hero, c
         Items::InventoryMoveContext{.world = context.world,
                                     .random = context.random,
                                     .services = context.inventory != nullptr ? *context.inventory : NoServices},
-        hero.position, WalkTargetOf(context.world), Terrain::TerrainOrEmpty(context.terrain), context.fixedHeight);
+        hero.position, WalkTargetOf(context.movement), Terrain::TerrainOrEmpty(context.terrain), context.fixedHeight);
     hero.movementType = 0;
     return picked;
 }
@@ -609,7 +603,7 @@ Core::Expected<void, std::string> WalkToTheFloorItem(Kernel::ActorState& hero, c
 // hero's cells (y, then x) and the path (0x4eac00): with it, 0x56acd0.
 Core::Expected<void, std::string> FollowTheChosen(Kernel::ActorState& hero, const HeroMovementContext& context)
 {
-    GameMovementState& state = context.world.Runtime().movement;
+    GameMovementState& state = context.movement;
     const std::int32_t followed = state.followTarget;
     if (followed == -1)
         return {};
@@ -646,8 +640,7 @@ Core::Expected<void, std::string> FollowTheChosen(Kernel::ActorState& hero, cons
 
 Core::Expected<MoveHeroEnd, std::string> ProcessInput(Kernel::ActorState& hero, const HeroMovementContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    GameMovementState& state = runtime.movement;
+    GameMovementState& state = context.movement;
     Kernel::MouseState& mouse = context.world.Mouse();
     // 0x59b846..0x59b85a: the editor mode (0x77f3b18) and the UI mouse (0x775857c) also skip the sum.
     if (state.inputBlocked || context.world.GameUi().mouseOnUi != 0)
@@ -766,21 +759,20 @@ void PublishHeroLayer(const Kernel::ActorState& hero, std::int32_t& heroCellLaye
     const auto index = static_cast<std::size_t>(std::clamp<std::int64_t>(raw, 0, 65535));
     heroCellLayer = terrain.mapping->layer1[index];
 }
-std::int32_t StepTheCounter(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random)
+std::int32_t StepTheCounter(GameMovementState& movement, Crt::CrtRandom& random)
 {
     {
-        const Models::LogicalAccess access(runtime.movement.warpDepth, random, Models::SmallLogicalCloseRandoms);
-        if (runtime.movement.warpCounter > 0)
-            --runtime.movement.warpCounter;
+        const Models::LogicalAccess access(movement.warpDepth, random, Models::SmallLogicalCloseRandoms);
+        if (movement.warpCounter > 0)
+            --movement.warpCounter;
     }
-    const Models::LogicalAccess access(runtime.movement.warpDepth, random, Models::SmallLogicalCloseRandoms);
-    return runtime.movement.warpCounter;
+    const Models::LogicalAccess access(movement.warpDepth, random, Models::SmallLogicalCloseRandoms);
+    return movement.warpCounter;
 }
 Core::Expected<void, std::string> MoveTheHero(Kernel::ActorState& hero, const HeroMovementContext& context)
 {
     if (hero.movement == 0)
         return {};
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(context.terrain);
     const auto stopContext = StopContextForActor(hero, context, terrain, "0x4f37c0: falta Player.bmd");
     if (!stopContext.HasValue())
@@ -806,8 +798,8 @@ Core::Expected<void, std::string> MoveTheHero(Kernel::ActorState& hero, const He
         const auto yaw = Math::OriginalFtolLow(hero.angles.z);
         if (!yaw)
             return Core::Unexpected(std::string("0x59b2d2: ángulo de llegada fuera del perfil ftol"));
-        runtime.movement.arrivalYaw = *yaw;
-        runtime.movement.movementTarget = 0;
+        context.movement.arrivalYaw = *yaw;
+        context.movement.movementTarget = 0;
         // 0x59b2e4..0x59b2f7: 0x5650c0(hero, hero, 0). With +0x379 at 0 it leaves through the table, without
         // interaction or rand(); 1 picks up the chosen floor item (CL9 milestone 5), 2 talks to the NPC (CL9 milestone
         // 2) and 3 hits (CL9 milestone 3).
@@ -817,7 +809,7 @@ Core::Expected<void, std::string> MoveTheHero(Kernel::ActorState& hero, const He
     if (!terrain.heights || !terrain.attributes)
         return Core::Unexpected(std::string("0x508a80: falta terreno para mover al héroe"));
     return Actors::UpdateActorPosition(
-        hero, {runtime, context.world.CurrentMap(), context.random, [&](float x, float y)
+        hero, {context.world.Runtime(), context.world.CurrentMap(), context.random, [&](float x, float y)
                { return Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, x, y, context.fixedHeight); }});
 }
 
@@ -896,7 +888,6 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
 {
     if (context.hooks == nullptr)
         return Core::Unexpected(std::string(NoHooks));
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::ActorState& hero = context.world.Hero();
     // In the game, StepTheDialogs already did it this step: here nothing changes.
     Kernel::LatchTheLeftButton(context.world.Mouse(), context.input.leftPressed, context.input.leftDown);
@@ -917,7 +908,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
         return {};
     if (hero.dying != 0 || (hero.flags78 & FrozenHeroFlag) != 0)
         return {};
-    if (StepTheCounter(runtime, context.random) > Kernel::WaitDrawThreshold)
+    if (StepTheCounter(context.movement, context.random) > Movement::WaitDrawThreshold)
         return {};
     if (auto named = NameTheChosen(context.world, *context.hooks); !named.HasValue())
         return named;
@@ -932,7 +923,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
         // 0x59b357: IsOpen(0x40000) no saca rand().
         const auto facing =
             StepHeroFacing({.hero = hero,
-                            .movement = runtime.movement,
+                            .movement = context.movement,
                             .secondGuildOpen = context.hooks->IsPanelOpen(context, Ui::SecondGuildPanel),
                             .mouseOnUi = context.world.GameUi().mouseOnUi,
                             .mouseX = context.input.mouseX,
@@ -948,6 +939,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
     if (context.gates)
     {
         const auto gate = CheckGameGates({.world = context.world,
+                                          .movement = context.movement,
                                           .gates = *context.gates,
                                           .random = context.random,
                                           .ticksMs = context.input.ticksMs,

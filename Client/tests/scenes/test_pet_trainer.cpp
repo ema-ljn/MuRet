@@ -165,7 +165,7 @@ public:
                                                                            .mouseY = y,
                                                                            .inventory = &services,
                                                                            .sendNpcWindow = Sender()},
-                                                             panels);
+                                                             panels, world->Runtime().items);
             });
         return stepped;
     }

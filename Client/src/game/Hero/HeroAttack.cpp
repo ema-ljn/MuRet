@@ -26,7 +26,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Skills/Skill55cbc0.h"
 #include "Skills/Skill55faa0.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
 #include "Pathfinding/TerrainWalls.h"
@@ -261,9 +260,8 @@ Skills::HeroSkillContext SkillContextOf(const HeroArrivalContext& context)
 Core::Expected<void, std::string> UseTheSkillOnArrival(Kernel::ActorState& hero, const HeroArrivalContext& context)
 {
     Kernel::WorldState& world = context.combat.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     auto& random = context.combat.random;
-    const Movement::WeaponSkillRequest request = runtime.movement.weaponSkill;
+    const Movement::WeaponSkillRequest request = context.movement.weaponSkill;
     // 0x56601f..0x566106: with the byte at 0x7758580, the 0x7758584 slot of the own record; otherwise 0x7758584 whole.
     // The record is opened and closed either way.
     std::uint32_t skill = 0;
@@ -304,8 +302,8 @@ Core::Expected<void, std::string> UseTheSkillOnArrival(Kernel::ActorState& hero,
         Math::OriginalFtolLow(static_cast<double>(victim.position.y) * static_cast<double>(CellReciprocal));
     if (!cellX || !cellY)
         return Core::Unexpected(std::string("0x56617c: la celda del blanco de la skill fuera del perfil ftol"));
-    runtime.movement.targetX = std::bit_cast<std::uint32_t>(*cellX);
-    runtime.movement.targetY = std::bit_cast<std::uint32_t>(*cellY);
+    context.movement.targetX = std::bit_cast<std::uint32_t>(*cellX);
+    context.movement.targetY = std::bit_cast<std::uint32_t>(*cellY);
     // 0x566194..0x5661f0: the distance to the cell's center against the range · 120.0000076 (0x55b6f0's) or · 100, on
     // the x87. TEST AH, 1: with C0 (less or unordered) it is out; equal is in range (Q-C1216).
     const bool castsAtTheTarget = kind == ArrivalSkillKind::AtTheTarget;
@@ -346,9 +344,8 @@ Core::Expected<void, std::string> UseTheSkillOnArrival(Kernel::ActorState& hero,
 Core::Expected<void, std::string> AttackOnArrival(Kernel::ActorState& hero, const HeroArrivalContext& context)
 {
     Kernel::WorldState& world = context.combat.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const float range = AttackRange(hero, context);
-    const std::int32_t target = runtime.movement.attackTarget;
+    const std::int32_t target = context.movement.attackTarget;
     if (target == -1)
         return {};
     // 0x565278..0x5652a6: the second argument (the hero) already hitting does not hit again; from 0x22 to 0x97, only
@@ -374,8 +371,8 @@ Core::Expected<void, std::string> AttackOnArrival(Kernel::ActorState& hero, cons
     const auto cellY = Math::OriginalFtolLow(static_cast<double>(victim.position.y) * CellScale);
     if (!cellX || !cellY)
         return Core::Unexpected(std::string("0x5652d0: la celda del blanco fuera del perfil ftol"));
-    runtime.movement.targetX = std::bit_cast<std::uint32_t>(*cellX);
-    runtime.movement.targetY = std::bit_cast<std::uint32_t>(*cellY);
+    context.movement.targetX = std::bit_cast<std::uint32_t>(*cellX);
+    context.movement.targetY = std::bit_cast<std::uint32_t>(*cellY);
     if (hero.safeZone != 0)
         return {};
     // 0x5652fb..0x565347: the distance to the cell's center, on the x87, against the range · 100. Less, equal or
@@ -490,13 +487,12 @@ bool OnAMount(const Kernel::ActorState& hero)
 Core::Expected<void, std::string> UseTheObjectOnArrival(Kernel::ActorState& hero, const HeroArrivalContext& context)
 {
     Kernel::WorldState& world = context.combat.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     auto& random = context.combat.random;
     Kernel::ActorState& published = world.Hero();
     // 0x5695b4..0x569842: the published hero's X (+0x41c) and Y (+0x420) against the object's cell (0x77e1ba8 and
     // 0x77e1bac), and again the farther axis (Y when they tie): more than one cell away, nothing.
-    const auto targetX = std::bit_cast<std::int32_t>(runtime.movement.targetX);
-    const auto targetY = std::bit_cast<std::int32_t>(runtime.movement.targetY);
+    const auto targetX = std::bit_cast<std::int32_t>(context.movement.targetX);
+    const auto targetY = std::bit_cast<std::int32_t>(context.movement.targetY);
     const std::int32_t x = ReadTheCell(published.cellXAccesses, published.cellX, random);
     const std::int32_t y = ReadTheCell(published.cellYAccesses, published.cellY, random);
     const std::int32_t distance =

@@ -16,7 +16,7 @@
 #include "Kernel/NpcGrids.h"
 #include "Kernel/MouseState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
+#include "Items/ItemsState.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameUiState.h"
 #include "Ui/MessageArea.h"
@@ -273,7 +273,7 @@ Core::Expected<PetRecoveryQuote, std::string> QuoteThePetRecovery(const PetQuote
         return Core::Unexpected(std::format("0x44b306: 0x44b190 con {} lee la mascota del buffer", button + 1));
     const Pet& pet = Pets[button];
     if (context.writesGlobals)
-        context.world.Runtime().items.field78abb10 = 0;
+        context.itemsState.field78abb10 = 0;
     bool found = false;
     auto repair = PriceThePet(context, pet, found);
     if (!repair.HasValue())
@@ -298,14 +298,15 @@ Core::Expected<PetRecoveryQuote, std::string> QuoteThePetRecovery(const PetQuote
         .price = price, .line = PetQuoteLine::Cost, .number = priced ? priced->text : std::string{}};
 }
 
-Core::Expected<void, std::string> StepTheTrainer(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Core::Expected<void, std::string> StepTheTrainer(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
+                                                 Items::ItemsState& items)
 {
     switch (context.world.Panels().delegated.trainer)
     {
     case TrainerMenuMode:
         return StepTheTrainerMenu(context, panels);
     case TrainerRecoveryMode:
-        return StepThePetRecovery(context);
+        return StepThePetRecovery(context, items);
     case TrainerBoxMode:
         return StepTheTrainerBox(context, panels);
     case IdleMode:
@@ -346,7 +347,7 @@ Core::Expected<void, std::string> StepTheTrainerMenu(const Ui::GameUiContext& co
     return {};
 }
 
-Core::Expected<void, std::string> StepThePetRecovery(const Ui::GameUiContext& context)
+Core::Expected<void, std::string> StepThePetRecovery(const Ui::GameUiContext& context, Items::ItemsState& items)
 {
     Kernel::MouseState& mouse = context.world.Mouse();
     if (Inside(context, SmallWindow))
@@ -366,6 +367,7 @@ Core::Expected<void, std::string> StepThePetRecovery(const Ui::GameUiContext& co
     const Pet& pet = Pets[*pressed];
     auto quoted =
         QuoteThePetRecovery(PetQuoteContext{.world = context.world,
+                                            .itemsState = items,
                                             .random = context.random,
                                             .ownRecordDepth = context.world.OwnRecordDepth(),
                                             .items = context.inventory != nullptr ? context.inventory->items : nullptr},

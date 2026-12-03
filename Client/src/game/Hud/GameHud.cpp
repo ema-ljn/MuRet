@@ -1750,7 +1750,8 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
     if (auto bar = DrawTheMainBar(frame); !bar.HasValue())
         return bar;
     // 30. 0x5e9b10, which starts with the keypad's mode (0x78abb20).
-    if (auto keypad = Warehouse::DrawTheKeypad(frame.context); !keypad.HasValue())
+    if (auto keypad = Warehouse::DrawTheKeypad(frame.context, frame.context.world.Runtime().npcWindows);
+        !keypad.HasValue())
         return keypad;
     // 31. With no window, 0x4125b0.
     return CastleSiege::DrawTheBattlePanel(context);

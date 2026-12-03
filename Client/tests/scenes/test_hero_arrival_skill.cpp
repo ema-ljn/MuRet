@@ -139,6 +139,7 @@ struct ArrivingHero
     Client::Hero::HeroArrivalContext Arrival()
     {
         return {.combat = {.world = world, .random = random, .playerSkeleton = &skeleton, .terrain = &terrain},
+                .movement = world.Runtime().movement,
                 .skills = &skills,
                 .tickCount = [this] { return ticks; },
                 .sendSkill = [this](Client::Protocol::Outgoing outgoing) { Send(std::move(outgoing)); }};

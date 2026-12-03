@@ -300,6 +300,11 @@ The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in pa
 - [x] AR6.4a: the kernel's plain fields.
 - [x] AR6.4b: the shared states, through the world.
 - [x] AR6.4c: the Kernel's states, through the world.
+- [x] AR6.4d: the leaves. Movement's contexts carry its `GameMovementState` (and the floor item a walk picks up), and
+      the hero's arrival takes it from them; the pet trainer takes the inventory's state and the castle's taxes, the
+      warehouse keypad the NPC windows' state, and the fauna asks the world for its sounds. A caller in a later group
+      passes `world.Runtime().<state>` until its own group. The wait's thresholds move next to the counter they
+      compare (`Movement::WaitDrawThreshold`, `Movement::WorldLoadingWait`).
 
 **AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
 `WorldRuntime.h` is gone (if Decision 2 keeps it in).

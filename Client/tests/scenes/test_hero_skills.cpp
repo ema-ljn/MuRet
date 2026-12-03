@@ -32,6 +32,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Items/ItemsState.h"
 #include "Maps/MapId.h"
 #include "support/LentWorld.h"
 #include "support/PlayerActors.h"
@@ -1452,7 +1453,10 @@ TEST(HeroSkillsTest, MovementForwardsTheModelOfTheTransformedElfShot)
     tested->Hero().type = 0x28;
     tested->Hero().animation.action = 0;
     const Client::Session::HeroMovementHooks hooks{};
-    Client::Movement::HeroMovementContext context{.world = tested->world, .random = tested->random};
+    Client::Movement::HeroMovementContext context{.world = tested->world,
+                                                  .movement = tested->world.Runtime().movement,
+                                                  .floorItems = tested->world.Runtime().items.floor,
+                                                  .random = tested->random};
     context.hooks = &hooks;
     context.input.ticksMs = tested->ticks;
     context.input.worldTime = tested->worldTime;

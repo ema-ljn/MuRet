@@ -126,7 +126,7 @@ Core::Expected<void, std::string> FinishTeleport(const Kernel::WorldEntryResourc
     {
         const Models::LogicalAccess wait(runtime.movement.warpDepth, resources.cloth.random,
                                          Models::SmallLogicalCloseRandoms);
-        runtime.movement.warpCounter = Kernel::WaitDrawThreshold;
+        runtime.movement.warpCounter = Movement::WaitDrawThreshold;
     }
     resources.world.Mouse().updateTime = 0;
     resources.world.Mouse().updateTimeMax = 6;

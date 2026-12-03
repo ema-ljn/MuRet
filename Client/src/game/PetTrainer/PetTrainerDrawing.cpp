@@ -1,7 +1,6 @@
 #include "PetTrainer/PetTrainerDrawing.h"
 
 #include "Actors/ActorName.h"
-#include "CastleSiege/CastleSiegeState.h"
 #include "Core/Expected.h"
 #include "Math/X87.h"
 #include "Models/LogicalAccess.h"
@@ -17,7 +16,7 @@
 #include "Kernel/NpcGrids.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "PetTrainer/PetTrainer.h"
-#include "Kernel/WorldRuntime.h"
+#include "Kernel/CastleTaxes.h"
 #include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
@@ -343,7 +342,7 @@ Core::Expected<std::string, std::string> ThePriceLine(const Ui::GameHudContext& 
 }
 
 // 0x44c850: recovering the horse or the raven.
-Core::Expected<void, std::string> DrawTheRecovery(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheRecovery(Ui::GameHudContext& context, Items::ItemsState& items)
 {
     DrawTheSmallBack(
         context, {static_cast<float>(RecoveryButtonTop), static_cast<float>(RecoveryButtonTop + RecoveryButtonStep)});
@@ -365,6 +364,7 @@ Core::Expected<void, std::string> DrawTheRecovery(Ui::GameHudContext& context)
         SelectFont(context, hovered ? FontKind::Bold : FontKind::Normal);
         // 0x44ca98: 0x44b190(button + 1, buffer).
         auto quote = QuoteThePetRecovery(PetQuoteContext{.world = context.world,
+                                                         .itemsState = items,
                                                          .random = context.random,
                                                          .ownRecordDepth = context.ownRecordDepth,
                                                          .items = context.items,
@@ -443,7 +443,7 @@ Core::Expected<float, std::string> DrawTheMixName(Ui::GameHudContext& context, s
 }
 
 // 0x44d680
-Core::Expected<void, std::string> DrawTheBox(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheBox(Ui::GameHudContext& context, const Kernel::CastleTaxes& taxes)
 {
     Render::SpriteBatch& sprites = context.sprites;
     Kernel::HudState& hud = context.hud;
@@ -475,8 +475,7 @@ Core::Expected<void, std::string> DrawTheBox(Ui::GameHudContext& context)
     if (!mix.HasValue())
         return Core::Unexpected(mix.Error());
     DrawTitle(context, BoxTitleLeft, BoxTitleTop, title.Value());
-    auto tax =
-        Fits(Crt::Sprintf(taxFormat.Value(), context.world.Runtime().castleSiege.taxes.chaosBox), TaxRoom, "0x44d8b4");
+    auto tax = Fits(Crt::Sprintf(taxFormat.Value(), taxes.chaosBox), TaxRoom, "0x44d8b4");
     if (!tax.HasValue())
         return Core::Unexpected(tax.Error());
     DrawTitle(context, BoxTitleLeft, BoxTaxTop, tax.Value());
@@ -501,7 +500,7 @@ Core::Expected<void, std::string> DrawTheBox(Ui::GameHudContext& context)
         auto priceFormat = TextOf(context, PriceText, "0x44da80");
         if (!priceFormat.HasValue())
             return Core::Unexpected(priceFormat.Error());
-        const std::string taxed = ChaosMix::TaxedPriceText(price, context.world.Runtime().castleSiege.taxes.chaosBox);
+        const std::string taxed = ChaosMix::TaxedPriceText(price, taxes.chaosBox);
         const std::string plain = ChaosMix::ThousandsText(price);
         auto line = Fits(Crt::Sprintf(priceFormat.Value(), std::string_view(taxed), std::string_view(plain)), LineRoom,
                          "0x44da80");
@@ -535,16 +534,17 @@ Core::Expected<void, std::string> DrawTheBox(Ui::GameHudContext& context)
 }
 } // namespace
 
-Core::Expected<void, std::string> DrawTheTrainer(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheTrainer(Ui::GameHudContext& context, Items::ItemsState& items,
+                                                 const Kernel::CastleTaxes& taxes)
 {
     switch (context.world.Panels().delegated.trainer)
     {
     case TrainerMenuMode:
         return DrawTheMenu(context);
     case TrainerRecoveryMode:
-        return DrawTheRecovery(context);
+        return DrawTheRecovery(context, items);
     case TrainerBoxMode:
-        return DrawTheBox(context);
+        return DrawTheBox(context, taxes);
     case IdleMode:
     default:
         return {};

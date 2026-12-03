@@ -28,7 +28,7 @@ struct TerrainLighting;
 } // namespace Client::Terrain
 namespace Client::Kernel
 {
-struct WorldRuntime;
+class WorldState;
 } // namespace Client::Kernel
 
 namespace Client::Fauna
@@ -58,7 +58,7 @@ struct FaunaStepContext
     // boundary; the binding does not fabricate that precondition.
     const Models::Skeleton* prefixModel = nullptr;
     float fixedHeight = 1200;
-    Kernel::WorldRuntime* runtime = nullptr;
+    Kernel::WorldState* world = nullptr;
 };
 // 0x6370ea/0x6370ef. A single CRT; the views point to the owner's physical slots.
 [[nodiscard]] Core::Expected<void, std::string> StepGameBirds(FaunaStepContext& context);

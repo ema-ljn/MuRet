@@ -130,11 +130,11 @@ namespace
 using Client::Crt::CrtRandom;
 using Client::FrontEnd::SessionState;
 using Client::Kernel::SceneId;
-using Client::Kernel::WaitDrawThreshold;
-using Client::Kernel::WorldLoadingWait;
 using Client::Kernel::WorldRuntime;
 using Client::Kernel::WorldState;
 using Client::Models::ClothWorld;
+using Client::Movement::WaitDrawThreshold;
+using Client::Movement::WorldLoadingWait;
 using Client::Scenes::GameScene;
 using Client::Scenes::SceneContext;
 using Client::Session::ModuleStates;

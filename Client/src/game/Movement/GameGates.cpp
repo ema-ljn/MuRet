@@ -10,7 +10,6 @@
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Movement/GameMovementState.h"
 
@@ -45,21 +44,18 @@ bool ContainsWithAccesses(const Tables::GateRecord& gate, Kernel::ActorState& he
 
 std::int32_t ReadWait(const GameGateContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const Models::LogicalAccess access(runtime.movement.warpDepth, context.random, Models::SmallLogicalCloseRandoms);
-    return runtime.movement.warpCounter;
+    const Models::LogicalAccess access(context.movement.warpDepth, context.random, Models::SmallLogicalCloseRandoms);
+    return context.movement.warpCounter;
 }
 
 void WriteWait(std::int32_t value, const GameGateContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const Models::LogicalAccess access(runtime.movement.warpDepth, context.random, Models::SmallLogicalCloseRandoms);
-    runtime.movement.warpCounter = value;
+    const Models::LogicalAccess access(context.movement.warpDepth, context.random, Models::SmallLogicalCloseRandoms);
+    context.movement.warpCounter = value;
 }
 
 Movement::GateDecision DecideGate(std::size_t index, const Tables::GateRecord& gate, const GameGateContext& context)
 {
-    const Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::ActorState& hero = context.world.Hero();
     const Kernel::OwnCharacterRecord& own = context.world.OwnCharacter();
     const Movement::GateCheckState state{.x = hero.cellX,
@@ -71,11 +67,11 @@ Movement::GateDecision DecideGate(std::size_t index, const Tables::GateRecord& g
                                          .wings = static_cast<std::int16_t>(own.equipment[WingsSlot].id),
                                          .alternateMount = context.alternateMount,
                                          .alternateMountActive = context.world.Cursor().count > 0,
-                                         .warpCounter = runtime.movement.warpCounter,
-                                         .elapsedMs = context.ticksMs - runtime.movement.lastTeleportMs,
+                                         .warpCounter = context.movement.warpCounter,
+                                         .elapsedMs = context.ticksMs - context.movement.lastTeleportMs,
                                          .heroGateBlocked = hero.byte399 != 0,
-                                         .requestBlocked = runtime.movement.gateRequestBlocked != 0,
-                                         .warpPending = runtime.movement.warpPending};
+                                         .requestBlocked = context.movement.gateRequestBlocked != 0,
+                                         .warpPending = context.movement.warpPending};
     return Movement::CheckGate(index, gate, state);
 }
 
@@ -96,17 +92,16 @@ bool PassesSilentLevelCheck(std::size_t index, const Tables::GateRecord& gate, c
 Core::Expected<void, std::string> SendGate(std::uint8_t index, const Tables::GateRecord& gate,
                                            const GameGateContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (index == 0)
     {
-        runtime.movement.gateRequestBlocked = 1; // 0x59a477, before SendPacket.
+        context.movement.gateRequestBlocked = 1; // 0x59a477, before SendPacket.
     }
     if (!context.requestGate)
     {
         return Core::Unexpected(std::string("0x599ef0: falta el servicio de envío del pedido de gate"));
     }
     context.requestGate(index);
-    WriteWait(Kernel::WorldLoadingWait, context); // 0x59ac6c, after sending and before the macros.
+    WriteWait(Movement::WorldLoadingWait, context); // 0x59ac6c, after sending and before the macros.
     const auto destination = Tables::ReadGateRecord(context.gates, gate.target);
     if (!destination)
     {
@@ -120,16 +115,15 @@ Core::Expected<void, std::string> SendGate(std::uint8_t index, const Tables::Gat
         if (auto saved = context.saveOptionsAndMacros(); !saved.HasValue())
             return saved;
     }
-    runtime.movement.warpPending = true;
+    context.movement.warpPending = true;
     context.world.SelectedTargets().fill(-1);
-    runtime.movement.movementTarget = 0;
+    context.movement.movementTarget = 0;
     return {};
 }
 
 Core::Expected<Movement::GateDecision, std::string> ApplyEligibleGate(std::size_t index, const Tables::GateRecord& gate,
                                                                       const GameGateContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     // 0x59a172..0x59adc7: stays open during the send, counter and resets, and closes at the end.
     const Models::LogicalAccess access(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     Movement::GateDecision decision = DecideGate(index, gate, context);
@@ -146,7 +140,7 @@ Core::Expected<Movement::GateDecision, std::string> ApplyEligibleGate(std::size_
     static_cast<void>(ReadWait(context));
     if (decision.clearWarpPending)
     {
-        runtime.movement.warpPending = false;
+        context.movement.warpPending = false;
     }
     if (decision.request)
     {

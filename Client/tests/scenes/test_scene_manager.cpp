@@ -1176,7 +1176,7 @@ TEST(SceneManagerTest, TheMosaicStaysUntilTheCounterIsThirty)
         }
     };
     ASSERT_TRUE(manager.Start(SceneId::WorldLoading).HasValue());
-    EXPECT_EQ(world.Runtime().movement.warpCounter, Client::Kernel::WorldLoadingWait);
+    EXPECT_EQ(world.Runtime().movement.warpCounter, Client::Movement::WorldLoadingWait);
     draw();
     ASSERT_EQ(target.frames.size(), 1u);
     EXPECT_EQ(target.frames[0].events.size(), 4u) << "el mosaico";
@@ -1436,7 +1436,7 @@ TEST(SceneManagerTest, GameSelectionGameHoldsAndReloadsAgain)
     choose = true;
     manager.Step(input);
     ASSERT_EQ(manager.Current(), SceneId::WorldLoading);
-    EXPECT_EQ(world.Runtime().movement.warpCounter, Client::Kernel::WorldLoadingWait);
+    EXPECT_EQ(world.Runtime().movement.warpCounter, Client::Movement::WorldLoadingWait);
     draw();
     ASSERT_EQ(target.frames.size(), 3u);
     EXPECT_EQ(target.frames[2].events.size(), 4u) << "el mosaico, otra vez";

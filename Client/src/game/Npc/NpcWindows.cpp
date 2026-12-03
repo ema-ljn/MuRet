@@ -1,5 +1,6 @@
 #include "Npc/NpcWindows.h"
 
+#include "CastleSiege/CastleSiegeState.h"
 #include "Core/Expected.h"
 #include "Core/PixelPoint.h"
 #include "Crt/CrtRandom.h"
@@ -21,6 +22,7 @@
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
+#include "Ui/GameHudContext.h"
 #include "Ui/PanelRegistry.h"
 #include "Kernel/ItemState.h"
 #include "Ui/GameUiState.h"
@@ -113,7 +115,8 @@ Core::Expected<void, std::string> NpcPanels::Draw(Ui::PanelId window, Ui::GameHu
         return ChaosMix::DrawTheChaosBox(context, panels);
     case Ui::TrainerPanel:
         // 0x5f75b7: 0x44b510, which checks the mode.
-        return PetTrainer::DrawTheTrainer(context);
+        return PetTrainer::DrawTheTrainer(context, context.world.Runtime().items,
+                                          context.world.Runtime().castleSiege.taxes);
     case Ui::WarehousePanel:
         // 0x5f4e30, which starts with its IsOpen (no rand()).
         return DrawTheWarehouse(context, panels);

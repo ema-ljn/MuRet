@@ -48,6 +48,7 @@
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
 #include "support/EffectTextures.h"
+#include "support/FakeSceneFrameHooks.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
 #include "support/PlayerActors.h"
@@ -147,8 +148,9 @@ protected:
         m_state.RetainTerrain(LoginMap, std::move(terrain).Value());
         m_cameraInput.map = LoginMap;
         ASSERT_NO_FATAL_FAILURE(m_online.LogIn());
-        m_manager.emplace([this](SceneId id) { return MakeScene(id); }, m_target, m_online.clock,
-                          [this] { return m_online.session.Poll(); }, m_online.log);
+        m_hooks.pollNetwork = [this] { return m_online.session.Poll(); };
+        m_manager.emplace([this](SceneId id) { return MakeScene(id); }, m_target, m_online.clock, m_hooks,
+                          m_online.log);
     }
 
     std::unique_ptr<Client::Scenes::IScene> MakeScene(SceneId id)
@@ -219,6 +221,7 @@ protected:
     Client::Tests::LoggedInSession m_online{&m_resources};
     float m_loginConstructorHeight = 0.0f;
     // Destroyed first: Leave keeps the tables before the state and the store go away.
+    Client::Tests::FakeSceneFrameHooks m_hooks;
     std::optional<Client::Scenes::SceneManager> m_manager;
 };
 

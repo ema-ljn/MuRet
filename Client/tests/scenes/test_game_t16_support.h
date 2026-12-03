@@ -29,6 +29,7 @@
 #include "Camera/GameCamera.h"
 #include "support/Bytes.h"
 #include "support/FakeClock.h"
+#include "support/FakeSceneFrameHooks.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
 #include "support/LentWorld.h"
@@ -217,10 +218,10 @@ protected:
 
     void OpenManagedScene()
     {
-        m_manager = std::make_unique<Scenes::SceneManager>(
-            [this](Kernel::SceneId id) { return MakeScene(id); }, m_target, m_clock,
-            [this]() { return m_online->session.Poll(); }, m_log,
-            [this]() { return std::exchange(m_world->Runtime().orderedScene, std::nullopt); });
+        m_hooks.pollNetwork = [this]() { return m_online->session.Poll(); };
+        m_hooks.takeSceneOrder = [this]() { return std::exchange(m_world->Runtime().orderedScene, std::nullopt); };
+        m_manager = std::make_unique<Scenes::SceneManager>([this](Kernel::SceneId id) { return MakeScene(id); },
+                                                           m_target, m_clock, m_hooks, m_log);
         ASSERT_TRUE(m_manager->Start(Kernel::SceneId::Game).HasValue());
     }
 
@@ -324,6 +325,7 @@ protected:
     RecordingFrameTarget m_target;
     std::unique_ptr<Scenes::GameScene> m_ownedScene;
     Scenes::GameScene* m_scene = nullptr;
+    FakeSceneFrameHooks m_hooks;
     std::unique_ptr<Scenes::SceneManager> m_manager;
 };
 } // namespace Client::Tests::T16

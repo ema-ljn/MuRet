@@ -34,6 +34,7 @@
 #include "Session/ModuleStates.h"
 #include "WorldObjects/WorldObjectsState.h"
 #include "support/FakeClock.h"
+#include "support/FakeSceneFrameHooks.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
 #include "support/KalimaWaves.h"
@@ -92,6 +93,7 @@ struct FrameFixture
     // The hero's step reads its skill from Skill.bmd (0x5526f0); these tests do not look at skills.
     Client::Tables::SkillTable skills{std::vector<std::byte>(Client::Tables::SkillTableSize)};
     Client::Tests::RecordingFrameTarget target;
+    Client::Tests::FakeSceneFrameHooks hooks;
     std::unique_ptr<Client::Scenes::GameScene> scene;
 };
 class GameSceneTailIntegrationTest : public Client::Tests::GoldenDataTest
@@ -155,6 +157,7 @@ protected:
     std::unique_ptr<Client::Scenes::SceneManager> MakeManager(Client::Kernel::SceneId first)
     {
         auto& frame = *m_frame;
+        frame.hooks.beforeSceneFrame = [this](Client::Core::Duration now) { PublishFrame(now); };
         auto manager = std::make_unique<Client::Scenes::SceneManager>(
             [&](Client::Kernel::SceneId id) -> std::unique_ptr<Client::Scenes::IScene>
             {
@@ -164,9 +167,7 @@ protected:
                     return std::make_unique<Client::Scenes::WorldLoadingScene>(Context());
                 return nullptr;
             },
-            frame.target, frame.clock, []() -> Client::Core::Expected<void, std::string> { return {}; }, frame.log,
-            []() -> std::optional<Client::Kernel::SceneId> { return std::nullopt; },
-            [this](Client::Core::Duration now) { PublishFrame(now); });
+            frame.target, frame.clock, frame.hooks, frame.log);
         EXPECT_TRUE(manager->Start(first).HasValue());
         return manager;
     }

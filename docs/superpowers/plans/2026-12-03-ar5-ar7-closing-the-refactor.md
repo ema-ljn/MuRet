@@ -188,10 +188,16 @@ unlike the game, whose state is in `GameFrame`, they read the scene's private st
 **Branch** `refactor/ar5.4-scene-hooks`, on AR5.3. **Files:** `Scenes/SceneManager.{h,cpp}`, a new
 `Scenes/ISceneFrameHooks.h`, `App/GameClient.{h,cpp}`, the tests that build a `SceneManager`.
 
-- [ ] The seven `std::function` (`pollNetwork`, `takeSceneOrder`, `beforeSceneFrame`, `afterSceneFrame`,
+- [x] The seven `std::function` (`pollNetwork`, `takeSceneOrder`, `beforeSceneFrame`, `afterSceneFrame`,
       `afterSceneStep`, `beforeSceneDraw`, `afterSceneDraw`) become one interface with the same seven calls and their
       addresses (`0x4e1d50`, `0x63945d`, `0x637cf3`, `0x6381bb..0x63835a`, `0x638586..0x6385da`); `GameClient`
       implements it, as its private hooks already do; the tests get one fake in `tests/support`.
+
+Done as planned: `Scenes/ISceneFrameHooks.h`, which `SceneManager` takes by reference where `pollNetwork` was;
+`GameClient` inherits it privately, so its public calls do not change; `tests/support/FakeSceneFrameHooks.h` runs a
+function per call when the test gives one, and otherwise does what an empty `std::function` did (nothing, success, no
+order). The 16 `SceneManager` of the tests take it. The factory stays a `std::function`: it builds a scene and runs
+nowhere around the frame.
 
 ### AR5.5 (design): `main` by phases
 
@@ -206,7 +212,7 @@ the window loop, the text input follower, the audio device), excluded from `Clie
 - [ ] CI's run of `Main` with the data folder (300 frames) stays green.
 
 **AR5 is done when** the five goldens are identical, each scene's step and draw are tables with their test,
-`SceneManager` has no `std::function`, and `main.cpp` holds only `main()`.
+`SceneManager` has no `std::function` hook (only its factory), and `main.cpp` holds only `main()`.
 
 ## AR6: deduplication and tests
 

@@ -37,6 +37,7 @@
 #include "Session/ModuleStates.h"
 
 #include "support/CharacterPackets.h"
+#include "support/FakeSceneFrameHooks.h"
 #include "support/GoldenDir.h"
 #include "support/FakeTextureStore.h"
 #include "support/RecordingFrameTarget.h"
@@ -155,6 +156,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
                                                .states = &states};
     Client::Scenes::GameScene* game = nullptr;
     Client::Tests::RecordingFrameTarget target;
+    Client::Tests::FakeSceneFrameHooks hooks;
     Client::Scenes::SceneManager manager(
         [&](Client::Kernel::SceneId scene) -> std::unique_ptr<Client::Scenes::IScene>
         {
@@ -166,7 +168,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
             game = created.get();
             return created;
         },
-        target, online.clock, nullptr, online.log);
+        target, online.clock, hooks, online.log);
     const auto started = manager.Start(Client::Kernel::SceneId::WorldLoading);
     ASSERT_TRUE(started.HasValue()) << started.Error();
     manager.Render(0);

@@ -5,6 +5,7 @@
 #include "FrontEnd/SessionState.h"
 #include "Scenes/SceneManager.h"
 #include "support/Bytes.h"
+#include "support/FakeSceneFrameHooks.h"
 #include "support/SessionHarness.h"
 #include "support/TestGameServer.h"
 
@@ -279,7 +280,8 @@ TEST_P(MapDataSessionFailureTest, TheFatalDataRequestSurvivesSessionAndManagerPo
     const auto map = static_cast<std::uint8_t>(GetParam());
     const auto reply = Client::Tests::Bytes({0xc1, 8, 0x1c, 1, map, 135, 125, 1});
     m_online->socket.reads = {Client::Tests::FromTheGameServer(reply, m_incoming)};
-    Client::Scenes::SceneManager manager({}, m_target, m_clock, [this] { return m_online->session.Poll(); }, m_log);
+    Client::Tests::FakeSceneFrameHooks hooks([this] { return m_online->session.Poll(); });
+    Client::Scenes::SceneManager manager({}, m_target, m_clock, hooks, m_log);
 
     manager.Poll();
 

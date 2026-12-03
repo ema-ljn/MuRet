@@ -46,6 +46,7 @@ game/Scenes/GameWorldPass.cpp	461	game/Scenes	game/Scenes	high	scene 5: the step
 game/Scenes/SceneUiRequests.cpp	106	game/Scenes	game/Scenes	high	scene 5: what the UI step and the old windows' draw send through the session (AR5)
 game/Scenes/SceneUiRequests.h	48	game/Scenes	game/Scenes	high	scene 5: what the UI step and the old windows' draw send through the session (AR5)
 game/Scenes/ILoopClient.h	40	game/Scenes	game/Scenes	high	what the app's loop calls; the scene manager implements it (AR4.5 Step 0)
+game/Scenes/ISceneFrameHooks.h	38	game/Scenes	game/Scenes	high	what runs around every scene's frame; the app implements it, the scene manager calls it (AR5.4)
 app/App/LabXorRemapTables.h	46	app/App	app/App	high	composition root: the lab server's values for the XOR and remap layer (AR1.1)
 game/Kernel/LoopTiming.h	43	game/Kernel	game/Kernel	high	the original loop's step and limits (addr.), which the game's steps read too (AR4.5 Step 0)
 game/Kernel/ModelSounds.h	18	game/Kernel	game/Kernel	high	the per-model sound table the runtime holds and Sound fills (addr.)

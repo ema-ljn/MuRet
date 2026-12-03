@@ -3,7 +3,6 @@
 #include "Core/Expected.h"
 #include "Protocol/Session/Logout.h"
 #include "Protocol/ChaosMix/JewelMix.h"
-#include "Protocol/Outgoing.h"
 #include "Chat/GameMessages.h"
 #include "Ui/GameUiContext.h"
 #include "ChaosMix/JewelBundleList.h"
@@ -15,6 +14,7 @@
 #include "Ui/GameDialogs.h"
 #include "Ui/GameText.h"
 #include "Ui/MessageArea.h"
+#include "Ui/WindowSends.h"
 #include "Kernel/ItemState.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
@@ -158,26 +158,13 @@ void OpenAfter(Ui::DialogState& dialogs, std::int32_t id)
         dialogs.current = id;
 }
 
-Core::Expected<void, std::string> Send(const JewelMixSender& send, Protocol::Outgoing packet, std::string_view what)
-{
-    if (!send)
-        return Core::Unexpected(std::format("{} sin la sesión", what));
-    return send(std::move(packet));
-}
-
-Core::Expected<void, std::string> Send(const Ui::GameUiContext& context, Protocol::Outgoing packet,
-                                       std::string_view what)
-{
-    return Send(context.sendNpcWindow, std::move(packet), what);
-}
-
 // 0x402eb0: 0x402e10, the dialog closed and the C1 03 31 in the clear.
 Core::Expected<void, std::string> CloseTheJewelMix(Kernel::WorldState& world, const JewelMixSender& send)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
     ResetTheJewelMix(runtime.chaosMix);
     Ui::PushDialog(runtime.dialogs, 0);
-    return Send(send, Protocol::Session::WriteWindowClose(), "0x402f91: el C1 03 31");
+    return Ui::SendThrough(send, Protocol::Session::WriteWindowClose(), "0x402f91: el C1 03 31");
 }
 
 Core::Expected<void, std::string> CloseTheJewelMix(const Ui::GameUiContext& context)
@@ -293,14 +280,16 @@ Core::Expected<void, std::string> SendTheJewelMix(const Ui::GameUiContext& conte
     {
         // 0x40276b..0x402794: the signed bundle / 10, toward zero, minus 1, in a byte.
         const auto bundle = static_cast<std::uint8_t>(static_cast<std::int8_t>(jewels.count) / JewelsPerBundle - 1);
-        return Send(context, Protocol::ChaosMix::WriteJewelMix(jewels.kind, bundle), "0x402500: el BC 00");
+        return Ui::SendToTheNpcWindow(context, Protocol::ChaosMix::WriteJewelMix(jewels.kind, bundle),
+                                      "0x402500: el BC 00");
     }
     // 0x401f4e..0x401f5a: the cell stays as a slot in the global.
     jewels.cell += InventorySlotBase;
-    return Send(context,
-                Protocol::ChaosMix::WriteJewelUnmix(jewels.kind, static_cast<std::uint8_t>(jewels.level),
-                                                    static_cast<std::uint8_t>(jewels.cell)),
-                "0x401f30: el BC 01");
+    return Ui::SendToTheNpcWindow(context,
+                                  Protocol::ChaosMix::WriteJewelUnmix(jewels.kind,
+                                                                      static_cast<std::uint8_t>(jewels.level),
+                                                                      static_cast<std::uint8_t>(jewels.cell)),
+                                  "0x401f30: el BC 01");
 }
 
 // 0x625cbc..0x625ce5: closes and opens the 0xa3 with its text.

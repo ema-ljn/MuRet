@@ -159,7 +159,7 @@ struct Frame
     // yet is the .bss one: all at 0.
     [[nodiscard]] glm::vec3 GlobalPoint(std::size_t bone, const glm::vec3& offset, const glm::vec3& origin) const
     {
-        const BoneTransform matrix = bone < pass.carry->bones.size() ? pass.carry->bones[bone] : BoneTransform(0.0f);
+        const BoneTransform matrix = Math::BoneOrZero(pass.carry->bones, bone);
         return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, actor.scale, origin);
     }
 

@@ -16,7 +16,6 @@
 #include "Protocol/Player/LevelUpPoint.h"
 #include "Protocol/Npc/NpcWindows.h"
 #include "Protocol/Messenger/Letters.h"
-#include "Protocol/Outgoing.h"
 #include "Protocol/Pets/PetInfo.h"
 #include "Protocol/Social/Trade.h"
 #include "Models/LogicalAccess.h"
@@ -1094,19 +1093,6 @@ Core::Expected<void, std::string> StepTheFootButtons(const Ui::GameUiContext& co
     return toggleThePersonalShop();
 }
 
-// Sends a packet over the game socket with send(), without the queue (0x5e494b, 0x424610). With the socket at −1
-// (`send` empty) it sends nothing and goes on, like the original; without the session context (the tests that do not
-// check it), it stops.
-Core::Expected<void, std::string> SendRaw(const Ui::GameUiContext& context, Protocol::Outgoing packet,
-                                          std::string_view where)
-{
-    if (context.chat == nullptr)
-        return Core::Unexpected(std::format("{}: el send() sin el contexto de la sesión", where));
-    if (context.chat->send)
-        context.chat->send(std::move(packet));
-    return {};
-}
-
 // 0x5e4510: with the character open, the mouse over the window belongs to the UI; with points to spend (+0x68), the
 // buttons of the four stats (five with the Dark Lord, 0x6c9330) send F3 06, with the own record open around them
 // (3848 rand() when closing it without other accesses); and the close button.
@@ -1132,8 +1118,9 @@ Core::Expected<void, std::string> StepTheCharacterWindow(const Ui::GameUiContext
                 if (!InRect(context, x + 0x7d, top, x + 0x95, top + 0x18) || !mouse.pendingClick)
                     continue;
                 mouse.pendingClick = false;
-                if (auto sent = SendRaw(context, Protocol::Player::WriteLevelUpPoint(static_cast<std::uint8_t>(button)),
-                                        "0x5e494b");
+                if (auto sent = Chat::SendRaw(context.chat,
+                                              Protocol::Player::WriteLevelUpPoint(static_cast<std::uint8_t>(button)),
+                                              "0x5e494b");
                     !sent.HasValue())
                     return sent;
                 runtime.RequestSound(ButtonSound);
@@ -1209,7 +1196,8 @@ Core::Expected<void, std::string> StepThePetButton(const Ui::GameUiContext& cont
     {
         const Protocol::Pets::PetInfoRequest horse{Protocol::Pets::DarkHorsePet, Protocol::Pets::InventoryPlace,
                                                    Protocol::Pets::PetSlot};
-        if (auto sent = SendRaw(context, Protocol::Pets::WritePetInfoRequest(horse), "0x424610"); !sent.HasValue())
+        if (auto sent = Chat::SendRaw(context.chat, Protocol::Pets::WritePetInfoRequest(horse), "0x424610");
+            !sent.HasValue())
             return sent;
         pet = 1;
     }

@@ -1,5 +1,6 @@
 #include "Chat/GameChat.h"
 
+#include "Crt/Atoi.h"
 #include "Actors/ActorName.h"
 #include "Input/Key.h"
 #include "Input/TextInputEvent.h"
@@ -10,6 +11,7 @@
 #include "Input/InputEvent.h"
 #include "Maps/MapId.h"
 #include "Protocol/Chat/ChatSend.h"
+#include "Protocol/Outgoing.h"
 #include "Protocol/Social/Duel.h"
 #include "Protocol/Movement/Movement.h"
 #include "Models/IModelLibrary.h"
@@ -105,10 +107,7 @@ constexpr std::size_t BadShopTitleText = 1130;
 Core::Expected<std::string_view, std::string> TextOf(const GameChatContext& context, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(context.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
+    return Ui::TextOrError(context.texts, index, where);
 }
 
 // 0x555190(nombre, texto, tipo).
@@ -307,26 +306,6 @@ Core::Expected<std::string, std::string> FilteredOf(const GameChatContext& conte
 
 } // namespace
 
-// 0x6a0c01 (atoi) → 0x6a0b76 (the CRT's atol): the isspace blanks, a '-' or a '+', and the isdigit digits, with the
-// count in 32 bits that wraps around silently; with '-', negated. With the "C" locale (without setlocale, like the
-// sscanf of 0x574c8c): the blanks are the space and 0x09 to 0x0d, and the digits '0' to '9'.
-std::int32_t AtoiLikeTheCrt(std::string_view text)
-{
-    std::size_t at = 0;
-    while (at < text.size() && (text[at] == ' ' || (text[at] >= '\t' && text[at] <= '\r')))
-        ++at;
-    const char sign = at < text.size() ? text[at] : '\0';
-    if (sign == '-' || sign == '+')
-        ++at;
-    std::uint32_t total = 0;
-    constexpr std::uint32_t Ten = 10;
-    for (; at < text.size() && text[at] >= '0' && text[at] <= '9'; ++at)
-        total = total * Ten + static_cast<std::uint32_t>(text[at] - '0');
-    if (sign == '-')
-        total = 0u - total;
-    return static_cast<std::int32_t>(total);
-}
-
 Core::Expected<void, std::string> SayInTheChat(const GameChatContext& context, std::string_view said)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
@@ -456,6 +435,16 @@ Core::Expected<bool, std::string> SayWhatWasTyped(const GameChatContext& context
     return true;
 }
 } // namespace
+
+Core::Expected<void, std::string> SendRaw(const GameChatContext* chat, Protocol::Outgoing packet,
+                                          std::string_view where)
+{
+    if (chat == nullptr)
+        return Core::Unexpected(std::format("{}: el send() sin el contexto de la sesión", where));
+    if (chat->send)
+        chat->send(std::move(packet));
+    return {};
+}
 
 Core::Expected<void, std::string> TypeInTheGameChat(const GameChatContext& context, std::string_view typed)
 {
@@ -681,7 +670,7 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     // as in Ui::ShowTheChatFields) and the jump to 0x4b8886.
     if (runtime.chatInput.moneyField != 0)
     {
-        runtime.chatInput.typedMoney = AtoiLikeTheCrt(Ui::CStringOf(input.messageBuffer));
+        runtime.chatInput.typedMoney = Crt::Atoi(Ui::CStringOf(input.messageBuffer));
         HideTheDialogEdit(input);
         ForgetWhatWasTyped(runtime, input, ui);
         return {};

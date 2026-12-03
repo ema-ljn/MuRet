@@ -5,7 +5,6 @@
 #include "Protocol/Items/Inventory.h"
 #include "Protocol/CastleSiege/CastleSiege.h"
 #include "Protocol/Npc/NpcWindows.h"
-#include "Protocol/Outgoing.h"
 #include "Models/LogicalAccess.h"
 #include "Items/InventoryMoves.h"
 #include "Npc/NpcWindowState.h"
@@ -31,6 +30,7 @@
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
 #include "Ui/GameUiState.h"
+#include "Ui/WindowSends.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "Models/Cloth.h"
 
@@ -108,13 +108,6 @@ constexpr std::int32_t ClosedChatFieldCount = 2;
 // 0x4e483b: 0x6c8e78 at 0x2a.
 constexpr std::int32_t ClosedFieldLimit = 0x2a;
 
-Core::Expected<void, std::string> Send(const NpcWindowSender& send, Protocol::Outgoing outgoing, std::string_view what)
-{
-    if (!send)
-        return Core::Unexpected(std::format("{} sin la sesión", what));
-    return send(std::move(outgoing));
-}
-
 Core::Expected<void, std::string> OpenTheBox(const Kernel::WorldEntryResources& resources, std::size_t text)
 {
     const std::optional<std::string_view> found = Ui::TextAt(resources.texts, text);
@@ -182,7 +175,8 @@ Core::Expected<void, std::string> ApplyTalkResult(const Npc::TalkResult& talk,
         done = open(Ui::CastleSiegeListPanel);
         break;
     case TalkCastleSiegeRequest:
-        done = Send(resources.sendNpcWindowPacket, Protocol::CastleSiege::WriteStateRequest(), "0x4d25dd: el B2 00");
+        done = Ui::SendThrough(resources.sendNpcWindowPacket, Protocol::CastleSiege::WriteStateRequest(),
+                               "0x4d25dd: el B2 00");
         break;
     default:
         // 0x4d2881..0x4d288e: the NPC shop (0, 1, 8, 10, 11 and from 14).
@@ -379,9 +373,10 @@ Core::Expected<void, std::string> ApplyWarehouseState(const Npc::WarehouseState&
             // 0x4e47b0..0x4e47c6: 0x449d80(source, slot, target, slot) with the four, the cursor item's 24 in C3
             // through the same session.
             Items::InventoryServices services = Items::InventoryServicesOf(resources);
-            services.sendItemMove = [&resources](const Protocol::Items::ItemMove& move) {
-                return Send(resources.sendNpcWindowPacket, Protocol::Items::WriteItemMove(move),
-                            "0x4e47c6: el C1 0E 24");
+            services.sendItemMove = [&resources](const Protocol::Items::ItemMove& move)
+            {
+                return Ui::SendThrough(resources.sendNpcWindowPacket, Protocol::Items::WriteItemMove(move),
+                                       "0x4e47c6: el C1 0E 24");
             };
             const auto byte = [](std::int32_t value) { return static_cast<std::uint8_t>(value & 0xff); };
             if (auto sent =
@@ -391,10 +386,10 @@ Core::Expected<void, std::string> ApplyWarehouseState(const Npc::WarehouseState&
                 return sent;
         }
         // 0x4e6f80(type, zen), with the XOR32 and in the clear.
-        else if (auto sent = Send(resources.sendNpcWindowPacket,
-                                  Npc::WriteWarehouseMoney(static_cast<std::uint8_t>(pending.second & 0xff),
-                                                           static_cast<std::uint32_t>(pending.third)),
-                                  "0x4e478e: el C1 08 81");
+        else if (auto sent = Ui::SendThrough(resources.sendNpcWindowPacket,
+                                             Npc::WriteWarehouseMoney(static_cast<std::uint8_t>(pending.second & 0xff),
+                                                                      static_cast<std::uint32_t>(pending.third)),
+                                             "0x4e478e: el C1 08 81");
                  !sent.HasValue())
             return sent;
     }

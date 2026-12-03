@@ -20,9 +20,7 @@
 #include "Skills/SkillDelays.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
-#include "Math/Ftol.h"
 
-#include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -50,42 +48,8 @@ constexpr std::uint8_t StandingAction = 0x3f;
 constexpr std::uint8_t CancelAction = 0x87;                                       // 0x598d5b, the one of 0x44 and 0x47
 constexpr float CellReciprocal = std::bit_cast<float>(std::uint32_t{0x3c23d70a}); // [0x6b86c0], 0.01
 constexpr float DirectionScale = std::bit_cast<float>(std::uint32_t{0x3f360b61}); // [0x6ba440], 256/360
-constexpr std::int32_t MinimumOffset = -8;
-constexpr std::int32_t MaximumOffset = 7;
-constexpr std::uint8_t OffsetBias = 8;
-constexpr unsigned HighNibble = 4;
-constexpr std::uint8_t LowNibbleMask = 0xf;
 // 0x57cf90(0): with the null pointer it gives 0 without touching the counter 0x77f3bad.
 constexpr std::uint8_t NoMagicKey = 0;
-
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
-{
-    return value >= first && value <= last;
-}
-
-std::int32_t Minus(std::int32_t left, std::int32_t right)
-{
-    return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(left) - static_cast<std::uint32_t>(right));
-}
-
-// 0x5ae300(x, y, targetX, targetY): the target's cell minus (x, y), each axis between −8 and 7; X + 8 on top and Y − 8
-// below with the AND. The caller keeps the low byte.
-std::uint8_t TowardsTheTarget(std::int32_t x, std::int32_t y, std::int32_t targetX, std::int32_t targetY)
-{
-    const auto dx = static_cast<std::uint8_t>(std::clamp(Minus(targetX, x), MinimumOffset, MaximumOffset));
-    const auto dy = static_cast<std::uint8_t>(std::clamp(Minus(targetY, y), MinimumOffset, MaximumOffset));
-    const auto high = static_cast<std::uint8_t>(static_cast<std::uint8_t>(dx + OffsetBias) << HighNibble);
-    const auto low = static_cast<std::uint8_t>(static_cast<std::uint8_t>(dy - OffsetBias) & LowNibbleMask);
-    return static_cast<std::uint8_t>(high | low);
-}
-
-Core::Expected<std::int32_t, std::string> Ftol(double value, std::string_view where)
-{
-    const auto truncated = Math::OriginalFtolLow(value);
-    if (!truncated)
-        return Core::Unexpected(std::format("{}: fuera del perfil de ftol", where));
-    return *truncated;
-}
 
 struct MagicAttackSite
 {

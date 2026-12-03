@@ -13,11 +13,8 @@
 #include "Kernel/WorldState.h"
 #include "Ui/FriendModel.h"
 #include "Ui/FriendWindows.h"
-#include "Ui/GameText.h"
 #include "Ui/LetterWindows.h"
-#include "Ui/MessageArea.h"
 #include "Ui/OldWindows.h"
-#include "Ui/SlideBanner.h"
 #include "Crt/SprintfFormat.h"
 #include "Audio/SoundId.h"
 
@@ -54,31 +51,6 @@ constexpr std::uint8_t Deleted = 1;
 // 0x41ed10(0x2a, 0, 0): the friend request.
 constexpr Audio::SoundId RequestSound{0x2a};
 
-// Up to the first '\0', as strlen and strcpy read it.
-std::string CString(std::string_view text)
-{
-    return std::string(text.substr(0, text.find('\0')));
-}
-
-Core::Expected<std::string, std::string> TextOf(const Tables::TextTable* texts, std::size_t index)
-{
-    const std::optional<std::string_view> text = Ui::TextAt(texts, index);
-    if (!text)
-        return Core::Unexpected("el texto " + std::to_string(index) + " de Text.bmd no está");
-    return CString(*text);
-}
-
-// 0x555190("", text, 1): the empty name is the string 0x6e57a4 in 0x491080 and the .bss ones 0x5767a94 and 0x5767a98
-// in 0x4dc010 and 0x4dc3d0 (*static*).
-Core::Expected<void, std::string> SystemMessage(Kernel::WorldRuntime& runtime,
-                                                const Render::Text::ITextMeasure* measure, Core::PixelSize screen,
-                                                std::string_view text, std::string_view where)
-{
-    if (measure == nullptr)
-        return Core::Unexpected(std::string(where) + ": no hay con qué medir el mensaje");
-    return Chat::AddGameMessage(runtime, *measure, screen, "", text, Ui::SystemMessage);
-}
-
 // 0x48ee60(case, −1, −1, text, aux, 0) for a box.
 Core::Expected<std::int32_t, std::string> OpenABox(const Chat::ChatReceiveContext& context, std::int32_t kind,
                                                    const std::string& text, std::int32_t aux, std::string_view where)
@@ -109,7 +81,7 @@ Core::Expected<void, std::string> Notice(const Chat::ChatReceiveContext& context
 Core::Expected<std::string, std::string> NoticeText(const Chat::ChatReceiveContext& context, std::size_t index,
                                                     const std::string* name)
 {
-    auto text = TextOf(context.texts, index);
+    auto text = MessengerText(context.texts, index);
     if (!text.HasValue())
         return text;
     return name != nullptr ? *name + text.Value() : text.Value();
@@ -132,7 +104,7 @@ Core::Expected<void, std::string> ApplyFriendList(const Protocol::Messenger::Fri
     manager.letterLimit = list.maxLetters;
     if (list.letters == 0)
         return {};
-    auto format = TextOf(context.texts, LettersText);
+    auto format = MessengerText(context.texts, LettersText);
     if (!format.HasValue())
         return Core::Unexpected(std::move(format).Error());
     // 0x4dc38f..0x4dc395: both unsigned (AND with 0xff and MOVZX).
@@ -153,7 +125,7 @@ Core::Expected<void, std::string> ApplyFriendAddResult(const Protocol::Messenger
     {
     case Added:
     {
-        auto text = TextOf(context.texts, OfflineUntilBothText);
+        auto text = MessengerText(context.texts, OfflineUntilBothText);
         if (!text.HasValue())
             return Core::Unexpected(std::move(text).Error());
         if (auto said = SystemMessage(runtime, context.measure, context.screen, text.Value(), "0x4dc493");
@@ -215,7 +187,7 @@ Core::Expected<void, std::string> ApplyFriendDeleteResult(const Protocol::Messen
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (result.result == 0)
     {
-        auto text = TextOf(context.texts, CannotDeleteText);
+        auto text = MessengerText(context.texts, CannotDeleteText);
         if (!text.HasValue())
             return Core::Unexpected(std::move(text).Error());
         return Notice(context, text.Value(), "0x4dc714");

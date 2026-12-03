@@ -14,7 +14,6 @@
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Math/FloatConstants.h"
 #include "Models/Animation.h"
-#include "Math/HalfLifeMath.h"
 #include "Models/LogicalAccess.h"
 #include "Models/Pose.h"
 #include "Models/Skeleton.h"
@@ -673,8 +672,7 @@ glm::vec3 SharedBonePoint(const Kernel::ActorState& actor, std::size_t bone, con
                           const Kernel::WorldState& world)
 {
     const auto placement = world.ModelPlacement(actor.type);
-    const Math::BoneTransform matrix = bone < actor.bodyPose.size() ? actor.bodyPose[bone] : Math::BoneTransform(0.0f);
-    return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, placement.scale, placement.origin);
+    return Math::OriginalBonePoint(actor.bodyPose, bone, offset, placement.scale, placement.origin);
 }
 
 const Models::Skeleton* BoneEmitterSkeleton(const Kernel::ActorState& actor, const CharacterStepContext& context)
@@ -893,8 +891,7 @@ Core::Expected<void, std::string> StepTheBody(Kernel::ActorState& actor, std::si
 // character to the model. Without own bones (before the first drawing), the matrix at zero (Q-C318).
 glm::vec3 OwnBonePoint(const Kernel::ActorState& actor, std::size_t bone, const glm::vec3& offset)
 {
-    const Math::BoneTransform matrix = bone < actor.bodyPose.size() ? actor.bodyPose[bone] : Math::BoneTransform(0.0f);
-    return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, actor.scale, actor.position);
+    return Math::OriginalBonePoint(actor.bodyPose, bone, offset, actor.scale, actor.position);
 }
 
 Core::Expected<void, std::string> EmitSkillParticle(std::int32_t type, const glm::vec3& point,

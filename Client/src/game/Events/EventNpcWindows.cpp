@@ -166,10 +166,7 @@ bool Hovered(const Ui::GameHudContext& context, float left, float top, float hei
 Core::Expected<std::string_view, std::string> TextOf(const Tables::TextTable* texts, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
+    return Ui::TextOrError(texts, index, where);
 }
 
 // sprintf (0x69fd9b) of a Text.bmd text into the 64 stack bytes.
@@ -334,15 +331,6 @@ Result MessageBoxOf(const Ui::GameUiContext& context, std::size_t index, std::st
     return {};
 }
 
-Result Send(const Ui::GameUiContext& context, Protocol::Outgoing packet, std::string_view where)
-{
-    if (context.chat == nullptr)
-        return Core::Unexpected(std::format("{}: el send() sin el contexto de la sesión", where));
-    if (context.chat->send)
-        context.chat->send(std::move(packet));
-    return {};
-}
-
 bool InRow(const Ui::GameUiContext& context, double top, float height)
 {
     const auto x = static_cast<double>(static_cast<float>(context.mouseX));
@@ -387,10 +375,10 @@ Result StepTheDevilSquareWindow(const Ui::GameUiContext& context, Ui::PanelRegis
         place = FindInventoryItem(context.world.Inventory(), DevilsInvitation, static_cast<std::int32_t>(square) + 1);
     if (place == -1)
         return MessageBoxOf(context, NoInvitationText, "0x5e5b22");
-    return Send(context,
-                Protocol::Events::WriteDevilSquareEntry(static_cast<std::uint8_t>(square),
-                                                        static_cast<std::uint8_t>(place + SquarePlaceBias)),
-                "0x5e5d7e");
+    return Chat::SendRaw(context.chat,
+                         Protocol::Events::WriteDevilSquareEntry(static_cast<std::uint8_t>(square),
+                                                                 static_cast<std::uint8_t>(place + SquarePlaceBias)),
+                         "0x5e5d7e");
 }
 
 // 0x5e5f2e..0x5e650d.
@@ -430,10 +418,10 @@ Result StepTheBloodCastleWindow(const Ui::GameUiContext& context)
         place = FindInventoryItem(context.world.Inventory(), CloakOfInvisibility, LastBridgeSecondCloak);
     if (place == -1)
         return MessageBoxOf(context, NoCloakText, "0x5e613d");
-    return Send(context,
-                Protocol::Events::WriteBloodCastleEntry(static_cast<std::uint8_t>(*chosen),
-                                                        static_cast<std::uint8_t>(place + BridgePlaceBias)),
-                "0x5e62cb");
+    return Chat::SendRaw(context.chat,
+                         Protocol::Events::WriteBloodCastleEntry(static_cast<std::uint8_t>(*chosen),
+                                                                 static_cast<std::uint8_t>(place + BridgePlaceBias)),
+                         "0x5e62cb");
 }
 } // namespace
 

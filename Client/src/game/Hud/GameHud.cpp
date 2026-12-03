@@ -12,6 +12,7 @@
 #include "Tables/PlayerModels.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
+#include "Tables/TextTable.h"
 #include "Models/LogicalAccess.h"
 #include "Render/OriginalQuad.h"
 #include "Render/OriginalSkewedQuad.h"
@@ -200,10 +201,7 @@ Models::LogicalAccess SkillAccess(const Frame& frame, std::uint32_t skill)
 
 Core::Expected<std::string_view, std::string> TextOf(const Frame& frame, std::size_t index, std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(frame.context.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
+    return Ui::TextOrError(frame.context.texts, index, where);
 }
 
 Core::Expected<std::span<const std::byte, Tables::SkillRecordSize>, std::string>
@@ -271,18 +269,7 @@ bool MouseIn(const Frame& frame, int left, int top, int right, int bottom)
 void Quad(Render::SpriteBatch& sprites, std::uint16_t slot, float x, float y, float width, float height, float u,
           float v, float du, float dv)
 {
-    sprites.Quad(Render::OriginalQuad{.slot = Render::TextureSlot{slot},
-                                      .x = x,
-                                      .y = y,
-                                      .width = width,
-                                      .height = height,
-                                      .u = u,
-                                      .v = v,
-                                      .du = du,
-                                      .dv = dv,
-                                      .scaleSize = true,
-                                      .scalePosition = true,
-                                      .alpha = 0.0f});
+    sprites.Quad(Render::ScaledQuad(Render::TextureSlot{slot}, x, y, width, height, u, v, du, dv));
 }
 
 // 0x65dd70: 0x65dcd0 runs the fade with timeGetTime() and, if the banner has not gone out, 0x620a00(1), glColor4f(1,
@@ -427,19 +414,6 @@ void DrawStatusIcon(Frame& frame, std::int32_t icon, int x, int y, int width, in
          F32(static_cast<double>((index / 8) * 36) * Texel), 0.125f, 0.13671875f);
 }
 
-// A Skill.bmd record's name as strcpy copies it (0x551e0c): up to its '\0', inside the record.
-std::string SkillRecordName(std::span<const std::byte, Tables::SkillRecordSize> record)
-{
-    std::string name;
-    for (const std::byte value : record)
-    {
-        if (value == std::byte{0})
-            break;
-        name.push_back(static_cast<char>(std::to_integer<unsigned char>(value)));
-    }
-    return name;
-}
-
 // 0x5a6600(x, y, icon), from 0x42a735 with the mouse over the icon: its help in the tooltip box (0x5af090, with mode
 // 2 and the frame). With the own record open around it, the name of Skill.bmd entry `icon` (0x551c70, with the
 // entry's access: 60 rand() when closing it at 0) goes in blue and bold on line 1, between two "\n", and the icon's
@@ -468,7 +442,7 @@ Core::Expected<void, std::string> DrawTheStatusHelp(Frame& frame, std::int32_t x
         std::string name;
         {
             const auto entry = SkillAccess(frame, skill);
-            name = SkillRecordName(record.Value());
+            name = Tables::RecordName(record.Value()); // 0x551e0c
         }
         lines.text[0] = "\n";
         lines.text[1] = Crt::Sprintf("%s", std::string_view(name));

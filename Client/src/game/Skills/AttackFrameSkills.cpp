@@ -6,7 +6,6 @@
 #include "Tables/PlayerModels.h"
 #include "Tables/PlayerActions.h"
 #include "Math/Angles.h"
-#include "Math/HalfLifeMath.h"
 #include "Models/LogicalAccess.h"
 #include "Math/OriginalRetainedMath.h"
 #include "Math/OriginalRotation.h"
@@ -135,9 +134,8 @@ const Models::Skeleton* SkeletonOf(const Kernel::ActorState& actor, const Actors
 glm::vec3 BonePoint(const Kernel::ActorState& actor, std::size_t bone, const glm::vec3& offset,
                     const Kernel::WorldState& world)
 {
-    const Math::BoneTransform matrix = bone < actor.bodyPose.size() ? actor.bodyPose[bone] : Math::BoneTransform(0.0f);
     const auto placement = world.ModelPlacement(actor.type);
-    return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, placement.scale, placement.origin);
+    return Math::OriginalBonePoint(actor.bodyPose, bone, offset, placement.scale, placement.origin);
 }
 
 // 0x4f98a0..0x4f9bcd

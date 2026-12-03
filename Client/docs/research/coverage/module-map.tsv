@@ -1730,3 +1730,7 @@ game/Party/Out/PartyRequests.h	11	game/Party/Out	game/Party/Out	high	the party l
 game/Party/Out/PartyRequests.cpp	12	game/Party/Out	game/Party/Out	high	the party list request, through the kernel's packet sender (AR4.6)
 game/Player/Out/PlayerRequests.h	17	game/Player/Out	game/Player/Out	high	the player's options (F3 30), through the kernel's packet sender (AR4.6)
 game/Player/Out/PlayerRequests.cpp	16	game/Player/Out	game/Player/Out	high	the player's options (F3 30), through the kernel's packet sender (AR4.6)
+engine/Crt/Atoi.h	14	engine/Crt	engine/Crt	high	the MSVC 6 atoi (0x6a0c01) that the chat, the shops and the warehouse read numbers with (AR6.1)
+engine/Crt/Atoi.cpp	25	engine/Crt	engine/Crt	high	the MSVC 6 atoi (0x6a0c01) that the chat, the shops and the warehouse read numbers with (AR6.1)
+game/Ui/WindowSends.h	30	game/Ui	game/Ui	high	what the windows send through the senders the session fills (AR6.1)
+game/Ui/WindowSends.cpp	41	game/Ui	game/Ui	high	what the windows send through the senders the session fills (AR6.1)

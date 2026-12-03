@@ -1,5 +1,6 @@
 #include "Monsters/ModelEffects.h"
 
+#include "Monsters/ModelBody.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Kernel/ModelEffectArguments.h"
@@ -77,8 +78,7 @@ const glm::vec3 NoOffset{0.0f, 0.0f, 0.0f};
 // 0x505ec6 copied from the character to the model. Before the first draw, a zero matrix (Q-C318).
 glm::vec3 BonePoint(const Kernel::ActorState& actor, std::size_t bone, const glm::vec3& offset)
 {
-    const Math::BoneTransform matrix = bone < actor.bodyPose.size() ? actor.bodyPose[bone] : Math::BoneTransform(0.0f);
-    return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, actor.scale, actor.position);
+    return Math::OriginalBonePoint(actor.bodyPose, bone, offset, actor.scale, actor.position);
 }
 
 // 0x53fe70(type, position, angles, light, subtype, 1, 0). With the pool full it creates nothing and does not cut; with
@@ -208,21 +208,6 @@ Result BurstTheDust(ModelEffectsPass& pass)
             return emitted;
     }
     return {};
-}
-
-// 0x4eb860 (0x4eb86d..0x4eb94c): the key it leaves in +0xa8 of the model, as MonsterDrawing's PoseKeyOf.
-std::optional<std::int16_t> PoseKeyOf(const Models::Skeleton& skeleton, const Models::AnimationState& animation)
-{
-    const auto truncated = Math::OriginalFtolLow(D(animation.frame));
-    if (skeleton.actions.empty() || !truncated)
-        return std::nullopt;
-    auto key = static_cast<std::int16_t>(*truncated);
-    if (key < 0)
-        key = 0;
-    const std::size_t action = animation.action < skeleton.actions.size() ? animation.action : 0;
-    if (key >= skeleton.actions[action].keyCount)
-        key = 0;
-    return key;
 }
 
 // The speed of the character's action in its model (+0x30 + action · 0x10 + 4).
@@ -1077,7 +1062,7 @@ Core::Expected<glm::vec3, std::string> CrywolfNamedPoint(ModelEffectsPass& pass,
 glm::vec3 CrywolfGlobalPoint(ModelEffectsPass& pass, std::size_t bone)
 {
     const auto& bones = pass.world.PoseCarry().bones;
-    const auto matrix = bone < bones.size() ? bones[bone] : Math::BoneTransform(0.0f);
+    const auto matrix = Math::BoneOrZero(bones, bone);
     return Math::OriginalVectorTransform(NoOffset, Math::OriginalMatrixOf(matrix));
 }
 

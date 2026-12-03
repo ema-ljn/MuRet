@@ -358,6 +358,16 @@ private:
     ParticleWind m_wind;
 };
 
+// 0x4e98d0: the position plus the speed rotated by AngleMatrix of the angles, each sum in 53 bits.
+GAME_API void MoveParticle(Particle& particle);
+
+// Each channel of the light times `factor` in 53 bits, stored as float: the fade of most kernels.
+GAME_API void ScaleParticleLight(Particle& particle, double factor);
+
+// 0x545343..0x545363: +0x38 minus 0.001f (0x6b89c8); it dies when the difference, unrounded (fst and fcomp), is not
+// above 0.
+GAME_API void CountDownParticle(Particle& particle);
+
 // 0x5446e0: the wind (two rand(), one per axis) and each live particle: life drops by one and at 0 it goes off (the
 // common movement still runs), with +0x4c it moves (0x4e98d0), and its type's case: the breath's, the raven's spark's
 // and the login mist's (0x5475b6: adds the velocity again without turning and decides growth, fade or death by the 3D

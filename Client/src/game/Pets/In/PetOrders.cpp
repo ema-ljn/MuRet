@@ -20,13 +20,6 @@ namespace
 {
 constexpr std::uint8_t ChargingState = 5;
 constexpr std::uint8_t ShoutingState = 6;
-
-// 0x4164f0(state); the far count is +0x6c.
-void SetRavenState(DarkSpirit& spirit, std::uint8_t state)
-{
-    spirit.far = 0;
-    spirit.state = state;
-}
 } // namespace
 
 void ApplyPetOrder(const Protocol::Pets::PetOrder& order, Kernel::WorldState& world)
@@ -62,11 +55,11 @@ void ApplyPetAttack(const Protocol::Pets::PetAttack& attack, const Kernel::World
     const auto state = static_cast<std::uint8_t>(attack.kind + 5);
     if ((owner.flags78 & Hidden) == Hidden)
     {
-        SetRavenState(spirit, state);
+        SetSpiritState(spirit, state);
         return;
     }
     spirit.byte38d = 0;
-    SetRavenState(spirit, state);
+    SetSpiritState(spirit, state);
     if (spirit.state == ChargingState)
     {
         spirit.byte1ad = 1;

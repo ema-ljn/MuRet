@@ -5,7 +5,6 @@
 #include "Crt/CrtRandom.h"
 #include "Protocol/Session/Logout.h"
 #include "Protocol/Npc/NpcWindows.h"
-#include "Protocol/Outgoing.h"
 #include "Models/LogicalAccess.h"
 #include "Items/InventoryMoves.h"
 #include "Kernel/NpcGrids.h"
@@ -25,6 +24,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Kernel/ItemState.h"
 #include "Ui/GameUiState.h"
+#include "Ui/WindowSends.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -53,13 +53,6 @@ constexpr std::int32_t VirtualWidth = 640;
 constexpr std::uint32_t VirtualHeight = 480;
 // 0x40b0a0: the padding and the serial of a C3 that the UI builds.
 constexpr std::size_t C3SendRandoms = 2;
-
-Core::Expected<void, std::string> Send(const NpcWindowSender& send, Protocol::Outgoing outgoing, std::string_view what)
-{
-    if (!send)
-        return Core::Unexpected(std::format("{} sin la sesión", what));
-    return send(std::move(outgoing));
-}
 
 // 0x5e3c20(grid, columns, rows): 1 if no cell has a type and +0x3c greater than 0.
 bool GridIsEmpty(std::span<const Kernel::ItemState> cells)
@@ -148,7 +141,8 @@ Core::Expected<void, std::string> NpcWindowOpened(const NpcWindowContext& contex
     if (id != Ui::ChaosBoxPanel)
         return Core::Unexpected(std::format("0x6599a0({:#x}) no es una ventana de NPC", id));
     context.world.Runtime().chaosMix.field7d2dc9d = 0;
-    if (auto sent = Send(context.send, Npc::WriteChaosRateRequest(), "0x65a956: el C1 04 BD 09"); !sent.HasValue())
+    if (auto sent = Ui::SendThrough(context.send, Npc::WriteChaosRateRequest(), "0x65a956: el C1 04 BD 09");
+        !sent.HasValue())
         return sent;
     context.world.Runtime().npcGrids.chaosMixState = MixIdle;
     return {};
@@ -171,7 +165,8 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
             if (auto returned = Items::ReturnTheCursorItem(moves); !returned.HasValue())
                 return Core::Unexpected(returned.Error());
         }
-        if (auto sent = Send(context.send, Npc::WriteWarehouseClose(), "0x658567: el C1 03 82"); !sent.HasValue())
+        if (auto sent = Ui::SendThrough(context.send, Npc::WriteWarehouseClose(), "0x658567: el C1 03 82");
+            !sent.HasValue())
             return Core::Unexpected(sent.Error());
         runtime.warehouseLock.locked = 0;
         return true;
@@ -185,7 +180,8 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
                 return Core::Unexpected(shown.Error());
             return false;
         }
-        if (auto sent = Send(context.send, Npc::WriteChaosBoxClose(), "0x658767: el C1 03 87"); !sent.HasValue())
+        if (auto sent = Ui::SendThrough(context.send, Npc::WriteChaosBoxClose(), "0x658767: el C1 03 87");
+            !sent.HasValue())
             return Core::Unexpected(sent.Error());
         EmptyTheGrid(runtime.npcGrids.chaosBox);
         return true;
@@ -208,7 +204,7 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
     }
     case Ui::NpcShopPanel:
     {
-        if (auto sent = Send(context.send, Protocol::Session::WriteWindowClose(), "0x659063: el C1 03 31");
+        if (auto sent = Ui::SendThrough(context.send, Protocol::Session::WriteWindowClose(), "0x659063: el C1 03 31");
             !sent.HasValue())
             return Core::Unexpected(sent.Error());
         EmptyTheGrid(runtime.npcGrids.grid);
@@ -234,6 +230,6 @@ Core::Expected<void, std::string> SendRepair(Crt::CrtRandom& random, const NpcWi
                                              std::uint8_t requestPosition)
 {
     random.Discard(C3SendRandoms);
-    return Send(send, Npc::WriteRepair(position, requestPosition), "0x5c4485: el C1 05 34");
+    return Ui::SendThrough(send, Npc::WriteRepair(position, requestPosition), "0x5c4485: el C1 05 34");
 }
 } // namespace Client::Npc

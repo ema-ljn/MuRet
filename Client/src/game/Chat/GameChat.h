@@ -12,7 +12,6 @@
 #include "Tables/MacroFile.h"
 
 #include <array>
-#include <cstdint>
 #include <functional>
 #include <optional>
 #include <span>
@@ -99,10 +98,11 @@ struct GameChatContext
         requestShopItems{};
 };
 
-// 0x6a0c01 (atoi) → 0x6a0b76 (the CRT's atol) with the "C" locale: the blanks (the space and 0x09 to 0x0d), a '-' or
-// a '+' and the digits, with the count in 32 bits that wraps around silently; with '-', negated. Used by Enter with
-// the zen typed (0x4b5574) and by the shop price's OK (0x6261ea).
-[[nodiscard]] std::int32_t AtoiLikeTheCrt(std::string_view text);
+// Sends a packet over the game socket with send(), without the queue (0x5e494b, 0x424610). With the socket at −1
+// (`send` empty) it sends nothing and goes on, like the original; without the session context (the tests that do not
+// check it), it stops.
+[[nodiscard]] GAME_API Core::Expected<void, std::string> SendRaw(const GameChatContext* chat, Protocol::Outgoing packet,
+                                                                 std::string_view where);
 
 // The step's WM_CHAR messages, in their order: Tab (TabChar) to the WndProc (0x4b4f12), Enter (EnterChar) to the
 // WndProc (PressEnterInTheGame), and the rest to the focused EDIT (Backspace erases; without a focused EDIT, the game

@@ -7,7 +7,9 @@
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Ui/OldWindows.h"
 
+#include <cstddef>
 #include <string>
+#include <string_view>
 
 namespace Client::Tables
 {
@@ -22,6 +24,7 @@ class CrtRandom;
 namespace Client::Kernel
 {
 class WorldState;
+struct WorldRuntime;
 } // namespace Client::Kernel
 
 namespace Client::Chat
@@ -42,6 +45,16 @@ namespace Client::Messenger
 
 // The old windows' Text.bmd texts: the box's (228, 991, 1037 and 1038) and the others by their index.
 [[nodiscard]] GAME_API Ui::OldWindowTexts OldWindowTextsOf(const Tables::TextTable* texts);
+
+// Text.bmd's `index` up to its first '\0', as strlen and strcpy read it.
+[[nodiscard]] Core::Expected<std::string, std::string> MessengerText(const Tables::TextTable* texts, std::size_t index);
+
+// 0x555190("", text, 1): the empty name is the string 0x6e57a4 in 0x491080 and the .bss ones 0x5767a94 and 0x5767a98
+// in 0x4dc010 and 0x4dc3d0 (*static*).
+[[nodiscard]] Core::Expected<void, std::string> SystemMessage(Kernel::WorldRuntime& runtime,
+                                                              const Render::Text::ITextMeasure* measure,
+                                                              Core::PixelSize screen, std::string_view text,
+                                                              std::string_view where);
 
 // The packet for what a friends window asks for (Protocol/Messenger/Friends, and Protocol/Messenger/FriendChat and
 // Protocol/Messenger/Letters from milestone 10).

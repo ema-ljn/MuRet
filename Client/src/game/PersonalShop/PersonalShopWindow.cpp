@@ -1,5 +1,6 @@
 #include "PersonalShop/PersonalShopWindow.h"
 
+#include "Crt/Atoi.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Items/ItemsState.h"
@@ -471,7 +472,7 @@ Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& con
             }
         }
         else if (shops.dialogMode == ShopPriceMode)
-            input.typedMoney = Chat::AtoiLikeTheCrt(typed);
+            input.typedMoney = Crt::Atoi(typed);
     }
     // 0x6261f7..0x626230: the cancel, with the click that remains.
     if (click && in(ShopCancelLeft, ShopCancelRight))

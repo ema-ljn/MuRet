@@ -59,11 +59,6 @@ using Terrain::CellSize;                                                        
 constexpr float HalfCell = std::bit_cast<float>(std::uint32_t{0x42480000});       // [0x6b86b0], 50
 constexpr float WalkReach = std::bit_cast<float>(std::uint32_t{0x3f99999a});      // [0x6b8bb0], 1.2
 
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
-{
-    return value >= first && value <= last;
-}
-
 bool IsPlayer(const Kernel::ActorState& actor)
 {
     return actor.type == Tables::PlayerSkeletonModel;
@@ -101,28 +96,6 @@ bool InReach(const Kernel::ActorState& hero, const Movement::GameMovementState& 
     return !(distance > limit);
 }
 
-std::optional<std::uint8_t> LowByteOf(double value)
-{
-    const auto truncated = Math::OriginalFtolLow(value);
-    if (!truncated)
-        return std::nullopt;
-    return static_cast<std::uint8_t>(*truncated & 0xff);
-}
-
-struct SkillCell
-{
-    std::uint8_t x = 0;
-    std::uint8_t y = 0;
-};
-
-// The hero's logical cell: Y (+0x420) before X (+0x41c), 4 + 4 rand().
-SkillCell ReadTheHeroCell(Kernel::ActorState& hero, const HeroSkillContext& context)
-{
-    const std::uint8_t y = ReadTheSkillCell(hero.cellYAccesses, hero.cellY, context.random);
-    const std::uint8_t x = ReadTheSkillCell(hero.cellXAccesses, hero.cellX, context.random);
-    return {x, y};
-}
-
 class ElfBranch
 {
 public:
@@ -149,8 +122,6 @@ private:
     Core::Expected<void, std::string> Summon();
     Core::Expected<void, std::string> Shoot();
     Core::Expected<void, std::string> UseByReach();
-    Core::Expected<void, std::string> WalkToward(std::int32_t goalX, std::int32_t goalY, float distance, bool withType,
-                                                 std::string_view where);
     Core::Expected<void, std::string> CastTheSupport();
     Core::Expected<void, std::string> CastThe35();
     Core::Expected<void, std::string> CastTheSkill4c();
@@ -292,32 +263,6 @@ Core::Expected<void, std::string> ElfBranch::Shoot()
     return Combat::SetActorAttack(m_hero, CombatContextOf(m_context));
 }
 
-// 0x4eac00(X, Y, x, y, +0x3e8, distance) from the hero's logical cell (Y and X, 8 rand()). With a path, +0x378 at 1
-// and, with `withType`, +0x379 at 5. Without a path, nothing. With the goal outside 0..255, which PathFinding2 takes as
-// a linear index, MuRet drops the path after the reads, as with no path (08, P-C256).
-Core::Expected<void, std::string> ElfBranch::WalkToward(std::int32_t goalX, std::int32_t goalY, float distance,
-                                                        bool withType, std::string_view where)
-{
-    const SkillCell start = ReadTheHeroCell(m_hero, m_context);
-    constexpr std::int32_t LastCell = 0xff;
-    if (!InRange(goalX, 0, LastCell) || !InRange(goalY, 0, LastCell))
-        return {};
-    const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(m_context.terrain);
-    if (!terrain.attributes)
-        return Core::Unexpected(std::format("{}: falta TerrainWall para el camino de la skill", where));
-    // 0x4eac0a..0x4eac41: the Crywolf altar flag, which does not count with a nonzero distance (0x4eadd4).
-    const auto path =
-        Actors::FindThePath(m_world, terrain.attributes->cells, {start.x, start.y},
-                            {static_cast<std::uint8_t>(goalX), static_cast<std::uint8_t>(goalY)}, distance);
-    if (!path)
-        return {};
-    m_hero.path = *path;
-    m_hero.movement = 1;
-    if (withType)
-        m_hero.movementType = 5;
-    return {};
-}
-
 // 0x57f008..0x57fa3f: the others by reach.
 Core::Expected<void, std::string> ElfBranch::UseByReach()
 {
@@ -346,9 +291,9 @@ Core::Expected<void, std::string> ElfBranch::UseByReach()
                     return Core::Unexpected(target.Error());
                 if (target.Value()->byte88 == PlayerObject)
                 {
-                    if (auto walked = WalkToward(std::bit_cast<std::int32_t>(m_state.targetX),
+                    if (auto walked = WalkToward(m_hero, std::bit_cast<std::int32_t>(m_state.targetX),
                                                  std::bit_cast<std::int32_t>(m_state.targetY),
-                                                 m_state.selectedSkillRange, true, "0x57f148");
+                                                 m_state.selectedSkillRange, true, m_context, "0x57f148");
                         !walked.HasValue())
                         return walked;
                 }
@@ -454,7 +399,7 @@ Core::Expected<void, std::string> ElfBranch::CastTheSkill4c()
         // 0x58182f..0x581848: FMUL and FSTP to a float on the stack.
         const auto reach =
             static_cast<float>(static_cast<double>(m_state.selectedSkillRange) * static_cast<double>(WalkReach));
-        if (auto walked = WalkToward(*aimX, *aimY, reach, false, "0x581853"); !walked.HasValue())
+        if (auto walked = WalkToward(m_hero, *aimX, *aimY, reach, false, m_context, "0x581853"); !walked.HasValue())
             return walked;
         return UseTheSharedTail(m_hero, m_skill, m_context);
     }

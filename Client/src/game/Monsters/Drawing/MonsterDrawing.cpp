@@ -1,6 +1,7 @@
 #include "Monsters/Drawing/MonsterDrawing.h"
 
 #include "Monsters/MonstersState.h"
+#include "Monsters/ModelBody.h"
 #include "Actors/Drawing/CharacterDrawHooks.h"
 #include "Core/Expected.h"
 #include "Core/IClock.h"
@@ -226,23 +227,6 @@ std::function<double(float, float)> BodyTerrainHeight(const Actors::Drawing::Gam
         return {};
     return [&terrain, fixed = pass.fixedHeight](float x, float y)
     { return Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, x, y, fixed); };
-}
-
-// 0x4eb860 (0x4eb86d..0x4eb94c): the key it leaves in +0xa8 of the model, the frame (+0x114) through 0x69fd3c into a
-// short, at 0 if negative or if it reaches the keys of the model's action (+0xa0, at 0 if the model does not have it).
-// Without actions it does not touch it; with an infinite frame the original is not observed: neither does MuRet.
-std::optional<std::int16_t> PoseKeyOf(const Models::Skeleton& skeleton, const Models::AnimationState& animation)
-{
-    const auto truncated = Math::OriginalFtolLow(D(animation.frame));
-    if (skeleton.actions.empty() || !truncated)
-        return std::nullopt;
-    auto key = static_cast<std::int16_t>(*truncated);
-    if (key < 0)
-        key = 0;
-    const std::size_t action = animation.action < skeleton.actions.size() ? animation.action : 0;
-    if (key >= skeleton.actions[action].keyCount)
-        key = 0;
-    return key;
 }
 
 // What a monster draws in a frame: the character (the record or its copy), the rand() and the resources.
@@ -482,9 +466,7 @@ Result DrawTheFloorMark(MonsterFrame& frame)
 // origin (MonsterFrame::modelOrigin: the shadow's, already on the floor, or 0x5ffdf0's without it).
 glm::vec3 PointOnTheBone(const MonsterFrame& frame, std::size_t bone, const glm::vec3& offset)
 {
-    const Kernel::ActorState& actor = frame.actor;
-    const BoneTransform matrix = bone < actor.bodyPose.size() ? actor.bodyPose[bone] : BoneTransform(0.0f);
-    return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, actor.scale, frame.modelOrigin);
+    return Math::OriginalBonePoint(frame.actor.bodyPose, bone, offset, frame.actor.scale, frame.modelOrigin);
 }
 
 // 0x50bf98..0x50c0f0, +0x376 at 0x45: x = (rand() % 30 + 70) · 0.01f on the x87; nine flare01 (0x5ac) of 0.6f with the

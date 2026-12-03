@@ -1,6 +1,7 @@
 #include "Skills/HeroSkills.h"
 #include "Skills/Skill57ce80.h"
 
+#include "Skills/HeroSkillSupport.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Kernel/MouseState.h"
@@ -60,11 +61,6 @@ constexpr std::uint8_t ReleasedChargedSkill = 0x3a;
 // Skill.bmd: with 2, the skill asks for 0x200 in +0x78.
 constexpr std::size_t PartyOffset = Tables::SkillRecordLayout::Origin;
 constexpr std::size_t WeaponHands = 2; // 0x57d74c: +0xb6c and +0xbb4
-
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
-{
-    return value >= first && value <= last;
-}
 
 // 0x57d1bc..0x57d1d7 and 0x57d3ab..0x57d3c9: auto attack (0x6c8e3c), outside map 6 and Chaos Castle.
 bool AutoAttacksHere(const Kernel::WorldRuntime& runtime)

@@ -193,13 +193,7 @@ constexpr Render::Color TextColor{0.8f, 0.7f, 0.6f, 1.0f};
 // A background: 0x621b60(slot, x, 25, 320, 320, 0, 0, 1, 1, 1, 1, 0).
 Render::OriginalQuad Background(std::uint16_t slot, float x)
 {
-    return Render::OriginalQuad{.slot = Render::TextureSlot{slot},
-                                .x = x,
-                                .y = 25.0f,
-                                .width = 320.0f,
-                                .height = 320.0f,
-                                .scaleSize = true,
-                                .scalePosition = true};
+    return Render::ScaledQuad(Render::TextureSlot{slot}, x, 25.0f, 320.0f, 320.0f);
 }
 
 // A sand of 0x622000 at (0, 25, 640, 430), v = 0, and its speed: u is ((int) T % 100000) · speed (0x6b8a94, 0.0001,

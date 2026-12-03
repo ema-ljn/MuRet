@@ -1,5 +1,6 @@
 #include "Skills/HeroSkillsKnight.h"
 
+#include "Skills/HeroSkillSupport.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainAttributes.h"
@@ -26,13 +27,11 @@
 #include "Skills/SkillDelays.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
-#include "Math/Ftol.h"
 #include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainDefines.h"
 #include "Tables/PlayerModels.h"
 #include "Audio/SoundId.h"
 
-#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -58,13 +57,8 @@ constexpr std::size_t DarkHorseSlot = 8; // [0x7681eb4] + 0xb6c + 8 · 0x48 (+0x
 using Maps::FirstChaosCastleMap;
 using Maps::LastChaosCastleMap;
 constexpr std::uint16_t NoKey = 0xffff;
-constexpr std::string_view GameMasterName = "webzen"; // 0x6c915c..0x6c91a4, one per skill
-constexpr std::int32_t MinimumOffset = -8;
-constexpr std::int32_t MaximumOffset = 7;
-constexpr std::uint8_t OffsetBias = 8;
-constexpr unsigned HighNibble = 4;
-constexpr std::uint8_t LowNibbleMask = 0xf;
-constexpr double CellSize = Terrain::CellSizeAsDouble;                                                  // [0x6b86b4]
+constexpr std::string_view GameMasterName = "webzen";  // 0x6c915c..0x6c91a4, one per skill
+constexpr double CellSize = Terrain::CellSizeAsDouble; // [0x6b86b4]
 constexpr double HalfCell = static_cast<double>(std::bit_cast<float>(std::uint32_t{0x42480000}));       // [0x6b86b0]
 constexpr double CellReciprocal = static_cast<double>(std::bit_cast<float>(std::uint32_t{0x3c23d70a})); // [0x6b86c0]
 constexpr double TurnsOf256 = static_cast<double>(std::bit_cast<float>(std::uint32_t{0x3f360b61}));     // [0x6ba440]
@@ -72,11 +66,6 @@ constexpr double TurnFraction = static_cast<double>(std::bit_cast<float>(std::ui
 constexpr double ByteScale = static_cast<double>(std::bit_cast<float>(std::uint32_t{0x437f0000}));      // [0x6b9f98]
 constexpr double HalfTurn = Math::HalfTurnAsDouble;                                                     // [0x6b86bc]
 constexpr double WalkReach = static_cast<double>(std::bit_cast<float>(std::uint32_t{0x3f99999a}));      // [0x6b8bb0]
-
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
-{
-    return value >= first && value <= last;
-}
 
 Models::LogicalAccess OwnAccess(const HeroSkillContext& context)
 {
@@ -241,30 +230,6 @@ bool OutOfRange(const Kernel::ActorState& hero, const Movement::GameMovementStat
                       (static_cast<double>(std::bit_cast<std::int32_t>(state.targetY)) * CellSize + HalfCell);
     const double distance = std::sqrt(dx * dx + dy * dy);
     return distance > static_cast<double>(state.selectedSkillRange) * CellSize;
-}
-
-std::int32_t Minus(std::int32_t left, std::int32_t right)
-{
-    return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(left) - static_cast<std::uint32_t>(right));
-}
-
-// 0x58314f..0x58319c: the target's cell minus the hero's, each between −8 and 7: X + 8 on top and Y − 8 below, with
-// the AND.
-std::uint8_t TargetPosition(std::int32_t dx, std::int32_t dy)
-{
-    const auto x = static_cast<std::uint8_t>(std::clamp(dx, MinimumOffset, MaximumOffset));
-    const auto y = static_cast<std::uint8_t>(std::clamp(dy, MinimumOffset, MaximumOffset));
-    const auto high = static_cast<std::uint8_t>(static_cast<std::uint8_t>(x + OffsetBias) << HighNibble);
-    const auto low = static_cast<std::uint8_t>(static_cast<std::uint8_t>(y - OffsetBias) & LowNibbleMask);
-    return static_cast<std::uint8_t>(high | low);
-}
-
-Core::Expected<std::int32_t, std::string> Ftol(double value, std::string_view where)
-{
-    const auto truncated = Math::OriginalFtolLow(value);
-    if (!truncated)
-        return Core::Unexpected(std::format("{}: fuera del perfil de ftol", where));
-    return *truncated;
 }
 
 Core::Expected<std::uint8_t, std::string> LowByte(double value, std::string_view where)
@@ -450,8 +415,8 @@ Core::Expected<void, std::string> UseSkill37(Kernel::ActorState& hero, std::uint
     const Movement::GameMovementState& state = context.world.Runtime().movement;
     FaceTheTarget(hero);
     const Cells cells = ReadTheCells(hero, context.random);
-    const std::uint8_t position = TargetPosition(Minus(std::bit_cast<std::int32_t>(state.targetX), cells.x),
-                                                 Minus(std::bit_cast<std::int32_t>(state.targetY), cells.y));
+    const std::uint8_t position = TowardsTheTarget(cells.x, cells.y, std::bit_cast<std::int32_t>(state.targetX),
+                                                   std::bit_cast<std::int32_t>(state.targetY));
     const auto key = WeaponTargetKey(hero, context);
     if (!key.HasValue())
         return Core::Unexpected(key.Error());
@@ -482,8 +447,8 @@ Core::Expected<void, std::string> UseSkill38(Kernel::ActorState& hero, std::uint
     if (OutOfRange(hero, state))
         return {};
     const Cells cells = ReadTheCells(hero, context.random);
-    const std::uint8_t position = TargetPosition(Minus(std::bit_cast<std::int32_t>(state.targetX), cells.x),
-                                                 Minus(std::bit_cast<std::int32_t>(state.targetY), cells.y));
+    const std::uint8_t position = TowardsTheTarget(cells.x, cells.y, std::bit_cast<std::int32_t>(state.targetX),
+                                                   std::bit_cast<std::int32_t>(state.targetY));
     const auto opposite =
         LowByte((static_cast<double>(hero.angles.z) + HalfTurn) * TurnFraction * ByteScale, "0x584017");
     if (!opposite.HasValue())
@@ -524,7 +489,7 @@ Core::Expected<void, std::string> UseSkill3eOr41(Kernel::ActorState& hero, std::
     if (!targetY.HasValue())
         return Core::Unexpected(targetY.Error());
     const Cells cells = ReadTheCells(hero, context.random);
-    const std::uint8_t position = TargetPosition(Minus(targetX.Value(), cells.x), Minus(targetY.Value(), cells.y));
+    const std::uint8_t position = TowardsTheTarget(cells.x, cells.y, targetX.Value(), targetY.Value());
     const auto relative = RelativeCellOf(hero, "0x58657c");
     if (!relative.HasValue())
         return Core::Unexpected(relative.Error());

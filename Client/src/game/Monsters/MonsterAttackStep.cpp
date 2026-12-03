@@ -278,9 +278,8 @@ Core::Expected<void, std::string> CreateWizard(std::uint32_t address, const Kern
 glm::vec3 BonePoint(const Kernel::ActorState& actor, std::size_t bone, const glm::vec3& offset,
                     const Actors::CharacterStepContext& context)
 {
-    const Math::BoneTransform matrix = bone < actor.bodyPose.size() ? actor.bodyPose[bone] : Math::BoneTransform(0.0f);
     const Kernel::SharedModelPlacement placement = context.world.ModelPlacement(static_cast<std::uint16_t>(actor.type));
-    return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, placement.scale, placement.origin);
+    return Math::OriginalBonePoint(actor.bodyPose, bone, offset, placement.scale, placement.origin);
 }
 
 // 0x4ec110 with a matrix that is not one of the actor's bones: the phoenix ones the last draw stored
@@ -298,12 +297,9 @@ Joints::JointKernels::CreationServices JointServices(const Actors::CharacterStep
     return {.playerBonePoint =
                 [&context](const Kernel::ActorState& bones, std::size_t bone, const glm::vec3& offset)
             {
-                const Math::BoneTransform matrix =
-                    bone < bones.bodyPose.size() ? bones.bodyPose[bone] : Math::BoneTransform(0.0f);
                 const Kernel::SharedModelPlacement placement =
                     context.world.ModelPlacement(Tables::PlayerSkeletonModel);
-                return Math::OriginalTransformPosition(Math::OriginalMatrixOf(matrix), offset, placement.scale,
-                                                       placement.origin);
+                return Math::OriginalBonePoint(bones.bodyPose, bone, offset, placement.scale, placement.origin);
             },
             .soundRequest = [&context](Audio::SoundId sound) { RequestTheSound(context, sound); },
             .ownRecordDepth = &context.world.Runtime().ownRecordDepth,

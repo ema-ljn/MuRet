@@ -184,13 +184,7 @@ Terrain::TerrainPolygonInput SelectionPolygonInput(const Camera::GameCameraInput
 // The two backgrounds, 0x621b60(0x717, 0, 25, 320, 320, …) and 0x718 at x 320, scaled from 640 × 480.
 Render::OriginalQuad Background(std::uint16_t slot, float x)
 {
-    return Render::OriginalQuad{.slot = Render::TextureSlot{slot},
-                                .x = x,
-                                .y = 25.0f,
-                                .width = 320.0f,
-                                .height = 320.0f,
-                                .scaleSize = true,
-                                .scalePosition = true};
+    return Render::ScaledQuad(Render::TextureSlot{slot}, x, 25.0f, 320.0f, 320.0f);
 }
 } // namespace
 

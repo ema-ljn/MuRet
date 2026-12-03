@@ -6,7 +6,6 @@
 #include "Tables/ItemTable.h"
 #include "Protocol/Npc/NpcWindows.h"
 #include "Protocol/Session/Logout.h"
-#include "Protocol/Outgoing.h"
 #include "Models/LogicalAccess.h"
 #include "ChaosMix/ChaosMix.h"
 #include "Chat/GameMessages.h"
@@ -29,6 +28,7 @@
 #include "Crt/SprintfFormat.h"
 #include "Ui/GameUiState.h"
 #include "Ui/PanelRegistry.h"
+#include "Ui/WindowSends.h"
 #include "Kernel/ItemState.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
@@ -53,8 +53,6 @@ namespace Npc = Protocol::Npc;
 constexpr Audio::SoundId ButtonSound = Sound::ButtonClickSound;
 // 0x6c8dcc: the maximum of MouseUpdateTime that the buttons leave.
 constexpr std::int32_t ButtonMouseUpdateTimeMax = 6;
-// The padding rand() (0x69fd70) and the serial number's (0x40b0a0, or 0x40b240 and 0x40b3f0 inline) of a C3.
-constexpr std::size_t C3SendRandoms = 2;
 constexpr std::int32_t ButtonSize = 0x18;
 // 0x5ee0cd..0x5ee0f3 and 0x5feb22..0x5feb48: the close button, in the corner of the inventory's foot.
 constexpr std::int32_t CloseButtonX = 0x19;
@@ -190,22 +188,6 @@ Items::InventoryMoveContext MovesOf(const Ui::GameUiContext& context)
         .world = context.world, .random = context.random, .services = ServicesOf(context)};
 }
 
-Core::Expected<void, std::string> Send(const Ui::GameUiContext& context, Protocol::Outgoing packet,
-                                       std::string_view what)
-{
-    if (!context.sendNpcWindow)
-        return Core::Unexpected(std::format("{} sin la sesión", what));
-    return context.sendNpcWindow(std::move(packet));
-}
-
-// A C1 with the XOR32 and in C3: the send's two rand(), before the packet.
-Core::Expected<void, std::string> SendInC3(const Ui::GameUiContext& context, Protocol::Outgoing packet,
-                                           std::string_view what)
-{
-    context.random.Discard(C3SendRandoms);
-    return Send(context, std::move(packet), what);
-}
-
 // 0x62da70 and its copies: the waiting one becomes open.
 void CloseTheDialog(Ui::DialogState& dialogs)
 {
@@ -284,10 +266,7 @@ Core::Expected<void, std::string> ErrorMessage(const Ui::GameUiContext& context,
 Core::Expected<std::string_view, std::string> TextOf(const Ui::GameUiContext& context, std::size_t index,
                                                      std::string_view where)
 {
-    const std::optional<std::string_view> text = Ui::TextAt(context.texts, index);
-    if (!text)
-        return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, index));
-    return *text;
+    return Ui::TextOrError(context.texts, index, where);
 }
 
 Core::Expected<void, std::string> TextMessage(const Ui::GameUiContext& context, std::size_t index,
@@ -421,7 +400,8 @@ Core::Expected<void, std::string> StepTheNpcShop(const Ui::GameUiContext& contex
         // 0x5eda76..0x5ee0b9: repair all, C1 05 34 FF 00 in C3, without spending the click.
         if (OnButton(context, x + RepairAllButtonX, top) && mouse.pendingClick)
         {
-            if (auto sent = SendInC3(context, Npc::WriteRepair(Npc::RepairEverything, 0), "0x5edaa7: el C1 05 34 FF");
+            if (auto sent =
+                    Ui::SendInC3(context, Npc::WriteRepair(Npc::RepairEverything, 0), "0x5edaa7: el C1 05 34 FF");
                 !sent.HasValue())
                 return sent;
         }
@@ -568,8 +548,8 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
         if (yes)
         {
             // 0x5d8e0d..0x5d905d: C1 04 33 with [0x78a6758] in C3.
-            if (auto sent = SendInC3(context, Npc::WriteSell(static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff)),
-                                     "0x5d8e1a: el C1 04 33");
+            if (auto sent = Ui::SendInC3(context, Npc::WriteSell(static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff)),
+                                         "0x5d8e1a: el C1 04 33");
                 !sent.HasValue())
                 return sent;
             return {};
@@ -584,8 +564,9 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
         if (!yes)
             return {};
         runtime.npcGrids.chaosMixState = MixRequested;
-        return Send(context, Npc::WriteChaosMix(static_cast<std::uint8_t>(runtime.chaosMix.mixKind & 0xff)),
-                    "0x5d9362: el C1 04 86");
+        return Ui::SendToTheNpcWindow(context,
+                                      Npc::WriteChaosMix(static_cast<std::uint8_t>(runtime.chaosMix.mixKind & 0xff)),
+                                      "0x5d9362: el C1 04 86");
     }
     if (kind == KeypadChoice)
     {
@@ -628,8 +609,8 @@ Core::Expected<bool, std::string> SellTheCursorItem(const Ui::GameUiContext& con
     // 0x5dee7f..0x5df416.
     runtime.trade.warningByte = NoAnswerYet;
     runtime.trade.warningKind = 0;
-    if (auto sent = SendInC3(context, Npc::WriteSell(static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff)),
-                             "0x5dee8e: el C1 04 33");
+    if (auto sent = Ui::SendInC3(context, Npc::WriteSell(static_cast<std::uint8_t>(runtime.slot78a6758 & 0xff)),
+                                 "0x5dee8e: el C1 04 33");
         !sent.HasValue())
         return Core::Unexpected(std::move(sent).Error());
     return true;
@@ -652,7 +633,8 @@ Core::Expected<void, std::string> MoveTheWarehouseMoney(const Ui::GameUiContext&
         CloseTheDialog(dialogs);
         if (amount > record.zen)
             Ui::PushDialog(dialogs, NotEnoughMoneyDialog);
-        else if (auto sent = Send(context, Npc::WriteWarehouseMoney(DepositType, amount), "0x627229: el C1 08 81");
+        else if (auto sent = Ui::SendToTheNpcWindow(context, Npc::WriteWarehouseMoney(DepositType, amount),
+                                                    "0x627229: el C1 08 81");
                  !sent.HasValue())
             return sent;
         return {};
@@ -673,7 +655,8 @@ Core::Expected<void, std::string> MoveTheWarehouseMoney(const Ui::GameUiContext&
             .slot = PendingMoney, .second = WithdrawType, .third = money, .fourth = runtime.items.moveTarget};
         OpenTheKeypad(runtime, context.random, PendingKeypadMode);
     }
-    else if (auto sent = Send(context, Npc::WriteWarehouseMoney(WithdrawType, amount), "0x627c46: el C1 08 81");
+    else if (auto sent = Ui::SendToTheNpcWindow(context, Npc::WriteWarehouseMoney(WithdrawType, amount),
+                                                "0x627c46: el C1 08 81");
              !sent.HasValue())
         return sent;
     return {};
@@ -691,7 +674,8 @@ Core::Expected<void, std::string> LeaveThePanel2000(const Ui::GameUiContext& con
         runtime.mouse.leftHeld = false;
     runtime.mouse.updateTime = 0;
     runtime.mouse.updateTimeMax = ButtonMouseUpdateTimeMax;
-    if (auto sent = Send(context, Protocol::Session::WriteWindowClose(), "0x5e7738/0x5e7992: el C1 03 31");
+    if (auto sent =
+            Ui::SendToTheNpcWindow(context, Protocol::Session::WriteWindowClose(), "0x5e7738/0x5e7992: el C1 03 31");
         !sent.HasValue())
         return sent;
     return panels.CloseAll();

@@ -6,7 +6,6 @@
 #include "Tables/ItemTable.h"
 #include "Protocol/Session/Logout.h"
 #include "Protocol/Npc/NpcWindows.h"
-#include "Protocol/Outgoing.h"
 #include "Models/LogicalAccess.h"
 #include "ChaosMix/ChaosMix.h"
 #include "Ui/GameUiContext.h"
@@ -21,6 +20,7 @@
 #include "Ui/GameUiState.h"
 #include "Ui/MessageArea.h"
 #include "Ui/PanelRegistry.h"
+#include "Ui/WindowSends.h"
 #include "Kernel/ItemState.h"
 
 #include <algorithm>
@@ -140,13 +140,6 @@ std::optional<std::size_t> PressedButton(const Ui::GameUiContext& context, std::
     return std::nullopt;
 }
 
-Core::Expected<void, std::string> Send(const TrainerSender& send, Protocol::Outgoing packet, std::string_view what)
-{
-    if (!send)
-        return Core::Unexpected(std::format("{} sin la sesión", what));
-    return send(std::move(packet));
-}
-
 // 0x555190(0x6e57a4, text 1211, 2).
 Core::Expected<void, std::string> WarnTheBoxIsNotEmpty(const Items::InventoryServices* services, std::string_view where)
 {
@@ -210,7 +203,8 @@ Core::Expected<bool, std::string> CloseTheTrainer(Kernel::WorldState& world, con
     Ui::DelegatedPanels& delegated = world.Runtime().panels.delegated;
     delegated.field724584 = 0;
     delegated.trainer = 0;
-    if (auto sent = Send(send, Protocol::Session::WriteWindowClose(), "0x449ad1: el C1 03 31"); !sent.HasValue())
+    if (auto sent = Ui::SendThrough(send, Protocol::Session::WriteWindowClose(), "0x449ad1: el C1 03 31");
+        !sent.HasValue())
         return Core::Unexpected(std::move(sent).Error());
     return true;
 }
@@ -389,9 +383,9 @@ Core::Expected<void, std::string> StepThePetRecovery(const Ui::GameUiContext& co
         return {};
     // 0x44ba9d..0x44c627: C1 05 34 <slot> <the price's low byte> in C3 (Q-C948).
     context.random.Discard(C3SendRandoms);
-    if (auto sent =
-            Send(context.sendNpcWindow, Protocol::Npc::WriteRepair(pet.slot, static_cast<std::uint8_t>(price & 0xffu)),
-                 "0x44c3c4: el C1 05 34 del entrenador");
+    if (auto sent = Ui::SendThrough(context.sendNpcWindow,
+                                    Protocol::Npc::WriteRepair(pet.slot, static_cast<std::uint8_t>(price & 0xffu)),
+                                    "0x44c3c4: el C1 05 34 del entrenador");
         !sent.HasValue())
         return sent;
     // 0x44c62e: 0x4499b0, without checking whether it closed. 0x44c633: 0x421d90.
@@ -415,9 +409,9 @@ Core::Expected<void, std::string> StepTheTrainerBox(const Ui::GameUiContext& con
         if (kind == HorseMix || kind == RavenMix)
         {
             // 0x44d0c7..0x44d363 and 0x44d379..0x44d608: the C1 04 86 built byte by byte with the XOR32, in the clear.
-            if (auto sent = Send(context.sendNpcWindow,
-                                 Protocol::Npc::WriteChaosMix(kind == HorseMix ? HorseMixKind : RavenMixKind),
-                                 "0x44d29c: el C1 04 86 del entrenador");
+            if (auto sent = Ui::SendThrough(
+                    context.sendNpcWindow, Protocol::Npc::WriteChaosMix(kind == HorseMix ? HorseMixKind : RavenMixKind),
+                    "0x44d29c: el C1 04 86 del entrenador");
                 !sent.HasValue())
                 return sent;
         }

@@ -1,5 +1,6 @@
 #include "Skills/HeroSkillCasts.h"
 
+#include "Skills/HeroSkillSupport.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Tables/PlayerModels.h"
@@ -85,11 +86,6 @@ constexpr std::uint16_t Byte38eCloseRandoms = 1;
 constexpr std::size_t OwnSkillCount = 0x40;
 constexpr std::uint16_t BlockedAttribute = 8;
 
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
-{
-    return value >= first && value <= last;
-}
-
 Models::LogicalAccess OwnAccess(const HeroSkillContext& context)
 {
     return Models::LogicalAccess(context.world.Runtime().ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
@@ -127,18 +123,6 @@ Core::Expected<Kernel::ActorState*, std::string> ActorAt(Kernel::WorldState& wor
     if (index < 0 || static_cast<std::size_t>(index) >= world.Actors().size())
         return Core::Unexpected(std::format("{}: el personaje {} está fuera de la tabla", where, index));
     return &world.Actors()[static_cast<std::size_t>(index)];
-}
-
-// `actor`'s pool slot, for 0x558eb0, which compares the pointer with [0x743a170]. Outside the pool, none.
-std::size_t SlotOf(const Kernel::WorldState& world, const Kernel::ActorState& actor)
-{
-    const auto actors = world.Actors();
-    for (std::size_t slot = 0; slot < actors.size(); ++slot)
-    {
-        if (&actors[slot] == &actor)
-            return slot;
-    }
-    return actors.size();
 }
 
 Core::Expected<std::uint8_t, std::string> FtolByte(double value, std::string_view where)

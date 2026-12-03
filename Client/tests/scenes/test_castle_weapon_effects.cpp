@@ -124,8 +124,13 @@ TEST_F(CastleWeaponEffectsTest, ThePacketAimsTheIceProjectileAndKeepsBothKeyByte
     const auto read = Client::Protocol::CastleSiege::ReadCastleBattlePacket(wire);
     ASSERT_TRUE(read.HasValue());
     const auto resources = Resources();
-    const auto applied = Client::CastleSiege::In::ApplyCastleBattlePacket(
-        read.Value(), {.world = *world, .random = cloth.random, .log = log, .entryResources = &resources});
+    const auto applied =
+        Client::CastleSiege::In::ApplyCastleBattlePacket(read.Value(), {.world = *world,
+                                                                        .castle = world->Runtime().castleSiege,
+                                                                        .chat = world->Runtime().chat,
+                                                                        .random = cloth.random,
+                                                                        .log = log,
+                                                                        .entryResources = &resources});
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
 
     const auto& projectile = world->Map().effects.Effects()[0];

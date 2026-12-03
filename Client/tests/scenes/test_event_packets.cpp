@@ -52,6 +52,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 #include "support/Bytes.h"
+#include "support/CastleStates.h"
 #include "support/FileBytes.h"
 #include "support/RegisteredPanel.h"
 #include "support/SameBytes.h"
@@ -262,6 +263,10 @@ protected:
     EventPacketContext Context()
     {
         return EventPacketContext{.world = world,
+                                  .events = world.Runtime().events,
+                                  .chat = world.Runtime().chat,
+                                  .chaosMix = world.Runtime().chaosMix,
+                                  .tables = world.Runtime().tables,
                                   .random = random,
                                   .texts = &texts,
                                   .items = &items,
@@ -414,7 +419,8 @@ TEST_F(EventPacketsTest, ClosingForAnEventKeepsTheSeniorBusyWarningAsALocalConti
     world.Panels().delegated.castleSiegeList = 1;
     world.NpcGrids().chaosBox[0].id = 1;
     const Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels> castlePanels(
-        world, random, [this](Client::Protocol::Outgoing packet) { worldPackets.push_back(std::move(packet)); },
+        world, Client::Tests::CastleStatesOf(world), random,
+        [this](Client::Protocol::Outgoing packet) { worldPackets.push_back(std::move(packet)); },
         &Client::Session::AnswerThePanelDialog, &letters, &texts, nullptr);
 
     auto result = Apply(Events::BloodCastleEntryResult{0});
@@ -629,14 +635,16 @@ TEST_F(EventPacketsTest, TheDevilSquareEntryClosesTheOpenWindow)
     world.Panels().eventNpc = 1;
     world.Panels().inventory = 1;
     {
-        Client::Tests::RegisteredPanel<Client::Events::EventNpcPanels> unwired(world, nullptr);
+        Client::Tests::RegisteredPanel<Client::Events::EventNpcPanels> unwired(world, world.Runtime().events,
+                                                                               world.Runtime().tables, nullptr);
         const std::string cut = Cut(Events::DevilSquareEntryResult{3});
         EXPECT_NE(cut.find("0x657ab0(0x1000)"), std::string::npos) << cut;
     }
 
     int sent = 0;
     Client::Tests::RegisteredPanel<Client::Events::EventNpcPanels> eventNpcs(
-        world, [&sent](Client::Protocol::Outgoing /*packet*/) { ++sent; });
+        world, world.Runtime().events, world.Runtime().tables,
+        [&sent](Client::Protocol::Outgoing /*packet*/) { ++sent; });
     const auto applied = Client::Events::In::ApplyEventPacket(Events::DevilSquareEntryResult{3}, Context());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(sent, 1);

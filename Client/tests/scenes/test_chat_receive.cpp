@@ -32,6 +32,7 @@
 #include "Core/ILogSink.h"
 #include "Protocol/Outgoing.h"
 #include "Ui/PanelRegistry.h"
+#include "support/CastleStates.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
 #include "support/Bytes.h"
@@ -172,7 +173,8 @@ protected:
     [[nodiscard]] RegisteredCastle CastlePanels(std::function<void(Client::Protocol::Outgoing)> send)
     {
         return std::make_unique<Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels>>(
-            *m_world, m_random, std::move(send), &Client::Session::AnswerThePanelDialog, &m_letters, nullptr, nullptr);
+            *m_world, Client::Tests::CastleStatesOf(*m_world), m_random, std::move(send),
+            &Client::Session::AnswerThePanelDialog, &m_letters, nullptr, nullptr);
     }
 
     std::unique_ptr<WorldState> m_world;

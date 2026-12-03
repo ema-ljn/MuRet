@@ -216,7 +216,8 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
     // 0x5ff960 with each live one of the walk, also while waiting (Events/ObjectCollapse.h). The scene does not
     // have the game camera's shake: the Chaos Castle stone stops before, in the pool (0x4056e5, 0x4057bf and
     // 0x405899).
-    const Events::ObjectCollapseContext collapseContext{.runtime = world.Runtime(),
+    const Events::ObjectCollapseContext collapseContext{.world = world,
+                                                        .events = world.Runtime().events,
                                                         .map = world.CurrentMap(),
                                                         .random = random,
                                                         .particles = &world.Particles(),

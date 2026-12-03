@@ -61,14 +61,8 @@ Core::Expected<void, std::string> Send(const GuildSender& send, Protocol::Outgoi
     return {};
 }
 
-Ui::PanelDialogAnswer AnswerOf(Kernel::WorldState& world, GuildState& guild, const GuildSender& send)
-{
-    return [&world, &guild, send](Ui::PanelDialogOwner owner, std::uint32_t reason)
-    { return AnswerThePanelDialog(world, guild, send, owner, reason); };
-}
-} // namespace
-
-Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world, GuildState& guild,
+// 0x6600d0's cases for every owner but the castle's windows'.
+Core::Expected<bool, std::string> AnswerTheGuildDialog(Kernel::WorldState& world, GuildState& guild,
                                                        const GuildSender& send, Ui::PanelDialogOwner owner,
                                                        std::uint32_t reason)
 {
@@ -154,12 +148,48 @@ Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world
     }
     case Ui::PanelDialogOwner::CastleCrownRegistration:
         return (static_cast<std::uint8_t>(reason) & 0x40u) == 0;
-    case Ui::PanelDialogOwner::None:
-        break;
     default:
-        return CastleSiege::AnswerTheCastleWindowDialog(world, send, owner, reason);
+        break;
     }
     return Core::Unexpected(std::string("0x6600d0: el diálogo de los paneles responde sin quien lo abrió"));
+}
+
+// The owners of the dialogs the castle's windows open, which 0x6600d0 hands to them.
+bool IsTheCastles(Ui::PanelDialogOwner owner)
+{
+    switch (owner)
+    {
+    case Ui::PanelDialogOwner::CastleGiveUp:
+    case Ui::PanelDialogOwner::CastleGate:
+    case Ui::PanelDialogOwner::CastleGateLife:
+    case Ui::PanelDialogOwner::CastleGateDefense:
+    case Ui::PanelDialogOwner::CastleStatue:
+    case Ui::PanelDialogOwner::CastleStatueLife:
+    case Ui::PanelDialogOwner::CastleStatueDefense:
+    case Ui::PanelDialogOwner::CastleStatueRecovery:
+    case Ui::PanelDialogOwner::CastleTaxes:
+    case Ui::PanelDialogOwner::CastleMoney:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// The guild windows cancel only the dialogs they opened.
+Ui::PanelDialogAnswer AnswerOf(Kernel::WorldState& world, GuildState& guild, const GuildSender& send)
+{
+    return [&world, &guild, send](Ui::PanelDialogOwner owner, std::uint32_t reason)
+    { return AnswerTheGuildDialog(world, guild, send, owner, reason); };
+}
+} // namespace
+
+Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world, GuildState& guild,
+                                                       CastleSiege::CastleData& castle, const GuildSender& send,
+                                                       Ui::PanelDialogOwner owner, std::uint32_t reason)
+{
+    if (IsTheCastles(owner))
+        return CastleSiege::AnswerTheCastleWindowDialog(world, castle, send, owner, reason);
+    return AnswerTheGuildDialog(world, guild, send, owner, reason);
 }
 
 Core::Expected<void, std::string> CloseTheGuildWindow(Kernel::WorldState& world, GuildState& guild,
@@ -211,8 +241,9 @@ Core::Expected<void, std::string> CloseTheSecondGuildWindow(Kernel::WorldState& 
     return Send(send, Protocol::Guild::WriteMasterAnswer(ClosedMasterAnswer), "0x6570b0");
 }
 
-GuildPanels::GuildPanels(Kernel::WorldState& world, GuildState& guild, Chat::ChatRuntime& chat, GuildSender send)
-    : m_world(world), m_guild(guild), m_chat(chat), m_send(std::move(send))
+GuildPanels::GuildPanels(Kernel::WorldState& world, GuildState& guild, CastleSiege::CastleData& castle,
+                         Chat::ChatRuntime& chat, GuildSender send)
+    : m_world(world), m_guild(guild), m_castle(castle), m_chat(chat), m_send(std::move(send))
 {
 }
 
@@ -268,7 +299,7 @@ Core::Expected<bool, std::string> GuildPanels::Answer(Ui::PanelDialogOwner owner
 {
     if (!m_send)
         return Core::Unexpected(std::string("0x6603c0: el diálogo de los paneles responde sin el cable"));
-    return AnswerThePanelDialog(m_world, m_guild, m_send, owner, reason);
+    return AnswerThePanelDialog(m_world, m_guild, m_castle, m_send, owner, reason);
 }
 
 Core::Expected<void, std::string> GuildPanels::StepTheDialog(const Ui::GameUiContext& frame)

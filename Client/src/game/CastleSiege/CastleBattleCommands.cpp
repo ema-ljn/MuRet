@@ -14,7 +14,6 @@
 #include "CastleSiege/CastleWindows.h"
 #include "Chat/GameMessages.h"
 #include "CastleSiege/SiegeBattleUi.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/MessageArea.h"
@@ -67,11 +66,10 @@ Core::Expected<void, std::string> Popup(const CastleReceiveContext& context, std
                                         std::uint32_t duration, std::int32_t placed = 1,
                                         Ui::PanelDialogOwner owner = Ui::PanelDialogOwner::None)
 {
-    auto& runtime = context.world.Runtime();
     context.world.Panels().delegated.panelDialog.timerMs = duration;
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x6600d0: falta el medidor del diálogo de la batalla"));
-    Chat::ChatMessages messages(context.world, runtime.chat, *context.measure,
+    Chat::ChatMessages messages(context.world, context.chat, *context.measure,
                                 [screen = context.screen] { return screen; });
     auto opened =
         Ui::PopUpThePanelDialog(context.world.Panels().delegated.panelDialog,
@@ -186,8 +184,7 @@ Core::Expected<void, std::string> CastleOwner(const Battle::CastleOwner& owner, 
         return Core::Unexpected(std::move(message).Error());
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x554610: falta el medidor del anuncio del castillo"));
-    auto& runtime = context.world.Runtime();
-    Ui::AddNotice(runtime.chat.area, *context.measure, context.world.Hud().dcFont, message.Value(), 1);
+    Ui::AddNotice(context.chat.area, *context.measure, context.world.Hud().dcFont, message.Value(), 1);
     return {};
 }
 
@@ -199,7 +196,7 @@ Core::Expected<void, std::string> WeaponFailure(const CastleReceiveContext& cont
         "\xb0\xf8\xbc\xba\xb9\xab\xb1\xe2 \xb9\xdf\xbb\xe7 \xbd\xc7\xc6\xd0\xc7\xdf\xbd\xc0\xb4\xcf\xb4\xd9.";
     if (context.measure == nullptr)
         return Core::Unexpected(std::string("0x555190: falta el medidor del error del arma del castillo"));
-    return Chat::AddGameMessage(context.world, context.world.Runtime().chat, *context.measure, context.screen, {},
+    return Chat::AddGameMessage(context.world, context.chat, *context.measure, context.screen, {},
                                 firing ? FireFailed : OpenFailed, Ui::SystemMessage);
 }
 
@@ -231,7 +228,6 @@ Core::Expected<void, std::string> ApplyCastleBattleCommand(const Battle::CastleB
                                                            const CastleReceiveContext& context)
 {
     auto& world = context.world;
-    auto& runtime = world.Runtime();
     return std::visit(
         [&](const auto& received) -> Core::Expected<void, std::string>
         {
@@ -276,7 +272,7 @@ Core::Expected<void, std::string> ApplyCastleBattleCommand(const Battle::CastleB
             else if constexpr (std::is_same_v<Received, Battle::SiegeActivation>)
             {
                 auto loaded = SetTheSiegeActive(received.active, world, context.terrain, context.dataRoot);
-                ResetSiegeClock(runtime);
+                ResetSiegeClock(context.castle);
                 return loaded;
             }
             else if constexpr (std::is_same_v<Received, Battle::CastleOwner>)
@@ -287,10 +283,10 @@ Core::Expected<void, std::string> ApplyCastleBattleCommand(const Battle::CastleB
                 return {};
             }
             else if constexpr (std::is_same_v<Received, Battle::PanelStatus>)
-                return ReceiveSiegePanelStatus(runtime, received.bytes);
+                return ReceiveSiegePanelStatus(context.castle, received.bytes);
             else if constexpr (std::is_same_v<Received, Battle::SiegeTime>)
             {
-                SetSiegeClock(runtime, received.hours, received.minutes, context.tick);
+                SetSiegeClock(context.castle, received.hours, received.minutes, context.tick);
                 return {};
             }
             else if constexpr (std::is_same_v<Received, Battle::WeaponOpen>)

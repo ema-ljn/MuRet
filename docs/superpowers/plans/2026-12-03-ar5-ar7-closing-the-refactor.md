@@ -328,6 +328,12 @@ The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in pa
       chatter the chat state, and the step hooks refresh the siege panel from the world they are given; the login actor
       is built from the world. Two reads wait for the bag (AR6.4k): the emotes an action reply adds and the NPC names
       the monster creation reads.
+- [x] AR6.4i: the events and the castle. `CastleReceiveContext` carries the castle's `CastleSiegeState` and the chat
+      state, and the castle panels get both when they are built (`CastleSiege::CastleStates`); the siege's steps,
+      drawings, clock and panel refresh take the castle's state as a parameter. `EventPacketContext` carries the
+      events', the chat's and the chaos box's states and the tables, `ObjectCollapseContext` the world and the events'
+      state, and the event NPC panels get the events' state and the tables when they are built. The guild hands the
+      castle's owners of the panels' dialog to the castle with its `CastleData`; its own cancels only see the guild's.
 
 **AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
 `WorldRuntime.h` is gone (if Decision 2 keeps it in).

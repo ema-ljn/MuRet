@@ -9,6 +9,7 @@
 #include "Events/EventsState.h"
 #include "WorldObjects/WorldObjectsDrawing.h"
 #include "Kernel/WorldRuntime.h"
+#include "Kernel/WorldState.h"
 #include "Particles/Particles.h"
 #include "Kernel/WorldObject.h"
 #include "Audio/SoundId.h"
@@ -62,7 +63,8 @@ class ObjectCollapseTest : public testing::Test
 protected:
     ObjectCollapseContext Context()
     {
-        return ObjectCollapseContext{.runtime = *m_runtime,
+        return ObjectCollapseContext{.world = *m_world,
+                                     .events = m_world->Runtime().events,
                                      .map = m_map,
                                      .random = m_random,
                                      .particles = m_particles.get(),
@@ -74,12 +76,12 @@ protected:
 
     Client::Kernel::WorldRuntime& Runtime()
     {
-        return *m_runtime;
+        return m_world->Runtime();
     }
 
     ObjectCollapse& Request()
     {
-        return m_runtime->objectCollapse;
+        return m_world->ObjectCollapse();
     }
 
     std::uint16_t& Cell(std::int32_t x, std::int32_t y)
@@ -103,7 +105,7 @@ protected:
         return Client::Events::CollapseTheObject(object, Context());
     }
 
-    std::unique_ptr<Client::Kernel::WorldRuntime> m_runtime = std::make_unique<Client::Kernel::WorldRuntime>();
+    std::unique_ptr<Client::Kernel::WorldState> m_world = std::make_unique<Client::Kernel::WorldState>();
     Client::Maps::MapId m_map = Client::Maps::NoMap;
     std::unique_ptr<Client::Particles::Particles> m_particles = std::make_unique<Client::Particles::Particles>();
     std::unique_ptr<Client::Data::Terrain::TerrainAttributes> m_attributes =

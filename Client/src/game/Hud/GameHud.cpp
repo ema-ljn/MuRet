@@ -859,7 +859,8 @@ Core::Expected<void, std::string> DrawTheEventObject(Frame& frame)
     }
     // Method +4: Blood Castle's (0x40c2d0), Chaos Castle's (0x405090) and Devil Square's (0x40bdb0), a ret. The 9B
     // writes the fields (CL9 milestone 11). An intermediate drawing does not choose the trap's area.
-    return Events::DrawTheCastleTimeAndPoints(frame.context, event, !frame.context.projecting);
+    return Events::DrawTheCastleTimeAndPoints(frame.context, event, frame.context.world.Runtime().events,
+                                              !frame.context.projecting);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1709,7 +1710,7 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
         !slides.HasValue())
         return slides;
     // 16. 0x413ca0.
-    CastleSiege::DrawTheBattleClock(context);
+    CastleSiege::DrawTheBattleClock(context, context.world.Runtime().castleSiege);
     // 17. [[0x576350c]] + 0x14: the chat log (0x479080).
     Chat::DrawTheChatLog(
         runtime.chat.log, hud.chatFrame, world.GameUi().chatModes,
@@ -1740,7 +1741,9 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
     if (auto ag = DrawTheAg(frame); !ag.HasValue())
         return ag;
     // 25. 0x652c90.
-    if (auto siege = CastleSiege::DrawTheBattleSkill(context, Tooltips::DrawTheSkillTooltip); !siege.HasValue())
+    if (auto siege = CastleSiege::DrawTheBattleSkill(context, context.world.Runtime().castleSiege,
+                                                     Tooltips::DrawTheSkillTooltip);
+        !siege.HasValue())
         return siege;
     // 26. 0x436240: the text color and the window of the Crywolf contract (Events/Crywolf/CrywolfInterfaceDrawing).
     if (auto contract = Events::Crywolf::DrawTheCrywolfContract(context); !contract.HasValue())
@@ -1758,7 +1761,7 @@ Core::Expected<void, std::string> DrawTheHud(Ui::GameHudContext& context)
         !keypad.HasValue())
         return keypad;
     // 31. With no window, 0x4125b0.
-    return CastleSiege::DrawTheBattlePanel(context);
+    return CastleSiege::DrawTheBattlePanel(context, context.world.Runtime().castleSiege);
 }
 
 Core::Expected<void, std::string> DrawTheOverlays(Ui::GameHudContext& context)

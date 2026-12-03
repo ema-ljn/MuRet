@@ -19,7 +19,6 @@
 #include "Ui/GameWindowDrawing.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameDialogs.h"
 #include "Ui/GameText.h"
@@ -216,9 +215,8 @@ Result DrawTheTitle(Ui::GameHudContext& context, std::size_t index, std::string_
 }
 
 // 0x5f5916..0x5f5de6.
-Result DrawTheDevilSquareWindow(Ui::GameHudContext& context)
+Result DrawTheDevilSquareWindow(Ui::GameHudContext& context, EventsState& events)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const bool write = !context.projecting;
     if (write)
     {
@@ -243,7 +241,7 @@ Result DrawTheDevilSquareWindow(Ui::GameHudContext& context)
                 levels = SquareLevelsOfTheSecondClasses[square];
         }
         if (write)
-            runtime.events.devilSquareLevels[square] = levels;
+            events.devilSquareLevels[square] = levels;
         auto text =
             ButtonText(context, SquareText, OpenSquareText, static_cast<std::int32_t>(square) + 1, levels, "0x5f5c8a");
         if (!text.HasValue())
@@ -337,9 +335,8 @@ bool InRow(const Ui::GameUiContext& context, double top, float height)
 }
 
 // 0x5e5978..0x5e5f2c.
-Result StepTheDevilSquareWindow(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Result StepTheDevilSquareWindow(const Ui::GameUiContext& context, const EventsState& events, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (!context.world.Mouse().pendingClick)
         return {};
     std::optional<std::size_t> chosen;
@@ -358,7 +355,7 @@ Result StepTheDevilSquareWindow(const Ui::GameUiContext& context, Ui::PanelRegis
     const std::size_t square = *chosen;
     const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const std::int32_t level = context.world.OwnCharacter().level;
-    const LevelRange& levels = runtime.events.devilSquareLevels[square];
+    const LevelRange& levels = events.devilSquareLevels[square];
     // 0x5e5a98..0x5e5af2: 0x65cae0(0x4000000, 0), 0x5be150 (without an item on the cursor, already checked, it does
     // nothing) and the notice.
     if (level > levels[1] || level < levels[0])
@@ -457,22 +454,22 @@ std::int32_t FindInventoryItem(const Kernel::OwnInventory& inventory, std::uint1
     return -1;
 }
 
-Result DrawTheEventNpcWindow(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
+Result DrawTheEventNpcWindow(Ui::GameHudContext& context, EventsState& events, Ui::PanelRegistry& panels)
 {
     if (panels.IsOpen(Ui::EventNpcPanel))
-        return DrawTheDevilSquareWindow(context);
+        return DrawTheDevilSquareWindow(context, events);
     if (panels.IsOpen(Ui::SecondEventNpcPanel))
         return DrawTheBloodCastleWindow(context);
     return {};
 }
 
-Result StepTheEventNpcWindow(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
+Result StepTheEventNpcWindow(const Ui::GameUiContext& context, const EventsState& events, Ui::PanelRegistry& panels)
 {
     if (panels.IsOpen(Ui::EventNpcPanel))
     {
         context.world.GameUi().npcWindowX = WindowLeft;
         context.world.GameUi().npcWindowY = WindowTop;
-        return StepTheDevilSquareWindow(context, panels);
+        return StepTheDevilSquareWindow(context, events, panels);
     }
     if (!panels.IsOpen(Ui::SecondEventNpcPanel))
         return {};
@@ -480,7 +477,11 @@ Result StepTheEventNpcWindow(const Ui::GameUiContext& context, Ui::PanelRegistry
     context.world.GameUi().npcWindowY = WindowTop;
     return StepTheBloodCastleWindow(context);
 }
-EventNpcPanels::EventNpcPanels(std::function<void(Protocol::Outgoing)> send) : m_send(std::move(send)) {}
+EventNpcPanels::EventNpcPanels(EventsState& events, const Tables::TablesState& tables,
+                               std::function<void(Protocol::Outgoing)> send)
+    : m_events(events), m_tables(tables), m_send(std::move(send))
+{
+}
 
 Core::Expected<bool, std::string> EventNpcPanels::Closing(Ui::PanelId id, bool /*aux*/)
 {
@@ -495,12 +496,12 @@ Core::Expected<void, std::string> EventNpcPanels::Draw(Ui::PanelId /*window*/, U
                                                        Ui::PanelRegistry& panels)
 {
     // 0x5f75cb: 0x5f58f0, the event NPCs (CL9 milestone 11), which starts with their IsOpen.
-    if (auto events = DrawTheEventNpcWindow(context, panels); !events.HasValue())
-        return events;
+    if (auto drawn = DrawTheEventNpcWindow(context, m_events, panels); !drawn.HasValue())
+        return drawn;
     // 0x5f75d0: 0x5f6550, with 0x78abb00 other than 0.
     if (context.world.Panels().field78abb00 == 0)
         return {};
-    return DrawTheEventChipWindow(context);
+    return DrawTheEventChipWindow(context, m_events, m_tables);
 }
 
 } // namespace Client::Events

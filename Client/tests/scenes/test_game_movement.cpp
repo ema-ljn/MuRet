@@ -439,7 +439,8 @@ TEST(GameMovementTest, AWalkWithTheSecondGuildWindowOpenClosesItAfterTheD3)
             return {};
         };
         Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(
-            tested->world, tested->world.Runtime().guild, tested->world.Runtime().chat,
+            tested->world, tested->world.Runtime().guild, tested->world.Runtime().castleSiege.data,
+            tested->world.Runtime().chat,
             [&sent](Client::Protocol::Outgoing outgoing)
             {
                 const auto decoded = Client::Network::Xor32Decode(outgoing.packet);

@@ -1464,7 +1464,8 @@ Core::Expected<void, std::string> StepTheInventoryWindow(const Ui::GameUiContext
 Core::Expected<void, std::string> StepTheInventorySiblings(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     // 0x5e5920: the event NPCs (CL9 milestone 11).
-    if (auto events = Events::StepTheEventNpcWindow(context, panels); !events.HasValue())
+    if (auto events = Events::StepTheEventNpcWindow(context, context.world.Runtime().events, panels);
+        !events.HasValue())
         return events;
     if (auto chaos =
             Npc::StepTheChaosBox(context, panels, context.world.Runtime().chaosMix, context.world.Runtime().chat);
@@ -1653,7 +1654,7 @@ Core::Expected<void, std::string> StepThePanels(const Ui::GameUiContext& context
     if (auto trainer = PetTrainer::StepTheTrainer(context, panels, context.world.Runtime().items); !trainer.HasValue())
         return trainer;
     // 0x44dd50 and 0x44f810: the siege weapon and the gate.
-    if (auto siege = CastleSiege::StepTheSiegeControls(context); !siege.HasValue())
+    if (auto siege = CastleSiege::StepTheSiegeControls(context, context.world.Runtime().castleSiege); !siege.HasValue())
         return siege;
     // 0x5ee1de: 0x5d8d50.
     if (ui.field78abaac == 0)
@@ -2250,11 +2251,12 @@ Core::Expected<void, std::string> StepTheKeysAndButtons(const Ui::GameUiContext&
     }
     // 0x5a5504: 0x6529e0, the siege with the wheel or the mouse in its rectangle; without the siege (0x4294b0) it does
     // nothing.
-    if (auto siege = CastleSiege::StepTheBattleSkillChoice(context); !siege.HasValue())
+    if (auto siege = CastleSiege::StepTheBattleSkillChoice(context, context.world.Runtime().castleSiege);
+        !siege.HasValue())
         return siege;
     // 0x5a5511: with no panel open, the siege panel's step (0x4125a0). 0x413c90 does nothing.
     if (!panels.IsOpen(Ui::AnyPanel))
-        return CastleSiege::StepTheBattlePanel(context);
+        return CastleSiege::StepTheBattlePanel(context, context.world.Runtime().castleSiege);
     return {};
 }
 

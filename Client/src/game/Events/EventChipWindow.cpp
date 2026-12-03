@@ -19,7 +19,6 @@
 #include "Monsters/NpcNames.h"
 #include "Kernel/TradeState.h"
 #include "Items/UiItemDrawing.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ChatInput.h"
 #include "Ui/GameDialogs.h"
@@ -413,9 +412,9 @@ Result DrawTheSerialEntry(Ui::GameHudContext& context)
 
 // 0x5f6d7e..0x5f6e55: the 9D result (0x78ab078) if its first byte is not that of 0x78abb84 (.bss at 0): a black bold
 // shadow and the text in 0xff67d2ff, in gray or white by the sign of sin(clock · 0.01f).
-void DrawTheSerialResult(Ui::GameHudContext& context, std::int32_t middle, std::int32_t top)
+void DrawTheSerialResult(Ui::GameHudContext& context, const EventsState& events, std::int32_t middle, std::int32_t top)
 {
-    const auto& serial = context.world.Runtime().events.serial;
+    const auto& serial = events.serial;
     if (serial[0] == std::byte{0})
         return;
     std::string text;
@@ -438,7 +437,7 @@ void DrawTheSerialResult(Ui::GameHudContext& context, std::int32_t middle, std::
 }
 
 // 0x5f6c6c..0x5f6eb0: the type's four texts, in steps of 15.
-Result DrawTheTypeTexts(Ui::GameHudContext& context, std::int32_t window)
+Result DrawTheTypeTexts(Ui::GameHudContext& context, const EventsState& events, std::int32_t window)
 {
     const std::array<std::size_t, 4>* texts = nullptr;
     float top = TypeTextTop;
@@ -470,7 +469,7 @@ Result DrawTheTypeTexts(Ui::GameHudContext& context, std::int32_t window)
                                             text.Value());
     }
     if (window == SerialNumberWindow)
-        DrawTheSerialResult(context, middle, first);
+        DrawTheSerialResult(context, events, middle, first);
     return {};
 }
 
@@ -500,9 +499,9 @@ Result DrawTheCount(Ui::GameHudContext& context, std::int32_t window, std::size_
 }
 } // namespace
 
-void OpenTheSerialEntry(Kernel::WorldState& world)
+void OpenTheSerialEntry(Kernel::WorldState& world, EventsState& events)
 {
-    world.Runtime().events.serial = {};
+    events.serial = {};
     Ui::ResetTheTextBuffers(world.ChatInput(), false);
     world.GameUi().chatOpen = false;
     ForgetTheMoneyField(world);
@@ -575,9 +574,9 @@ Core::Expected<void, std::string> StepTheEventChipWindow(const Ui::GameUiContext
     return {};
 }
 
-Core::Expected<void, std::string> DrawTheEventChipWindow(Ui::GameHudContext& context)
+Core::Expected<void, std::string> DrawTheEventChipWindow(Ui::GameHudContext& context, const EventsState& events,
+                                                         const Tables::TablesState& tables)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const std::int32_t window = context.world.Panels().field78abb00;
     if (window == 0)
         return {};
@@ -591,7 +590,7 @@ Core::Expected<void, std::string> DrawTheEventChipWindow(Ui::GameHudContext& con
     // 0x5f65df: 0x554180 with 0x54ebb0(0xec), the name of NPC 236 in the NpcName(%s).txt table (0x7681eb8, loaded by
     // 0x54e7f0, CL9 milestone 2). Without a record of that type, 0x54ebb0 gives NULL and 0x554180 draws nothing: it
     // measures lstrlen(NULL), 0 characters, like the quests' title (0x41be9e).
-    const std::optional<std::string> title = Monsters::NpcNameOf(runtime.tables.npcNames, TitleNpc);
+    const std::optional<std::string> title = Monsters::NpcNameOf(tables.npcNames, TitleNpc);
     if (title)
         Ui::WindowDrawing::DrawTitle(context, WindowLeft + 0x23, WindowTop + 0xc, *title);
     else
@@ -617,7 +616,7 @@ Core::Expected<void, std::string> DrawTheEventChipWindow(Ui::GameHudContext& con
     }
     Ui::WindowDrawing::SelectFont(context, FontKind::Normal);
     context.hud.textColors = BodyColors;
-    if (auto texts = DrawTheTypeTexts(context, window); !texts.HasValue())
+    if (auto texts = DrawTheTypeTexts(context, events, window); !texts.HasValue())
         return texts;
     if (auto first = DrawTheCount(context, window, RenaItemLabel, StoneItemLabel, ItemLabelTop, items, ItemCountTop,
                                   FifthItemCountTop);

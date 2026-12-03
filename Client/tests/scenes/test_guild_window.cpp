@@ -33,6 +33,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
 
+#include "CastleSiege/CastleSiegeState.h"
 #include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
 #include "support/RecordingTextDrawer.h"
@@ -398,7 +399,8 @@ protected:
     // 0x6605b0 with the guild panel's answer, as the UI step runs it.
     Client::Core::Expected<void, std::string> StepTheDialog()
     {
-        Client::Guild::GuildPanels guild(*m_world, m_world->Runtime().guild, m_world->Runtime().chat, Sender());
+        Client::Guild::GuildPanels guild(*m_world, m_world->Runtime().guild, m_world->Runtime().castleSiege.data,
+                                         m_world->Runtime().chat, Sender());
         const Client::Ui::GameUiContext frame{.world = *m_world,
                                               .random = m_random,
                                               .input = m_input,
@@ -729,8 +731,9 @@ TEST_P(GuildWindowTest, TheMasterDismissesTheChosenMember)
     EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_TRUE(m_sent.empty());
 
-    auto answered = Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, Sender(), dialog.owner,
-                                                        Client::Ui::PanelAnswerConfirm);
+    auto answered =
+        Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, m_world->Runtime().castleSiege.data,
+                                            Sender(), dialog.owner, Client::Ui::PanelAnswerConfirm);
     ASSERT_TRUE(answered.HasValue());
     EXPECT_TRUE(answered.Value());
     ASSERT_EQ(m_sent.size(), 2U);
@@ -739,9 +742,9 @@ TEST_P(GuildWindowTest, TheMasterDismissesTheChosenMember)
     EXPECT_EQ(std::vector<std::byte>(list.begin(), list.end()), BytesOf({0xc1, 0x03, 0x52}));
 
     // Cancelar no manda nada.
-    answered =
-        Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, Sender(),
-                                            Client::Ui::PanelDialogOwner::GuildDismiss, Client::Ui::PanelAnswerCancel);
+    answered = Client::Guild::AnswerThePanelDialog(
+        *m_world, m_world->Runtime().guild, m_world->Runtime().castleSiege.data, Sender(),
+        Client::Ui::PanelDialogOwner::GuildDismiss, Client::Ui::PanelAnswerCancel);
     ASSERT_TRUE(answered.HasValue());
     EXPECT_EQ(m_sent.size(), 2U);
     EXPECT_EQ(Draws(m_random), 0);
@@ -768,7 +771,8 @@ TEST_P(GuildWindowTest, TheMasterKicksTheChosenMember)
     EXPECT_EQ(Guild().kickIndex, 1);
     EXPECT_EQ(Guild().kickMember, -1);
 
-    ASSERT_TRUE(Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, Sender(), dialog.owner,
+    ASSERT_TRUE(Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild,
+                                                    m_world->Runtime().castleSiege.data, Sender(), dialog.owner,
                                                     Client::Ui::PanelAnswerConfirm)
                     .HasValue());
     EXPECT_EQ(m_world->Dialogs().current, 0x7d);
@@ -1307,14 +1311,16 @@ TEST_P(GuildWindowTest, TheMasterDisbandsTheGuildThroughTheNumberDialog)
     for (std::size_t line = 0; line < 4; ++line)
         EXPECT_EQ(dialog.lines[line], std::format("Disolver {}", line + 1));
 
-    auto answered = Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, Sender(), dialog.owner,
-                                                        Client::Ui::PanelAnswerCancel);
+    auto answered =
+        Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, m_world->Runtime().castleSiege.data,
+                                            Sender(), dialog.owner, Client::Ui::PanelAnswerCancel);
     ASSERT_TRUE(answered.HasValue());
     EXPECT_EQ(m_world->Dialogs().current, 0);
 
     m_world->GameUi().chatOpen = true;
-    answered = Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, Sender(), dialog.owner,
-                                                   Client::Ui::PanelAnswerConfirm);
+    answered =
+        Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, m_world->Runtime().castleSiege.data,
+                                            Sender(), dialog.owner, Client::Ui::PanelAnswerConfirm);
     ASSERT_TRUE(answered.HasValue());
     EXPECT_TRUE(answered.Value());
     EXPECT_EQ(m_world->Dialogs().current, 0x7d);
@@ -1425,12 +1431,14 @@ TEST_P(GuildWindowTest, TheAllianceMasterKicksAGuildOutOfIt)
     EXPECT_EQ(Guild().chosenName, chosen);
     EXPECT_TRUE(m_sent.empty());
 
-    auto answered = Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, Sender(), dialog.owner,
-                                                        Client::Ui::PanelAnswerCancel);
+    auto answered =
+        Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, m_world->Runtime().castleSiege.data,
+                                            Sender(), dialog.owner, Client::Ui::PanelAnswerCancel);
     ASSERT_TRUE(answered.HasValue());
     EXPECT_TRUE(m_sent.empty());
-    answered = Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, Sender(), dialog.owner,
-                                                   Client::Ui::PanelAnswerConfirm);
+    answered =
+        Client::Guild::AnswerThePanelDialog(*m_world, m_world->Runtime().guild, m_world->Runtime().castleSiege.data,
+                                            Sender(), dialog.owner, Client::Ui::PanelAnswerConfirm);
     ASSERT_TRUE(answered.HasValue());
     EXPECT_TRUE(answered.Value());
     ASSERT_EQ(m_sent.size(), 1U);

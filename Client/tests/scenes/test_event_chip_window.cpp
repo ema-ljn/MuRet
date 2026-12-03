@@ -210,7 +210,7 @@ protected:
             record.type = 236;
             std::ranges::copy(InventedNpc, record.name.begin());
         }
-        return Client::Events::DrawTheEventChipWindow(context);
+        return Client::Events::DrawTheEventChipWindow(context, runtime.events, runtime.tables);
     }
 
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y)
@@ -504,7 +504,7 @@ TEST_F(EventChipWindowTest, TheSerialEntryOpensAndCloses)
     chat.moneyField = 1;
     chat.typedMoney = 500;
     trade.field78abacc = 2;
-    Client::Events::OpenTheSerialEntry(*world);
+    Client::Events::OpenTheSerialEntry(*world, Runtime().events);
     EXPECT_EQ(Runtime().events.serial[0], std::byte{0});
     EXPECT_FALSE(world->GameUi().chatOpen);
     EXPECT_EQ(chat.messageBuffer[0], '\0');

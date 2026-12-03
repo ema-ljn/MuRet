@@ -1,5 +1,6 @@
 #include "Session/GamePanelSet.h"
 
+#include "CastleSiege/CastleReceiveContext.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "Guild/GuildPanels.h"
 #include "Items/InventoryMoves.h"
@@ -28,9 +29,13 @@ GamePanelWires WiresOf(Session::ServerSession& session)
 
 GamePanelSet::GamePanelSet(const Kernel::WorldEntryResources& resources, GamePanelWires wires)
     : m_world(resources.world),
-      m_guild(resources.world, resources.world.Runtime().guild, resources.world.Runtime().chat, wires.send),
-      m_castle(resources.world, resources.cloth.random, wires.send, &AnswerThePanelDialog, resources.textMeasure,
-               resources.texts, resources.screen),
+      m_guild(resources.world, resources.world.Runtime().guild, resources.world.Runtime().castleSiege.data,
+              resources.world.Runtime().chat, wires.send),
+      m_castle(resources.world,
+               CastleSiege::CastleStates{.castle = resources.world.Runtime().castleSiege,
+                                         .chat = resources.world.Runtime().chat},
+               resources.cloth.random, wires.send, &AnswerThePanelDialog, resources.textMeasure, resources.texts,
+               resources.screen),
       m_npc(resources.world,
             Npc::NpcWindowStates{.npc = resources.world.Runtime().npcWindows,
                                  .items = resources.world.Runtime().items,
@@ -42,7 +47,8 @@ GamePanelSet::GamePanelSet(const Kernel::WorldEntryResources& resources, GamePan
       m_quests(resources.world, resources.world.Runtime().quest, resources.world.Runtime().tables,
                resources.cloth.random, resources.texts, wires.send),
       m_pets(resources.world.Runtime().petWindow, wires.send), m_party(resources.world, wires.send),
-      m_eventNpcs(wires.send), m_hud(resources.world, resources.cloth.random, resources.items, resources.itemSetTables)
+      m_eventNpcs(resources.world.Runtime().events, resources.world.Runtime().tables, wires.send),
+      m_hud(resources.world, resources.cloth.random, resources.items, resources.itemSetTables)
 {
     Ui::PanelTable& table = m_world.Runtime().panelTable;
     table.Register(Guild::GuildPanels::Ids, m_guild);

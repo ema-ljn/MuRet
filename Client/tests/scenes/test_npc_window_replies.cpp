@@ -44,6 +44,7 @@
 #include "Maps/MapId.h"
 #include "Session/SessionContexts.h"
 #include "support/Bytes.h"
+#include "support/CastleStates.h"
 #include "support/ItemFiles.h"
 #include "support/ItemSetFiles.h"
 #include "support/LetterMeasure.h"
@@ -271,7 +272,7 @@ TEST_F(NpcWindowRepliesTest, SeniorTalkWritesTheCloseModeBeforeOpeningAndRequest
         stage = std::make_unique<Stage>();
         bool checkedBeforeSend = false;
         const Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels> castlePanels(
-            stage->world, stage->cloth.random,
+            stage->world, Client::Tests::CastleStatesOf(stage->world), stage->cloth.random,
             [&](Client::Protocol::Outgoing packet)
             {
                 EXPECT_EQ(stage->world.Runtime().castleSiege.senior.closeWith87, mode == 1);

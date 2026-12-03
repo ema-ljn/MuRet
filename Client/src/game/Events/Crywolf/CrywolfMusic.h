@@ -6,7 +6,6 @@
 namespace Client::Kernel
 {
 class WorldState;
-struct WorldRuntime;
 } // namespace Client::Kernel
 
 namespace Client::Events::Crywolf

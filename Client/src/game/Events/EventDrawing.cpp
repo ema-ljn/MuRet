@@ -16,7 +16,6 @@
 #include "Ui/GameHudContext.h"
 #include "Ui/PanelRegistry.h"
 #include "Ui/HudText.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/KitColors.h"
@@ -477,14 +476,13 @@ Result DrawTheEventTime(Ui::GameHudContext& context)
     return {};
 }
 
-Result DrawTheCastleTimeAndPoints(Ui::GameHudContext& context, EventMapObject& event, bool write)
+Result DrawTheCastleTimeAndPoints(Ui::GameHudContext& context, EventMapObject& event, EventsState& events, bool write)
 {
     const bool bloodCastle = event.kind == EventMapKind::BloodCastle;
     if (!bloodCastle && event.kind != EventMapKind::ChaosCastle)
         return {};
     if (event.field10 == 0)
         return {};
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Maps::MapId map = context.world.CurrentMap();
     if (bloodCastle ? map < FirstBloodCastleMap || map > LastBloodCastleMap
                     : map < FirstChaosCastleMap || map > LastChaosCastleMap)
@@ -536,7 +534,7 @@ Result DrawTheCastleTimeAndPoints(Ui::GameHudContext& context, EventMapObject& e
     {
         if (kills > trap.above && kills <= trap.upTo)
         {
-            runtime.events.chaosCastleArea = trap.area;
+            events.chaosCastleArea = trap.area;
             break;
         }
     }

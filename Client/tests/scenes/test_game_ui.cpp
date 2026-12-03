@@ -807,7 +807,7 @@ TEST(GameUiTest, TheSiegeTabWaitsForTheCanonicalTextInputGateWithoutConsumingIts
         Press(tested->input, Key::Tab);
         GameUiContext context{.world = tested->world, .random = tested->random, .input = tested->input};
         EXPECT_TRUE(Client::Ui::GameTextInputBusy(tested->world));
-        ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context, runtime.castleSiege).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 1);
         EXPECT_EQ(tested->world.GameUi().keyLatches[9], 0);
 
@@ -816,10 +816,10 @@ TEST(GameUiTest, TheSiegeTabWaitsForTheCanonicalTextInputGateWithoutConsumingIts
         tested->world.ChatInput().focus = Client::Ui::ChatFocus::Game;
         field.opened = 0;
         EXPECT_FALSE(Client::Ui::GameTextInputBusy(tested->world));
-        ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context, runtime.castleSiege).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 0);
         EXPECT_EQ(tested->world.GameUi().keyLatches[9], 1);
-        ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context, runtime.castleSiege).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 0);
     }
 }
@@ -834,7 +834,7 @@ TEST(GameUiTest, APanelDialogWithoutTextStillAllowsTheSiegeTab)
     Press(tested->input, Key::Tab);
     EXPECT_FALSE(Client::Ui::GameTextInputBusy(tested->world));
     ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(
-                    {.world = tested->world, .random = tested->random, .input = tested->input})
+                    {.world = tested->world, .random = tested->random, .input = tested->input}, runtime.castleSiege)
                     .HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 0);
 }

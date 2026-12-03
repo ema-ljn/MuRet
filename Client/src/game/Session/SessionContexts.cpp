@@ -1,5 +1,6 @@
 #include "Session/SessionContexts.h"
 
+#include "CastleSiege/CastleSiegeState.h"
 #include "Core/Expected.h"
 #include "Events/EventsState.h"
 #include "Kernel/FaithfulPacer.h"
@@ -103,7 +104,8 @@ Guild::In::GuildReceiveContext GuildContextOf(const Kernel::WorldEntryResources&
 Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world, const Guild::GuildSender& send,
                                                        Ui::PanelDialogOwner owner, std::uint32_t reason)
 {
-    return Guild::AnswerThePanelDialog(world, world.Runtime().guild, send, owner, reason);
+    return Guild::AnswerThePanelDialog(world, world.Runtime().guild, world.Runtime().castleSiege.data, send, owner,
+                                       reason);
 }
 
 CastleSiege::CastleReceiveContext CastleContextOf(const Kernel::WorldEntryResources& resources,
@@ -111,6 +113,8 @@ CastleSiege::CastleReceiveContext CastleContextOf(const Kernel::WorldEntryResour
 {
     return CastleSiege::CastleReceiveContext{
         .world = resources.world,
+        .castle = resources.world.Runtime().castleSiege,
+        .chat = resources.world.Runtime().chat,
         .random = resources.cloth.random,
         .log = resources.log,
         .measure = resources.textMeasure,
@@ -131,6 +135,10 @@ Events::In::EventPacketContext EventContextOf(const Kernel::WorldEntryResources&
 {
     return Events::In::EventPacketContext{
         .world = resources.world,
+        .events = resources.world.Runtime().events,
+        .chat = resources.world.Runtime().chat,
+        .chaosMix = resources.world.Runtime().chaosMix,
+        .tables = resources.world.Runtime().tables,
         .random = resources.cloth.random,
         .texts = resources.texts,
         .items = resources.items,

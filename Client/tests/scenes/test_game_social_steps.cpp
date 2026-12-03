@@ -1,6 +1,7 @@
 #include "Network/Xor32Packet.h"
 #include "Social/GameSocialSteps.h"
 
+#include "CastleSiege/CastleSiegeState.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Maps/MapId.h"
@@ -305,7 +306,7 @@ TEST_P(GameSocialStepsTest, TheSessionClosesBothGuildWindows)
     delegated.guild = 1;
     delegated.secondGuild = 1;
     Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(
-        *m_world, m_world->Runtime().guild, m_world->Runtime().chat,
+        *m_world, m_world->Runtime().guild, m_world->Runtime().castleSiege.data, m_world->Runtime().chat,
         [this](Client::Protocol::Outgoing packet) { m_requests.SendGuildPacket(std::move(packet)); });
     Client::Ui::PanelRegistry panels(*m_world, m_random);
 

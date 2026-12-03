@@ -128,6 +128,10 @@ protected:
                 .skills = &skills,
                 .mouse = {-1, -1}};
     }
+    [[nodiscard]] Client::CastleSiege::CastleSiegeState& Castle()
+    {
+        return world->Runtime().castleSiege;
+    }
     void Click()
     {
         world->Mouse().pendingClick = true;
@@ -184,21 +188,25 @@ TEST_F(SiegeUiTest, TheGuildPostSelectsAndPreservesTheSamePanelObject)
     for (const auto& [post, kind] : posts)
     {
         runtime.guild.heroGuildStatus = post;
-        ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(Castle(), world->GuildDirectory(), world->CurrentMap())
+                        .HasValue());
         ASSERT_EQ(runtime.castleSiege.siegePanelKind, kind);
         runtime.castleSiege.siegePanel.page = 2;
         runtime.castleSiege.siegePanel.visible = 0;
         runtime.castleSiege.siegePanel.alpha = 0.6f;
-        ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(Castle(), world->GuildDirectory(), world->CurrentMap())
+                        .HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.page, 2);
         EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 0);
         EXPECT_FLOAT_EQ(runtime.castleSiege.siegePanel.alpha, 0.6f);
     }
     runtime.guild.heroGuildStatus = 0x12;
-    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
+    ASSERT_TRUE(
+        Client::CastleSiege::RefreshTheSiegePanel(Castle(), world->GuildDirectory(), world->CurrentMap()).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanelKind, 2);
     world->CurrentMap() = Client::Maps::MapId{2};
-    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
+    ASSERT_TRUE(
+        Client::CastleSiege::RefreshTheSiegePanel(Castle(), world->GuildDirectory(), world->CurrentMap()).HasValue());
     EXPECT_FALSE(runtime.castleSiege.siegePanelKind.has_value());
 }
 
@@ -211,10 +219,12 @@ TEST_F(SiegeUiTest, OnlyTheGuildMasterWithoutUnionOrLeadingItsUnionGetsTheComman
     auto& guild = runtime.guild.table[0];
     std::ranges::copy(std::string_view("Robles"), guild.guildName.begin());
     std::ranges::copy(std::string_view("Pinos"), guild.unionName.begin());
-    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
+    ASSERT_TRUE(
+        Client::CastleSiege::RefreshTheSiegePanel(Castle(), world->GuildDirectory(), world->CurrentMap()).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanelKind, 1);
     guild.unionName = guild.guildName;
-    ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime, world->CurrentMap()).HasValue());
+    ASSERT_TRUE(
+        Client::CastleSiege::RefreshTheSiegePanel(Castle(), world->GuildDirectory(), world->CurrentMap()).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanelKind, 2);
     EXPECT_GE(runtime.castleSiege.siegePanel.members.capacity(), 1600u);
 }
@@ -223,30 +233,30 @@ TEST_F(SiegeUiTest, TheStatusTableAndTheMemberVectorHaveIndependentStorage)
 {
     auto& runtime = world->Runtime();
     runtime.castleSiege.siegePanelKind = std::uint8_t{2};
-    Client::CastleSiege::AppendSiegePanelMember(runtime, 255, 11, 12);
-    Client::CastleSiege::AppendSiegePanelMember(runtime, 0, 13, 14);
-    ASSERT_TRUE(Client::CastleSiege::ReceiveSiegePanelStatus(runtime, {2, 0, 255, 7}).HasValue());
+    Client::CastleSiege::AppendSiegePanelMember(Castle(), 255, 11, 12);
+    Client::CastleSiege::AppendSiegePanelMember(Castle(), 0, 13, 14);
+    ASSERT_TRUE(Client::CastleSiege::ReceiveSiegePanelStatus(Castle(), {2, 0, 255, 7}).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanel.membersHidden, 0);
     ASSERT_EQ(runtime.castleSiege.siegePanel.members.size(), 2u);
     EXPECT_EQ(runtime.castleSiege.siegePanel.members[0], (std::array<std::uint8_t, 3>{255, 11, 12}));
     EXPECT_EQ(runtime.castleSiege.siegePanel.status[2], (std::array<std::uint8_t, 5>{2, 0, 255, 7, 100}));
     runtime.castleSiege.siegePanel.status[2][4] = 1;
-    ASSERT_TRUE(Client::CastleSiege::ReceiveSiegePanelStatus(runtime, {2, 4, 5, 0}).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::ReceiveSiegePanelStatus(Castle(), {2, 4, 5, 0}).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanel.status[2], (std::array<std::uint8_t, 5>{2, 4, 5, 0, 100}));
     EXPECT_EQ(runtime.castleSiege.siegePanel.status[1], (std::array<std::uint8_t, 5>{}));
-    EXPECT_FALSE(Client::CastleSiege::ReceiveSiegePanelStatus(runtime, {7, 1, 2, 3}).HasValue());
+    EXPECT_FALSE(Client::CastleSiege::ReceiveSiegePanelStatus(Castle(), {7, 1, 2, 3}).HasValue());
     runtime.castleSiege.siegePanelKind = std::uint8_t{0};
-    ASSERT_TRUE(Client::CastleSiege::ReceiveSiegePanelStatus(runtime, {255, 1, 2, 3}).HasValue());
-    Client::CastleSiege::AppendSiegePanelMember(runtime, 1, 2, 3);
+    ASSERT_TRUE(Client::CastleSiege::ReceiveSiegePanelStatus(Castle(), {255, 1, 2, 3}).HasValue());
+    Client::CastleSiege::AppendSiegePanelMember(Castle(), 1, 2, 3);
     EXPECT_EQ(runtime.castleSiege.siegePanel.members.size(), 2u);
 }
 
 TEST_F(SiegeUiTest, ResettingTheClockPreservesTheRawServerTimeAndTick)
 {
     auto& runtime = world->Runtime();
-    Client::CastleSiege::SetSiegeClock(runtime, 255, 254, 0xfffffff0u);
+    Client::CastleSiege::SetSiegeClock(Castle(), 255, 254, 0xfffffff0u);
     runtime.castleSiege.siegeBattleUi.clock.blinkTime = 750.0f;
-    Client::CastleSiege::ResetSiegeClock(runtime);
+    Client::CastleSiege::ResetSiegeClock(Castle());
     const auto& clock = runtime.castleSiege.siegeBattleUi.clock;
     EXPECT_EQ(clock.hours, 255u);
     EXPECT_EQ(clock.minutes, 254u);
@@ -263,12 +273,12 @@ TEST_F(SiegeUiTest, TheWeaponChoiceAndConfirmationProduceTheLiteralB7Then31)
     world->Panels().delegated.siegeWeapon = 1;
     runtime.castleSiege.siegeBattleUi.weaponKey = 0xabcd;
     Click();
-    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(528, 140)).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(528, 140), Castle()).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.weaponChoice, 2);
     EXPECT_FALSE(world->Mouse().pendingClick);
     EXPECT_TRUE(requests.packets.empty());
     Click();
-    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(620, 378)).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(620, 378), Castle()).HasValue());
     ASSERT_EQ(requests.packets.size(), 2u);
     ExpectPacket(0, Bytes({0xc1, 7, 0xb7, 1, 0xab, 0xcd, 2}));
     ExpectPacket(1, Bytes({0xc1, 3, 0x31}), false);
@@ -284,7 +294,7 @@ TEST_F(SiegeUiTest, CancelTheWeaponConsumesTheClickAndSendsOnly31)
     world->Panels().delegated.siegeWeapon = 2;
     runtime.castleSiege.siegeBattleUi.weaponChoice = 3;
     Click();
-    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(470, 395)).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(470, 395), Castle()).HasValue());
     ASSERT_EQ(requests.packets.size(), 1u);
     ExpectPacket(0, Bytes({0xc1, 3, 0x31}), false);
     EXPECT_EQ(world->Panels().delegated.siegeWeapon, 0);
@@ -297,12 +307,12 @@ TEST_F(SiegeUiTest, OpeningTheGateReadsTheActorAndTheWideActionRectangleUsesStri
     world->Actors()[5].alive = true;
     world->Actors()[5].key = 0x1234;
     world->Actors()[5].flags78 = 0x20000;
-    Client::CastleSiege::OpenTheSiegeGate(*world, 0x1234);
+    Client::CastleSiege::OpenTheSiegeGate(*world, Castle(), 0x1234);
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.gateState, 0x20000u);
     Click();
-    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(683, 325)).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(683, 325), Castle()).HasValue());
     EXPECT_TRUE(requests.packets.empty());
-    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(682, 325)).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheSiegeControls(StepContext(682, 325), Castle()).HasValue());
     ASSERT_EQ(requests.packets.size(), 2u);
     ExpectPacket(0, Bytes({0xc1, 7, 0xb2, 1, 0, 0x12, 0x34}));
     ExpectPacket(1, Bytes({0xc1, 3, 0x31}), false);
@@ -320,14 +330,14 @@ TEST_F(SiegeUiTest, TheCommanderChoosesAnOrderThenSendsCoordinatesFromTheLastMap
     panel.offsetX = 12;
     panel.offsetY = 34;
     Click();
-    ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(492, 308)).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(492, 308), Castle()).HasValue());
     EXPECT_EQ(panel.selected, 1);
     EXPECT_EQ(panel.command, 3);
     Click();
-    ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(512, 308)).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(512, 308), Castle()).HasValue());
     EXPECT_EQ(panel.command, 0);
     Click();
-    ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(550, 350)).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(550, 350), Castle()).HasValue());
     ASSERT_EQ(requests.packets.size(), 1u);
     ExpectPacket(0, Bytes({0xc1, 8, 0xb2, 0x1d, 1, 100, 96, 0}));
     EXPECT_EQ(panel.targetTtl, 100);
@@ -343,7 +353,7 @@ TEST_F(SiegeUiTest, ARightClickOnTheCommanderRowCancelsWithoutConsumingTheRightC
     runtime.castleSiege.siegePanel.selected = 3;
     runtime.castleSiege.siegePanel.command = 0;
     world->GameUi().rightClick = true;
-    ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(492, 308)).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(492, 308), Castle()).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanel.selected, 0);
     EXPECT_EQ(runtime.castleSiege.siegePanel.command, 3);
     EXPECT_TRUE(world->GameUi().rightClick);
@@ -358,10 +368,11 @@ TEST_F(SiegeUiTest, WarAloneDoesNotReadTheSkillTableOrChangeTheWheel)
     auto step = StepContext();
     step.skills = nullptr;
     ASSERT_TRUE(Client::CastleSiege::StepTheBattleSkill(step).HasValue());
-    ASSERT_TRUE(Client::CastleSiege::StepTheBattleSkillChoice(step).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::StepTheBattleSkillChoice(step, Castle()).HasValue());
     auto draw = DrawContext();
     draw.skills = nullptr;
-    ASSERT_TRUE(Client::CastleSiege::DrawTheBattleSkill(draw, Client::Tooltips::DrawTheSkillTooltip).HasValue());
+    ASSERT_TRUE(
+        Client::CastleSiege::DrawTheBattleSkill(draw, Castle(), Client::Tooltips::DrawTheSkillTooltip).HasValue());
     EXPECT_EQ(world->GameUi().wheel, 120);
     EXPECT_EQ(random.State(), before);
     EXPECT_TRUE(sprites.Vertices().empty());
@@ -414,14 +425,16 @@ TEST_F(SiegeUiTest, TheSkillDrawConsumesSixtyRandomsAndResetsThePressedArrowOnly
     runtime.castleSiege.siegeBattleUi.skillPressed = 1;
     auto context = DrawContext(true);
     const CrtRandom expected = After(random, 60);
-    ASSERT_TRUE(Client::CastleSiege::DrawTheBattleSkill(context, Client::Tooltips::DrawTheSkillTooltip).HasValue());
+    ASSERT_TRUE(
+        Client::CastleSiege::DrawTheBattleSkill(context, Castle(), Client::Tooltips::DrawTheSkillTooltip).HasValue());
     EXPECT_EQ(random.State(), expected.State());
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.skillPressed, 1);
     ASSERT_FALSE(sprites.Commands().empty());
     EXPECT_EQ(sprites.Commands()[0].texture->value, 0x65f);
     EXPECT_EQ(sprites.Vertices()[0].color.green, 0.0f);
     auto actual = DrawContext();
-    ASSERT_TRUE(Client::CastleSiege::DrawTheBattleSkill(actual, Client::Tooltips::DrawTheSkillTooltip).HasValue());
+    ASSERT_TRUE(
+        Client::CastleSiege::DrawTheBattleSkill(actual, Castle(), Client::Tooltips::DrawTheSkillTooltip).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.skillPressed, 0);
 }
 
@@ -434,7 +447,8 @@ TEST_F(SiegeUiTest, TheSkillIconUnderTheCursorDrawsTheSkillTooltipAfterTheSlotLo
     auto context = DrawContext();
     context.mouse = {30, 10};
     const CrtRandom expected = After(random, 7936);
-    const auto drawn = Client::CastleSiege::DrawTheBattleSkill(context, Client::Tooltips::DrawTheSkillTooltip);
+    const auto drawn =
+        Client::CastleSiege::DrawTheBattleSkill(context, Castle(), Client::Tooltips::DrawTheSkillTooltip);
     ASSERT_FALSE(drawn.HasValue());
     EXPECT_EQ(drawn.Error(), "0x5b956a: sin el texto 170 de Text.bmd");
     EXPECT_EQ(random.State(), expected.State());
@@ -449,12 +463,12 @@ TEST_F(SiegeUiTest, TheSkillTooltipGetsItsPlaceTheSlotAndTheSkillAfterTheSlotLoo
     world->Hero().byte372 = 10;
     lentTooltips.clear();
     auto away = DrawContext();
-    ASSERT_TRUE(Client::CastleSiege::DrawTheBattleSkill(away, RecordTheTooltip).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::DrawTheBattleSkill(away, Castle(), RecordTheTooltip).HasValue());
     EXPECT_TRUE(lentTooltips.empty());
     auto context = DrawContext();
     context.mouse = {30, 5};
     const CrtRandom expected = After(random, 60 + 3848);
-    ASSERT_TRUE(Client::CastleSiege::DrawTheBattleSkill(context, RecordTheTooltip).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::DrawTheBattleSkill(context, Castle(), RecordTheTooltip).HasValue());
     ASSERT_EQ(lentTooltips.size(), 1U);
     EXPECT_EQ(lentTooltips[0].x, 55);
     EXPECT_EQ(lentTooltips[0].y, 69);
@@ -469,12 +483,12 @@ TEST_F(SiegeUiTest, TheClockUsesOneMinuteBorrowAndTheOriginalTickWrap)
     auto& runtime = world->Runtime();
     world->CastleFlags().siegeActive = true;
     world->CurrentMap() = Client::Maps::MapId{30};
-    Client::CastleSiege::ResetSiegeClock(runtime);
-    Client::CastleSiege::SetSiegeClock(runtime, 0, 0, 0xfffffff0u);
+    Client::CastleSiege::ResetSiegeClock(Castle());
+    Client::CastleSiege::SetSiegeClock(Castle(), 0, 0, 0xfffffff0u);
     auto context = DrawContext();
     context.tickCount = 7200000u - 16u;
     context.worldClock = 1000.0f;
-    Client::CastleSiege::DrawTheBattleClock(context);
+    Client::CastleSiege::DrawTheBattleClock(context, Castle());
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.clock.blink, 1);
     std::size_t minusSigns = 0;
     for (const auto& command : sprites.Commands())
@@ -486,10 +500,10 @@ TEST_F(SiegeUiTest, TheClockUsesOneMinuteBorrowAndTheOriginalTickWrap)
     EXPECT_EQ(minusSigns, 4u); // −1 hours and −60 minutes, twice; it does not normalize to −2:00.
     context.worldClock = 1000.5f;
     context.projecting = true;
-    Client::CastleSiege::DrawTheBattleClock(context);
+    Client::CastleSiege::DrawTheBattleClock(context, Castle());
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.clock.blink, 1);
     context.projecting = false;
-    Client::CastleSiege::DrawTheBattleClock(context);
+    Client::CastleSiege::DrawTheBattleClock(context, Castle());
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.clock.blink, 0);
     EXPECT_FLOAT_EQ(runtime.castleSiege.siegeBattleUi.clock.blinkTime, 1000.5f);
 }
@@ -508,7 +522,7 @@ TEST_F(SiegeUiTest, TheMapReadsEachVisibleActorEvenWhenItsDotEndsOutsideTheMap)
     actor.cellY = 255;
     const CrtRandom expected = After(random, 2 + 8 + 8);
     auto draw = DrawContext();
-    ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw, Castle()).HasValue());
     EXPECT_EQ(random.State(), expected.State());
     EXPECT_EQ(runtime.castleSiege.siegePanel.offsetX, 191);
     EXPECT_EQ(runtime.castleSiege.siegePanel.offsetY, 128);
@@ -530,7 +544,7 @@ TEST_F(SiegeUiTest, TheCommanderWithoutSideBitsUsesTheMapOffsetAsItsFriendlyMask
     actor.flags78 = 128;
     const CrtRandom expected = After(random, 2 + 8);
     auto draw = DrawContext();
-    ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw, Castle()).HasValue());
     EXPECT_EQ(random.State(), expected.State());
     EXPECT_EQ(runtime.castleSiege.siegePanel.offsetY, 128);
 }
@@ -542,7 +556,7 @@ TEST_F(SiegeUiTest, TheCommandMenuUsesTheNativeAtlasRectangles)
     runtime.castleSiege.siegePanelKind = std::uint8_t{2};
     runtime.castleSiege.siegePanel.selected = 1;
     auto draw = DrawContext();
-    ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw, Castle()).HasValue());
     std::array<bool, 3> seen{};
     std::size_t backgrounds = 0;
     for (const auto& command : sprites.Commands())
@@ -587,7 +601,7 @@ TEST_F(SiegeUiTest, TheStatusMetricsSurviveAnUnrecognizedFollowingStatus)
         runtime.castleSiege.siegePanel.status[1] = {2, 65, 191, 4, 0};
         runtime.castleSiege.siegePanel.selected = 1;
         auto draw = DrawContext();
-        ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw, Castle()).HasValue());
         bool foundStatus = false;
         bool foundHighlight = false;
         for (const auto& command : sprites.Commands())
@@ -626,7 +640,7 @@ TEST_F(SiegeUiTest, AFirstUnrecognizedStatusDoesNotInventUninitializedStackMetri
     hero.cellY = 192;
     runtime.castleSiege.siegePanel.status[0] = {1, 64, 192, 4, 2};
     auto draw = DrawContext();
-    const auto drawn = Client::CastleSiege::DrawTheBattlePanel(draw);
+    const auto drawn = Client::CastleSiege::DrawTheBattlePanel(draw, Castle());
     ASSERT_FALSE(drawn.HasValue());
     EXPECT_NE(drawn.Error().find("stack"), std::string::npos);
     // The number and the blink come before the first use of the uninitialized metrics.
@@ -644,7 +658,7 @@ TEST_F(SiegeUiTest, EveryCommanderMenuBackgroundUsesItsNativeEighteenPixelHeight
         runtime.castleSiege.siegePanel.selected = row;
         const auto expected = After(random, 10);
         auto draw = DrawContext();
-        ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw, Castle()).HasValue());
         std::size_t backgrounds = 0;
         for (const auto& command : sprites.Commands())
         {
@@ -677,7 +691,7 @@ TEST_F(SiegeUiTest, TheOpacityClickRestoresOneOnTheNativeUnorderedComparison)
         runtime.castleSiege.siegePanel.alpha = std::numeric_limits<float>::quiet_NaN();
         const auto before = random.State();
         Click();
-        ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(494, 287)).HasValue());
+        ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(StepContext(494, 287), Castle()).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.alpha, 1.0f);
         EXPECT_EQ(runtime.castleSiege.siegePanel.page, 1);
         EXPECT_FALSE(world->Mouse().pendingClick);
@@ -695,7 +709,7 @@ TEST_F(SiegeUiTest, TheOpacityPercentageUsesTheNativeFtolLowDwordForNan)
     runtime.castleSiege.siegePanel.alpha = std::numeric_limits<float>::quiet_NaN();
     const auto expected = After(random, 10);
     auto draw = DrawContext();
-    ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw).HasValue());
+    ASSERT_TRUE(Client::CastleSiege::DrawTheBattlePanel(draw, Castle()).HasValue());
     std::size_t digitVertices = 0;
     for (const auto& command : sprites.Commands())
         if (command.texture == Client::Ui::DigitsSlot)
@@ -714,7 +728,7 @@ TEST_F(SiegeUiTest, AnUnresolvedOpacityFtolKeepsTheBasePrefixAndReportsItsAddres
     runtime.castleSiege.siegePanel.alpha = std::numeric_limits<float>::infinity();
     const auto expected = After(random, 10);
     auto draw = DrawContext();
-    const auto result = Client::CastleSiege::DrawTheBattlePanel(draw);
+    const auto result = Client::CastleSiege::DrawTheBattlePanel(draw, Castle());
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("0x410274"), std::string::npos) << result.Error();
     bool map = false;
@@ -749,7 +763,7 @@ TEST_F(SiegeUiTest, TheCommanderPreviewDoesNotInventTheFirstUnknownStatusAtlas)
     panel.status[0] = {1, 64, 192, 4, 2};
     auto draw = DrawContext();
     draw.mouse = {550, 350};
-    const auto result = Client::CastleSiege::DrawTheBattlePanel(draw);
+    const auto result = Client::CastleSiege::DrawTheBattlePanel(draw, Castle());
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("stack"), std::string::npos) << result.Error();
     EXPECT_EQ(panel.status[0][4], 1);
@@ -773,7 +787,7 @@ TEST_F(SiegeUiTest, AStatusOutsideTheCropDoesNotSeedMetricsOrConsumeItsFlashBefo
         runtime.castleSiege.siegePanel.status[0] = {1, 0, 0, 0, 2};
         runtime.castleSiege.siegePanel.status[1] = {2, 64, 192, 4, 2};
         auto draw = DrawContext();
-        const auto result = Client::CastleSiege::DrawTheBattlePanel(draw);
+        const auto result = Client::CastleSiege::DrawTheBattlePanel(draw, Castle());
         ASSERT_FALSE(result.HasValue());
         EXPECT_NE(result.Error().find("stack"), std::string::npos) << result.Error();
         EXPECT_EQ(runtime.castleSiege.siegePanel.status[0][4], 2);

@@ -90,8 +90,8 @@ Core::Expected<void, std::string> ResetAfterLogout(const Kernel::WorldEntryResou
 {
     Kernel::WorldState& world = resources.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    CastleSiege::ResetSiegeClock(runtime);     // 0x4c2480..0x4c249c: conserva hora, minuto y tick.
-    world.GuildBattle().soccer.active = false; // 0x4c24e1.
+    CastleSiege::ResetSiegeClock(runtime.castleSiege); // 0x4c2480..0x4c249c: conserva hora, minuto y tick.
+    world.GuildBattle().soccer.active = false;         // 0x4c24e1.
     // 0x4c24a1..0x4c24fb: the F3 24 result; 0x4c2501, the F3 22's time; 0x4c24d5, the summon's life.
     world.GuildBattle().guildWarOutcome = {};
     world.GuildBattle().timeValue = 0;

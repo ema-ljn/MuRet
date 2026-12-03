@@ -1,0 +1,299 @@
+# AR5, AR6 and AR7: closing the client refactor
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
+> superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** the three epics the master plan leaves after AR4.6, measured against `main` at 904748f3 (2026-12-03): the
+scenes become the ordered lists of their frames (AR5), what is written twice is written once (AR6), and the checks that
+keep the result run without a baseline (AR7).
+
+**Architecture:** AR5 gives every scene the same shape: a table of stages in the original's order, each a function with
+its address, run over a struct that holds what the stages share. The table is data, so a test reads it and compares it
+with the research's order. AR6 removes repetition with the behavior golden as the proof, and passes each module its
+state instead of the `WorldRuntime` bag. AR7 turns the layer and named-value checks strict, adds a function-size ratchet
+and the last comments pass.
+
+**Tech Stack:** C++20, CMake, GoogleTest, Python 3 (standard library, `unittest`), clang-tidy 18 (include cleaner), the
+behavior golden (`Client/tests/characterization`).
+
+**Spec:** [`2026-11-20-client-architecture-design.md`](../specs/2026-11-20-client-architecture-design.md), "Scenes as
+frame scripts", "Repetition" and "Non-negotiable: fidelity". Master plan:
+[`2026-11-20-client-architecture-refactor.md`](2026-11-20-client-architecture-refactor.md), "Epic AR5" to "Epic AR7".
+AR5's `main` part continues Task 5 of [`2026-11-24-thin-main.md`](2026-11-24-thin-main.md). AR6's state parameters are
+the amendment of [ADR 0029](../../adr/0029-game-module-boundaries.md) that AR4.4 recorded.
+
+## Global Constraints
+
+- **Same behavior.** Every PR leaves the five characterization goldens byte for byte identical, and every test green on
+  Linux and Windows, Debug and `math-release`. A refactor step only needs the same behavior: a fidelity bug found on the
+  way is listed in the PR and fixed in a separate `fix(client)` PR, never inside the refactor (Emanuel, 2026-11-30).
+- **The order is the contract.** No stage changes place, no `rand()` moves, no read of a global moves before or after
+  another write. Where a stage's body moves to a module, it moves whole, with its comments.
+- **One PR per milestone,** titled `refactor(ARn.m): …` for a design, `docs(ARn.m): …` for a comments pass,
+  `test(ARn.m): …` for test support. A design PR does not rename or delete-and-recreate a file (CI's
+  `check_pure_move.py`): code that leaves a file goes to a new file at its final path, and the old file shrinks.
+- **Layers.** `check_layers.py` stays at zero violations and zero cycles. A new file gets its row in
+  `Client/docs/research/coverage/module-map.tsv` and `Client/modules.tsv` if it opens a module.
+- **Names and comments.** English, CODING_RULES §9: the `0x` citation stays, any other comment only if strictly
+  necessary. A file a PR creates is reviewed as new code: repeated literals get a name, the moved code gets a test if it
+  had none (memory: Emanuel reads moved code as new).
+- **Checks before each push:** the stub build and its tests (`ctest`), the include cleaner on every changed file,
+  clang-format 18 on the whole tree, `check_layers.py`, `check_named_values.py`, `check_rounded_math.py`,
+  `dispatcher_cases.py check`, and `test_characterization` with the data folder.
+- **Stacks.** Each milestone on its own branch `refactor/ar5.*`, `refactor/ar6.*` or `refactor/ar7.*`, stacked on the
+  previous one (Emanuel's tap of 2026-12-03 06:32Z). Only the top of a stack builds in CI; before merging part of a
+  stack, its top gets the `full-ci` label. Nothing merges to `main` without Emanuel.
+
+## Review Focus
+
+- The stage tables against the research's tables (06, "El paso del juego", "El dibujo del juego", the login's and the
+  selection's): same addresses, same order, nothing dropped.
+- The stages that leave a scene for a module: same body, same parameters in the same order, no new copy of a value
+  the original reads twice.
+- AR6's unifications: the two copies give the same result (a test pins it), or the PR stops and the difference opens a
+  fix.
+- AR7's strict checks: nothing is silenced by an exception that is not a transcribed `switch`.
+
+## Where `main` stands (904748f3)
+
+| What | Today | Goal |
+| --- | --- | --- |
+| `GameScene` | 8 files, 4,075 lines in `Scenes/GameScene*.cpp`; 19 member functions of 30 lines or more, 6 of 150 or more (`DrawTheInterface` 319, `DrawTheWorldPass` 295, `StepTheObjects` 226, `StepTheModelEffects` 214, `DrawTheTail` 157, `StepTheHero` 108) | step and draw as stage tables; no stage over ~60 lines |
+| `LoginScene` | 2,276 lines, 90 functions (`DrawTheModels` 174, `Render` 133, `StepTheWorld` 94) | the same shape |
+| `CharacterSelectScene` | 1,972 lines, 68 functions (`DrawTheWorldAndTheCharacters` 148, `DrawTheCharacters` 136, `StepTheScene` 122) | the same shape |
+| `SceneManager` | 7 `std::function` in its constructor | one interface the app implements |
+| `main.cpp` | 747 lines, 24 functions, `main()` 85 | `main()` alone, about 80 lines |
+| Functions defined twice for one original address | 73 addresses (a script's count, before reading them: many are thin wrappers) | the real copies, one each |
+| Test helpers copied by hand | `LetterMeasure` in 42 files, `IModelLibrary` fakes in 57, `GameHudContext` built by hand 42 times | one each in `tests/support` |
+| `WorldRuntime.h` | 398 lines of references; included by 220 source files and 193 test files; 1,160 `.Runtime()` uses | gone: each module gets its state |
+| Maps | `std::int32_t` constants in `Maps/MapId.h` | `enum class MapId : std::int32_t {}` |
+| `layers-baseline.tsv` | empty (header only) | deleted, no baseline option |
+| `named-values-baseline.tsv` | 524 rows (231 `text`, 82 `map`, 68 `player-action`) | no rows for the `home-only` spaces |
+| Functions over 60 lines in `Client/src` | 386 (115 over 100, 18 over 200) | a ratchet: none new, none grows |
+| Comment lines still in Spanish | about 1,085 in about 150 files (`ServerSession.h` 96) | none, and CI rejects new ones |
+
+## The frame script
+
+The spec asks for the order of each frame to live in one place. The form, for every scene:
+
+```cpp
+// Scenes/FrameScript.h
+namespace Client::Scenes
+{
+// What a stage tells the script: go on, or end this step or draw here without an error (the original's early return,
+// like 0x636dbc without the world loaded).
+enum class FrameFlow : std::uint8_t
+{
+    Next,
+    EndHere,
+};
+
+template <class Frame>
+struct FrameStage
+{
+    std::string_view name;
+    // The call in the original's frame, as the research's table cites it.
+    std::uint32_t address = 0;
+    Core::Expected<FrameFlow, std::string> (*run)(Frame&) = nullptr;
+};
+
+// Runs the stages in order until one ends the frame or fails; the error carries the stage's name.
+template <class Frame>
+[[nodiscard]] Core::Expected<void, std::string> RunTheStages(std::span<const FrameStage<Frame>> stages, Frame& frame);
+} // namespace Client::Scenes
+```
+
+- A scene keeps its state in one struct (`GameFrame`, `LoginFrame`, `SelectionFrame`), which the scene owns and the
+  stages receive. What the stages pass to each other inside a frame (the camera, the trapezoid, the projection) is a
+  field of that struct, reset where the original resets it.
+- The tables are `constexpr std::array<FrameStage<…>, N>` in the scene's `.cpp`, one per step and one per draw, in the
+  research's order, each row with its address.
+- A stage is a free function. If its body only reaches one module's parts, it lives in that module and the scene's
+  stage is one line that hands it those parts; if it reaches several, it stays in `Scenes/` in a file named for what it
+  does (`GameWorldPass.cpp`, `GameInterfacePass.cpp`), split under ~60 lines per function.
+- A test per table (`test_game_frame_script.cpp` and the others) checks the addresses against the research's table,
+  written in the test with its section cited: a stage added, dropped or moved fails it.
+
+Rejected: a virtual `IStage` per stage (a heap object per call site and no `constexpr` order), and keeping the order
+as calls in a function body (the order is then only checked by the golden's hash, which says that something moved but
+not what).
+
+## AR5: scenes as frame scripts
+
+### AR5.1 (design): the game's step as a script
+
+**Branch** `refactor/ar5.1-game-step`. **Files:** create `Scenes/FrameScript.h`, `Scenes/GameFrame.h`,
+`Scenes/GameStepStages.cpp` and module files for the bodies that leave (`WorldObjects/GameObjectStep.cpp`,
+`Effects/GameModelEffectStep.cpp`, `Movement/GameHeroStep.cpp`, names checked against the module's files when the
+task starts); modify `Scenes/GameScene.{h,cpp}`, `GameSceneLogic.cpp`, `GameSceneMovement.cpp`, `GameSceneUi.cpp`;
+test `tests/scenes/test_game_frame_script.cpp`.
+
+- [ ] Move `GameScene`'s members that the stages use into `GameFrame`; the scene keeps the constructor's arguments
+      and owns one `GameFrame`.
+- [ ] `GameScene::Step` becomes `RunTheStages(GameStepStages, m_frame)`: the frame start (`0x4eb620`), the lost
+      connection (`0x638640`), the dialogs (`0x623e70`), the entry (`0x6362b2..0x63693a`), then `0x636da3` to
+      `0x63717f` as 06's table lists them, then the cloth and the cursor requests.
+- [ ] `StepTheObjects` (226 lines), `StepTheModelEffects` (214), `StepTheEffects`, `StepTheHero` (108),
+      `StepTheCharacters`, `StepTheFauna`, `StepTheFloorItems`, `StepTheLeaves` become stages; each body over ~60 lines
+      is split at the original's own sub-calls.
+- [ ] `ChatContext`, `InventoryContext` and `ArrowContext` become builders in `Chat`, `Items` and `Effects` that take
+      the parts they read.
+- [ ] The table test, the five goldens, the step's existing tests (`test_game_scene*`, `test_game_step*`).
+
+### AR5.2 (design): the game's draw as a script
+
+**Branch** `refactor/ar5.2-game-draw`, on AR5.1. **Files:** `Scenes/GameDrawStages.cpp`, `Scenes/GameWorldPass.cpp`,
+`Scenes/GameInterfacePass.cpp`; `GameDrawTail.cpp` and `GameTailPasses.cpp` become stages; `GameSceneFrameProjection`
+and the asset loading (`LoadTheObjectModels`, `UploadTheTiles`) go to `Kernel` and `Assets` if their parts allow it.
+
+- [ ] `GameScene::Render` and `DrawTheFrame` become `RunTheStages(GameDrawStages, m_frame)`, `0x63723a` onward as
+      06's "El dibujo del juego" lists it: `PrepareFrame`'s hold, the camera (`0x635ae0`), the trapezoid (`0x5fbb00`),
+      the world pass (`0x637410`: terrain, objects, ground, birds, characters), the tail, the picking and the 2D pass
+      (`0x637641..0x6376eb`).
+- [ ] `DrawTheWorldPass` (295 lines), `DrawTheInterface` (319) and `DrawTheTail` (157) split into stages.
+- [ ] The table test for the draw; the goldens and the draw's GL tests.
+
+### AR5.3 (design): the login, the selection and the loading scenes as scripts
+
+**Branch** `refactor/ar5.3-front-scripts`, on AR5.2. **Files:** `Scenes/LoginFrame.h`, `Scenes/LoginStages.cpp`,
+`Scenes/SelectionFrame.h`, `Scenes/SelectionStages.cpp`, `Scenes/LoadingScene.cpp`, `Scenes/WorldLoadingScene.cpp`.
+
+- [ ] The login (`0x6349a0` on entering, its step, its draw `0x6350b0`) and the selection (`0x634680` and its step) as
+      tables, with the research's tables (06, "El login, el dibujo", "La selección de personaje").
+- [ ] `LoginScene::DrawTheModels` (174), `Render` (133), `StepTheWorld` (94); `CharacterSelectScene`'s
+      `DrawTheWorldAndTheCharacters` (148), `DrawTheCharacters` (136), `StepTheScene` (122) split into stages.
+- [ ] The loading scenes keep their size (171 and 131 lines); they get the same `Step`/`Render` form only if it makes
+      them shorter.
+
+### AR5.4 (design): the frame around every scene
+
+**Branch** `refactor/ar5.4-scene-hooks`, on AR5.3. **Files:** `Scenes/SceneManager.{h,cpp}`, a new
+`Scenes/ISceneFrameHooks.h`, `App/GameClient.{h,cpp}`, the tests that build a `SceneManager`.
+
+- [ ] The seven `std::function` (`pollNetwork`, `takeSceneOrder`, `beforeSceneFrame`, `afterSceneFrame`,
+      `afterSceneStep`, `beforeSceneDraw`, `afterSceneDraw`) become one interface with the same seven calls and their
+      addresses (`0x4e1d50`, `0x63945d`, `0x637cf3`, `0x6381bb..0x63835a`, `0x638586..0x6385da`); `GameClient`
+      implements it, as its private hooks already do; the tests get one fake in `tests/support`.
+
+### AR5.5 (design): `main` by phases
+
+**Branch** `refactor/ar5.5-main-phases`, on AR5.4. **Files:** `App/Startup.{h,cpp}` (`ReadStartup`,
+`ReadServerStartup`, `ParseArguments`), `App/SceneStartup.{h,cpp}` (`ReadSceneStartup`, `FontFactory`),
+`App/ExitCode.{h,cpp}`, `App/LogOutputs.{h,cpp}`; the executable's own files in a new `src/app/Main/` (the window,
+the window loop, the text input follower, the audio device), excluded from `ClientLib` and added to `Main` in
+`Client/CMakeLists.txt`; tests in `tests/app/`.
+
+- [ ] What thin-main Task 5 lists: each phase of `WinMain` one call in `main()`, with its address; every file in
+      `app/App` with a test; `main.cpp` only `main()`, about 80 lines.
+- [ ] CI's run of `Main` with the data folder (300 frames) stays green.
+
+**AR5 is done when** the five goldens are identical, each scene's step and draw are tables with their test,
+`SceneManager` has no `std::function`, and `main.cpp` holds only `main()`.
+
+## AR6: deduplication and tests
+
+### AR6.1 (design): one port per original function
+
+**Branch** `refactor/ar6.1-one-port`. **Files:** a script `Client/tools/architecture/find_double_ports.py` (with its
+`unittest`) that lists the original's entry addresses defined by more than one MuRet function; the copies it confirms.
+
+- [ ] Run the script and read each of its 73 addresses: a thin wrapper that calls the shared function is not a copy;
+      a second body that redoes the work is. Write the table into the PR.
+- [ ] For each real copy, a test runs both on the same inputs (the item glow plan's way, #428); equal results, one
+      goes. A difference stops that row: it becomes a `fix(client)` PR of its own.
+- [ ] The clones the original itself has, factored where behavior does not change: `Skill55cbc0` and `Skill55faa0`,
+      Kalima's particle kernels, the selection and the trials, the two blocks of `Cloth.cpp`.
+
+### AR6.2 (test): the shared test support
+
+**Branch** `refactor/ar6.2-test-support`, on AR6.1. **Files:** `tests/support/LetterMeasure.h`,
+`tests/support/FakeModelLibraries.h` (the null and the triangle library), `tests/support/GameHudContexts.h`; the
+test files that copied them.
+
+- [ ] Each copy is replaced by the shared one only where it is identical; a copy that differs keeps its own name and
+      says why in one line.
+- [ ] The number of test executables and their results do not change.
+
+### AR6.3 (design): `MapId` and the float constants
+
+**Branch** `refactor/ar6.3-map-id`, on AR6.2.
+
+- [ ] The inventory of every map representation and the operation at each boundary (master plan, Epic AR6): the
+      signed runtime map, the packet's byte, the banner's 16 bits, the folder numbers and the byte comparisons a type
+      does not catch.
+- [ ] `enum class MapId : std::int32_t {}` with the same names; tests keep the original's literal values.
+- [ ] The float constants still named by their number take `Math/FloatConstants.h`'s names where type and initializer
+      are token-identical; `named-values.tsv` matches by type (named-values plan, Task 9).
+
+### AR6.4 (design): each module its state
+
+**Branches** `refactor/ar6.4a-…` to `refactor/ar6.4n-…`, one per group of modules, on AR6.3.
+
+- [ ] Per module, its functions take its state (and the other parts they read) as parameters instead of
+      `Kernel::WorldRuntime&`; the composition root (`Session` and `App`) hands them over.
+- [ ] When no file includes `Kernel/WorldRuntime.h`, it is deleted (ADR 0029's amendment).
+- [ ] This is AR6's largest part: 1,160 uses in 220 source files. Its PRs go by layer 9's order (Particles and Player
+      first, Hud last), so each one leaves `main` complete.
+
+**AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
+`WorldRuntime.h` is gone (if Decision 2 keeps it in).
+
+## AR7: wrap-up
+
+### AR7.1 (design): the strict checks
+
+**Branch** `refactor/ar7.1-strict-checks`.
+
+- [ ] `check_layers.py` without `--baseline`: the empty `layers-baseline.tsv` is deleted, and so is the option, with
+      its tests.
+- [ ] `check_named_values.py` without a baseline for the `home-only` spaces: each remaining row is fixed or its space
+      stops being `home-only` with a reason in `named-values.tsv`.
+- [ ] A function-size ratchet (Decision 4): `Client/tools/architecture/check_function_size.py`, with today's functions
+      over 60 lines as a baseline that may only shrink, the transcribed `switch`es as listed exceptions; in CI next to
+      the layers check.
+- [ ] `Client/README.md` with the module map; ADR 0023 becomes accepted.
+
+### AR7.2 (comments): the last comments
+
+**Branch** `docs/ar7.2-comments`, on AR7.1. Title `docs(AR7.2): …`, so `check_comments_only.py` runs.
+
+- [ ] Every comment no move touched, tests included, in English and on one line (CODING_RULES §9).
+- [ ] A CI step that rejects a `Client/` comment with Spanish characters (`ñ`, accented vowels, `¿`, `¡`), except
+      inside a cited research title (Decision 3).
+
+**AR7 is done when** the layer and named-value checks run without a baseline, the size ratchet runs in CI, no comment
+is in Spanish, and ADR 0023 is accepted.
+
+## Order
+
+```text
+AR5.1 ─► AR5.2 ─► AR5.3 ─► AR5.4 ─► AR5.5 ─► AR6.1 ─► AR6.2 ─► AR6.3 ─► AR6.4a … AR6.4n ─► AR7.1 ─► AR7.2
+```
+
+AR6.2 and AR7.2 touch only tests and comments and can run beside another milestone if a stack waits for review.
+
+## Decisions
+
+1. **The script's form.** Recommended: the stage tables above. Alternative: plain functions with one call per line and
+   the order checked only by the golden.
+2. **`WorldRuntime` in AR6.** ADR 0029's amendment (Emanuel's tap of 2026-11-28, "Session guarda los estados") put the
+   state parameters in AR6. Measured today it is the largest part of the three epics, larger than the master plan's
+   estimate for all of AR6 (~15k lines). Recommended: keep it, as AR6.4, last and in groups. Alternative: AR6 without
+   it, and `WorldRuntime` stays as the kernel's view of the states.
+3. **Spanish characters in comments.** 712 comment lines cite a research section by its Spanish title (`06 § El paso
+   del juego`, `«La entrada al mundo»`). Recommended: the check ignores the text inside `«…»` and after `§` up to the
+   next punctuation. Alternative: cite sections by their ASCII anchor.
+4. **The size check.** Recommended: the Python ratchet, which works on the same parse as the other architecture
+   checks and needs no build. Alternative: clang-tidy's `readability-function-size` (it needs the compile database
+   and reports whole files, not changes).
+
+## Self-review
+
+- **Coverage of the master plan:** AR5's four bullets (game scene, `SceneManager`, `main.cpp`, the order test) are
+  AR5.1 to AR5.5; AR6's five bullets (double ports, clones, test support, `MapId`, float constants) are AR6.1 to AR6.3,
+  and ADR 0029's state parameters are AR6.4; AR7's five bullets are AR7.1 and AR7.2.
+- **Numbers that are counts:** the table under "Where `main` stands", from scripts run on 904748f3. The function counts
+  come from a brace parser of Allman-style bodies (the same one the size ratchet will use), so a lambda inside a
+  function counts with it.
+- **Numbers that are estimates:** the "about 80 lines" of `main()`, and the split of AR6.4 into groups, which is fixed
+  when AR6.4 starts.

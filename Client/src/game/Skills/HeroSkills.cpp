@@ -19,7 +19,6 @@
 #include "Skills/HeroSkillsTail.h"
 #include "Skills/HeroSkillsWizard.h"
 #include "Kernel/OwnCharacterRecord.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameUiState.h"
 #include "Kernel/ItemState.h"
@@ -201,7 +200,7 @@ Core::Expected<bool, std::string> UseTheRavenOrder(const Kernel::ActorState& her
     std::optional<Protocol::Pets::PetCommand> command;
     if (slot == AttackOrderSlot)
     {
-        const auto attackable = Combat::IsAttackable(context.world, context.controlDown);
+        const auto attackable = Combat::IsAttackable(context.world, context.guild, context.controlDown);
         if (!attackable.HasValue())
             return Core::Unexpected(attackable.Error());
         // 0x558bb0 already checked the −1 and the chosen target's slot.
@@ -244,11 +243,10 @@ Core::Expected<bool, std::string> UseTheWeaponSkill(Kernel::ActorState& hero, co
     {
         return false;
     }
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     std::uint8_t skill = 0;
     {
         const auto own = OwnAccess(context);
-        skill = Kernel::OwnSkillByte(context.world.OwnCharacter(), runtime.movement.weaponSkill.slot);
+        skill = Kernel::OwnSkillByte(context.world.OwnCharacter(), context.movement.weaponSkill.slot);
     }
     // 0x5599db..0x559afa: the listed skills and the types of the published hero's right weapon (+0x2b8, MOVSX).
     const Kernel::ActorState& published = context.world.Hero();
@@ -297,7 +295,6 @@ Core::Expected<bool, std::string> UseTheWeaponSkills(Kernel::ActorState& hero, C
 {
     static constexpr std::array<std::uint8_t, 0x22> MountedSkills{0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
                                                                   0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0};
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     for (std::size_t hand = 0; hand < WeaponHands; ++hand)
     {
         if (heroClass == CharacterClass::DarkKnight || heroClass == CharacterClass::MagicGladiator ||
@@ -310,10 +307,10 @@ Core::Expected<bool, std::string> UseTheWeaponSkills(Kernel::ActorState& hero, C
                 // 0x57d582..0x57d61b: the record open, 0x7758580 at 1, the slot and the chosen target if it is
                 // attacked.
                 const auto own = OwnAccess(context);
-                Movement::WeaponSkillRequest& request = runtime.movement.weaponSkill;
+                Movement::WeaponSkillRequest& request = context.movement.weaponSkill;
                 request.active = 1;
                 request.slot = context.world.Hero().skillIndex;
-                const auto attackable = Combat::IsAttackable(context.world, context.controlDown);
+                const auto attackable = Combat::IsAttackable(context.world, context.guild, context.controlDown);
                 if (!attackable.HasValue())
                     return Core::Unexpected(attackable.Error());
                 request.target = attackable.Value() ? context.world.SelectedTargets()[2] : -1;
@@ -398,8 +395,7 @@ RightButton StepTheRightButton(Kernel::ActorState& hero, std::uint8_t& skill, Ke
 Core::Expected<void, std::string> UseTheHeroSkill(Kernel::ActorState& hero, const HeroSkillContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    Movement::GameMovementState& state = runtime.movement;
+    Movement::GameMovementState& state = context.movement;
     Kernel::MouseState& mouse = world.Mouse();
     Ui::GameUiState& ui = world.GameUi();
     // 0x57cfe2..0x57d00f.

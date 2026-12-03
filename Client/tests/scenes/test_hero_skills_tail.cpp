@@ -20,6 +20,7 @@
 #include "Terrain/WorldTerrain.h"
 
 #include "Maps/MapId.h"
+#include "Tables/TablesState.h"
 #include "support/PlayerActors.h"
 #include "support/TableFiles.h"
 
@@ -179,6 +180,10 @@ struct TailHero
     HeroSkillContext Context()
     {
         return HeroSkillContext{.world = world,
+                                .movement = world.Runtime().movement,
+                                .itemsState = world.Runtime().items,
+                                .guild = world.Runtime().guild,
+                                .monsterSkills = world.Runtime().tables.monsterSkills,
                                 .random = random,
                                 .skills = &skills,
                                 .playerSkeleton = &skeleton,

@@ -811,7 +811,8 @@ std::int32_t FenrirShade(const Kernel::ActorState& actor)
 // subtype of 0x4f2230(o) plus 0xb, from the point of 0x4f5b10(o, 0, rand() % 40 − 20 + 10, 130) towards itself, with
 // the angles (rand() % 360, 0, rand() % 360). With the pool full, 0x530860 creates nothing and draws no rand().
 Core::Expected<void, std::string> StrikeAround(const Kernel::ActorState& actor, std::size_t slot, std::uint8_t skill,
-                                               const Actors::CharacterStepContext& context)
+                                               const Actors::CharacterStepContext& context,
+                                               const Guild::GuildState& guild)
 {
     constexpr Audio::SoundId AroundSound{0x27d};
     constexpr std::size_t MostTargets = 10;
@@ -820,7 +821,6 @@ Core::Expected<void, std::string> StrikeAround(const Kernel::ActorState& actor, 
     constexpr std::uint8_t MonsterFallAction = 6;
     constexpr std::uint8_t PlayerFallAction = 0xc3;
     RequestTheSound(context, AroundSound);
-    const HeroSkillContext ranges{.world = context.world, .random = context.random, .skills = context.skills};
     std::size_t gathered = 0;
     // [ebp−0x214]: the gathered ones, in their order (0x50245e, 0x502553).
     std::array<Kernel::ActorState*, MostTargets> found{};
@@ -829,7 +829,7 @@ Core::Expected<void, std::string> StrikeAround(const Kernel::ActorState& actor, 
         bool candidate = other.alive && other.byte88 == MonsterObject && other.animation.action != MonsterFallAction;
         if (!candidate && other.alive && other.byte88 == PlayerObject && other.animation.action != PlayerFallAction)
         {
-            const auto attackable = Combat::IsAttackableActor(context.world, other, context.controlDown);
+            const auto attackable = Combat::IsAttackableActor(context.world, guild, other, context.controlDown);
             if (!attackable.HasValue())
                 return Core::Unexpected(attackable.Error());
             candidate = attackable.Value();
@@ -837,7 +837,7 @@ Core::Expected<void, std::string> StrikeAround(const Kernel::ActorState& actor, 
         if (candidate)
         {
             const float cells = CellsBetween(actor, other);
-            const auto range = SkillRangeOf(skill, ranges);
+            const auto range = SkillRangeOf(skill, context.world, context.random, context.skills);
             if (!range.HasValue())
                 return Core::Unexpected(std::format("0x50243d: {} (la 0x4c del lugar {})", range.Error(), slot));
             if (range.Value() >= cells)
@@ -1004,7 +1004,8 @@ Core::Expected<void, std::string> RainTheMeteors(Kernel::ActorState& actor, std:
 } // namespace
 
 Core::Expected<void, std::string> StepTheHeadSkill(Kernel::ActorState& actor, std::size_t slot, std::uint8_t skill,
-                                                   const Actors::CharacterStepContext& context, const glm::vec3& light)
+                                                   const Actors::CharacterStepContext& context,
+                                                   const Guild::GuildState& guild, const glm::vec3& light)
 {
     switch (skill)
     {
@@ -1225,7 +1226,7 @@ Core::Expected<void, std::string> StepTheHeadSkill(Kernel::ActorState& actor, st
         return {};
     }
     case 0x4c:
-        return StrikeAround(actor, slot, skill, context);
+        return StrikeAround(actor, slot, skill, context, guild);
     case 0x2c:
     {
         // 0x50294e..0x50298e: 0x518cf0(0x13b, o+0x10, o+0x1c, the step's light, 0, o, −1, 0, 0, 0, 0), the siege flame

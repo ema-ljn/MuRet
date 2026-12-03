@@ -30,6 +30,7 @@
 
 #include "Kernel/CursorItem.h"
 #include "Maps/MapId.h"
+#include "support/AttackStates.h"
 #include "support/LentWorld.h"
 #include "support/PlayerActors.h"
 #include "Kernel/DuelState.h"
@@ -195,7 +196,7 @@ struct AttackWorld
 
     Client::Core::Expected<void, std::string> Attack(ActorState& striker, std::size_t slot)
     {
-        return StepTheAttack(striker, slot, Context());
+        return StepTheAttack(striker, slot, Context(), Client::Tests::AttackStatesOf(world));
     }
 
     std::unique_ptr<WorldState> ownedWorld = Client::Tests::LentWorld();
@@ -595,7 +596,8 @@ TEST(AttackStepTest, TheSkillCasesTakeTheBodyLight)
         hero.byte38e = 7;
         hero.byte381 = 14;
 
-        const auto stepped = StepTheAttack(hero, HeroSlot, tested.Context(), light);
+        const auto stepped =
+            StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world), light);
 
         ASSERT_TRUE(stepped.HasValue()) << ErrorOf(stepped);
         const auto ice = std::ranges::find_if(tested.world.Map().effects.Effects(), [](const auto& effect)
@@ -660,7 +662,7 @@ TEST(AttackStepTest, TheChosenKeyIsTheHerosOnly)
             tested.world.SelectedTargets()[2] = static_cast<std::int32_t>(VictimSlot);
         probe.prepare(tested);
 
-        const auto key = ChosenKeyOf(tested.world, probe.attacker, tested.controlDown);
+        const auto key = ChosenKeyOf(tested.world, tested.world.Runtime().guild, probe.attacker, tested.controlDown);
 
         ASSERT_TRUE(key.HasValue()) << key.Error();
         EXPECT_EQ(key.Value(), probe.key);
@@ -677,12 +679,12 @@ TEST(AttackStepTest, TheChosenKeyIsTheHerosOnly)
     // different, it goes on to the mark (+0x374 at 2) with the key.
     for (const bool controlDown : {false, true})
     {
-        const auto discarded = ChosenKeyOf(guild.world, HeroSlot, controlDown);
+        const auto discarded = ChosenKeyOf(guild.world, guild.world.Runtime().guild, HeroSlot, controlDown);
         ASSERT_TRUE(discarded.HasValue()) << discarded.Error();
         EXPECT_EQ(discarded.Value(), -1);
     }
     guild.world.Runtime().guild.table[2].guildName[0] = 'R';
-    const auto marked = ChosenKeyOf(guild.world, HeroSlot, false);
+    const auto marked = ChosenKeyOf(guild.world, guild.world.Runtime().guild, HeroSlot, false);
     ASSERT_TRUE(marked.HasValue()) << marked.Error();
     EXPECT_EQ(marked.Value(), Key);
 

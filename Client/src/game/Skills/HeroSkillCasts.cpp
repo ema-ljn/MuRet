@@ -33,7 +33,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/OwnInventory.h"
 #include "Skills/SkillDelays.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
 #include "Kernel/ItemState.h"
@@ -170,6 +169,7 @@ Core::Expected<void, std::string> SetPlayerAction(Kernel::ActorState& actor, std
 Core::Expected<void, std::string> AttackWith(Kernel::ActorState& actor, const HeroSkillContext& context)
 {
     return Combat::SetActorAttack(actor, Combat::ActorCombatContext{.world = context.world,
+                                                                    .monsterSkills = context.monsterSkills,
                                                                     .random = context.random,
                                                                     .playerSkeleton = context.playerSkeleton,
                                                                     .models = context.models,
@@ -230,7 +230,7 @@ Core::Expected<void, std::string> ShootTheArrow(Kernel::ActorState& caster, std:
 
 // 0x55bd12..0x55bdd8: a player's action by skill (table 0x55cb78 by skill − 0x2b, into 0x55cb60).
 std::optional<std::uint8_t> PlayerActionOf(std::uint8_t skill, const Kernel::ActorState& caster,
-                                           const Kernel::WorldRuntime& runtime, Maps::MapId map)
+                                           const Movement::GameMovementState& movement, Maps::MapId map)
 {
     switch (skill)
     {
@@ -251,7 +251,7 @@ std::optional<std::uint8_t> PlayerActionOf(std::uint8_t skill, const Kernel::Act
         // skill left there, not the skill read).
         if (caster.pet.model == FenrirPet && caster.safeZone == 0)
             return std::uint8_t{0x5d};
-        return static_cast<std::uint8_t>(runtime.movement.weaponSkill.slot + 0x25u);
+        return static_cast<std::uint8_t>(movement.weaponSkill.slot + 0x25u);
     }
 }
 
@@ -339,10 +339,9 @@ Core::Expected<SkillCost, std::string> SkillCostOf(std::uint8_t skill, const Her
 
 Core::Expected<void, std::string> UseAManaPotion(const HeroSkillContext& context, std::string_view where)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const std::span<const Kernel::ItemState, Kernel::InventoryCellCount> cells(context.world.Inventory().cells);
     const auto found = Items::FindQuickSlotItem(context.world.Hud().quickSlots, cells, Items::ManaPotionSlot,
-                                                runtime.movement.gateRequestBlocked != 0);
+                                                context.movement.gateRequestBlocked != 0);
     if (!found.HasValue())
         return Core::Unexpected(found.Error());
     if (!found.Value())
@@ -360,8 +359,8 @@ Core::Expected<void, std::string> UseAManaPotion(const HeroSkillContext& context
         };
     }
     Ui::PanelRegistry panels(context.world, context.random);
-    const auto used = Items::UseInventoryItem({context.world, context.world.Runtime().items, context.random, inventory},
-                                              panels, static_cast<std::int32_t>(*found.Value()));
+    const auto used = Items::UseInventoryItem({context.world, context.itemsState, context.random, inventory}, panels,
+                                              static_cast<std::int32_t>(*found.Value()));
     if (!used.HasValue())
         return Core::Unexpected(std::format("{}: {}", where, used.Error()));
     return {};
@@ -378,12 +377,19 @@ Core::Expected<float, std::string> SkillRangeOf(std::uint8_t skill, const Kernel
 
 Core::Expected<float, std::string> SkillRangeOf(std::uint8_t skill, const HeroSkillContext& context)
 {
-    if (context.skills == nullptr)
+    return SkillRangeOf(skill, context.world, context.random, context.skills);
+}
+
+Core::Expected<float, std::string> SkillRangeOf(std::uint8_t skill, Kernel::WorldState& world, Crt::CrtRandom& random,
+                                                const Tables::SkillTable* skills)
+{
+    if (skills == nullptr)
         return Core::Unexpected(std::string("0x5526f0: falta Skill.bmd"));
-    const auto record = context.skills->Record(skill);
+    const auto record = skills->Record(skill);
     if (!record)
         return Core::Unexpected(std::string("0x5526f0: falta el registro de habilidad"));
-    const auto entry = EntryAccess(context, skill);
+    const Models::LogicalAccess entry(world.SkillDepths()[skill], random,
+                                      static_cast<std::uint16_t>(Tables::SkillRecordSize));
     return static_cast<float>(std::to_integer<std::uint8_t>((*record)[RangeOffset]));
 }
 
@@ -400,15 +406,14 @@ Core::Expected<bool, std::string> PassesTheSkillBrake(std::int32_t skill, const 
 {
     if (!context.tickCount)
         return Core::Unexpected(std::format("{}: el freno de 300 ms (0x576791c) sin GetTickCount", where));
-    return Combat::PassesTheActionBrake(context.world.Runtime().movement.lastActionTick, skill, context.tickCount);
+    return Combat::PassesTheActionBrake(context.movement.lastActionTick, skill, context.tickCount);
 }
 
 Core::Expected<bool, std::string> UseTheSkillOnTheChosen(Kernel::ActorState& caster, Kernel::ActorState& hero,
                                                          std::uint8_t skill, const HeroSkillContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    Movement::GameMovementState& state = runtime.movement;
+    Movement::GameMovementState& state = context.movement;
     const std::int32_t chosen = world.SelectedTargets()[2];
     if (chosen <= -1)
         return false;
@@ -475,8 +480,7 @@ Core::Expected<void, std::string> CastTheSkillAtTheTarget(Kernel::ActorState& ca
                                                           const HeroSkillContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    const Movement::WeaponSkillRequest request = runtime.movement.weaponSkill;
+    const Movement::WeaponSkillRequest request = context.movement.weaponSkill;
     // 0x55b714..0x55b7fe: with 0x7758580, the skill of slot 0x7758584 in the own record; otherwise 0x7758584 is the
     // skill.
     std::uint8_t skill = 0;
@@ -500,7 +504,7 @@ Core::Expected<void, std::string> CastTheSkillAtTheTarget(Kernel::ActorState& ca
     if (hero.type == Tables::PlayerSkeletonModel)
     {
         Combat::RefreshCombatActionSpeeds(world, context.random);
-        if (const auto action = PlayerActionOf(skill, caster, runtime, world.CurrentMap()))
+        if (const auto action = PlayerActionOf(skill, caster, context.movement, world.CurrentMap()))
         {
             if (auto set = SetPlayerAction(hero, *action, context, "0x55bdd3"); !set.HasValue())
                 return set;
@@ -585,13 +589,13 @@ Core::Expected<bool, std::string> UseTheListedWeaponSkill(Kernel::ActorState& he
     if (cost.Value().stamina > own.bp)
         return false;
     const auto ready =
-        TryStartSkillDelay(static_cast<std::uint8_t>(world.Runtime().movement.weaponSkill.slot & 0xffu),
+        TryStartSkillDelay(static_cast<std::uint8_t>(context.movement.weaponSkill.slot & 0xffu),
                            SkillDelayContext{.world = world, .random = context.random, .skills = context.skills});
     if (!ready.HasValue())
         return Core::Unexpected(ready.Error());
     if (!ready.Value())
         return false;
-    const auto attackable = Combat::IsAttackable(world, context.controlDown);
+    const auto attackable = Combat::IsAttackable(world, context.guild, context.controlDown);
     if (!attackable.HasValue())
         return Core::Unexpected(attackable.Error());
     if (!attackable.Value())
@@ -656,7 +660,7 @@ Core::Expected<bool, std::string> UseTheWeaponOptions(Kernel::ActorState& hero, 
         else if (InRange(skill, 0x13, 0x17) || skill == 0x31)
         {
             // 0x55b460..0x55b484.
-            const auto attackable = Combat::IsAttackable(world, context.controlDown);
+            const auto attackable = Combat::IsAttackable(world, context.guild, context.controlDown);
             if (!attackable.HasValue())
                 return Core::Unexpected(attackable.Error());
             if (!attackable.Value())
@@ -674,8 +678,7 @@ Core::Expected<bool, std::string> UseTheElfWeaponOptions(Kernel::ActorState& her
                                                          const HeroSkillContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    Movement::GameMovementState& state = runtime.movement;
+    Movement::GameMovementState& state = context.movement;
     const auto own = OwnAccess(context);
     bool used = false;
     for (std::uint8_t option = 0; option < item.optionCount; ++option)
@@ -715,7 +718,7 @@ Core::Expected<bool, std::string> UseTheElfWeaponOptions(Kernel::ActorState& her
         static const Items::InventoryServices NoServices{};
         const auto arrows = Items::CheckTheArrows(
             Items::InventoryMoveContext{.world = world,
-                                        .items = world.Runtime().items,
+                                        .items = context.itemsState,
                                         .random = context.random,
                                         .services = context.inventory != nullptr ? *context.inventory : NoServices});
         if (!arrows.HasValue())
@@ -745,8 +748,8 @@ Core::Expected<bool, std::string> UseTheElfWeaponOptions(Kernel::ActorState& her
         std::int32_t key = 0xffff;
         if (state.weaponSkill.target != -1)
         {
-            const auto chosen =
-                Combat::ChosenKeyOf(world, SlotOf(world, hero), state.weaponSkill.target, context.controlDown);
+            const auto chosen = Combat::ChosenKeyOf(world, context.guild, SlotOf(world, hero), state.weaponSkill.target,
+                                                    context.controlDown);
             if (!chosen.HasValue())
                 return Core::Unexpected(chosen.Error());
             key = chosen.Value();

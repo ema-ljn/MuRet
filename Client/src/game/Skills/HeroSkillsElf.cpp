@@ -27,7 +27,6 @@
 #include "Skills/Skill57ce80.h"
 #include "Skills/Skill57cf90.h"
 #include "Skills/SkillDelays.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
 #include "Pathfinding/TerrainWalls.h"
@@ -100,8 +99,7 @@ class ElfBranch
 {
 public:
     ElfBranch(Kernel::ActorState& hero, std::uint8_t skill, const HeroSkillContext& context)
-        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world),
-          m_state(context.world.Runtime().movement)
+        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world), m_state(context.movement)
     {
     }
 
@@ -111,7 +109,7 @@ private:
     Core::Expected<bool, std::string> PassesTheHead();
     Core::Expected<bool, std::string> Attackable() const
     {
-        return Combat::IsAttackable(m_world, m_context.controlDown);
+        return Combat::IsAttackable(m_world, m_context.guild, m_context.controlDown);
     }
     Kernel::ActorState& Published() const
     {
@@ -227,7 +225,7 @@ Core::Expected<void, std::string> ElfBranch::Shoot()
     static const Items::InventoryServices NoServices{};
     const auto arrows = Items::CheckTheArrows(
         Items::InventoryMoveContext{.world = m_world,
-                                    .items = m_world.Runtime().items,
+                                    .items = m_context.itemsState,
                                     .random = m_context.random,
                                     .services = m_context.inventory != nullptr ? *m_context.inventory : NoServices});
     if (!arrows.HasValue())
@@ -240,8 +238,8 @@ Core::Expected<void, std::string> ElfBranch::Shoot()
     std::uint16_t key = Protocol::Skills::NoSkillTargetKey;
     if (m_state.weaponSkill.target != -1)
     {
-        const auto chosen =
-            Combat::ChosenKeyOf(m_world, SlotOf(m_world, m_hero), m_state.weaponSkill.target, m_context.controlDown);
+        const auto chosen = Combat::ChosenKeyOf(m_world, m_context.guild, SlotOf(m_world, m_hero),
+                                                m_state.weaponSkill.target, m_context.controlDown);
         if (!chosen.HasValue())
             return Core::Unexpected(chosen.Error());
         key = static_cast<std::uint16_t>(static_cast<std::uint32_t>(chosen.Value()) & 0xffffu);
@@ -426,7 +424,8 @@ Core::Expected<void, std::string> ElfBranch::CastTheSkill4c()
             SkillDelayContext{.world = m_world, .random = m_context.random, .skills = m_context.skills});
         !delayed.HasValue())
         return delayed;
-    const auto key = Combat::ChosenKeyOf(m_world, SlotOf(m_world, m_hero), chosen, m_context.controlDown);
+    const auto key =
+        Combat::ChosenKeyOf(m_world, m_context.guild, SlotOf(m_world, m_hero), chosen, m_context.controlDown);
     if (!key.HasValue())
         return Core::Unexpected(key.Error());
     m_hero.skillTarget4c = chosen;

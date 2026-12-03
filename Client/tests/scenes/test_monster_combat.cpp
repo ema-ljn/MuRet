@@ -45,6 +45,7 @@
 #include "Audio/SoundId.h"
 
 #include "Maps/MapId.h"
+#include "support/AttackStates.h"
 #include "support/Bytes.h"
 #include "support/DamageCreators.h"
 #include "support/FakeTextureStore.h"
@@ -289,7 +290,8 @@ TEST_F(MonsterCombatTest, AMonsterAttacksAndStepsItsAttack)
     context.soundRequest = [&sounds](Client::Audio::SoundId sound) { sounds.push_back(sound.Value()); };
     for (int step = 1; step < 4; ++step)
     {
-        const auto stepped = Client::Skills::StepTheAttack(monster, slot, context);
+        const auto stepped =
+            Client::Skills::StepTheAttack(monster, slot, context, Client::Tests::AttackStatesOf(game->world));
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(monster.byte381, step + 1);
     }
@@ -297,7 +299,8 @@ TEST_F(MonsterCombatTest, AMonsterAttacksAndStepsItsAttack)
     EXPECT_EQ(DrawsSince(before, game->cloth.random), 3 * 4);
 
     monster.animation.frame = 5.0f;
-    const auto struck = Client::Skills::StepTheAttack(monster, slot, context);
+    const auto struck =
+        Client::Skills::StepTheAttack(monster, slot, context, Client::Tests::AttackStatesOf(game->world));
     ASSERT_TRUE(struck.HasValue()) << struck.Error();
     EXPECT_EQ(monster.byte381, 0);
     // The step with the own record (4 + 3848) and the skill with a target (3853).
@@ -334,7 +337,8 @@ TEST_F(MonsterCombatTest, AMonsterIsHurtKilledAndDies)
     EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0xd + 0xd2});
 
     const Client::Protocol::Combat::Death death{.key = MonsterKey, .skill = 0, .killer = HeroKey};
-    const auto died = Client::Combat::In::ApplyDeath(death, Client::Combat::CombatContextOf(game->Resources()));
+    const auto died = Client::Combat::In::ApplyDeath(death, Client::Combat::CombatContextOf(game->Resources()),
+                                                     game->world.Runtime().events);
     ASSERT_TRUE(died.HasValue()) << died.Error();
     EXPECT_NE(monster.dying, 0);
 
@@ -383,8 +387,8 @@ TEST_F(MonsterCombatTest, APlainDeathThenKillExperienceReplyFinishesTheMonster)
     EXPECT_EQ(experience.Value().amount, 13964u);
     EXPECT_EQ(experience.Value().damage, 4630);
 
-    const auto appliedDeath =
-        Client::Combat::In::ApplyDeath(death.Value(), Client::Combat::CombatContextOf(game->Resources()));
+    const auto appliedDeath = Client::Combat::In::ApplyDeath(
+        death.Value(), Client::Combat::CombatContextOf(game->Resources()), game->world.Runtime().events);
     ASSERT_TRUE(appliedDeath.HasValue()) << appliedDeath.Error();
     EXPECT_EQ(monster.dying, 1);
     EXPECT_EQ(monster.movement, 0);

@@ -29,6 +29,7 @@
 #include "Audio/SoundId.h"
 
 #include "Maps/MapId.h"
+#include "support/AttackStates.h"
 #include "support/LentWorld.h"
 #include "support/PlayerActors.h"
 #include "support/SameBytes.h"
@@ -322,7 +323,8 @@ TEST(ArrowEffectsTest, TheElfShootsAMonsterAndAPlayer)
                 tested.Target(VictimSlot, monster, 340.0f);
                 ActorState& hero = tested.Archer(weapon, weapon.action, VictimSlot);
 
-                const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+                const auto struck =
+                    StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
                 ASSERT_TRUE(struck.HasValue()) << struck.Error();
                 EXPECT_EQ(hero.byte381, 0);
@@ -376,7 +378,8 @@ TEST(ArrowEffectsTest, WithoutATargetTheArrowFliesItsLife)
             tested.Hero().seen = true;
             ActorState& hero = tested.Archer(weapon, weapon.action, NoTarget);
 
-            const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+            const auto struck =
+                StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
             ASSERT_TRUE(struck.HasValue()) << struck.Error();
             EXPECT_EQ(hero.byte381, 0);
@@ -414,7 +417,7 @@ TEST(ArrowEffectsTest, AnotherElfsArrowPassesThroughTheHero)
     tested.Hero().position = {990.0f, 700.0f, 0.0f};
     tested.Hero().seen = true;
 
-    const auto struck = StepTheAttack(elf, OtherSlot, tested.Context());
+    const auto struck = StepTheAttack(elf, OtherSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
     ASSERT_TRUE(struck.HasValue()) << struck.Error();
     EXPECT_EQ(DrawsSince(Seed, tested.random),
@@ -460,7 +463,8 @@ TEST(ArrowEffectsTest, TheMountedBowsShootLikeOnFoot)
                 tested.Target(VictimSlot, true, 340.0f);
                 ActorState& hero = tested.Archer(weapon, probe.action, withTarget ? VictimSlot : NoTarget);
 
-                const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+                const auto struck =
+                    StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
                 ASSERT_TRUE(struck.HasValue()) << struck.Error();
                 EXPECT_EQ(hero.byte381, 0);
@@ -507,7 +511,8 @@ TEST(ArrowEffectsTest, TheNatureArrowScattersFourFlowers)
         ArrowWorld tested(0);
         const Weapon weapon{"4/6", 0xffff, 0x806, 0x2e, 0};
         ActorState& hero = tested.Archer(weapon, weapon.action, NoTarget);
-        const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+        const auto struck =
+            StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
         ASSERT_TRUE(struck.HasValue()) << struck.Error();
         const auto arrows = tested.Arrows();
         ASSERT_EQ(arrows.size(), 1u);
@@ -590,7 +595,8 @@ TEST(ArrowEffectsTest, TheViperAndTheTwentiethArrowsAreBornWithTheirTrail)
         const Weapon weapon{probe.name, 0xffff, probe.left, 0x2e, probe.arrow};
         ActorState& hero = tested.Archer(weapon, weapon.action, NoTarget);
 
-        const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+        const auto struck =
+            StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
         ASSERT_TRUE(struck.HasValue()) << struck.Error();
         EXPECT_EQ(DrawsSince(Seed, tested.random), CountingWithoutTarget + 2 * SkillRead + ShotReads + OwnRecord +
@@ -710,7 +716,8 @@ TEST(ArrowEffectsTest, TheWaterArrowsLeaveFourBubbles)
         SCOPED_TRACE(weapon.name);
         ArrowWorld tested(0);
         ActorState& hero = tested.Archer(weapon, weapon.action, NoTarget);
-        ASSERT_TRUE(StepTheAttack(hero, HeroSlot, tested.Context()).HasValue());
+        ASSERT_TRUE(
+            StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world)).HasValue());
         const auto arrows = tested.Arrows();
         ASSERT_EQ(arrows.size(), 1u);
         ModelEffect& arrow = *arrows.front();
@@ -786,7 +793,8 @@ TEST(ArrowEffectsTest, TheAdvancedArrowsLeaveTheirBeam)
         const Weapon weapon{name, right, 0xffff, 0x2e, 0};
         ActorState& hero = tested.Archer(weapon, weapon.action, NoTarget);
 
-        const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+        const auto struck =
+            StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
         ASSERT_TRUE(struck.HasValue()) << struck.Error();
         const auto arrows = tested.Arrows();
@@ -831,12 +839,13 @@ TEST(ArrowEffectsTest, TheCelestialArrowLeavesFourWanderingJoints)
     for (auto& joint : full->world.DrawTail().joints)
         joint.alive = true;
     ActorState& fullHero = full->Archer(weapon, weapon.action, NoTarget);
-    ASSERT_TRUE(StepTheAttack(fullHero, HeroSlot, full->Context()).HasValue());
+    ASSERT_TRUE(
+        StepTheAttack(fullHero, HeroSlot, full->Context(), Client::Tests::AttackStatesOf(full->world)).HasValue());
 
     auto tested = std::make_unique<ArrowWorld>(0);
     ActorState& hero = tested->Archer(weapon, weapon.action, NoTarget);
 
-    const auto struck = StepTheAttack(hero, HeroSlot, tested->Context());
+    const auto struck = StepTheAttack(hero, HeroSlot, tested->Context(), Client::Tests::AttackStatesOf(tested->world));
 
     ASSERT_TRUE(struck.HasValue()) << struck.Error();
     EXPECT_EQ(DrawsSince(Seed, tested->random), DrawsSince(Seed, full->random) + 4);
@@ -895,7 +904,8 @@ TEST(ArrowEffectsTest, TheArrowRainCountsTheVolley)
             hero.byte38e = 0x33;
             hero.hands[0].model = rightHand;
 
-            const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+            const auto struck =
+                StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
             ASSERT_TRUE(struck.HasValue()) << struck.Error();
             EXPECT_EQ(DrawsSince(Seed, tested.random), CountingWithoutTarget + 2 * SkillRead + ShotReads + OwnRecord +
@@ -935,7 +945,8 @@ TEST(ArrowEffectsTest, TheBlastSkillLeavesItsEffectAndItsJoint)
             ActorState& hero = tested.Archer(ShortBow, ShortBow.action, withTarget ? VictimSlot : NoTarget);
             hero.byte38e = 0x2e;
 
-            const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+            const auto struck =
+                StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
             ASSERT_TRUE(struck.HasValue()) << ErrorOf(struck);
             // Each shot: the reads, 0x53d9a0's own record, the 0x13a count's and the batch's.
@@ -1026,7 +1037,8 @@ TEST(ArrowEffectsTest, TheFlaggedShotFansTheArrows)
             hero.hands[0].model = probe.rightHand;
             hero.angles.z = 90.0f;
 
-            const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+            const auto struck =
+                StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
             const auto shots = static_cast<int>(probe.yaws.size());
             const int expected = CountingWithoutTarget + 2 * SkillRead + ShotReads +
@@ -1071,7 +1083,8 @@ TEST(ArrowEffectsTest, TheFlaggedArrowSendsTheHits)
             tested.world.OwnCharacter().SetSkillAt(2, 0x18);
             ActorState& hero = tested.Archer(Crossbow, Crossbow.action, NoTarget);
             hero.byte38e = 0x18;
-            ASSERT_TRUE(StepTheAttack(hero, HeroSlot, tested.Context()).HasValue());
+            ASSERT_TRUE(StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world))
+                            .HasValue());
             const auto arrows = tested.Arrows();
             ASSERT_EQ(arrows.size(), 3u);
             ModelEffect& arrow = *arrows.front();
@@ -1524,7 +1537,8 @@ TEST(ArrowEffectsTest, TheSkillOfThePlaceDecidesTheHit)
             ArrowWorld tested(map);
             tested.Target(VictimSlot, true, 50.0f);
             ActorState& hero = tested.Archer(ShortBow, ShortBow.action, VictimSlot);
-            ASSERT_TRUE(StepTheAttack(hero, HeroSlot, tested.Context()).HasValue());
+            ASSERT_TRUE(StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world))
+                            .HasValue());
             const auto arrows = tested.Arrows();
             ASSERT_EQ(arrows.size(), 1u);
             ModelEffect& arrow = *arrows.front();
@@ -1560,7 +1574,8 @@ TEST(ArrowEffectsTest, TheFifthSubtypeBurnsBlue)
         SCOPED_TRACE(map);
         ArrowWorld tested(map);
         ActorState& hero = tested.Archer(ShortBow, ShortBow.action, NoTarget);
-        ASSERT_TRUE(StepTheAttack(hero, HeroSlot, tested.Context()).HasValue());
+        ASSERT_TRUE(
+            StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world)).HasValue());
         const auto arrows = tested.Arrows();
         ASSERT_EQ(arrows.size(), 1u);
         ModelEffect& arrow = *arrows.front();
@@ -1613,7 +1628,8 @@ TEST(ArrowEffectsTest, TheMonsterMissilesShootWithTheirHands)
                     monster.attackTarget = withTarget ? static_cast<std::uint16_t>(HeroSlot) : NoTarget;
                     monster.hands[0].model = 0xffff;
                     monster.hands[1].model = armed ? std::uint16_t{0xa12} : std::uint16_t{0xffff};
-                    const auto struck = StepTheAttack(monster, OtherSlot, tested->Context());
+                    const auto struck = StepTheAttack(monster, OtherSlot, tested->Context(),
+                                                      Client::Tests::AttackStatesOf(tested->world));
                     EXPECT_TRUE(struck.HasValue()) << ErrorOf(struck);
                     return tested;
                 };
@@ -1669,7 +1685,8 @@ TEST(ArrowEffectsTest, TheAquagoldArrowFallsAndBounces)
             SCOPED_TRACE(::testing::Message() << "mapa " << map << ", " << probe.name);
             ArrowWorld tested(map);
             ActorState& hero = tested.Archer(aquagold, aquagold.action, NoTarget);
-            ASSERT_TRUE(StepTheAttack(hero, HeroSlot, tested.Context()).HasValue());
+            ASSERT_TRUE(StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world))
+                            .HasValue());
             const auto arrows = tested.Arrows();
             ASSERT_EQ(arrows.size(), 1u);
             ModelEffect& arrow = *arrows.front();
@@ -1750,7 +1767,8 @@ TEST(ArrowEffectsTest, TheSkillShotsAndTheFanContinueAfterShooting)
             hero.byte38e = probe.skill;
             hero.hands[0].model = probe.rightHand;
 
-            const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+            const auto struck =
+                StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
             if (probe.cut.empty())
                 EXPECT_TRUE(struck.HasValue()) << ErrorOf(struck);
@@ -1791,7 +1809,7 @@ TEST(ArrowEffectsTest, TheFanTurnsTheYawInFloatSteps)
     constexpr float Start = 100.3f;
     hero.angles.z = Start;
 
-    const auto struck = StepTheAttack(hero, HeroSlot, tested.Context());
+    const auto struck = StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world));
 
     EXPECT_TRUE(struck.HasValue()) << ErrorOf(struck);
     const auto step = [](float yaw, double offset) { return static_cast<float>(static_cast<double>(yaw) + offset); };
@@ -1814,7 +1832,8 @@ TEST(ArrowEffectsTest, MissingBurstParticlesKeepsItsTwoCallerDrawsBeforeTheDiagn
     ArrowWorld tested(0);
     tested.Target(VictimSlot, true, 50.0f);
     ActorState& hero = tested.Archer(Crossbow, Crossbow.action, VictimSlot);
-    ASSERT_TRUE(StepTheAttack(hero, HeroSlot, tested.Context()).HasValue());
+    ASSERT_TRUE(
+        StepTheAttack(hero, HeroSlot, tested.Context(), Client::Tests::AttackStatesOf(tested.world)).HasValue());
     const auto arrows = tested.Arrows();
     ASSERT_EQ(arrows.size(), 1u);
     ModelEffect& arrow = *arrows.front();

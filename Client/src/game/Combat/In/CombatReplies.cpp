@@ -85,8 +85,8 @@ Core::Expected<void, std::string> AddTheExperienceMessage(std::uint32_t amount, 
         return Core::Unexpected(std::string("0x555190: no hay con qué medir el mensaje de la experiencia"));
     const std::string text = Crt::Sprintf(CString(*format), amount);
     // 0x576798c and 0x5767990, in .bss: nothing MuRet ports writes a name to them (*inferred*, P-C252 d).
-    return Chat::AddGameMessage(chat.world, chat.world.Runtime().chat, *chat.measure, chat.screen, std::string_view{},
-                                text, Ui::SystemMessage);
+    return Chat::AddGameMessage(chat.world, chat.chat, *chat.measure, chat.screen, std::string_view{}, text,
+                                Ui::SystemMessage);
 }
 
 // 0x4d08ea..0x4d0a06: pushed off the bridge, toward the side of the neighbor cell with bit 8: the right one (0x4d0949)
@@ -131,9 +131,9 @@ void PushOffTheBridge(Kernel::ActorState& actor, std::size_t cell,
 }
 
 // 0x4d07c0 with both arguments on the same character.
-Core::Expected<void, std::string> DieInTheCastle(Kernel::ActorState& actor, const ActorCombatContext& combat)
+Core::Expected<void, std::string> DieInTheCastle(Kernel::ActorState& actor, const ActorCombatContext& combat,
+                                                 Events::EventsState& events)
 {
-    Kernel::WorldRuntime& runtime = combat.world.Runtime();
     const auto& attributes = Terrain::TerrainOrEmpty(combat.terrain).attributes;
     if (!attributes)
         return Core::Unexpected(std::string("0x4d07ff: faltan los atributos del mundo cargado"));
@@ -169,8 +169,8 @@ Core::Expected<void, std::string> DieInTheCastle(Kernel::ActorState& actor, cons
         PushOffTheBridge(actor, cell, attributes->cells, random);
     }
     // 0x4d0a0c..0x4d0a25: the hero with the event object returns it to 0x40ba20.
-    if (&actor == &combat.world.Hero() && runtime.events.eventObject)
-        Events::ResetThePlayState(*runtime.events.eventObject);
+    if (&actor == &combat.world.Hero() && events.eventObject)
+        Events::ResetThePlayState(*events.eventObject);
     return {};
 }
 } // namespace
@@ -206,7 +206,8 @@ Core::Expected<void, std::string> ApplyKillExperience(const Protocol::Combat::Ki
     return AddTheExperienceMessage(reply.amount, chat);
 }
 
-Core::Expected<void, std::string> ApplyDeath(const Protocol::Combat::Death& reply, const ActorCombatContext& combat)
+Core::Expected<void, std::string> ApplyDeath(const Protocol::Combat::Death& reply, const ActorCombatContext& combat,
+                                             Events::EventsState& events)
 {
     Kernel::WorldState& world = combat.world;
     Kernel::ActorState& actor = world.Actors()[Kernel::ActorWithKey(world, reply.key)];
@@ -215,7 +216,7 @@ Core::Expected<void, std::string> ApplyDeath(const Protocol::Combat::Death& repl
     actor.deathSkill = reply.skill;
     const Maps::MapId map = world.CurrentMap();
     if (map >= FirstBloodCastleMap && map <= LastChaosCastleMap)
-        return DieInTheCastle(actor, combat);
+        return DieInTheCastle(actor, combat, events);
     actor.byte1a1 = 0;
     if (!IsPushedBySkill(reply.skill))
         return {};

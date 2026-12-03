@@ -25,7 +25,6 @@
 #include "Skills/Skill551f40.h"
 #include "Skills/Skill57cf90.h"
 #include "Skills/SkillDelays.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainDefines.h"
@@ -270,7 +269,8 @@ Core::Expected<std::uint8_t, std::string> RelativeCellOf(const Kernel::ActorStat
 Core::Expected<std::uint16_t, std::string> ChosenKey(const Kernel::ActorState& hero, std::int32_t target,
                                                      const HeroSkillContext& context)
 {
-    const auto key = Combat::ChosenKeyOf(context.world, SlotOf(context.world, hero), target, context.controlDown);
+    const auto key =
+        Combat::ChosenKeyOf(context.world, context.guild, SlotOf(context.world, hero), target, context.controlDown);
     if (!key.HasValue())
         return Core::Unexpected(key.Error());
     return static_cast<std::uint16_t>(static_cast<std::uint32_t>(key.Value()));
@@ -280,7 +280,7 @@ Core::Expected<std::uint16_t, std::string> ChosenKey(const Kernel::ActorState& h
 Core::Expected<std::uint16_t, std::string> WeaponTargetKey(const Kernel::ActorState& hero,
                                                            const HeroSkillContext& context)
 {
-    const std::int32_t target = context.world.Runtime().movement.weaponSkill.target;
+    const std::int32_t target = context.movement.weaponSkill.target;
     if (target == -1)
         return NoKey;
     return ChosenKey(hero, target, context);
@@ -388,7 +388,7 @@ Core::Expected<void, std::string> UseSkill2a(Kernel::ActorState& hero, std::uint
                                              const HeroSkillContext& context)
 {
     FaceTheTarget(hero);
-    if (OutOfRange(hero, context.world.Runtime().movement))
+    if (OutOfRange(hero, context.movement))
         return ForgetTheOtherTarget(context);
     const auto relative = RelativeCellOf(hero, "0x587b2c");
     if (!relative.HasValue())
@@ -411,7 +411,7 @@ Core::Expected<void, std::string> UseSkill2a(Kernel::ActorState& hero, std::uint
 Core::Expected<void, std::string> UseSkill37(Kernel::ActorState& hero, std::uint8_t skill,
                                              const HeroSkillContext& context)
 {
-    const Movement::GameMovementState& state = context.world.Runtime().movement;
+    const Movement::GameMovementState& state = context.movement;
     FaceTheTarget(hero);
     const Cells cells = ReadTheCells(hero, context.random);
     const std::uint8_t position = TowardsTheTarget(cells.x, cells.y, std::bit_cast<std::int32_t>(state.targetX),
@@ -441,7 +441,7 @@ Core::Expected<void, std::string> UseSkill38(Kernel::ActorState& hero, std::uint
     if ((pet >= static_cast<std::int16_t>(UniriaModel) && pet <= static_cast<std::int16_t>(DarkHorseModel)) ||
         pet == static_cast<std::int16_t>(FenrirModel))
         return {};
-    const Movement::GameMovementState& state = context.world.Runtime().movement;
+    const Movement::GameMovementState& state = context.movement;
     FaceTheTarget(hero);
     if (OutOfRange(hero, state))
         return {};
@@ -479,7 +479,7 @@ Core::Expected<void, std::string> UseSkill3eOr41(Kernel::ActorState& hero, std::
 {
     if (skill == 0x3e && (hero.pet.model != DarkHorseModel || hero.safeZone != 0))
         return {};
-    if (OutOfRange(hero, context.world.Runtime().movement))
+    if (OutOfRange(hero, context.movement))
         return ForgetTheOtherTarget(context);
     const auto targetX = CellOf(hero.attackPosition.x, "0x586497");
     if (!targetX.HasValue())
@@ -550,8 +550,7 @@ Core::Expected<void, std::string> WalkTowardsTheTarget(Kernel::ActorState& hero,
                                                        std::int32_t targetY, const HeroSkillContext& context)
 {
     const Cells cells = ReadTheCells(hero, context.random);
-    const auto reach =
-        static_cast<float>(static_cast<double>(context.world.Runtime().movement.selectedSkillRange) * WalkReach);
+    const auto reach = static_cast<float>(static_cast<double>(context.movement.selectedSkillRange) * WalkReach);
     if (!InRange(targetX, 0, 0xff) || !InRange(targetY, 0, 0xff))
         return {};
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(context.terrain);
@@ -576,7 +575,7 @@ Core::Expected<void, std::string> WalkTowardsTheTarget(Kernel::ActorState& hero,
 Core::Expected<void, std::string> UseSkill4c(Kernel::ActorState& hero, std::uint8_t skill,
                                              const HeroSkillContext& context)
 {
-    Movement::GameMovementState& state = context.world.Runtime().movement;
+    Movement::GameMovementState& state = context.movement;
     const auto targetX = CellOf(hero.attackPosition.x, "0x588880");
     if (!targetX.HasValue())
         return Core::Unexpected(targetX.Error());

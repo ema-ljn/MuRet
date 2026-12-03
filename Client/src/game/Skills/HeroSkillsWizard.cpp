@@ -29,7 +29,6 @@
 #include "Skills/Skill57cf90.h"
 #include "Skills/Skill57ce80.h"
 #include "Skills/SkillDelays.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameUiState.h"
 #include "Math/Ftol.h"
@@ -130,8 +129,7 @@ class WizardBranch
 {
 public:
     WizardBranch(Kernel::ActorState& hero, std::uint8_t skill, const HeroSkillContext& context)
-        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world),
-          m_state(context.world.Runtime().movement)
+        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world), m_state(context.movement)
     {
     }
 
@@ -141,7 +139,7 @@ private:
     Core::Expected<bool, std::string> PassesTheHead();
     Core::Expected<bool, std::string> Attackable() const
     {
-        return Combat::IsAttackable(m_world, m_context.controlDown);
+        return Combat::IsAttackable(m_world, m_context.guild, m_context.controlDown);
     }
     Core::Expected<Kernel::ActorState*, std::string> ChosenActor(std::string_view where) const;
     Core::Expected<void, std::string> SendTheMagicAttack(std::uint16_t key, std::string_view brake);
@@ -304,8 +302,8 @@ Core::Expected<void, std::string> WizardBranch::ShootTheCharge()
 {
     if (!IsPlayer(m_hero))
         return {};
-    const auto chosenKey =
-        Combat::ChosenKeyOf(m_world, SlotOf(m_world, m_hero), m_world.SelectedTargets()[2], m_context.controlDown);
+    const auto chosenKey = Combat::ChosenKeyOf(m_world, m_context.guild, SlotOf(m_world, m_hero),
+                                               m_world.SelectedTargets()[2], m_context.controlDown);
     if (!chosenKey.HasValue())
         return Core::Unexpected(chosenKey.Error());
     const std::uint16_t key =
@@ -452,7 +450,8 @@ Core::Expected<void, std::string> WizardBranch::CastTheSkill4c()
             SkillDelayContext{.world = m_world, .random = m_context.random, .skills = m_context.skills});
         !delayed.HasValue())
         return delayed;
-    const auto key = Combat::ChosenKeyOf(m_world, SlotOf(m_world, m_hero), chosen, m_context.controlDown);
+    const auto key =
+        Combat::ChosenKeyOf(m_world, m_context.guild, SlotOf(m_world, m_hero), chosen, m_context.controlDown);
     if (!key.HasValue())
         return Core::Unexpected(key.Error());
     m_hero.skillTarget4c = chosen;
@@ -627,8 +626,8 @@ Core::Expected<void, std::string> WizardBranch::CastAtTheWeaponTarget()
     std::uint16_t key = Protocol::Skills::NoSkillTargetKey;
     if (m_state.weaponSkill.target != -1)
     {
-        const auto chosenKey =
-            Combat::ChosenKeyOf(m_world, SlotOf(m_world, m_hero), m_state.weaponSkill.target, m_context.controlDown);
+        const auto chosenKey = Combat::ChosenKeyOf(m_world, m_context.guild, SlotOf(m_world, m_hero),
+                                                   m_state.weaponSkill.target, m_context.controlDown);
         if (!chosenKey.HasValue())
             return Core::Unexpected(chosenKey.Error());
         key = static_cast<std::uint16_t>(chosenKey.Value());

@@ -22,7 +22,6 @@
 #include "Monsters/MonsterAttackStep.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/JointRequest.h"
 #include "Kernel/ItemState.h"
@@ -79,15 +78,15 @@ std::int32_t TypeOf(const Kernel::ItemState& item)
 // 0x4f97b0(c, o). 0x4f9780(o) (0x4f97bd: the 0x20a with 0x25 or 0x26) does not draw a rand() and only the cases read
 // it.
 Core::Expected<void, std::string> StepTheAttackFrames(Kernel::ActorState& actor, std::size_t slot,
-                                                      const Actors::CharacterStepContext& context)
+                                                      const Actors::CharacterStepContext& context,
+                                                      const AttackStates& states)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     // 0x4f97cf..0x4f987a: +0x38e, opened and closed inline.
     const std::uint8_t skill = Skills::ReadTheSkill(actor, context.random);
     // 0x4f987d.
-    runtime.skills.threshold = AttackDone;
+    states.skills.threshold = AttackDone;
     // 0x4f9899: the skill cases (the table at 0x4fb10c), which return; the rest go on at 0x4fab5d.
-    auto handled = Skills::StepTheFrameSkill(actor, skill, slot, context);
+    auto handled = Skills::StepTheFrameSkill(actor, skill, slot, context, states);
     if (!handled.HasValue())
         return Core::Unexpected(handled.Error());
     if (handled.Value())
@@ -376,31 +375,30 @@ Core::Expected<void, std::string> StrikeTheTarget(Kernel::ActorState& actor, std
 } // namespace
 
 Core::Expected<void, std::string> StepTheAttack(Kernel::ActorState& actor, std::size_t slot,
-                                                const Actors::CharacterStepContext& context, const glm::vec3& light,
-                                                const Monsters::MonstersState* monsters)
+                                                const Actors::CharacterStepContext& context, const AttackStates& states,
+                                                const glm::vec3& light, const Monsters::MonstersState* monsters)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     // 0x4fdb9a..0x4fdbd4.
     if (actor.byte381 != 0)
     {
-        if (auto frames = StepTheAttackFrames(actor, slot, context); !frames.HasValue())
+        if (auto frames = StepTheAttackFrames(actor, slot, context, states); !frames.HasValue())
             return frames;
         if (auto helpers = StepTheAttackHelpers(actor, slot, context, monsters); !helpers.HasValue())
             return helpers;
         ++actor.byte381;
     }
     // 0x4fdbda..0x4fdbeb: JL, signed.
-    if (static_cast<std::int32_t>(actor.byte381) < runtime.skills.threshold)
+    if (static_cast<std::int32_t>(actor.byte381) < states.skills.threshold)
         return {};
     // 0x4fdbf1..0x4fdc10.
     actor.byte381 = 0;
-    const auto key = Combat::ChosenKeyOf(context.world, slot, context.controlDown);
+    const auto key = Combat::ChosenKeyOf(context.world, states.guild, slot, context.controlDown);
     if (!key.HasValue())
         return Core::Unexpected(key.Error());
     actor.word8a = static_cast<std::int16_t>(key.Value());
     // 0x4fdc17..0x4fdeeb: +0x38e and the head's switch.
     const std::uint8_t skill = Skills::ReadTheSkill(actor, context.random);
-    if (auto cased = Skills::StepTheHeadSkill(actor, slot, skill, context, light); !cased.HasValue())
+    if (auto cased = Skills::StepTheHeadSkill(actor, slot, skill, context, states.guild, light); !cased.HasValue())
         return cased;
     // 0x502aff..0x502b0c: +0x3a4 (MOVSX) at −1.
     const auto target = std::bit_cast<std::int16_t>(actor.attackTarget);

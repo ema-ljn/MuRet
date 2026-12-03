@@ -1828,7 +1828,7 @@ Core::Expected<void, std::string> DrawTheGameCursor(Ui::GameHudContext& context)
     {
         // 0x5ac53c..0x5ac60b (CL9 milestone 3): attackable (0x558bb0) and the mouse outside the UI (0x775857c), the
         // attack one (4, or 0x68d in 30); otherwise, the commands one with IsOpen(0x200) or the normal one (0x5ac818).
-        const auto attackable = Combat::IsAttackable(world, context.controlDown);
+        const auto attackable = Combat::IsAttackable(world, world.Runtime().guild, context.controlDown);
         if (!attackable.HasValue())
             return Core::Unexpected(attackable.Error());
         if (attackable.Value() && world.GameUi().mouseOnUi == 0)

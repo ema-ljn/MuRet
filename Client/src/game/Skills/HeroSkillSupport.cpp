@@ -68,6 +68,7 @@ Core::Expected<void, std::string> SendTheTurn(std::uint8_t x, std::uint8_t y, fl
 Combat::ActorCombatContext CombatContextOf(const HeroSkillContext& context)
 {
     return Combat::ActorCombatContext{.world = context.world,
+                                      .monsterSkills = context.monsterSkills,
                                       .random = context.random,
                                       .playerSkeleton = context.playerSkeleton,
                                       .models = context.models,

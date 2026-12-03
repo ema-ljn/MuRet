@@ -1,25 +1,15 @@
 #include "Scenes/GameDrawStages.h"
 #include "Scenes/GameStepStages.h"
 
-#include "Scenes/FrameScript.h"
+#include "support/FrameStageRows.h"
 
 #include <gtest/gtest.h>
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
-#include <string_view>
-
 namespace
 {
-using Client::Scenes::FrameStage;
-using Client::Scenes::GameFrame;
-
-struct ExpectedStage
-{
-    std::string_view name;
-    std::uint32_t address;
-};
+using Client::Tests::ExpectedStage;
+using Client::Tests::ExpectGrowingAddresses;
+using Client::Tests::ExpectTheRows;
 
 // 02, "Qué corre en cada paso y qué en cada frame": the frame start (0x4eb620), the connection (0x638640) and the
 // dialogs (0x623e70) before 0x636290; 06, "El paso del juego": the entry block, then 0x636da3 onward; after it, the
@@ -69,32 +59,6 @@ constexpr ExpectedStage InterfaceRows[] = {
     {"messages", 0x6376a0},    {"overlays", 0x6376bb},     {"set label", 0x6376c6}, {"cursor", 0x6376d7},
     {"dialog item", 0x6376dc}, {"cursor again", 0x6376e1},
 };
-
-template <class Frame>
-void ExpectTheRows(std::span<const FrameStage<Frame>> stages, std::span<const ExpectedStage> rows)
-{
-    ASSERT_EQ(stages.size(), rows.size());
-    for (std::size_t row = 0; row < rows.size(); ++row)
-    {
-        SCOPED_TRACE(rows[row].name);
-        EXPECT_EQ(stages[row].name, rows[row].name);
-        EXPECT_EQ(stages[row].address, rows[row].address);
-        EXPECT_NE(stages[row].run, nullptr);
-    }
-}
-
-template <class Frame> void ExpectGrowingAddresses(std::span<const FrameStage<Frame>> stages)
-{
-    std::uint32_t previous = 0;
-    for (const FrameStage<Frame>& stage : stages)
-    {
-        if (stage.address == 0)
-            continue;
-        SCOPED_TRACE(stage.name);
-        EXPECT_GT(stage.address, previous);
-        previous = stage.address;
-    }
-}
 
 TEST(GameFrameScriptTest, TheStepRunsTheOriginalFramesStagesInItsOrder)
 {

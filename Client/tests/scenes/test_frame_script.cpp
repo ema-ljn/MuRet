@@ -78,6 +78,40 @@ TEST(FrameScriptTest, AFailingStageStopsTheTableWithItsError)
     EXPECT_EQ(frame.ran, (std::vector<int>{1, 4}));
 }
 
+struct SceneWithStages;
+
+struct SceneFrame
+{
+    SceneWithStages& scene;
+    int seen = 0;
+};
+
+struct SceneWithStages
+{
+    int calls = 0;
+
+    StageResult Count(SceneFrame& frame)
+    {
+        frame.seen = ++calls;
+        return FrameFlow::Next;
+    }
+};
+
+TEST(FrameScriptTest, OnTheSceneRunsAMemberOfTheFramesScene)
+{
+    constexpr std::array<FrameStage<SceneFrame>, 2> stages{{
+        {"count", 1, &Client::Scenes::OnTheScene<&SceneWithStages::Count>},
+        {"again", 2, &Client::Scenes::OnTheScene<&SceneWithStages::Count>},
+    }};
+    SceneWithStages scene;
+    SceneFrame frame{.scene = scene};
+
+    ASSERT_TRUE(RunTheStages<SceneFrame>(stages, frame).HasValue());
+
+    EXPECT_EQ(scene.calls, 2);
+    EXPECT_EQ(frame.seen, 2);
+}
+
 TEST(FrameScriptTest, ThenTurnsASuccessIntoNextAndKeepsAnError)
 {
     const StageResult next = Client::Scenes::Then({});

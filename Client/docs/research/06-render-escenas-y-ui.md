@@ -16207,7 +16207,7 @@ Los llamadores portados (cada alta con su dirección en el error):
   partículas (la estela `5f2/0x24` con el meteoro de dueño, la `5f2/0x25` y el fuego `5d9/5`), la luz dinámica y la
   altura del terreno: ni joints ni sprites. Igual, el login avanza los joints en `0x634d1d → 0x53c670` (entre los
   efectos y las partículas) y los dibuja en `0x635217 → 0x53c6a0(0)` (antes de los efectos), como el juego; MuRet lo
-  hace con la tabla del mundo (`LoginScene::StepTheJoints` y `DrawTheModels`, CL11). Las partículas las
+  hace con la tabla del mundo (`LoginScene::StepTheJoints` y `DrawTheJoints`, CL11). Las partículas las
   avanza `0x634d22 → 0x5446e0` con el dueño de la estela (`ParticleOwnerStatesOf`). Lo que nace en el login no llega
   al juego: `0x61a560(54) → 0x6070a0` apaga la tabla antes del primer paso de la selección (`0x6342e5`).
 - El meteoro que cae (`0xc2/6..8`, `0x524cf3..0x524d38`): al tocar el suelo suelta el `0xf6/2` en su punto, con el

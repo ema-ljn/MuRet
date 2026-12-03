@@ -164,15 +164,24 @@ stay in `Scenes/`: all three read and write `GameFrame`.
 
 ### AR5.3 (design): the login, the selection and the loading scenes as scripts
 
-**Branch** `refactor/ar5.3-front-scripts`, on AR5.2. **Files:** `Scenes/LoginFrame.h`, `Scenes/LoginStages.cpp`,
-`Scenes/SelectionFrame.h`, `Scenes/SelectionStages.cpp`, `Scenes/LoadingScene.cpp`, `Scenes/WorldLoadingScene.cpp`.
+**Branch** `refactor/ar5.3-front-scripts`, on AR5.2. **Files:** `Scenes/LoginScene.{h,cpp}`,
+`Scenes/CharacterSelectScene.{h,cpp}`, `Scenes/FrameScript.h` (`OnTheScene`); tests `test_front_frame_script.cpp`,
+`test_frame_script.cpp` and `tests/support/FrameStageRows.h` (the row helpers the game's table test had). The stages
+stay in the scenes' own files, as private members over a frame (`LoginScene::StepFrame`, `DrawFrame`, `EnterFrame`):
+unlike the game, whose state is in `GameFrame`, they read the scene's private state, which only that file uses, so
+`LoginFrame.h`, `LoginStages.cpp`, `SelectionFrame.h` and `SelectionStages.cpp` are not created.
 
-- [ ] The login (`0x6349a0` on entering, its step, its draw `0x6350b0`) and the selection (`0x634680` and its step) as
-      tables, with the research's tables (06, "El login, el dibujo", "La selección de personaje").
-- [ ] `LoginScene::DrawTheModels` (174), `Render` (133), `StepTheWorld` (94); `CharacterSelectScene`'s
-      `DrawTheWorldAndTheCharacters` (148), `DrawTheCharacters` (136), `StepTheScene` (122) split into stages.
-- [ ] The loading scenes keep their size (171 and 131 lines); they get the same `Step`/`Render` form only if it makes
-      them shorter.
+- [x] The login (`0x6349a0` on entering, its step `0x634c60`, its draw `0x6350b0`) and the selection (`0x6342c0` and
+      its draw `0x634680`) as tables, with the research's tables (06, "El login, el dibujo", "La selección de
+      personaje"): each scene's frame (the new UI `0x63778c`, the scene, the cloth's wind `0x637cec`), the scene's own
+      rows, the world step, the draw and its 3D pass. Two orders follow the original now: the login's entry places the
+      models (`0x634a36`) before the 120 empty messages (`0x634b45`), and both draws place the camera (`0x635101`,
+      `0x6346ca`) before the backgrounds; each pair is independent.
+- [x] `LoginScene::DrawTheModels` (174), `Render` (133), `StepTheWorld` (94), `Enter` (74); `CharacterSelectScene`'s
+      `DrawTheWorldAndTheCharacters` (148), `DrawTheCharacters` (136), `StepTheScene` (122), `Render` (103),
+      `StepCharacters` (95) split into stages; the longest new function is 49 lines.
+- [x] The loading scenes keep their size (171 and 131 lines): their `Step` and `Render` are one stage each, and a table
+      would make them longer.
 
 ### AR5.4 (design): the frame around every scene
 

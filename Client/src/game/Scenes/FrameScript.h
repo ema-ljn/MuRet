@@ -45,6 +45,23 @@ template <class Frame>
     return {};
 }
 
+namespace Detail
+{
+template <class Stage> struct SceneStage;
+
+template <class Scene, class Frame> struct SceneStage<StageResult (Scene::*)(Frame&)>
+{
+    using FrameType = Frame;
+};
+} // namespace Detail
+
+// A stage that is a member function of the scene the frame holds (`frame.scene`): for the scenes whose stages read
+// their own private state.
+template <auto Stage> StageResult OnTheScene(typename Detail::SceneStage<decltype(Stage)>::FrameType& frame)
+{
+    return (frame.scene.*Stage)(frame);
+}
+
 // A stage from a step that only fails: its success goes on to the next stage.
 [[nodiscard]] inline StageResult Then(Core::Expected<void, std::string> stepped)
 {

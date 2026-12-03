@@ -164,6 +164,15 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
       m_manager([this](Kernel::SceneId id) { return MakeScene(id); }, devices.frame, devices.clock, *this, devices.log)
 {
     m_world.LendEffectSpawner(m_effectSpawner);
+    AttachTheAudio();
+    KeepTheTables(data);
+    // 0x4bada2..0x4bade0: the angle table, once, with WinMain's CRT.
+    Actors::Drawing::InitializeGameItemRenderState(m_world.Runtime().itemRender, m_cloth.random);
+}
+
+// The music with the config's switch and, with a device, the sounds at the window's volume.
+void GameClient::AttachTheAudio()
+{
     Kernel::WorldRuntime& runtime = m_world.Runtime();
     runtime.music.SetEnabled(m_options.music);
     runtime.music.Attach(m_devices.music);
@@ -173,6 +182,12 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
         runtime.sounds = &m_sounds;
         runtime.SetSoundVolume(static_cast<std::uint8_t>(runtime.ui.volume));
     }
+}
+
+// What WinMain keeps of the data before scene 1 (0x61ee30), where the game reads it.
+void GameClient::KeepTheTables(const Tables::GameData& data)
+{
+    Kernel::WorldRuntime& runtime = m_world.Runtime();
     // 0x61ee30 → 0x61c1c0: Data\Macro.txt in 0x77f1db0.
     runtime.chatInput.macros = data.macros;
     // 0x61ec8f: 0x448440 keeps movereq.bmd in the list of 0x723c68.
@@ -191,8 +206,6 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
     {
         Ui::LoadTheSlides(runtime.hud.slides, *data.slides);
     }
-    // 0x4bada2..0x4bade0: the angle table, once, with WinMain's CRT.
-    Actors::Drawing::InitializeGameItemRenderState(runtime.itemRender, m_cloth.random);
 }
 
 // 0x4be644: WinMain's exit deletes the old windows' owner (0x4aeda0), and its chats leave their rooms.

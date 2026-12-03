@@ -165,6 +165,8 @@ private:
     struct Online;
 
     [[nodiscard]] Session::ServerSession* MutableSession();
+    void AttachTheAudio();
+    void KeepTheTables(const Tables::GameData& data);
     [[nodiscard]] std::unique_ptr<Scenes::IScene> MakeScene(Kernel::SceneId id);
     [[nodiscard]] Core::Expected<void, std::string> PollNetwork() override;
     [[nodiscard]] std::optional<Kernel::SceneId> TakeSceneOrder() override;

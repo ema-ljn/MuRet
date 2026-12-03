@@ -4,7 +4,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Network/Delivery.h"
 #include "Network/Xor32Packet.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Models/LogicalAccess.h"
 #include "Player/ItemSetOptionList.h"

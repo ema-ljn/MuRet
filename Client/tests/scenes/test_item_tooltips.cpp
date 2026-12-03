@@ -30,6 +30,7 @@
 #include "Ui/Widget.h"
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
+#include "support/GameHudContexts.h"
 #include "support/ItemSetFiles.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
@@ -273,25 +274,15 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        Client::Kernel::ActorState& hero = world.Hero();
-        return GameHudContext{.world = world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = sound,
-                              .projecting = projecting,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = &texts,
-                              .items = &items,
-                              .skills = &skills,
-                              .setOptions = withSets ? &sets.options : nullptr,
-                              .setTypes = withSets ? &sets.types : nullptr,
-                              .mouse = mouse};
+        GameHudContext context = Client::Tests::HudContextOf(world, random, sound, sprites, text);
+        context.projecting = projecting;
+        context.texts = &texts;
+        context.items = &items;
+        context.skills = &skills;
+        context.setOptions = withSets ? &sets.options : nullptr;
+        context.setTypes = withSets ? &sets.types : nullptr;
+        context.mouse = mouse;
+        return context;
     }
 
     // 0x5f7bc0: the body with the own record open around it.

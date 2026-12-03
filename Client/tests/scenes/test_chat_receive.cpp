@@ -88,7 +88,8 @@ using Client::Render::Text::ITextMeasure;
 using Client::Render::Text::TextExtent;
 using RegisteredCastle = std::unique_ptr<Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels>>;
 
-class LetterMeasure final : public ITextMeasure
+// LetterMeasure's six pixels per letter, which a test can change.
+class SettableLetterMeasure final : public ITextMeasure
 {
 public:
     [[nodiscard]] TextExtent Measure(FontKind /*font*/, std::string_view text) const override
@@ -169,7 +170,7 @@ protected:
 
     std::unique_ptr<WorldState> m_world;
     CrtRandom m_random;
-    LetterMeasure m_letters;
+    SettableLetterMeasure m_letters;
 };
 
 // 0x4c6386: the normal chat goes to a bubble (0x557560 with 0) and to the chat (type 3), with 60 bytes from pkt[0xd].

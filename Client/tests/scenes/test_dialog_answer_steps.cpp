@@ -10,8 +10,6 @@
 #include "Input/Key.h"
 #include "Network/Delivery.h"
 #include "Protocol/Outgoing.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Hud/GameUi.h"
 #include "Items/InventoryMoves.h"
 #include "Kernel/WorldRuntime.h"
@@ -23,6 +21,7 @@
 #include "Audio/SoundId.h"
 
 #include "support/Bytes.h"
+#include "support/LetterMeasure.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
 
@@ -32,7 +31,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -72,15 +70,7 @@ constexpr std::uint8_t LuckItemCell = 0x27;
 constexpr std::uint8_t LuckItemSlot = LuckItemCell + 12;
 constexpr std::int32_t UseWait = 10;
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 CrtRandom Advanced(CrtRandom random, int count)
 {

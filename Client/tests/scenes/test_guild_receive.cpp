@@ -32,6 +32,7 @@
 #include "Camera/GameCamera.h"
 #include "Core/Log.h"
 #include "Core/ILogSink.h"
+#include "support/LetterMeasure.h"
 #include "support/RecordingSink.h"
 #include "Ui/MessageArea.h"
 #include "Ui/PanelDialog.h"
@@ -73,14 +74,7 @@ using Client::Render::Text::ITextMeasure;
 using Client::Render::Text::TextExtent;
 namespace Guild = Client::Protocol::Guild;
 
-class LetterMeasure final : public ITextMeasure
-{
-public:
-    [[nodiscard]] TextExtent Measure(FontKind /*font*/, std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 constexpr std::uint32_t Seed = 4242;
 constexpr std::uint32_t Now = 0x00abcdef;

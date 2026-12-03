@@ -36,6 +36,7 @@
 #include "support/Bytes.h"
 #include "support/ChatTexts.h"
 #include "support/FakeTextureStore.h"
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
 #include "support/SameBytes.h"
@@ -74,14 +75,7 @@ using Client::Render::Text::TextExtent;
 // 0x554a40: the own record, opened and closed once.
 constexpr int WhisperRandoms = 3848;
 
-class LetterMeasure final : public ITextMeasure
-{
-public:
-    [[nodiscard]] TextExtent Measure(FontKind /*font*/, std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 class FakeClipboard final : public Client::Platform::IClipboard
 {

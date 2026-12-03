@@ -12,7 +12,6 @@
 #include "Protocol/Pets/PetInfo.h"
 #include "Models/LogicalAccess.h"
 #include "Render/SpriteBatch.h"
-#include "Kernel/ActorState.h"
 #include "Ui/GameHudContext.h"
 #include "Tooltips/GameTooltips.h"
 #include "Tooltips/ItemTooltips.h"
@@ -25,6 +24,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 #include "support/Bytes.h"
+#include "support/GameHudContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
@@ -191,24 +191,13 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Kernel::WorldRuntime& runtime = Runtime();
-        Client::Kernel::ActorState& hero = m_world->Hero();
-        return GameHudContext{.world = *m_world,
-                              .random = m_random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = m_sound,
-                              .projecting = m_projecting,
-                              .sprites = m_sprites,
-                              .text = m_text,
-                              .texts = &m_texts,
-                              .items = &m_items,
-                              .skills = &m_skills,
-                              .send = [this](Client::Protocol::Outgoing packet)
-                              { m_sent.push_back(std::move(packet)); }};
+        GameHudContext context = Client::Tests::HudContextOf(*m_world, m_random, m_sound, m_sprites, m_text);
+        context.projecting = m_projecting;
+        context.texts = &m_texts;
+        context.items = &m_items;
+        context.skills = &m_skills;
+        context.send = [this](Client::Protocol::Outgoing packet) { m_sent.push_back(std::move(packet)); };
+        return context;
     }
 
     // 0x5f7bc0: the item body (0x5b2aa0) with the own record open around it.

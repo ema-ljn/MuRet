@@ -9,7 +9,6 @@
 #include "Input/Key.h"
 #include "Models/Cloth.h"
 #include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Assets/GameModels.h"
 #include "Ui/OldWindowRuntime.h"
 #include "Session/MapLoad.h"
@@ -31,6 +30,7 @@
 #include "support/FakeSocket.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
+#include "support/LetterMeasure.h"
 #include "support/RecordingFrameTarget.h"
 #include "support/SameBytes.h"
 #include "support/SessionHarness.h"
@@ -50,15 +50,7 @@
 // The intermediate passes use the local assets and the real implementation; the packets and names are synthetic.
 namespace
 {
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 class SceneClipboard final : public Client::Platform::IClipboard
 {

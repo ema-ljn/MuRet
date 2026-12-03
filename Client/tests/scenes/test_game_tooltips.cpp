@@ -10,7 +10,6 @@
 #include "Render/Text/FontSet.h"
 #include "Render/Text/TextStyle.h"
 #include "Render/PackedColor.h"
-#include "Kernel/ActorState.h"
 #include "Ui/GameHudContext.h"
 #include "Player/ItemSetState.h"
 #include "Tooltips/TooltipLines.h"
@@ -18,6 +17,7 @@
 #include "Kernel/WorldState.h"
 #include "Ui/Widget.h"
 #include "Audio/SoundId.h"
+#include "support/GameHudContexts.h"
 #include "support/ItemSetFiles.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
@@ -108,22 +108,12 @@ public:
 
     GameHudContext Context(bool projecting = false)
     {
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        Client::Kernel::ActorState& hero = world.Hero();
-        return GameHudContext{.world = world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = sound,
-                              .projecting = projecting,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = &texts,
-                              .setOptions = m_setOptions,
-                              .mouse = mouse};
+        GameHudContext context = Client::Tests::HudContextOf(world, random, sound, sprites, text);
+        context.projecting = projecting;
+        context.texts = &texts;
+        context.setOptions = m_setOptions;
+        context.mouse = mouse;
+        return context;
     }
 
     TooltipLines& Lines()

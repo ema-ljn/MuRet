@@ -8,8 +8,6 @@
 #include "Network/Delivery.h"
 #include "Network/Packet.h"
 #include "Protocol/Outgoing.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Tables/TextTable.h"
 #include "Hud/GameUi.h"
 #include "ChaosMix/ChaosMixState.h"
@@ -23,6 +21,7 @@
 #include "Audio/SoundId.h"
 
 #include "support/Bytes.h"
+#include "support/LetterMeasure.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -33,7 +32,6 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -75,15 +73,7 @@ constexpr std::int32_t YesX = 0x15 + 0xd5;
 constexpr std::int32_t NoX = 0x78 + 0xd5;
 constexpr std::int32_t AnswerY = 0x5a + 0xd2;
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 class JewelMixDialogs
 {

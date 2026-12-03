@@ -247,9 +247,13 @@ steps out of `GameClient`'s constructor (`AttachTheAudio`, `KeepTheTables`), wit
 `tests/support/FakeModelLibraries.h` (the null and the triangle library), `tests/support/GameHudContexts.h`; the
 test files that copied them.
 
-- [ ] Each copy is replaced by the shared one only where it is identical; a copy that differs keeps its own name and
-      says why in one line.
-- [ ] The number of test executables and their results do not change.
+- [x] Each copy is replaced by the shared one only where it is identical; a copy that differs keeps its own name and
+      says why in one line. Done: 30 files take `LetterMeasure` from the support header, 8 take `NoModels` or
+      `TriangleModels` and 17 builders start from `HudContextOf`. The 10 measures that differ became
+      `SettableLetterMeasure`, `TwoPixelMeasure`, `ThreePixelMeasure` and `DrawerMeasure`; the libraries with
+      materials or a floor, and the two HUD builders that read their own hero, stay in their files.
+- [x] The number of test executables and their results do not change. Done: the same binaries pass, and the goldens
+      are unchanged.
 
 ### AR6.3 (design): `MapId` and the float constants
 

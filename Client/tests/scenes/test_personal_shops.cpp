@@ -11,7 +11,6 @@
 #include "Protocol/Actors/Viewport.h"
 #include "Models/Cloth.h"
 #include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Kernel/ActorState.h"
 #include "Chat/ChatBubbles.h"
 #include "FrontEnd/LoginModels.h"
@@ -25,6 +24,7 @@
 #include "Camera/GameCamera.h"
 
 #include "support/ItemFiles.h"
+#include "support/LetterMeasure.h"
 #include "support/MinimumSize.h"
 #include "support/RecordingSink.h"
 #include "support/SceneDataFiles.h"
@@ -65,15 +65,7 @@ constexpr std::uint16_t SellerKey = 0x0234;
 constexpr std::uint16_t BuyerKey = 0x0345;
 constexpr std::uint16_t MonsterKey = 0x0456;
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 std::vector<std::byte> Bytes(std::initializer_list<int> values)
 {

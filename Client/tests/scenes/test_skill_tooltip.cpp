@@ -17,6 +17,7 @@
 #include "Ui/GameUiState.h"
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
+#include "support/GameHudContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 #include "support/TableFiles.h"
@@ -239,20 +240,10 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        Client::Kernel::ActorState& hero = Hero();
-        return GameHudContext{.world = world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = sound,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = withTexts ? &texts : nullptr,
-                              .skills = withSkills ? &skills : nullptr};
+        GameHudContext context = Client::Tests::HudContextOf(world, random, sound, sprites, text);
+        context.texts = withTexts ? &texts : nullptr;
+        context.skills = withSkills ? &skills : nullptr;
+        return context;
     }
 
     Client::Kernel::ActorState& Hero()

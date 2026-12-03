@@ -18,6 +18,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
 
+#include "support/GameHudContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 #include "Kernel/GuildBattle.h"
@@ -133,21 +134,11 @@ protected:
 
     GameHudContext Context(bool projecting = false)
     {
-        Client::Kernel::WorldRuntime& runtime = world->Runtime();
-        Client::Kernel::ActorState& hero = world->Hero();
-        return GameHudContext{.world = *world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = sound,
-                              .projecting = projecting,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = &texts,
-                              .worldClock = worldClock};
+        GameHudContext context = Client::Tests::HudContextOf(*world, random, sound, sprites, text);
+        context.projecting = projecting;
+        context.texts = &texts;
+        context.worldClock = worldClock;
+        return context;
     }
 
     // The x of 0x623690 with the measure of the tests' ITextDrawer.

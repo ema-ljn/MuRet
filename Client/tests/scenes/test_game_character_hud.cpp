@@ -24,6 +24,7 @@
 #include "Ui/Widget.h"
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
+#include "support/GameHudContexts.h"
 #include "support/GoldenDir.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/TableFiles.h"
@@ -193,25 +194,15 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
-        Client::Kernel::ActorState& hero = Hero();
-        return GameHudContext{.world = world,
-                              .random = random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = sound,
-                              .sprites = sprites,
-                              .text = text,
-                              .texts = &*data.text,
-                              .items = items != nullptr ? items : &data.items->table,
-                              .skills = skills != nullptr ? skills : &*data.skills,
-                              .worldClock = worldClock,
-                              .mouse = mouse,
-                              .leftDown = leftDown,
-                              .chosenServer = chosenServer};
+        GameHudContext context = Client::Tests::HudContextOf(world, random, sound, sprites, text);
+        context.texts = &*data.text;
+        context.items = items != nullptr ? items : &data.items->table;
+        context.skills = skills != nullptr ? skills : &*data.skills;
+        context.worldClock = worldClock;
+        context.mouse = mouse;
+        context.leftDown = leftDown;
+        context.chosenServer = chosenServer;
+        return context;
     }
 
     Client::Core::Expected<void, std::string> Window()

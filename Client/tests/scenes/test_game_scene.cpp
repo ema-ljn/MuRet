@@ -35,8 +35,6 @@
 #include "Models/Skeleton.h"
 #include "Models/ModelId.h"
 #include "Render/Pass3D.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Render/TextureSlot.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/FullSetScanGlobals.h"
@@ -84,6 +82,7 @@
 #include "support/FakeClock.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingFrameTarget.h"
 #include "support/RecordingSink.h"
@@ -274,16 +273,7 @@ void GiveInertTerrain(Client::Terrain::WorldTerrain& terrain)
 }
 constexpr int InertFishCandidateRandoms = 3 * 2; // 0x447030: three inactive slots, X/Y; map−1 rejects.
 
-// Six pixels per byte: the tests' texts do not reach the 256 where 0x555190 cuts.
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 struct Harness
 {

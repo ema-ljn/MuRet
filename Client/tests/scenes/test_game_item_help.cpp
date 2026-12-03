@@ -19,6 +19,7 @@
 #include "Kernel/WorldState.h"
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
+#include "support/GameHudContexts.h"
 #include "support/ItemSetFiles.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
@@ -237,22 +238,12 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Kernel::WorldRuntime& runtime = m_world->Runtime();
-        Client::Kernel::ActorState& hero = m_world->Hero();
-        return GameHudContext{.world = *m_world,
-                              .random = m_random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = m_sound,
-                              .sprites = m_sprites,
-                              .text = m_text,
-                              .texts = m_withTexts ? &m_texts : nullptr,
-                              .items = m_withItems ? &m_items : nullptr,
-                              .setOptions = &m_sets.options,
-                              .setTypes = m_withSets ? &m_sets.types : nullptr};
+        GameHudContext context = Client::Tests::HudContextOf(*m_world, m_random, m_sound, m_sprites, m_text);
+        context.texts = m_withTexts ? &m_texts : nullptr;
+        context.items = m_withItems ? &m_items : nullptr;
+        context.setOptions = &m_sets.options;
+        context.setTypes = m_withSets ? &m_sets.types : nullptr;
+        return context;
     }
 
     Client::Core::Expected<void, std::string> Help(std::uint16_t item)

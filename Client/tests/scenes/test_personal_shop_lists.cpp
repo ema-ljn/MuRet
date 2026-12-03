@@ -13,8 +13,6 @@
 #include "Protocol/Outgoing.h"
 #include "Protocol/PersonalShop/PersonalShop.h"
 #include "Models/Cloth.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
 #include "Kernel/ActorState.h"
 #include "Items/InventoryMoves.h"
 #include "Items/In/ItemReplies.h"
@@ -35,6 +33,7 @@
 #include "Audio/SoundId.h"
 
 #include "support/ItemFiles.h"
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
@@ -78,15 +77,7 @@ constexpr std::uint8_t FirstShopSlot = 0x4c;
 // The queries of the protected bytes of 0x10000 and 0x20 (one rand() each) and the padding and serial of a C3.
 constexpr std::uint32_t C3Randoms = 2;
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 Client::Protocol::Items::ItemData ItemBytes(std::uint16_t type, std::uint8_t level = 0)
 {

@@ -22,6 +22,7 @@
 #include "Ui/PanelRegistry.h"
 
 #include "support/Bytes.h"
+#include "support/LetterMeasure.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
 #include "support/SameBytes.h"
@@ -60,14 +61,7 @@ using Client::Render::Text::TextExtent;
 using Client::Tests::Bytes;
 using Client::Tests::SameBytes;
 
-class LetterMeasure final : public ITextMeasure
-{
-public:
-    [[nodiscard]] TextExtent Measure(FontKind /*font*/, std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 constexpr std::uint32_t Seed = 4242;
 

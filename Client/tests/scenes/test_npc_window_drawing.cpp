@@ -11,7 +11,6 @@
 #include "Render/Text/FontSet.h"
 #include "Render/Text/TextStyle.h"
 #include "Render/PackedColor.h"
-#include "Kernel/ActorState.h"
 #include "Ui/GameHudContext.h"
 #include "Npc/NpcWindowState.h"
 #include "Kernel/NpcGrids.h"
@@ -24,6 +23,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
+#include "support/GameHudContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 
@@ -161,22 +161,12 @@ protected:
 
     GameHudContext Context(std::int32_t x, std::int32_t y, bool projecting = false, bool leftDown = false)
     {
-        Client::Kernel::WorldRuntime& runtime = Runtime();
-        Client::Kernel::ActorState& hero = m_world->Hero();
-        return GameHudContext{.world = *m_world,
-                              .random = m_random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = m_sound,
-                              .projecting = projecting,
-                              .sprites = m_sprites,
-                              .text = m_text,
-                              .texts = m_drawnTexts,
-                              .mouse = {.x = x, .y = y},
-                              .leftDown = leftDown};
+        GameHudContext context = Client::Tests::HudContextOf(*m_world, m_random, m_sound, m_sprites, m_text);
+        context.projecting = projecting;
+        context.texts = m_drawnTexts;
+        context.mouse = {.x = x, .y = y};
+        context.leftDown = leftDown;
+        return context;
     }
 
     Client::Core::Expected<void, std::string> DrawTheShop(std::int32_t x, std::int32_t y, bool projecting = false)

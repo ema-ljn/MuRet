@@ -17,9 +17,6 @@
 #include "Models/LogicalAccess.h"
 #include "Render/Pass3D.h"
 #include "Render/SpriteBatch.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/IGlyphRasterizer.h"
-#include "Kernel/ActorState.h"
 #include "Kernel/PoseBuffer.h"
 #include "Ui/GameHudContext.h"
 #include "Hud/GameInventoryHud.h"
@@ -49,7 +46,9 @@
 #include "Audio/SoundId.h"
 #include "support/FakeTextureStore.h"
 #include "support/FileBytes.h"
+#include "support/GameHudContexts.h"
 #include "support/GoldenDir.h"
+#include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
 #include "support/RecordingTextDrawer.h"
@@ -539,15 +538,7 @@ std::optional<std::string_view> KnownCut(const ShopItem& entry)
     return std::nullopt;
 }
 
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
-{
-public:
-    [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind,
-                                                           std::string_view text) const override
-    {
-        return {static_cast<int>(text.size()) * 6, 13};
-    }
-};
+using Client::Tests::LetterMeasure;
 
 class GoldenShopTooltipsTest : public Client::Tests::GoldenDataTest
 {
@@ -622,25 +613,15 @@ protected:
 
     GameHudContext Context()
     {
-        Client::Kernel::WorldRuntime& runtime = m_world.Runtime();
-        Client::Kernel::ActorState& hero = m_world.Hero();
-        return GameHudContext{.world = m_world,
-                              .random = m_random,
-                              .ownRecordDepth = runtime.ownRecordDepth,
-                              .cellXDepth = hero.cellXAccesses,
-                              .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
-                              .crywolfSandOverlay = runtime.crywolf.sandOverlay,
-                              .sound = m_sound,
-                              .projecting = m_projecting,
-                              .sprites = m_sprites,
-                              .text = m_text,
-                              .texts = &*m_texts,
-                              .items = &*m_items,
-                              .skills = &*m_skills,
-                              .setOptions = &m_sets->options,
-                              .setTypes = &m_sets->types,
-                              .mouse = m_mouse};
+        GameHudContext context = Client::Tests::HudContextOf(m_world, m_random, m_sound, m_sprites, m_text);
+        context.projecting = m_projecting;
+        context.texts = &*m_texts;
+        context.items = &*m_items;
+        context.skills = &*m_skills;
+        context.setOptions = &m_sets->options;
+        context.setTypes = &m_sets->types;
+        context.mouse = m_mouse;
+        return context;
     }
 
     // The item in cell 0 of the shop's empty grid, as the 31 leaves it.

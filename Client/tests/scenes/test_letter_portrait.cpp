@@ -983,7 +983,7 @@ TEST_F(LetterPortraitTest, AnIntermediateDrawLeavesThePortraitAsTheLastFrameLeft
 
 // The letter windows with the game's hook (LetterPortraitHook): the texts, the measure of 2 per character and the old
 // windows' step.
-class LetterMeasure final : public Client::Render::Text::ITextMeasure
+class TwoPixelMeasure final : public Client::Render::Text::ITextMeasure
 {
 public:
     [[nodiscard]] Client::Render::Text::TextExtent Measure(Client::Render::Text::FontKind /*font*/,
@@ -1033,7 +1033,7 @@ protected:
         return *std::static_pointer_cast<LetterPortrait>(window.letter.portrait.actor);
     }
 
-    LetterMeasure m_letters;
+    TwoPixelMeasure m_letters;
     Client::Tables::TextTable m_texts = Client::Tests::MakeTextTable(LetterTexts());
     Client::Ui::OldWindowTexts m_oldTexts = Client::Messenger::OldWindowTextsOf(&m_texts);
     Client::Ui::OldWindowMeasure m_oldMeasure{.measure = m_letters,

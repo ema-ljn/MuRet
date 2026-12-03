@@ -260,7 +260,6 @@ game/Scenes/LoginScene.cpp	LoginScene::FollowSession	71
 game/Scenes/LoginScene.cpp	LoginScene::StepTheModelEffects	67
 game/Scenes/LoginScene.cpp	LoginScene::StepTheWindows	61
 game/Scenes/WinMainLoop.cpp	StepWorldAmbience	69
-game/Session/GameServerOpcodes.cpp	GameServerOpcodes	495
 game/Session/MapLoad.cpp	LoadMap	94
 game/Session/ReturnToSelection.cpp	ResetAfterLogout	82
 game/Skills/AttackFrameSkills.cpp	StepTheSkill2b	134

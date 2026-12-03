@@ -32,6 +32,7 @@ game/Particles/Particles.cpp	StepTheFire	the fire's subtype case of 0x5457a5..0x
 game/Particles/SmokeParticleKernels.cpp	CreateSmokeParticle	the smoke particles' creation, by subtype
 game/Particles/SmokeParticleKernels.cpp	StepSmokeParticle	the smoke particles' step, by subtype
 game/Quests/Quests.cpp	SetQuestObjectByte	the quest object's bytes of 0x418ee0, by index
+game/Session/GameServerOpcodes.cpp	GameServerOpcodes	the opcode table: one row per case of the dispatcher 0x4e2b10
 game/Skills/AttackFrameSkills.cpp	StepTheQuietSkill	the attack frame by skill, without effects
 game/Skills/AttackSkillCases.cpp	StepTheHeadSkill	the attack step by skill, at the head
 game/Skills/AttackSkillCases.cpp	StepTheTargetSkill	the attack step by skill, on the target

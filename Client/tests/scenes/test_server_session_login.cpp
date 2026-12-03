@@ -34,7 +34,6 @@
 #include "support/WorldEntryPackets.h"
 #include "support/ServerSessionHarness.h"
 #include "Protocol/Opcodes.h"
-#include "Kernel/WorldRuntime.h"
 #include "Ui/PanelRegistry.h"
 #include "Ui/GameUiState.h"
 

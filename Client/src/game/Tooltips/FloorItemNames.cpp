@@ -22,6 +22,8 @@
 #include "Tables/TablesState.h"
 #include "Ui/GameText.h"
 #include "Crt/SprintfFormat.h"
+#include "Tables/TextIndex.h"
+#include "Tooltips/TooltipsTexts.h"
 
 #include <array>
 #include <cstddef>
@@ -81,7 +83,7 @@ constexpr std::uint32_t FirstScrollSkill = 30;
 // 0x5bb5e7.., 0x5bb66f and 0x5bb696: the texts of the skill (176, and " +" and 179 with 0x1c15), the option (177) and
 // the luck (178).
 constexpr std::size_t SkillText = 176;
-constexpr std::size_t DinorantSkillText = 179;
+constexpr std::size_t DinorantSkillText = Texts::WarriorSkillText;
 constexpr std::size_t OptionText = 177;
 constexpr std::size_t LuckText = 178;
 constexpr std::int16_t DinorantModel = 0x1c15;
@@ -268,7 +270,7 @@ Name TransformationRingName(const NameFrame& frame)
         Monsters::NpcNameOf(frame.context.tables->npcNames, static_cast<std::int32_t>(*monster));
     if (!name)
         return Unwritten(frame, 0x5bb30f);
-    constexpr std::size_t TransformationRingText = 103;
+    constexpr std::size_t TransformationRingText = Tables::Texts::TransformationRingText;
     const auto text = TextOf(frame, TransformationRingText);
     if (!text.HasValue())
         return Core::Unexpected(text.Error());

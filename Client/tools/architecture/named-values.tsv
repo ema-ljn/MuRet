@@ -11,6 +11,6 @@ sound	game/Sound	name=.*(?:Sound|SoundId|Music);values=0..65535	watch	Sound cata
 music-track	game/Music	literal=^Music\\\\	home-only	The paths of the track table (0x6d5dcc). Other files name a track by Music::Track.
 model	game/Assets	name=(?!.*(?:Item|Weapon|Sword|Axe|Mace|Spear|Bow|Staff|Shield|Helm|Armor|Pants|Glove|Boot|Wing|Pet|Mount|Dinorant|DarkHorse|Uniria|Fenrir|Helper|Medal)(?:Model|ModelsEnd)$).*(?:Model|ModelId);values=0..65534	watch	Non-item model slots.
 texture	game/Assets	type=(?:Client::)?(?:Render::)?TextureSlot;values=0..65534	watch	Strong texture slots. The unbound sentinel stays with its type.
-text	game/Tables	name=.*(?:Text|TextId|TextIndex|TextLine);values=0..9999	watch	Text.bmd line numbers. The value range keeps packed colors out.
+text	game/Tables	name=.*(?:Text|TextId|TextIndex|TextLine);values=0..9999	single-definition	Text.bmd line numbers. The value range keeps packed colors out.
 skill	game/Tables	name=.*(?:Skill|SkillId);values=0..65535	watch	Skill.bmd IDs.
 player-action	game/Tables	name=.*(?:Action|ActionId);values=0..255	watch	Player action IDs and range bounds.

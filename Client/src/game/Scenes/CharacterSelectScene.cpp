@@ -107,6 +107,7 @@
 #include "Ui/PanelRegistry.h"
 #include "FrontEnd/SelectionBar.h"
 #include "Ui/Widget.h"
+#include "Tables/TextIndex.h"
 
 #include <glm/ext/vector_float2.hpp>
 #include <glm/ext/vector_float3.hpp>
@@ -147,8 +148,8 @@ constexpr float HeroLight = 0.5f;
 constexpr float ChosenExtraLight = 1.0f;
 
 // The texts 0x622c70 looks for in a new one's name.
-constexpr std::size_t OperationText = 457;
-constexpr std::size_t ServerText = 458;
+constexpr std::size_t OperationText = Tables::Texts::OperationText;
+constexpr std::size_t ServerText = Tables::Texts::ServerNameText;
 // 0x63420a: the message format with the list's two pkt[5] numbers.
 constexpr std::size_t AccountNoticeText = 1240;
 

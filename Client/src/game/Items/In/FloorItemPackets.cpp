@@ -33,6 +33,7 @@
 #include "Audio/SoundId.h"
 #include "Sound/SoundIds.h"
 #include "Ui/GameUiState.h"
+#include "Tables/TextIndex.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -79,12 +80,12 @@ constexpr Audio::SoundId JewelSound = Sound::GemSound;
 constexpr Audio::SoundId ItemDropSound = Sound::DropItemSound;
 constexpr Audio::SoundId ItemPickUpSound = Sound::GetItemSound;
 // 0x4d0f85..0x4d0f9c and 0x4d102a..0x4d1036: the Text.bmd texts of the 22's notice.
-constexpr std::size_t ZenText = 224;
-constexpr std::size_t PickedUpText = 918;
+constexpr std::size_t ZenText = Tables::Texts::ZenText;
+constexpr std::size_t PickedUpText = Tables::Texts::AcquiredText;
 // 0x4de7a5..0x4de7ca and 0x4dea18..0x4dea32: the fruit's notice, with 1412 when adding and 1903 when removing.
 constexpr std::size_t FruitText = 379;
-constexpr std::size_t FruitAddedText = 1412;
-constexpr std::size_t FruitRemovedText = 1903;
+constexpr std::size_t FruitAddedText = Tables::Texts::CreateText;
+constexpr std::size_t FruitRemovedText = Tables::Texts::DecreaseText;
 
 std::int32_t LevelOf(std::int32_t value)
 {

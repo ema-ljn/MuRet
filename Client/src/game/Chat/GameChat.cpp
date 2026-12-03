@@ -43,6 +43,7 @@
 #include "Chat/ChatRuntime.h"
 #include "Kernel/DuelState.h"
 #include "Kernel/PersonalShopState.h"
+#include "Tables/TextIndex.h"
 
 #include <algorithm>
 #include <array>
@@ -74,7 +75,7 @@ constexpr std::int32_t ShowFocused = 0;
 constexpr std::int32_t Hide = 3;
 // The Text.bmd texts (the address − 0x76bd1dc, over 300): the filter's "..." (0x76e6dd4), /whisper off and on
 // (0x76d073c and 0x76d0868), their notices (0x76d0ac0 and 0x76d0bec) and 0x554a40's (0x76e0330).
-constexpr std::size_t FilteredText = 570;
+constexpr std::size_t FilteredText = Tables::Texts::EllipsisText;
 constexpr std::size_t WhisperOffCommandText = 264;
 constexpr std::size_t WhisperOnCommandText = 265;
 constexpr std::size_t WhisperOffNoticeText = 267;
@@ -100,7 +101,7 @@ constexpr std::int32_t ClosedDialogFieldLimit = 0x2a;
 // 0x4b55b3: 0x78aba60 at 1, the dialog 0x91 of the personal shop's title (0x5eba70(1)).
 constexpr std::int32_t ShopTitleDialogMode = 1;
 // 0x4b55fd: the title that 0x5ebbd0 does not allow (0x770fe14).
-constexpr std::size_t BadShopTitleText = 1130;
+constexpr std::size_t BadShopTitleText = Tables::Texts::WrongShopNameText;
 
 Core::Expected<std::string_view, std::string> TextOf(const GameChatContext& context, std::size_t index,
                                                      std::string_view where)

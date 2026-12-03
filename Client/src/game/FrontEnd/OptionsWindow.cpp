@@ -20,6 +20,7 @@
 #include "Ui/NewUi.h"
 #include "Ui/Slider.h"
 #include "Ui/Widget.h"
+#include "Tables/TextIndex.h"
 
 #include <array>
 #include <cstddef>
@@ -73,10 +74,10 @@ constexpr int SliderValueLeft = 0x55;
 constexpr int VolumeMax = 9;
 constexpr int GlowMax = 4;
 
-constexpr std::size_t TitleText = 385;
+constexpr std::size_t TitleText = Tables::Texts::OptionsText;
 constexpr std::array<std::size_t, 3> CheckTexts{386, 387, 919};
 constexpr std::array<std::size_t, 2> SliderTexts{389, 1840};
-constexpr std::size_t CloseText = 388;
+constexpr std::size_t CloseText = Tables::Texts::ExitText;
 // 0x644860 with the font of DAT_05763560, white on 0.
 constexpr Render::Text::TextStyle TextLook{Render::Text::FontKind::OtherFace12,
                                            Render::Text::TextColors{.text = Render::PackedColor{0xffffffff}}};

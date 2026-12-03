@@ -32,6 +32,7 @@
 #include "Tables/SkillId.h"
 #include "Protocol/Outgoing.h"
 #include "Protocol/Pets/PetInfo.h"
+#include "Tables/TextIndex.h"
 
 #include <array>
 #include <cstddef>
@@ -217,22 +218,22 @@ constexpr std::int16_t FenrirModel = 0x1c37;
 constexpr std::uint16_t DarkHorseModel = 0x1c16;
 
 // Text.bmd indices (the address − 0x76bd1dc, over 300).
-constexpr std::size_t CloseHelpText = 1002;
+constexpr std::size_t CloseHelpText = Tables::Texts::CloseText;
 constexpr std::size_t NoPetText = 1169;
-constexpr std::size_t DarkHorseText = 1187;
-constexpr std::size_t DarkRavenText = 1214;
+constexpr std::size_t DarkHorseText = Tables::Texts::DarkHorseText;
+constexpr std::size_t DarkRavenText = Tables::Texts::DarkRavenText;
 constexpr std::size_t PetText = 1217;
 constexpr std::size_t CommandsTitleText = 1218;
-constexpr std::size_t FirstCommandText = 1219;
-constexpr std::size_t FirstCommandHelpText = 1223;
+constexpr std::size_t FirstCommandText = Tables::Texts::BasicActionText;
+constexpr std::size_t FirstCommandHelpText = Tables::Texts::FollowAroundTheCharacterText;
 constexpr std::size_t MissingPetText = 1233;
-constexpr std::size_t LevelText = 200;
-constexpr std::size_t ExperienceText = 201;
-constexpr std::size_t DamageText = 203;
-constexpr std::size_t AttackSpeedText = 64;
-constexpr std::size_t LifeText = 358;
-constexpr std::size_t LeadershipText = 698;
-constexpr std::size_t ScepterText = 1234;
+constexpr std::size_t LevelText = Tables::Texts::LevelValueText;
+constexpr std::size_t ExperienceText = Tables::Texts::ExperienceText;
+constexpr std::size_t DamageText = Tables::Texts::DamageRateText;
+constexpr std::size_t AttackSpeedText = Tables::Texts::AttackSpeedText;
+constexpr std::size_t LifeText = Tables::Texts::LifeAndMaximumText;
+constexpr std::size_t LeadershipText = Tables::Texts::CommandRequirementText;
+constexpr std::size_t ScepterText = Tables::Texts::PetAttackIncreaseText;
 
 // 0x6c8e5c and 0x6c8e64.
 constexpr Render::Text::TextColors HelpColors{.text = Render::PackedColor{0xffffffffu},

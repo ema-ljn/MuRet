@@ -23,6 +23,8 @@
 #include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
 #include "Kernel/ItemState.h"
+#include "Tables/TextIndex.h"
+#include "Tooltips/TooltipsTexts.h"
 
 #include <algorithm>
 #include <array>
@@ -45,8 +47,8 @@ using Kernel::CharacterClass;
 constexpr std::int32_t FirstCommand = 0x78;
 constexpr std::int32_t CommandCount = 4;
 // 0x421c60 and 0x421cb5..0x421cca: each command's name (1219 to 1222) and help (1223 to 1226).
-constexpr std::size_t CommandNameText = 1219;
-constexpr std::size_t CommandHelpText = 1223;
+constexpr std::size_t CommandNameText = Tables::Texts::BasicActionText;
+constexpr std::size_t CommandHelpText = Tables::Texts::FollowAroundTheCharacterText;
 // 0x421cd9..0x421ce1: ESI (the lines) and EBX (the halves) at 4.
 constexpr std::int32_t CommandLines = 4;
 constexpr std::int32_t CommandHalves = 4;
@@ -99,29 +101,29 @@ constexpr std::uint8_t ForceWaveOption = 0x42;
 constexpr std::size_t NameBufferBytes = 0x100;
 
 // The texts, (address − 0x76bd1dc) / 300.
-constexpr std::size_t MagicDamageText = 170;     // 0x76c9914
-constexpr std::size_t HealText = 171;            // 0x76c9a40
-constexpr std::size_t DefenseText = 172;         // 0x76c9b6c
-constexpr std::size_t AttackText = 173;          // 0x76c9c98
-constexpr std::size_t RangeText = 174;           // 0x76c9dc4
-constexpr std::size_t ManaText = 175;            // 0x76c9ef0
-constexpr std::size_t NotMountedText = 96;       // 0x76c425c
-constexpr std::size_t ComboText = 99;            // 0x76c45e0
-constexpr std::size_t StaminaText = 360;         // 0x76d77bc
-constexpr std::size_t AbsorbText = 578;          // 0x76e7734
-constexpr std::size_t SkillDamageText = 879;     // 0x76fd7f0
-constexpr std::size_t AbsorbManaText = 880;      // 0x76fd91c
-constexpr std::size_t AbsorbTimeText = 881;      // 0x76fda48
-constexpr std::size_t FirstAttributeText = 1080; // 0x770c37c
-constexpr std::size_t PartyText = 1185;          // 0x7713e88
-constexpr std::size_t ForceWaveText = 1200;      // 0x771501c
-constexpr std::size_t PetText = 1237;            // 0x7717b78
-constexpr std::size_t GiverText = 1480;          // 0x772983c
-constexpr std::size_t GiverDelayText = 1481;     // 0x7729968
-constexpr std::size_t GuildWarText = 1482;       // 0x7729a94
-constexpr std::size_t KillCountText = 1483;      // 0x7729bc0
-constexpr std::size_t FirstStatNoteText = 1926;  // 0x774a2e4
-constexpr std::size_t SecondStatNoteText = 1927; // 0x774a410
+constexpr std::size_t MagicDamageText = 170;                    // 0x76c9914
+constexpr std::size_t HealText = 171;                           // 0x76c9a40
+constexpr std::size_t DefenseText = 172;                        // 0x76c9b6c
+constexpr std::size_t AttackText = 173;                         // 0x76c9c98
+constexpr std::size_t RangeText = 174;                          // 0x76c9dc4
+constexpr std::size_t ManaText = 175;                           // 0x76c9ef0
+constexpr std::size_t NotMountedText = 96;                      // 0x76c425c
+constexpr std::size_t ComboText = 99;                           // 0x76c45e0
+constexpr std::size_t StaminaText = 360;                        // 0x76d77bc
+constexpr std::size_t AbsorbText = Texts::DamageAbsorptionText; // 0x76e7734
+constexpr std::size_t SkillDamageText = 879;                    // 0x76fd7f0
+constexpr std::size_t AbsorbManaText = 880;                     // 0x76fd91c
+constexpr std::size_t AbsorbTimeText = 881;                     // 0x76fda48
+constexpr std::size_t FirstAttributeText = 1080;                // 0x770c37c
+constexpr std::size_t PartyText = 1185;                         // 0x7713e88
+constexpr std::size_t ForceWaveText = 1200;                     // 0x771501c
+constexpr std::size_t PetText = 1237;                           // 0x7717b78
+constexpr std::size_t GiverText = 1480;                         // 0x772983c
+constexpr std::size_t GiverDelayText = 1481;                    // 0x7729968
+constexpr std::size_t GuildWarText = 1482;                      // 0x7729a94
+constexpr std::size_t KillCountText = 1483;                     // 0x7729bc0
+constexpr std::size_t FirstStatNoteText = 1926;                 // 0x774a2e4
+constexpr std::size_t SecondStatNoteText = 1927;                // 0x774a410
 
 // Skill.bmd: byte +0x21 (the damage), +0x30 (the attribute, 0xff without one), +0x31 (where it comes from: 2, from
 // another skill, the one at +0x32; 1, from the guild war, with +0x33).

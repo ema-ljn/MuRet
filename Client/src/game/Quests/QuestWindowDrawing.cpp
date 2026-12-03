@@ -26,6 +26,7 @@
 #include "Ui/HudPrimitives.h"
 #include "Ui/PanelRegistry.h"
 #include "Ui/KitColors.h"
+#include "Tables/TextIndex.h"
 
 #include <array>
 #include <cstddef>
@@ -52,20 +53,20 @@ constexpr Render::Color PressedGrey{0.4f, 0.4f, 0.4f, 1.0f};
 constexpr Render::Color DisabledTabRed{1.0f, 0.3f, 0.2f, 1.0f};
 
 // The Text.bmd texts (the address − 0x76bd1dc, over 300).
-constexpr std::size_t ZenLabelText = 198;           // 0x76cb9e4
-constexpr std::size_t FinishText = 699;             // 0x76f0500
-constexpr std::size_t StateNotStartedText = 930;    // 0x77013b4
-constexpr std::size_t StateInProgressText = 931;    // 0x77014e0
-constexpr std::size_t StateDoneText = 932;          // 0x770160c
-constexpr std::size_t ListCloseHelpText = 927;      // 0x7701030
-constexpr std::size_t DialogCloseHelpText = 1002;   // 0x7706814
-constexpr std::size_t FirstTabText = 1140;          // 0x77109cc (also the character button's help)
-constexpr std::size_t SecondTabTitleText = 1145;    // 0x7710fa8
-constexpr std::size_t ThirdTabTitleText = 1146;     // 0x77110d4
-constexpr std::size_t ThirdTabCountText = 868;      // 0x76fcb0c
-constexpr std::size_t ThirdTabHeaderText = 869;     // 0x76fcc38
-constexpr std::size_t ThirdTabFirstLineText = 877;  // 0x76fd598
-constexpr std::size_t ThirdTabSecondLineText = 878; // 0x76fd6c4
+constexpr std::size_t ZenLabelText = 198;                                   // 0x76cb9e4
+constexpr std::size_t FinishText = 699;                                     // 0x76f0500
+constexpr std::size_t StateNotStartedText = 930;                            // 0x77013b4
+constexpr std::size_t StateInProgressText = 931;                            // 0x77014e0
+constexpr std::size_t StateDoneText = 932;                                  // 0x770160c
+constexpr std::size_t ListCloseHelpText = Tables::Texts::CloseShortcutText; // 0x7701030
+constexpr std::size_t DialogCloseHelpText = Tables::Texts::CloseText;       // 0x7706814
+constexpr std::size_t FirstTabText = 1140;       // 0x77109cc (also the character button's help)
+constexpr std::size_t SecondTabTitleText = 1145; // 0x7710fa8
+constexpr std::size_t ThirdTabTitleText = 1146;  // 0x77110d4
+constexpr std::size_t ThirdTabCountText = Tables::Texts::EntriesAllowedText; // 0x76fcb0c
+constexpr std::size_t ThirdTabHeaderText = 869;                              // 0x76fcc38
+constexpr std::size_t ThirdTabFirstLineText = 877;                           // 0x76fd598
+constexpr std::size_t ThirdTabSecondLineText = 878;                          // 0x76fd6c4
 // 0x6c64e8: the window's letter, and 0x6c64e0: tab 0's title.
 constexpr std::string_view QuestKey = "T";
 constexpr std::string_view QuestTitle = "Quest";

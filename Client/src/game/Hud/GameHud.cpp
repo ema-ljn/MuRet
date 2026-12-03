@@ -89,6 +89,7 @@
 #include "Events/EventsState.h"
 #include "Kernel/TradeState.h"
 #include "Kernel/PersonalShopState.h"
+#include "Tables/TextIndex.h"
 
 #include <algorithm>
 #include <array>
@@ -123,21 +124,21 @@ using Maps::CrywolfMap;
 using Maps::FirstChaosCastleMap;
 using Maps::LastChaosCastleMap;
 using Maps::TarkanMap;
-constexpr std::size_t ExperienceHelpText = 201;
+constexpr std::size_t ExperienceHelpText = Tables::Texts::ExperienceText;
 constexpr std::size_t AgHelpText = 214;
 constexpr std::size_t ArrowsText = 351;
 constexpr std::size_t BoltsText = 352;
 constexpr std::size_t DinorantText = 354;
 constexpr std::size_t UniriaText = 355;
 constexpr std::size_t SummonText = 356;
-constexpr std::size_t LifeHelpText = 358;
+constexpr std::size_t LifeHelpText = Tables::Texts::LifeAndMaximumText;
 constexpr std::size_t ManaHelpText = 359;
 constexpr std::size_t PartyHelpText = 361;
 constexpr std::size_t CharacterHelpText = 362;
 constexpr std::size_t InventoryHelpText = 363;
 constexpr std::size_t GuildHelpText = 364;
 constexpr std::size_t CommandsHelpText = 939;
-constexpr std::size_t DarkHorseText = 1187;
+constexpr std::size_t DarkHorseText = Tables::Texts::DarkHorseText;
 constexpr std::size_t FenrirText = 1916;
 
 // The pets' models: the Item.bmd type + 0x212.

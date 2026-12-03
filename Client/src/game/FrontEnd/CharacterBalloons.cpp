@@ -17,6 +17,7 @@
 #include "Ui/Widget.h"
 #include "Ui/KitColors.h"
 #include "Math/Ftol.h"
+#include "Tables/TextIndex.h"
 
 #include <array>
 #include <bit>
@@ -86,7 +87,7 @@ std::size_t GuildTextOf(std::uint8_t status)
 }
 
 // 0x63cd82..0x63cdac: the class text, 20 + (+0x1d4 >> 3) · 5 + (+0x1d4 & 7), like the character window.
-constexpr std::size_t FirstClassText = 20;
+constexpr std::size_t FirstClassText = Tables::Texts::DarkWizardText;
 
 // "(%s)" (0x6c6cbc) at +0xc0 and "%s %d" (0x6d6574) at +0xd0: 0x63c9a0 clears +0xac..+0xef, so the first has 16
 // bytes and the second 32, up to the end of the balloon (+0xf0), where the next one starts.

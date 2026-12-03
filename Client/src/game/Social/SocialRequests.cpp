@@ -26,6 +26,7 @@
 #include "Tables/PlayerModels.h"
 #include "Kernel/DuelState.h"
 #include "Kernel/ShopTitles.h"
+#include "Tables/TextIndex.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -59,8 +60,8 @@ constexpr std::uint32_t C3Randoms = 2;
 // The texts: 0x76dfe80, 0x76dffac, 0x76e1398 and 0x76cff08.
 constexpr std::size_t TradeRequestedText = 475;
 constexpr std::size_t PartyRequestedText = 476;
-constexpr std::size_t PersonalShopText = 493;
-constexpr std::size_t NotTheLeaderText = 257;
+constexpr std::size_t PersonalShopText = Tables::Texts::CannotTradeNowText;
+constexpr std::size_t NotTheLeaderText = Tables::Texts::AlreadyInAPartyText;
 
 // What a protected cell reads: opens its entry and closes it, with its close's rand().
 std::int32_t ReadCell(std::uint8_t value, std::uint8_t& depth, Crt::CrtRandom& random)

@@ -29,6 +29,7 @@
 #include "Ui/ChatInput.h"
 #include "Ui/GameUiState.h"
 #include "Kernel/GuildDirectory.h"
+#include "Tables/TextIndex.h"
 
 #include <algorithm>
 #include <array>
@@ -51,8 +52,8 @@ using namespace Protocol::Guild;
 // 0x5110d0: the 400 it walks; with 400 it found nobody.
 constexpr std::size_t ActorCount = 400;
 // Text.bmd (the address − 0x76bd1dc, / 300).
-constexpr std::size_t JoinRequestText = 418;  // 0x76dbbb4, with the name
-constexpr std::size_t JoinQuestionText = 429; // 0x76dc898
+constexpr std::size_t JoinRequestText = Tables::Texts::OnlyTheArgumentText; // 0x76dbbb4, with the name
+constexpr std::size_t JoinQuestionText = 429;                               // 0x76dc898
 constexpr std::size_t FirstJoinResultText = 503;
 constexpr std::uint8_t LastJoinResult = 7;
 constexpr std::size_t FirstLeaveResultText = 511;

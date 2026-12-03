@@ -11,6 +11,8 @@
 #include "Tooltips/TooltipWriter.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/ItemState.h"
+#include "Tables/TextIndex.h"
+#include "Tooltips/TooltipsTexts.h"
 
 #include <algorithm>
 #include <array>
@@ -38,9 +40,9 @@ constexpr std::size_t MagicGladiatorByte = 0x48;
 // 0x5af590: 60 with the class name is "cannot use it" and 61, "can use it"; the names go from 15 + 5 · the byte + the
 // class, and from 20 + the class without the evolution; 23, MG's.
 constexpr std::size_t CannotText = 60;
-constexpr std::size_t CanText = 61;
+constexpr std::size_t CanText = Texts::UsableByText;
 constexpr std::size_t FirstClassNameText = 15;
-constexpr std::size_t PlainClassNameText = 20;
+constexpr std::size_t PlainClassNameText = Tables::Texts::DarkWizardText;
 constexpr std::size_t ClassNameStep = 5;
 constexpr std::size_t MagicGladiatorText = 23;
 // 0x5af5e9 and 0x5af5f0: the colors of N + 2 and N + 3 at 0.
@@ -57,14 +59,14 @@ constexpr std::size_t GlovesText = 93;
 constexpr std::int32_t FirstStaff = 0xa00;
 constexpr std::int32_t StaffsEnd = 0xc00;
 constexpr std::array<std::int32_t, 3> MagicSwords{0x1f, 0x17, 0x15};
-constexpr std::size_t MagicDamageText = 79;
+constexpr std::size_t MagicDamageText = Texts::MagicDamageIncreaseText;
 constexpr std::int32_t FirstWand = 0x408;
 constexpr std::int32_t LastWand = 0x40e;
-constexpr std::size_t WandText = 1234;
+constexpr std::size_t WandText = Tables::Texts::PetAttackIncreaseText;
 
 // 0x40dd80 and 0x40dca0: D+0x1c, (>> 2) & 3, times 5 in 950 + Item.bmd+0x44 − 1; 1165 in the jewels and the rings.
 constexpr std::size_t SetStatByte = 0x44;
-constexpr std::size_t FirstSetStatText = 950;
+constexpr std::size_t FirstSetStatText = Texts::StrengthIncreaseText;
 constexpr std::int32_t SetStatKinds = 4;
 constexpr std::int32_t SetStatStep = 5;
 constexpr std::size_t SetRingText = 1165;
@@ -115,9 +117,9 @@ constexpr std::int32_t LastQuestItem = 0x1a12;
 
 // 0x5b7ccc..0x5b7d8f: the extra line of some options.
 constexpr std::uint8_t LifeOption = 0x54;
-constexpr std::size_t LifeText = 94;
+constexpr std::size_t LifeText = Texts::LuckText;
 constexpr std::uint8_t ShieldSkillOption = 0x31;
-constexpr std::size_t ShieldSkillText = 179;
+constexpr std::size_t ShieldSkillText = Texts::WarriorSkillText;
 constexpr std::uint8_t FireScreamOption = 0x3e;
 constexpr std::size_t FireScreamText = 1201;
 constexpr std::uint8_t AddDefenseOption = 0x50;
@@ -137,7 +139,7 @@ constexpr std::uint8_t BlueBoxOption = 0x4c;
 constexpr std::size_t FirstBlueText = 1860;
 constexpr std::size_t SecondBlueText = 1861;
 constexpr std::int32_t BlueBoxChance = 0xa;
-constexpr std::size_t BlueTailText = 579;
+constexpr std::size_t BlueTailText = Texts::SpeedIncreaseText;
 constexpr std::size_t BlueBoxText = 1920;
 constexpr std::size_t EmptyBlueBoxText = 1929;
 
@@ -156,8 +158,8 @@ constexpr std::size_t SetFullOptions = 0x35;
 constexpr std::size_t SetFullValues = 0x3a;
 constexpr std::size_t SetSlots = 13;
 constexpr std::uint8_t FullSetActive = 0xd;
-constexpr std::size_t SetTitleText = 1089;
-constexpr std::size_t SetTailText = 159;
+constexpr std::size_t SetTitleText = Tables::Texts::OutfitText;
+constexpr std::size_t SetTailText = Texts::BlankText;
 
 // 0x5af5e4..0x5af5f0: the colors of N + 2 and N + 3 at 0, even if it does not write those lines.
 void ClearTheColorsAhead(TooltipWriter& lines)

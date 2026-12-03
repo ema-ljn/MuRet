@@ -29,6 +29,7 @@
 #include "Ui/OldWindowDrawParts.h"
 #include "Ui/PanelRegistry.h"
 #include "Ui/GameUiState.h"
+#include "Tables/TextIndex.h"
 
 #include <array>
 #include <cstddef>
@@ -140,7 +141,7 @@ constexpr std::size_t RenaButtonText = 243;
 constexpr std::size_t StoneButtonText = 818;
 constexpr std::array<std::size_t, 4> SerialTexts{893, 916, 917, 894};
 constexpr std::size_t ConfirmText = 895;
-constexpr std::size_t CloseHelpText = 1002;
+constexpr std::size_t CloseHelpText = Tables::Texts::CloseText;
 constexpr std::size_t InventoryFullText = 896;
 constexpr std::array<std::size_t, 4> RenaTexts{700, 701, 702, 703};
 constexpr std::array<std::size_t, 4> StoneTexts{882, 883, 884, 885};

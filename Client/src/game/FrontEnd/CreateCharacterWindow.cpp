@@ -21,6 +21,7 @@
 #include "Ui/NewUi.h"
 #include "Ui/TextField.h"
 #include "Ui/Widget.h"
+#include "Tables/TextIndex.h"
 
 #include <algorithm>
 #include <array>
@@ -73,7 +74,7 @@ constexpr std::size_t NameBytes = 10;
 constexpr int CheckedFrame = 3;
 constexpr int DisabledFrame = 0;
 // The class labels, texts 20 to 24, with the table of 0x63d360.
-constexpr std::size_t FirstClassText = 20;
+constexpr std::size_t FirstClassText = Tables::Texts::DarkWizardText;
 constexpr Ui::ButtonColors ClassColors{.normal = Render::PackedColor{0xffe2e2e2},
                                        .pressed = Render::PackedColor{0xffe2e2e2},
                                        .hover = Render::PackedColor{0xffffffff},

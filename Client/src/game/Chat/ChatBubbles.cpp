@@ -18,6 +18,7 @@
 #include "Chat/ChatRuntime.h"
 #include "Ui/GameUiState.h"
 #include "Kernel/PersonalShopState.h"
+#include "Tables/TextIndex.h"
 
 #include <algorithm>
 #include <array>
@@ -52,13 +53,13 @@ std::string_view CString(std::string_view text)
 
 // 0x556dd0: the Text.bmd texts (the address − 0x76bd1dc, / 300). The alliance by +0x370 (4, 2 and 8; 4 and 2 with the
 // Guild Master, +0x368 at 0x80) and the post by +0x368 (0 the member, 0x80, 0x40 and 0x20).
-constexpr std::size_t UnionMasterTexts[] = {1296, 1298}; // 0x771c09c and 0x771c2f4
-constexpr std::size_t UnionMemberTexts[] = {1295, 1297}; // 0x771bf70 and 0x771c1c8
-constexpr std::size_t UnionKind8Text = 1299;             // 0x771c420
-constexpr std::size_t MemberPostText = 1330;             // 0x771e874
-constexpr std::size_t MasterPostText = 1300;             // 0x771c54c
-constexpr std::size_t AssistantPostText = 1301;          // 0x771c678
-constexpr std::size_t BattlePostText = 1302;             // 0x771c7a4
+constexpr std::size_t UnionMasterTexts[] = {1296, 1298};                           // 0x771c09c and 0x771c2f4
+constexpr std::size_t UnionMemberTexts[] = {1295, 1297};                           // 0x771bf70 and 0x771c1c8
+constexpr std::size_t UnionKind8Text = 1299;                                       // 0x771c420
+constexpr std::size_t MemberPostText = 1330;                                       // 0x771e874
+constexpr std::size_t MasterPostText = 1300;                                       // 0x771c54c
+constexpr std::size_t AssistantPostText = Tables::Texts::GuildMasterAssistantText; // 0x771c678
+constexpr std::size_t BattlePostText = Tables::Texts::BattleMasterText;            // 0x771c7a4
 constexpr std::uint8_t MasterStatus = 0x80;
 constexpr std::uint8_t AssistantStatus = 0x40;
 constexpr std::uint8_t BattleStatus = 0x20;

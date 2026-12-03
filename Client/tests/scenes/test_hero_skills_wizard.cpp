@@ -151,7 +151,7 @@ struct WizardHero
         chosen.key = ChosenKey;
         chosen.alpha = 1.0f;
         chosen.position = {18450.0f, 11750.0f, 0.0f};
-        runtime.selectedTargets[2] = static_cast<std::int32_t>(ChosenSlot);
+        world.SelectedTargets()[2] = static_cast<std::int32_t>(ChosenSlot);
         runtime.movement.selectedSkillRange = 4.0f;
     }
     Client::Kernel::ActorState& Hero()
@@ -189,12 +189,12 @@ struct WizardHero
         std::size_t at = 0;
         for (const std::string_view member : members)
             write(party.slots[at++].name, member);
-        world.Runtime().hud.partyCount = static_cast<std::int32_t>(members.size());
+        world.Hud().partyCount = static_cast<std::int32_t>(members.size());
     }
     // Without a chosen one, 0x57ce80 aims at the terrain, at (186, 119).
     void AimAtTheTerrain()
     {
-        world.Runtime().selectedTargets[2] = -1;
+        world.SelectedTargets()[2] = -1;
         terrainPoint = glm::vec3{18650.0f, 11950.0f, 0.0f};
     }
     HeroSkillContext Context()
@@ -310,7 +310,7 @@ TEST(HeroSkillsWizardTest, WithoutManaTheHeadLooksForAPotion)
         ASSERT_EQ(tested->sent.size(), 1u);
         EXPECT_EQ(tested->Sent(0), (std::vector<std::uint8_t>{0xc1, 6, 0x26, 24, 0, 0}));
         EXPECT_EQ(tested->random.State(), potionExpected.State());
-        EXPECT_EQ(tested->world.Runtime().ui.field5767954, 10);
+        EXPECT_EQ(tested->world.GameUi().field5767954, 10);
         tested->world.OwnCharacter().mana = 5;
         ASSERT_TRUE(tested->Use().HasValue());
         EXPECT_EQ(tested->Movement().targetX, 184u);
@@ -326,7 +326,7 @@ TEST(HeroSkillsWizardTest, WithoutStaminaTheChargeLetsTheRightButtonGo)
         SCOPED_TRACE(skill);
         const auto tested = AWizard(skill);
         tested->skills = SkillsWith({{0x28, 0, 5}, {0x13, 0, 5}, {0x3a}});
-        auto& ui = tested->world.Runtime().ui;
+        auto& ui = tested->world.GameUi();
         ui.rightReleased = ui.rightClick = ui.rightDown = true;
         ui.rightHoldFrames = 3;
         const CrtRandom expected = Advanced(tested->random, OwnDraws + 2 * EntryDraws);
@@ -615,11 +615,11 @@ TEST(HeroSkillsWizardTest, TheSkill4cCastsWithThePositionAndTheMagicKey)
         const auto tested = AWizard(0x4c);
         tested->AimAtTheTerrain();
         tested->Movement().selectedSkillRange = 1.0f;
-        tested->world.Runtime().selectedTargets[4] = 2;
+        tested->world.SelectedTargets()[4] = 2;
         const CrtRandom expected = Advanced(tested->random, HeadDraws);
         ASSERT_TRUE(tested->Use().HasValue());
         EXPECT_EQ(tested->random.State(), expected.State());
-        EXPECT_EQ(tested->world.Runtime().selectedTargets[4], -1);
+        EXPECT_EQ(tested->world.SelectedTargets()[4], -1);
         EXPECT_EQ(tested->Hero().movement, 0);
     }
 }
@@ -1083,11 +1083,11 @@ TEST(HeroSkillsWizardTest, SoulBarrierWithoutAChosenGoesOnTheHero)
     }
     {
         const auto tested = AWizard(0x10);
-        tested->world.Runtime().selectedTargets[4] = 2;
+        tested->world.SelectedTargets()[4] = 2;
         const CrtRandom expected = Advanced(tested->random, HeadDraws);
         ASSERT_TRUE(tested->Use().HasValue());
         EXPECT_EQ(tested->random.State(), expected.State());
-        EXPECT_EQ(tested->world.Runtime().selectedTargets[4], -1);
+        EXPECT_EQ(tested->world.SelectedTargets()[4], -1);
         EXPECT_TRUE(tested->sent.empty());
     }
     for (const bool partied : {false, true})
@@ -1168,7 +1168,7 @@ TEST(HeroSkillsWizardTest, TheApproachWalksTheSameWithACrywolfAltar)
         auto tested = AWizard(1, Wizard, 34);
         tested->Movement().selectedSkillRange = 1.0f;
         tested->world.Runtime().crywolf.stage = 3;
-        tested->world.Runtime().chosenNpc.index = 30;
+        tested->world.ChosenNpc().index = 30;
         tested->world.Actors()[30].type = chosenType;
         const auto expected = Advanced(tested->random, HeadDraws + HeroCellDraws);
         const auto used = tested->Use();

@@ -75,7 +75,7 @@ Core::Expected<void, std::string> ApplyMagicAttackCount(const Protocol::Actors::
             Effects::RaiseTheHandShine(world.Actors(), world.HeroIndex(), casterSlot, world.Particles(), random);
         !raised.HasValue())
         return raised;
-    runtime.RequestSound(MagicAttackSound);
+    world.RequestSound(MagicAttackSound);
     // 0x4cee23: 0x4ea030 reads the action count of the striker's model (+0x26 of 0x5769ad8): a monster's or an NPC's,
     // the one its creation loaded (GS 0.97 also sends a monster's 1A, user.cpp:11887). With nobody holding the key, the
     // 400 (Q-C1125): its type is memory MuRet does not model and the action is discarded, with a debug line (with the

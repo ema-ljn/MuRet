@@ -466,10 +466,10 @@ bool CharacterSelectScene::PrepareTheCharacters()
     // the list's two pkt[5] numbers (0x5767958 and 0x576795c, 0x4c20a0) is not 0, 1240 with them, as system and without
     // a name (nobody writes the name at 0x7d3a17c). Emptying the fields (0x553570) belongs to the chat input.
     Kernel::WorldRuntime& runtime = m_context.world->Runtime();
-    runtime.chatInput.dialogFieldOn = false;
-    runtime.chatInput.otherInput = false;
-    runtime.chatInput.moneyField = 0;
-    runtime.ui.chatOpen = true;
+    m_context.world->ChatInput().dialogFieldOn = false;
+    m_context.world->ChatInput().otherInput = false;
+    m_context.world->ChatInput().moneyField = 0;
+    m_context.world->GameUi().chatOpen = true;
     if (auto emptied = Chat::AddTheEmptyMessages(runtime, m_context.textMeasure); !emptied.HasValue())
     {
         m_failure = emptied.Error();
@@ -481,7 +481,7 @@ bool CharacterSelectScene::PrepareTheCharacters()
         return false;
     }
     // 0x634271..0x6342a0: the commands window ([0x6e592c]) closed and without a command.
-    Ui::ResetTheCommands(runtime.panels.delegated);
+    Ui::ResetTheCommands(m_context.world->Panels().delegated);
     return true;
 }
 
@@ -528,9 +528,9 @@ Actors::CharacterStepContext CharacterSelectScene::CharacterContext()
             .worldClock = clock,
             .counter = m_context.cloth->logicSteps,
             .newFaceSkeleton = m_selectionModels.SkeletonOf(Models::ModelId{Preview().type}),
-            .soundRequest = [this](Audio::SoundId sound) { m_context.world->Runtime().RequestSound(sound); },
+            .soundRequest = [this](Audio::SoundId sound) { m_context.world->RequestSound(sound); },
             .soundAt = [this](Audio::SoundId sound, const glm::vec3& origin)
-            { m_context.world->Runtime().RequestSound(sound, origin); },
+            { m_context.world->RequestSound(sound, origin); },
             .groundMarks = m_context.states != nullptr ? &m_context.states->terrain.groundMarks : nullptr,
             .trapezoid = m_context.states != nullptr ? &m_context.states->camera.trapezoid : nullptr,
             .dynamicLighting =
@@ -642,7 +642,7 @@ void CharacterSelectScene::OnOptionsEvent(const FrontEnd::OptionsEvent& event)
         Kernel::WorldRuntime& runtime = m_context.world->Runtime();
         Hud::ApplyOption(runtime, event);
         if (event.kind == FrontEnd::OptionsEvent::Kind::Volume)
-            runtime.SetSoundVolume(static_cast<std::uint8_t>(event.value));
+            m_context.world->SetSoundVolume(static_cast<std::uint8_t>(event.value));
         return;
     }
     FrontEnd::ApplyOption(m_localOptions, event);
@@ -971,7 +971,7 @@ StageResult CharacterSelectScene::EnterOrEscape(StepFrame& step)
         {
             if (m_session != nullptr && m_session->ChosenCharacter() != nullptr && m_context.world != nullptr)
             {
-                m_context.world->Runtime().RequestSound(ButtonClickSound);
+                m_context.world->RequestSound(ButtonClickSound);
             }
             TryToEnter();
         }
@@ -980,7 +980,7 @@ StageResult CharacterSelectScene::EnterOrEscape(StepFrame& step)
     {
         if (m_context.world != nullptr)
         {
-            m_context.world->Runtime().RequestSound(ButtonClickSound);
+            m_context.world->RequestSound(ButtonClickSound);
         }
         OpenTheEscapeWindow();
     }
@@ -1157,7 +1157,7 @@ void CharacterSelectScene::StepTheWindows(const Input::InputState& input)
         {
             if (m_context.world != nullptr)
             {
-                m_context.world->Runtime().RequestSound(ButtonClickSound);
+                m_context.world->RequestSound(ButtonClickSound);
             }
         });
 }
@@ -1766,7 +1766,7 @@ void CharacterSelectScene::DrawInTheWorld(DrawFrame& draw, const Character& char
                                                            .effects = m_world.FrameEffects(),
                                                            .map = m_context.world->CurrentMap(),
                                                            .originalFrame = draw.scanFrames > 0,
-                                                           .glowDetail = m_context.world->Runtime().ui.glowDetail};
+                                                           .glowDetail = m_context.world->GameUi().glowDetail};
     Actors::Drawing::FillItemDrawContexts(special, itemContext, itemResources);
     Session::FillItemCreators(itemContext, itemResources);
     Actors::Drawing::DrawCharacter(canvas.models, m_models, drawn, canvas.frameClock,
@@ -2027,7 +2027,7 @@ void CharacterSelectScene::DrawTheMessages(Render::Frame::SceneCanvas& canvas)
         return;
     const int frames = m_messageFrames.FramesAt(canvas.frameClock, OriginalFramePaceOf(m_context.pacing));
     Kernel::HudState projected;
-    Kernel::HudState& hud = frames > 0 ? m_context.world->Runtime().hud : (projected = m_context.world->Runtime().hud);
+    Kernel::HudState& hud = frames > 0 ? m_context.world->Hud() : (projected = m_context.world->Hud());
     const Ui::Point mouse =
         m_context.input != nullptr ? Ui::MouseIn640x480(*m_context.input, canvas.screen) : Ui::Point{};
     Chat::DrawTheMessages(*m_context.world, hud, canvas.sprites, canvas.text, mouse, false);

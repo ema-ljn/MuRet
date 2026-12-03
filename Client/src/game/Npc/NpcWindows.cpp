@@ -129,7 +129,7 @@ Core::Expected<void, std::string> NpcWindowOpened(const NpcWindowContext& contex
     if (id == Ui::WarehousePanel)
     {
         context.world.Runtime().warehouseLock.locked = 0;
-        context.world.Runtime().ui.field78abb20 = 0;
+        context.world.GameUi().field78abb20 = 0;
         return {};
     }
     if (id == Ui::TrainerPanel)
@@ -155,7 +155,7 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
     {
     case Ui::WarehousePanel:
     {
-        if (runtime.ui.field78abb39 != 0)
+        if (context.world.GameUi().field78abb39 != 0)
             return false;
         EmptyTheGrid(runtime.npcGrids.grid);
         if (context.world.Cursor().count > 0)

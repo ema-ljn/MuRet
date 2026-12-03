@@ -169,11 +169,11 @@ struct SkillHero
     }
     Client::Ui::GameUiState& Ui()
     {
-        return world.Runtime().ui;
+        return world.GameUi();
     }
     Client::Kernel::MouseState& Mouse()
     {
-        return world.Runtime().mouse;
+        return world.Mouse();
     }
 
     Client::Movement::GameMovementState& Movement()
@@ -230,7 +230,7 @@ std::unique_ptr<SkillHero> AHeroClicking(std::uint8_t skill, std::uint8_t heroCl
 {
     auto tested = std::make_unique<SkillHero>(skill, heroClass, map);
     tested->Ui().rightClick = true;
-    tested->world.Runtime().selectedTargets[2] = static_cast<std::int32_t>(ChosenSlot);
+    tested->world.SelectedTargets()[2] = static_cast<std::int32_t>(ChosenSlot);
     return tested;
 }
 
@@ -343,7 +343,7 @@ TEST(HeroSkillsTest, TheRightClickChargesTheSkill28As3a)
         EXPECT_EQ(tested->Ui().rightHoldFrames, 1);
         EXPECT_EQ(tested->Hero().byte1bc, 0);
         // 0x57d419: the Wizard's is already 0x3a; the range is 0x28's (0x57d114, before charging it).
-        EXPECT_EQ(tested->world.Runtime().selectedTargets[4], -1);
+        EXPECT_EQ(tested->world.SelectedTargets()[4], -1);
         EXPECT_FLOAT_EQ(tested->Movement().selectedSkillRange, 7.0f);
     }
     {
@@ -392,7 +392,7 @@ TEST(HeroSkillsTest, TheAutoAttackUsesTheSkillWithTheOtherChosenInTwo)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<SkillHero>(std::uint8_t{0x13}, Wizard, map);
         tested->Ui().autoAttack = true;
-        auto& targets = tested->world.Runtime().selectedTargets;
+        auto& targets = tested->world.SelectedTargets();
         targets[2] = static_cast<std::int32_t>(ChosenSlot);
         targets[4] = 2;
         const auto result = tested->Use();
@@ -411,7 +411,7 @@ TEST(HeroSkillsTest, TheAutoAttackUsesTheSkillWithTheOtherChosenInTwo)
     {
         auto tested = std::make_unique<SkillHero>(std::uint8_t{0x13}, Wizard);
         tested->Ui().autoAttack = true;
-        tested->world.Runtime().selectedTargets[4] = 2;
+        tested->world.SelectedTargets()[4] = 2;
         ASSERT_TRUE(tested->Use().HasValue());
     }
 }
@@ -577,14 +577,14 @@ TEST(HeroSkillsTest, TheAutoAttackChoosesTheOtherTargetByClassAndSkill)
             const auto tested = AHeroClicking(tried.skill, tried.heroClass, map);
             tested->Ui().autoAttack = true;
             static_cast<void>(tested->Use());
-            EXPECT_EQ(tested->world.Runtime().selectedTargets[4], tried.target);
+            EXPECT_EQ(tested->world.SelectedTargets()[4], tried.target);
         }
     }
     // In Chaos Castle nothing is chosen.
     const auto tested = AHeroClicking(0x13, Wizard, 18);
     tested->Ui().autoAttack = true;
     static_cast<void>(tested->Use());
-    EXPECT_EQ(tested->world.Runtime().selectedTargets[4], -1);
+    EXPECT_EQ(tested->world.SelectedTargets()[4], -1);
 }
 
 // 0x57d45d..0x57d4b0: a player with an action off the list does not use it and forgets the right button's frames (the
@@ -834,7 +834,7 @@ TEST(HeroSkillsTest, WithoutAChosenTheSkillAimsAtTheTerrain)
 {
     {
         const auto tested = AHeroClicking(0x13, Knight);
-        tested->world.Runtime().selectedTargets[2] = -1;
+        tested->world.SelectedTargets()[2] = -1;
         auto context = tested->Context();
         context.pickTerrainPoint = []() -> Client::Core::Expected<std::optional<glm::vec3>, std::string>
         { return std::optional<glm::vec3>(glm::vec3(18399.0f, 11401.0f, 30.0f)); };
@@ -847,7 +847,7 @@ TEST(HeroSkillsTest, WithoutAChosenTheSkillAimsAtTheTerrain)
     }
     {
         const auto tested = AHeroClicking(0x13, Knight);
-        tested->world.Runtime().selectedTargets[2] = -1;
+        tested->world.SelectedTargets()[2] = -1;
         tested->Movement().targetX = 182;
         tested->Movement().targetY = 115;
         auto context = tested->Context();
@@ -859,7 +859,7 @@ TEST(HeroSkillsTest, WithoutAChosenTheSkillAimsAtTheTerrain)
     }
     {
         const auto tested = AHeroClicking(0x13, Knight);
-        tested->world.Runtime().selectedTargets[2] = -1;
+        tested->world.SelectedTargets()[2] = -1;
         const auto result = tested->Use();
         ASSERT_FALSE(result.HasValue());
         EXPECT_TRUE(Contains(result.Error(), "0x57ceea")) << result.Error();
@@ -961,7 +961,7 @@ TEST(HeroSkillsTest, TheRavenAttackOrderNeedsAnAttackableChosen)
         SCOPED_TRACE(chosen);
         RavenHero raven(0x7b);
         raven.tested->world.Actors()[ChosenSlot].byte88 = 4;
-        raven.tested->world.Runtime().selectedTargets[2] = chosen;
+        raven.tested->world.SelectedTargets()[2] = chosen;
         const auto result = raven.Use();
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_TRUE(raven.sent.empty());
@@ -1424,7 +1424,7 @@ TEST(HeroSkillsTest, TheElfShotWithoutMana)
         ASSERT_TRUE(again.HasValue()) << again.Error();
         ASSERT_EQ(tested->sent.size(), 1u);
         EXPECT_EQ(ClearBytesOf(tested->sent[0]), (std::vector<std::uint8_t>{0xc1, 6, 0x26, 42, 0, 0}));
-        EXPECT_EQ(tested->world.Runtime().ui.field5767954, 10);
+        EXPECT_EQ(tested->world.GameUi().field5767954, 10);
     }
 }
 
@@ -1480,7 +1480,7 @@ TEST(HeroSkillsTest, TheWeaponApproachWalksTheSameWithACrywolfAltar)
         auto tested = AHeroClicking(0x3c, Knight, 34);
         tested->world.Actors()[ChosenSlot].position = {19250.0f, 11550.0f, 0.0f};
         tested->world.Runtime().crywolf.stage = 3;
-        tested->world.Runtime().chosenNpc.index = 30;
+        tested->world.ChosenNpc().index = 30;
         tested->world.Actors()[30].type = chosenType;
         const auto used = tested->Use();
         EXPECT_TRUE(used.HasValue()) << used.Error();

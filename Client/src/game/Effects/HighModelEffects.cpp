@@ -339,7 +339,7 @@ void BeginTheFallingStar(Effects::ModelEffect& effect, const HighEffectContext& 
     position.z = F32(D(position.z) + Height);
     position.x = F32(D(position.x) + Lead);
     effect.start = position;
-    context.world.Runtime().RequestSound(FallingSound);
+    context.world.RequestSound(FallingSound);
 }
 
 // 0x51ca31..0x51cb46, the 0x116 (Skill\PierPart). The /0 (the three of skill 0x3d, 0x504e40): life 20, +0xe4 (how many
@@ -895,7 +895,7 @@ Core::Expected<void, std::string> StepTheHomingPart(Effects::ModelEffect& effect
     constexpr double MoreBursts = static_cast<double>(std::bit_cast<float>(0x3dcccccdu)); // 0x6b87b8, 0.1f
     constexpr Audio::SoundId PartSound{0x1ca};
     effect.turnDirection = F32(D(effect.turnDirection) + MoreBursts);
-    context.world.Runtime().RequestSound(PartSound);
+    context.world.RequestSound(PartSound);
     return {};
 }
 
@@ -1129,7 +1129,7 @@ Core::Expected<void, std::string> StepTheRadialShard(Effects::ModelEffect& effec
             return Core::Unexpected(made.Error());
         constexpr Audio::SoundId BlastSound = Sound::ExplosionSound;
         if (made.Value().has_value())
-            context.world.Runtime().RequestSound(BlastSound);
+            context.world.RequestSound(BlastSound);
         constexpr int Chips = 6;
         for (int chip = 0; chip < Chips; ++chip)
         {

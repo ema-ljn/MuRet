@@ -197,7 +197,7 @@ Core::Expected<void, std::string> ApplyPetInfo(const Protocol::Pets::PetInfoRepl
                                                const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    const bool windowOpen = runtime.panels.delegated.pet == PetWindowOpen;
+    const bool windowOpen = resources.world.Panels().delegated.pet == PetWindowOpen;
     // 0x421dfd and 0x421f2c: a pet of 3 or more writes outside the three 0x723960 entries (0x14 bytes each) and goes
     // on. MuRet drops the whole A9, before any rand() (07, Q-C1208).
     if (reply.pet >= runtime.pets.size() && WritesTheTable(reply, resources.world, resources.cloth.random, windowOpen))

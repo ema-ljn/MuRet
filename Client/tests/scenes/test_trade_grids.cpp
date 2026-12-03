@@ -229,19 +229,18 @@ protected:
         };
         services.sendGamePacket = [this](Client::Protocol::Outgoing packet) { sent.push_back(PlainOf(packet)); };
         // The hero's staff, level 2, in cell (1, 2) of the inventory.
-        Client::Kernel::WorldRuntime& runtime = game->world.Runtime();
         ASSERT_TRUE(
             Client::Items::PlaceMovedItem(Byte(12 + StaffCell), ItemBytes(StaffType, 2), game->Resources()).HasValue());
         ASSERT_EQ(game->world.Inventory().cells[StaffCell].id, StaffType);
         // The corners the drawings leave (0x5f3b40 and 0x5f0c30) and the own record open around everything.
-        runtime.hud.inventoryX = InventoryX;
-        runtime.hud.inventoryY = 0;
-        runtime.hud.tradeX = TradeX;
-        runtime.hud.tradeY = 0;
+        game->world.Hud().inventoryX = InventoryX;
+        game->world.Hud().inventoryY = 0;
+        game->world.Hud().tradeX = TradeX;
+        game->world.Hud().tradeY = 0;
         // The chat log's corner outside its window, as the previous step leaves it (0x636f04): the initial one (0xba,
         // 0x1a4) covers the own grid and its step (0x636e51, before) takes the mouse.
-        runtime.hud.chatFrame.x = -10;
-        runtime.hud.chatFrame.y = 0x65;
+        game->world.Hud().chatFrame.x = -10;
+        game->world.Hud().chatFrame.y = 0x65;
         game->world.OwnRecordDepth() = 1;
     }
 
@@ -282,8 +281,7 @@ protected:
     // /trade to the chosen one and the 37 with the yes, which opens the trade with the inventory.
     void TradeWithTheOther()
     {
-        Client::Kernel::WorldRuntime& runtime = game->world.Runtime();
-        runtime.selectedTargets[Chosen] = 1;
+        game->world.SelectedTargets()[Chosen] = 1;
         std::vector<Client::Protocol::Outgoing> asked;
         const auto requested = Client::Social::RequestATrade(
             {.world = game->world,
@@ -294,14 +292,14 @@ protected:
         ASSERT_EQ(asked.size(), 1U);
         const auto opened = Client::Social::In::ApplyTradeResponse({1, NameOf("Brezal"), 150, 0}, game->Resources());
         ASSERT_TRUE(opened.HasValue()) << opened.Error();
-        ASSERT_EQ(runtime.panels.trade, 1);
-        ASSERT_EQ(runtime.panels.inventory, 1);
+        ASSERT_EQ(game->world.Panels().trade, 1);
+        ASSERT_EQ(game->world.Panels().inventory, 1);
     }
 
     Client::Core::Expected<void, std::string> Step(std::int32_t x, std::int32_t y, bool click)
     {
         if (click)
-            Client::Kernel::LatchTheLeftButton(game->world.Runtime().mouse, true, true);
+            Client::Kernel::LatchTheLeftButton(game->world.Mouse(), true, true);
         return Client::Hud::StepTheGameUi(Client::Ui::GameUiContext{.world = game->world,
                                                                     .random = game->cloth.random,
                                                                     .input = input,
@@ -371,9 +369,9 @@ TEST_P(TradeGridsTest, PutAnItemInTheTradeAndTakeItOut)
                                                         0x00, 0x01, 0x02}));
     EXPECT_TRUE(sent[1].encrypted);
     EXPECT_EQ(trade.ownOk, 0);
-    EXPECT_EQ(runtime.ui.field78abb39, 1);
+    EXPECT_EQ(game->world.GameUi().field78abb39, 1);
     EXPECT_EQ(runtime.items.moveTarget, 2);
-    EXPECT_FALSE(runtime.mouse.pendingClick);
+    EXPECT_FALSE(game->world.Mouse().pendingClick);
 
     // The answer: 0x5bc740 in the own grid, without rand() with the record open.
     expected = Random();
@@ -381,7 +379,7 @@ TEST_P(TradeGridsTest, PutAnItemInTheTradeAndTakeItOut)
                                                           &Client::Social::In::ApplyTradeResult);
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(Random().State(), expected.State());
-    EXPECT_EQ(runtime.ui.field78abb39, 0);
+    EXPECT_EQ(game->world.GameUi().field78abb39, 0);
     EXPECT_EQ(game->world.Cursor().count, 0);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
     for (const std::size_t cell : {2U, 10U, 18U})
@@ -402,12 +400,12 @@ TEST_P(TradeGridsTest, PutAnItemInTheTradeAndTakeItOut)
     stepped = Step(takeX, takeY, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Random().State(), expected.State());
-    EXPECT_EQ(runtime.ui.hoveredItem.place, Client::Ui::HoveredItem::Place::OwnTradeCell);
-    EXPECT_EQ(runtime.ui.hoveredItem.index, 10U);
-    EXPECT_EQ(runtime.ui.field78abb28, 2);
-    EXPECT_EQ(runtime.ui.field78abb2c, 10);
-    EXPECT_EQ(runtime.ui.skillTooltipX, TradeGridLeft + 10 + 2 * Cell);
-    EXPECT_EQ(runtime.ui.skillTooltipY, TradeGridTop);
+    EXPECT_EQ(game->world.GameUi().hoveredItem.place, Client::Ui::HoveredItem::Place::OwnTradeCell);
+    EXPECT_EQ(game->world.GameUi().hoveredItem.index, 10U);
+    EXPECT_EQ(game->world.GameUi().field78abb28, 2);
+    EXPECT_EQ(game->world.GameUi().field78abb2c, 10);
+    EXPECT_EQ(game->world.GameUi().skillTooltipX, TradeGridLeft + 10 + 2 * Cell);
+    EXPECT_EQ(game->world.GameUi().skillTooltipY, TradeGridTop);
     EXPECT_EQ(trade.ownGrid[18].warning, 2);
 
     // Picking it up with the OK set: the 3C with the OK at 0 after IsOpen(0x20).
@@ -424,7 +422,7 @@ TEST_P(TradeGridsTest, PutAnItemInTheTradeAndTakeItOut)
     EXPECT_EQ(game->world.Cursor().slot78a6758, 2);
     for (const std::size_t cell : {2U, 10U, 18U})
         EXPECT_EQ(trade.ownGrid[cell].id, EmptyOwnItemId);
-    EXPECT_EQ(runtime.ui.hoveredItem.place, Client::Ui::HoveredItem::Place::None);
+    EXPECT_EQ(game->world.GameUi().hoveredItem.place, Client::Ui::HoveredItem::Place::None);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
 
     // Dropping it on cell (3, 1) of the inventory: the 24 from grid 1 and the OK wait.
@@ -464,10 +462,10 @@ TEST_P(TradeGridsTest, TheOtherGridIsOnlyLookedAt)
     EXPECT_EQ(trade.otherGrid[9].warning, 2);
     EXPECT_EQ(trade.otherGrid[17].warning, Client::Kernel::ChangedFromTheCopy);
     EXPECT_EQ(trade.otherGrid[25].warning, 2);
-    EXPECT_EQ(runtime.ui.hoveredItem.place, Client::Ui::HoveredItem::Place::OtherTradeCell);
-    EXPECT_EQ(runtime.ui.hoveredItem.index, 17U);
-    EXPECT_EQ(runtime.ui.field78abb28, 3);
-    EXPECT_EQ(runtime.ui.field78abb2c, 17);
+    EXPECT_EQ(game->world.GameUi().hoveredItem.place, Client::Ui::HoveredItem::Place::OtherTradeCell);
+    EXPECT_EQ(game->world.GameUi().hoveredItem.index, 17U);
+    EXPECT_EQ(game->world.GameUi().field78abb28, 3);
+    EXPECT_EQ(game->world.GameUi().field78abb2c, 17);
     EXPECT_EQ(game->world.Cursor().count, 0);
     EXPECT_EQ(trade.otherGrid[9].id, SwordType);
     EXPECT_TRUE(sent.empty());
@@ -495,28 +493,28 @@ TEST_P(TradeGridsTest, TheRightClickOnTheOwnGridIsTheInventoryBranch)
                     .HasValue());
     ASSERT_EQ(trade.ownGrid[6].id, 0x1c00);
     // The left button released (WM_LBUTTONUP): the earlier click no longer stays.
-    Client::Kernel::LatchTheLeftButton(runtime.mouse, false, false);
+    Client::Kernel::LatchTheLeftButton(game->world.Mouse(), false, false);
 
-    runtime.ui.rightClick = true;
+    game->world.GameUi().rightClick = true;
     CrtRandom expected = Advanced(Random(), QuietStepRandoms + TradeQueryRandoms);
     auto stepped = Step(TradeGridLeft + 6 * Cell + 5, TradeGridTop + 5, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Random().State(), expected.State());
-    EXPECT_FALSE(runtime.ui.rightClick);
+    EXPECT_FALSE(game->world.GameUi().rightClick);
     ASSERT_EQ(notices.size(), 1U);
     EXPECT_EQ(notices[0], (std::pair<std::size_t, std::int32_t>{474, 2}));
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(trade.ownGrid[6].id, 0x1c00);
 
     // The sword, from the bottom cell (12): the top left one is 4.
-    runtime.ui.rightClick = true;
-    runtime.ui.field78abb28 = 0;
+    game->world.GameUi().rightClick = true;
+    game->world.GameUi().field78abb28 = 0;
     expected = Advanced(Random(), QuietStepRandoms);
     stepped = Step(TradeGridLeft + 4 * Cell + 5, TradeGridTop + Cell + 5, false);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(Random().State(), expected.State());
     EXPECT_EQ(game->world.Cursor().grid, Client::Kernel::CursorGrid::OwnTrade);
-    EXPECT_EQ(runtime.ui.field78abb28, 0);
+    EXPECT_EQ(game->world.GameUi().field78abb28, 0);
     EXPECT_EQ(game->world.Cursor().item.id, 0);
     EXPECT_EQ(game->world.Cursor().count, 0);
     EXPECT_EQ(trade.ownGrid[4].id, SwordType);
@@ -538,8 +536,8 @@ TEST_P(TradeGridsTest, WhatIsNotTradedStaysInTheCursor)
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_TRUE(sent.empty());
     EXPECT_EQ(game->world.Cursor().count, 1);
-    EXPECT_EQ(runtime.ui.field78abb39, 0);
-    EXPECT_FALSE(runtime.mouse.pendingClick);
+    EXPECT_EQ(game->world.GameUi().field78abb39, 0);
+    EXPECT_FALSE(game->world.Mouse().pendingClick);
 
     // A staff that does not fit from row 2 (3 high): mark 3 in the grid's two cells.
     game->world.Cursor().item.id = StaffType;
@@ -608,16 +606,16 @@ TEST_P(ItemMoveReplyTest, TheDeferredTradeResultIsReplayed)
                                                                                   Client::Social::GamePacketSender{});
     Client::Ui::PanelRegistry panels(game->world, game->cloth.random);
     ASSERT_TRUE(panels.Open(Client::Ui::TradePanel).HasValue());
-    runtime.ui.field78abb39 = 1;
+    game->world.GameUi().field78abb39 = 1;
     ASSERT_TRUE(Client::Social::In::ApplyTradeResult({1, {0xc1, 0x04, 0x3d, 0x01}}, game->Resources()).HasValue());
     EXPECT_EQ(runtime.trade.resultDeferred, 1);
-    EXPECT_EQ(runtime.panels.trade, 1);
+    EXPECT_EQ(game->world.Panels().trade, 1);
     ASSERT_TRUE(
         Client::Items::In::ApplyItemMoveResult({0xff, 0, {}}, game->Resources(), &Client::Social::In::ApplyTradeResult)
             .HasValue());
     EXPECT_EQ(runtime.trade.resultDeferred, 0);
-    EXPECT_EQ(runtime.panels.trade, 0);
-    EXPECT_EQ(runtime.ui.field78abb39, 0);
+    EXPECT_EQ(game->world.Panels().trade, 0);
+    EXPECT_EQ(game->world.GameUi().field78abb39, 0);
 }
 
 INSTANTIATE_TEST_SUITE_P(Maps, ItemMoveReplyTest, ::testing::Values(0, 2));

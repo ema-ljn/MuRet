@@ -187,7 +187,7 @@ protected:
 
     TooltipLines& Lines()
     {
-        return Runtime().hud.tooltip;
+        return m_world->Hud().tooltip;
     }
 
     GameHudContext Context()
@@ -454,7 +454,7 @@ TEST_P(PetTooltipTest, TheNpcShopShowsThePetPriceBeforeItsName)
     for (const bool horse : {true, false})
     {
         SCOPED_TRACE(horse);
-        Runtime().panels.npcShop = 1;
+        m_world->Panels().npcShop = 1;
         ItemState item = horse ? TheHorse() : TheRaven();
         ASSERT_TRUE(Hover(item).HasValue());
         const CrtRandom expected = Advanced(m_random, OwnRecordCloseRandoms + NpcShopQuery + (horse ? SkillAccess : 0));
@@ -474,11 +474,11 @@ TEST_P(PetTooltipTest, TheNpcShopShowsThePetPriceBeforeItsName)
 // 0x422ad9..0x42303d: the pet uses the same maps as the personal price, with local counters.
 TEST_P(PetTooltipTest, TheOtherShopPetPriceWarnsWhenZenIsMissing)
 {
-    Runtime().panels.personalShop = 1;
+    m_world->Panels().personalShop = 1;
     Runtime().personalShop.mode = 2;
     Runtime().personalShop.pricesBuilt = true;
     Runtime().personalShop.otherPrices[0x4c] = 1'234'567;
-    Runtime().ui.shopGridHovered = 1;
+    m_world->GameUi().shopGridHovered = 1;
     ItemState horse = TheHorse();
     const auto drawn = HoverTwice(horse);
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
@@ -500,7 +500,7 @@ TEST_P(PetTooltipTest, AProjectedDrawNeitherAsksNorWrites)
 {
     ItemState& cell = m_world->Inventory().cells[3];
     cell = TheHorse();
-    Client::Ui::GameUiState& ui = Runtime().ui;
+    Client::Ui::GameUiState& ui = m_world->GameUi();
     ui.hoveredItem = Client::Ui::HoveredItem{.place = Client::Ui::HoveredItem::Place::InventoryCell, .index = 3};
     ui.skillTooltipX = BoxX;
     ui.skillTooltipY = BoxY;

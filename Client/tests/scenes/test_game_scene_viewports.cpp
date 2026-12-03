@@ -366,7 +366,7 @@ TEST_P(GameSceneViewportTest, TheInventoryNarrowsTheWorldPass)
     ASSERT_NO_FATAL_FAILURE(EnterWorld());
     ASSERT_NO_FATAL_FAILURE(StartGame());
     ASSERT_NO_FATAL_FAILURE(RunSteps(steps));
-    m_world.Runtime().panels.inventory = 1;
+    m_world.Panels().inventory = 1;
 
     m_manager->Render(0.5f);
 
@@ -399,7 +399,7 @@ TEST_P(GameSceneViewportTest, TheInventoryItemsGoInTheUiPassAfterTheWorld)
     ASSERT_NO_FATAL_FAILURE(EnterWorld());
     ASSERT_NO_FATAL_FAILURE(StartGame());
     ASSERT_NO_FATAL_FAILURE(RunSteps(steps));
-    m_world.Runtime().panels.inventory = 1;
+    m_world.Panels().inventory = 1;
     Client::Kernel::ItemState& weapon = m_world.OwnCharacter().equipment[0];
     weapon.id = 0x0000;
     weapon.occupied = 1;

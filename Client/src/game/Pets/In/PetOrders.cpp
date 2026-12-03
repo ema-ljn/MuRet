@@ -6,7 +6,6 @@
 #include "Kernel/ActorState.h"
 #include "Pets/DarkSpirit.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Audio/SoundId.h"
 #include "Models/Cloth.h"
@@ -67,10 +66,10 @@ void ApplyPetAttack(const Protocol::Pets::PetAttack& attack, const Kernel::World
         const int roll = resources.cloth.random.Next() % 10;
         spirit.floatF0 = 0.5f;
         spirit.speed = static_cast<float>(roll) + 20.0f;
-        world.Runtime().RequestSound(Audio::SoundId{0x1d2});
+        world.RequestSound(Audio::SoundId{0x1d2});
         return;
     }
     if (spirit.state == ShoutingState)
-        world.Runtime().RequestSound(Audio::SoundId{0x1d0});
+        world.RequestSound(Audio::SoundId{0x1d0});
 }
 } // namespace Client::Pets::In

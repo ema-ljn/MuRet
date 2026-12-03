@@ -256,11 +256,10 @@ protected:
     // 0x59ec80 before the first drawing: without a segment.
     void Pick()
     {
-        auto& runtime = game->world.Runtime();
         const auto picked = Client::Hud::PickInTheFrame({.world = game->world,
                                                          .random = m_random,
                                                          .ownRecordDepth = game->world.OwnRecordDepth(),
-                                                         .targets = runtime.selectedTargets,
+                                                         .targets = game->world.SelectedTargets(),
                                                          .mouse = m_mouse,
                                                          .terrain = &game->states.terrain.current});
         ASSERT_TRUE(picked.HasValue()) << picked.Error();
@@ -275,7 +274,7 @@ protected:
                                            .ownRecordDepth = game->world.OwnRecordDepth(),
                                            .cellXDepth = hero.cellXAccesses,
                                            .cellYDepth = hero.cellYAccesses,
-                                           .hud = runtime.hud,
+                                           .hud = game->world.Hud(),
                                            .crywolfSandOverlay = runtime.crywolf.sandOverlay,
                                            .sound = m_sound,
                                            .projection = m_projection ? &*m_projection : nullptr,

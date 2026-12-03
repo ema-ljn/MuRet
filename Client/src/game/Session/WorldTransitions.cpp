@@ -86,14 +86,16 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
         // 4c7af1..4c7b2f: el mismo prefijo corre al entrar y al salir, antes de 512a30: el sonido, las ventanas viejas
         // escondidas sin anotarlas (0x4906a0 con 1 y 0, Q-C572) y la de amigos suelta (0x4914e0).
         Kernel::WorldRuntime& runtime = resources.world.Runtime();
-        runtime.RequestSound(Sound::ChaosSound, std::nullopt, true);
-        if (auto hidden = Ui::HideTheOldWindows(runtime.oldWindows, 1, 0, Ui::OldWindowGlobalsOf(runtime));
+        resources.world.RequestSound(Sound::ChaosSound, std::nullopt, true);
+        if (auto hidden = Ui::HideTheOldWindows(resources.world.OldWindows(), 1, 0, Ui::OldWindowGlobalsOf(runtime));
             !hidden.HasValue())
             return hidden;
-        if (auto dropped = Ui::DropTheFriendsWindow(runtime.oldWindows, runtime.ui.pressedButton); !dropped.HasValue())
+        if (auto dropped =
+                Ui::DropTheFriendsWindow(resources.world.OldWindows(), resources.world.GameUi().pressedButton);
+            !dropped.HasValue())
             return dropped;
         // 4c7b34..4c7b53: mismas escrituras de ResetTheCommands, sin volver a crear el objeto.
-        Ui::ResetTheCommands(runtime.panels.delegated);
+        Ui::ResetTheCommands(resources.world.Panels().delegated);
         if (auto dressed = Actors::DressTransitionHero(Actors::PublishedHero(resources), resources);
             !dressed.HasValue())
             return dressed;
@@ -103,8 +105,8 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
     if (!IsChaosCastle(loadedMap))
     {
         Kernel::WorldRuntime& runtime = resources.world.Runtime();
-        runtime.StopSound(Sound::ChaosCastleSound, true);
-        runtime.StopSound(Sound::ChaosSound, true);
+        resources.world.StopSound(Sound::ChaosCastleSound, true);
+        resources.world.StopSound(Sound::ChaosSound, true);
         runtime.lastSoundId = Sound::ChaosSound;
     }
     ArmEventMapObject(loadedMap, resources.world);
@@ -127,8 +129,8 @@ Core::Expected<void, std::string> FinishTeleport(const Kernel::WorldEntryResourc
                                          Models::SmallLogicalCloseRandoms);
         runtime.movement.warpCounter = Kernel::WaitDrawThreshold;
     }
-    runtime.mouse.updateTime = 0;
-    runtime.mouse.updateTimeMax = 6;
+    resources.world.Mouse().updateTime = 0;
+    resources.world.Mouse().updateTimeMax = 6;
     if (auto closed = CloseTransitionWindows(resources); !closed.HasValue())
         return closed;
     auto& hero = Actors::PublishedHero(resources);
@@ -137,9 +139,9 @@ Core::Expected<void, std::string> FinishTeleport(const Kernel::WorldEntryResourc
     CreateTransitionArrival(hero, resources);
     hero.alpha = 0.0f;
     runtime.events.storm = 0;
-    runtime.panels.repairMode = 0;
+    resources.world.Panels().repairMode = 0;
     runtime.items.field78abb10 = 0;
-    runtime.selectedTargets.fill(-1);
+    resources.world.SelectedTargets().fill(-1);
     runtime.session.byte6c8e4d = 0xff;
     return StopTransitionHero(hero, resources);
 }
@@ -212,8 +214,8 @@ Core::Expected<void, std::string> ChangeRegenMap(const Protocol::Movement::Regen
     if (!IsChaosCastle(resources.world.CurrentMap()))
     {
         Kernel::WorldRuntime& runtime = resources.world.Runtime();
-        runtime.StopSound(Sound::ChaosCastleSound, true);
-        runtime.StopSound(Sound::ChaosSound, true);
+        resources.world.StopSound(Sound::ChaosCastleSound, true);
+        resources.world.StopSound(Sound::ChaosSound, true);
         runtime.lastSoundId = Sound::ChaosSound;
     }
     return RefreshTransitionHeight(hero, resources);
@@ -246,15 +248,14 @@ Core::Expected<void, std::string> ApplyTeleport(const Protocol::Movement::Telepo
     if (auto finished = FinishTeleport(resources, publisher); !finished.HasValue())
         return finished;
     // 0x4c830c..0x4c831c: con el gate (pkt[3]) en algo, 0x65dc30, el cartel con el nombre del mapa.
-    auto& runtime = resources.world.Runtime();
-    Hud::ShowTheMapBanner(runtime.hud.mapBanner, resources.world.CurrentMap());
+    Hud::ShowTheMapBanner(resources.world.Hud().mapBanner, resources.world.CurrentMap());
     return {};
 }
 Core::Expected<void, std::string> ApplyRegen(const Protocol::Movement::Regen& reply, std::uint16_t playerKey,
                                              const Kernel::WorldEntryResources& resources)
 {
     auto& world = resources.world;
-    world.Runtime().mouse.pendingClick = false;
+    world.Mouse().pendingClick = false;
     world.Runtime().movement.gateRequestBlocked = 0;
     Actors::PublishedHero(resources).alive = false;
     ApplyRegenStats(reply, resources);
@@ -272,7 +273,7 @@ Core::Expected<void, std::string> ApplyRegen(const Protocol::Movement::Regen& re
                            ? 1
                            : 0;
     // 0x4c5048..0x4c504e: 0x65dc30, el cartel con el nombre del mapa, antes de cerrar las ventanas (0x657a90).
-    Hud::ShowTheMapBanner(world.Runtime().hud.mapBanner, world.CurrentMap());
+    Hud::ShowTheMapBanner(world.Hud().mapBanner, world.CurrentMap());
     if (auto closed = CloseTransitionWindows(resources); !closed.HasValue())
         return closed;
     return {};

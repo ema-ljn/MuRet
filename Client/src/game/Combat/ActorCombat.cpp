@@ -380,8 +380,7 @@ Core::Expected<void, std::string> MonsterAttack(Kernel::ActorState& actor, const
 // 0x4f50cf..0x4f51bb: by the weapon.
 void PlayerAttackSound(const Kernel::ActorState& actor, const ActorCombatContext& context)
 {
-    const auto requestSound = [&actor, &context](Audio::SoundId id)
-    { context.world.Runtime().RequestSound(id, actor.position); };
+    const auto requestSound = [&actor, &context](Audio::SoundId id) { context.world.RequestSound(id, actor.position); };
     const int left = Signed(actor.hands[1].model);
     const int right = Signed(actor.hands[0].model);
     if (IsLeftGroup4(left))
@@ -420,8 +419,7 @@ void AttackSound(const Kernel::ActorState& actor, const ActorCombatContext& cont
         PlayerAttackSound(actor, context);
         return;
     }
-    const auto requestSound = [&actor, &context](Audio::SoundId id)
-    { context.world.Runtime().RequestSound(id, actor.position); };
+    const auto requestSound = [&actor, &context](Audio::SoundId id) { context.world.RequestSound(id, actor.position); };
     // 0x4f51c0..0x4f51ee
     if (HasModelSoundSubtype(actor))
         requestSound(Audio::SoundId{static_cast<std::int32_t>((context.random.Next() & 1) + 0x3c)});
@@ -436,7 +434,7 @@ void AttackSound(const Kernel::ActorState& actor, const ActorCombatContext& cont
 void DeathSound(const Kernel::ActorState& actor, const ActorCombatContext& context)
 {
     // 0x4f5a8b and 0x4f5ae8 get the actor as the origin.
-    const auto requestSound = [&](Audio::SoundId id) { context.world.Runtime().RequestSound(id, actor.position); };
+    const auto requestSound = [&](Audio::SoundId id) { context.world.RequestSound(id, actor.position); };
     const Maps::MapId map = context.world.CurrentMap();
     if (map >= FirstChaosCastleMap && map <= LastChaosCastleMap)
     {
@@ -534,13 +532,13 @@ Core::Expected<void, std::string> SetActorAttack(Kernel::ActorState& actor, cons
             WizardServicesOf(context));
         if (!sawed.HasValue())
             return Core::Unexpected(std::format("0x4f4f5b: la sierra 0xd4 del 0x27: {}", sawed.Error()));
-        context.world.Runtime().RequestSound(Audio::SoundId{0x10}, actor.position);
+        context.world.RequestSound(Audio::SoundId{0x10}, actor.position);
         break;
     }
     case 0x28:
         if (auto set = SetTheAction(actor, context, 1); !set.HasValue())
             return set;
-        context.world.Runtime().RequestSound(Audio::SoundId{0x10}, actor.position);
+        context.world.RequestSound(Audio::SoundId{0x10}, actor.position);
         break;
     case 0x33:
     {
@@ -558,7 +556,7 @@ Core::Expected<void, std::string> SetActorAttack(Kernel::ActorState& actor, cons
                                                                       .faunaModels = context.faunaModels});
         if (!struck.HasValue())
             return Core::Unexpected(std::format("0x4f4fb9: {}", struck.Error()));
-        context.world.Runtime().RequestSound(Audio::SoundId{0x79});
+        context.world.RequestSound(Audio::SoundId{0x79});
         break;
     }
     case 0x172:
@@ -621,7 +619,7 @@ Core::Expected<void, std::string> SetActorDie(Kernel::ActorState& actor, const A
                 !bones.HasValue())
                 return bones;
         }
-        context.world.Runtime().RequestSound(Audio::SoundId{0x7c}, actor.position); // 0x4f59fe
+        context.world.RequestSound(Audio::SoundId{0x7c}, actor.position); // 0x4f59fe
     }
     else if (auto set = SetTheAction(actor, context, 6); !set.HasValue())
     {

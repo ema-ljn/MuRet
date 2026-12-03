@@ -299,7 +299,7 @@ protected:
     void TradeWithTheOther()
     {
         Client::Kernel::WorldRuntime& runtime = game->world.Runtime();
-        runtime.selectedTargets[Chosen] = 1;
+        game->world.SelectedTargets()[Chosen] = 1;
         std::vector<Client::Protocol::Outgoing> sent;
         const auto asked = Client::Social::RequestATrade(
             {.world = game->world,
@@ -316,7 +316,7 @@ protected:
 
         const auto opened = Client::Social::In::ApplyTradeResponse({1, NameOf("Brezal"), 150, 0}, game->Resources());
         ASSERT_TRUE(opened.HasValue()) << opened.Error();
-        ASSERT_EQ(runtime.panels.trade, 1);
+        ASSERT_EQ(game->world.Panels().trade, 1);
         const auto added = Client::Social::In::ApplyTradeItemAdded({9, ItemBytes(StaffType)}, game->Resources());
         ASSERT_TRUE(added.HasValue()) << added.Error();
         Client::Social::In::ApplyTradeOtherMoney({2500}, game->world);
@@ -399,7 +399,7 @@ TEST_P(GameTradeWindowTest, TheOpenTradeDrawsTheWindowOfTheOther)
     TradeWithTheOther();
     ASSERT_TRUE(Window().HasValue());
 
-    const Client::Kernel::HudState& hud = game->world.Runtime().hud;
+    const Client::Kernel::HudState& hud = game->world.Hud();
     EXPECT_EQ(hud.tradeX, 0x104);
     EXPECT_EQ(hud.tradeY, 0);
     std::vector<std::uint16_t> expected{0x104, 0x105, Line};

@@ -242,7 +242,6 @@ protected:
 
     void ClickVisibleSiegeNpc(const Client::Tables::SkillTable& skills, std::int16_t key)
     {
-        auto& runtime = game->world.Runtime();
         auto& npc = Actor(1);
         auto& hero = Actor(0);
         hero.position = npc.position;
@@ -259,14 +258,14 @@ protected:
             {.world = game->world,
              .random = game->cloth.random,
              .ownRecordDepth = game->world.OwnRecordDepth(),
-             .targets = runtime.selectedTargets,
+             .targets = game->world.SelectedTargets(),
              .ray = Client::Terrain::TerrainPickingSegment{npc.position + offset, npc.position - offset},
              .terrain = &game->states.terrain.current});
         ASSERT_TRUE(picked.HasValue()) << picked.Error();
-        ASSERT_EQ(runtime.selectedTargets[1], 1);
-        ASSERT_EQ(runtime.selectedTargets[3], -1);
+        ASSERT_EQ(game->world.SelectedTargets()[1], 1);
+        ASSERT_EQ(game->world.SelectedTargets()[3], -1);
         std::vector<std::int16_t> talkKeys;
-        runtime.mouse.updateTime = 6;
+        game->world.Mouse().updateTime = 6;
         const auto clicked = Client::Movement::StepHeroMovement(
             {.world = game->world,
              .random = game->cloth.random,
@@ -369,7 +368,7 @@ TEST_F(MonsterViewportTest, AChosenCrywolfAltarAlsoClearsTheGoalOfAMonster)
         SCOPED_TRACE(static_cast<int>(map));
         Load(map);
         game->world.Runtime().crywolf.stage = 4;
-        game->world.Runtime().chosenNpc.index = 9;
+        game->world.ChosenNpc().index = 9;
         Actor(9).type = 0x205;
         const Cell cell = FreeRow();
         const Cell target{Byte(cell.x + 4), cell.y};
@@ -629,8 +628,8 @@ TEST_F(MonsterViewportTest, TheSiegeSwitchAndBothCatapultsCanBePickedForTalkAndO
         const auto created = Monsters(records);
         ASSERT_TRUE(created.HasValue()) << created.Error();
         ASSERT_NO_FATAL_FAILURE(ClickVisibleSiegeNpc(skills.Value(), key));
-        ASSERT_EQ(runtime.panels.delegated.siegeGate, 0);
-        ASSERT_EQ(runtime.panels.delegated.siegeWeapon, 0);
+        ASSERT_EQ(game->world.Panels().delegated.siegeGate, 0);
+        ASSERT_EQ(game->world.Panels().delegated.siegeWeapon, 0);
         if (mode == 0)
         {
             const std::uint8_t x = Byte(cell.x + 3);
@@ -661,8 +660,8 @@ TEST_F(MonsterViewportTest, TheSiegeSwitchAndBothCatapultsCanBePickedForTalkAndO
                             .send = [&](Client::Protocol::Outgoing) { ++extraSends; }});
         EXPECT_EQ(extraSends, 0u);
         ASSERT_TRUE(opened.HasValue()) << opened.Error();
-        EXPECT_EQ(runtime.panels.delegated.siegeGate, mode == 0 ? 1 : 0);
-        EXPECT_EQ(runtime.panels.delegated.siegeWeapon, mode);
+        EXPECT_EQ(game->world.Panels().delegated.siegeGate, mode == 0 ? 1 : 0);
+        EXPECT_EQ(game->world.Panels().delegated.siegeWeapon, mode);
         if (mode == 0)
         {
             EXPECT_EQ(runtime.castleSiege.siegeBattleUi.gateKey, gateKey);

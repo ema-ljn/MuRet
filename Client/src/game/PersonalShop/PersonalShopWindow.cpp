@@ -219,7 +219,7 @@ Core::Expected<void, std::string> PressTheOpenButton(const Ui::GameUiContext& co
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::PersonalShopState& shops = runtime.personalShop;
-    runtime.mouse.pendingClick = false;
+    context.world.Mouse().pendingClick = false;
     if (!TheShopIsReady(context.world))
     {
         // 0x5eaa3b: 0x555190 with the name of 0x78abb7c, which nobody writes (*inferred*, 08 P-C72).
@@ -246,7 +246,7 @@ Core::Expected<void, std::string> PressTheOpenButton(const Ui::GameUiContext& co
     if (!text)
         return Core::Unexpected(std::string("0x5ea9c8: sin el texto 1131 de Text.bmd"));
     static_cast<void>(
-        OpenTheConfirmBox(runtime.social.confirmBox, runtime.dialogs, OpenShopConfirm, *text, TwoButtons));
+        OpenTheConfirmBox(runtime.social.confirmBox, context.world.Dialogs(), OpenShopConfirm, *text, TwoButtons));
     return {};
 }
 
@@ -263,14 +263,14 @@ Core::Expected<void, std::string> SetThePrice(const Ui::GameUiContext& context,
             return sent;
     }
     const auto slot = static_cast<std::uint8_t>(context.world.Cursor().slot78a6758 & 0xff);
-    const auto price = static_cast<std::uint32_t>(runtime.chatInput.typedMoney);
+    const auto price = static_cast<std::uint32_t>(context.world.ChatInput().typedMoney);
     // 0x5dcd3d..0x5dcd45: with an item on the cursor, the 3F 01, the 24 and the price at the target slot.
     std::int32_t place = context.world.Cursor().slot78a6758;
     if (context.world.Cursor().count > 0)
     {
         if (auto sent = SendInC3(context, Shop::WriteSetPrice(slot, price), "0x5dcd4b"); !sent.HasValue())
             return sent;
-        if (runtime.ui.field78abb39 == 0)
+        if (context.world.GameUi().field78abb39 == 0)
         {
             if (auto moved = Items::SendTheCursorItem(moves, static_cast<std::uint8_t>(runtime.items.moveTarget & 0xff),
                                                       Items::InventoryGridFlag, Items::ShopGridFlag);
@@ -283,8 +283,8 @@ Core::Expected<void, std::string> SetThePrice(const Ui::GameUiContext& context,
         return sent;
     // 0x5de297.. and 0x5dc701..: 0x5f7f90(slot, price) in the mode's map.
     if (auto* prices = PricesOf(shops); prices != nullptr)
-        (*prices)[place] = runtime.chatInput.typedMoney;
-    runtime.chatInput.typedMoney = 0;
+        (*prices)[place] = context.world.ChatInput().typedMoney;
+    context.world.ChatInput().typedMoney = 0;
     return {};
 }
 
@@ -307,12 +307,12 @@ Core::Expected<bool, std::string> AnswerThePriceDialog(const Ui::GameUiContext& 
         auto value = Items::ItemPrice(runtime.items.dialogItem, *moves.services.items, PriceValueMode, pets);
         if (!value.HasValue())
             return Core::Unexpected(std::move(value).Error());
-        if (static_cast<std::uint32_t>(runtime.chatInput.typedMoney) < value.Value())
+        if (static_cast<std::uint32_t>(context.world.ChatInput().typedMoney) < value.Value())
         {
             // 0x5dc7d5: 0x633300(2, 1132, 0x99), with the typed zen written by 0x5b1130.
             auto warned = Ui::OpenTheMoneyTextDialog(
-                runtime.dialogBox, runtime.dialogs, context.texts, PriceWarningLines, PriceWarningText,
-                Ui::FormatZen(static_cast<std::uint32_t>(runtime.chatInput.typedMoney)));
+                context.world.DialogBox(), context.world.Dialogs(), context.texts, PriceWarningLines, PriceWarningText,
+                Ui::FormatZen(static_cast<std::uint32_t>(context.world.ChatInput().typedMoney)));
             if (!warned.HasValue())
                 return Core::Unexpected(std::move(warned).Error());
             trade.warningKind = PriceWarningKind;
@@ -433,9 +433,9 @@ void OpenTheShopDialog(Kernel::WorldRuntime& runtime, std::int32_t mode)
 Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::ChatInputState& input = runtime.chatInput;
+    Ui::ChatInputState& input = context.world.ChatInput();
     Kernel::PersonalShopState& shops = runtime.personalShop;
-    bool& click = runtime.mouse.pendingClick;
+    bool& click = context.world.Mouse().pendingClick;
     const auto in = [&context](std::int32_t left, std::int32_t right)
     {
         return context.mouseX >= left && context.mouseY >= ShopButtonTop && context.mouseX <= right &&
@@ -483,9 +483,9 @@ Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& con
     // 0x626232..0x626293: Enter (0x5763588) counts as the OK, without reading the EDIT (the WndProc read it);
     // otherwise, without a button nothing, and the cancel answers 2.
     bool ok = pressed == 1;
-    if (runtime.ui.enterPressed)
+    if (context.world.GameUi().enterPressed)
     {
-        runtime.ui.enterPressed = false;
+        context.world.GameUi().enterPressed = false;
         ok = true;
     }
     else if (pressed < 0)
@@ -500,10 +500,10 @@ Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& con
     // 0x62629a..0x6262d0: the text fields emptied (0x553570(0), with the EDIT), the chat field closed, the focus to the
     // game's window and the pending dialog open.
     Ui::ResetTheTextBuffers(input, false);
-    runtime.ui.chatOpen = false;
+    context.world.GameUi().chatOpen = false;
     input.focus = Ui::ChatFocus::Game;
-    runtime.dialogs.current = runtime.dialogs.pending;
-    runtime.dialogs.pending = 0;
+    context.world.Dialogs().current = context.world.Dialogs().pending;
+    context.world.Dialogs().pending = 0;
     return {};
 }
 
@@ -537,8 +537,8 @@ bool OpenTheConfirmBox(Social::ConfirmBoxState& box, Ui::DialogState& dialogs, s
 Core::Expected<void, std::string> StepTheConfirmBox(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    bool& click = runtime.mouse.pendingClick;
-    if (runtime.dialogs.current != ConfirmDialog || !click)
+    bool& click = context.world.Mouse().pendingClick;
+    if (context.world.Dialogs().current != ConfirmDialog || !click)
         return {};
     const Social::ConfirmBoxState& box = runtime.social.confirmBox;
     // 0x471956..0x471978: the height, integer, and its float.
@@ -591,8 +591,8 @@ Core::Expected<void, std::string> AnswerTheConfirmBox(const Ui::GameUiContext& c
             return closed;
     }
     // 0x623daf..0x623dc7 and 0x623ddd..0x623ded.
-    runtime.dialogs.current = runtime.dialogs.pending;
-    runtime.dialogs.pending = 0;
+    context.world.Dialogs().current = context.world.Dialogs().pending;
+    context.world.Dialogs().pending = 0;
     return {};
 }
 
@@ -613,7 +613,7 @@ Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiCont
     }
     shops.windowX = ShopWindowX;
     shops.windowY = ShopWindowY;
-    bool& click = runtime.mouse.pendingClick;
+    bool& click = context.world.Mouse().pendingClick;
     if (InRect(context, OpenButtonLeft, FootButtonTop, OpenButtonRight, FootButtonBottom) && click)
     {
         if (auto pressed = PressTheOpenButton(context, panels); !pressed.HasValue())

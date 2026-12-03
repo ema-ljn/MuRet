@@ -1457,7 +1457,7 @@ TEST(CharacterStepTest, TheLordInThePartySlowsItsActionsToAnEighth)
         const std::string_view member = "Lordes";
         for (std::size_t at = 0; at < member.size(); ++at)
             party.slots[1].name[at] = static_cast<std::byte>(member[at]);
-        tested.world.Runtime().hud.partyCount = 2;
+        tested.world.Hud().partyCount = 2;
 
         const auto stepped = tested.Step(Everything);
 
@@ -2058,7 +2058,7 @@ TEST(CharacterStepTest, AnotherCharacterRetriesItsPathWithTheCrywolfAltarFlag)
         SCOPED_TRACE(::testing::Message() << "mapa " << map);
         GameWorld tested(map);
         tested.world.Runtime().crywolf.stage = 4;
-        tested.world.Runtime().chosenNpc.index = 9;
+        tested.world.ChosenNpc().index = 9;
         tested.world.Actors()[9].type = 0x205;
         ActorState& other = tested.Other(3);
         other.targetX = 7;

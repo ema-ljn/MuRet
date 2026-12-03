@@ -26,7 +26,7 @@ inline Ui::GameHudContext HudContextOf(Kernel::WorldState& world, Crt::CrtRandom
                               .ownRecordDepth = world.OwnRecordDepth(),
                               .cellXDepth = hero.cellXAccesses,
                               .cellYDepth = hero.cellYAccesses,
-                              .hud = runtime.hud,
+                              .hud = world.Hud(),
                               .crywolfSandOverlay = runtime.crywolf.sandOverlay,
                               .sound = sound,
                               .sprites = sprites,

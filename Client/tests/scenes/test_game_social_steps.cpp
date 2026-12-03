@@ -94,9 +94,9 @@ protected:
     GameSocialStepsTest()
     {
         m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
-        Runtime().panels.trade = 1;
-        Runtime().hud.tradeX = 0x104;
-        Runtime().hud.tradeY = 0;
+        m_world->Panels().trade = 1;
+        m_world->Hud().tradeX = 0x104;
+        m_world->Hud().tradeY = 0;
     }
 
     Client::Kernel::WorldRuntime& Runtime()
@@ -117,14 +117,14 @@ protected:
 
     Client::Core::Expected<void, std::string> StepTheTrade(std::int32_t x, std::int32_t y, bool click = true)
     {
-        Runtime().mouse.pendingClick = click;
+        m_world->Mouse().pendingClick = click;
         Client::Ui::PanelRegistry panels(*m_world, m_random);
         return Client::Social::StepTheTradeWindow(Context(x, y), panels);
     }
 
     Client::Core::Expected<void, std::string> StepTheDuel(std::int32_t x, std::int32_t y, bool click = true)
     {
-        Runtime().mouse.pendingClick = click;
+        m_world->Mouse().pendingClick = click;
         return Client::Social::StepTheDuelRequest(Context(x, y));
     }
 
@@ -153,11 +153,11 @@ protected:
 // Only its IsOpen (the protected byte's rand()).
 TEST_P(GameSocialStepsTest, AClosedTradeOnlyDrawsItsQuery)
 {
-    Runtime().panels.trade = 0;
+    m_world->Panels().trade = 0;
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61, 0x186).HasValue());
     EXPECT_EQ(Draws(), 1);
     EXPECT_TRUE(m_requests.sent.empty());
-    EXPECT_TRUE(Runtime().mouse.pendingClick);
+    EXPECT_TRUE(m_world->Mouse().pendingClick);
 }
 
 // 0x5ecf2d..0x5ed476: the OK flips the own one, sets 0x78abaa5 and sends the C1 04 3C with the new one in C3.
@@ -171,7 +171,7 @@ TEST_P(GameSocialStepsTest, TheOkButtonTogglesTheOwnOk)
     EXPECT_TRUE(m_requests.sent[0].encrypted);
     EXPECT_EQ(m_requests.sent[0].bytes, (std::vector<std::uint8_t>{0xc1, 0x04, 0x3c, 0x01}));
     EXPECT_EQ(Draws(), 1 + 2);
-    EXPECT_FALSE(Runtime().mouse.pendingClick);
+    EXPECT_FALSE(m_world->Mouse().pendingClick);
     EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
 
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61 + 0x17, 0x186 + 0x17).HasValue());
@@ -190,7 +190,7 @@ TEST_P(GameSocialStepsTest, AChangedGridWarnsInsteadOfOk)
     EXPECT_EQ(Runtime().trade.ownOk, 0);
     EXPECT_EQ(Runtime().trade.warningKind, 3);
     EXPECT_EQ(Runtime().trade.warningByte, 0xff);
-    EXPECT_EQ(Runtime().dialogs.current, 0x94);
+    EXPECT_EQ(m_world->Dialogs().current, 0x94);
 }
 
 // 0x5ece9a..0x5ecf1b: the OK wait drops by one and, until it reaches 0, the OK is not checked; an item on the cursor
@@ -201,7 +201,7 @@ TEST_P(GameSocialStepsTest, TheOkWaitsAndSkipsTheCursorItem)
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61, 0x186).HasValue());
     EXPECT_EQ(Runtime().trade.okWait, 1);
     EXPECT_TRUE(m_requests.sent.empty());
-    EXPECT_TRUE(Runtime().mouse.pendingClick);
+    EXPECT_TRUE(m_world->Mouse().pendingClick);
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61, 0x186).HasValue());
     EXPECT_EQ(Runtime().trade.okWait, 0);
     EXPECT_EQ(m_requests.sent.size(), 1u);
@@ -214,17 +214,17 @@ TEST_P(GameSocialStepsTest, TheOkWaitsAndSkipsTheCursorItem)
 // 0x5ece4c..0x5eceae: dialog 0x73 opens with its field.
 TEST_P(GameSocialStepsTest, TheMoneyButtonOpensTheMoneyDialog)
 {
-    Runtime().ui.chatOpen = true;
+    m_world->GameUi().chatOpen = true;
     ASSERT_TRUE(StepTheTrade(0x104 + 0x1a, 0x186).HasValue());
-    EXPECT_EQ(Runtime().dialogs.current, 0x73);
-    EXPECT_EQ(Runtime().chatInput.dialogFieldLimit, 8);
-    EXPECT_EQ(Runtime().chatInput.fieldCount, 1);
-    EXPECT_FALSE(Runtime().ui.chatOpen);
-    EXPECT_EQ(Runtime().chatInput.moneyField, 1);
-    EXPECT_EQ(Runtime().chatInput.typedMoney, 0);
+    EXPECT_EQ(m_world->Dialogs().current, 0x73);
+    EXPECT_EQ(m_world->ChatInput().dialogFieldLimit, 8);
+    EXPECT_EQ(m_world->ChatInput().fieldCount, 1);
+    EXPECT_FALSE(m_world->GameUi().chatOpen);
+    EXPECT_EQ(m_world->ChatInput().moneyField, 1);
+    EXPECT_EQ(m_world->ChatInput().typedMoney, 0);
     EXPECT_EQ(Runtime().trade.field78abacc, 2);
     EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
-    EXPECT_FALSE(Runtime().mouse.pendingClick);
+    EXPECT_FALSE(m_world->Mouse().pendingClick);
     EXPECT_TRUE(m_requests.sent.empty());
 }
 
@@ -238,8 +238,8 @@ TEST_P(GameSocialStepsTest, TheCancelButtonSendsTheCancel)
     EXPECT_TRUE(m_requests.sent[0].encrypted);
     EXPECT_EQ(m_requests.sent[0].bytes, (std::vector<std::uint8_t>{0xc1, 0x03, 0x3d}));
     EXPECT_EQ(Draws(), 1 + 2);
-    EXPECT_EQ(Runtime().mouse.updateTimeMax, 6);
-    EXPECT_EQ(Runtime().panels.trade, 1);
+    EXPECT_EQ(m_world->Mouse().updateTimeMax, 6);
+    EXPECT_EQ(m_world->Panels().trade, 1);
 }
 
 // 0x5ebca0: without the request nothing; with it, the mouse over the box belongs to the UI, and yes or no send the AC
@@ -254,9 +254,9 @@ TEST_P(GameSocialStepsTest, TheDuelRequestAnswersYesOrNo)
     const std::string_view rival = "Brezal";
     for (std::size_t at = 0; at < rival.size(); ++at)
         duel.rivalName[at] = static_cast<std::byte>(rival[at]);
-    Runtime().ui.field78abad9 = 1;
+    m_world->GameUi().field78abad9 = 1;
     ASSERT_TRUE(StepTheDuel(0x100, 0x80, false).HasValue());
-    EXPECT_EQ(Runtime().ui.mouseOnUi, 1);
+    EXPECT_EQ(m_world->GameUi().mouseOnUi, 1);
     EXPECT_TRUE(m_requests.sent.empty());
 
     ASSERT_TRUE(StepTheDuel(0xed, 0xfa).HasValue());
@@ -264,15 +264,15 @@ TEST_P(GameSocialStepsTest, TheDuelRequestAnswersYesOrNo)
     EXPECT_TRUE(m_requests.sent[0].encrypted);
     EXPECT_EQ(m_requests.sent[0].bytes, (std::vector<std::uint8_t>{0xc1, 0x10, 0xac, 0x01, 0x01, 0x02, 'B', 'r', 'e',
                                                                    'z', 'a', 'l', 0, 0, 0, 0}));
-    EXPECT_EQ(Runtime().ui.field78abad9, 0);
-    EXPECT_TRUE(Runtime().mouse.pendingClick);
+    EXPECT_EQ(m_world->GameUi().field78abad9, 0);
+    EXPECT_TRUE(m_world->Mouse().pendingClick);
     EXPECT_EQ(Draws(), 2);
 
-    Runtime().ui.field78abad9 = 1;
+    m_world->GameUi().field78abad9 = 1;
     ASSERT_TRUE(StepTheDuel(0x191, 0x10e).HasValue());
     ASSERT_EQ(m_requests.sent.size(), 2u);
     EXPECT_EQ(m_requests.sent[1].bytes[3], 0x00);
-    EXPECT_EQ(Runtime().ui.field78abad9, 0);
+    EXPECT_EQ(m_world->GameUi().field78abad9, 0);
     EXPECT_EQ(Draws(), 4);
 }
 
@@ -280,7 +280,7 @@ TEST_P(GameSocialStepsTest, TheDuelRequestAnswersYesOrNo)
 // and the shops open it, sends the two pet A9 in clear: the left hand's raven and the horse from its slot.
 TEST_P(GameSocialStepsTest, ADarkLordOpeningTheInventoryAsksForBothPets)
 {
-    Runtime().panels.trade = 0;
+    m_world->Panels().trade = 0;
     m_world->Hero().characterClass = 4;
     Client::Tests::RegisteredPanel<Client::Pets::PetPanels> pets(*m_world, [this](Client::Protocol::Outgoing packet)
                                                                  { m_requests.SendGamePacket(std::move(packet)); });
@@ -300,7 +300,7 @@ TEST_P(GameSocialStepsTest, ADarkLordOpeningTheInventoryAsksForBothPets)
 // panel's wire, and sound 0x1c.
 TEST_P(GameSocialStepsTest, TheSessionClosesBothGuildWindows)
 {
-    Client::Ui::DelegatedPanels& delegated = Runtime().panels.delegated;
+    Client::Ui::DelegatedPanels& delegated = m_world->Panels().delegated;
     delegated.guild = 1;
     delegated.secondGuild = 1;
     Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(

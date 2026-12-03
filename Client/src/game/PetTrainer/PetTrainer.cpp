@@ -129,7 +129,7 @@ void ConsumeTheClick(Kernel::MouseState& mouse)
 // them.
 std::optional<std::size_t> PressedButton(const Ui::GameUiContext& context, std::int32_t firstTop, std::int32_t step)
 {
-    if (!context.world.Runtime().mouse.pendingClick)
+    if (!context.world.Mouse().pendingClick)
         return std::nullopt;
     std::size_t button = 0;
     for (std::int32_t top = firstTop; top < ButtonsEnd; top += step, ++button)
@@ -181,7 +181,7 @@ Core::Expected<std::optional<Items::RepairPrice>, std::string> PriceThePet(const
 void OpenTheTrainer(Kernel::WorldState& world, std::int32_t mode)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    runtime.panels.delegated.trainer = mode;
+    world.Panels().delegated.trainer = mode;
     runtime.npcGrids.trainerBox = Kernel::EmptyTrainerBox();
 }
 
@@ -200,7 +200,7 @@ Core::Expected<bool, std::string> CloseTheTrainer(Kernel::WorldState& world, con
             return Core::Unexpected(std::move(warned).Error());
         return false;
     }
-    Ui::DelegatedPanels& delegated = world.Runtime().panels.delegated;
+    Ui::DelegatedPanels& delegated = world.Panels().delegated;
     delegated.field724584 = 0;
     delegated.trainer = 0;
     if (auto sent = Ui::SendThrough(send, Protocol::Session::WriteWindowClose(), "0x449ad1: el C1 03 31");
@@ -217,8 +217,8 @@ std::uint32_t TrainerMixPrice(std::uint8_t kind)
 void ScanTheTrainerBox(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    runtime.panels.delegated.field724584 = 0;
-    runtime.panels.delegated.trainerZenShort = 0;
+    world.Panels().delegated.field724584 = 0;
+    world.Panels().delegated.trainerZenShort = 0;
     std::int32_t bless = 0;
     std::int32_t soul = 0;
     std::int32_t creation = 0;
@@ -254,11 +254,11 @@ void ScanTheTrainerBox(Kernel::WorldState& world, Crt::CrtRandom& random)
         kind = RavenMix;
     else
         return;
-    runtime.panels.delegated.field724584 = kind;
+    world.Panels().delegated.field724584 = kind;
     // 0x44af07..0x44b185: the own record opened to read the zen.
     const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     if (world.OwnCharacter().zen < MixPrices[kind])
-        runtime.panels.delegated.trainerZenShort = 1;
+        world.Panels().delegated.trainerZenShort = 1;
 }
 
 void ForgetThePetTooltipQuery(Kernel::WorldState& world)
@@ -302,7 +302,7 @@ Core::Expected<PetRecoveryQuote, std::string> QuoteThePetRecovery(const PetQuote
 
 Core::Expected<void, std::string> StepTheTrainer(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    switch (context.world.Runtime().panels.delegated.trainer)
+    switch (context.world.Panels().delegated.trainer)
     {
     case TrainerMenuMode:
         return StepTheTrainerMenu(context, panels);
@@ -318,31 +318,30 @@ Core::Expected<void, std::string> StepTheTrainer(const Ui::GameUiContext& contex
 
 Core::Expected<void, std::string> StepTheTrainerMenu(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (Inside(context, SmallWindow))
-        runtime.ui.mouseOnUi = 1;
+        context.world.GameUi().mouseOnUi = 1;
     const std::optional<std::size_t> pressed = PressedButton(context, MenuFirstTop, MenuStep);
     if (!pressed)
     {
-        if (!Inside(context, SmallClose) || !runtime.mouse.pendingClick)
+        if (!Inside(context, SmallClose) || !context.world.Mouse().pendingClick)
             return {};
-        ConsumeTheClick(runtime.mouse);
+        ConsumeTheClick(context.world.Mouse());
         auto closed = CloseTheTrainer(context.world, context.inventory, context.sendNpcWindow);
         if (!closed.HasValue())
             return Core::Unexpected(std::move(closed).Error());
         return {};
     }
-    ConsumeTheClick(runtime.mouse);
+    ConsumeTheClick(context.world.Mouse());
     if (*pressed == RecoveryButton)
     {
         // 0x449960.
-        runtime.panels.delegated.trainer = TrainerRecoveryMode;
+        context.world.Panels().delegated.trainer = TrainerRecoveryMode;
         return {};
     }
     if (*pressed != BoxButton)
         return {};
     // 0x449970: mode 3 and 0x6599a0(0x4000000, 0), which with mode 3 does not close the trainer.
-    runtime.panels.delegated.trainer = TrainerBoxMode;
+    context.world.Panels().delegated.trainer = TrainerBoxMode;
     auto opened = panels.Open(Ui::InventoryPanel);
     if (!opened.HasValue())
         return Core::Unexpected(std::move(opened).Error());
@@ -351,10 +350,9 @@ Core::Expected<void, std::string> StepTheTrainerMenu(const Ui::GameUiContext& co
 
 Core::Expected<void, std::string> StepThePetRecovery(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::MouseState& mouse = runtime.mouse;
+    Kernel::MouseState& mouse = context.world.Mouse();
     if (Inside(context, SmallWindow))
-        runtime.ui.mouseOnUi = 1;
+        context.world.GameUi().mouseOnUi = 1;
     const std::optional<std::size_t> pressed = PressedButton(context, RecoveryFirstTop, RecoveryStep);
     if (!pressed)
     {
@@ -398,14 +396,13 @@ Core::Expected<void, std::string> StepThePetRecovery(const Ui::GameUiContext& co
 
 Core::Expected<void, std::string> StepTheTrainerBox(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::MouseState& mouse = runtime.mouse;
+    Kernel::MouseState& mouse = context.world.Mouse();
     if (Inside(context, BoxWindow))
-        runtime.ui.mouseOnUi = 1;
+        context.world.GameUi().mouseOnUi = 1;
     if (Inside(context, MixButton) && mouse.pendingClick)
     {
         ConsumeTheClick(mouse);
-        const std::uint8_t kind = runtime.panels.delegated.field724584;
+        const std::uint8_t kind = context.world.Panels().delegated.field724584;
         if (kind == HorseMix || kind == RavenMix)
         {
             // 0x44d0c7..0x44d363 and 0x44d379..0x44d608: the C1 04 86 built byte by byte with the XOR32, in the clear.

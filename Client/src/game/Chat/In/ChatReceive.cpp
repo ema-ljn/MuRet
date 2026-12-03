@@ -212,7 +212,7 @@ Core::Expected<void, std::string> ApplyWhisper(const Protocol::Chat::Whisper& wh
     Chat::RememberTheWhisperSender(runtime.chat.whisperSenders, level, name);
     // 0x41ed10(0x26, 0, 0).
     if (runtime.chat.noticeSound)
-        runtime.RequestSound(WhisperSound);
+        context.world.RequestSound(WhisperSound);
     return AddMessage(context, name, text, Ui::WhisperMessage);
 }
 
@@ -237,7 +237,7 @@ Core::Expected<void, std::string> ApplyNotice(const Protocol::Chat::Notice& noti
         auto measure = MeasureOf(context, "0x554610");
         if (!measure.HasValue())
             return Core::Unexpected(measure.Error());
-        Ui::AddNotice(runtime.chat.area, *measure.Value(), runtime.hud.dcFont, text, 0);
+        Ui::AddNotice(runtime.chat.area, *measure.Value(), context.world.Hud().dcFont, text, 0);
         return {};
     }
     if (notice.type == SystemNotice)
@@ -263,7 +263,7 @@ Core::Expected<void, std::string> ApplyNotice(const Protocol::Chat::Notice& noti
         // 0x4c6645: sprintf to a 100-byte buffer, without a limit (Q-C514).
         const std::array<std::string_view, 1> arguments{text};
         const std::string line = Ui::PlaceArguments(format.Value(), arguments);
-        Ui::AddNotice(runtime.chat.area, *measure.Value(), runtime.hud.dcFont, line, 1);
+        Ui::AddNotice(runtime.chat.area, *measure.Value(), context.world.Hud().dcFont, line, 1);
         // 0x4c665f: 0x651680 with the packet's text, to the list of the guild window's notice.
         if (context.addTheGuildNotice == nullptr)
             return Core::Unexpected(std::string("0x4c665f: el aviso del gremio sin su ventana"));
@@ -277,8 +277,8 @@ Core::Expected<void, std::string> ApplyNotice(const Protocol::Chat::Notice& noti
     if (context.scene != Kernel::SceneId::Game)
         return {};
     const auto speed = static_cast<float>(static_cast<double>(notice.speed) * static_cast<double>(SlideSpeedStep));
-    Ui::QueueTheSlide(runtime.hud.slides, notice.byte4, notice.word6, text, notice.type - FirstSlideNotice, speed,
-                      Render::PackedColor{notice.color});
+    Ui::QueueTheSlide(context.world.Hud().slides, notice.byte4, notice.word6, text, notice.type - FirstSlideNotice,
+                      speed, Render::PackedColor{notice.color});
     return {};
 }
 
@@ -310,18 +310,18 @@ Core::Expected<void, std::string> ApplyOptionData(const Protocol::Player::Option
             }
         }
     }
-    runtime.ui.autoAttack = (data.flags & AutoAttackFlag) == AutoAttackFlag;
+    context.world.GameUi().autoAttack = (data.flags & AutoAttackFlag) == AutoAttackFlag;
     runtime.chat.noticeSound = (data.flags & NoticeSoundFlag) == NoticeSoundFlag;
     runtime.chat.slidesOn = (data.flags & SlidesOffFlag) != SlidesOffFlag;
     for (std::size_t slot = 0; slot < data.quickSlots.size(); ++slot)
-        runtime.hud.quickSlots.types[slot] = QuickSlotBase + data.quickSlots[slot];
+        context.world.Hud().quickSlots.types[slot] = QuickSlotBase + data.quickSlots[slot];
     // 0x4dd82c..0x4dd839: a byte IMUL: (pkt[0x12] >> 4) · 3, which does not go past 45.
     const auto rows = static_cast<std::uint8_t>((data.chatWindow >> NibbleShift) * RowsPerStep);
     if (rows == 0)
-        runtime.ui.chatModes.placement = 0;
+        context.world.GameUi().chatModes.placement = 0;
     else
     {
-        runtime.ui.chatModes.placement = 1;
+        context.world.GameUi().chatModes.placement = 1;
         // The log's vtable + 0x3c: 0x472020, +0x104.
         runtime.chat.log.rows = rows;
     }

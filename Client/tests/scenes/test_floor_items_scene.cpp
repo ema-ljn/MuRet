@@ -507,7 +507,7 @@ TEST(FloorItemsSceneTest, ArrivingPicksUpTheChosenItemByteByByte)
         const auto packet = Client::Protocol::Items::WritePickUp(sent.front());
         EXPECT_TRUE(SameBytes(Xor32Decode(packet.packet).Bytes(), Bytes({0xc1, 0x05, 0x22, 0x00, 0x07})));
         EXPECT_EQ(runtime.items.floor.pendingPickUp, 7);
-        EXPECT_EQ(runtime.mouse.updateTimeMax, 6);
+        EXPECT_EQ(stage->world.Mouse().updateTimeMax, 6);
 
         runtime.items.floor.chosen = 5;
         ASSERT_TRUE(Client::Items::PickUpTheFloorItem(stage->Moves(), {1100.0f, 2100.0f, 0.0f}, target,
@@ -625,7 +625,7 @@ TEST(FloorItemsSceneTest, TheDropResultReturnsOrRemovesTheCursorItem)
     cell.gridColumn = 2;
     cell.gridRow = 1;
     cell.occupied = 1;
-    stage->world.Runtime().mouse.pendingClick = true;
+    stage->world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(stage->Moves(), 10).HasValue());
     stage->world.Runtime().items.floor.pendingDrop = 22;
 
@@ -635,7 +635,7 @@ TEST(FloorItemsSceneTest, TheDropResultReturnsOrRemovesTheCursorItem)
     EXPECT_EQ(cell.id, Potion);
     EXPECT_EQ(stage->world.Runtime().items.floor.pendingDrop, -1);
 
-    stage->world.Runtime().mouse.pendingClick = true;
+    stage->world.Mouse().pendingClick = true;
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid(stage->Moves(), 10).HasValue());
     const auto dropped = Client::Items::In::ApplyDropResult({.result = 1, .slot = 22}, stage->Resources());
     ASSERT_TRUE(dropped.HasValue()) << dropped.Error();
@@ -651,7 +651,7 @@ TEST(FloorItemsSceneTest, TheStatFruitChangesTheStatAndWarns)
     auto stage = StageIn(0);
     Client::Kernel::OwnCharacterRecord& own = stage->world.OwnCharacter();
     own.vitality = 40;
-    stage->world.Runtime().ui.field5767954 = 10;
+    stage->world.GameUi().field5767954 = 10;
     const CrtRandom expected = Advanced(stage->cloth.random, Own);
     ASSERT_TRUE(Client::Items::In::ApplyStatFruit({.result = 0, .points = 3, .stat = 1}, stage->world,
                                                   stage->cloth.random, &stage->texts)
@@ -659,18 +659,18 @@ TEST(FloorItemsSceneTest, TheStatFruitChangesTheStatAndWarns)
     EXPECT_EQ(stage->cloth.random.State(), expected.State());
     EXPECT_EQ(own.vitality, 43);
     EXPECT_EQ(own.addedPoints, 3);
-    EXPECT_EQ(Client::Ui::DialogRow(stage->world.Runtime().dialogBox, 0), "vitalidad 3 sumados");
-    EXPECT_EQ(stage->world.Runtime().ui.field5767954, 0);
+    EXPECT_EQ(Client::Ui::DialogRow(stage->world.DialogBox(), 0), "vitalidad 3 sumados");
+    EXPECT_EQ(stage->world.GameUi().field5767954, 0);
 
     ASSERT_TRUE(Client::Items::In::ApplyStatFruit({.result = 3, .points = 2, .stat = 3}, stage->world,
                                                   stage->cloth.random, &stage->texts)
                     .HasValue());
     EXPECT_EQ(own.levelUpPoints, 2);
 
-    stage->world.Runtime().ui.field5767954 = 10;
+    stage->world.GameUi().field5767954 = 10;
     ASSERT_TRUE(
         Client::Items::In::ApplyStatFruit({.result = 1}, stage->world, stage->cloth.random, &stage->texts).HasValue());
-    EXPECT_EQ(stage->world.Runtime().ui.field5767954, 0);
+    EXPECT_EQ(stage->world.GameUi().field5767954, 0);
 }
 
 // 07 Q-C1240: of a short 22, 23 or 2C, only what the original writes on all its paths. 0x4d10b9 releases the request;
@@ -681,12 +681,12 @@ TEST(FloorItemsSceneTest, TheShortRepliesReleaseOnlyTheirWaits)
     auto stage = StageIn(0);
     Client::Kernel::WorldRuntime& runtime = stage->world.Runtime();
     runtime.items.floor.pendingPickUp = 5;
-    runtime.ui.field5767954 = 10;
+    stage->world.GameUi().field5767954 = 10;
     Client::Items::In::ApplyShortPickUpResult(stage->world);
     EXPECT_EQ(runtime.items.floor.pendingPickUp, -1);
-    EXPECT_EQ(runtime.ui.field5767954, 10);
+    EXPECT_EQ(stage->world.GameUi().field5767954, 10);
     Client::Items::In::ApplyShortStatFruit(stage->world);
-    EXPECT_EQ(runtime.ui.field5767954, 0);
+    EXPECT_EQ(stage->world.GameUi().field5767954, 0);
 
     for (const std::optional<std::uint8_t> result :
          {std::optional<std::uint8_t>{}, std::optional<std::uint8_t>{std::uint8_t{0}}})
@@ -742,10 +742,10 @@ TEST(FloorItemsSceneTest, TheReturnToSelectionClearsThePickUpRequest)
 {
     auto stage = StageIn(0);
     stage->world.Runtime().items.floor.pendingPickUp = 7;
-    stage->world.Runtime().ui.field5767954 = 10;
+    stage->world.GameUi().field5767954 = 10;
     ASSERT_TRUE(Client::Session::ApplyReturnToSelection(stage->Resources()).HasValue());
     EXPECT_EQ(stage->world.Runtime().items.floor.pendingPickUp, -1);
-    EXPECT_EQ(stage->world.Runtime().ui.field5767954, 0);
+    EXPECT_EQ(stage->world.GameUi().field5767954, 0);
 }
 
 // The floor name (0x5ba790) on a GameHudContext with synthetic Item.bmd and Text.bmd.

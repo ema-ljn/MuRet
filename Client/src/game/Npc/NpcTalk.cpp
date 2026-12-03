@@ -140,7 +140,7 @@ Core::Expected<Actors::ActorStopContext, std::string> StopContextForHero(const K
 Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const Movement::HeroMovementContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::MouseState& mouse = runtime.mouse;
+    Kernel::MouseState& mouse = context.world.Mouse();
     mouse.updateTimeMax = ArrivalMouseUpdateTimeMax;
     // 0x5674d2..0x5674ed: outside an active Crywolf (0x435a00 && 0x4303c0), 0x4f2250 and +0x378 at 0 (on MoveHero's
     // arrival the hero is already stopped: 0x4f2250 picks the action again and spends its rand() suffix).
@@ -156,17 +156,17 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
         hero.movement = 0;
     }
     // 0x5674f4: with no chosen NPC, nothing more (0x56ab0c).
-    if (runtime.chosenNpc.index == -1)
+    if (context.world.ChosenNpc().index == -1)
         return {};
-    if (runtime.chosenNpc.index < 0 ||
-        static_cast<std::size_t>(runtime.chosenNpc.index) >= context.world.Actors().size())
-        return Core::Unexpected(
-            std::format("0x567502: el NPC elegido {} está fuera de la tabla de personajes", runtime.chosenNpc.index));
-    const Kernel::ActorState& npc = context.world.Actors()[static_cast<std::size_t>(runtime.chosenNpc.index)];
+    if (context.world.ChosenNpc().index < 0 ||
+        static_cast<std::size_t>(context.world.ChosenNpc().index) >= context.world.Actors().size())
+        return Core::Unexpected(std::format("0x567502: el NPC elegido {} está fuera de la tabla de personajes",
+                                            context.world.ChosenNpc().index));
+    const Kernel::ActorState& npc = context.world.Actors()[static_cast<std::size_t>(context.world.ChosenNpc().index)];
     // 0x56751b: a +0x376 below 0xcd goes straight to 0x569599 (0x6c8e54 at −1, without touching 0x6eeda8).
     if (npc.word376 < FirstTalkingNpc)
     {
-        runtime.chosenNpc.index = -1;
+        context.world.ChosenNpc().index = -1;
         return {};
     }
     // 0x567521..0x5675ed: the level (+0xe, unsigned) of the own record, opened and closed through the table.
@@ -184,9 +184,9 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
         return SayIt(context, Crt::Sprintf(format.Value(), LevelLimit), Ui::SystemMessage, "0x567639");
     }
     const std::uint16_t word = npc.word376;
-    runtime.panels.field78abb09 =
+    context.world.Panels().field78abb09 =
         (word == FirstFlaggedNpc || word == SecondFlaggedNpc || word == ThirdFlaggedNpc) ? 1 : 0;
-    runtime.panels.repairMode = 0;
+    context.world.Panels().repairMode = 0;
     // 0x567672..0x567697: the quest window (panel 8) closes with 0x65cae0(8, 0), which sends the C1 03 31.
     {
         Ui::PanelRegistry panels(context.world, context.random);
@@ -212,7 +212,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
             return Core::Unexpected(std::move(text).Error());
         if (auto said = SayIt(context, text.Value(), Ui::ErrorMessage, "0x567add"); !said.HasValue())
             return said;
-        runtime.chosenNpc.index = -1;
+        context.world.ChosenNpc().index = -1;
         return {};
     }
     if (crywolf)
@@ -244,7 +244,7 @@ Core::Expected<void, std::string> TalkToTheNpc(Kernel::ActorState& hero, const M
         return sent;
     // 0x569573..0x56959b.
     runtime.quest.byte6eeda8 = npc.word376 == QuestDialogNpc ? 1 : 0;
-    runtime.chosenNpc.index = -1;
+    context.world.ChosenNpc().index = -1;
     return {};
 }
 } // namespace Client::Npc

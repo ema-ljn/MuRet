@@ -219,12 +219,12 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
         .items = context.items,
         .setOptions = context.setOptions,
         .map = context.world.CurrentMap(),
-        .logoutRequested = runtime.ui.logoutRequested,
+        .logoutRequested = context.world.GameUi().logoutRequested,
         .warehouseOpen = panels.IsOpen(Ui::WarehousePanel),
         .log = runtime.chat.log,
-        .macros = runtime.chatInput.macros,
-        .overlayMode = runtime.panels.overlayMode,
-        .helpItem = runtime.panels.helpItem,
+        .macros = context.world.ChatInput().macros,
+        .overlayMode = context.world.Panels().overlayMode,
+        .helpItem = context.world.Panels().helpItem,
         .setLabel = &context.world.ItemSets().byte9305,
         .signsShown = &runtime.personalShop.signsShown,
         .ownLevel = [&context]() -> std::uint16_t
@@ -289,7 +289,7 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
             return Core::Unexpected(added.Error());
     }
     if (outcome.Value().sound)
-        runtime.RequestSound(Ui::ChatButtonSound);
+        context.world.RequestSound(Ui::ChatButtonSound);
     return outcome;
 }
 
@@ -309,7 +309,7 @@ Core::Expected<std::string, std::string> FilteredOf(const GameChatContext& conte
 Core::Expected<void, std::string> SayInTheChat(const GameChatContext& context, std::string_view said)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::ChatInputState& input = runtime.chatInput;
+    Ui::ChatInputState& input = context.world.ChatInput();
     const Kernel::ActorState& hero = context.world.Hero();
     if (input.brake > BrakeLimit)
         return {};
@@ -362,7 +362,7 @@ namespace
 Core::Expected<bool, std::string> MayWhisper(const GameChatContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const Ui::ChatInputState& input = runtime.chatInput;
+    const Ui::ChatInputState& input = context.world.ChatInput();
     {
         const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
         if (context.world.OwnCharacter().level >= WhisperLevel)
@@ -390,7 +390,7 @@ Core::Expected<void, std::string> WhisperIt(const GameChatContext& context, std:
     if (!allowed.Value())
         return {};
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::ChatInputState& input = runtime.chatInput;
+    Ui::ChatInputState& input = context.world.ChatInput();
     const Kernel::ActorState& hero = context.world.Hero();
     if (!Ui::ContainsLikeTheOriginal(Actors::HeroNameOf(hero), WebzenWord))
     {
@@ -410,7 +410,7 @@ Core::Expected<void, std::string> WhisperIt(const GameChatContext& context, std:
 // (everything except a command that handled it).
 Core::Expected<bool, std::string> SayWhatWasTyped(const GameChatContext& context)
 {
-    Ui::ChatInputState& input = context.world.Runtime().chatInput;
+    Ui::ChatInputState& input = context.world.ChatInput();
     auto command = RunTheCommand(context, Ui::CStringOf(input.messageBuffer), false);
     if (!command.HasValue())
         return Core::Unexpected(command.Error());
@@ -448,8 +448,7 @@ Core::Expected<void, std::string> SendRaw(const GameChatContext* chat, Protocol:
 
 Core::Expected<void, std::string> TypeInTheGameChat(const GameChatContext& context, std::string_view typed)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::ChatInputState& input = runtime.chatInput;
+    Ui::ChatInputState& input = context.world.ChatInput();
     constexpr std::string_view Keys{"\t\r\b", 3};
     std::string_view rest = typed;
     while (!rest.empty())
@@ -459,7 +458,7 @@ Core::Expected<void, std::string> TypeInTheGameChat(const GameChatContext& conte
         // (0x467b10) passes the Enter to its parent and, with a parent, the Tab to the EDIT of +0x98
         // (0x467cdf..0x467d28; only the write-a-letter one links them, CL9 milestone 10). Without the one of +0x98, the
         // Tab does nothing (P-C181).
-        const bool oldEdit = Ui::HasAnOldEditFocused(runtime.oldWindows, input.focus);
+        const bool oldEdit = Ui::HasAnOldEditFocused(context.world.OldWindows(), input.focus);
         // The dialogs' EDIT with the focus: the one of [0x5763504] (the serial number input, milestone 11; the guild
         // name of window 2, CL9 milestone 8) or the one of [0x5763508] (the number of the 0x7d, CL9 milestone 8). The
         // same subclass, with the filter of +0x4c.
@@ -476,7 +475,7 @@ Core::Expected<void, std::string> TypeInTheGameChat(const GameChatContext& conte
         if (const std::string_view run = rest.substr(0, key); !run.empty())
         {
             if (oldEdit)
-                Ui::TypeInTheOldEdit(runtime.oldWindows, run);
+                Ui::TypeInTheOldEdit(context.world.OldWindows(), run);
             else
                 Ui::TypeInTheChat(input, run);
         }
@@ -487,12 +486,12 @@ Core::Expected<void, std::string> TypeInTheGameChat(const GameChatContext& conte
         if (oldEdit)
         {
             if (pressed == Input::EnterChar)
-                Ui::PressEnterInTheOldEdit(runtime.oldWindows);
+                Ui::PressEnterInTheOldEdit(context.world.OldWindows());
             else if (pressed == Input::BackspaceChar)
-                Ui::BackspaceInTheOldEdit(runtime.oldWindows);
+                Ui::BackspaceInTheOldEdit(context.world.OldWindows());
             else if (pressed == Input::TabChar)
-                Ui::ApplyKeyToTheOldEdit(runtime.oldWindows, Ui::OldEditKey::Tab, false, false, context.clipboard,
-                                         context.measure, &runtime.ui.focusedList);
+                Ui::ApplyKeyToTheOldEdit(context.world.OldWindows(), Ui::OldEditKey::Tab, false, false,
+                                         context.clipboard, context.measure, &context.world.GameUi().focusedList);
             continue;
         }
         if (Ui::OldEdit* edit = Ui::ChatEditWithFocus(input); edit != nullptr && !edit->compositionText.empty())
@@ -510,13 +509,13 @@ Core::Expected<void, std::string> TypeInTheGameChat(const GameChatContext& conte
                 Ui::BackspaceInTheChat(input);
                 continue;
             }
-            if (pressed == Input::EnterChar && runtime.oldWindows.windowList.list.armed == 1)
+            if (pressed == Input::EnterChar && context.world.OldWindows().windowList.list.armed == 1)
                 continue;
         }
         if (pressed == Input::TabChar)
         {
-            if (Ui::PressTabInTheChat(input, runtime.ui.chatOpen, &runtime.ui.focusedList))
-                runtime.RequestSound(Ui::ChatButtonSound);
+            if (Ui::PressTabInTheChat(input, context.world.GameUi().chatOpen, &context.world.GameUi().focusedList))
+                context.world.RequestSound(Ui::ChatButtonSound);
         }
         else if (pressed == Input::EnterChar)
         {
@@ -532,8 +531,7 @@ Core::Expected<void, std::string> TypeInTheGameChat(const GameChatContext& conte
 Core::Expected<void, std::string> TypeTheGameInput(const GameChatContext& context,
                                                    std::span<const Input::TextInputEvent> events)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::ChatInputState& input = runtime.chatInput;
+    Ui::ChatInputState& input = context.world.ChatInput();
     for (const Input::TextInputEvent& event : events)
     {
         if (event.kind == Input::TextInputEvent::Kind::Text)
@@ -542,12 +540,12 @@ Core::Expected<void, std::string> TypeTheGameInput(const GameChatContext& contex
                 return typed;
             continue;
         }
-        const bool oldEdit = Ui::HasAnOldEditFocused(runtime.oldWindows, input.focus);
+        const bool oldEdit = Ui::HasAnOldEditFocused(context.world.OldWindows(), input.focus);
         Ui::OldEdit* chatEdit = Ui::ChatEditWithFocus(input);
         if (event.kind == Input::TextInputEvent::Kind::Composition)
         {
             if (oldEdit)
-                Ui::SetTheOldEditComposition(runtime.oldWindows, event.text, event.compositionStart,
+                Ui::SetTheOldEditComposition(context.world.OldWindows(), event.text, event.compositionStart,
                                              event.compositionLength);
             else if (chatEdit != nullptr)
                 Ui::SetTheEditComposition(*chatEdit, event.text, event.compositionStart, event.compositionLength);
@@ -557,10 +555,10 @@ Core::Expected<void, std::string> TypeTheGameInput(const GameChatContext& contex
         if (oldEdit)
         {
             if (event.key == Input::Key::Enter)
-                Ui::PressEnterInTheOldEdit(runtime.oldWindows);
+                Ui::PressEnterInTheOldEdit(context.world.OldWindows());
             else if (editKey)
-                Ui::ApplyKeyToTheOldEdit(runtime.oldWindows, *editKey, event.shift, event.ctrl, context.clipboard,
-                                         context.measure, &runtime.ui.focusedList);
+                Ui::ApplyKeyToTheOldEdit(context.world.OldWindows(), *editKey, event.shift, event.ctrl,
+                                         context.clipboard, context.measure, &context.world.GameUi().focusedList);
             continue;
         }
         // SDL delivers keys during the preedit. The EDIT's same guard avoids editing or sending before the commit; this
@@ -589,8 +587,8 @@ Core::Expected<void, std::string> TypeTheGameInput(const GameChatContext& contex
 Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::GameUiState& ui = runtime.ui;
-    Ui::ChatInputState& input = runtime.chatInput;
+    Ui::GameUiState& ui = context.world.GameUi();
+    Ui::ChatInputState& input = context.world.ChatInput();
     const Kernel::ActorState& hero = context.world.Hero();
     // 0x4b50c0..0x4b5106: in Chaos Castle outside the safe zone, nothing; if not, 0x5763588 at 1, the Enter the dialogs
     // read (0x6263df and 0x62da58). The scene is 5; with 0x77f3b68, the guild sign-up field (CL9 milestone 8), nothing
@@ -601,9 +599,9 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     ui.enterPressed = true;
     if (input.dialogFieldOn)
         return {};
-    if (std::ranges::find(EnterBlockingDialogs, runtime.dialogs.current) != EnterBlockingDialogs.end())
+    if (std::ranges::find(EnterBlockingDialogs, context.world.Dialogs().current) != EnterBlockingDialogs.end())
         return {};
-    if (runtime.panels.field78abb00 == EnterBlockingField)
+    if (context.world.Panels().field78abb00 == EnterBlockingField)
         return {};
     {
         Ui::PanelRegistry panels(context.world, context.random);
@@ -617,7 +615,7 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     // the modal box (0x5762ebc) above all (the last of +0x84) or with a non-modal box (+0xb8 of [0x5763514], 0x4918a0)
     // above all. 0x4b533d..0x4b5360: with the focus outside the game window, 0x467360 saves the IME's mode, which MuRet
     // does not have.
-    const Ui::OldWindowManager& old = runtime.oldWindows;
+    const Ui::OldWindowManager& old = context.world.OldWindows();
     if (old.windowList.list.armed == 1)
         return {};
     const std::int32_t top = Ui::LastOldWindow(old);
@@ -644,9 +642,9 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
         if (ui.chatOpen)
         {
             ui.chatOpen = false;
-            Ui::ShowTheChatFields(input, Hide, &runtime.ui.focusedList);
+            Ui::ShowTheChatFields(input, Hide, &context.world.GameUi().focusedList);
         }
-        else if (runtime.dialogs.current == MoneyDialog)
+        else if (context.world.Dialogs().current == MoneyDialog)
         {
             // 0x4b54e1..0x4b5513: the vtable + 0x4c of the EDIT of [0x5763504] with 0 (empty) and SetFocus of the game
             // window ([0x5763544]). The 0x73's draw gives the focus back to the EDIT in the next frame (0x6308b8).
@@ -656,10 +654,10 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
         else
         {
             // 0x4b5515..0x4b554d: 0x77f31c0 at 0 belongs to the input without an EDIT (0x6c7b8c at 0).
-            runtime.chatInput.dialogFieldLimit = ClosedDialogFieldLimit;
+            context.world.ChatInput().dialogFieldLimit = ClosedDialogFieldLimit;
             input.fieldCount = Ui::ChatFieldCount;
-            runtime.chatInput.moneyField = 0;
-            Ui::ShowTheChatFields(input, ShowFocused, &runtime.ui.focusedList);
+            context.world.ChatInput().moneyField = 0;
+            Ui::ShowTheChatFields(input, ShowFocused, &context.world.GameUi().focusedList);
             ui.chatOpen = true;
         }
         return {};
@@ -669,9 +667,9 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     // number (atoi to 0x77f3b6c) and is not said; then the vtable + 0x4c of the EDIT of [0x5763504] with 0 (empty), the
     // + 4 with 3 (hidden, ShowWindow(SW_HIDE): with the focus on it, the focus goes back to the game window, *inferred*
     // as in Ui::ShowTheChatFields) and the jump to 0x4b8886.
-    if (runtime.chatInput.moneyField != 0)
+    if (context.world.ChatInput().moneyField != 0)
     {
-        runtime.chatInput.typedMoney = Crt::Atoi(Ui::CStringOf(input.messageBuffer));
+        context.world.ChatInput().typedMoney = Crt::Atoi(Ui::CStringOf(input.messageBuffer));
         HideTheDialogEdit(input);
         ForgetWhatWasTyped(runtime, input, ui);
         return {};
@@ -700,7 +698,7 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
         runtime.chat.area.firstShown = Ui::FirstShownRow;
     // 0x4b884b..0x4b8883.
     Ui::SetTheChatFields(input, std::string_view{}, std::nullopt);
-    Ui::ShowTheChatFields(input, Hide, &runtime.ui.focusedList);
+    Ui::ShowTheChatFields(input, Hide, &context.world.GameUi().focusedList);
     Ui::ScrollTheLog(runtime.chat.log, ui.chatModes, ScrollAfterSaying);
     ForgetWhatWasTyped(runtime, input, ui);
     return {};
@@ -709,12 +707,11 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
 Core::Expected<void, std::string> SayTheMacros(const GameChatContext& context,
                                                const std::array<bool, Tables::MacroCount>& pressed)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     for (std::size_t macro = 0; macro < Tables::MacroCount; ++macro)
     {
         if (!pressed[macro])
             continue;
-        const std::string text = runtime.chatInput.macros[macro];
+        const std::string text = context.world.ChatInput().macros[macro];
         auto command = RunTheCommand(context, text, true);
         if (!command.HasValue())
             return Core::Unexpected(command.Error());
@@ -728,7 +725,7 @@ Core::Expected<void, std::string> SayTheMacros(const GameChatContext& context,
         if (auto chat = SayInTheChat(context, said.Value()); !chat.HasValue())
             return chat;
         // 0x5a1ea1.
-        runtime.hud.macroTime = Ui::MacroLockSteps;
+        context.world.Hud().macroTime = Ui::MacroLockSteps;
     }
     return {};
 }

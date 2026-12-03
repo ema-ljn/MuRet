@@ -260,7 +260,7 @@ TEST_P(ShopSignsTest, TheMeasureCountsTheRows)
 // projection is needed.
 TEST_P(ShopSignsTest, WithoutSignsNothingHappens)
 {
-    Runtime().panels.inventory = 1;
+    m_world->Panels().inventory = 1;
     ASSERT_TRUE(Draw(false, false, false).HasValue());
     EXPECT_TRUE(Texts().empty());
     EXPECT_EQ(Shops().signBlink, 0);
@@ -320,7 +320,7 @@ TEST_P(ShopSignsTest, OnAWiderScreenTheSignIsInPixels)
 TEST_P(ShopSignsTest, TheWorldWidthDrawsItsQueries)
 {
     Sign(Seller, "Brezal", "Arcos");
-    Runtime().panels.inventory = 1;
+    m_world->Panels().inventory = 1;
     ASSERT_TRUE(Draw().HasValue());
     EXPECT_EQ(Draws(m_random), 2);
     Shops().signsShown = 0;
@@ -420,9 +420,9 @@ TEST_P(ShopSignsTest, TheChosenSignBlinksWithTheShopCommand)
     Sign(Seller, "Brezal", "Arcos");
     Sign(Buyer, "Cardon", "").hovered = 1;
     m_world->Actors()[Buyer].position.x = -200.0f;
-    Runtime().selectedTargets[2] = static_cast<std::int32_t>(Seller);
-    Runtime().panels.delegated.commands = 1;
-    Runtime().panels.delegated.commandsWindow.chosen = 2;
+    m_world->SelectedTargets()[2] = static_cast<std::int32_t>(Seller);
+    m_world->Panels().delegated.commands = 1;
+    m_world->Panels().delegated.commandsWindow.chosen = 2;
 
     std::vector<int> hovered;
     for (int frame = 0; frame < 9; ++frame)
@@ -452,13 +452,13 @@ TEST_P(ShopSignsTest, TheChosenSignBlinksWithTheShopCommand)
         return Shops().titles[Seller].hovered;
     };
     EXPECT_EQ(hoveredAfter(), 1);
-    Runtime().panels.delegated.commandsWindow.chosen = 1;
+    m_world->Panels().delegated.commandsWindow.chosen = 1;
     EXPECT_EQ(hoveredAfter(), 0);
-    Runtime().panels.delegated.commandsWindow.chosen = 2;
-    Runtime().panels.delegated.commands = 0;
+    m_world->Panels().delegated.commandsWindow.chosen = 2;
+    m_world->Panels().delegated.commands = 0;
     EXPECT_EQ(hoveredAfter(), 0);
-    Runtime().panels.delegated.commands = 1;
-    Runtime().selectedTargets[2] = -1;
+    m_world->Panels().delegated.commands = 1;
+    m_world->SelectedTargets()[2] = -1;
     EXPECT_EQ(hoveredAfter(), 0);
 }
 

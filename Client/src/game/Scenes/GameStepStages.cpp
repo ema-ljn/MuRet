@@ -101,7 +101,7 @@ StageResult PlaceTheCursorRequests(GameFrame& frame)
 StageResult SendTheChatRoomOrders(GameFrame& frame)
 {
     if (frame.context.world != nullptr)
-        Messenger::FlushTheChatRoomOrders(frame.context.world->Runtime().oldWindows.chatRooms, frame.session);
+        Messenger::FlushTheChatRoomOrders(frame.context.world->OldWindows().chatRooms, frame.session);
     return FrameFlow::Next;
 }
 

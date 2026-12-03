@@ -235,7 +235,7 @@ protected:
 
     void Choose(std::int32_t index)
     {
-        game->world.Runtime().selectedTargets[Chosen] = index;
+        game->world.SelectedTargets()[Chosen] = index;
     }
 
     // The packet in clear, without the XOR32, and that it goes in C3.
@@ -305,14 +305,14 @@ TEST_P(SocialRequestsTest, AFarChosenOrAnOpenShopSendsNoTrade)
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 2 * CellRandoms).State());
 
     Choose(1);
-    game->world.Runtime().panels.personalShop = 1;
+    game->world.Panels().personalShop = 1;
     m_random = CrtRandom(Seed);
     outcome = Client::Social::RequestATrade(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
     EXPECT_TRUE(outcome.Value().handled);
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 4 * CellRandoms).State());
 
-    game->world.Runtime().panels.personalShop = 0;
+    game->world.Panels().personalShop = 0;
     game->world.Runtime().drawingEnabled = false;
     outcome = Client::Social::RequestATrade(Context());
     ASSERT_TRUE(outcome.HasValue()) << outcome.Error();
@@ -339,7 +339,7 @@ TEST_P(SocialRequestsTest, OnlyTheLeaderInvites)
 {
     Choose(1);
     auto& runtime = game->world.Runtime();
-    runtime.hud.partyCount = 2;
+    game->world.Hud().partyCount = 2;
     Name(runtime.party.slots[0].name, "Zorzal");
     Name(runtime.party.slots[1].name, "Tejon");
     auto outcome = Client::Social::RequestAParty(Context());
@@ -406,7 +406,7 @@ TEST_P(SocialRequestsTest, PurchaseAsksTheChosenWithoutTheCells)
 TEST_P(SocialRequestsTest, PurchaseStopsWithAnOpenPanel)
 {
     Choose(1);
-    auto& panels = game->world.Runtime().panels;
+    auto& panels = game->world.Panels();
     const auto blocked = [&](std::uint8_t& open, int randoms)
     {
         open = 1;
@@ -510,7 +510,7 @@ protected:
         texts[Client::Chat::DuelBusyText] = "otro duelo";
         m_texts = Client::Tests::MakeTextTable(texts);
         game->world.OwnCharacter().level = 50;
-        game->world.Runtime().panels.delegated.commands = 1;
+        game->world.Panels().delegated.commands = 1;
     }
 
     Client::Chat::GameChatContext ChatContext()
@@ -525,11 +525,10 @@ protected:
     // The window's step with the mouse away from it, the command and the chosen one, and the right click.
     Client::Core::Expected<void, std::string> RightClick(std::int32_t command, std::int32_t chosen)
     {
-        Client::Kernel::WorldRuntime& runtime = game->world.Runtime();
-        runtime.panels.delegated.commandsWindow.chosen = command;
+        game->world.Panels().delegated.commandsWindow.chosen = command;
         Choose(chosen);
-        runtime.ui.rightClick = true;
-        runtime.ui.rightDown = true;
+        game->world.GameUi().rightClick = true;
+        game->world.GameUi().rightDown = true;
         const Client::Chat::GameChatContext chat = ChatContext();
         return Client::Hud::StepTheCommandsWindow(Client::Ui::GameUiContext{
             .world = game->world, .random = m_random, .input = m_input, .mouseX = 10, .mouseY = 10, .chat = &chat});
@@ -537,7 +536,7 @@ protected:
 
     Client::Ui::CommandsWindowState& Window()
     {
-        return game->world.Runtime().panels.delegated.commandsWindow;
+        return game->world.Panels().delegated.commandsWindow;
     }
 
     [[nodiscard]] std::string LastMessage() const
@@ -557,7 +556,7 @@ TEST_P(CommandsWindowTest, TheTradeCommandAsksTheChosenAndClosesTheWindow)
 {
     ASSERT_TRUE(RightClick(1, 2).HasValue());
     EXPECT_EQ(Window().target, -1);
-    EXPECT_TRUE(game->world.Runtime().ui.rightClick) << "sin destino, el clic no se gasta";
+    EXPECT_TRUE(game->world.GameUi().rightClick) << "sin destino, el clic no se gasta";
     EXPECT_TRUE(m_sent.empty());
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 4 * CellRandoms).State());
 
@@ -566,9 +565,9 @@ TEST_P(CommandsWindowTest, TheTradeCommandAsksTheChosenAndClosesTheWindow)
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     ExpectSent(0, {0xc1, 0x05, 0x36, 0x04, 0x56});
     EXPECT_EQ(LastMessage(), "pediste comerciar con Brezal");
-    EXPECT_FALSE(game->world.Runtime().ui.rightClick);
-    EXPECT_FALSE(game->world.Runtime().ui.rightDown);
-    EXPECT_EQ(game->world.Runtime().panels.delegated.commands, 0);
+    EXPECT_FALSE(game->world.GameUi().rightClick);
+    EXPECT_FALSE(game->world.GameUi().rightDown);
+    EXPECT_EQ(game->world.Panels().delegated.commands, 0);
     EXPECT_EQ(Window().chosen, -1);
     EXPECT_EQ(Window().target, -1);
     EXPECT_EQ(
@@ -584,7 +583,7 @@ TEST_P(CommandsWindowTest, TheTradeCommandRefusesALowLevelOrAShop)
     ASSERT_TRUE(RightClick(1, 1).HasValue());
     EXPECT_EQ(LastMessage(), "nivel bajo");
     EXPECT_EQ(Window().chosen, -1);
-    EXPECT_EQ(game->world.Runtime().panels.delegated.commands, 1);
+    EXPECT_EQ(game->world.Panels().delegated.commands, 1);
 
     game->world.OwnCharacter().level = 6;
     Client::Social::AddShopTitle(game->world, NearKey, 1, "Arcos");
@@ -599,7 +598,7 @@ TEST_P(CommandsWindowTest, TheShopCommandAsksForTheItems)
 {
     ASSERT_TRUE(RightClick(2, 1).HasValue());
     ExpectSent(0, {0xc1, 0x10, 0x3f, 0x05, 0x04, 0x56, 'B', 'r', 'e', 'z', 'a', 'l', 0, 0, 0, 0});
-    EXPECT_EQ(game->world.Runtime().panels.delegated.commands, 0);
+    EXPECT_EQ(game->world.Panels().delegated.commands, 0);
 }
 
 // 0x4061d3..0x406275 and 0x4072df (the 3 and the 10): outside the party, the 3 invites (the 40 and warning 476, the
@@ -613,10 +612,10 @@ TEST_P(CommandsWindowTest, ThePartyCommandsInviteOrFollow)
     ExpectSent(0, {0xc1, 0x05, 0x40, 0x04, 0x56});
     EXPECT_EQ(LastMessage(), "invitaste a Brezal");
     EXPECT_EQ(Window().chosen, 3);
-    EXPECT_EQ(game->world.Runtime().panels.delegated.commands, 1);
+    EXPECT_EQ(game->world.Panels().delegated.commands, 1);
 
     Client::Kernel::WorldRuntime& runtime = game->world.Runtime();
-    runtime.hud.partyCount = 2;
+    game->world.Hud().partyCount = 2;
     Name(runtime.party.slots[0].name, "Tejon");
     Name(runtime.party.slots[1].name, "Brezal");
     ASSERT_TRUE(RightClick(3, 1).HasValue());
@@ -631,8 +630,8 @@ TEST_P(CommandsWindowTest, ThePartyCommandsInviteOrFollow)
 TEST_P(CommandsWindowTest, TheWhisperAndTheDuelCommands)
 {
     ASSERT_TRUE(RightClick(4, 1).HasValue());
-    EXPECT_EQ(game->world.Runtime().chatInput.whisper.text.Value(), "Brezal");
-    EXPECT_TRUE(game->world.Runtime().ui.chatOpen);
+    EXPECT_EQ(game->world.ChatInput().whisper.text.Value(), "Brezal");
+    EXPECT_TRUE(game->world.GameUi().chatOpen);
 
     ASSERT_TRUE(RightClick(11, 1).HasValue());
     ExpectSent(0, {0xc1, 0x0f, 0xaa, 0x04, 0x56, 'B', 'r', 'e', 'z', 'a', 'l', 0, 0, 0, 0});
@@ -697,11 +696,10 @@ protected:
 
     Client::Core::Expected<void, std::string> RightClickWithModels(std::int32_t command, std::int32_t chosen)
     {
-        Client::Kernel::WorldRuntime& runtime = game->world.Runtime();
-        runtime.panels.delegated.commandsWindow.chosen = command;
+        game->world.Panels().delegated.commandsWindow.chosen = command;
         Choose(chosen);
-        runtime.ui.rightClick = true;
-        runtime.ui.rightDown = true;
+        game->world.GameUi().rightClick = true;
+        game->world.GameUi().rightDown = true;
         Client::Chat::GameChatContext chat = ChatContext();
         chat.models = &m_models;
         return Client::Hud::StepTheCommandsWindow(Client::Ui::GameUiContext{

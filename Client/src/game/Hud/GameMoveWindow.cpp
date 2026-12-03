@@ -173,14 +173,14 @@ Core::Expected<void, std::string> StepTheMoveWindow(const Ui::GameUiContext& con
     const std::int32_t y = context.mouseY;
     // 0x448619..0x448633.
     if (x >= 1 && x < columns.width + 1 && y >= 1 && y < bottom + 1)
-        runtime.ui.mouseOnUi = 1;
+        world.GameUi().mouseOnUi = 1;
     std::int32_t rowTop = rowHeight + FirstRowTop;
     for (const Tables::MoveRequirement& move : runtime.tables.moves)
     {
         const MoveCheck check = CheckTheMove(world, world.OwnRecordDepth(), context.random, move);
         // 0x44876c..0x4487a9.
         if (check.allowed && x >= 3 && x < columns.width - 2 && y >= rowTop && y < rowTop + rowHeight &&
-            runtime.mouse.leftHeld)
+            world.Mouse().leftHeld)
         {
             // 0x4487d7..0x4488d3: text 260, a space and the name of +4.
             if (context.chat == nullptr)
@@ -199,7 +199,7 @@ Core::Expected<void, std::string> StepTheMoveWindow(const Ui::GameUiContext& con
         rowTop += rowHeight;
     }
     // 0x448f43..0x448f81: the bottom row.
-    if (x >= 3 && x < columns.width - 2 && y >= bottom - rowHeight - 6 && y < bottom - 6 && runtime.mouse.leftHeld)
+    if (x >= 3 && x < columns.width - 2 && y >= bottom - rowHeight - 6 && y < bottom - 6 && world.Mouse().leftHeld)
         CloseTheWindow(runtime);
     return {};
 }
@@ -262,7 +262,7 @@ Core::Expected<void, std::string> DrawTheMoveWindow(Ui::GameHudContext& context)
         const MoveCheck check = CheckTheMove(world, context.ownRecordDepth, context.random, move);
         // 0x44955b..0x4495ef: the highlight under the mouse, if it passes and nobody grabbed the mouse (0x5762eb4).
         const bool hovered = mouseX >= 3 && mouseX < columns.width - 2 && mouseY >= y - 1 && mouseY < rowHeight - 1 + y;
-        if (hovered && check.allowed && runtime.ui.capture == 0)
+        if (hovered && check.allowed && world.GameUi().capture == 0)
         {
             sprites.SetColor(Highlight);
             sprites.ColorQuad(3.0f, static_cast<float>(y - 1), barWidth, rowSize);

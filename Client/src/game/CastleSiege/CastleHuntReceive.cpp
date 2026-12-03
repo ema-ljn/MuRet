@@ -32,9 +32,9 @@ Core::Expected<void, std::string> CastleUi::FailurePopup(const CastleReceiveCont
     const std::array<std::string, 1> lines{std::move(text).Value()};
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Chat::ChatMessages messages(runtime, *context.measure, [screen = context.screen] { return screen; });
-    auto popup =
-        Ui::PopUpThePanelDialog(runtime.panels.delegated.panelDialog, {.lines = lines, .flags = Ui::PanelDialogOk},
-                                *context.measure, runtime.hud.dcFont, messages, context.tick);
+    auto popup = Ui::PopUpThePanelDialog(context.world.Panels().delegated.panelDialog,
+                                         {.lines = lines, .flags = Ui::PanelDialogOk}, *context.measure,
+                                         context.world.Hud().dcFont, messages, context.tick);
     if (!popup.HasValue())
         return Core::Unexpected(std::move(popup).Error());
     return {};

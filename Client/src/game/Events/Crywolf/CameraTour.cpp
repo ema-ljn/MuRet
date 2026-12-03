@@ -317,7 +317,7 @@ private:
         if (sparks)
         {
             // 0x403ad5: 0x41ed10(0x243, 0, 0) (CL10).
-            m_context.world.Runtime().RequestSound(ArrivalSound);
+            m_context.world.RequestSound(ArrivalSound);
             if (auto emitted = Effects::CreateArrivalSparks(actor, m_context.world, m_context.random);
                 !emitted.HasValue())
                 return emitted;

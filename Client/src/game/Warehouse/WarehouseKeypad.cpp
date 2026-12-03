@@ -243,12 +243,12 @@ Core::Expected<void, std::string> Confirm(const Ui::GameUiContext& context, Ui::
         if (!std::ranges::equal(std::span(runtime.warehouseLock.typedNumber).first(npc.newPassword.size()),
                                 npc.newPassword))
         {
-            Ui::PushDialog(runtime.dialogs, WrongRepeatDialog);
+            Ui::PushDialog(context.world.Dialogs(), WrongRepeatDialog);
             return {};
         }
         npc.warehousePassword = static_cast<std::uint16_t>(TypedValue(runtime.warehouseLock.typedNumber) & 0xffff);
         runtime.warehouseLock.typedNumber.fill(0);
-        runtime.ui.field78abb20 = SetPasswordMode;
+        context.world.GameUi().field78abb20 = SetPasswordMode;
         return {};
     case 6:
     {
@@ -265,7 +265,7 @@ Core::Expected<void, std::string> Confirm(const Ui::GameUiContext& context, Ui::
         // 0x5e931c..0x5e9a88 (mode 1 and the modes outside 2..6): the type is the mode minus 1 (0x5e939a), the password
         // the atoi of the typed digits (0x5e9491) and the number, the first ten bytes of the chat message buffer
         // (0x7798bf8, 0x5e95b1..0x5e95d2; Q-C924).
-        const auto chat = std::as_bytes(std::span(runtime.chatInput.messageBuffer));
+        const auto chat = std::as_bytes(std::span(context.world.ChatInput().messageBuffer));
         Protocol::Npc::WarehouseNumber number{};
         std::ranges::copy_n(chat.begin(), static_cast<std::ptrdiff_t>(number.size()), number.begin());
         const auto type = static_cast<std::uint8_t>((mode - 1) & 0xff);
@@ -282,10 +282,10 @@ Core::Expected<void, std::string> PressTheKey(const Ui::GameUiContext& context, 
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::WarehouseLock& lock = runtime.warehouseLock;
     auto& typed = lock.typedNumber;
-    const std::int32_t mode = runtime.ui.field78abb20;
+    const std::int32_t mode = context.world.GameUi().field78abb20;
     const auto digits = static_cast<std::size_t>(DigitsOf(mode));
     // 0x41ed10(0x19, 0, 0) (CL10).
-    runtime.RequestSound(KeySound);
+    context.world.RequestSound(KeySound);
     const std::size_t length = TypedLength(typed);
     switch (key)
     {
@@ -296,7 +296,7 @@ Core::Expected<void, std::string> PressTheKey(const Ui::GameUiContext& context, 
         return {};
     case KeypadCancelKey:
         // 0x5e7cea.
-        runtime.ui.field78abb20 = 0;
+        context.world.GameUi().field78abb20 = 0;
         return {};
     case KeypadOkKey:
     {
@@ -307,11 +307,11 @@ Core::Expected<void, std::string> PressTheKey(const Ui::GameUiContext& context, 
         if (digits == PasswordDigits && typed[0] == typed[1] && typed[2] == typed[3] && typed[1] == typed[2])
         {
             typed.fill(0);
-            Ui::PushDialog(runtime.dialogs, SameDigitsDialog);
+            Ui::PushDialog(context.world.Dialogs(), SameDigitsDialog);
             return {};
         }
         // 0x5e7d60..0x5e7d79: the mode at 0 before the table.
-        runtime.ui.field78abb20 = 0;
+        context.world.GameUi().field78abb20 = 0;
         return Confirm(context, panels, mode);
     }
     default:
@@ -352,9 +352,9 @@ std::int32_t KeypadKeyAt(std::int32_t mouseX, std::int32_t mouseY)
 Core::Expected<bool, std::string> StepTheKeypad(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.ui.field78abb20 == 0)
+    if (context.world.GameUi().field78abb20 == 0)
         return false;
-    Kernel::MouseState& mouse = runtime.mouse;
+    Kernel::MouseState& mouse = context.world.Mouse();
     const std::int32_t key = KeypadKeyAt(context.mouseX, context.mouseY);
     if (mouse.pendingClick)
     {
@@ -378,7 +378,7 @@ Core::Expected<bool, std::string> StepTheKeypad(const Ui::GameUiContext& context
 Core::Expected<void, std::string> DrawTheKeypad(Ui::GameHudContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const std::int32_t mode = runtime.ui.field78abb20;
+    const std::int32_t mode = context.world.GameUi().field78abb20;
     if (mode == 0)
         return {};
     Render::SpriteBatch& sprites = context.sprites;

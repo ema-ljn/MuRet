@@ -308,11 +308,11 @@ Core::Expected<std::uint8_t, std::string> DrawTheButtonAndFrame(Ui::GameHudConte
     if (!panels.IsOpen(Ui::CharacterPanel))
     {
         if (!context.projecting)
-            runtime.panels.delegated.pet = 0;
+            context.world.Panels().delegated.pet = 0;
         return std::uint8_t{0};
     }
     Render::SpriteBatch& sprites = context.sprites;
-    const std::uint8_t pet = runtime.panels.delegated.pet;
+    const std::uint8_t pet = context.world.Panels().delegated.pet;
     Quad(sprites, pet == PetWindowOpen ? PetButtonOpenSlot : PetButtonSlot, PetButtonX, PetButtonY, PetButtonSize,
          PetButtonSize, 0.0f, 0.0f, PetButtonUv, PetButtonUv);
     const Ui::Point mouse = context.mouse;
@@ -325,8 +325,8 @@ Core::Expected<std::uint8_t, std::string> DrawTheButtonAndFrame(Ui::GameHudConte
         SetColors(context, HelpColors);
         DrawHelp(context, PetButtonLeft, PetButtonHelpY, Crt::Sprintf("%s", help.Value()));
     }
-    if (runtime.panels.delegated.pet != PetWindowOpen)
-        return runtime.panels.delegated.pet;
+    if (context.world.Panels().delegated.pet != PetWindowOpen)
+        return context.world.Panels().delegated.pet;
     const std::int32_t left = WindowLeftOf(panels);
     Ui::WindowDrawing::DrawTheWindowBack(sprites, left, 0);
     // 0x424ac9..0x424b34 and 0x424b3d..0x424ba6: the unselected tab first, then the selected one, rereading 0x723910 on
@@ -379,7 +379,7 @@ Core::Expected<std::uint8_t, std::string> DrawTheButtonAndFrame(Ui::GameHudConte
     Ui::WindowDrawing::DrawTitle(context, left + TitleLeft, TitleTop, title.Value());
     Ui::WindowDrawing::DrawCenteredText(context, left + HorseTabNameLeft, TabNameTop, horse.Value());
     Ui::WindowDrawing::DrawCenteredText(context, left + RavenTabNameLeft, TabNameTop, title.Value());
-    return runtime.panels.delegated.pet;
+    return context.world.Panels().delegated.pet;
 }
 
 // 0x4149b0(type, x, y, stats, orders): the horse (type 1, no orders, from 0x424e40) or the raven (the object's +0x444,

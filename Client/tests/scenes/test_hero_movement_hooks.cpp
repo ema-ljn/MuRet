@@ -166,7 +166,7 @@ public:
     // A click on 179, 116 that the window takes (0x6c8dcc already reached), with a walk that is sent.
     [[nodiscard]] HeroMovementContext GroundClick(const Client::Movement::IHeroMovementHooks* hooks)
     {
-        world->Runtime().mouse.updateTime = 6;
+        world->Mouse().updateTime = 6;
         HeroMovementContext context = Context(hooks);
         context.input.leftPressed = true;
         context.input.leftDown = true;
@@ -259,6 +259,6 @@ TEST(HeroMovementHooksTest, WithoutHooksTheStepDoesNotStart)
     ASSERT_FALSE(stepped.HasValue());
     EXPECT_NE(stepped.Error().find(NoHooksAddress), std::string::npos) << stepped.Error();
     EXPECT_EQ(tested.random.State(), before);
-    EXPECT_FALSE(tested.world->Runtime().mouse.pendingClick);
+    EXPECT_FALSE(tested.world->Mouse().pendingClick);
 }
 } // namespace

@@ -245,7 +245,7 @@ TEST(PetStatsTest, TheHoveredItemWritesTheTableUnlessTheTrainerHasTheEquipment)
             auto tested = std::make_unique<Pets>();
             tested->world.Runtime().items.hoveredCopy.id = 0x1a05;
             tested->world.Runtime().items.hoveredCopy.durability = 77;
-            tested->world.Runtime().panels.delegated.trainer = trainer;
+            tested->world.Panels().delegated.trainer = trainer;
             ASSERT_TRUE(tested->Reply({.pet = 0, .kind = 9, .slot = slot, .level = 7, .experience = 42}).HasValue());
             const bool written = trainer == 0 || slot >= 12;
             const PetStats& table = tested->Pet(0);
@@ -279,7 +279,7 @@ TEST(PetStatsTest, APetBeyondTheThirdIsDiscardedWhenItWrites)
         EXPECT_EQ(hovered->world.OwnRecordDepth(), 0);
 
         auto open = std::make_unique<Pets>();
-        open->world.Runtime().panels.delegated.pet = 2;
+        open->world.Panels().delegated.pet = 2;
         ASSERT_TRUE(open->Reply({.pet = pet, .kind = 0, .slot = 1, .level = 3, .experience = 9}).HasValue());
         EXPECT_EQ(open->Draws(), 0);
         EXPECT_EQ(open->Raven().level, 0);
@@ -290,7 +290,7 @@ TEST(PetStatsTest, APetBeyondTheThirdIsDiscardedWhenItWrites)
 
         auto trainer = std::make_unique<Pets>();
         trainer->world.Runtime().items.hoveredCopy.id = 0x1a05;
-        trainer->world.Runtime().panels.delegated.trainer = 1;
+        trainer->world.Panels().delegated.trainer = 1;
         ASSERT_TRUE(trainer->Reply({.pet = pet, .kind = 0, .slot = 1, .level = 3, .experience = 9}).HasValue());
         EXPECT_EQ(trainer->Draws(), OwnRecordCloseRandoms + std::make_unique<Pets>()->RecalculationDraws());
         for (const PetStats& entry : trainer->world.Runtime().pets)
@@ -389,7 +389,7 @@ TEST(PetStatsTest, TheHorseReplyWritesItsStatsTheRiderAndTheOption)
 TEST(PetStatsTest, TheOpenWindowFillsTheRavenAndTheTableWithTheHorseDurability)
 {
     auto tested = std::make_unique<Pets>();
-    tested->world.Runtime().panels.delegated.pet = 2;
+    tested->world.Panels().delegated.pet = 2;
     const auto applied = tested->Reply({.pet = 0, .kind = 0xfe, .slot = 5, .level = 7, .experience = 5000});
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     ExpectTheRavenOfLevelSeven(tested->Raven(), 5000);
@@ -404,7 +404,7 @@ TEST(PetStatsTest, TheOpenWindowFillsTheRavenAndTheTableWithTheHorseDurability)
     EXPECT_EQ(tested->Draws(), 4 * OwnRecordCloseRandoms + std::make_unique<Pets>()->RecalculationDraws());
 
     auto horse = std::make_unique<Pets>();
-    horse->world.Runtime().panels.delegated.pet = 2;
+    horse->world.Panels().delegated.pet = 2;
     ASSERT_TRUE(horse->Reply({.pet = 1, .kind = 0xff, .slot = 8, .level = 10, .experience = 1}).HasValue());
     EXPECT_EQ(horse->Pet(1).level, 10);
     EXPECT_EQ(horse->Raven().level, 0);
@@ -417,7 +417,7 @@ TEST(PetStatsTest, WithoutTheSetTablesTheRecalculationCuts)
 {
     auto tested = std::make_unique<Pets>();
     tested->sets = nullptr;
-    tested->world.Runtime().panels.delegated.pet = 2;
+    tested->world.Panels().delegated.pet = 2;
     const auto cut = tested->Reply({.pet = 0, .kind = 0, .slot = 1, .level = 7, .experience = 5000});
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("0x40e1b0"), std::string::npos) << cut.Error();

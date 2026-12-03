@@ -64,7 +64,7 @@ void AddShopTitle(Kernel::WorldState& world, std::int32_t key, std::size_t index
         return;
     }
     // 0x4531f7: after the name in bold, the lines with the normal font, which stays.
-    runtime.hud.dcFont = Render::Text::FontKind::Normal;
+    world.Hud().dcFont = Render::Text::FontKind::Normal;
 }
 
 void RemoveShopTitle(Kernel::PersonalShopState& shops, std::size_t index)

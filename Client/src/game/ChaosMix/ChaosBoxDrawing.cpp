@@ -404,10 +404,10 @@ Core::Expected<void, std::string> DrawTheChaosBox(Ui::GameHudContext& context, U
     Kernel::HudState& hud = context.hud;
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     ChaosMixState& mix = runtime.chaosMix;
-    runtime.ui.npcWindowX = WindowLeft;
-    runtime.ui.npcWindowY = WindowTop;
-    const std::int32_t x = runtime.ui.npcWindowX;
-    const std::int32_t y = runtime.ui.npcWindowY;
+    context.world.GameUi().npcWindowX = WindowLeft;
+    context.world.GameUi().npcWindowY = WindowTop;
+    const std::int32_t x = context.world.GameUi().npcWindowX;
+    const std::int32_t y = context.world.GameUi().npcWindowY;
     // 0x5fec2c: 0x5ee220(0x104, 0, 0) and the grid (0x5e3660).
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
     Ui::WindowDrawing::DrawTheGridBoxes(sprites, F32(static_cast<double>(x) + GridLeft),
@@ -423,7 +423,7 @@ Core::Expected<void, std::string> DrawTheChaosBox(Ui::GameHudContext& context, U
     if (runtime.npcGrids.chaosMixState >= 2)
         return {};
     const auto& collapse = runtime.objectCollapse;
-    auto quote = MixQuoteOf(mix, {.glowDetail = runtime.ui.glowDetail,
+    auto quote = MixQuoteOf(mix, {.glowDetail = context.world.GameUi().glowDetail,
                                   .map = context.world.CurrentMap(),
                                   .collapseType = collapse.type,
                                   .collapseMap = collapse.map,

@@ -224,7 +224,7 @@ TEST(Quests, AnA0OfMoreThanFiftyBytesWritesTheObjectUpToItsEnd)
     EXPECT_EQ(quest.byte21380, 52);
     EXPECT_EQ(quest.byte21381, 53);
     EXPECT_EQ(quest.byte21382, 54);
-    EXPECT_EQ(tested->world.Runtime().panels.delegated.quest, 55);
+    EXPECT_EQ(tested->world.Panels().delegated.quest, 55);
     EXPECT_EQ(quest.dialog, 0x3938);
     EXPECT_EQ(quest.currentState, 58);
     EXPECT_EQ(quest.byte21387, 59);
@@ -270,7 +270,7 @@ TEST(Quests, TheA1PastTheTwoHundredWritesTheFieldsThatFollow)
     EXPECT_EQ(quest.current, 204);
     EXPECT_EQ(quest.reached, 3);
     Client::Quests::SetTheQuestState(tested->world, 222, 2);
-    EXPECT_EQ(tested->world.Runtime().panels.delegated.quest, 2);
+    EXPECT_EQ(tested->world.Panels().delegated.quest, 2);
     EXPECT_EQ(quest.reached, 222);
     quest.zen = 0x00123456;
     Client::Quests::SetTheQuestState(tested->world, 255, 0x01);
@@ -463,50 +463,47 @@ TEST(Quests, OpeningTheDialogShowsTheQuestWithItsAnswers)
 {
     auto tested = MakeQuests();
     QuestState& quest = tested->Quest();
-    Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
     quest.characterClass = 0;
     quest.states[0] = Client::Quests::QuestAvailable;
-    runtime.panels.field78abb00 = 7;
+    tested->world.Panels().field78abb00 = 7;
     ASSERT_TRUE(Client::Quests::OpenTheQuestDialog(tested->Context(), -1).HasValue());
-    EXPECT_EQ(runtime.panels.delegated.quest, Client::Quests::QuestDialogWindow);
-    EXPECT_EQ(runtime.panels.field78abb00, 0);
-    EXPECT_EQ(runtime.dialogBox.dialogIndex, 10);
-    EXPECT_EQ(Client::Ui::DialogRow(runtime.dialogBox, 0), "Un texto inventado");
-    EXPECT_EQ(runtime.dialogBox.answerCount, 2);
-    EXPECT_EQ(Client::Ui::DialogAnswer(runtime.dialogBox, 0), "1) Acepto");
-    EXPECT_EQ(Client::Ui::DialogAnswer(runtime.dialogBox, 1), "2) Ahora no");
+    EXPECT_EQ(tested->world.Panels().delegated.quest, Client::Quests::QuestDialogWindow);
+    EXPECT_EQ(tested->world.Panels().field78abb00, 0);
+    EXPECT_EQ(tested->world.DialogBox().dialogIndex, 10);
+    EXPECT_EQ(Client::Ui::DialogRow(tested->world.DialogBox(), 0), "Un texto inventado");
+    EXPECT_EQ(tested->world.DialogBox().answerCount, 2);
+    EXPECT_EQ(Client::Ui::DialogAnswer(tested->world.DialogBox(), 0), "1) Acepto");
+    EXPECT_EQ(Client::Ui::DialogAnswer(tested->world.DialogBox(), 1), "2) Ahora no");
 }
 
 TEST(Quests, ADialogWithoutAnswersShowsTheCloseText)
 {
     auto tested = MakeQuests();
     QuestState& quest = tested->Quest();
-    Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
     quest.characterClass = 0;
     ASSERT_TRUE(Client::Quests::OpenTheQuestDialog(tested->Context(), 0).HasValue());
     // State 0: no case; +0x21384 stays as it was (0), and dialog 0 has no text or answers.
-    EXPECT_EQ(runtime.dialogBox.dialogIndex, 0);
-    EXPECT_EQ(runtime.dialogBox.answerCount, 1);
-    EXPECT_EQ(Client::Ui::DialogAnswer(runtime.dialogBox, 0), "1) Cerrar");
+    EXPECT_EQ(tested->world.DialogBox().dialogIndex, 0);
+    EXPECT_EQ(tested->world.DialogBox().answerCount, 1);
+    EXPECT_EQ(Client::Ui::DialogAnswer(tested->world.DialogBox(), 0), "1) Cerrar");
 }
 
 TEST(Quests, TheListShowsTheHighestAndGoesBackToTheCurrent)
 {
     auto tested = MakeQuests();
     QuestState& quest = tested->Quest();
-    Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
     quest.characterClass = 1;
     quest.reached = 1;
     quest.byte21380 = 4;
     quest.byte21381 = 5;
     quest.states[0] = 0b00'00'10'00;
     ASSERT_TRUE(Client::Quests::OpenTheQuestList(tested->Context(), 0).HasValue());
-    EXPECT_EQ(runtime.panels.delegated.quest, Client::Quests::QuestListWindow);
+    EXPECT_EQ(tested->world.Panels().delegated.quest, Client::Quests::QuestListWindow);
     EXPECT_EQ(quest.byte21380, 0);
     EXPECT_EQ(quest.byte21381, 0);
     // Quest 1 read with the 2-bit shift: done, dialog 33.
     EXPECT_EQ(quest.dialog, 33);
-    EXPECT_EQ(runtime.dialogBox.dialogIndex, 33);
+    EXPECT_EQ(tested->world.DialogBox().dialogIndex, 33);
     EXPECT_EQ(quest.current, 0);
 }
 

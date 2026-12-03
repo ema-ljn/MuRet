@@ -130,7 +130,7 @@ Result Joint(ModelEffectsPass& pass, std::uint32_t address, std::int32_t type, s
 // 0x41ed10(sonido, 0, 0) (CL10).
 void Sound(ModelEffectsPass& pass, Audio::SoundId sound)
 {
-    pass.world.Runtime().RequestSound(sound);
+    pass.world.RequestSound(sound);
 }
 
 // FLD of the world clock, _ftol and IDIV: the signed remainder.

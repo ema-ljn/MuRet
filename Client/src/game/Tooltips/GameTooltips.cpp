@@ -309,7 +309,7 @@ Core::Expected<void, std::string> DrawTheSetWindow(Ui::GameHudContext& context, 
 // The item of 0x78abaa8: the grid cell (the inventory's, the trade's or the personal shops') or the equipment slot.
 Kernel::ItemState* HoveredItemOf(Kernel::WorldState& world)
 {
-    const Ui::HoveredItem& hovered = world.Runtime().ui.hoveredItem;
+    const Ui::HoveredItem& hovered = world.GameUi().hoveredItem;
     switch (hovered.place)
     {
     case Ui::HoveredItem::Place::InventoryCell:
@@ -474,15 +474,15 @@ Core::Expected<void, std::string> DrawTheTooltips(Ui::GameHudContext& context)
 {
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    const Ui::GameUiState& ui = runtime.ui;
+    const Ui::GameUiState& ui = world.GameUi();
     context.sprites.SetBlend(BlendMode::Opaque);
     context.hud.durabilityWarning = 0;
-    std::int32_t repairMode = runtime.panels.repairMode;
+    std::int32_t repairMode = world.Panels().repairMode;
     if (repairMode != 0)
     {
         repairMode = 1;
         if (!context.projecting)
-            runtime.panels.repairMode = 1;
+            world.Panels().repairMode = 1;
     }
     if (Kernel::ItemState* hovered = HoveredItemOf(world); hovered != nullptr)
     {

@@ -277,7 +277,8 @@ Core::Expected<std::size_t, std::string> EntryCountOf(const Tables::QuestRecord&
 Core::Expected<void, std::string> ShowTheDialog(const QuestContext& context, std::int32_t dialog)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    return Ui::ShowTheQuestDialog(runtime.dialogBox, runtime.dialogs, &runtime.tables.dialogs, context.texts, dialog);
+    return Ui::ShowTheQuestDialog(context.world.DialogBox(), context.world.Dialogs(), &runtime.tables.dialogs,
+                                  context.texts, dialog);
 }
 } // namespace
 
@@ -603,8 +604,8 @@ Core::Expected<void, std::string> OpenTheQuestDialog(const QuestContext& context
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (quest != -1)
         runtime.quest.current = static_cast<std::uint8_t>(quest);
-    runtime.panels.field78abb00 = 0;
-    runtime.panels.delegated.quest = QuestDialogWindow;
+    context.world.Panels().field78abb00 = 0;
+    context.world.Panels().delegated.quest = QuestDialogWindow;
     if (auto refreshed = RefreshTheQuest(context, 0xff); !refreshed.HasValue())
         return Core::Unexpected(refreshed.Error());
     return ShowTheDialog(context, runtime.quest.dialog);
@@ -619,7 +620,7 @@ Core::Expected<void, std::string> OpenTheQuestList(const QuestContext& context, 
     const std::uint8_t before = state.current;
     state.byte21380 = 0;
     state.byte21381 = 0;
-    runtime.panels.delegated.quest = QuestListWindow;
+    context.world.Panels().delegated.quest = QuestListWindow;
     state.current = state.reached;
     if (auto refreshed = RefreshTheQuest(context, 0xff); !refreshed.HasValue())
         return Core::Unexpected(refreshed.Error());

@@ -278,7 +278,7 @@ Core::Expected<void, std::string> AddChatBubble(Kernel::WorldState& world, const
         if (!sound.HasValue())
             return Core::Unexpected(sound.Error());
         if (sound.Value())
-            runtime.RequestSound(Audio::SoundId{*sound.Value()});
+            world.RequestSound(Audio::SoundId{*sound.Value()});
     }
     PutTheLine(*bubble, text, steps);
     return {};
@@ -340,17 +340,17 @@ Core::Expected<void, std::string> StepTheChatBubbles(Kernel::WorldState& world, 
                             bubble.y;
         if (input.mouseX < bubble.x || input.mouseX >= right || input.mouseY < bubble.y || input.mouseY >= bottom)
             continue;
-        if (!runtime.ui.chatOpen || hero.safeZone == 0)
+        if (!world.GameUi().chatOpen || hero.safeZone == 0)
             continue;
-        if (CString(bubble.name) == Actors::ChatNameOf(hero) || !runtime.ui.rightClick || !bubble.owner ||
+        if (CString(bubble.name) == Actors::ChatNameOf(hero) || !world.GameUi().rightClick || !bubble.owner ||
             actors[*bubble.owner].word376 != WhisperableWord376)
             continue;
         // 0x5577a2..0x55780d: the right click is spent, the name goes to the whisper EDIT (0x4694c0(0, 0, 1, name),
         // with 0x6c7b8c at 1) and with strcpy to the buffer and its length, and 0x19 sounds. Then the other bubbles.
-        runtime.ui.rightClick = false;
-        Ui::SetTheChatFields(runtime.chatInput, std::nullopt, CString(bubble.name));
-        Ui::PutTheWhisperName(runtime.chatInput, CString(bubble.name));
-        runtime.RequestSound(Ui::ChatButtonSound);
+        world.GameUi().rightClick = false;
+        Ui::SetTheChatFields(world.ChatInput(), std::nullopt, CString(bubble.name));
+        Ui::PutTheWhisperName(world.ChatInput(), CString(bubble.name));
+        world.RequestSound(Ui::ChatButtonSound);
     }
     return {};
 }

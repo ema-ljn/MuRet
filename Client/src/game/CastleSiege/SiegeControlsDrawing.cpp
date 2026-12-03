@@ -119,7 +119,7 @@ void DrawWeaponChoice(Ui::GameHudContext& context, std::int32_t index, float x, 
 Core::Expected<void, std::string> DrawWeapon(Ui::GameHudContext& context)
 {
     const Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const std::uint8_t mode = runtime.panels.delegated.siegeWeapon;
+    const std::uint8_t mode = context.world.Panels().delegated.siegeWeapon;
     if (mode == 0)
         return {};
     DrawBack(context);
@@ -168,7 +168,7 @@ Core::Expected<void, std::string> DrawWeapon(Ui::GameHudContext& context)
 Core::Expected<void, std::string> DrawGate(Ui::GameHudContext& context)
 {
     const Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.panels.delegated.siegeGate == 0)
+    if (context.world.Panels().delegated.siegeGate == 0)
         return {};
     context.sprites.SetBlend(Render::BlendMode::Alpha);
     DrawBack(context);

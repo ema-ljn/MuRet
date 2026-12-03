@@ -826,7 +826,7 @@ TEST(SkillRepliesTest, TheSkill4cKeepsItsTarget)
 TEST(SkillRepliesTest, TheSkill28OfTheHeroDropsTheRightButton)
 {
     auto tested = std::make_unique<Replies>();
-    auto& ui = tested->world.Runtime().ui;
+    auto& ui = tested->world.GameUi();
     ui.rightReleased = true;
     ui.rightClick = true;
     ui.rightDown = true;
@@ -840,7 +840,7 @@ TEST(SkillRepliesTest, TheSkill28OfTheHeroDropsTheRightButton)
     EXPECT_EQ(tested->Actor(HeroIndex).byte381, 1);
 
     auto other = std::make_unique<Replies>();
-    auto& otherUi = other->world.Runtime().ui;
+    auto& otherUi = other->world.GameUi();
     otherUi.rightReleased = true;
     otherUi.rightClick = true;
     otherUi.rightHoldFrames = 12;
@@ -1602,6 +1602,6 @@ TEST(SkillRepliesTest, TheSummonLifeGoesToTheHud)
 {
     auto tested = std::make_unique<Replies>();
     Client::Skills::In::ApplySummonLife(SummonLife{0x42}, tested->Resources());
-    EXPECT_EQ(tested->world.Runtime().hud.summonLife, 0x42);
+    EXPECT_EQ(tested->world.Hud().summonLife, 0x42);
 }
 } // namespace

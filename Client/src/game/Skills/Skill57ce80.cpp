@@ -26,7 +26,7 @@ Core::Expected<bool, std::string> AimTheHeroSkill(Kernel::ActorState& hero, cons
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     glm::vec3 point{};
-    const std::int32_t chosen = runtime.selectedTargets[2];
+    const std::int32_t chosen = context.world.SelectedTargets()[2];
     if (chosen != -1)
     {
         if (chosen < 0 || static_cast<std::size_t>(chosen) >= context.world.Actors().size())

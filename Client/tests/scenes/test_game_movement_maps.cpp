@@ -220,7 +220,7 @@ protected:
     Expected<void, std::string> Click(PathCell target)
     {
         m_target = target;
-        Client::Kernel::MouseState& mouse = m_world.Runtime().mouse;
+        Client::Kernel::MouseState& mouse = m_world.Mouse();
         mouse.updateTime = mouse.updateTimeMax;
         return Step(true);
     }
@@ -383,7 +383,7 @@ TEST_P(GameMovementMapMatrix, AZeroStartAxisRetainsTheOldPathAndSendsNothing)
     EXPECT_EQ(Hero().path.cells[0].x, 9);
     EXPECT_FLOAT_EQ(Hero().position.x, CellCentre);
     EXPECT_EQ(m_world.Runtime().movement.targetX, 1U);
-    EXPECT_FALSE(m_world.Runtime().mouse.pendingClick);
+    EXPECT_FALSE(m_world.Mouse().pendingClick);
 }
 
 TEST_P(GameMovementMapMatrix, SafeZoneResetsRunBeforeTheChaosCastleSpeedOverride)

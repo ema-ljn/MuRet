@@ -190,7 +190,7 @@ void DrawTheDuelScore(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
 Core::Expected<void, std::string> DrawTheDuelRequest(Ui::GameHudContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (runtime.ui.field78abad9 == 0)
+    if (context.world.GameUi().field78abad9 == 0)
         return {};
     auto first = TextOf(context, FirstRequestText);
     if (!first.HasValue())

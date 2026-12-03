@@ -166,8 +166,8 @@ public:
     // A click with the chosen NPC (0x6c8e2c) and the MouseUpdateTime window expired.
     Client::Core::Expected<void, std::string> Click()
     {
-        world.Runtime().selectedTargets[1] = static_cast<std::int32_t>(NpcSlot);
-        world.Runtime().mouse.updateTime = 6;
+        world.SelectedTargets()[1] = static_cast<std::int32_t>(NpcSlot);
+        world.Mouse().updateTime = 6;
         auto context = Context();
         context.input.leftPressed = true;
         context.input.leftDown = true;
@@ -183,7 +183,7 @@ public:
     // The arrival with the NPC in 0x6c8e54 and the hero walking (+0x378 at 1).
     Client::Core::Expected<void, std::string> Arrive()
     {
-        world.Runtime().chosenNpc.index = static_cast<std::int32_t>(NpcSlot);
+        world.ChosenNpc().index = static_cast<std::int32_t>(NpcSlot);
         Hero().movement = 1;
         return Client::Npc::TalkToTheNpc(Hero(), Context());
     }
@@ -241,11 +241,11 @@ TEST(NpcTalkTest, AClickOnTheChosenNpcWalksToItsCell)
         EXPECT_EQ(tested->randomAtTheWalk->State(), Advanced(start, BeforeTheClickRandoms + 1 + 8).State());
         EXPECT_EQ(tested->random.State(), Advanced(start, BeforeTheClickRandoms + 1 + 8 + AfterTheWalkRandoms).State());
         const auto& movement = tested->world.Runtime().movement;
-        const Client::Kernel::MouseState& mouse = tested->world.Runtime().mouse;
+        const Client::Kernel::MouseState& mouse = tested->world.Mouse();
         EXPECT_EQ(tested->Hero().movementType, Client::Movement::NpcTalkMovement);
         EXPECT_EQ(tested->Hero().movement, 1);
         EXPECT_EQ(movement.attackTarget, 7);
-        const Client::Kernel::ChosenNpc& chosen = tested->world.Runtime().chosenNpc;
+        const Client::Kernel::ChosenNpc& chosen = tested->world.ChosenNpc();
         EXPECT_EQ(chosen.index, 7);
         EXPECT_EQ(chosen.type, 0xf9);
         EXPECT_EQ(chosen.angle, 0x42b40000u);
@@ -265,7 +265,7 @@ TEST(NpcTalkTest, TheBlockingFlagWalksWithoutTheTalk)
     ASSERT_TRUE(clicked.HasValue()) << clicked.Error();
     EXPECT_EQ(tested->events, (std::vector<std::string>{"D3 185 115"}));
     EXPECT_EQ(tested->Hero().movementType, 0);
-    EXPECT_EQ(tested->world.Runtime().chosenNpc.index, 7);
+    EXPECT_EQ(tested->world.ChosenNpc().index, 7);
 }
 
 // 0x59da82..0x59daa9: with the NPC shop or the warehouse open, the click goes on to the ground.
@@ -275,12 +275,12 @@ TEST(NpcTalkTest, TheShopOrTheWarehouseSendTheClickToTheGround)
     {
         SCOPED_TRACE(shop);
         const auto tested = std::make_unique<TalkingHero>();
-        auto& panels = tested->world.Runtime().panels;
+        auto& panels = tested->world.Panels();
         (shop ? panels.npcShop : panels.warehouse) = 1;
         const auto clicked = tested->Click();
         ASSERT_TRUE(clicked.HasValue()) << clicked.Error();
         EXPECT_EQ(tested->events, (std::vector<std::string>{"pick"}));
-        EXPECT_EQ(tested->world.Runtime().chosenNpc.index, -1);
+        EXPECT_EQ(tested->world.ChosenNpc().index, -1);
         EXPECT_EQ(tested->world.Runtime().movement.attackTarget, -1);
     }
 }
@@ -293,9 +293,9 @@ TEST(NpcTalkTest, WithoutAPathTheHeroTalksInPlace)
     const auto clicked = tested->Click();
     ASSERT_TRUE(clicked.HasValue()) << clicked.Error();
     EXPECT_EQ(tested->events, (std::vector<std::string>{"30 8123"}));
-    EXPECT_EQ(tested->world.Runtime().chosenNpc.index, -1);
-    EXPECT_EQ(tested->world.Runtime().mouse.updateTimeMax, 12);
-    EXPECT_EQ(tested->world.Runtime().mouse.updateTime, 1);
+    EXPECT_EQ(tested->world.ChosenNpc().index, -1);
+    EXPECT_EQ(tested->world.Mouse().updateTimeMax, 12);
+    EXPECT_EQ(tested->world.Mouse().updateTime, 1);
     EXPECT_EQ(tested->Hero().movementType, Client::Movement::NpcTalkMovement);
 }
 
@@ -318,8 +318,8 @@ TEST(NpcTalkTest, TheHeroTalksWhenItArrives)
         EXPECT_EQ(tested->events, (std::vector<std::string>{"D3 185 115", "30 8123"}));
         EXPECT_EQ(hero.movement, 0);
         EXPECT_EQ(hero.cellX, 185);
-        EXPECT_EQ(tested->world.Runtime().chosenNpc.index, -1);
-        EXPECT_EQ(tested->world.Runtime().mouse.updateTimeMax, 12);
+        EXPECT_EQ(tested->world.ChosenNpc().index, -1);
+        EXPECT_EQ(tested->world.Mouse().updateTimeMax, 12);
     }
 }
 
@@ -380,12 +380,12 @@ TEST(NpcTalkTest, AGroundClickWithAChosenAltarAlsoClearsItsCell)
         auto& runtime = tested->world.Runtime();
         tested->world.CurrentMap() = Client::Maps::MapId{map};
         runtime.crywolf.stage = 4;
-        runtime.chosenNpc.index = static_cast<std::int32_t>(NpcSlot);
+        tested->world.ChosenNpc().index = static_cast<std::int32_t>(NpcSlot);
         tested->Npc().type = 0x205;
         auto& walls = tested->terrain.attributes->cells;
         const std::size_t clicked = Client::Data::Terrain::CellIndex(186, 115);
         walls[clicked] = 0x04;
-        runtime.mouse.updateTime = 6;
+        tested->world.Mouse().updateTime = 6;
         auto context = tested->Context();
         context.input.leftPressed = true;
         context.input.leftDown = true;
@@ -407,7 +407,7 @@ TEST(NpcTalkTest, AGroundClickWithAChosenAltarAlsoClearsItsCell)
             EXPECT_EQ(walls[clicked], 0x04);
             EXPECT_EQ(last, (Client::Pathfinding::PathCell{185, 114}));
         }
-        EXPECT_EQ(runtime.chosenNpc.index, static_cast<std::int32_t>(NpcSlot));
+        EXPECT_EQ(tested->world.ChosenNpc().index, static_cast<std::int32_t>(NpcSlot));
     }
 }
 
@@ -424,14 +424,14 @@ TEST(NpcTalkTest, TheWalkToAFloorItemWithAChosenAltarAlsoClearsItsCell)
         auto& runtime = tested->world.Runtime();
         tested->world.CurrentMap() = Client::Maps::MapId{map};
         runtime.crywolf.stage = 4;
-        runtime.chosenNpc.index = static_cast<std::int32_t>(NpcSlot);
+        tested->world.ChosenNpc().index = static_cast<std::int32_t>(NpcSlot);
         tested->Npc().type = 0x205;
-        runtime.selectedTargets[0] = FloorItem;
+        tested->world.SelectedTargets()[0] = FloorItem;
         tested->world.DrawTail().floorItems[FloorItem].position = {18650.0f, 11550.0f, 0.0f};
         auto& walls = tested->terrain.attributes->cells;
         const std::size_t item = Client::Data::Terrain::CellIndex(186, 115);
         walls[item] = 0x04;
-        runtime.mouse.updateTime = 6;
+        tested->world.Mouse().updateTime = 6;
         auto context = tested->Context();
         context.input.leftPressed = true;
         context.input.leftDown = true;
@@ -464,8 +464,8 @@ TEST(NpcTalkTest, TheArrivalStopsTheHeroAndSendsTheTalk)
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<TalkingHero>(map);
         auto& runtime = tested->world.Runtime();
-        runtime.panels.repairMode = 2;
-        runtime.panels.field78abb09 = 1;
+        tested->world.Panels().repairMode = 2;
+        tested->world.Panels().field78abb09 = 1;
         runtime.quest.byte6eeda8 = 1;
         const CrtRandom expected = Advanced(AfterTheStop(tested->random), OwnRecordRandoms + C3Randoms);
         const auto arrived = tested->Arrive();
@@ -473,10 +473,10 @@ TEST(NpcTalkTest, TheArrivalStopsTheHeroAndSendsTheTalk)
         EXPECT_EQ(tested->events, (std::vector<std::string>{"30 8123"}));
         EXPECT_EQ(tested->random.State(), expected.State());
         EXPECT_EQ(tested->Hero().movement, 0);
-        EXPECT_EQ(runtime.mouse.updateTimeMax, 12);
-        EXPECT_EQ(runtime.chosenNpc.index, -1);
-        EXPECT_EQ(runtime.panels.repairMode, 0);
-        EXPECT_EQ(runtime.panels.field78abb09, 0);
+        EXPECT_EQ(tested->world.Mouse().updateTimeMax, 12);
+        EXPECT_EQ(tested->world.ChosenNpc().index, -1);
+        EXPECT_EQ(tested->world.Panels().repairMode, 0);
+        EXPECT_EQ(tested->world.Panels().field78abb09, 0);
         EXPECT_EQ(runtime.quest.byte6eeda8, 0);
     }
 }
@@ -514,7 +514,7 @@ TEST(NpcTalkTest, WithoutANpcOrWithAnotherWordTheArrivalOnlyStops)
         ASSERT_TRUE(tested->Arrive().HasValue());
         EXPECT_TRUE(tested->events.empty());
         EXPECT_EQ(tested->random.State(), expected.State());
-        EXPECT_EQ(tested->world.Runtime().chosenNpc.index, -1);
+        EXPECT_EQ(tested->world.ChosenNpc().index, -1);
         EXPECT_EQ(tested->world.Runtime().quest.byte6eeda8, 1);
     }
 }
@@ -533,12 +533,12 @@ TEST(NpcTalkTest, TheLevelLimitedNpcNeedsLevelTen)
         {
             EXPECT_TRUE(tested->events.empty());
             EXPECT_TRUE(tested->Said("hace falta el nivel 10", Client::Ui::SystemMessage));
-            EXPECT_EQ(tested->world.Runtime().chosenNpc.index, 7);
+            EXPECT_EQ(tested->world.ChosenNpc().index, 7);
         }
         else
         {
             EXPECT_EQ(tested->events, (std::vector<std::string>{"30 8123"}));
-            EXPECT_EQ(tested->world.Runtime().chosenNpc.index, -1);
+            EXPECT_EQ(tested->world.ChosenNpc().index, -1);
         }
     }
 }
@@ -554,7 +554,7 @@ TEST(NpcTalkTest, TheFlagLimitedNpcRefusesTheFlaggedHero)
     ASSERT_TRUE(tested->Arrive().HasValue());
     EXPECT_TRUE(tested->events.empty());
     EXPECT_TRUE(tested->Said("no con eso puesto", Client::Ui::ErrorMessage));
-    EXPECT_EQ(tested->world.Runtime().chosenNpc.index, -1);
+    EXPECT_EQ(tested->world.ChosenNpc().index, -1);
     EXPECT_EQ(tested->world.Runtime().quest.byte6eeda8, 1);
 }
 
@@ -568,7 +568,7 @@ TEST(NpcTalkTest, SomeWordsLeaveTheirFlags)
         tested->Npc().word376 = word;
         ASSERT_TRUE(tested->Arrive().HasValue());
         const auto& runtime = tested->world.Runtime();
-        EXPECT_EQ(runtime.panels.field78abb09, word == 0xf3 || word == 0xf6 || word == 0xfb ? 1 : 0);
+        EXPECT_EQ(tested->world.Panels().field78abb09, word == 0xf3 || word == 0xf6 || word == 0xfb ? 1 : 0);
         EXPECT_EQ(runtime.quest.byte6eeda8, word == 0xe5 ? 1 : 0);
         EXPECT_EQ(tested->events, (std::vector<std::string>{"30 8123"}));
     }
@@ -583,13 +583,13 @@ TEST(NpcTalkTest, TheQuestWindowClosesAndTheQuestListGoesFirst)
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<TalkingHero>(map);
         auto& runtime = tested->world.Runtime();
-        runtime.panels.delegated.quest = 1;
+        tested->world.Panels().delegated.quest = 1;
         runtime.quest.characterClass = 0xff;
         const CrtRandom expected = Advanced(AfterTheStop(tested->random), OwnRecordRandoms + C3Randoms + C3Randoms);
         const auto arrived = tested->Arrive();
         ASSERT_TRUE(arrived.HasValue()) << arrived.Error();
         EXPECT_EQ(tested->events, (std::vector<std::string>{"31", "A0", "30 8123"}));
-        EXPECT_EQ(runtime.panels.delegated.quest, 0);
+        EXPECT_EQ(tested->world.Panels().delegated.quest, 0);
         EXPECT_EQ(tested->random.State(), expected.State());
     }
 }
@@ -624,7 +624,7 @@ TEST(NpcTalkTest, CrywolfAltarsTalkOnlyWhenTheyCan)
         const auto arrived = hero->Arrive();
         ASSERT_TRUE(arrived.HasValue()) << arrived.Error();
         EXPECT_EQ(hero->events, tested.talks ? std::vector<std::string>{"30 8123"} : std::vector<std::string>{});
-        EXPECT_EQ(runtime.chosenNpc.index, -1);
+        EXPECT_EQ(hero->world.ChosenNpc().index, -1);
         const bool crywolf = tested.map == 34 && tested.stage != 0;
         EXPECT_EQ(hero->Hero().movement, crywolf ? 1 : 0);
         if (crywolf)
@@ -675,7 +675,7 @@ TEST(NpcTalkTest, AnElfAtACrywolfAltarSeesItsStateInsteadOfTalking)
             EXPECT_EQ(std::string_view(ui.contractLines[1].data()), tested.second);
             EXPECT_EQ(ui.byte723a44, tested.window);
             EXPECT_EQ(ui.dwords723bdc[1], tested.value);
-            EXPECT_EQ(runtime.chosenNpc.index, -1);
+            EXPECT_EQ(hero->world.ChosenNpc().index, -1);
             EXPECT_EQ(runtime.quest.byte6eeda8, 1);
             EXPECT_EQ(hero->Hero().movement, 1);
             EXPECT_EQ(hero->random.State(), Advanced(start, OwnRecordRandoms).State());
@@ -758,7 +758,7 @@ TEST_F(NpcTalkDataTest, OnlyInCrywolfTheWalkReachesTheAltarCell)
         EXPECT_EQ(hero.movement, 0);
         EXPECT_EQ(hero.cellX, last.x);
         EXPECT_EQ(hero.cellY, last.y);
-        EXPECT_EQ(runtime.chosenNpc.index, -1);
+        EXPECT_EQ(tested->world.ChosenNpc().index, -1);
         const std::string walk = std::format("D3 {} {}", probe.altarX, probe.altarY);
         const auto& ui = runtime.crywolf.ui;
         if (probe.map == CrywolfMap)

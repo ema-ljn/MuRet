@@ -189,7 +189,7 @@ TEST(GameMovementTest, AnOrdinaryIdleStepClosesTheOwnRecord)
     const auto result = StepHeroMovement(tested.Context());
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(tested.random.State(), expected.State());
-    EXPECT_EQ(tested.world.Runtime().mouse.updateTime, 1);
+    EXPECT_EQ(tested.world.Mouse().updateTime, 1);
 }
 
 TEST(GameMovementTest, AClickBeforeTheWindowExpiresStaysPending)
@@ -200,14 +200,14 @@ TEST(GameMovementTest, AClickBeforeTheWindowExpiresStaysPending)
     context.input.leftDown = true;
     const auto result = StepHeroMovement(context);
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_TRUE(tested.world.Runtime().mouse.pendingClick);
-    EXPECT_EQ(tested.world.Runtime().mouse.updateTime, 1);
+    EXPECT_TRUE(tested.world.Mouse().pendingClick);
+    EXPECT_EQ(tested.world.Mouse().updateTime, 1);
 }
 
 TEST(GameMovementTest, AShiftClickIsConsumedWithoutPicking)
 {
     MovingHero tested;
-    tested.world.Runtime().mouse.updateTime = 6;
+    tested.world.Mouse().updateTime = 6;
     auto context = tested.Context();
     context.input.leftPressed = true;
     context.input.leftDown = true;
@@ -221,24 +221,24 @@ TEST(GameMovementTest, AShiftClickIsConsumedWithoutPicking)
     const auto result = StepHeroMovement(context);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(picks, 0);
-    EXPECT_FALSE(tested.world.Runtime().mouse.pendingClick);
-    EXPECT_EQ(tested.world.Runtime().mouse.updateTime, 1);
+    EXPECT_FALSE(tested.world.Mouse().pendingClick);
+    EXPECT_EQ(tested.world.Mouse().updateTime, 1);
 }
 
 TEST(GameMovementTest, TheMouseOnTheUiDoesNotAdvanceTheClickWindow)
 {
     MovingHero tested;
-    tested.world.Runtime().mouse.updateTime = 6;
+    tested.world.Mouse().updateTime = 6;
     // 0x775857c: the step's UI sets it with the mouse on the bar (y ≥ 432) or over a panel.
-    tested.world.Runtime().ui.mouseOnUi = 1;
+    tested.world.GameUi().mouseOnUi = 1;
     auto context = tested.Context();
     context.input.mouseY = 432;
     context.input.leftPressed = true;
     context.input.leftDown = true;
     const auto result = StepHeroMovement(context);
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_EQ(tested.world.Runtime().mouse.updateTime, 6);
-    EXPECT_TRUE(tested.world.Runtime().mouse.pendingClick);
+    EXPECT_EQ(tested.world.Mouse().updateTime, 6);
+    EXPECT_TRUE(tested.world.Mouse().pendingClick);
 }
 
 TEST(GameMovementTest, AClickFindsAndSendsTheHistoricalD3)
@@ -247,7 +247,7 @@ TEST(GameMovementTest, AClickFindsAndSendsTheHistoricalD3)
     // The cable does not capture occupants. This cell forces the documented path 7,6,7; on an empty grid the native A*
     // can pick 7,7,6 with the same goal.
     tested.terrain.attributes->cells[115 * 256 + 180] = 2;
-    tested.world.Runtime().mouse.updateTime = 6;
+    tested.world.Mouse().updateTime = 6;
     auto context = tested.Context();
     context.input.leftPressed = true;
     context.input.leftDown = true;
@@ -272,7 +272,7 @@ TEST(GameMovementTest, AClickFindsAndSendsTheHistoricalD3)
     EXPECT_EQ(bytes, expected);
     EXPECT_EQ(tested.world.Actors()[0].movement, 1);
     EXPECT_EQ(tested.world.Actors()[0].movementType, 0);
-    EXPECT_EQ(tested.world.Runtime().mouse.updateTimeMax, 16);
+    EXPECT_EQ(tested.world.Mouse().updateTimeMax, 16);
 }
 // CL9 milestone 11, 0x56b4db..0x56b78f: with the event window (0x78abb00) open, the C1 03 97 goes after the D3,
 // 0x78abb00 goes back to 0, the cursor stays requested at SetCursorPos(x · width / 260, y · height / 480) (Q-C1330),
@@ -291,12 +291,12 @@ TEST(GameMovementTest, AWalkWithTheEventWindowOpenLeavesItAndAsksForTheCursor)
     {
         out.tested = std::make_unique<MovingHero>();
         out.tested->world.CurrentMap() = Client::Maps::MapId{map};
-        out.tested->world.Runtime().mouse.updateTime = 6;
-        out.tested->world.Runtime().panels.field78abb00 = window;
+        out.tested->world.Mouse().updateTime = 6;
+        out.tested->world.Panels().field78abb00 = window;
         if (window == 3)
         {
             // What the open entry leaves: a half-typed number, the focus on the EDIT and a stored whisper.
-            Client::Ui::ChatInputState& input = out.tested->world.Runtime().chatInput;
+            Client::Ui::ChatInputState& input = out.tested->world.ChatInput();
             input.dialogEdit.text.SetText("AB12");
             input.focus = Client::Ui::ChatFocus::Dialog;
             input.field = 1;
@@ -335,11 +335,11 @@ TEST(GameMovementTest, AWalkWithTheEventWindowOpenLeavesItAndAsksForTheCursor)
             const auto result = walk(map, window, left);
             ASSERT_TRUE(result.HasValue()) << result.Error();
             const Client::Movement::GameMovementState& movement = left.tested->world.Runtime().movement;
-            const Client::Kernel::MouseState& mouse = left.tested->world.Runtime().mouse;
+            const Client::Kernel::MouseState& mouse = left.tested->world.Mouse();
             EXPECT_EQ(left.sent, (std::vector<std::string>{"D3", "97"}));
             ASSERT_TRUE(movement.cursorWarpRequest.has_value());
             EXPECT_EQ(*movement.cursorWarpRequest, (Client::Core::PixelPoint{.x = 400, .y = 300}));
-            EXPECT_EQ(left.tested->world.Runtime().panels.field78abb00, 0);
+            EXPECT_EQ(left.tested->world.Panels().field78abb00, 0);
             EXPECT_EQ(mouse.updateTimeMax, 6);
             EXPECT_FALSE(mouse.leftHeld);
         }
@@ -349,15 +349,15 @@ TEST(GameMovementTest, AWalkWithTheEventWindowOpenLeavesItAndAsksForTheCursor)
         ASSERT_TRUE(closed.HasValue()) << closed.Error();
         const Client::Kernel::WorldRuntime& runtime = serial.tested->world.Runtime();
         EXPECT_EQ(serial.sent, (std::vector<std::string>{"D3", "97"}));
-        EXPECT_EQ(runtime.panels.field78abb00, 0);
+        EXPECT_EQ(serial.tested->world.Panels().field78abb00, 0);
         EXPECT_TRUE(runtime.movement.cursorWarpRequest.has_value());
-        EXPECT_EQ(runtime.chatInput.field, Client::Ui::MessageField);
-        EXPECT_EQ(runtime.chatInput.dialogEdit.text.Value(), "");
-        EXPECT_EQ(runtime.chatInput.whisperBuffer[0], 'w');
-        EXPECT_EQ(runtime.chatInput.messageBuffer[0], '\0');
-        EXPECT_EQ(runtime.chatInput.messageLength, 0);
-        EXPECT_EQ(runtime.chatInput.focus, Client::Ui::ChatFocus::Dialog);
-        EXPECT_FALSE(runtime.ui.chatOpen);
+        EXPECT_EQ(serial.tested->world.ChatInput().field, Client::Ui::MessageField);
+        EXPECT_EQ(serial.tested->world.ChatInput().dialogEdit.text.Value(), "");
+        EXPECT_EQ(serial.tested->world.ChatInput().whisperBuffer[0], 'w');
+        EXPECT_EQ(serial.tested->world.ChatInput().messageBuffer[0], '\0');
+        EXPECT_EQ(serial.tested->world.ChatInput().messageLength, 0);
+        EXPECT_EQ(serial.tested->world.ChatInput().focus, Client::Ui::ChatFocus::Dialog);
+        EXPECT_FALSE(serial.tested->world.GameUi().chatOpen);
         EXPECT_FALSE(runtime.serialEntry);
     }
 }
@@ -371,9 +371,9 @@ TEST(GameMovementTest, AWalkWithTheTradeOpenCancelsItAfterTheD3)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<MovingHero>();
         tested->world.CurrentMap() = Client::Maps::MapId{map};
-        tested->world.Runtime().mouse.updateTime = 6;
-        tested->world.Runtime().panels.trade = 1;
-        tested->world.Runtime().panels.inventory = 1;
+        tested->world.Mouse().updateTime = 6;
+        tested->world.Panels().trade = 1;
+        tested->world.Panels().inventory = 1;
         std::vector<std::vector<std::byte>> sent;
         auto context = tested->Context();
         context.input.leftPressed = true;
@@ -398,8 +398,8 @@ TEST(GameMovementTest, AWalkWithTheTradeOpenCancelsItAfterTheD3)
         ASSERT_EQ(sent.size(), 2u);
         EXPECT_EQ(sent[0], (std::vector<std::byte>{std::byte{0xd3}}));
         EXPECT_EQ(sent[1], (std::vector<std::byte>{std::byte{0xc1}, std::byte{0x03}, std::byte{0x3d}}));
-        EXPECT_EQ(tested->world.Runtime().panels.trade, 0);
-        EXPECT_EQ(tested->world.Runtime().panels.inventory, 0);
+        EXPECT_EQ(tested->world.Panels().trade, 0);
+        EXPECT_EQ(tested->world.Panels().inventory, 0);
     }
 }
 
@@ -412,8 +412,8 @@ TEST(GameMovementTest, AWalkWithTheSecondGuildWindowOpenClosesItAfterTheD3)
         SCOPED_TRACE(map);
         auto tested = std::make_unique<MovingHero>();
         tested->world.CurrentMap() = Client::Maps::MapId{map};
-        tested->world.Runtime().mouse.updateTime = 6;
-        tested->world.Runtime().panels.delegated.secondGuild = 1;
+        tested->world.Mouse().updateTime = 6;
+        tested->world.Panels().delegated.secondGuild = 1;
         std::vector<std::vector<std::byte>> sent;
         auto context = tested->Context();
         context.input.leftPressed = true;
@@ -439,7 +439,7 @@ TEST(GameMovementTest, AWalkWithTheSecondGuildWindowOpenClosesItAfterTheD3)
         EXPECT_EQ(sent[0], (std::vector<std::byte>{std::byte{0xd3}}));
         EXPECT_EQ(sent[1],
                   (std::vector<std::byte>{std::byte{0xc1}, std::byte{0x04}, std::byte{0x54}, std::byte{0x00}}));
-        EXPECT_EQ(tested->world.Runtime().panels.delegated.secondGuild, 0);
+        EXPECT_EQ(tested->world.Panels().delegated.secondGuild, 0);
         EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
     }
 }
@@ -467,9 +467,9 @@ TEST(GameMovementTest, AWalkWithAnNpcWindowOpenClosesItAfterTheD3)
             auto tested = std::make_unique<MovingHero>();
             auto& runtime = tested->world.Runtime();
             tested->world.CurrentMap() = Client::Maps::MapId{map};
-            runtime.mouse.updateTime = 6;
-            runtime.panels.*window.open = 1;
-            runtime.panels.inventory = 1;
+            tested->world.Mouse().updateTime = 6;
+            tested->world.Panels().*window.open = 1;
+            tested->world.Panels().inventory = 1;
             runtime.npcGrids.grid[5].id = 0x0c01;
             runtime.npcGrids.grid[5].occupied = 1;
             std::vector<std::vector<std::byte>> sent;
@@ -497,8 +497,8 @@ TEST(GameMovementTest, AWalkWithAnNpcWindowOpenClosesItAfterTheD3)
             ASSERT_EQ(sent.size(), 2u);
             EXPECT_EQ(sent[0], (std::vector<std::byte>{std::byte{0xd3}}));
             EXPECT_EQ(sent[1], (std::vector<std::byte>{std::byte{0xc1}, std::byte{0x03}, window.closeCode}));
-            EXPECT_EQ(runtime.panels.*window.open, 0);
-            EXPECT_EQ(runtime.panels.inventory, 0);
+            EXPECT_EQ(tested->world.Panels().*window.open, 0);
+            EXPECT_EQ(tested->world.Panels().inventory, 0);
             if (window.open != &PanelState::chaosBox)
             {
                 EXPECT_EQ(runtime.npcGrids.grid[5].id, 0xffff);
@@ -513,8 +513,7 @@ TEST(GameMovementTest, AWalkWithAnNpcWindowOpenClosesItAfterTheD3)
 std::unique_ptr<MovingHero> AHeroClickingAnObject(float x = 18550.0f)
 {
     auto tested = std::make_unique<MovingHero>();
-    auto& runtime = tested->world.Runtime();
-    runtime.mouse.updateTime = 6;
+    tested->world.Mouse().updateTime = 6;
     Client::Kernel::WorldMap& map = tested->world.Map();
     map.objects.resize(2);
     Client::Kernel::WorldObject& object = map.objects[1];
@@ -523,7 +522,7 @@ std::unique_ptr<MovingHero> AHeroClickingAnObject(float x = 18550.0f)
     object.transform.position = {x, 11550.0f, 0.0f};
     object.transform.angles.z = 90.0f;
     map.registrations.entries[2] = {.active = 1, .object = 9};
-    runtime.selectedTargets[3] = 2;
+    tested->world.SelectedTargets()[3] = 2;
     return tested;
 }
 
@@ -565,8 +564,8 @@ TEST(GameMovementTest, AClickOnAnObjectWalksToItsCellAndRemembersIt)
         EXPECT_EQ(hero.movementType, 4);
         EXPECT_EQ(runtime.movement.targetX, 185u);
         EXPECT_EQ(runtime.movement.targetY, 115u);
-        EXPECT_EQ(runtime.chosenNpc.type, 0x91);
-        EXPECT_EQ(runtime.chosenNpc.angle, std::bit_cast<std::uint32_t>(90.0f));
+        EXPECT_EQ(tested->world.ChosenNpc().type, 0x91);
+        EXPECT_EQ(tested->world.ChosenNpc().angle, std::bit_cast<std::uint32_t>(90.0f));
         ASSERT_EQ(hero.path.count, 4u);
         EXPECT_EQ(hero.path.cells[3].x, 185);
     }
@@ -598,7 +597,7 @@ TEST(GameMovementTest, AnObjectOnABlockedCellOnlyWritesItsCell)
         const bool reaches = word == 0x40 || word < 2;
         EXPECT_EQ(walks, reaches ? 1 : 0);
         EXPECT_EQ(tested->world.Actors()[0].movementType, reaches ? 4 : 0);
-        EXPECT_EQ(runtime.chosenNpc.type, reaches ? 0x91 : 0);
+        EXPECT_EQ(tested->world.ChosenNpc().type, reaches ? 0x91 : 0);
         EXPECT_EQ(runtime.movement.targetX, 185u);
         EXPECT_EQ(runtime.movement.targetY, 115u);
     }
@@ -642,7 +641,7 @@ TEST(GameMovementTest, ATransformedHeroUsesItsSevenActionModelFromClickThroughAr
     MovingHero tested;
     auto& hero = tested.world.Actors()[0];
     hero.type = TransformedModel;
-    tested.world.Runtime().mouse.updateTime = 6;
+    tested.world.Mouse().updateTime = 6;
     tested.world.ActionSpeeds().Set(2, 3.25f);
     auto context = tested.Context();
     context.playerSkeleton = nullptr;
@@ -686,7 +685,7 @@ TEST(GameMovementTest, ATransformedHeroUsesTheBaseLibrarySkeletonWhenAttackingOn
     auto& runtime = tested.world.Runtime();
     auto& hero = tested.world.Actors()[0];
     hero.type = TransformedModel;
-    runtime.mouse.updateTime = 6;
+    tested.world.Mouse().updateTime = 6;
     tested.world.ActionSpeeds().Set(2, 3.25f);
     auto& target = tested.world.Actors()[13];
     target.alive = true;
@@ -751,7 +750,7 @@ TEST(GameMovementTest, AClickDuringTheWarpWaitRemainsPending)
     context.input.leftDown = true;
     const auto result = StepHeroMovement(context);
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_TRUE(tested.world.Runtime().mouse.pendingClick);
+    EXPECT_TRUE(tested.world.Mouse().pendingClick);
 }
 TEST(GameMovementTest, TheHeroLooksAtTheMouseBeforeMoving)
 {
@@ -782,7 +781,7 @@ TEST(GameMovementTest, ASittingHeroWithACharacterUnderTheMouseSkipsTheWaitCounte
 {
     MovingHero tested;
     tested.world.Runtime().movement.warpCounter = 50;
-    tested.world.Runtime().selectedTargets[2] = 7;
+    tested.world.SelectedTargets()[2] = 7;
     tested.world.Actors()[0].flags7c = 0x200000;
     const auto result = StepHeroMovement(tested.Context());
     ASSERT_TRUE(result.HasValue()) << result.Error();
@@ -802,17 +801,16 @@ void NameTheActor(Client::Kernel::ActorState& actor, std::string_view name)
 std::unique_ptr<MovingHero> AHeroRightClickingTheChosen(std::int32_t map)
 {
     auto tested = std::make_unique<MovingHero>();
-    auto& runtime = tested->world.Runtime();
     tested->world.CurrentMap() = Client::Maps::MapId{map};
-    runtime.ui.chatOpen = true;
-    runtime.ui.rightClick = true;
-    runtime.selectedTargets[2] = 5;
+    tested->world.GameUi().chatOpen = true;
+    tested->world.GameUi().rightClick = true;
+    tested->world.SelectedTargets()[2] = 5;
     tested->world.Actors()[0].safeZone = 1;
     auto& chosen = tested->world.Actors()[5];
     chosen.alive = true;
     chosen.word376 = 0xff;
     NameTheActor(chosen, "Rival01");
-    auto& input = runtime.chatInput;
+    auto& input = tested->world.ChatInput();
     input.whisperBuffer.fill('x');
     auto& slot = input.whisperNames[static_cast<std::size_t>(input.whisperNameAt)];
     slot.fill('y');
@@ -832,9 +830,9 @@ TEST(GameMovementTest, TheRightClickOnTheChosenWritesItsNameAndLeavesTheOldOneIn
         const auto result = StepHeroMovement(tested->Context());
         ASSERT_TRUE(result.HasValue()) << result.Error();
         const auto& runtime = tested->world.Runtime();
-        const auto& input = runtime.chatInput;
+        const auto& input = tested->world.ChatInput();
         const auto& slot = input.whisperNames[static_cast<std::size_t>(input.whisperNameAt)];
-        EXPECT_FALSE(runtime.ui.rightClick);
+        EXPECT_FALSE(tested->world.GameUi().rightClick);
         EXPECT_EQ(Client::Ui::CStringOf(input.whisperBuffer), "Rival01");
         EXPECT_TRUE(
             std::all_of(input.whisperBuffer.begin() + 7, input.whisperBuffer.end(), [](char c) { return c == '\0'; }));
@@ -856,8 +854,8 @@ TEST(GameMovementTest, TheRightClickOnTheChosenNeedsItsWordAndAMapOutsideChaosCa
         const auto tested = AHeroRightClickingTheChosen(18);
         const auto result = StepHeroMovement(tested->Context());
         ASSERT_TRUE(result.HasValue()) << result.Error();
-        const auto& input = tested->world.Runtime().chatInput;
-        EXPECT_FALSE(tested->world.Runtime().ui.rightClick);
+        const auto& input = tested->world.ChatInput();
+        EXPECT_FALSE(tested->world.GameUi().rightClick);
         EXPECT_EQ(Client::Ui::CStringOf(input.whisperNames[static_cast<std::size_t>(input.whisperNameAt)]), "Viejo07");
         EXPECT_EQ(input.whisperBuffer[0], 'x');
         EXPECT_FALSE(tested->world.Runtime().lastSoundId.has_value());
@@ -867,8 +865,8 @@ TEST(GameMovementTest, TheRightClickOnTheChosenNeedsItsWordAndAMapOutsideChaosCa
         tested->world.Actors()[5].word376 = 0xffff;
         const auto result = StepHeroMovement(tested->Context());
         ASSERT_TRUE(result.HasValue()) << result.Error();
-        EXPECT_FALSE(tested->world.Runtime().ui.rightClick);
-        EXPECT_EQ(tested->world.Runtime().chatInput.whisperBuffer[0], 'x');
+        EXPECT_FALSE(tested->world.GameUi().rightClick);
+        EXPECT_EQ(tested->world.ChatInput().whisperBuffer[0], 'x');
         EXPECT_FALSE(tested->world.Runtime().lastSoundId.has_value());
     }
 }
@@ -878,12 +876,12 @@ TEST(GameMovementTest, TheRightClickOnTheChosenNeedsItsWordAndAMapOutsideChaosCa
 TEST(GameMovementTest, ALetterIdWithoutItsWindowDoesNotTakeTheRightClick)
 {
     const auto tested = AHeroRightClickingTheChosen(0);
-    tested->world.Runtime().ui.chatOpen = false;
-    tested->world.Runtime().oldWindows.letter = 0x77;
+    tested->world.GameUi().chatOpen = false;
+    tested->world.OldWindows().letter = 0x77;
     const auto result = StepHeroMovement(tested->Context());
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_FALSE(tested->world.Runtime().ui.rightClick);
-    EXPECT_EQ(tested->world.Runtime().chatInput.whisperBuffer[0], 'x');
+    EXPECT_FALSE(tested->world.GameUi().rightClick);
+    EXPECT_EQ(tested->world.ChatInput().whisperBuffer[0], 'x');
     EXPECT_FALSE(tested->world.Runtime().lastSoundId.has_value());
 }
 
@@ -910,19 +908,19 @@ TEST(GameMovementTest, TheRightClickWithTheAddFriendBoxPutsTheChosenNameInItsEdi
 {
     const auto tested = AHeroRightClickingTheChosen(0);
     auto& runtime = tested->world.Runtime();
-    runtime.ui.chatOpen = false;
+    tested->world.GameUi().chatOpen = false;
     OpenTheAddFriendBox(runtime, Client::Ui::OldWindowKind::AddFriendBox);
 
     const auto result = StepHeroMovement(tested->Context());
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    const Client::Ui::OldEdit& edit = runtime.oldWindows.windows.at(AddBoxId).add.edit;
+    const Client::Ui::OldEdit& edit = tested->world.OldWindows().windows.at(AddBoxId).add.edit;
     EXPECT_EQ(edit.text.Value(), "Rival01");
     EXPECT_EQ(edit.text.Cursor(), 7u);
     EXPECT_FALSE(edit.text.HasSelection());
-    EXPECT_EQ(runtime.chatInput.focus, Client::Ui::ChatFocus::OldWindow);
-    EXPECT_EQ(runtime.oldWindows.focusedEdit, AddBoxEditId);
-    EXPECT_EQ(runtime.chatInput.whisperBuffer[0], 'x');
+    EXPECT_EQ(tested->world.ChatInput().focus, Client::Ui::ChatFocus::OldWindow);
+    EXPECT_EQ(tested->world.OldWindows().focusedEdit, AddBoxEditId);
+    EXPECT_EQ(tested->world.ChatInput().whisperBuffer[0], 'x');
 }
 
 // 0x59b003..0x59b020: without checking −1, a right click with no chosen one reads the name of record −1, before the
@@ -932,19 +930,19 @@ TEST(GameMovementTest, TheRightClickWithTheAddFriendBoxAndNoChosenEmptiesItsEdit
 {
     const auto tested = AHeroRightClickingTheChosen(0);
     auto& runtime = tested->world.Runtime();
-    runtime.ui.chatOpen = false;
+    tested->world.GameUi().chatOpen = false;
     OpenTheAddFriendBox(runtime, Client::Ui::OldWindowKind::AddFriendBox);
-    runtime.selectedTargets[2] = -1;
+    tested->world.SelectedTargets()[2] = -1;
 
     const auto result = StepHeroMovement(tested->Context());
 
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    const Client::Ui::OldEdit& edit = runtime.oldWindows.windows.at(AddBoxId).add.edit;
+    const Client::Ui::OldEdit& edit = tested->world.OldWindows().windows.at(AddBoxId).add.edit;
     EXPECT_EQ(edit.text.Value(), "");
     EXPECT_EQ(edit.text.Cursor(), 0u);
     EXPECT_FALSE(edit.text.HasSelection());
-    EXPECT_EQ(runtime.chatInput.focus, Client::Ui::ChatFocus::OldWindow);
-    EXPECT_EQ(runtime.oldWindows.focusedEdit, AddBoxEditId);
+    EXPECT_EQ(tested->world.ChatInput().focus, Client::Ui::ChatFocus::OldWindow);
+    EXPECT_EQ(tested->world.OldWindows().focusedEdit, AddBoxEditId);
 }
 
 // Another index outside the table reads memory nobody describes: it stops, and the EDIT stays as it was.
@@ -953,13 +951,13 @@ TEST(GameMovementTest, TheRightClickWithTheAddFriendBoxAndAChosenOutsideTheTable
     const auto tested = AHeroRightClickingTheChosen(0);
     auto& runtime = tested->world.Runtime();
     OpenTheAddFriendBox(runtime, Client::Ui::OldWindowKind::AddFriendBox);
-    runtime.selectedTargets[2] = -2;
+    tested->world.SelectedTargets()[2] = -2;
 
     const auto result = StepHeroMovement(tested->Context());
 
     ASSERT_FALSE(result.HasValue());
     EXPECT_NE(result.Error().find("0x59b020"), std::string::npos) << result.Error();
-    EXPECT_EQ(runtime.oldWindows.windows.at(AddBoxId).add.edit.text.Value(), "previo");
+    EXPECT_EQ(tested->world.OldWindows().windows.at(AddBoxId).add.edit.text.Value(), "previo");
 }
 
 // The attack click (CL9 milestone 3): MovingHero's hero at (182, 115) and another player chosen in slot 5, at `cellX`.
@@ -976,9 +974,8 @@ constexpr int AfterTheWalk = 2 + OwnDraws + 60;
 std::unique_ptr<MovingHero> AHeroClickingAPlayer(std::uint8_t cellX)
 {
     auto tested = std::make_unique<MovingHero>();
-    auto& runtime = tested->world.Runtime();
-    runtime.mouse.updateTime = 6;
-    runtime.selectedTargets[2] = static_cast<std::int32_t>(ChosenSlot);
+    tested->world.Mouse().updateTime = 6;
+    tested->world.SelectedTargets()[2] = static_cast<std::int32_t>(ChosenSlot);
     auto& chosen = tested->world.Actors()[ChosenSlot];
     chosen.alive = true;
     chosen.type = Client::Tables::PlayerSkeletonModel;
@@ -1038,7 +1035,7 @@ TEST(GameMovementTest, AClickOnAPlayerWithCtrlWalksToItAndRemembersIt)
             const auto& runtime = tested->world.Runtime();
             const auto& hero = tested->world.Actors()[0];
             EXPECT_EQ(walk.count, 1);
-            EXPECT_EQ(runtime.mouse.updateTime, 1);
+            EXPECT_EQ(tested->world.Mouse().updateTime, 1);
             EXPECT_EQ(hero.movement, 1);
             if (!control || safeZone != 0)
             {
@@ -1046,14 +1043,14 @@ TEST(GameMovementTest, AClickOnAPlayerWithCtrlWalksToItAndRemembersIt)
                 EXPECT_EQ(walk.target.y, 116);
                 EXPECT_EQ(hero.movementType, 0);
                 EXPECT_EQ(runtime.movement.attackTarget, -1);
-                EXPECT_EQ(runtime.selectedTargets[4], -1);
+                EXPECT_EQ(tested->world.SelectedTargets()[4], -1);
                 continue;
             }
             EXPECT_EQ(walk.target.x, 185);
             EXPECT_EQ(walk.target.y, 115);
             EXPECT_EQ(hero.movementType, 3);
             EXPECT_EQ(runtime.movement.attackTarget, static_cast<std::int32_t>(ChosenSlot));
-            EXPECT_EQ(runtime.selectedTargets[4], 1);
+            EXPECT_EQ(tested->world.SelectedTargets()[4], 1);
             EXPECT_EQ(runtime.movement.targetX, 185u);
             EXPECT_EQ(runtime.movement.targetY, 115u);
             ASSERT_EQ(hero.path.count, 4u);
@@ -1082,7 +1079,7 @@ TEST(GameMovementTest, WithoutAClickTheHeroWalksTowardTheFollowedOne)
         SCOPED_TRACE(static_cast<int>(probe));
         const auto tested = AHeroClickingAPlayer(185);
         auto& runtime = tested->world.Runtime();
-        runtime.selectedTargets[2] = -1;
+        tested->world.SelectedTargets()[2] = -1;
         runtime.movement.followTarget = static_cast<std::int32_t>(ChosenSlot);
         tested->world.Actors()[0].movementType = 3;
         tested->world.Actors()[ChosenSlot].alive = probe != Case::Dead;
@@ -1115,13 +1112,13 @@ TEST(GameMovementTest, WithoutAClickTheHeroWalksTowardTheFollowedOne)
             EXPECT_EQ(runtime.movement.attackTarget, static_cast<std::int32_t>(ChosenSlot));
             EXPECT_EQ(runtime.movement.targetX, 185u);
             EXPECT_EQ(runtime.movement.followTarget, static_cast<std::int32_t>(ChosenSlot));
-            EXPECT_EQ(runtime.mouse.updateTime, 7);
+            EXPECT_EQ(tested->world.Mouse().updateTime, 7);
             break;
         case Case::Dead:
             EXPECT_EQ(walk.count, 0);
             EXPECT_EQ(hero.movementType, 3);
             EXPECT_EQ(runtime.movement.followTarget, -1);
-            EXPECT_EQ(runtime.mouse.updateTime, 7);
+            EXPECT_EQ(tested->world.Mouse().updateTime, 7);
             break;
         case Case::Clicked:
             EXPECT_EQ(walk.count, 1);
@@ -1159,7 +1156,7 @@ TEST(GameMovementTest, AWallBetweenStopsTheAttackAfterRememberingTheTarget)
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_EQ(tested->world.Runtime().movement.attackTarget, static_cast<std::int32_t>(ChosenSlot));
         EXPECT_EQ(tested->world.Actors()[0].movementType, 3);
-        EXPECT_EQ(tested->world.Runtime().mouse.updateTime, 1);
+        EXPECT_EQ(tested->world.Mouse().updateTime, 1);
         if (wall == 4)
         {
             EXPECT_EQ(walks, 0);
@@ -1235,7 +1232,7 @@ TEST(GameMovementTest, AChosenOffTheGridDiscardsTheClickAndACrywolfAltarClearsTh
         if (probe.altar != 0)
         {
             tested->world.Actors()[AltarSlot].type = probe.altar;
-            runtime.chosenNpc.index = static_cast<std::int32_t>(AltarSlot);
+            tested->world.ChosenNpc().index = static_cast<std::int32_t>(AltarSlot);
         }
         auto context = tested->Context();
         context.input.leftPressed = true;
@@ -1303,7 +1300,7 @@ TEST(GameMovementTest, ABowWithoutArrowsLeavesMoveHero)
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(walks, 0);
     EXPECT_EQ(texts, std::vector<std::size_t>{251});
-    EXPECT_EQ(tested->world.Runtime().mouse.updateTime, 0);
+    EXPECT_EQ(tested->world.Mouse().updateTime, 0);
     EXPECT_EQ(tested->world.Actors()[0].path.count, 4u);
     // The cells, the hands and 0x561c50's two accesses.
     EXPECT_EQ(tested->random.State(), Advanced(start, BeforeTheClick + 4 * CellDraws + 3 * OwnDraws).State());
@@ -1365,7 +1362,7 @@ TEST(GameMovementTest, AWalkingElfWithABowSendsItsCellAndShoots)
     EXPECT_EQ(hero.byte381, 1);
     EXPECT_EQ(hero.movement, 0);
     // 0x5653c1 sets the counter to its cap before 0x59e248's sum.
-    const Client::Kernel::MouseState& mouse = tested->world.Runtime().mouse;
+    const Client::Kernel::MouseState& mouse = tested->world.Mouse();
     EXPECT_EQ(mouse.updateTime, mouse.updateTimeMax + 1);
 }
 
@@ -1378,9 +1375,8 @@ TEST(GameMovementTest, TheAutomaticAttackClicksAgainAndHoldsTheHead)
     {
         SCOPED_TRACE(map);
         const auto tested = AHeroClickingAPlayer(185);
-        auto& runtime = tested->world.Runtime();
         tested->world.CurrentMap() = Client::Maps::MapId{map};
-        runtime.selectedTargets[4] = 1;
+        tested->world.SelectedTargets()[4] = 1;
         tested->world.Actors()[ChosenSlot].byte88 = 2;
         auto context = tested->Context();
         context.input.mouseX = 640;
@@ -1473,7 +1469,7 @@ TEST(GameMovementTest, TheShockActionConsumesTheClickWithoutStartingAnotherPath)
 {
     MovingHero tested;
     tested.world.Actors()[0].animation.action = 0xc2;
-    tested.world.Runtime().mouse.updateTime = 6;
+    tested.world.Mouse().updateTime = 6;
     auto context = tested.Context();
     context.input.leftPressed = true;
     context.input.leftDown = true;
@@ -1486,8 +1482,8 @@ TEST(GameMovementTest, TheShockActionConsumesTheClickWithoutStartingAnotherPath)
     const auto result = StepHeroMovement(context);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(picks, 0);
-    EXPECT_EQ(tested.world.Runtime().mouse.updateTime, 7);
-    EXPECT_FALSE(tested.world.Runtime().mouse.pendingClick);
+    EXPECT_EQ(tested.world.Mouse().updateTime, 7);
+    EXPECT_FALSE(tested.world.Mouse().pendingClick);
 }
 
 TEST(GameMovementTest, TheActionPrefixFadesBeforeItsOwnAndSkillReads)
@@ -1526,7 +1522,7 @@ TEST(GameMovementTest, AShiftClickClosesItsOwnRecordBeforeTheActionPrefix)
     {
         MovingHero tested;
         tested.world.OwnRecordDepth() = depth;
-        tested.world.Runtime().mouse.updateTime = 6;
+        tested.world.Mouse().updateTime = 6;
         auto context = tested.Context();
         context.input.leftPressed = true;
         context.input.leftDown = true;
@@ -1544,7 +1540,7 @@ TEST(GameMovementTest, AShiftClickClosesItsOwnRecordBeforeTheActionPrefix)
 TEST(GameMovementTest, AClickClosesBeforePickingAndReadsTwoWindowsAfterSending)
 {
     MovingHero tested;
-    tested.world.Runtime().mouse.updateTime = 6;
+    tested.world.Mouse().updateTime = 6;
     auto context = tested.Context();
     context.input.leftPressed = true;
     context.input.leftDown = true;
@@ -1584,7 +1580,7 @@ HandsClick ClickWithTheHands(std::uint16_t right, std::uint16_t left, std::int32
     tested.world.OwnCharacter().equipment[0].id = right;
     tested.world.OwnCharacter().equipment[1].id = left;
     tested.world.Cursor().count = cursorItemCount;
-    tested.world.Runtime().mouse.updateTime = 6;
+    tested.world.Mouse().updateTime = 6;
     auto context = tested.Context();
     context.inventory = inventory;
     context.input.leftPressed = true;
@@ -1680,7 +1676,7 @@ TEST(GameMovementTest, AContinuouslyHeldClickExpiresAtOneHourUntilReleased)
 {
     MovingHero tested;
     auto& state = tested.world.Runtime().movement;
-    Client::Kernel::MouseState& mouse = tested.world.Runtime().mouse;
+    Client::Kernel::MouseState& mouse = tested.world.Mouse();
     mouse.updateTime = 6;
     auto context = tested.Context();
     context.input.leftDown = true;
@@ -1712,7 +1708,7 @@ TEST(GameMovementTest, IdleInputRefreshesTheHoldClockOnlyWhenTheCadenceAllowsIt)
     auto context = tested.Context();
     context.input.worldTime = 100;
     auto& state = tested.world.Runtime().movement;
-    Client::Kernel::MouseState& mouse = tested.world.Runtime().mouse;
+    Client::Kernel::MouseState& mouse = tested.world.Mouse();
     state.heldSince = 42;
     ASSERT_TRUE(StepHeroMovement(context).HasValue());
     EXPECT_FLOAT_EQ(state.heldSince, 42);

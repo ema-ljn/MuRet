@@ -162,7 +162,7 @@ Core::Expected<void, std::string> DieInTheCastle(Kernel::ActorState& actor, cons
         actor.pushOrigin = actor.position;
         actor.floatD8 = static_cast<float>(static_cast<double>(actor.floatD8) -
                                            (static_cast<double>(drawn) + static_cast<double>(3.0f)));
-        runtime.RequestSound(ChaosCastleFallSound);
+        combat.world.RequestSound(ChaosCastleFallSound);
     }
     else if ((wall & PushWall) == PushWall)
     {

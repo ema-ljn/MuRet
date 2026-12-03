@@ -86,8 +86,8 @@ void AskForThePet(Ui::GameHudContext& hud, std::uint32_t key, const Kernel::Item
     Kernel::WorldRuntime& runtime = hud.world.Runtime();
     runtime.petTooltipQuery = Kernel::PetTooltipQuery{.key = key, .type = item.id, .scalar = item.scalar1Low};
     const Protocol::Pets::PetInfoRequest request{.pet = pet,
-                                                 .place = static_cast<std::uint8_t>(runtime.ui.field78abb28),
-                                                 .slot = static_cast<std::uint8_t>(runtime.ui.field78abb2c)};
+                                                 .place = static_cast<std::uint8_t>(hud.world.GameUi().field78abb28),
+                                                 .slot = static_cast<std::uint8_t>(hud.world.GameUi().field78abb2c)};
     if (hud.send)
         hud.send(Protocol::Pets::WritePetInfoRequest(request));
 }

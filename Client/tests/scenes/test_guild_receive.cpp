@@ -245,7 +245,7 @@ protected:
 
     [[nodiscard]] Client::Ui::PanelDialogState& Dialog()
     {
-        return Runtime().panels.delegated.panelDialog;
+        return m_world->Panels().delegated.panelDialog;
     }
 
     // The chat log, oldest to newest (0x45bb20 adds at the front).
@@ -327,18 +327,18 @@ TEST_F(GuildReceiveTest, TheMasterQuestionBorrowsBothCastleAndTrainerClosersFrom
         const Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels> castlePanels(
             *m_world, m_random, Context().send, &Client::Guild::AnswerThePanelDialog, &m_letters, &m_texts, nullptr);
         if (trainer)
-            Runtime().panels.delegated.trainer = 1;
+            m_world->Panels().delegated.trainer = 1;
         else
-            Runtime().panels.delegated.secondCastleSiege = 1;
+            m_world->Panels().delegated.secondCastleSiege = 1;
         auto context = Context();
         context.worldEntry = &resources;
 
         auto result = Client::Guild::In::ApplyGuildPacket(Guild::MasterQuestion{}, context);
 
         ASSERT_TRUE(result.HasValue()) << result.Error();
-        EXPECT_EQ(Runtime().panels.delegated.secondGuild, 1);
-        EXPECT_EQ(Runtime().panels.delegated.secondCastleSiege, 0);
-        EXPECT_EQ(Runtime().panels.delegated.trainer, 0);
+        EXPECT_EQ(m_world->Panels().delegated.secondGuild, 1);
+        EXPECT_EQ(m_world->Panels().delegated.secondCastleSiege, 0);
+        EXPECT_EQ(m_world->Panels().delegated.trainer, 0);
         EXPECT_EQ(npcPackets, trainer ? 1 : 0);
         EXPECT_EQ(m_sent, (std::vector<std::vector<std::uint8_t>>{{0xc1, 3, 0x31}}));
         EXPECT_EQ(DrawsSince(), 4);
@@ -356,23 +356,23 @@ TEST_F(GuildReceiveTest, CreatingAGuildOpensTheSecondWindowAndTheResultClosesIt)
         Reset(map);
         const Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(*m_world, Context().send);
         ASSERT_TRUE(Apply(Guild::MasterQuestion{}).HasValue());
-        EXPECT_EQ(Runtime().panels.delegated.secondGuild, 1);
+        EXPECT_EQ(m_world->Panels().delegated.secondGuild, 1);
         EXPECT_EQ(DrawsSince(), 4);
         EXPECT_TRUE(m_sent.empty());
 
         // 0x4e34a0 (the Guild Master's 01, which stops): the hero without a guild is left with 1999.
         m_world->Actors()[0].word1f2 = 1999;
-        Runtime().chatInput.messageBuffer[0] = 'x';
-        Runtime().chatInput.messageLength = 1;
+        m_world->ChatInput().messageBuffer[0] = 'x';
+        m_world->ChatInput().messageLength = 1;
         GuildOf().createKind = 3;
         ASSERT_TRUE(Apply(Guild::CreateResult{1}).HasValue());
-        EXPECT_EQ(Runtime().panels.delegated.secondGuild, 0);
+        EXPECT_EQ(m_world->Panels().delegated.secondGuild, 0);
         EXPECT_EQ(m_world->Actors()[0].word1f2, 0xffff);
         EXPECT_EQ(GuildOf().createKind, 0);
         EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
-        EXPECT_EQ(Runtime().chatInput.messageBuffer[0], '\0');
-        EXPECT_EQ(Runtime().chatInput.messageLength, 0);
-        EXPECT_EQ(Runtime().mouse.updateTimeMax, 6);
+        EXPECT_EQ(m_world->ChatInput().messageBuffer[0], '\0');
+        EXPECT_EQ(m_world->ChatInput().messageLength, 0);
+        EXPECT_EQ(m_world->Mouse().updateTimeMax, 6);
         EXPECT_EQ(m_sent, (std::vector<std::vector<std::uint8_t>>{{0xc1, 0x04, 0x54, 0x00}}));
         EXPECT_EQ(DrawsSince(), 4) << "cerrar 0x40000 no consulta el comercio ni la tienda";
     }
@@ -462,12 +462,12 @@ TEST_F(GuildReceiveTest, AJoinRequestFromSomeoneOutOfSightIsDiscarded)
 // 0x4d7a20: results 0 to 7 are an error message and always 0x6236f0(0).
 TEST_F(GuildReceiveTest, TheJoinResultIsAMessage)
 {
-    Runtime().dialogs.current = 0x22;
+    m_world->Dialogs().current = 0x22;
     ASSERT_TRUE(Apply(Guild::JoinResult{1}).HasValue());
     ASSERT_TRUE(Apply(Guild::JoinResult{8}).HasValue());
     const std::vector<std::pair<std::int32_t, std::string>> expected{{Client::Ui::ErrorMessage, "texto 504"}};
     EXPECT_EQ(Messages(), expected);
-    EXPECT_EQ(Runtime().dialogs.current, 0);
+    EXPECT_EQ(m_world->Dialogs().current, 0);
 }
 
 // 0x4d7b60: the count, the score without negatives, the name and each member with its server (bit 7) or 0xff.
@@ -541,7 +541,7 @@ TEST_F(GuildReceiveTest, LeavingTheGuildClosesTheWindow)
         hero.byte370 = 4;
         GuildOf().warOn = 1;
         GuildOf().window.tab = 3;
-        Runtime().panels.delegated.guild = 1;
+        m_world->Panels().delegated.guild = 1;
         const Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(*m_world, Context().send);
 
         ASSERT_TRUE(Apply(Guild::LeaveResult{4}).HasValue());
@@ -553,7 +553,7 @@ TEST_F(GuildReceiveTest, LeavingTheGuildClosesTheWindow)
         EXPECT_EQ(hero.byte370, 0);
         EXPECT_EQ(GuildOf().warOn, 0);
         EXPECT_EQ(GuildOf().memberCount, -1);
-        EXPECT_EQ(Runtime().panels.delegated.guild, 0);
+        EXPECT_EQ(m_world->Panels().delegated.guild, 0);
         EXPECT_EQ(GuildOf().window.tab, 1);
         EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
         EXPECT_EQ(DrawsSince(), 0);
@@ -579,14 +579,14 @@ TEST_F(GuildReceiveTest, OpeningTheGuildAsksForTheList)
         const auto opened = panels.Open(Client::Ui::GuildPanel);
         ASSERT_TRUE(opened.HasValue()) << opened.Error();
         EXPECT_TRUE(opened.Value());
-        EXPECT_EQ(Runtime().panels.delegated.guild, 1);
+        EXPECT_EQ(m_world->Panels().delegated.guild, 1);
         EXPECT_EQ(m_sent, (std::vector<std::vector<std::uint8_t>>{{0xc1, 0x03, 0x52}}));
         EXPECT_EQ(DrawsSince(), 4);
 
         // With window 2 open, CanOpen lets nothing open.
         const auto closed = panels.Close(Client::Ui::GuildPanel);
         ASSERT_TRUE(closed.HasValue()) << closed.Error();
-        Runtime().panels.delegated.secondGuild = 1;
+        m_world->Panels().delegated.secondGuild = 1;
         const auto refused = panels.Open(Client::Ui::GuildPanel);
         ASSERT_TRUE(refused.HasValue());
         EXPECT_FALSE(refused.Value());
@@ -623,13 +623,13 @@ TEST_F(GuildReceiveTest, AViewportGuildDeleteOfSomeoneOutOfSightIsDiscarded)
         other.word1f2 = 4;
         other.guildStatus = 0x20;
         GuildOf().memberCount = 3;
-        Runtime().panels.delegated.guild = 1;
+        m_world->Panels().delegated.guild = 1;
         const auto applied = Apply(Guild::ViewportGuildDelete{0x0078});
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
         EXPECT_EQ(GuildOf().memberCount, 3);
         EXPECT_EQ(other.word1f2, 4);
         EXPECT_EQ(other.guildStatus, 0x20);
-        EXPECT_EQ(Runtime().panels.delegated.guild, 1);
+        EXPECT_EQ(m_world->Panels().delegated.guild, 1);
         EXPECT_FALSE(Runtime().lastSoundId.has_value());
         EXPECT_EQ(DrawsSince(), 0);
         EXPECT_TRUE(m_sent.empty());
@@ -955,7 +955,7 @@ TEST_F(GuildReceiveTest, AWarStartsScoresAndEndsWithTwoActions)
         ASSERT_TRUE(Apply(Guild::WarRequest{.name = GuildNameOf("Teros"), .type = 1}).HasValue());
         EXPECT_EQ(TextOf(GuildOf().rival), "Teros");
         EXPECT_EQ(GuildOf().warType, 1);
-        EXPECT_EQ(Runtime().dialogs.current, 0x7f);
+        EXPECT_EQ(m_world->Dialogs().current, 0x7f);
         GuildOf().warType = 0;
 
         ASSERT_TRUE(Apply(Guild::WarStart{.name = GuildNameOf("Teros"), .type = 0, .team = 1}).HasValue());

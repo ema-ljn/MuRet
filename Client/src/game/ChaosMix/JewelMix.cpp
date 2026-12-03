@@ -163,7 +163,7 @@ Core::Expected<void, std::string> CloseTheJewelMix(Kernel::WorldState& world, co
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
     ResetTheJewelMix(runtime.chaosMix);
-    Ui::PushDialog(runtime.dialogs, 0);
+    Ui::PushDialog(world.Dialogs(), 0);
     return Ui::SendThrough(send, Protocol::Session::WriteWindowClose(), "0x402f91: el C1 03 31");
 }
 
@@ -297,14 +297,14 @@ Core::Expected<void, std::string> AskTheQuestion(const Ui::GameUiContext& contex
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const ChaosMix::JewelMixState& jewels = runtime.chaosMix.jewels;
-    CloseTheDialog(runtime.dialogs);
+    CloseTheDialog(context.world.Dialogs());
     const Ui::DialogTextArguments arguments{.jewelMode = jewels.mode,
                                             .jewelKind = jewels.kind,
                                             .jewelCount = jewels.counted,
                                             .jewelLevel = jewels.level,
                                             .jewelPrice = jewels.price};
-    if (auto opened = Ui::OpenTextDialog(runtime.dialogBox, runtime.dialogs, context.texts, 0, 0, Ui::ServerTimeDialog,
-                                         nullptr, &arguments);
+    if (auto opened = Ui::OpenTextDialog(context.world.DialogBox(), context.world.Dialogs(), context.texts, 0, 0,
+                                         Ui::ServerTimeDialog, nullptr, &arguments);
         !opened.HasValue())
         return opened;
     LeaveTheMouseTime(runtime);
@@ -367,13 +367,13 @@ Core::Expected<void, std::string> ReturnToTheJewelChoice(Kernel::WorldState& wor
     ChaosMix::ChaosMixState& mix = runtime.chaosMix;
     if (mix.field6e5798 == 1)
         mix.field6e5798 = 0;
-    Ui::PushDialog(runtime.dialogs, 0);
+    Ui::PushDialog(world.Dialogs(), 0);
     mix.jewels.refusal = 0;
     mix.jewels.kind = Unchosen;
     if (mix.jewels.mode == MixMode)
-        Ui::PushDialog(runtime.dialogs, ChoiceDialog);
+        Ui::PushDialog(world.Dialogs(), ChoiceDialog);
     else if (mix.jewels.mode == UnmixMode)
-        Ui::PushDialog(runtime.dialogs, UnmixDialog);
+        Ui::PushDialog(world.Dialogs(), UnmixDialog);
     else
         return CloseTheJewelMix(world, send);
     return {};
@@ -382,7 +382,7 @@ Core::Expected<void, std::string> ReturnToTheJewelChoice(Kernel::WorldState& wor
 Core::Expected<void, std::string> StepTheJewelMenu(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    bool& click = runtime.mouse.pendingClick;
+    bool& click = context.world.Mouse().pendingClick;
     if (!click)
         return {};
     click = false;
@@ -392,8 +392,8 @@ Core::Expected<void, std::string> StepTheJewelMenu(const Ui::GameUiContext& cont
         if (!Within(context, ButtonLeft, ButtonRight, top, top + ButtonHeight))
             continue;
         // 0x625a49..0x625ab1.
-        CloseTheDialog(runtime.dialogs);
-        OpenAfter(runtime.dialogs, button == 0 ? ChoiceDialog : UnmixDialog);
+        CloseTheDialog(context.world.Dialogs());
+        OpenAfter(context.world.Dialogs(), button == 0 ? ChoiceDialog : UnmixDialog);
         runtime.chaosMix.jewels.mode = button == 0 ? MixMode : UnmixMode;
         LeaveTheMouseTime(runtime);
         break;
@@ -408,7 +408,7 @@ Core::Expected<void, std::string> StepTheJewelChoice(const Ui::GameUiContext& co
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     ChaosMix::JewelMixState& jewels = runtime.chaosMix.jewels;
-    bool& click = runtime.mouse.pendingClick;
+    bool& click = context.world.Mouse().pendingClick;
     if (!click)
         return {};
     click = false;
@@ -460,7 +460,7 @@ Core::Expected<void, std::string> StepTheJewelUnmix(const Ui::GameUiContext& con
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     ChaosMix::JewelMixState& jewels = runtime.chaosMix.jewels;
-    bool& click = runtime.mouse.pendingClick;
+    bool& click = context.world.Mouse().pendingClick;
     // 0x625d0c: the click, read before the jewels (DL).
     const bool clicked = click;
     float left = UnmixKindLeft;
@@ -524,8 +524,7 @@ Core::Expected<void, std::string> StepTheJewelUnmix(const Ui::GameUiContext& con
 
 Core::Expected<void, std::string> StepTheJewelResult(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    bool& click = runtime.mouse.pendingClick;
+    bool& click = context.world.Mouse().pendingClick;
     if (!click)
         return {};
     click = false;
@@ -539,11 +538,11 @@ Core::Expected<void, std::string> AnswerTheJewelMix(const Ui::GameUiContext& con
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     runtime.trade.warningByte = yes ? YesAnswer : NoAnswer;
     LeaveTheMouseTime(runtime);
-    runtime.RequestSound(DialogSound); // (CL10)
+    context.world.RequestSound(DialogSound); // (CL10)
     if (!yes)
         return ReturnToTheChoice(context);
-    CloseTheDialog(runtime.dialogs);
-    OpenAfter(runtime.dialogs, WaitingDialog);
+    CloseTheDialog(context.world.Dialogs());
+    OpenAfter(context.world.Dialogs(), WaitingDialog);
     return SendTheJewelMix(context);
 }
 } // namespace Client::ChaosMix

@@ -101,8 +101,8 @@ protected:
         target.byte88 = 2;
         target.position = {18350.0f, 11550.0f, 0.0f};
         Runtime().movement.attackTarget = TargetIndex;
-        Runtime().mouse.updateTime = 0;
-        Runtime().mouse.updateTimeMax = 16;
+        m_world->Mouse().updateTime = 0;
+        m_world->Mouse().updateTimeMax = 16;
     }
 
     [[nodiscard]] Client::Kernel::WorldRuntime& Runtime()
@@ -149,8 +149,8 @@ protected:
         Hero().path.count = 5;
         Runtime().movement.targetX = x;
         Runtime().movement.targetY = y;
-        Runtime().chosenNpc.type = type;
-        Runtime().chosenNpc.angle = std::bit_cast<std::uint32_t>(angle);
+        m_world->ChosenNpc().type = type;
+        m_world->ChosenNpc().angle = std::bit_cast<std::uint32_t>(angle);
         Runtime().lastSoundId.reset();
     }
     [[nodiscard]] static std::uint32_t After(std::uint32_t count)
@@ -169,7 +169,7 @@ protected:
     // The 0x6c8e30 chosen one for 0x558bb0.
     ActorState& Chosen(std::size_t index)
     {
-        Runtime().selectedTargets[2] = static_cast<std::int32_t>(index);
+        m_world->SelectedTargets()[2] = static_cast<std::int32_t>(index);
         return m_world->Actors()[index];
     }
 
@@ -205,7 +205,7 @@ TEST_F(HeroAttackTest, InRangeTheHeroTurnsAndSendsTheD3AndTheD7)
         EXPECT_EQ(Hero().attackPosition, Target().position);
         EXPECT_EQ(Hero().attackTarget, TargetIndex);
         EXPECT_EQ(Hero().movement, 0);
-        EXPECT_EQ(Runtime().mouse.updateTime, 16);
+        EXPECT_EQ(m_world->Mouse().updateTime, 16);
         EXPECT_EQ(Runtime().movement.targetX, 183u);
         EXPECT_EQ(Runtime().movement.targetY, 115u);
         EXPECT_EQ(m_random.State(), After(2 * OwnRecordDraws + 4 * CellDraws));
@@ -373,7 +373,7 @@ TEST_F(HeroAttackTest, TheElfDiscardsATargetOffTheGridAndWalksTheSameWithACrywol
             Target().position = {offTheGrid ? 25650.0f : 19250.0f, 11550.0f, 0.0f};
             Runtime().crywolf.stage = 3;
             m_world->Actors()[AltarIndex].type = 0x206;
-            Runtime().chosenNpc.index = offTheGrid ? -1 : static_cast<std::int32_t>(AltarIndex);
+            m_world->ChosenNpc().index = offTheGrid ? -1 : static_cast<std::int32_t>(AltarIndex);
 
             const auto arrived = Client::Hero::InteractOnArrival(Hero(), Arrival());
 
@@ -727,7 +727,7 @@ TEST_F(HeroAttackTest, NothingIsAttackableWithAnItemOnTheCursorOrWithoutAChosen)
     m_world->Cursor().count = -1;
     EXPECT_TRUE(Client::Combat::IsAttackable(*m_world, false).Value());
 
-    Runtime().selectedTargets[2] = 401;
+    m_world->SelectedTargets()[2] = 401;
     EXPECT_FALSE(Client::Combat::IsAttackable(*m_world, false).HasValue());
 }
 

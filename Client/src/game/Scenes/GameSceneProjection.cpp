@@ -48,13 +48,13 @@ void PrepareDrawProjection(GameFrame& frame, int frames)
     frame.projection->heroYDepth = hero.cellYAccesses;
     frame.projection->ownRecordDepth = world.OwnRecordDepth();
     frame.projection->cameraShake = CameraInputState(frame).shake;
-    frame.projection->hud = world.Runtime().hud;
+    frame.projection->hud = world.Hud();
     frame.projection->crywolfSandOverlay = world.Runtime().crywolf.sandOverlay;
     frame.projection->crywolfInterface = world.Runtime().crywolf.ui;
     frame.projection->sound.reset();
-    frame.projection->altLatch = world.Runtime().ui.keyLatches[Ui::AltVirtualKey];
-    frame.projection->altNames = world.Runtime().ui.altNames;
-    frame.projection->oldWindows = world.Runtime().oldWindows;
+    frame.projection->altLatch = world.GameUi().keyLatches[Ui::AltVirtualKey];
+    frame.projection->altNames = world.GameUi().altNames;
+    frame.projection->oldWindows = world.OldWindows();
 }
 Kernel::GameDrawTailState& FrameTail(GameFrame& frame)
 {

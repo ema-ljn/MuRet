@@ -73,7 +73,7 @@ public:
     {
         auto& runtime = world->Runtime();
         world->CurrentMap() = Client::Maps::MapId{map};
-        runtime.dialogs.current = UnmixDialog;
+        world->Dialogs().current = UnmixDialog;
         runtime.chaosMix.jewels.mode = 1;
         for (ItemState& cell : world->Inventory().cells)
             cell.id = EmptyItem;
@@ -97,7 +97,7 @@ public:
 
     Client::Core::Expected<void, std::string> Click(std::int32_t x, std::int32_t y)
     {
-        Client::Kernel::LatchTheLeftButton(world->Runtime().mouse, true, true);
+        Client::Kernel::LatchTheLeftButton(world->Mouse(), true, true);
         return Step(x, y);
     }
 
@@ -163,9 +163,9 @@ TEST(JewelUnmixTest, AKindWithoutBundlesSaysWhyAndGoesBack)
         EXPECT_TRUE(tested.Jewels().bundles.rows.empty());
         EXPECT_EQ(tested.Errors(), std::vector<std::string>{"nada para deshacer"});
         EXPECT_EQ(tested.Jewels().kind, 0xff);
-        EXPECT_EQ(tested.Runtime().dialogs.current, UnmixDialog);
-        EXPECT_EQ(tested.Runtime().dialogs.pending, 0);
-        EXPECT_FALSE(tested.Runtime().mouse.pendingClick);
+        EXPECT_EQ(tested.world->Dialogs().current, UnmixDialog);
+        EXPECT_EQ(tested.world->Dialogs().pending, 0);
+        EXPECT_FALSE(tested.world->Mouse().pendingClick);
         EXPECT_TRUE(tested.sent.empty());
         EXPECT_EQ(tested.random.State(), before.State());
     }
@@ -195,9 +195,9 @@ TEST(JewelUnmixTest, AKindFillsTheList)
             EXPECT_EQ(tested.Jewels().kind, kind);
             EXPECT_EQ(RowsOf(tested.Jewels()), rows);
             EXPECT_EQ(tested.Jewels().bundles.selection, 0);
-            EXPECT_EQ(tested.Runtime().dialogs.current, UnmixDialog);
+            EXPECT_EQ(tested.world->Dialogs().current, UnmixDialog);
             EXPECT_TRUE(tested.sent.empty());
-            EXPECT_FALSE(tested.Runtime().mouse.pendingClick);
+            EXPECT_FALSE(tested.world->Mouse().pendingClick);
             EXPECT_TRUE(tested.Errors().empty());
             EXPECT_EQ(tested.random.State(), before.State());
         }
@@ -214,23 +214,22 @@ TEST(JewelUnmixTest, TheCancelClosesAllAndKeepsTheClick)
         SCOPED_TRACE(map);
         UnmixingJewels tested(map);
         tested.Put(BlessBundle, 0, 2);
-        auto& runtime = tested.Runtime();
         ASSERT_TRUE(tested.Step(BlessX, KindY).HasValue());
         EXPECT_EQ(tested.Jewels().kind, 0xff);
         ASSERT_TRUE(tested.Step(300, 210).HasValue());
-        EXPECT_EQ(runtime.dialogs.current, UnmixDialog);
+        EXPECT_EQ(tested.world->Dialogs().current, UnmixDialog);
         ASSERT_TRUE(tested.Click(279, 210).HasValue());
         ASSERT_TRUE(tested.Click(BlessX, 186).HasValue());
-        EXPECT_EQ(runtime.dialogs.current, UnmixDialog);
-        EXPECT_TRUE(runtime.mouse.pendingClick);
+        EXPECT_EQ(tested.world->Dialogs().current, UnmixDialog);
+        EXPECT_TRUE(tested.world->Mouse().pendingClick);
         EXPECT_TRUE(tested.sent.empty());
 
         tested.Jewels().cell = 3;
         ASSERT_TRUE(tested.Click(359, 225).HasValue());
-        EXPECT_EQ(runtime.dialogs.current, 0);
+        EXPECT_EQ(tested.world->Dialogs().current, 0);
         EXPECT_EQ(tested.Jewels().mode, 0);
         EXPECT_EQ(tested.Jewels().cell, -1);
-        EXPECT_TRUE(runtime.mouse.pendingClick);
+        EXPECT_TRUE(tested.world->Mouse().pendingClick);
         ASSERT_EQ(tested.sent.size(), 1u);
         EXPECT_TRUE(SameBytes(tested.sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
     }
@@ -247,14 +246,13 @@ TEST(JewelUnmixTest, TheOkAsksForTheChosenBundle)
         UnmixingJewels tested(map);
         tested.Put(SoulBundle, 7, 2);
         tested.Put(SoulBundle, 30, 5);
-        auto& runtime = tested.Runtime();
         const CrtRandom before = tested.random;
         ASSERT_TRUE(tested.Click(SoulX, KindY).HasValue());
         ASSERT_EQ(tested.Jewels().bundles.rows.size(), 2u);
 
         ASSERT_TRUE(tested.Click(OkX, ButtonsY).HasValue());
-        EXPECT_FALSE(runtime.mouse.pendingClick);
-        EXPECT_EQ(runtime.dialogs.current, UnmixDialog);
+        EXPECT_FALSE(tested.world->Mouse().pendingClick);
+        EXPECT_EQ(tested.world->Dialogs().current, UnmixDialog);
         EXPECT_EQ(tested.Jewels().cell, -1);
 
         tested.Jewels().bundles.selection = 2;
@@ -263,18 +261,18 @@ TEST(JewelUnmixTest, TheOkAsksForTheChosenBundle)
         EXPECT_EQ(tested.Jewels().level, 5);
         EXPECT_EQ(tested.Jewels().counted, 1);
         EXPECT_EQ(tested.Jewels().price, 1000000);
-        EXPECT_EQ(runtime.dialogs.current, Client::Ui::ServerTimeDialog);
-        EXPECT_EQ(Client::Ui::DialogRow(runtime.dialogBox, 0), "deshacer alma 6?");
-        EXPECT_EQ(runtime.mouse.updateTimeMax, 6);
-        EXPECT_FALSE(runtime.mouse.pendingClick);
+        EXPECT_EQ(tested.world->Dialogs().current, Client::Ui::ServerTimeDialog);
+        EXPECT_EQ(Client::Ui::DialogRow(tested.world->DialogBox(), 0), "deshacer alma 6?");
+        EXPECT_EQ(tested.world->Mouse().updateTimeMax, 6);
+        EXPECT_FALSE(tested.world->Mouse().pendingClick);
         EXPECT_TRUE(tested.sent.empty());
 
-        runtime.dialogs.current = UnmixDialog;
+        tested.world->Dialogs().current = UnmixDialog;
         tested.world->Inventory().cells[30].id = EmptyItem;
         ASSERT_TRUE(tested.Click(OkX, ButtonsY).HasValue());
         EXPECT_EQ(tested.Errors(), std::vector<std::string>{"nada para deshacer"});
         EXPECT_EQ(tested.Jewels().kind, 0xff);
-        EXPECT_EQ(runtime.dialogs.current, UnmixDialog);
+        EXPECT_EQ(tested.world->Dialogs().current, UnmixDialog);
         EXPECT_EQ(tested.random.State(), before.State());
     }
 }
@@ -289,34 +287,33 @@ TEST(JewelUnmixTest, TheDoubleClickOnARowAsksForItsBundle)
         UnmixingJewels tested(map);
         tested.Put(BlessBundle, 0, 1);
         tested.Put(BlessBundle, 3, 4);
-        auto& runtime = tested.Runtime();
         ASSERT_TRUE(tested.Click(BlessX, KindY).HasValue());
         JewelBundleList& list = tested.Jewels().bundles;
         list.x = 0xe4;
         list.y = 0x6d + 0xf0;
         // With 2 rows, row i at y = (2 − i) · 13 + 230: row 0 in [253, 266) and row 1 in [240, 253).
-        runtime.ui.doubleClick = true;
+        tested.world->GameUi().doubleClick = true;
         ASSERT_TRUE(tested.Step(300, 260).HasValue());
         EXPECT_EQ(list.selection, 1);
-        EXPECT_FALSE(runtime.ui.doubleClick);
-        EXPECT_EQ(runtime.dialogs.current, UnmixDialog);
+        EXPECT_FALSE(tested.world->GameUi().doubleClick);
+        EXPECT_EQ(tested.world->Dialogs().current, UnmixDialog);
         EXPECT_EQ(tested.Jewels().cell, -1);
-        EXPECT_EQ(runtime.ui.hovered, list.id);
-        EXPECT_EQ(runtime.ui.capture, 0);
+        EXPECT_EQ(tested.world->GameUi().hovered, list.id);
+        EXPECT_EQ(tested.world->GameUi().capture, 0);
 
-        runtime.ui.doubleClick = true;
+        tested.world->GameUi().doubleClick = true;
         ASSERT_TRUE(tested.Step(300, 245).HasValue());
         EXPECT_EQ(list.selection, 2);
         EXPECT_EQ(tested.Jewels().cell, 3);
         EXPECT_EQ(tested.Jewels().level, 4);
-        EXPECT_EQ(runtime.dialogs.current, Client::Ui::ServerTimeDialog);
-        EXPECT_EQ(Client::Ui::DialogRow(runtime.dialogBox, 0), "deshacer bendicion 5?");
+        EXPECT_EQ(tested.world->Dialogs().current, Client::Ui::ServerTimeDialog);
+        EXPECT_EQ(Client::Ui::DialogRow(tested.world->DialogBox(), 0), "deshacer bendicion 5?");
 
-        runtime.dialogs.current = UnmixDialog;
+        tested.world->Dialogs().current = UnmixDialog;
         list.selection = 1;
         ASSERT_TRUE(tested.Click(OkX, ButtonsY).HasValue());
         EXPECT_EQ(tested.Jewels().cell, 0);
-        EXPECT_EQ(runtime.dialogs.current, Client::Ui::ServerTimeDialog);
+        EXPECT_EQ(tested.world->Dialogs().current, Client::Ui::ServerTimeDialog);
     }
 }
 
@@ -330,18 +327,17 @@ TEST(JewelUnmixTest, TheCancelWithAKindClosesAll)
         SCOPED_TRACE(map);
         UnmixingJewels tested(map);
         tested.Put(SoulBundle, 12, 0);
-        auto& runtime = tested.Runtime();
         ASSERT_TRUE(tested.Click(SoulX, KindY).HasValue());
         ASSERT_TRUE(tested.Step(CancelX, ButtonsY).HasValue());
         ASSERT_TRUE(tested.Click(320, ButtonsY).HasValue());
         ASSERT_TRUE(tested.Click(CancelX, 385).HasValue());
-        EXPECT_EQ(runtime.dialogs.current, UnmixDialog);
+        EXPECT_EQ(tested.world->Dialogs().current, UnmixDialog);
         EXPECT_TRUE(tested.sent.empty());
 
         ASSERT_TRUE(tested.Click(CancelX, ButtonsY).HasValue());
-        EXPECT_EQ(runtime.dialogs.current, 0);
+        EXPECT_EQ(tested.world->Dialogs().current, 0);
         EXPECT_EQ(tested.Jewels().kind, 0xff);
-        EXPECT_TRUE(runtime.mouse.pendingClick);
+        EXPECT_TRUE(tested.world->Mouse().pendingClick);
         ASSERT_EQ(tested.sent.size(), 1u);
         EXPECT_TRUE(SameBytes(tested.sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
     }

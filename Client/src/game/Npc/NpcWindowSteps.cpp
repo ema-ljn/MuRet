@@ -297,10 +297,10 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
         // 0x5feafa..0x5feb0e.
         if (auto shown = TextMessage(context, NotEnoughZenText, "0x5feb06"); !shown.HasValue())
             return shown;
-        runtime.mouse.pendingClick = false;
+        context.world.Mouse().pendingClick = false;
         return {};
     }
-    runtime.mouse.pendingClick = false;
+    context.world.Mouse().pendingClick = false;
     switch (ChaosMix::MixButtonActionFor(mix.mixKind))
     {
     case ChaosMix::MixButtonAction::LevelTooLow:
@@ -348,8 +348,8 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
             break;
         runtime.trade.warningKind = MixChoice;
         runtime.trade.warningByte = NoAnswerYet;
-        if (auto opened = Ui::OpenTextDialog(runtime.dialogBox, runtime.dialogs, context.texts, MixDialogLines,
-                                             MixDialogText, ConfirmDialog);
+        if (auto opened = Ui::OpenTextDialog(context.world.DialogBox(), context.world.Dialogs(), context.texts,
+                                             MixDialogLines, MixDialogText, ConfirmDialog);
             !opened.HasValue())
             return Core::Unexpected(std::move(opened).Error());
         break;
@@ -357,7 +357,7 @@ Core::Expected<void, std::string> PressTheMixButton(const Ui::GameUiContext& con
     case ChaosMix::MixButtonAction::Nothing:
         break;
     }
-    runtime.RequestSound(ButtonSound);
+    context.world.RequestSound(ButtonSound);
     return {};
 }
 
@@ -373,15 +373,14 @@ void OpenTheKeypad(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random, std::i
 
 Core::Expected<void, std::string> StepTheNpcShop(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::MouseState& mouse = runtime.mouse;
-    Ui::PanelState& state = runtime.panels;
+    Kernel::MouseState& mouse = context.world.Mouse();
+    Ui::PanelState& state = context.world.Panels();
     if (!panels.IsOpen(Ui::NpcShopPanel))
         return {};
     if (state.field78abb09 != 0)
     {
-        const std::int32_t x = runtime.ui.npcWindowX;
-        const std::int32_t top = runtime.ui.npcWindowY + RepairButtonsY;
+        const std::int32_t x = context.world.GameUi().npcWindowX;
+        const std::int32_t top = context.world.GameUi().npcWindowY + RepairButtonsY;
         // 0x5ed9c1..0x5eda20: the repair cursor.
         if (OnButton(context, x + RepairCursorButtonX, top) && mouse.pendingClick)
         {
@@ -410,8 +409,8 @@ Core::Expected<void, std::string> StepTheNpcShop(const Ui::GameUiContext& contex
             return priced;
     }
     // 0x5ee0c1..0x5ee128.
-    const std::int32_t x = runtime.hud.inventoryX;
-    const std::int32_t y = runtime.hud.inventoryY;
+    const std::int32_t x = context.world.Hud().inventoryX;
+    const std::int32_t y = context.world.Hud().inventoryY;
     if (!OnButton(context, x + CloseButtonX, y + CloseButtonY) || !mouse.pendingClick)
         return {};
     mouse.pendingClick = false;
@@ -462,14 +461,14 @@ Core::Expected<void, std::string> PriceTheRepairOfEverything(Kernel::WorldState&
 Core::Expected<void, std::string> StepTheWarehouse(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::MouseState& mouse = runtime.mouse;
+    Kernel::MouseState& mouse = context.world.Mouse();
     if (!panels.IsOpen(Ui::WarehousePanel))
         return {};
     std::optional<std::int32_t> pressed{};
     for (std::size_t button = 0; button < WarehouseButtons.size(); ++button)
     {
-        if (OnButton(context, runtime.ui.npcWindowX + WarehouseButtons[button].x,
-                     runtime.ui.npcWindowY + WarehouseButtons[button].y))
+        if (OnButton(context, context.world.GameUi().npcWindowX + WarehouseButtons[button].x,
+                     context.world.GameUi().npcWindowY + WarehouseButtons[button].y))
         {
             pressed = static_cast<std::int32_t>(button);
             break;
@@ -478,21 +477,21 @@ Core::Expected<void, std::string> StepTheWarehouse(const Ui::GameUiContext& cont
     if (!pressed || !mouse.pendingClick)
         return {};
     mouse.pendingClick = false;
-    runtime.RequestSound(ButtonSound);
+    context.world.RequestSound(ButtonSound);
     Kernel::WarehouseLock& lock = runtime.warehouseLock;
     switch (*pressed)
     {
     case DepositButton:
     case WithdrawButton:
         // 0x5ea127..0x5ea1a5.
-        Ui::PushDialog(runtime.dialogs, MoneyDialog);
-        Ui::ResetTheTextBuffers(runtime.chatInput, false);
-        runtime.ui.chatOpen = false;
-        runtime.chatInput.typedMoney = 0;
+        Ui::PushDialog(context.world.Dialogs(), MoneyDialog);
+        Ui::ResetTheTextBuffers(context.world.ChatInput(), false);
+        context.world.GameUi().chatOpen = false;
+        context.world.ChatInput().typedMoney = 0;
         runtime.trade.field78abacc = *pressed;
-        runtime.chatInput.dialogFieldLimit = MoneyDialogFieldLimit;
-        runtime.chatInput.fieldCount = MoneyDialogFieldCount;
-        runtime.chatInput.moneyField = 1;
+        context.world.ChatInput().dialogFieldLimit = MoneyDialogFieldLimit;
+        context.world.ChatInput().fieldCount = MoneyDialogFieldCount;
+        context.world.ChatInput().moneyField = 1;
         return {};
     case KeypadButton:
         // 0x5ea1aa..0x5ea24c: the keypad at 4, or at 3 with the lock.
@@ -513,12 +512,12 @@ Core::Expected<void, std::string> StepTheWarehouse(const Ui::GameUiContext& cont
 Core::Expected<void, std::string> StepTheChaosBox(const Ui::GameUiContext& context, Ui::PanelRegistry& panels)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::MouseState& mouse = runtime.mouse;
+    Kernel::MouseState& mouse = context.world.Mouse();
     if (!panels.IsOpen(Ui::ChaosBoxPanel))
         return {};
     // 0x5fe62e..0x5fe68a.
-    const std::int32_t left = runtime.ui.npcWindowX + MixButtonX;
-    const std::int32_t top = runtime.ui.npcWindowY + MixButtonY;
+    const std::int32_t left = context.world.GameUi().npcWindowX + MixButtonX;
+    const std::int32_t top = context.world.GameUi().npcWindowY + MixButtonY;
     if (runtime.npcGrids.chaosMixState == 0 &&
         InRect(context, left, top, left + MixButtonWidth, top + MixButtonHeight) && mouse.pendingClick)
     {
@@ -526,8 +525,8 @@ Core::Expected<void, std::string> StepTheChaosBox(const Ui::GameUiContext& conte
             return mixed;
     }
     // 0x5feb15..0x5feb69: closing the box, without MouseUpdateTime.
-    const std::int32_t x = runtime.hud.inventoryX;
-    const std::int32_t y = runtime.hud.inventoryY;
+    const std::int32_t x = context.world.Hud().inventoryX;
+    const std::int32_t y = context.world.Hud().inventoryY;
     if (!OnButton(context, x + CloseButtonX, y + CloseButtonY) || !mouse.pendingClick)
         return {};
     mouse.pendingClick = false;
@@ -577,7 +576,7 @@ Core::Expected<void, std::string> AnswerTheNpcWarning(const Ui::GameUiContext& c
         if (yes)
             OpenTheKeypad(runtime, context.random, KeypadChoiceMode);
         else
-            runtime.panels.field78abb08 = 0;
+            context.world.Panels().field78abb08 = 0;
         return {};
     }
     return Core::Unexpected(std::format("0x5d8dee: el aviso {} de 0x78abb14 no es de las ventanas de NPC", kind));
@@ -590,8 +589,8 @@ Core::Expected<bool, std::string> SellTheCursorItem(const Ui::GameUiContext& con
     // 0x5deca7..0x5ded0e: the level is read before the IsOpen, which draws its rand().
     if (!panels.IsOpen(Ui::NpcShopPanel))
         return false;
-    const std::int32_t x = runtime.ui.npcWindowX;
-    const std::int32_t y = runtime.ui.npcWindowY;
+    const std::int32_t x = context.world.GameUi().npcWindowX;
+    const std::int32_t y = context.world.GameUi().npcWindowY;
     if (!InRect(context, x + ShopGridLeft, y + ShopGridTop, x + ShopGridRight, y + ShopGridBottom))
         return false;
     if (IsValuable(cursor))
@@ -599,8 +598,8 @@ Core::Expected<bool, std::string> SellTheCursorItem(const Ui::GameUiContext& con
         // 0x5df417..0x5df430.
         runtime.trade.warningKind = SellChoice;
         runtime.trade.warningByte = NoAnswerYet;
-        if (auto opened = Ui::OpenTextDialog(runtime.dialogBox, runtime.dialogs, context.texts, SellDialogLines,
-                                             SellDialogText, ConfirmDialog);
+        if (auto opened = Ui::OpenTextDialog(context.world.DialogBox(), context.world.Dialogs(), context.texts,
+                                             SellDialogLines, SellDialogText, ConfirmDialog);
             !opened.HasValue())
             return Core::Unexpected(std::move(opened).Error());
         return true;
@@ -623,8 +622,8 @@ Core::Expected<void, std::string> MoveTheWarehouseMoney(const Ui::GameUiContext&
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::WarehouseLock& lock = runtime.warehouseLock;
-    Ui::DialogState& dialogs = runtime.dialogs;
-    const std::int32_t money = runtime.chatInput.typedMoney;
+    Ui::DialogState& dialogs = world.Dialogs();
+    const std::int32_t money = world.ChatInput().typedMoney;
     // 0x6270ed..0x62820a: with the own record open, which closes at the end (3848 rand()).
     const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
     const Kernel::OwnCharacterRecord& record = world.OwnCharacter();
@@ -668,14 +667,13 @@ namespace
 Core::Expected<void, std::string> LeaveThePanel2000(const Ui::GameUiContext& context, Ui::PanelRegistry& panels,
                                                     bool cross)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    runtime.mouse.pendingClick = false;
+    context.world.Mouse().pendingClick = false;
     if (cross)
-        runtime.panels.field78abb00 = 0;
+        context.world.Panels().field78abb00 = 0;
     else
-        runtime.mouse.leftHeld = false;
-    runtime.mouse.updateTime = 0;
-    runtime.mouse.updateTimeMax = ButtonMouseUpdateTimeMax;
+        context.world.Mouse().leftHeld = false;
+    context.world.Mouse().updateTime = 0;
+    context.world.Mouse().updateTimeMax = ButtonMouseUpdateTimeMax;
     if (auto sent =
             Ui::SendToTheNpcWindow(context, Protocol::Session::WriteWindowClose(), "0x5e7738/0x5e7992: el C1 03 31");
         !sent.HasValue())
@@ -689,18 +687,18 @@ Core::Expected<void, std::string> StepThePanel2000(const Ui::GameUiContext& cont
     if (!panels.IsOpen(Ui::Panel2000))
         return {};
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const auto x = runtime.hud.inventoryX;
-    const auto y = runtime.hud.inventoryY;
+    const auto x = context.world.Hud().inventoryX;
+    const auto y = context.world.Hud().inventoryY;
     if (InRect(context, Panel2000Left, 0, Panel2000Right, Panel2000Bottom))
-        runtime.ui.mouseOnUi = 1;
-    if (!runtime.mouse.pendingClick)
+        context.world.GameUi().mouseOnUi = 1;
+    if (!context.world.Mouse().pendingClick)
         return {};
     if (InRect(context, x + AcceptanceLeft, AcceptanceTop, x + AcceptanceLeft + AcceptanceSize,
                AcceptanceTop + AcceptanceSize))
     {
-        runtime.mouse.pendingClick = false;
-        runtime.mouse.leftHeld = false;
-        runtime.panels.field78abb08 ^= 1;
+        context.world.Mouse().pendingClick = false;
+        context.world.Mouse().leftHeld = false;
+        context.world.Panels().field78abb08 ^= 1;
         return {};
     }
     const auto on = [&](std::int32_t top)
@@ -708,14 +706,14 @@ Core::Expected<void, std::string> StepThePanel2000(const Ui::GameUiContext& cont
         return InRect(context, x + Panel2000ButtonLeft, top, x + Panel2000ButtonLeft + Panel2000ButtonWidth,
                       top + Panel2000ButtonHeight);
     };
-    if (runtime.panels.field78abb08 != 0 && on(Panel2000AcceptTop))
+    if (context.world.Panels().field78abb08 != 0 && on(Panel2000AcceptTop))
     {
-        runtime.mouse.pendingClick = false;
-        runtime.mouse.leftHeld = false;
+        context.world.Mouse().pendingClick = false;
+        context.world.Mouse().leftHeld = false;
         runtime.trade.warningKind = KeypadChoice;
         runtime.trade.warningByte = NoAnswerYet;
-        return Ui::OpenTextDialog(runtime.dialogBox, runtime.dialogs, context.texts, 1, Panel2000QuestionText,
-                                  ConfirmDialog);
+        return Ui::OpenTextDialog(context.world.DialogBox(), context.world.Dialogs(), context.texts, 1,
+                                  Panel2000QuestionText, ConfirmDialog);
     }
     if (on(Panel2000BackTop))
         return LeaveThePanel2000(context, panels, false);

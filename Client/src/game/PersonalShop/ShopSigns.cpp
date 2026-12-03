@@ -305,7 +305,7 @@ Core::Expected<void, std::string> DrawTheShopSigns(ShopSignDrawContext& context)
     // 0x451c3e..0x451c50.
     state.blink = state.blink > LastBlinkStep ? 0 : state.blink + 1;
 
-    const std::int32_t chosen = runtime.selectedTargets[ChosenTarget];
+    const std::int32_t chosen = context.world.SelectedTargets()[ChosenTarget];
     std::size_t at = 0;
     for (auto& [index, sign] : state.titles)
     {
@@ -315,7 +315,7 @@ Core::Expected<void, std::string> DrawTheShopSigns(ShopSignDrawContext& context)
         sign.y = boxes[at].y;
         // 0x451c67..0x451cc0: IsOpen(0x200) no saca rand().
         if (chosen != -1 && state.blink < BlinkShown && context.panels.IsOpen(Ui::CommandsPanel) &&
-            runtime.panels.delegated.commandsWindow.chosen == ShopCommand)
+            context.world.Panels().delegated.commandsWindow.chosen == ShopCommand)
         {
             if (static_cast<std::int64_t>(index) == chosen)
                 sign.hovered = 1;

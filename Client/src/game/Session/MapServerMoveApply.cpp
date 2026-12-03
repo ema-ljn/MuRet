@@ -9,7 +9,6 @@
 #include "Session/MapLoad.h"
 #include "Session/ReturnToSelection.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Tables/MacroFile.h"
 #include "Ui/ChatInput.h"
@@ -37,7 +36,7 @@ Core::Expected<void, std::string> ApplyMapServerLeave(const Kernel::WorldEntryRe
         return Core::Unexpected(std::move(body).Error());
     // 0x412b6d guarda las macros y, al retornar, 0x412b77 espera antes de conectar.
     const auto saved =
-        Tables::WriteMacroFile(resources.dataRoot, Tables::WrittenMacros(resources.world.Runtime().chatInput.macros));
+        Tables::WriteMacroFile(resources.dataRoot, Tables::WrittenMacros(resources.world.ChatInput().macros));
     if (!saved.HasValue())
         resources.log.Warning("no se pudo guardar Macro.txt durante el cambio de servidor: {}", saved.Error());
     return {};

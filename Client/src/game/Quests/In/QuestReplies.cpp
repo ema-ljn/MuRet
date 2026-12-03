@@ -135,7 +135,7 @@ Core::Expected<void, std::string> DressTheNewClass(Kernel::ActorState& actor,
         return Core::Unexpected(std::format("{:#x}: {}", address, dressed.Error()));
     if (auto acted = Actors::SetMonsterAction(actor, ClassPrizeAction, 0x4de4d0, resources); !acted.HasValue())
         return acted;
-    resources.world.Runtime().RequestSound(PrizeSound);
+    resources.world.RequestSound(PrizeSound);
     return {};
 }
 } // namespace
@@ -174,11 +174,10 @@ Core::Expected<void, std::string> ApplyQuestResult(const Protocol::Quests::Quest
                                                    const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     // With a key that is not there, 0x5110d0 gives the 400, as in the 1A (Q-C1125): the class, the joints, the decal,
     // 0x513100 and the action go to it, as in the original.
     const std::size_t slot = Kernel::ActorWithKey(world, result.key);
-    runtime.RequestSound(PrizeSound);
+    world.RequestSound(PrizeSound);
     Kernel::ActorState& actor = world.Actors()[slot];
     const bool isHero = slot == world.HeroIndex();
     switch (result.kind)
@@ -194,7 +193,7 @@ Core::Expected<void, std::string> ApplyQuestResult(const Protocol::Quests::Quest
         }
         if (auto created = CreateThePrizeSparkles(actor, resources, false, 0x4dde20); !created.HasValue())
             return created;
-        runtime.RequestSound(PointsPrizeSound);
+        world.RequestSound(PointsPrizeSound);
         return {};
     case Protocol::Quests::ClassChangePrize:
         // 0x4dde7b..0x4dde91: the class before checking whether it is the hero.

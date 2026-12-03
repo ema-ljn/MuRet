@@ -140,7 +140,7 @@ struct ElfHero
         chosen.key = ChosenKey;
         chosen.alpha = 1.0f;
         chosen.position = {18450.0f, 11750.0f, 0.0f};
-        runtime.selectedTargets[2] = static_cast<std::int32_t>(ChosenSlot);
+        world.SelectedTargets()[2] = static_cast<std::int32_t>(ChosenSlot);
         runtime.movement.selectedSkillRange = 4.0f;
     }
     Client::Kernel::ActorState& Hero()
@@ -167,7 +167,7 @@ struct ElfHero
     // Without a chosen one, 0x57ce80 aims at the terrain, at (183, 116).
     void AimAtTheTerrain()
     {
-        world.Runtime().selectedTargets[2] = -1;
+        world.SelectedTargets()[2] = -1;
         terrainPoint = glm::vec3{18350.0f, 11650.0f, 0.0f};
     }
     void CallIt(const std::string& name)
@@ -525,11 +525,11 @@ TEST(HeroSkillsElfTest, TheSkill4cCastsWithThePositionAndTheMagicKey)
     tested->AimAtTheTerrain();
     tested->Movement().selectedSkillRange = 1.0f;
     tested->terrainPoint = glm::vec3{18850.0f, 11550.0f, 0.0f};
-    tested->world.Runtime().selectedTargets[4] = 2;
+    tested->world.SelectedTargets()[4] = 2;
     const CrtRandom expected = Advanced(tested->random, HeadDraws + HeroCellDraws);
     ASSERT_TRUE(tested->Use().HasValue());
     EXPECT_EQ(tested->random.State(), expected.State());
-    EXPECT_EQ(tested->world.Runtime().selectedTargets[4], -1);
+    EXPECT_EQ(tested->world.SelectedTargets()[4], -1);
     EXPECT_EQ(tested->Hero().movement, 0);
 }
 
@@ -654,7 +654,7 @@ TEST(HeroSkillsElfTest, TheApproachWalksTheSameWithACrywolfAltar)
         auto tested = AnElf(0x4c, 34);
         tested->Movement().selectedSkillRange = 1.0f;
         tested->world.Runtime().crywolf.stage = 3;
-        tested->world.Runtime().chosenNpc.index = 30;
+        tested->world.ChosenNpc().index = 30;
         tested->world.Actors()[30].type = chosenType;
         const auto expected = Advanced(tested->random, HeadDraws + 2 * HeroCellDraws);
         const auto used = tested->Use();

@@ -367,7 +367,7 @@ Core::Expected<void, std::string> CommandATrade(const Ui::GameUiContext& context
 {
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
-    Ui::DelegatedPanels& delegated = runtime.panels.delegated;
+    Ui::DelegatedPanels& delegated = world.Panels().delegated;
     std::uint16_t level = 0;
     {
         const Models::LogicalAccess own(world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
@@ -400,7 +400,7 @@ Core::Expected<void, std::string> CommandAShopView(const Ui::GameUiContext& cont
                                      "0x406b02");
         !sent.HasValue())
         return sent;
-    CloseAfterTheCommand(context.world.Runtime().panels.delegated);
+    CloseAfterTheCommand(context.world.Panels().delegated);
     return {};
 }
 
@@ -409,7 +409,7 @@ Core::Expected<void, std::string> CommandAShopView(const Ui::GameUiContext& cont
 Core::Expected<void, std::string> CommandAParty(const Ui::GameUiContext& context, const Chat::GameChatContext& chat,
                                                 std::size_t index)
 {
-    Ui::CommandsWindowState& window = context.world.Runtime().panels.delegated.commandsWindow;
+    Ui::CommandsWindowState& window = context.world.Panels().delegated.commandsWindow;
     if (Social::AnotherLeadsTheParty(context.world))
         return Refuse(chat, window, NotTheLeaderText, Ui::SystemMessage, "0x407332");
     const Social::SocialRequestContext requests{
@@ -426,10 +426,10 @@ Core::Expected<void, std::string> CommandAParty(const Ui::GameUiContext& context
 Core::Expected<void, std::string> CommandAWhisper(const Ui::GameUiContext& context, const Chat::GameChatContext& chat,
                                                   std::size_t index)
 {
-    Ui::ChatInputState& input = context.world.Runtime().chatInput;
+    Ui::ChatInputState& input = context.world.ChatInput();
     Ui::SetTheChatFields(input, std::nullopt, Actors::ChatNameOf(context.world.Actors()[index]));
     input.field = Ui::MessageField;
-    Ui::FocusTheChatField(input, Ui::MessageField, &context.world.Runtime().ui.focusedList);
+    Ui::FocusTheChatField(input, Ui::MessageField, &context.world.GameUi().focusedList);
     return Chat::PressEnterInTheGame(chat);
 }
 
@@ -447,7 +447,8 @@ Core::Expected<void, std::string> CommandADuel(const Ui::GameUiContext& context,
         return Social::SendInC3(requests, Protocol::Social::WriteDuelStart(target.key, target.name), "0x4079b3");
     if (active == 1 && Social::IsTheDuelRival(context.world, index))
         return Social::SendInC3(requests, Protocol::Social::WriteDuelEnd(), "0x408141");
-    return Refuse(chat, runtime.panels.delegated.commandsWindow, Chat::DuelBusyText, Ui::ErrorMessage, "0x4085b1");
+    return Refuse(chat, context.world.Panels().delegated.commandsWindow, Chat::DuelBusyText, Ui::ErrorMessage,
+                  "0x4085b1");
 }
 
 // 0x4085d1..0x408a23, command 5: with the hero already in a guild (+0x368 other than 0xff), notice 255 and the command
@@ -458,7 +459,8 @@ Core::Expected<void, std::string> CommandAGuildJoin(const Ui::GameUiContext& con
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     if (context.world.Hero().guildStatus != NoGuildStatus)
-        return Refuse(chat, runtime.panels.delegated.commandsWindow, InAGuildText, Ui::SystemMessage, "0x4085ec");
+        return Refuse(chat, context.world.Panels().delegated.commandsWindow, InAGuildText, Ui::SystemMessage,
+                      "0x4085ec");
     if (!runtime.drawingEnabled)
         return {};
     const std::uint16_t key = context.world.Actors()[index].key;
@@ -471,10 +473,9 @@ Core::Expected<void, std::string> CommandAGuildJoin(const Ui::GameUiContext& con
 Core::Expected<void, std::string> CommandAnAlliance(const Ui::GameUiContext& context, const Chat::GameChatContext& chat,
                                                     std::size_t index)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::ActorState& target = context.world.Actors()[index];
     if (target.guildStatus != GuildMaster)
-        return Refuse(chat, runtime.panels.delegated.commandsWindow,
+        return Refuse(chat, context.world.Panels().delegated.commandsWindow,
                       target.guildStatus == NoGuildStatus ? NoGuildText : NotAMasterText, Ui::SystemMessage,
                       "0x409046");
     return SendTheGuildRequest(context, chat,
@@ -535,9 +536,9 @@ Core::Expected<void, std::string> CommandTheEndOfAHostility(const Ui::GameUiCont
 Core::Expected<void, std::string> RunTheCommand(const Ui::GameUiContext& context)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::CommandsWindowState& window = runtime.panels.delegated.commandsWindow;
+    Ui::CommandsWindowState& window = context.world.Panels().delegated.commandsWindow;
     ResetTheStates(window);
-    const std::int32_t chosen = runtime.selectedTargets[2];
+    const std::int32_t chosen = context.world.SelectedTargets()[2];
     if (window.chosen == -1 || chosen < 0)
         return {};
     if (static_cast<std::size_t>(chosen) >= context.world.Actors().size())
@@ -550,10 +551,10 @@ Core::Expected<void, std::string> RunTheCommand(const Ui::GameUiContext& context
     if (auto states = SetTheStates(context.world, window, index); !states.HasValue())
         return states;
     // 0x406348..0x406386: the right click with a target is spent (with 0x7d3685c); the command's state, signed.
-    if (!runtime.ui.rightClick || window.target < 0)
+    if (!context.world.GameUi().rightClick || window.target < 0)
         return {};
-    runtime.ui.rightClick = false;
-    runtime.ui.rightDown = false;
+    context.world.GameUi().rightClick = false;
+    context.world.GameUi().rightDown = false;
     if (window.chosen < 0 || static_cast<std::size_t>(window.chosen) >= window.states.size())
         return Core::Unexpected(std::format("0x406371: el comando {} lee fuera de los estados", window.chosen));
     const auto command = static_cast<std::size_t>(window.chosen);
@@ -664,17 +665,16 @@ std::size_t NoticeOf(const Ui::CommandsWindowState& window)
 
 Core::Expected<void, std::string> StepTheCommandsWindow(const Ui::GameUiContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::DelegatedPanels& delegated = runtime.panels.delegated;
+    Ui::DelegatedPanels& delegated = context.world.Panels().delegated;
     if (delegated.commands == 0)
         return {};
-    Kernel::MouseState& mouse = runtime.mouse;
-    const std::int32_t x = runtime.hud.commandsX;
-    const std::int32_t y = runtime.hud.commandsY;
+    Kernel::MouseState& mouse = context.world.Mouse();
+    const std::int32_t x = context.world.Hud().commandsX;
+    const std::int32_t y = context.world.Hud().commandsY;
     const std::int32_t mouseX = context.mouseX;
     const std::int32_t mouseY = context.mouseY;
     if (mouseX >= x && mouseX < x + WindowWidth && mouseY >= y && mouseY < y + WindowHeight)
-        runtime.ui.mouseOnUi = 1;
+        context.world.GameUi().mouseOnUi = 1;
     if (auto commanded = RunTheCommand(context); !commanded.HasValue())
         return commanded;
     // 0x40a49e..0x40a51d: 0 is not chosen; the click is spent on the first that takes it.
@@ -695,8 +695,8 @@ Core::Expected<void, std::string> StepTheCommandsWindow(const Ui::GameUiContext&
         mouseY >= y + CloseTop + CloseSize || !mouse.pendingClick)
         return {};
     mouse.pendingClick = false;
-    runtime.RequestSound(FirstCloseSound);
-    runtime.RequestSound(SecondCloseSound);
+    context.world.RequestSound(FirstCloseSound);
+    context.world.RequestSound(SecondCloseSound);
     mouse.updateTime = 0;
     mouse.updateTimeMax = CloseMouseUpdateTimeMax;
     Ui::ResetTheCommands(delegated);
@@ -705,8 +705,7 @@ Core::Expected<void, std::string> StepTheCommandsWindow(const Ui::GameUiContext&
 
 Core::Expected<void, std::string> DrawTheCommandsWindow(Ui::GameHudContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    const Ui::DelegatedPanels& delegated = runtime.panels.delegated;
+    const Ui::DelegatedPanels& delegated = context.world.Panels().delegated;
     if (delegated.commands == 0)
         return {};
     const Ui::CommandsWindowState& window = delegated.commandsWindow;
@@ -751,7 +750,7 @@ Core::Expected<void, std::string> DrawTheCommandsWindow(Ui::GameHudContext& cont
     hud.textColors = NameColors;
     top = static_cast<float>(static_cast<double>(y) + ButtonsTop);
     const Ui::Point mouse = context.mouse;
-    const bool click = runtime.mouse.pendingClick;
+    const bool click = context.world.Mouse().pendingClick;
     for (std::int32_t command = 0; command < static_cast<std::int32_t>(Ui::CommandCount); ++command)
     {
         if (command != 0)
@@ -790,7 +789,7 @@ Core::Expected<void, std::string> DrawTheCommandsWindow(Ui::GameHudContext& cont
     // at the mouse + 5, the normal blend and their name (+0x1d9) in the title box at (x + 0x23, y + 0x2d), in
     // 0xff67bfdf over 0x141414; and again centered at (mouse x + 0x45, mouse y + 0xc), in white over 0x141414, with
     // white glColor if the chosen command is for them (+8) and ready, or (1; 0.2; 0.2).
-    if (const std::int32_t chosen = runtime.selectedTargets[2]; chosen >= 0)
+    if (const std::int32_t chosen = context.world.SelectedTargets()[2]; chosen >= 0)
     {
         if (static_cast<std::size_t>(chosen) >= context.world.Actors().size())
             return Core::Unexpected(std::format("0x40aa8d: el elegido {} lee fuera de los personajes", chosen));

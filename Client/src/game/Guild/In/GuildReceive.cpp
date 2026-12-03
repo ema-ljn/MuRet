@@ -174,7 +174,7 @@ Core::Expected<void, std::string> AddHighlightedNotice(const GuildReceiveContext
     if (!measure.HasValue())
         return Core::Unexpected(measure.Error());
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::AddNotice(runtime.chat.area, *measure.Value(), runtime.hud.dcFont, text, 1);
+    Ui::AddNotice(runtime.chat.area, *measure.Value(), context.world.Hud().dcFont, text, 1);
     return {};
 }
 
@@ -278,16 +278,16 @@ Core::Expected<std::uint32_t, std::string> OpenTheDialog(const GuildReceiveConte
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Chat::ChatMessages messages(runtime, *measure.Value(), [screen = context.screen] { return screen; });
     return Ui::PopUpThePanelDialog(
-        runtime.panels.delegated.panelDialog,
+        context.world.Panels().delegated.panelDialog,
         Ui::PanelDialogRequest{.lines = lines, .flags = Ui::PanelDialogConfirm, .owner = owner, .placed = 0},
-        *measure.Value(), runtime.hud.dcFont, messages, context.now);
+        *measure.Value(), context.world.Hud().dcFont, messages, context.now);
 }
 
 Core::Expected<void, std::string> ApplyJoinRequest(const JoinRequest& request, const GuildReceiveContext& context)
 {
     GuildState& guild = context.world.Runtime().guild;
     // 0x4d74e2: the key to 0x78aba40 and, with the dialog busy (0x4d74ec: 0x660340 other than 0), not.
-    if (Ui::PanelDialogHandle(context.world.Runtime().panels.delegated.panelDialog) != 0)
+    if (Ui::PanelDialogHandle(context.world.Panels().delegated.panelDialog) != 0)
     {
         guild.requester = request.key;
         return Send(context, WriteJoinAnswer(false, request.key), "0x4d754d");
@@ -321,7 +321,7 @@ Core::Expected<void, std::string> ApplyJoinResult(const JoinResult& result, cons
             return added;
     }
     // 0x4d7a3f..: 0x6236f0(0) with any result.
-    Ui::PushDialog(context.world.Runtime().dialogs, 0);
+    Ui::PushDialog(context.world.Dialogs(), 0);
     return {};
 }
 
@@ -407,16 +407,15 @@ Core::Expected<void, std::string> ApplyCreateResult(const CreateResult& result, 
     // 0x4d808f..0x4d80cf: the first ten bytes of the message buffer (0x7798bf8..0x7798c01: two DWORDs and a WORD) and
     // its length (0x7758590) at 0, 0x6c8e78 at 10 (the limit of the input without an EDIT, which MuRet does not store),
     // window 2 closed (0x65cae0) and the buttons (0x77f3b10 and 0x6c8dcc).
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     constexpr std::size_t ClearedBytes = 10;
-    std::fill_n(runtime.chatInput.messageBuffer.begin(), ClearedBytes, '\0');
+    std::fill_n(context.world.ChatInput().messageBuffer.begin(), ClearedBytes, '\0');
     static_cast<void>(NoEditFieldLimit);
-    runtime.chatInput.messageLength = 0;
+    context.world.ChatInput().messageLength = 0;
     auto closed = CloseThePanel(context, Ui::SecondGuildPanel);
     if (!closed.HasValue())
         return Core::Unexpected(closed.Error());
-    runtime.mouse.updateTime = 0;
-    runtime.mouse.updateTimeMax = ButtonMouseUpdateTimeMax;
+    context.world.Mouse().updateTime = 0;
+    context.world.Mouse().updateTimeMax = ButtonMouseUpdateTimeMax;
     return {};
 }
 
@@ -461,7 +460,7 @@ Core::Expected<void, std::string> ApplyWarRequest(const WarRequest& request, con
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     GuildState& guild = runtime.guild;
     CopyName(guild.rival, request.name);
-    Ui::PushDialog(runtime.dialogs, Ui::IgnoredOverChaosCastle);
+    Ui::PushDialog(context.world.Dialogs(), Ui::IgnoredOverChaosCastle);
     if (request.type == TypedWar)
         guild.warType = 1;
     return {};
@@ -709,7 +708,7 @@ Core::Expected<void, std::string> ApplyRelationshipRequest(const RelationshipReq
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     GuildState& guild = runtime.guild;
     // 0x656603: with the dialog busy, no (C1 08 E6 with 0).
-    if (Ui::PanelDialogHandle(runtime.panels.delegated.panelDialog) != 0)
+    if (Ui::PanelDialogHandle(context.world.Panels().delegated.panelDialog) != 0)
         return Send(context,
                     WriteRelationshipAnswer(request.relation, request.request, 0, request.keyHigh, request.keyLow),
                     "0x656616");
@@ -929,14 +928,13 @@ Core::Expected<void, std::string> ApplyGuildPacket(const GuildPacket& packet, co
 Core::Expected<void, std::string> TalkToTheGuildMaster(const Chat::ChatReceiveContext& context)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     // 0x4e345c → 0x6599a0: opening the guild goes through the shared closes of NPC, castle and battle.
     Ui::PanelRegistry panels(world, context.random);
     if (auto opened = panels.Open(Ui::SecondGuildPanel); !opened.HasValue())
         return Core::Unexpected(std::move(opened).Error());
-    Ui::ChatInputState& input = runtime.chatInput;
+    Ui::ChatInputState& input = world.ChatInput();
     input.dialogFieldOn = true;
-    runtime.ui.chatOpen = false;
+    world.GameUi().chatOpen = false;
     Ui::ResetTheTextBuffers(input, false);
     input.fieldCount = 0;
     Kernel::ActorState& hero = world.Hero();

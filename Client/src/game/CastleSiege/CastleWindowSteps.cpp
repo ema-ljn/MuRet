@@ -53,7 +53,7 @@ bool Hit(const Ui::GameUiContext& context, std::int32_t x, std::int32_t y, std::
 void Cover(const Ui::GameUiContext& context, std::int32_t x, std::int32_t y)
 {
     if (Hit(context, x, y, CastleUi::WindowWidth, CastleUi::WindowHeight))
-        context.world.Runtime().ui.mouseOnUi = 1;
+        context.world.GameUi().mouseOnUi = 1;
 }
 
 bool Click(const Ui::GameUiContext& context, Ui::OldButton& button)
@@ -64,10 +64,11 @@ bool Click(const Ui::GameUiContext& context, Ui::OldButton& button)
 Core::Expected<void, std::string> Close(const Ui::GameUiContext& context, Ui::PanelId id, std::int32_t x)
 {
     auto& runtime = context.world.Runtime();
-    if (!runtime.mouse.pendingClick || !Hit(context, x, CastleUi::CloseY, CastleUi::CloseSize, CastleUi::CloseSize))
+    if (!context.world.Mouse().pendingClick ||
+        !Hit(context, x, CastleUi::CloseY, CastleUi::CloseSize, CastleUi::CloseSize))
         return {};
     ConsumeClick(runtime);
-    runtime.RequestSound(ClickSound);
+    context.world.RequestSound(ClickSound);
     // The button calls the window's logical destructor, not the wrapper that also closes its companions.
     Ui::PanelRegistry panels(context);
     auto closed = panels.CloseByMask(id);
@@ -104,7 +105,7 @@ Core::Expected<void, std::string> RegistrationAction(const Ui::GameUiContext& co
 void StepList(const Ui::GameUiContext& context, Ui::OldList& list, std::deque<CastleSiege::CastleGuildRow>& rows)
 {
     auto& runtime = context.world.Runtime();
-    auto& ui = runtime.ui;
+    auto& ui = context.world.GameUi();
     ui.capture = list.base.id;
     while (!list.base.queue.empty())
     {
@@ -112,15 +113,16 @@ void StepList(const Ui::GameUiContext& context, Ui::OldList& list, std::deque<Ca
         list.base.queue.pop_front();
         Ui::HandleTheListMessage(list, rows.size());
     }
-    Ui::OldListGlobals globals{.leftClick = runtime.mouse.pendingClick,
+    Ui::OldListGlobals globals{.leftClick = context.world.Mouse().pendingClick,
                                .wheel = ui.wheel,
                                .capture = ui.capture,
                                .focusedList = ui.focusedList,
                                .mouseOnUi = ui.mouseOnUi,
                                .sound = runtime.lastSoundId,
-                               .drawn = runtime.oldWindows.drawn != 0,
-                               .modal = runtime.oldWindows.modal,
-                               .soundRequest = [&runtime](Audio::SoundId sound) { runtime.RequestSound(sound); }};
+                               .drawn = context.world.OldWindows().drawn != 0,
+                               .modal = context.world.OldWindows().modal,
+                               .soundRequest = [&world = context.world](Audio::SoundId sound)
+                               { world.RequestSound(sound); }};
     Ui::OldListView view{.mouseX = context.mouseX, .mouseY = context.mouseY, .keyDown = [&context](std::uint8_t key) {
                              return context.input.IsDown(key == 0x26 ? Input::Key::Up : Input::Key::Down);
                          }};
@@ -132,12 +134,12 @@ void StepList(const Ui::GameUiContext& context, Ui::OldList& list, std::deque<Ca
                 const auto width =
                     static_cast<std::int32_t>(static_cast<float>(list.base.width) - list.thumbWidth + 1.0f);
                 if (Hit(context, list.base.x, Ui::ListRowY(list, rows.size(), row) - 3, width, 13) &&
-                    runtime.mouse.pendingClick)
+                    context.world.Mouse().pendingClick)
                 {
                     Ui::SelectInTheList(list, rows.size(), list.scroll + row + 1);
                     const std::uint32_t next = static_cast<std::uint32_t>(rows[at].toggled) + 1u;
                     rows[at].toggled = std::bit_cast<std::int32_t>(next) % 2;
-                    runtime.mouse.pendingClick = false;
+                    context.world.Mouse().pendingClick = false;
                 }
                 return 1;
             }));
@@ -169,7 +171,7 @@ Core::Expected<void, std::string> StepRegistration(const Ui::GameUiContext& cont
 {
     auto& window = context.world.Runtime().castleSiege.registration;
     Cover(context, window.x, window.y);
-    if (context.world.Runtime().mouse.leftHeld)
+    if (context.world.Mouse().leftHeld)
     {
         for (std::int32_t tab = 0; tab < 3; ++tab)
         {
@@ -251,7 +253,7 @@ Core::Expected<void, std::string> StepHunt(const Ui::GameUiContext& context, Pan
     Cover(context, window.x, window.y);
     if (window.mode == 3)
     {
-        if (runtime.mouse.pendingClick && Hit(context, window.x + 20, window.y + 115, 150, 24))
+        if (context.world.Mouse().pendingClick && Hit(context, window.x + 20, window.y + 115, 150, 24))
         {
             ConsumeClick(runtime);
             if (auto sent = Send(context, Castle::WriteHuntZoneGate(static_cast<std::uint8_t>(window.allowed ^ 1u)));
@@ -292,7 +294,7 @@ Core::Expected<void, std::string> SeniorTabs(const Ui::GameUiContext& context, P
 {
     auto& runtime = context.world.Runtime();
     auto& window = runtime.castleSiege.senior;
-    auto& tab = runtime.panels.delegated.castleSiegeListMode;
+    auto& tab = context.world.Panels().delegated.castleSiegeListMode;
     const bool busy = Ui::CastleSeniorBusy(context.world);
     for (std::int32_t next = 0; next < 4; ++next)
     {
@@ -310,7 +312,7 @@ Core::Expected<void, std::string> SeniorTabs(const Ui::GameUiContext& context, P
             data.SetU32(CastleSiege::ChaosTaxAt, data.U32(CastleSiege::ServerChaosTaxAt));
         }
         tab = next;
-        if (Ui::PanelDialogHandle(runtime.panels.delegated.panelDialog) == window.dialogId)
+        if (Ui::PanelDialogHandle(context.world.Panels().delegated.panelDialog) == window.dialogId)
         {
             if (auto cancelled = CastleUi::CancelPopup(context.world, CastleUi::SenderOf(context), answer);
                 !cancelled.HasValue())
@@ -325,11 +327,11 @@ Core::Expected<void, std::string> SeniorTabs(const Ui::GameUiContext& context, P
         }
         else
         {
-            runtime.mouse.pendingClick = false;
+            context.world.Mouse().pendingClick = false;
             if (Ui::HeroCanCraftAtTheCastle(context.world))
             {
-                runtime.ui.npcWindowX = 0x104;
-                runtime.ui.npcWindowY = 0;
+                context.world.GameUi().npcWindowX = 0x104;
+                context.world.GameUi().npcWindowY = 0;
                 if (auto opened = panels.Open(Ui::InventoryPanel); !opened.HasValue())
                     return Core::Unexpected(std::move(opened).Error());
             }
@@ -398,7 +400,7 @@ Core::Expected<void, std::string> SeniorNpcs(const Ui::GameUiContext& context, b
     auto& runtime = context.world.Runtime();
     constexpr std::array<Ui::Point, 6> Gates{{{532, 122}, {514, 170}, {550, 170}, {498, 222}, {532, 222}, {566, 222}}};
     constexpr std::array<Ui::Point, 4> Statues{{{532, 107}, {532, 152}, {514, 197}, {550, 197}}};
-    if (runtime.mouse.pendingClick && Hit(context, 465, 87, 160, 165))
+    if (context.world.Mouse().pendingClick && Hit(context, 465, 87, 160, 165))
     {
         const std::size_t count = statue ? Statues.size() : Gates.size();
         for (std::size_t i = 0; i < count; ++i)
@@ -449,7 +451,7 @@ Core::Expected<void, std::string> SeniorTaxes(const Ui::GameUiContext& context)
     }
     else if (Click(context, window.buttons[5]))
     {
-        auto& dialog = runtime.panels.delegated.panelDialog;
+        auto& dialog = context.world.Panels().delegated.panelDialog;
         dialog.inputWidth = 70;
         dialog.inputMaxChars = 8;
         dialog.inputFilter = 1;
@@ -459,9 +461,9 @@ Core::Expected<void, std::string> SeniorTaxes(const Ui::GameUiContext& context)
             return Core::Unexpected(std::move(popup).Error());
         window.dialogId = popup.Value();
         // Shared EDIT plumbing: the answer reads it before CloseThePanelDialog clears it.
-        dialog.closeField = [&runtime]()
+        dialog.closeField = [&world = context.world]()
         {
-            auto& input = runtime.chatInput;
+            auto& input = world.ChatInput();
             input.dialogEdit.text.Clear();
             input.dialogEdit.compositionText.clear();
             input.dialogEdit.compositionStart = 0;
@@ -469,7 +471,7 @@ Core::Expected<void, std::string> SeniorTaxes(const Ui::GameUiContext& context)
             // The shared helper models the focus loss when hiding the HWND; 0x660350 does not call SetFocusGame.
             Ui::ShowTheDialogField(input, Ui::HiddenWindow);
             input.messageLength = 0;
-            runtime.chatInput.dialogFieldLimit = 10;
+            world.ChatInput().dialogFieldLimit = 10;
         };
     }
     return {};
@@ -517,15 +519,15 @@ Core::Expected<void, std::string> StepSenior(const Ui::GameUiContext& context, P
     auto& runtime = context.world.Runtime();
     const auto& window = runtime.castleSiege.senior;
     Cover(context, window.x, window.y);
-    if (Ui::PanelDialogHandle(runtime.panels.delegated.panelDialog) != 0)
+    if (Ui::PanelDialogHandle(context.world.Panels().delegated.panelDialog) != 0)
         return {};
-    if (runtime.mouse.leftHeld)
+    if (context.world.Mouse().leftHeld)
     {
         if (auto tabs = SeniorTabs(context, answer); !tabs.HasValue())
             return tabs;
     }
     Core::Expected<void, std::string> stepped;
-    switch (runtime.panels.delegated.castleSiegeListMode)
+    switch (context.world.Panels().delegated.castleSiegeListMode)
     {
     case 0:
         stepped = SeniorNpcs(context, false);

@@ -107,16 +107,16 @@ void DrawTheMessages(const Kernel::WorldState& world, Kernel::HudState& hud, Ren
                                          .textColors = hud.textColors,
                                          .textWidth = hud.arrowsTextWidth,
                                          .textHeight = hud.arrowsTextHeight};
-    Ui::DrawTheNotices(runtime.chat.area, hud.messageFrame, context, runtime.ui.chatModes.placement);
-    if (runtime.ui.chatModes.placement != 1 && inTheGame)
+    Ui::DrawTheNotices(runtime.chat.area, hud.messageFrame, context, world.GameUi().chatModes.placement);
+    if (world.GameUi().chatModes.placement != 1 && inTheGame)
         return;
     const Kernel::ActorState& hero = world.Hero();
     const Ui::MessageAreaView view{.mouseX = mouse.x,
                                    .mouseY = mouse.y,
-                                   .chatOpen = runtime.ui.chatOpen,
+                                   .chatOpen = world.GameUi().chatOpen,
                                    .heroSafeZone = hero.safeZone != 0,
                                    .heroName = Actors::HeroNameOf(hero),
-                                   .showChat = runtime.ui.chatModes.showChat,
+                                   .showChat = world.GameUi().chatModes.showChat,
                                    .crywolfStage = runtime.crywolf.stage};
     Ui::DrawTheMessageArea(runtime.chat.area, hud.messageFrame, context, view);
 }

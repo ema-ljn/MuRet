@@ -61,23 +61,22 @@ Core::Expected<void, std::string> StepTheDialogs(GameFrame& frame)
     // Enter does not let the scene in without both.
     if (frame.context.world == nullptr || frame.context.cloth == nullptr)
         return {};
-    Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     // The mouse messages the WndProc handled before this turn of the WinMain loop.
     const Ui::Point mouse = Ui::MouseIn640x480(input, frame.screen);
     const Input::MouseMessageState& mouseMessages = input.MouseMessages();
-    Kernel::LatchTheLeftRelease(runtime.mouse, mouseMessages.leftPress, mouseMessages.leftRelease,
+    Kernel::LatchTheLeftRelease(frame.context.world->Mouse(), mouseMessages.leftPress, mouseMessages.leftRelease,
                                 mouseMessages.leftDown, mouse.x, mouse.y);
-    Kernel::LatchTheLeftButton(runtime.mouse, mouseMessages.leftPress, mouseMessages.leftDown);
+    Kernel::LatchTheLeftButton(frame.context.world->Mouse(), mouseMessages.leftPress, mouseMessages.leftDown);
     if (const std::optional<bool> doubleClick = input.TakeDoubleClickMessage(); doubleClick.has_value())
-        runtime.ui.doubleClick = *doubleClick;
-    LatchTheRightButton(runtime.ui, input);
-    LatchTheWheel(runtime.ui, input);
+        frame.context.world->GameUi().doubleClick = *doubleClick;
+    LatchTheRightButton(frame.context.world->GameUi(), input);
+    LatchTheWheel(frame.context.world->GameUi(), input);
     // The text, editing and composition events, in the order InputState handled them.
     if (auto typed = Chat::TypeTheGameInput(ChatContext(frame), input.TextInputEvents()); !typed.HasValue())
         return typed;
     // 0x637c4a..0x637c5c: with 0x5762eb4 at 0 (nobody grabbed the mouse: the chat record or an old window) and scene 5,
     // 0x623e70 before the scene's logic (0x636290), with the world loaded or not.
-    if (runtime.ui.capture != 0)
+    if (frame.context.world->GameUi().capture != 0)
         return {};
     SceneUiRequests requests(frame.session, frame.context.log, frame.context.dataRoot);
     std::optional<std::uint8_t> chosenSlot;

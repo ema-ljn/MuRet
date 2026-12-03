@@ -300,7 +300,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnForgetsThePets)
     const auto tested = std::make_unique<Returning>(std::filesystem::path{}, Seed);
     Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
     runtime.petWindow.tab = 1;
-    runtime.panels.delegated.pet = 2;
+    tested->world.Panels().delegated.pet = 2;
     runtime.pets[1].level = 30;
     runtime.pets[0].experience = 12;
 
@@ -308,7 +308,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnForgetsThePets)
     ASSERT_TRUE(returned.HasValue()) << returned.Error();
 
     EXPECT_EQ(runtime.petWindow.tab, 0);
-    EXPECT_EQ(runtime.panels.delegated.pet, 0);
+    EXPECT_EQ(tested->world.Panels().delegated.pet, 0);
     EXPECT_EQ(runtime.pets[1].level, 0);
     EXPECT_EQ(runtime.pets[0].experience, 0u);
 }
@@ -357,14 +357,14 @@ TEST(ReturnToSelectionWithoutDataTest, TheQuestsGoBackToTheirStart)
     runtime.quest.characterClass = 1;
     runtime.quest.current = 2;
     runtime.quest.states[0] = 0xaa;
-    runtime.panels.delegated.quest = Client::Quests::QuestListWindow;
+    tested->world.Panels().delegated.quest = Client::Quests::QuestListWindow;
 
     ASSERT_TRUE(ApplyReturnToSelection(tested->Resources()).HasValue());
 
     EXPECT_EQ(runtime.quest.characterClass, Client::Quests::QuestClassUnknown);
     EXPECT_EQ(runtime.quest.current, 0);
     EXPECT_EQ(runtime.quest.states[0], 0);
-    EXPECT_EQ(runtime.panels.delegated.quest, 0);
+    EXPECT_EQ(tested->world.Panels().delegated.quest, 0);
 }
 
 // 0x4c268a..0x4c26d2: what the quest reset leaves (AR3.2 moves the quests out of WorldRuntime).
@@ -510,36 +510,36 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnKeepsTheTradeAndEmptiesThePartyA
     runtime.trade.otherLevel = 1;
     runtime.trade.ownMoney = 2;
     runtime.trade.ownOk = 1;
-    runtime.hud.partyCount = 2;
+    tested->world.Hud().partyCount = 2;
     runtime.party.requestKey = 3;
-    runtime.ui.field78abad9 = 1;
+    tested->world.GameUi().field78abad9 = 1;
     runtime.duel.active = 1;
     runtime.duel.rivalKey = 7;
     runtime.duel.ownScore = 9;
     runtime.duel.rivalScore = 4;
     runtime.social.confirmBox.id = 5;
     runtime.social.confirmBox.lines.emplace_back("line");
-    runtime.chatInput.dialogFieldLimit = 8;
-    runtime.chatInput.moneyField = 1;
-    runtime.chatInput.typedMoney = 6;
+    tested->world.ChatInput().dialogFieldLimit = 8;
+    tested->world.ChatInput().moneyField = 1;
+    tested->world.ChatInput().typedMoney = 6;
 
     ASSERT_TRUE(ApplyReturnToSelection(tested->Resources()).HasValue());
 
     EXPECT_EQ(runtime.trade.otherLevel, 1u);
     EXPECT_EQ(runtime.trade.ownMoney, 2u);
     EXPECT_EQ(runtime.trade.ownOk, 1);
-    EXPECT_EQ(runtime.hud.partyCount, 0);
+    EXPECT_EQ(tested->world.Hud().partyCount, 0);
     EXPECT_EQ(runtime.party.requestKey, 0);
-    EXPECT_EQ(runtime.ui.field78abad9, 0);
+    EXPECT_EQ(tested->world.GameUi().field78abad9, 0);
     EXPECT_EQ(runtime.duel.active, 0);
     EXPECT_EQ(runtime.duel.rivalKey, 7);
     EXPECT_EQ(runtime.duel.ownScore, 0);
     EXPECT_EQ(runtime.duel.rivalScore, 0);
     EXPECT_EQ(runtime.social.confirmBox.id, 5);
     EXPECT_EQ(runtime.social.confirmBox.lines.size(), 1u);
-    EXPECT_EQ(runtime.chatInput.dialogFieldLimit, 8);
-    EXPECT_EQ(runtime.chatInput.moneyField, 1);
-    EXPECT_EQ(runtime.chatInput.typedMoney, 6);
+    EXPECT_EQ(tested->world.ChatInput().dialogFieldLimit, 8);
+    EXPECT_EQ(tested->world.ChatInput().moneyField, 1);
+    EXPECT_EQ(tested->world.ChatInput().typedMoney, 6);
 }
 
 // 0x4c2480's other globals: the F3 24 result and the F3 22's time, the summon's life, the item under the mouse, the
@@ -554,17 +554,17 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnResetsTheGlobalsOf0x4c2480)
     runtime.guildBattle.guildWarOutcome.secondScore = 3;
     runtime.guildBattle.timeKind = 1;
     runtime.guildBattle.timeValue = 5;
-    runtime.hud.summonLife = 60;
-    runtime.ui.hoveredItem.place = Client::Ui::HoveredItem::Place::InventoryCell;
-    runtime.panels.repairMode = 1;
+    tested->world.Hud().summonLife = 60;
+    tested->world.GameUi().hoveredItem.place = Client::Ui::HoveredItem::Place::InventoryCell;
+    tested->world.Panels().repairMode = 1;
     runtime.items.field78abb10 = 1;
     runtime.session.byte6c8e4d = 0;
-    runtime.ui.skillTooltip = 4;
+    tested->world.GameUi().skillTooltip = 4;
     runtime.chat.area.notices[2].text = "aviso";
     runtime.chat.area.notices[2].highlighted = 1;
     runtime.chat.area.noticeCount = 3;
-    runtime.panels.overlayMode = 4;
-    runtime.panels.field78abb04 = 12;
+    tested->world.Panels().overlayMode = 4;
+    tested->world.Panels().field78abb04 = 12;
     runtime.events.mutoNumbers = {1, 2, 3};
     runtime.events.eventObject = Client::Events::EventMapObject{.kind = Client::Events::EventMapKind::BloodCastle};
     runtime.events.eventObject->field10 = 2;
@@ -578,17 +578,17 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnResetsTheGlobalsOf0x4c2480)
     EXPECT_EQ(runtime.guildBattle.guildWarOutcome.secondScore, 0);
     EXPECT_EQ(runtime.guildBattle.timeKind, 1);
     EXPECT_EQ(runtime.guildBattle.timeValue, 0);
-    EXPECT_EQ(runtime.hud.summonLife, 0);
-    EXPECT_EQ(runtime.ui.hoveredItem.place, Client::Ui::HoveredItem::Place::None);
-    EXPECT_EQ(runtime.panels.repairMode, 0);
+    EXPECT_EQ(tested->world.Hud().summonLife, 0);
+    EXPECT_EQ(tested->world.GameUi().hoveredItem.place, Client::Ui::HoveredItem::Place::None);
+    EXPECT_EQ(tested->world.Panels().repairMode, 0);
     EXPECT_EQ(runtime.items.field78abb10, 0);
     EXPECT_EQ(runtime.session.byte6c8e4d, 0xff);
-    EXPECT_EQ(runtime.ui.skillTooltip, -1);
+    EXPECT_EQ(tested->world.GameUi().skillTooltip, -1);
     EXPECT_TRUE(runtime.chat.area.notices[2].text.empty());
     EXPECT_EQ(runtime.chat.area.notices[2].highlighted, 0);
     EXPECT_EQ(runtime.chat.area.noticeCount, 3);
-    EXPECT_EQ(runtime.panels.overlayMode, 0);
-    EXPECT_EQ(runtime.panels.field78abb04, 0);
+    EXPECT_EQ(tested->world.Panels().overlayMode, 0);
+    EXPECT_EQ(tested->world.Panels().field78abb04, 0);
     EXPECT_EQ(runtime.events.mutoNumbers, (std::array<std::uint16_t, 3>{0xffff, 0xffff, 0xffff}));
     ASSERT_TRUE(runtime.events.eventObject.has_value());
     EXPECT_EQ(runtime.events.eventObject->field10, 0);
@@ -620,12 +620,12 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnKeepsTheNpcWindows)
 TEST(ReturnToSelectionWithoutDataTest, TheReturnForgetsThePickedTargets)
 {
     const auto tested = std::make_unique<Returning>(std::filesystem::path{}, Seed);
-    tested->world.Runtime().selectedTargets = {3, 4, 5, 6, 1};
+    tested->world.SelectedTargets() = {3, 4, 5, 6, 1};
     tested->world.Runtime().movement.followTarget = 7;
 
     ASSERT_TRUE(ApplyReturnToSelection(tested->Resources()).HasValue());
 
-    EXPECT_EQ(tested->world.Runtime().selectedTargets, (std::array<std::int32_t, 5>{-1, -1, -1, -1, -1}));
+    EXPECT_EQ(tested->world.SelectedTargets(), (std::array<std::int32_t, 5>{-1, -1, -1, -1, -1}));
     EXPECT_EQ(tested->world.Runtime().movement.followTarget, -1);
 }
 
@@ -681,22 +681,22 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
     tested->world.CurrentMap() = Client::Maps::MapId{30};
     runtime.movement.followTarget = 17;
     runtime.quest.current = 2;
-    runtime.panels.delegated.quest = Client::Quests::QuestListWindow;
-    runtime.panels.delegated.trainer = 3;
-    runtime.panels.delegated.field724584 = 9;
+    tested->world.Panels().delegated.quest = Client::Quests::QuestListWindow;
+    tested->world.Panels().delegated.trainer = 3;
+    tested->world.Panels().delegated.field724584 = 9;
     runtime.pets[1].level = 30;
-    auto& dialog = runtime.panels.delegated.panelDialog;
+    auto& dialog = tested->world.Panels().delegated.panelDialog;
     dialog.opened = 77;
     dialog.owner = Client::Ui::PanelDialogOwner::GuildJoin;
     dialog.timerMs = 777;
-    runtime.chatInput.dialogFieldOn = true;
+    tested->world.ChatInput().dialogFieldOn = true;
     tested->world.OwnCharacter().word3e = 55;
     auto resources = tested->Resources();
     std::size_t closes = 0;
     resources.sendWindowClose = [&]
     {
         EXPECT_EQ(Client::Maps::Number(tested->world.CurrentMap()), -1);
-        EXPECT_EQ(runtime.panels.delegated.quest, 0);
+        EXPECT_EQ(tested->world.Panels().delegated.quest, 0);
         EXPECT_EQ(runtime.pets[1].level, 30);
         if (closes++ == 0)
         {
@@ -704,7 +704,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
             EXPECT_EQ(tested->world.OwnCharacter().word3e, 55);
             EXPECT_EQ(runtime.quest.current, 2);
             EXPECT_EQ(dialog.opened, 77u);
-            EXPECT_EQ(runtime.panels.delegated.trainer, 3);
+            EXPECT_EQ(tested->world.Panels().delegated.trainer, 3);
             EXPECT_EQ(tested->cloth.random.State(), CrtRandom(Seed).State());
         }
         else
@@ -713,8 +713,8 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
             EXPECT_EQ(tested->world.OwnCharacter().word3e, 0);
             EXPECT_EQ(runtime.quest.current, 0);
             EXPECT_EQ(dialog.opened, 0u);
-            EXPECT_EQ(runtime.panels.delegated.trainer, 0);
-            EXPECT_EQ(runtime.panels.delegated.field724584, 0);
+            EXPECT_EQ(tested->world.Panels().delegated.trainer, 0);
+            EXPECT_EQ(tested->world.Panels().delegated.field724584, 0);
             EXPECT_EQ(tested->cloth.random.State(), Advanced(CrtRandom(Seed), 0xf08).State());
         }
     };
@@ -724,7 +724,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
     EXPECT_EQ(runtime.pets[1].level, 0);
     EXPECT_EQ(dialog.opened, 0u);
     EXPECT_EQ(dialog.timerMs, 777u);
-    EXPECT_TRUE(runtime.chatInput.dialogFieldOn); // 0x660090 calls no callback and does no EDIT cleanup.
+    EXPECT_TRUE(tested->world.ChatInput().dialogFieldOn); // 0x660090 calls no callback and does no EDIT cleanup.
 }
 
 class ResetLetterMeasure final : public Client::Render::Text::ITextMeasure
@@ -742,8 +742,8 @@ TEST(ReturnToSelectionWithoutDataTest, AnOccupiedTrainerWarnsSkipsTheSecondClose
     auto& runtime = tested->world.Runtime();
     runtime.npcGrids.trainerBox[31].id = 1;
     runtime.npcGrids.trainerBox[31].occupied = 0; // 449c10 mira eltipo, no occupied.
-    runtime.panels.delegated.trainer = 3;
-    runtime.panels.delegated.field724584 = 9;
+    tested->world.Panels().delegated.trainer = 3;
+    tested->world.Panels().delegated.field724584 = 9;
     runtime.pets[1].level = 30;
     const ResetLetterMeasure measure;
     const auto texts = Client::Tests::MakeTextTable({{1211, "caja ocupada"}});
@@ -755,8 +755,8 @@ TEST(ReturnToSelectionWithoutDataTest, AnOccupiedTrainerWarnsSkipsTheSecondClose
     const auto result = ApplyReturnToSelection(resources);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(closes, 1u);
-    EXPECT_EQ(runtime.panels.delegated.trainer, 3);
-    EXPECT_EQ(runtime.panels.delegated.field724584, 9);
+    EXPECT_EQ(tested->world.Panels().delegated.trainer, 3);
+    EXPECT_EQ(tested->world.Panels().delegated.field724584, 9);
     EXPECT_EQ(runtime.pets[1].level, 0);
     ASSERT_EQ(runtime.chat.log.entries.size(), 1u);
     EXPECT_EQ(runtime.chat.log.entries[0].text, "caja ocupada");

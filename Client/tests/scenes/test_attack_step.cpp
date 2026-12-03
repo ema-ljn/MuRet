@@ -657,7 +657,7 @@ TEST(AttackStepTest, TheChosenKeyIsTheHerosOnly)
         AttackWorld tested;
         tested.Victim().key = Key;
         if (probe.name != "sin elegido")
-            tested.world.Runtime().selectedTargets[2] = static_cast<std::int32_t>(VictimSlot);
+            tested.world.SelectedTargets()[2] = static_cast<std::int32_t>(VictimSlot);
         probe.prepare(tested);
 
         const auto key = ChosenKeyOf(tested.world, probe.attacker, tested.controlDown);
@@ -667,7 +667,7 @@ TEST(AttackStepTest, TheChosenKeyIsTheHerosOnly)
     }
 
     AttackWorld guild;
-    guild.world.Runtime().selectedTargets[2] = static_cast<std::int32_t>(VictimSlot);
+    guild.world.SelectedTargets()[2] = static_cast<std::int32_t>(VictimSlot);
     guild.world.Runtime().guild.warOn = 1;
     guild.Victim().pk = 6;
     guild.Victim().word1f2 = 2;
@@ -688,7 +688,7 @@ TEST(AttackStepTest, TheChosenKeyIsTheHerosOnly)
 
     // In the skill step, the key goes to o+0x8a.
     AttackWorld stepped;
-    stepped.world.Runtime().selectedTargets[2] = static_cast<std::int32_t>(VictimSlot);
+    stepped.world.SelectedTargets()[2] = static_cast<std::int32_t>(VictimSlot);
     stepped.Victim().key = Key;
     stepped.Victim().pk = 6;
     ActorState& hero = stepped.Striker(HeroSlot, 0x23, VictimSlot);

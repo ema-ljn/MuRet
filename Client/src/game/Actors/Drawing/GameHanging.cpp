@@ -1386,7 +1386,7 @@ Result RaiseTheHandSpirals(Frame& frame)
         if (!made.HasValue())
             return Core::Unexpected(std::format("{:#x}: {}", Calls[index].skill, made.Error()));
     }
-    pass.world->Runtime().RequestSound(Sound::DarkCriticalSound, actor.position);
+    pass.world->RequestSound(Sound::DarkCriticalSound, actor.position);
     return {};
 }
 

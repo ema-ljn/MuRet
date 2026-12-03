@@ -1545,8 +1545,8 @@ TEST(CharacterSelectSceneTest, TheFirstStepClosesEitherSiegeWeaponBetweenInvento
                                                       .models = models,
                                                       .log = log};
         auto& runtime = world->Runtime();
-        runtime.panels.delegated.siegeWeapon = mode;
-        runtime.panels.delegated.siegeGate = 1;
+        world->Panels().delegated.siegeWeapon = mode;
+        world->Panels().delegated.siegeGate = 1;
         runtime.castleSiege.siegeBattleUi.weaponChoice = 2;
         runtime.trade.changed = 1;
         runtime.trade.ownGrid[0].id = 7;
@@ -1557,7 +1557,7 @@ TEST(CharacterSelectSceneTest, TheFirstStepClosesEitherSiegeWeaponBetweenInvento
         std::vector<Client::Protocol::Outgoing> sent;
         resources.sendGamePacket = [&](Client::Protocol::Outgoing packet)
         {
-            EXPECT_EQ(runtime.panels.delegated.siegeWeapon, mode); // The 31 precedes 0x44dcf0.
+            EXPECT_EQ(world->Panels().delegated.siegeWeapon, mode); // The 31 precedes 0x44dcf0.
             EXPECT_EQ(world->Inventory().cells[0].id, Client::Kernel::EmptyOwnItemId);
             EXPECT_EQ(world->Inventory().cells[0].occupied, 0);
             EXPECT_EQ(runtime.trade.changed, 1);
@@ -1573,9 +1573,9 @@ TEST(CharacterSelectSceneTest, TheFirstStepClosesEitherSiegeWeaponBetweenInvento
         ASSERT_FALSE(tested.scene->Failure().has_value());
         ASSERT_EQ(sent.size(), 1u);
         EXPECT_TRUE(Client::Tests::SameBytes(sent.front().packet.Bytes(), Client::Tests::Bytes({0xc1, 3, 0x31})));
-        EXPECT_EQ(runtime.panels.delegated.siegeWeapon, 0);
+        EXPECT_EQ(world->Panels().delegated.siegeWeapon, 0);
         EXPECT_EQ(runtime.castleSiege.siegeBattleUi.weaponChoice, 0);
-        EXPECT_EQ(runtime.panels.delegated.siegeGate, 1); // 0x5bbe10 only queries the two weapons.
+        EXPECT_EQ(world->Panels().delegated.siegeGate, 1); // 0x5bbe10 only queries the two weapons.
         EXPECT_EQ(runtime.trade.changed, 0);
         EXPECT_EQ(runtime.trade.ownGrid[0].id, Client::Kernel::EmptyOwnItemId);
         EXPECT_EQ(world->OwnCharacter().equipment[0].scalar1Low, 0u);
@@ -1596,19 +1596,19 @@ TEST(CharacterSelectSceneTest, TheFirstStepEmptiesTheMessagesAndWritesTheAccount
     Client::Kernel::WorldRuntime& runtime = world.Runtime();
     runtime.chat.area.rows[3].text = "viejo";
     runtime.chat.area.count = 4;
-    runtime.chatInput.dialogFieldOn = true;
-    runtime.chatInput.otherInput = true;
-    runtime.chatInput.moneyField = 1;
+    world.ChatInput().dialogFieldOn = true;
+    world.ChatInput().otherInput = true;
+    world.ChatInput().moneyField = 1;
 
     ASSERT_NO_FATAL_FAILURE(tested.Enter());
     tested.online.socket.reads = {Client::Tests::CharacterListBytes({}, 0, 0, 0x21)};
     tested.Step();
 
     ASSERT_FALSE(tested.scene->Failure().has_value()) << *tested.scene->Failure();
-    EXPECT_FALSE(runtime.chatInput.dialogFieldOn);
-    EXPECT_FALSE(runtime.chatInput.otherInput);
-    EXPECT_EQ(runtime.chatInput.moneyField, 0);
-    EXPECT_TRUE(runtime.ui.chatOpen);
+    EXPECT_FALSE(world.ChatInput().dialogFieldOn);
+    EXPECT_FALSE(world.ChatInput().otherInput);
+    EXPECT_EQ(world.ChatInput().moneyField, 0);
+    EXPECT_TRUE(world.GameUi().chatOpen);
     const Client::Ui::MessageAreaState& area = runtime.chat.area;
     ASSERT_EQ(area.count, static_cast<std::int32_t>(Client::Ui::MessageAreaRows));
     EXPECT_EQ(area.rows[3].text, "");
@@ -1629,7 +1629,7 @@ TEST(CharacterSelectSceneTest, WithoutNumbersThereIsNoAccountNotice)
     ASSERT_NO_FATAL_FAILURE(tested.ReachTheChoiceWith({}));
 
     ASSERT_FALSE(tested.scene->Failure().has_value()) << *tested.scene->Failure();
-    EXPECT_TRUE(world.Runtime().ui.chatOpen);
+    EXPECT_TRUE(world.GameUi().chatOpen);
     EXPECT_EQ(world.Runtime().chat.area.rows.back().text, "");
 }
 
@@ -3208,10 +3208,10 @@ TEST(CharacterSelectSceneTest, TheOptionsOpenFromTheEscapeWindow)
     tested.Tap(Key::Enter);
     EXPECT_EQ(tested.scene->Next(), std::nullopt);
 
-    ASSERT_EQ(world.Runtime().ui.volume, 5);
+    ASSERT_EQ(world.GameUi().volume, 5);
     const Client::Ui::Point volume = options.sliders[0];
     tested.ClickAt({static_cast<float>(volume.x + 90), static_cast<float>(volume.y + 5)});
-    EXPECT_EQ(world.Runtime().ui.volume, 6);
+    EXPECT_EQ(world.GameUi().volume, 6);
 
     tested.Tap(Key::Escape);
     frame = tested.Frame();

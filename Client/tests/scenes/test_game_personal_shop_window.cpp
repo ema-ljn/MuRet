@@ -211,7 +211,7 @@ protected:
     // What Open(0x800) or Open(0x20000) leaves: the byte of both (0x7d5370f) and 0x6c931c in the mode.
     void OpenTheShop(std::int32_t mode)
     {
-        Runtime().panels.personalShop = 1;
+        shop->world.Panels().personalShop = 1;
         Shops().mode = mode;
         Shops().pricesBuilt = true;
     }
@@ -422,7 +422,7 @@ TEST_P(GamePersonalShopWindowTest, WithoutTheTextsItCuts)
 TEST_P(GamePersonalShopWindowTest, TheGridDrawsItsItemsAndItsNumbers)
 {
     OpenTheShop(Client::Kernel::OwnShopView);
-    Runtime().panels.inventory = 1;
+    shop->world.Panels().inventory = 1;
     ASSERT_TRUE(Window().HasValue());
 
     CrtRandom before = random;

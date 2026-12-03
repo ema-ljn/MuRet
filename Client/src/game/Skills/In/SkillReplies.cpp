@@ -117,7 +117,7 @@ Core::Expected<void, std::string> AttackAndSettle(Kernel::ActorState& actor,
 // 0x41ed10(id, …): the caller dispatches the sound after checking the optional.
 void Sound(const Kernel::WorldEntryResources& resources, Audio::SoundId id)
 {
-    resources.world.Runtime().RequestSound(id);
+    resources.world.RequestSound(id);
 }
 
 // 0x4f5290: on a player, the speeds (0x4f3f80) and the hit action by mount, class or a rand(); on another, 3 and 4
@@ -386,7 +386,7 @@ Core::Expected<void, std::string> CastTheSkill(const Cast& cast)
             return came;
         if (cast.sourceIsHero)
             world.Runtime().movement.gateRequestBlocked = 0;
-        world.Runtime().RequestSound(Audio::SoundId{0x83}, source.position); // 0x4cd43a
+        world.RequestSound(Audio::SoundId{0x83}, source.position); // 0x4cd43a
         return {};
     }
     case 0x6:
@@ -447,7 +447,7 @@ Core::Expected<void, std::string> CastTheSkill(const Cast& cast)
         {
             if (auto skull = Effects::PutTheSkullOn(target, world, resources.cloth.random, 0x4cd664); !skull.HasValue())
                 return skull;
-            world.Runtime().RequestSound(Audio::SoundId{0x85}, target.position);
+            world.RequestSound(Audio::SoundId{0x85}, target.position);
             target.flags78 |= 0x40;
         }
         if (IsPlayer(source))
@@ -636,7 +636,7 @@ Core::Expected<void, std::string> CastTheSkill(const Cast& cast)
             return acted;
         if (cast.sourceIsHero)
         {
-            Ui::GameUiState& ui = world.Runtime().ui;
+            Ui::GameUiState& ui = world.GameUi();
             ui.rightReleased = false;
             ui.rightClick = false;
             ui.rightDown = false;
@@ -1048,6 +1048,6 @@ Core::Expected<void, std::string> ApplySkillList(const SkillList& list, const Ke
 
 void ApplySummonLife(const SummonLife& summon, const Kernel::WorldEntryResources& resources)
 {
-    resources.world.Runtime().hud.summonLife = summon.life;
+    resources.world.Hud().summonLife = summon.life;
 }
 } // namespace Client::Skills::In

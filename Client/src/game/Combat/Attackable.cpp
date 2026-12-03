@@ -160,10 +160,9 @@ std::string CNameOf(const Kernel::ActorState& actor)
 
 Core::Expected<bool, std::string> IsAttackable(const Kernel::WorldState& world, bool controlDown)
 {
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     if (world.Cursor().count > 0)
         return false;
-    const std::int32_t chosen = runtime.selectedTargets[2];
+    const std::int32_t chosen = world.SelectedTargets()[2];
     if (chosen == -1)
         return false;
     const auto actors = world.Actors();
@@ -183,7 +182,7 @@ Core::Expected<bool, std::string> IsAttackableActor(const Kernel::WorldState& wo
 Core::Expected<std::int32_t, std::string> ChosenKeyOf(const Kernel::WorldState& world, std::size_t attacker,
                                                       bool controlDown)
 {
-    return ChosenKeyOf(world, attacker, world.Runtime().selectedTargets[2], controlDown);
+    return ChosenKeyOf(world, attacker, world.SelectedTargets()[2], controlDown);
 }
 
 Core::Expected<std::int32_t, std::string> ChosenKeyOf(const Kernel::WorldState& world, std::size_t attacker,

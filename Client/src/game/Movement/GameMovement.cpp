@@ -238,21 +238,20 @@ Core::Expected<void, std::string> LeaveTheEventWindow(const HeroMovementContext&
         return sent;
     // 0x56b6a9..0x56b72a.
     context.hooks->CloseTheSerialEntry(runtime);
-    runtime.panels.field78abb00 = 0;
+    context.world.Panels().field78abb00 = 0;
     // 0x56b77f: SetCursorPos moves the Windows cursor; it stays requested for the platform.
     const auto [x, y] =
         EventWindowCursor(context.input.mouseX, context.input.mouseY, context.screen.width, context.screen.height);
     runtime.movement.cursorWarpRequest = Core::PixelPoint{.x = x, .y = y};
-    runtime.mouse.updateTimeMax = EventWindowUpdateTimeMax;
-    runtime.mouse.leftHeld = false;
+    context.world.Mouse().updateTimeMax = EventWindowUpdateTimeMax;
+    context.world.Mouse().leftHeld = false;
     return {};
 }
 
 Core::Expected<void, std::string> SendThePath(Kernel::ActorState& hero, Pathfinding::PathCell target,
                                               const HeroMovementContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::MouseState& mouse = runtime.mouse;
+    Kernel::MouseState& mouse = context.world.Mouse();
     const IHeroMovementHooks& hooks = *context.hooks;
     // 0x56acf7: with the box NPC open (0x8000), nothing.
     if (hooks.IsPanelOpen(context, Ui::TrainerPanel) || (hero.flags78 & MovementLockedFlag) != 0)
@@ -271,7 +270,7 @@ Core::Expected<void, std::string> SendThePath(Kernel::ActorState& hero, Pathfind
         !sent.HasValue())
         return sent;
     // 0x56b387: with the disconnect notice (0x70) the hero does not walk.
-    if (runtime.dialogs.current != Ui::DisconnectDialog)
+    if (context.world.Dialogs().current != Ui::DisconnectDialog)
         hero.movement = 1;
     // 0x56b397..0x56b4d6: each open one closes; the trade and NPC shop ones draw a rand() even when closed.
     for (const Ui::PanelId id : PanelsClosedByWalking)
@@ -282,7 +281,7 @@ Core::Expected<void, std::string> SendThePath(Kernel::ActorState& hero, Pathfind
             return closed;
     }
     // 0x56b4db: with the event window (0x78abb00), the C1 03 97 (CL9 milestone 11).
-    if (runtime.panels.field78abb00 == 0)
+    if (context.world.Panels().field78abb00 == 0)
         return {};
     return LeaveTheEventWindow(context);
 }
@@ -300,7 +299,7 @@ Core::Expected<void, std::string> UseGroundClick(Kernel::ActorState& hero, const
     if (!terrain.attributes)
         return Core::Unexpected(std::string("0x4eac00: falta TerrainWall para caminar"));
     GameMovementState& state = context.world.Runtime().movement;
-    Kernel::MouseState& mouse = context.world.Runtime().mouse;
+    Kernel::MouseState& mouse = context.world.Mouse();
     if (hero.movement != 0)
     {
         const auto visibleX = Math::OriginalFtolLow(static_cast<double>(hero.position.x) * CellReciprocal);
@@ -390,9 +389,9 @@ Core::Expected<MoveHeroEnd, std::string> AttackTheChosen(Kernel::ActorState& her
     if (auto sent = SendTheElfCell(hero, context); !sent.HasValue())
         return Core::Unexpected(sent.Error());
     // IsAttackable already checked that the chosen one is in the pool (0x558bce).
-    const std::int32_t chosen = runtime.selectedTargets[2];
+    const std::int32_t chosen = context.world.SelectedTargets()[2];
     state.attackTarget = chosen;
-    runtime.selectedTargets[4] = 1;
+    context.world.SelectedTargets()[4] = 1;
     hero.movementType = 3;
     const Kernel::ActorState& victim = context.world.Actors()[static_cast<std::size_t>(chosen)];
     const auto targetX = Math::OriginalFtolLow(static_cast<double>(victim.position.x) * CellReciprocal);
@@ -507,8 +506,8 @@ Core::Expected<void, std::string> WalkToTheObject(Kernel::ActorState& hero, cons
     if (hero.movement != 0)
         return {};
     hero.movementType = UseTheObjectMovement;
-    runtime.chosenNpc.type = object->type;
-    runtime.chosenNpc.angle = std::bit_cast<std::uint32_t>(object->transform.angles.z);
+    context.world.ChosenNpc().type = object->type;
+    context.world.ChosenNpc().angle = std::bit_cast<std::uint32_t>(object->transform.angles.z);
     const auto startY = ReadCell(hero.cellYAccesses, hero.cellY, context.random);
     const auto startX = ReadCell(hero.cellXAccesses, hero.cellX, context.random);
     if (const auto path = Actors::FindThePath(context.world, terrain.attributes->cells, {startX, startY}, goal))
@@ -540,9 +539,9 @@ Core::Expected<void, std::string> WalkToTheNpc(Kernel::ActorState& hero, const H
         return Core::Unexpected(std::string("0x59daef: la posición del NPC fuera del perfil ftol"));
     state.targetX = std::bit_cast<std::uint32_t>(*x);
     state.targetY = std::bit_cast<std::uint32_t>(*y);
-    runtime.chosenNpc.index = npc;
-    runtime.chosenNpc.type = static_cast<std::int16_t>(target.type);
-    runtime.chosenNpc.angle = std::bit_cast<std::uint32_t>(target.angles.z);
+    context.world.ChosenNpc().index = npc;
+    context.world.ChosenNpc().type = static_cast<std::int16_t>(target.type);
+    context.world.ChosenNpc().angle = std::bit_cast<std::uint32_t>(target.angles.z);
     const Terrain::WorldTerrain& terrain = Terrain::TerrainOrEmpty(context.terrain);
     if (!terrain.attributes)
         return Core::Unexpected(std::string("0x4eac00: falta TerrainWall para caminar"));
@@ -649,9 +648,9 @@ Core::Expected<MoveHeroEnd, std::string> ProcessInput(Kernel::ActorState& hero, 
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     GameMovementState& state = runtime.movement;
-    Kernel::MouseState& mouse = runtime.mouse;
+    Kernel::MouseState& mouse = context.world.Mouse();
     // 0x59b846..0x59b85a: the editor mode (0x77f3b18) and the UI mouse (0x775857c) also skip the sum.
-    if (state.inputBlocked || runtime.ui.mouseOnUi != 0)
+    if (state.inputBlocked || context.world.GameUi().mouseOnUi != 0)
         return MoveHeroEnd::Continue;
     bool clicked = false;
     if (mouse.updateTime >= mouse.updateTimeMax && !state.movementBlocked)
@@ -664,8 +663,8 @@ Core::Expected<MoveHeroEnd, std::string> ProcessInput(Kernel::ActorState& hero, 
             mouse.pendingClick = false;
             clicked = true;
         }
-        if (AutoAttacksHere(runtime, context.world.CurrentMap()) && runtime.selectedTargets[4] == 1 &&
-            runtime.selectedTargets[2] != -1)
+        if (AutoAttacksHere(runtime, context.world.CurrentMap()) && context.world.SelectedTargets()[4] == 1 &&
+            context.world.SelectedTargets()[2] != -1)
             clicked = true;
         if (!clicked)
         {
@@ -700,12 +699,12 @@ Core::Expected<MoveHeroEnd, std::string> ProcessInput(Kernel::ActorState& hero, 
                 }
                 // 0x59d8c3..0x59d8f5: without attacking, the chosen object (0x6c8e34) goes on at 0x59d8fb. The mount
                 // check (+0x3e2 at 0 and +0x318 between 0x1c14 and 0x1c16 and at 0x1c37) never holds (Q-C1832).
-                const bool toTheObject = !attacks && runtime.selectedTargets[3] != -1;
+                const bool toTheObject = !attacks && context.world.SelectedTargets()[3] != -1;
                 // 0x59da75..0x59daa9: without attacking or an object, the chosen NPC (0x6c8e2c), with neither the NPC
                 // shop (a rand() of the protected byte) nor the warehouse open, goes to talk to it and goes on at
                 // 0x59e248; otherwise, it goes on with the floor item.
                 bool toTheNpc = false;
-                if (!attacks && !toTheObject && runtime.selectedTargets[1] != -1)
+                if (!attacks && !toTheObject && context.world.SelectedTargets()[1] != -1)
                 {
                     toTheNpc = !context.hooks->IsPanelOpen(context, Ui::NpcShopPanel) &&
                                !context.hooks->IsPanelOpen(context, Ui::WarehousePanel);
@@ -720,19 +719,20 @@ Core::Expected<MoveHeroEnd, std::string> ProcessInput(Kernel::ActorState& hero, 
                 }
                 else if (toTheObject)
                 {
-                    if (const auto walked = WalkToTheObject(hero, context, runtime.selectedTargets[3]);
+                    if (const auto walked = WalkToTheObject(hero, context, context.world.SelectedTargets()[3]);
                         !walked.HasValue())
                         return Core::Unexpected(walked.Error());
                 }
                 else if (toTheNpc)
                 {
-                    if (const auto walked = WalkToTheNpc(hero, context, runtime.selectedTargets[1]); !walked.HasValue())
+                    if (const auto walked = WalkToTheNpc(hero, context, context.world.SelectedTargets()[1]);
+                        !walked.HasValue())
                         return Core::Unexpected(walked.Error());
                 }
                 // 0x59dc5e..0x59ddea: with a chosen floor item, walk to it (CL9 milestone 5); otherwise, the terrain.
-                else if (runtime.selectedTargets[0] != -1)
+                else if (context.world.SelectedTargets()[0] != -1)
                 {
-                    if (const auto walked = WalkToTheFloorItem(hero, context, runtime.selectedTargets[0]);
+                    if (const auto walked = WalkToTheFloorItem(hero, context, context.world.SelectedTargets()[0]);
                         !walked.HasValue())
                         return Core::Unexpected(walked.Error());
                 }
@@ -832,14 +832,14 @@ Core::Expected<void, std::string> NameTheChosen(Kernel::WorldState& world, const
     // and + 0x30 with 1 (0x4682a0: the focus, the EDIT id in 0x5762ec0 and EM_SETSEL(−2, −1), the cursor at the end).
     // It does not consume the right click and goes on at 0x59b036. With nobody chosen (−1) the name is the record
     // before the table's, the padding of 0x4baf54 that nothing writes: empty (Q-C1826).
-    if (runtime.oldWindows.letter != 0 && runtime.ui.rightClick)
+    if (world.OldWindows().letter != 0 && world.GameUi().rightClick)
     {
-        if (Ui::OldWindow* box = Ui::FindTheOldWindow(runtime.oldWindows, runtime.oldWindows.letter); box != nullptr)
+        if (Ui::OldWindow* box = Ui::FindTheOldWindow(world.OldWindows(), world.OldWindows().letter); box != nullptr)
         {
             if (box->kind != Ui::OldWindowKind::AddFriendBox)
                 return Core::Unexpected(std::string("0x59b00f: +0xf0 es una ventana que no es la caja de agregar un "
                                                     "amigo: su +0xb4 no es el EDIT"));
-            const std::int32_t named = runtime.selectedTargets[2];
+            const std::int32_t named = world.SelectedTargets()[2];
             if (named < -1 || (named >= 0 && static_cast<std::size_t>(named) >= world.Actors().size()))
                 return Core::Unexpected(
                     std::format("0x59b020: el nombre del elegido {} se lee de +0x1d9 de su registro, "
@@ -852,15 +852,15 @@ Core::Expected<void, std::string> NameTheChosen(Kernel::WorldState& world, const
                 named < 0 ? std::string() : Actors::ChatNameOf(world.Actors()[static_cast<std::size_t>(named)]);
             if (name.size() < SetTextLimit)
                 edit.text.SetText(name);
-            Ui::Steps::FocusTheEdit(runtime.oldWindows, edit, hooks.OldWindowGlobalsOf(runtime));
+            Ui::Steps::FocusTheEdit(world.OldWindows(), edit, hooks.OldWindowGlobalsOf(runtime));
             edit.text.Deselect();
         }
     }
     // 0x59b036..0x59b086: the chat open (0x6c8e68), the hero in the safe zone (+0x3e2), a chosen one, the right click
     // and the chosen one's +0x376 at 0xff (only 0x5140c0 writes it, the tail of a monster's creation, with type 255).
-    const std::int32_t chosen = runtime.selectedTargets[2];
+    const std::int32_t chosen = world.SelectedTargets()[2];
     const Kernel::ActorState& hero = world.Hero();
-    if (!runtime.ui.chatOpen || hero.safeZone == 0 || chosen == -1 || !runtime.ui.rightClick)
+    if (!world.GameUi().chatOpen || hero.safeZone == 0 || chosen == -1 || !world.GameUi().rightClick)
         return {};
     if (chosen < 0 || static_cast<std::size_t>(chosen) >= world.Actors().size())
         return Core::Unexpected(std::string("0x59b06d: el elegido está fuera de la tabla de personajes"));
@@ -869,12 +869,12 @@ Core::Expected<void, std::string> NameTheChosen(Kernel::WorldState& world, const
     if (target.word376 != WhisperableWord376)
         return {};
     // 0x59b092: the right click is consumed also in Chaos Castle (18 to 23), where it does not go on.
-    runtime.ui.rightClick = false;
+    world.GameUi().rightClick = false;
     using Maps::FirstChaosCastleMap;
     using Maps::LastChaosCastleMap;
     if (world.CurrentMap() >= FirstChaosCastleMap && world.CurrentMap() <= LastChaosCastleMap)
         return {};
-    Ui::ChatInputState& input = runtime.chatInput;
+    Ui::ChatInputState& input = world.ChatInput();
     Ui::ChatBuffer& slot = input.whisperNames[static_cast<std::size_t>(input.whisperNameAt)];
     // 0x59b0a7..0x59b0ca: 0x4694c0(0, 0, 1, slot) with 0x6c7b8c at 1, before the copies: the whisper EDIT takes what
     // was in the history's current slot (0x77f31cc + 0x6c8ea8 · 0x100), not the new name (Q-C804).
@@ -887,7 +887,7 @@ Core::Expected<void, std::string> NameTheChosen(Kernel::WorldState& world, const
     Ui::CopyIntoTheBuffer(input.whisperBuffer, Ui::CStringOf(slot));
     input.whisperLength = static_cast<std::int32_t>(Ui::CStringOf(input.whisperBuffer).size());
     // 0x59b180: sound 0x19.
-    runtime.RequestSound(Ui::ChatButtonSound);
+    world.RequestSound(Ui::ChatButtonSound);
     return {};
 }
 
@@ -900,7 +900,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     Kernel::ActorState& hero = context.world.Hero();
     // In the game, StepTheDialogs already did it this step: here nothing changes.
-    Kernel::LatchTheLeftButton(runtime.mouse, context.input.leftPressed, context.input.leftDown);
+    Kernel::LatchTheLeftButton(context.world.Mouse(), context.input.leftPressed, context.input.leftDown);
     // 0x59ae24: 0x4033d0, the camera tour (Events/Crywolf/CameraTour.h).
     if (context.hooks->CameraTourRunning(runtime))
     {
@@ -914,7 +914,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
             return Core::Unexpected(stopped.Error());
         return {};
     }
-    if (runtime.selectedTargets[2] != -1 && (hero.flags7c & 0x200000u) != 0)
+    if (context.world.SelectedTargets()[2] != -1 && (hero.flags7c & 0x200000u) != 0)
         return {};
     if (hero.dying != 0 || (hero.flags78 & FrozenHeroFlag) != 0)
         return {};
@@ -924,7 +924,8 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
         return named;
     // 0x59b188: the world width, with its queries (2 rand() with the inventory open); half of it, signed.
     const std::int32_t center = context.hooks->WorldWidth(context) / 2;
-    const bool keepsTheHead = AutoAttacksHere(runtime, context.world.CurrentMap()) && runtime.selectedTargets[4] != -1;
+    const bool keepsTheHead =
+        AutoAttacksHere(runtime, context.world.CurrentMap()) && context.world.SelectedTargets()[4] != -1;
     if (auto head = UpdateTheHead(hero, context.input, center, keepsTheHead); !head.HasValue())
         return head;
     if (hero.movement == 0)
@@ -934,7 +935,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
             StepHeroFacing({.hero = hero,
                             .movement = runtime.movement,
                             .secondGuildOpen = context.hooks->IsPanelOpen(context, Ui::SecondGuildPanel),
-                            .mouseOnUi = runtime.ui.mouseOnUi,
+                            .mouseOnUi = context.world.GameUi().mouseOnUi,
                             .mouseX = context.input.mouseX,
                             .mouseY = context.input.mouseY,
                             .centerX = center,

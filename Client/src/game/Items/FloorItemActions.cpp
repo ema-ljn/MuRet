@@ -134,7 +134,7 @@ Core::Expected<void, std::string> PickUpTheFloorItem(const InventoryMoveContext&
         const double dy = static_cast<double>(actor.y) - center(target.y);
         if (std::sqrt(dx * dx + dy * dy) > ArrivalDistance)
             return {};
-        runtime.mouse.updateTimeMax = PickUpMouseUpdateTimeMax;
+        world.Mouse().updateTimeMax = PickUpMouseUpdateTimeMax;
     }
     if (floor.chosen < 0 || floor.chosen >= FloorItemCount)
         return Core::Unexpected(

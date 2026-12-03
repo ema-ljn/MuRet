@@ -121,7 +121,7 @@ Core::Expected<void, std::string> SendGate(std::uint8_t index, const Tables::Gat
             return saved;
     }
     runtime.movement.warpPending = true;
-    runtime.selectedTargets.fill(-1);
+    context.world.SelectedTargets().fill(-1);
     runtime.movement.movementTarget = 0;
     return {};
 }

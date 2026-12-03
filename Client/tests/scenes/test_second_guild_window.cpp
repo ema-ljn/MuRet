@@ -202,7 +202,7 @@ protected:
 
     Client::Ui::ChatInputState& Input()
     {
-        return Runtime().chatInput;
+        return m_world->ChatInput();
     }
 
     Client::Guild::GuildSender Sender()
@@ -271,7 +271,7 @@ protected:
         const Client::Ui::OldWindowBase& base = Guild().secondWindow.buttons[button].base;
         m_mouseX = base.x + base.width / 2;
         m_mouseY = base.y + base.height / 2;
-        Client::Kernel::MouseState& mouse = Runtime().mouse;
+        Client::Kernel::MouseState& mouse = m_world->Mouse();
         mouse.pendingClick = true;
         mouse.leftHeld = true;
         Frame();
@@ -287,9 +287,9 @@ protected:
     {
         m_mouseX = WindowX + 0x32 + column * 15 + 7;
         m_mouseY = WindowY + 0x64 + row * 15 + 7;
-        Runtime().mouse.leftHeld = true;
+        m_world->Mouse().leftHeld = true;
         Frame();
-        Runtime().mouse.leftHeld = false;
+        m_world->Mouse().leftHeld = false;
     }
 
     // The click's edge over the palette's color (row, column).
@@ -297,7 +297,7 @@ protected:
     {
         m_mouseX = WindowX + 0xf + column * 20 + 10;
         m_mouseY = WindowY + 0x104 + row * 20 + 10;
-        Runtime().mouse.pendingClick = true;
+        m_world->Mouse().pendingClick = true;
         Frame();
     }
 
@@ -416,7 +416,7 @@ TEST_P(SecondGuildWindowTest, TheMarkButtonOpensTheNotEnabledDialog)
     OpenIt();
     ASSERT_TRUE(Draw().HasValue());
     Click(Client::Guild::SecondGuildMarkButton);
-    const Client::Ui::PanelDialogState& dialog = Runtime().panels.delegated.panelDialog;
+    const Client::Ui::PanelDialogState& dialog = m_world->Panels().delegated.panelDialog;
     ASSERT_NE(Client::Ui::PanelDialogHandle(dialog), 0u);
     EXPECT_EQ(Guild().secondWindow.dialog2a0, Client::Ui::PanelDialogHandle(dialog));
     EXPECT_EQ(Guild().createStep, 0);
@@ -433,7 +433,7 @@ TEST_P(SecondGuildWindowTest, ASecondClickOnTheMarkGetsTheBusyNotice)
     OpenIt();
     ASSERT_TRUE(Draw().HasValue());
     Click(Client::Guild::SecondGuildMarkButton);
-    const Client::Ui::PanelDialogState& dialog = Runtime().panels.delegated.panelDialog;
+    const Client::Ui::PanelDialogState& dialog = m_world->Panels().delegated.panelDialog;
     ASSERT_EQ(Guild().secondWindow.dialog2a0, Now);
     ASSERT_TRUE(Runtime().chat.log.entries.empty());
 
@@ -459,15 +459,15 @@ TEST_P(SecondGuildWindowTest, ASecondClickOnTheMarkGetsTheBusyNotice)
 TEST_P(SecondGuildWindowTest, TheCloseButtonAnswersNoTwiceAndClosesTheWindow)
 {
     OpenIt();
-    Runtime().mouse.updateTime = 3;
+    m_world->Mouse().updateTime = 3;
     m_mouseX = WindowX + 0x19 + 5;
     m_mouseY = 0x18b + 5;
-    Runtime().mouse.pendingClick = true;
+    m_world->Mouse().pendingClick = true;
     ASSERT_TRUE(Step().HasValue());
-    EXPECT_FALSE(Runtime().mouse.pendingClick);
-    EXPECT_EQ(Runtime().mouse.updateTime, 0);
-    EXPECT_EQ(Runtime().mouse.updateTimeMax, 6);
-    EXPECT_EQ(Runtime().panels.delegated.secondGuild, 0);
+    EXPECT_FALSE(m_world->Mouse().pendingClick);
+    EXPECT_EQ(m_world->Mouse().updateTime, 0);
+    EXPECT_EQ(m_world->Mouse().updateTimeMax, 6);
+    EXPECT_EQ(m_world->Panels().delegated.secondGuild, 0);
     ASSERT_EQ(m_sent.size(), 2u);
     EXPECT_EQ(PlainOf(m_sent[0]), BytesOf({0xc1, 0x04, 0x54, 0x00}));
     EXPECT_EQ(PlainOf(m_sent[1]), BytesOf({0xc1, 0x04, 0x54, 0x00}));
@@ -482,15 +482,15 @@ TEST_P(SecondGuildWindowTest, TheGateSkipsTheStepWhenAnotherWindowHoldsTheMouse)
     OpenIt();
     m_mouseX = WindowX + 10;
     m_mouseY = 10;
-    Runtime().ui.capture = 42;
-    Runtime().ui.mouseOnUi = 0;
+    m_world->GameUi().capture = 42;
+    m_world->GameUi().mouseOnUi = 0;
     ASSERT_TRUE(Step().HasValue());
-    EXPECT_EQ(Runtime().ui.hovered, 0);
-    EXPECT_EQ(Runtime().ui.mouseOnUi, 0);
-    Runtime().ui.capture = 0;
+    EXPECT_EQ(m_world->GameUi().hovered, 0);
+    EXPECT_EQ(m_world->GameUi().mouseOnUi, 0);
+    m_world->GameUi().capture = 0;
     ASSERT_TRUE(Step().HasValue());
-    EXPECT_EQ(Runtime().ui.hovered, Client::Guild::SecondGuildWindowId);
-    EXPECT_EQ(Runtime().ui.mouseOnUi, 1);
+    EXPECT_EQ(m_world->GameUi().hovered, Client::Guild::SecondGuildWindowId);
+    EXPECT_EQ(m_world->GameUi().mouseOnUi, 1);
 }
 
 // 0x6535c0: the hero's angle at 112.5; the left button paints with the chosen color, the right one erases, and the
@@ -502,16 +502,16 @@ TEST_P(SecondGuildWindowTest, TheEditorPaintsErasesAndChoosesColors)
     Guild().createStep = 1;
     Choose(1, 3);
     EXPECT_EQ(Guild().markColor, 11);
-    EXPECT_FALSE(Runtime().mouse.pendingClick);
+    EXPECT_FALSE(m_world->Mouse().pendingClick);
     EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
     EXPECT_FLOAT_EQ(Hero().angles.z, 112.5f);
     Paint(2, 5);
     EXPECT_EQ(Guild().table[Creating].mark[2 * 8 + 5], 11);
     m_mouseX = WindowX + 0x32 + 5 * 15;
     m_mouseY = 0x64 + 2 * 15;
-    Runtime().ui.rightDown = true;
+    m_world->GameUi().rightDown = true;
     ASSERT_TRUE(Step().HasValue());
-    Runtime().ui.rightDown = false;
+    m_world->GameUi().rightDown = false;
     EXPECT_EQ(Guild().table[Creating].mark[2 * 8 + 5], 0);
 }
 
@@ -525,12 +525,12 @@ TEST_P(SecondGuildWindowTest, TheNamePageDrawsTheFieldAndTheEditor)
     Guild().createStep = 1;
     Guild().markColor = 6;
     Guild().table[Creating].mark[9] = 4;
-    Runtime().ui.focusedList = 3;
+    m_world->GameUi().focusedList = 3;
     ASSERT_TRUE(Draw().HasValue());
     EXPECT_EQ(Input().dialogEdit.base.state, Client::Ui::ShownWindow);
     EXPECT_EQ(Input().focus, Client::Ui::ChatFocus::Dialog);
     // 0x655232: the EDIT's id in 0x5762ec0, so the arrows no longer move another list.
-    EXPECT_EQ(Runtime().ui.focusedList, Client::Ui::DialogFieldId);
+    EXPECT_EQ(m_world->GameUi().focusedList, Client::Ui::DialogFieldId);
     Client::Ui::TypeInTheChat(Input(), "Ceibo");
     m_sprites.Begin(Screen640);
     m_text.texts.clear();
@@ -604,9 +604,9 @@ TEST_P(SecondGuildWindowTest, TheNameChecksOpenTheirNotices)
         ASSERT_TRUE(Draw().HasValue());
         Input().dialogEdit.text.SetText({});
         Client::Ui::TypeInTheChat(Input(), name);
-        Runtime().dialogs.current = 0;
+        m_world->Dialogs().current = 0;
         Click(Client::Guild::SecondGuildNextButton);
-        EXPECT_EQ(Runtime().dialogs.current, notice);
+        EXPECT_EQ(m_world->Dialogs().current, notice);
         EXPECT_EQ(Guild().createStep, 1);
         EXPECT_TRUE(Input().dialogEdit.text.Value().empty());
     }
@@ -642,9 +642,9 @@ TEST_P(SecondGuildWindowTest, TheMarkOnlyPagesSendNoCreate)
     Guild().createStep = 2;
     ASSERT_TRUE(Draw().HasValue());
     Click(Client::Guild::SecondGuildNextButton);
-    EXPECT_EQ(Runtime().dialogs.current, 0x7e);
+    EXPECT_EQ(m_world->Dialogs().current, 0x7e);
     EXPECT_EQ(Guild().createStep, 2);
-    Runtime().dialogs.current = 0;
+    m_world->Dialogs().current = 0;
     Guild().table[Creating].mark[0] = 3;
     Click(Client::Guild::SecondGuildNextButton);
     EXPECT_EQ(Guild().createStep, 3);
@@ -654,7 +654,7 @@ TEST_P(SecondGuildWindowTest, TheMarkOnlyPagesSendNoCreate)
     Click(Client::Guild::SecondGuildNextButton);
     ASSERT_EQ(m_sent.size(), 2u);
     EXPECT_EQ(PlainOf(m_sent[0]), BytesOf({0xc1, 0x04, 0x54, 0x00}));
-    EXPECT_EQ(Runtime().panels.delegated.secondGuild, 0);
+    EXPECT_EQ(m_world->Panels().delegated.secondGuild, 0);
 }
 
 // 0x655ac0: the name frame (0x117 above and below, 0x104 on the sides), "nombre : <name>" centered in 140 at
@@ -697,7 +697,7 @@ TEST_P(SecondGuildWindowTest, WithoutTheMarksOrTheTextsTheDrawIsCut)
                            .ownRecordDepth = m_world->OwnRecordDepth(),
                            .cellXDepth = Hero().cellXAccesses,
                            .cellYDepth = Hero().cellYAccesses,
-                           .hud = Runtime().hud,
+                           .hud = m_world->Hud(),
                            .crywolfSandOverlay = Runtime().crywolf.sandOverlay,
                            .sound = m_sound,
                            .sprites = m_sprites,
@@ -714,7 +714,7 @@ TEST_P(SecondGuildWindowTest, CreatesAGuildFromTheQuestionToTheCreatePacket)
     Client::Guild::In::GuildReceiveContext receive{
         .world = *m_world, .random = m_random, .measure = &m_text, .texts = &m_texts, .now = Now, .send = Sender()};
     ASSERT_TRUE(Client::Guild::In::ApplyGuildPacket(Client::Protocol::Guild::MasterQuestion{}, receive).HasValue());
-    ASSERT_EQ(Runtime().panels.delegated.secondGuild, 1);
+    ASSERT_EQ(m_world->Panels().delegated.secondGuild, 1);
     // The first frame: the step with the buttons not yet placed and the draw that places them.
     Frame();
     Click(Client::Guild::SecondGuildCreateButton);
@@ -730,8 +730,8 @@ TEST_P(SecondGuildWindowTest, CreatesAGuildFromTheQuestionToTheCreatePacket)
     ASSERT_TRUE(Client::Chat::TypeInTheGameChat(chat, "Ceibo\r").HasValue());
     EXPECT_EQ(Input().dialogEdit.draws, 0);
     EXPECT_EQ(Input().dialogEdit.text.Value(), "Ceibo");
-    EXPECT_TRUE(Runtime().ui.enterPressed);
-    EXPECT_FALSE(Runtime().ui.chatOpen);
+    EXPECT_TRUE(m_world->GameUi().enterPressed);
+    EXPECT_FALSE(m_world->GameUi().chatOpen);
 
     Choose(0, 4);
     for (std::int32_t column = 0; column < 8; ++column)
@@ -743,7 +743,7 @@ TEST_P(SecondGuildWindowTest, CreatesAGuildFromTheQuestionToTheCreatePacket)
 
     Click(Client::Guild::SecondGuildNextButton);
     ASSERT_EQ(Guild().createStep, 3);
-    EXPECT_EQ(Runtime().dialogs.current, 0);
+    EXPECT_EQ(m_world->Dialogs().current, 0);
     EXPECT_EQ(Input().dialogEdit.base.state, Client::Ui::HiddenWindow);
     EXPECT_EQ(std::string_view(Guild().table[Creating].guildName.data()), "Ceibo");
     EXPECT_EQ(Client::Ui::CStringOf(Input().messageBuffer), "Ceibo");
@@ -761,7 +761,7 @@ TEST_P(SecondGuildWindowTest, CreatesAGuildFromTheQuestionToTheCreatePacket)
     EXPECT_EQ(PlainOf(m_sent[1]), create);
     EXPECT_EQ(PlainOf(m_sent[2]), BytesOf({0xc1, 0x04, 0x54, 0x00}));
     EXPECT_EQ(PlainOf(m_sent[3]), BytesOf({0xc1, 0x04, 0x54, 0x00}));
-    EXPECT_EQ(Runtime().panels.delegated.secondGuild, 0);
+    EXPECT_EQ(m_world->Panels().delegated.secondGuild, 0);
     EXPECT_FALSE(Input().dialogFieldOn);
     EXPECT_EQ(Guild().createKind, 0);
     EXPECT_EQ(Guild().createStep, 0);

@@ -175,7 +175,7 @@ Core::Expected<void, std::string> PlaceTheMovedItem(const Protocol::Items::ItemM
     default:
         break;
     }
-    runtime.RequestSound(ItemMoveSound);
+    resources.world.RequestSound(ItemMoveSound);
     return {};
 }
 } // namespace
@@ -196,7 +196,7 @@ Core::Expected<void, std::string> ApplyItemMoveResult(const Protocol::Items::Ite
         if (DiscardGridOverflow(cells, Columns, result.slot, bytes, resources, "24"))
             return {};
     }
-    resources.world.Runtime().ui.field78abb39 = 0;
+    resources.world.GameUi().field78abb39 = 0;
     if (auto placed = PlaceTheMovedItem(result, resources); !placed.HasValue())
         return placed;
     return ReplayTheTradeResult(resources, applyTheTradeResult);
@@ -236,7 +236,7 @@ Core::Expected<void, std::string> ApplyItemDelete(const Protocol::Items::ItemDel
         }
     }
     if (deleted.endsTheWait != 0)
-        resources.world.Runtime().ui.field5767954 = 0;
+        resources.world.GameUi().field5767954 = 0;
     return {};
 }
 
@@ -244,7 +244,6 @@ Core::Expected<void, std::string> ApplyDurability(const Protocol::Items::Durabil
                                                   const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     if (durability.slot < FirstInventoryGridSlot)
     {
         const Models::LogicalAccess own(world.OwnRecordDepth(), resources.cloth.random, Models::OwnRecordCloseRandoms);
@@ -273,19 +272,18 @@ Core::Expected<void, std::string> ApplyDurability(const Protocol::Items::Durabil
         }
     }
     if (durability.endsTheWait != 0)
-        runtime.ui.field5767954 = 0;
+        world.GameUi().field5767954 = 0;
     return {};
 }
 
 Core::Expected<void, std::string> ApplyLifeRefill(const Protocol::Items::LifeRefill& refill, Kernel::WorldState& world,
                                                   Crt::CrtRandom& random)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const Models::LogicalAccess own(world.OwnRecordDepth(), random, Models::OwnRecordCloseRandoms);
     switch (refill.place)
     {
     case Protocol::Items::EndTheWaitPlace:
-        runtime.ui.field5767954 = 0;
+        world.GameUi().field5767954 = 0;
         return {};
     case Protocol::Items::MaximumPlace:
         world.OwnCharacter().maxLife = refill.life;
@@ -322,12 +320,11 @@ Core::Expected<void, std::string> ApplyManaRefill(const Protocol::Items::ManaRef
 Core::Expected<void, std::string> ApplyItemPut(const Protocol::Items::ItemPut& put,
                                                const Kernel::WorldEntryResources& resources)
 {
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
     resources.world.Cursor().count = 0;
     resources.world.Cursor().item.occupied = 0;
     if (auto placed = PlaceMovedItem(put.slot, put.item, resources); !placed.HasValue())
         return placed;
-    runtime.RequestSound(ItemPutSound);
+    resources.world.RequestSound(ItemPutSound);
     return {};
 }
 

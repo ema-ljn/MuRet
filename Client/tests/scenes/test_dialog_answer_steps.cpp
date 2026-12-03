@@ -87,11 +87,11 @@ public:
     {
         auto& runtime = world->Runtime();
         world->CurrentMap() = Client::Maps::MapId{map};
-        runtime.dialogs.current = id;
-        runtime.dialogs.pending = 0x8a;
+        world->Dialogs().current = id;
+        world->Dialogs().pending = 0x8a;
         runtime.lastSoundId = Client::Audio::SoundId{Silent};
-        runtime.mouse.updateTime = 3;
-        runtime.mouse.updateTimeMax = 1;
+        world->Mouse().updateTime = 3;
+        world->Mouse().updateTimeMax = 1;
         services.systemMessage = [this](std::size_t index, std::int32_t type)
         {
             messages.emplace_back(index, type);
@@ -102,8 +102,8 @@ public:
     // Opens the dialog with 0x633300's buttons (those of the 0xa8 and the y of the 0x9a).
     void OpenWithTheButtons()
     {
-        auto& box = world->Runtime().dialogBox;
-        const std::int32_t id = world->Runtime().dialogs.current;
+        auto& box = world->DialogBox();
+        const std::int32_t id = world->Dialogs().current;
         box.buttons[0] = {.state = 1, .x = 0x15, .y = 0x5a, .width = 0x46, .height = 0x15};
         box.buttons[1] = {.state = 3, .x = 0x78, .y = 0x5a, .width = 0x46, .height = 0x15};
         if (id == Client::Ui::ChaosCastleDialog)
@@ -138,7 +138,7 @@ public:
 
     Client::Core::Expected<void, std::string> Click(std::int32_t x, std::int32_t y)
     {
-        Client::Kernel::LatchTheLeftButton(world->Runtime().mouse, true, true);
+        Client::Kernel::LatchTheLeftButton(world->Mouse(), true, true);
         return Step(x, y);
     }
 
@@ -151,8 +151,8 @@ public:
     // The rand() of a step with nothing chosen, from the current state (on a copy of the world).
     [[nodiscard]] CrtRandom QuietStep() const
     {
-        AnsweringDialogs quiet(world->CurrentMap(), world->Runtime().dialogs.current);
-        quiet.world->Runtime().panels = world->Runtime().panels;
+        AnsweringDialogs quiet(world->CurrentMap(), world->Dialogs().current);
+        quiet.world->Panels() = world->Panels();
         quiet.OpenWithTheButtons();
         quiet.random = random;
         static_cast<void>(quiet.Step(0, 0));
@@ -178,10 +178,10 @@ public:
 void ExpectClosedWithTheSound(const AnsweringDialogs& tested, std::int32_t sound = 0x19)
 {
     auto& runtime = tested.Runtime();
-    EXPECT_EQ(runtime.dialogs.current, 0x8a);
-    EXPECT_EQ(runtime.dialogs.pending, 0);
-    EXPECT_EQ(runtime.mouse.updateTime, 0);
-    EXPECT_EQ(runtime.mouse.updateTimeMax, 6);
+    EXPECT_EQ(tested.world->Dialogs().current, 0x8a);
+    EXPECT_EQ(tested.world->Dialogs().pending, 0);
+    EXPECT_EQ(tested.world->Mouse().updateTime, 0);
+    EXPECT_EQ(tested.world->Mouse().updateTimeMax, 6);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{sound});
 }
 
@@ -219,9 +219,9 @@ TEST(DialogAnswerStepsTest, TheChaosCastleWithoutItemStaysAndItsNoCloses)
         tested.Runtime().items.dialogItem.scalar1Low = 0xff;
         ASSERT_TRUE(tested.Click(YesX, ChaosCastleY).HasValue());
         EXPECT_TRUE(tested.sent.empty());
-        EXPECT_EQ(tested.Runtime().dialogs.current, Client::Ui::ChaosCastleDialog);
+        EXPECT_EQ(tested.world->Dialogs().current, Client::Ui::ChaosCastleDialog);
         EXPECT_EQ(tested.Runtime().lastSoundId, Client::Audio::SoundId{Silent});
-        EXPECT_FALSE(tested.Runtime().mouse.pendingClick);
+        EXPECT_FALSE(tested.world->Mouse().pendingClick);
 
         ASSERT_TRUE(tested.Click(NoX, ChaosCastleY).HasValue());
         EXPECT_TRUE(tested.sent.empty());
@@ -275,8 +275,8 @@ TEST(DialogAnswerStepsTest, TheLuckThirdButtonAndEscapeSkipTheItem)
         ASSERT_TRUE(third.Click(LuckThirdX + 0x31, LuckY + 0x10).HasValue());
         EXPECT_EQ(third.random.State(), quiet.State());
         ExpectClosedWithTheSound(third, Silent);
-        EXPECT_EQ(third.Runtime().dialogBox.thirdButton.state, 5);
-        EXPECT_FALSE(third.Runtime().mouse.pendingClick);
+        EXPECT_EQ(third.world->DialogBox().thirdButton.state, 5);
+        EXPECT_FALSE(third.world->Mouse().pendingClick);
 
         AnsweringDialogs escape(Client::Maps::MapId{map}, Client::Ui::ItemNameWithLuckDialog);
         escape.OpenWithTheButtons();
@@ -302,25 +302,25 @@ TEST(DialogAnswerStepsTest, TheLuckAnswersUseTheItemOrSayWhyNot)
             SCOPED_TRACE(testing::Message() << "mapa " << map << ", botón " << int{choice});
             AnsweringDialogs refused(Client::Maps::MapId{map}, Client::Ui::ItemNameWithLuckDialog);
             refused.OpenWithTheButtons();
-            refused.Runtime().ui.field78abb26 = 7;
-            refused.Runtime().panels.warehouse = 1;
+            refused.world->GameUi().field78abb26 = 7;
+            refused.world->Panels().warehouse = 1;
             const CrtRandom quiet = refused.QuietStep();
             ASSERT_TRUE(refused.Click(x, LuckY).HasValue());
             EXPECT_EQ(refused.random.State(), quiet.State());
-            EXPECT_EQ(refused.Runtime().ui.field78abb26, choice);
+            EXPECT_EQ(refused.world->GameUi().field78abb26, choice);
             EXPECT_EQ(refused.messages, (std::vector<std::pair<std::size_t, std::int32_t>>{{474, 2}}));
             EXPECT_TRUE(refused.sent.empty());
-            EXPECT_EQ(refused.Runtime().ui.field5767954, 0);
+            EXPECT_EQ(refused.world->GameUi().field5767954, 0);
             ExpectClosedWithTheSound(refused);
 
             AnsweringDialogs waiting(Client::Maps::MapId{map}, Client::Ui::ItemNameWithLuckDialog);
             waiting.OpenWithTheButtons();
-            waiting.Runtime().ui.field5767954 = 4;
+            waiting.world->GameUi().field5767954 = 4;
             const CrtRandom waitingQuiet = waiting.QuietStep();
             ASSERT_TRUE(waiting.Click(x, LuckY).HasValue());
             EXPECT_EQ(waiting.random.State(), Advanced(waitingQuiet, TradeQuery).State());
-            EXPECT_EQ(waiting.Runtime().ui.field78abb26, choice);
-            EXPECT_EQ(waiting.Runtime().ui.field5767954, 4);
+            EXPECT_EQ(waiting.world->GameUi().field78abb26, choice);
+            EXPECT_EQ(waiting.world->GameUi().field5767954, 4);
             EXPECT_TRUE(waiting.sent.empty());
             EXPECT_TRUE(waiting.messages.empty());
             ExpectClosedWithTheSound(waiting);
@@ -329,12 +329,12 @@ TEST(DialogAnswerStepsTest, TheLuckAnswersUseTheItemOrSayWhyNot)
             used.OpenWithTheButtons();
             used.Runtime().items.dialogItemCell = LuckItemCell;
             used.world->Cursor().slot78a6758 = 0x73;
-            used.Runtime().ui.field78abb26 = 7;
+            used.world->GameUi().field78abb26 = 7;
             const CrtRandom usedQuiet = used.QuietStep();
             ASSERT_TRUE(used.Click(x, LuckY).HasValue());
             EXPECT_EQ(used.random.State(), Advanced(usedQuiet, TradeQuery + SendRandoms).State());
-            EXPECT_EQ(used.Runtime().ui.field78abb26, choice);
-            EXPECT_EQ(used.Runtime().ui.field5767954, UseWait);
+            EXPECT_EQ(used.world->GameUi().field78abb26, choice);
+            EXPECT_EQ(used.world->GameUi().field5767954, UseWait);
             EXPECT_TRUE(used.messages.empty());
             ASSERT_EQ(used.sent.size(), 1u);
             EXPECT_EQ(used.sent[0].delivery, Delivery::Encrypted);

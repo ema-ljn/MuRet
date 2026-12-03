@@ -576,7 +576,7 @@ StageResult LoginScene::EmptyTheMessages(EnterFrame& /*entry*/)
 StageResult LoginScene::CloseTheCommands(EnterFrame& /*entry*/)
 {
     if (m_context.world != nullptr)
-        Ui::ResetTheCommands(m_context.world->Runtime().panels.delegated);
+        Ui::ResetTheCommands(m_context.world->Panels().delegated);
     return FrameFlow::Next;
 }
 
@@ -965,7 +965,7 @@ StageResult LoginScene::OpenTheEscapeWindowOnEsc(StepFrame& step)
     if (m_session != nullptr && step.input.TakePress(Input::Key::Escape) && !m_notice.IsOpen() && !m_login.IsOpen() &&
         !m_escape.IsOpen() && !m_options.IsOpen() && !m_credits.IsOpen() && m_menuBar.IsOpen() && m_serverList.IsOpen())
     {
-        CharacterWorld().Runtime().RequestSound(ButtonClickSound);
+        CharacterWorld().RequestSound(ButtonClickSound);
         OpenTheEscapeWindow();
     }
     return FrameFlow::Next;
@@ -1088,23 +1088,23 @@ StageResult LoginScene::StepTheCharacters(StepFrame& /*step*/)
             ? static_cast<float>(std::chrono::duration<double, std::milli>(m_context.clock->Now()).count())
             : 0.0f;
     const Session::CharacterStepHooks hooks{&States().monsters};
-    return Then(Actors::StepCharacters(
-        {.world = CharacterWorld(),
-         .random = cloth.random,
-         .scene = Kernel::SceneId::Login,
-         .playerSkeleton = m_models.SkeletonOf(Tables::PlayerSkeletonModelId),
-         .terrain = m_terrain.Terrain(),
-         .darkSpiritSkeleton = m_models.SkeletonOf(Models::ModelId{Pets::DarkSpiritModel}),
-         .particles = &CharacterWorld().Particles(),
-         .worldClock = clock,
-         .counter = cloth.logicSteps,
-         .soundRequest = [this](Audio::SoundId sound) { CharacterWorld().Runtime().RequestSound(sound); },
-         .soundAt = [this](Audio::SoundId sound, const glm::vec3& origin)
-         { CharacterWorld().Runtime().RequestSound(sound, origin); },
-         .trapezoid = &SharedTerrainPolygon(),
-         .dynamicLighting = &DynamicLight().Lighting(),
-         .faunaModels = &States().assets.fauna,
-         .hooks = &hooks}));
+    return Then(
+        Actors::StepCharacters({.world = CharacterWorld(),
+                                .random = cloth.random,
+                                .scene = Kernel::SceneId::Login,
+                                .playerSkeleton = m_models.SkeletonOf(Tables::PlayerSkeletonModelId),
+                                .terrain = m_terrain.Terrain(),
+                                .darkSpiritSkeleton = m_models.SkeletonOf(Models::ModelId{Pets::DarkSpiritModel}),
+                                .particles = &CharacterWorld().Particles(),
+                                .worldClock = clock,
+                                .counter = cloth.logicSteps,
+                                .soundRequest = [this](Audio::SoundId sound) { CharacterWorld().RequestSound(sound); },
+                                .soundAt = [this](Audio::SoundId sound, const glm::vec3& origin)
+                                { CharacterWorld().RequestSound(sound, origin); },
+                                .trapezoid = &SharedTerrainPolygon(),
+                                .dynamicLighting = &DynamicLight().Lighting(),
+                                .faunaModels = &States().assets.fauna,
+                                .hooks = &hooks}));
 }
 
 // 0x633920, the last of the world step.
@@ -1137,7 +1137,7 @@ StageResult LoginScene::StepTheModelEffects(StepFrame& /*step*/)
     const float worldClock = WorldClock();
     const std::function<double(float, float)> terrainHeight = TerrainHeight();
     const Terrain::WorldTerrain* terrain = m_terrain.Terrain();
-    const auto sound = [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); };
+    const auto sound = [&world](Audio::SoundId id) { world.RequestSound(id); };
     const auto publishAction = [&world](std::uint16_t type, std::uint8_t action)
     {
         auto placement = world.ModelPlacement(type);
@@ -1165,7 +1165,7 @@ StageResult LoginScene::StepTheModelEffects(StepFrame& /*step*/)
             return {};
         },
         .publishAction = publishAction,
-        .soundAt = [&world](Audio::SoundId id, const glm::vec3& origin) { world.Runtime().RequestSound(id, origin); },
+        .soundAt = [&world](Audio::SoundId id, const glm::vec3& origin) { world.RequestSound(id, origin); },
         .hero = &world.Hero()};
     Effects::WizardEffectServices wizard =
         Effects::WizardEffectServicesOf(world, cloth.random,
@@ -1211,8 +1211,8 @@ StageResult LoginScene::StepTheJoints(StepFrame& /*step*/)
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
     const auto stepped = Joints::StepJoints(
         world.DrawTail().joints, cloth.random, &cloth, &world.Particles(), WorldClock(), &m_sprites,
-        &DynamicLight().Lighting(), [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); }, TerrainHeight(),
-        actors, {}, &world.Map().effects, hero, &world);
+        &DynamicLight().Lighting(), [&world](Audio::SoundId id) { world.RequestSound(id); }, TerrainHeight(), actors,
+        {}, &world.Map().effects, hero, &world);
     if (!stepped.HasValue())
         return Core::Unexpected(stepped.Error() + ", en el login (0x634d1d → 0x53c670)");
     return FrameFlow::Next;
@@ -1231,8 +1231,7 @@ StageResult LoginScene::StepTheParticles(StepFrame& /*step*/)
         TerrainHeight(), Effects::ParticleOwnersAmong(m_objects), Effects::ParticleActorActionsAmong(world.Actors()),
         Effects::ParticleTextureHeightsOf(m_models), &DynamicLight().Lighting(),
         Effects::ParticleActorHandsAmong(world.Actors(), world.HeroIndex()), Effects::ParticleOwnerBonesOf(world),
-        [&world](Audio::SoundId id) { world.Runtime().RequestSound(id); }, Effects::ParticleOwnerStatesOf(world),
-        &m_sprites);
+        [&world](Audio::SoundId id) { world.RequestSound(id); }, Effects::ParticleOwnerStatesOf(world), &m_sprites);
     if (!stepped.HasValue())
         return Core::Unexpected(std::format("0x634d22 → 0x5446e0: el paso de las partículas del login falla con el "
                                             "error {}",
@@ -1496,7 +1495,7 @@ void LoginScene::FollowTheCredits(const FrontEnd::CreditsStep& step)
     {
         if (step.buttonClickSound && close == step.closes - 1)
         {
-            CharacterWorld().Runtime().RequestSound(ButtonClickSound);
+            CharacterWorld().RequestSound(ButtonClickSound);
         }
         m_ui.Close(m_credits);
         m_session->SendCreditsNotice();
@@ -1636,7 +1635,7 @@ void LoginScene::StepTheWindows(const Input::InputState& input)
                 FollowTheCredits(m_credits.Step(input, m_screen, StepMs, turn));
             }
         },
-        [&] { CharacterWorld().Runtime().RequestSound(ButtonClickSound); });
+        [&] { CharacterWorld().RequestSound(ButtonClickSound); });
 }
 
 void LoginScene::OnOptionsEvent(const FrontEnd::OptionsEvent& event)
@@ -1645,7 +1644,7 @@ void LoginScene::OnOptionsEvent(const FrontEnd::OptionsEvent& event)
     Kernel::WorldRuntime& runtime = CharacterWorld().Runtime();
     Hud::ApplyOption(runtime, event);
     if (event.kind == FrontEnd::OptionsEvent::Kind::Volume)
-        runtime.SetSoundVolume(static_cast<std::uint8_t>(event.value));
+        CharacterWorld().SetSoundVolume(static_cast<std::uint8_t>(event.value));
 }
 
 void LoginScene::OnEscapeEvent(const FrontEnd::EscapeWindowEvent& event)
@@ -1877,7 +1876,7 @@ StageResult LoginScene::DrawTheTexts(DrawFrame& draw)
 StageResult LoginScene::DrawTheNotices(DrawFrame& draw)
 {
     draw.projecting = m_messageFrames.FramesAt(draw.canvas.frameClock, OriginalFramePaceOf(m_context.pacing)) == 0;
-    Kernel::HudState& hud = CharacterWorld().Runtime().hud;
+    Kernel::HudState& hud = CharacterWorld().Hud();
     draw.hud = draw.projecting ? &(draw.projectedHud = hud) : &hud;
     DrawTheMessages(draw.canvas, *draw.hud);
     return FrameFlow::Next;
@@ -2027,7 +2026,7 @@ void LoginScene::DrawTheCharacter(DrawFrame& draw, Kernel::ActorState& actor)
         .effects = world.Map().effects,
         .map = world.CurrentMap(),
         .originalFrame = originalFrame,
-        .glowDetail = world.Runtime().ui.glowDetail};
+        .glowDetail = world.GameUi().glowDetail};
     Actors::Drawing::DrawCharacter(canvas.models, m_models, draw.character, canvas.frameClock,
                                    Actors::Drawing::CharacterDrawPass::Shadow);
     Actors::Drawing::ItemSpecialDrawContext special;

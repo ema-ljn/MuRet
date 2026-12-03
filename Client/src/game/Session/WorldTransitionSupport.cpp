@@ -127,7 +127,7 @@ Core::Expected<void, std::string> StartTheTeleportAction(Kernel::ActorState& act
     static_cast<void>(
         resources.world.Map().effects.Create(Effects::TeleportEffect, actor.position, actor.angles, actor.light, 0.0f));
     constexpr Audio::SoundId TeleportSound = Sound::MagicSound;
-    resources.world.Runtime().RequestSound(TeleportSound);
+    resources.world.RequestSound(TeleportSound);
     return {};
 }
 Core::Expected<void, std::string> AddTheWelcomeLine(const Kernel::WorldEntryResources& resources)

@@ -210,21 +210,20 @@ Core::Expected<void, std::string> ShootTheArrow(Kernel::ActorState& caster, std:
     // 0x564f2f (P-C269 c): 0x53e2b0(c, c, 0, slot, `count`, 0), with the sounds in WorldRuntime::lastSoundId (CL10) and
     // the world's particles and joints for the 0xa25's shine (0x53e630..0x53e73a).
     Kernel::WorldState& world = context.world;
-    const Actors::CharacterStepContext shot{.world = world,
-                                            .random = context.random,
-                                            .playerSkeleton = context.playerSkeleton,
-                                            .items = context.items,
-                                            .terrain = context.terrain,
-                                            .particles = &world.Particles(),
-                                            .joints = world.DrawTail().joints,
-                                            .worldClock = context.worldTime,
-                                            .soundRequest = [&world](Audio::SoundId sound)
-                                            { world.Runtime().RequestSound(sound); },
-                                            .soundAt = [&world](Audio::SoundId sound, const glm::vec3& origin)
-                                            { world.Runtime().RequestSound(sound, origin); },
-                                            .controlDown = context.controlDown,
-                                            .dynamicLighting = context.dynamicLighting,
-                                            .faunaModels = context.faunaModels};
+    const Actors::CharacterStepContext shot{
+        .world = world,
+        .random = context.random,
+        .playerSkeleton = context.playerSkeleton,
+        .items = context.items,
+        .terrain = context.terrain,
+        .particles = &world.Particles(),
+        .joints = world.DrawTail().joints,
+        .worldClock = context.worldTime,
+        .soundRequest = [&world](Audio::SoundId sound) { world.RequestSound(sound); },
+        .soundAt = [&world](Audio::SoundId sound, const glm::vec3& origin) { world.RequestSound(sound, origin); },
+        .controlDown = context.controlDown,
+        .dynamicLighting = context.dynamicLighting,
+        .faunaModels = context.faunaModels};
     return Effects::FireTheArrow(caster, nullptr, SlotOf(world, caster), static_cast<std::int32_t>(slot), count, 0,
                                  shot);
 }
@@ -314,8 +313,7 @@ Core::Expected<void, std::string> ShineOnTheHero(const Kernel::ActorState& hero,
     if (!created.HasValue())
         return Core::Unexpected(std::format("0x55be23: el brillo 0x5fe (0x53fe70) falla con el error {}",
                                             static_cast<unsigned>(created.Error())));
-    world.Runtime().RequestSound(
-        Audio::SoundId{static_cast<std::int32_t>(context.random.Next() % 2) + FirstShineSound});
+    world.RequestSound(Audio::SoundId{static_cast<std::int32_t>(context.random.Next() % 2) + FirstShineSound});
     return {};
 }
 
@@ -343,7 +341,7 @@ Core::Expected<void, std::string> UseAManaPotion(const HeroSkillContext& context
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     const std::span<const Kernel::ItemState, Kernel::InventoryCellCount> cells(context.world.Inventory().cells);
-    const auto found = Items::FindQuickSlotItem(runtime.hud.quickSlots, cells, Items::ManaPotionSlot,
+    const auto found = Items::FindQuickSlotItem(context.world.Hud().quickSlots, cells, Items::ManaPotionSlot,
                                                 runtime.movement.gateRequestBlocked != 0);
     if (!found.HasValue())
         return Core::Unexpected(found.Error());
@@ -411,7 +409,7 @@ Core::Expected<bool, std::string> UseTheSkillOnTheChosen(Kernel::ActorState& cas
     Kernel::WorldState& world = context.world;
     Kernel::WorldRuntime& runtime = world.Runtime();
     Movement::GameMovementState& state = runtime.movement;
-    const std::int32_t chosen = runtime.selectedTargets[2];
+    const std::int32_t chosen = world.SelectedTargets()[2];
     if (chosen <= -1)
         return false;
     const auto target = ActorAt(world, chosen, "0x55952d");

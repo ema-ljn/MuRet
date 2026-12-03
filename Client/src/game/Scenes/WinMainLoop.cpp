@@ -96,15 +96,15 @@ void StepWorldAmbience(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
     constexpr Audio::SoundId Wind{0}, Rain{1}, Forest{2}, Dungeon{3}, Tower{5}, Atlans{6}, Tarkan{7}, Icarus{0x14};
-    const auto loop = [&runtime](Audio::SoundId id) { runtime.RequestSound(id, std::nullopt, true); };
+    const auto loop = [&world](Audio::SoundId id) { world.RequestSound(id, std::nullopt, true); };
     const Maps::MapId map = world.CurrentMap();
     switch (Maps::Number(map))
     {
     case Maps::Number(Maps::LorenciaMap):
         if (world.HeroCellLayer() == 4)
         {
-            runtime.StopSound(Wind, true);
-            runtime.StopSound(Rain, true);
+            world.StopSound(Wind, true);
+            world.StopSound(Rain, true);
         }
         else
         {
@@ -118,14 +118,14 @@ void StepWorldAmbience(Kernel::WorldState& world, Crt::CrtRandom& random)
         break;
     case Maps::Number(Maps::DeviasMap):
         if (world.HeroCellLayer() == 3 || world.HeroCellLayer() >= 10)
-            runtime.StopSound(Wind, true);
+            world.StopSound(Wind, true);
         else
             loop(Wind);
         break;
     case Maps::Number(Maps::NoriaMap):
         loop(Wind);
         if (random.Next() % 512 == 0)
-            runtime.RequestSound(Forest);
+            world.RequestSound(Forest);
         break;
     case Maps::Number(Maps::LostTowerMap):
         loop(Tower);
@@ -145,27 +145,27 @@ void StepWorldAmbience(Kernel::WorldState& world, Crt::CrtRandom& random)
         break;
     }
     if (map != Maps::LorenciaMap && map != Maps::DeviasMap && map != Maps::NoriaMap)
-        runtime.StopSound(Wind, true);
+        world.StopSound(Wind, true);
     if (map != Maps::LorenciaMap && map != Maps::DevilSquareMap)
-        runtime.StopSound(Rain, true);
+        world.StopSound(Rain, true);
     if (map != Maps::DungeonMap)
-        runtime.StopSound(Dungeon, true);
+        world.StopSound(Dungeon, true);
     if (map != Maps::NoriaMap)
-        runtime.StopSound(Forest, true);
+        world.StopSound(Forest, true);
     if (map != Maps::LostTowerMap)
-        runtime.StopSound(Tower, true);
+        world.StopSound(Tower, true);
     if (map != Maps::AtlansMap)
-        runtime.StopSound(Atlans, true);
+        world.StopSound(Atlans, true);
     if (map != Maps::TarkanMap)
-        runtime.StopSound(Tarkan, true);
+        world.StopSound(Tarkan, true);
     if (map != Maps::IcarusMap)
-        runtime.StopSound(Icarus, true);
+        world.StopSound(Icarus, true);
 }
 
 void FinishTheWinMainLoop(WinMainLoopState& loop, Kernel::WorldState& world, Crt::CrtRandom& random, Core::Duration now,
                           Models::OriginalFramePace pace, bool gameScene)
 {
-    world.Runtime().ui.enterPressed = false;
+    world.GameUi().enterPressed = false;
     const int frames = loop.frames.FramesAt(now, pace);
     const auto systemTime =
         static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());

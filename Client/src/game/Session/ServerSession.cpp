@@ -174,7 +174,7 @@ Core::Expected<void, std::string> ServerSession::Poll()
         m_log.Debug("se aplica: el aviso de las salas del chat");
         if (m_world != nullptr)
         {
-            Ui::PingTheChatRooms(m_world->world.Runtime().oldWindows);
+            Ui::PingTheChatRooms(m_world->world.OldWindows());
             FlushTheChatRoomOrders();
         }
     }
@@ -443,8 +443,7 @@ void ServerSession::ReleaseTheOldWindowsOnExit()
 {
     if (m_world == nullptr)
         return;
-    Kernel::WorldRuntime& runtime = m_world->world.Runtime();
-    Ui::ResetTheOldWindows(runtime.oldWindows, runtime.ui.pressedButton);
+    Ui::ResetTheOldWindows(m_world->world.OldWindows(), m_world->world.GameUi().pressedButton);
     FlushTheChatRoomOrders();
 }
 
@@ -598,7 +597,7 @@ bool ServerSession::ApplyTheChatRoomClose(const Messenger::ChatRoomClosed& close
 void ServerSession::FlushTheChatRoomOrders()
 {
     if (m_world != nullptr)
-        Messenger::FlushTheChatRoomOrders(m_world->world.Runtime().oldWindows.chatRooms, this);
+        Messenger::FlushTheChatRoomOrders(m_world->world.OldWindows().chatRooms, this);
 }
 
 // 0x4e2b10 copies the whole packet before the handler, without looking at the encryption or whether it reads.
@@ -729,6 +728,6 @@ void ServerSession::ClearTheLogoutRequest()
 {
     m_log.Debug("se aplica: soltar el pedido de salida");
     if (m_world != nullptr)
-        m_world->world.Runtime().ui.logoutRequested = false;
+        m_world->world.GameUi().logoutRequested = false;
 }
 } // namespace Client::Session

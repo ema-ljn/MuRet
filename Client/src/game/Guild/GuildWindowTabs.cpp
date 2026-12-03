@@ -152,11 +152,10 @@ Ui::OldWindowDrawContext OldContextOf(Ui::GameHudContext& context)
 
 Ui::OldWindowDrawView OldViewOf(const Ui::GameHudContext& context)
 {
-    const Kernel::WorldRuntime& runtime = context.world.Runtime();
     return Ui::OldWindowDrawView{.mouseX = context.mouse.x,
                                  .mouseY = context.mouse.y,
-                                 .leftClick = runtime.mouse.pendingClick,
-                                 .focusedList = runtime.ui.focusedList};
+                                 .leftClick = context.world.Mouse().pendingClick,
+                                 .focusedList = context.world.GameUi().focusedList};
 }
 
 // 0x5542f0(x, y, text, box, 1, 0) → 0x467060 in mode 1 (0x467102..0x467119): the box of that width from x; if the

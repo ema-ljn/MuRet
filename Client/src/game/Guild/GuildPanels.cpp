@@ -123,7 +123,7 @@ Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world
         if (reason != Ui::PanelAnswerConfirm)
             return true;
         Kernel::WorldRuntime& runtime = world.Runtime();
-        runtime.dialogs.current = KickDialogId;
+        world.Dialogs().current = KickDialogId;
         runtime.guild.kickMember = runtime.guild.kickIndex;
         return true;
     }
@@ -136,10 +136,10 @@ Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world
             return true;
         Kernel::WorldRuntime& runtime = world.Runtime();
         runtime.guild.kickMember = 0;
-        runtime.dialogs.current = KickDialogId;
-        Ui::ResetTheTextBuffers(runtime.chatInput, false);
-        runtime.ui.chatOpen = false;
-        runtime.chatInput.fieldCount = NumberDialogFields;
+        world.Dialogs().current = KickDialogId;
+        Ui::ResetTheTextBuffers(world.ChatInput(), false);
+        world.GameUi().chatOpen = false;
+        world.ChatInput().fieldCount = NumberDialogFields;
         return true;
     }
     case Ui::PanelDialogOwner::UnionKick:
@@ -168,20 +168,20 @@ Core::Expected<bool, std::string> AnswerThePanelDialog(Kernel::WorldState& world
 Core::Expected<void, std::string> CloseTheGuildWindow(Kernel::WorldState& world, const GuildSender& send)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    Ui::DelegatedPanels& delegated = runtime.panels.delegated;
+    Ui::DelegatedPanels& delegated = world.Panels().delegated;
     GuildWindowState& window = runtime.guild.window;
     if (delegated.guild == 0)
         return {};
     delegated.guild = 0;
     window.unionRequested = 0;
     window.tab = FirstGuildTab;
-    runtime.RequestSound(GuildCloseSound); // 0x41ed10 (CL10)
+    world.RequestSound(GuildCloseSound); // 0x41ed10 (CL10)
     return CancelTheGuildWindowDialog(world, send);
 }
 
 Core::Expected<void, std::string> CancelTheGuildWindowDialog(Kernel::WorldState& world, const GuildSender& send)
 {
-    Ui::DelegatedPanels& delegated = world.Runtime().panels.delegated;
+    Ui::DelegatedPanels& delegated = world.Panels().delegated;
     if (Ui::PanelDialogHandle(delegated.panelDialog) != world.Runtime().guild.window.dialog)
         return {};
     return Ui::CancelThePanelDialog(delegated.panelDialog, AnswerOf(world, send));
@@ -190,7 +190,7 @@ Core::Expected<void, std::string> CancelTheGuildWindowDialog(Kernel::WorldState&
 Core::Expected<void, std::string> CloseTheSecondGuildWindow(Kernel::WorldState& world, const GuildSender& send)
 {
     Kernel::WorldRuntime& runtime = world.Runtime();
-    Ui::DelegatedPanels& delegated = runtime.panels.delegated;
+    Ui::DelegatedPanels& delegated = world.Panels().delegated;
     GuildState& guild = runtime.guild;
     if (delegated.secondGuild == 0)
         return {};
@@ -198,11 +198,11 @@ Core::Expected<void, std::string> CloseTheSecondGuildWindow(Kernel::WorldState& 
     Kernel::ActorState& hero = world.Hero();
     if (static_cast<std::int16_t>(hero.word1f2) == Kernel::CreatingGuildIndex)
         hero.word1f2 = static_cast<std::uint16_t>(Kernel::NoGuildIndex);
-    runtime.RequestSound(GuildCloseSound); // 0x41ed10 (CL10)
+    world.RequestSound(GuildCloseSound); // 0x41ed10 (CL10)
     guild.createKind = 0;
     guild.createStep = 0;
     // 0x657117: 0x77f3b68, the creation field, at 0 (the EDIT stays as it was: Q-C1291).
-    runtime.chatInput.dialogFieldOn = false;
+    world.ChatInput().dialogFieldOn = false;
     // 0x654f50: the open one is +0x2a0 or +0x2a4.
     const std::uint32_t open = Ui::PanelDialogHandle(delegated.panelDialog);
     if (open == guild.secondWindow.dialog2a0 || open == guild.secondWindow.dialog2a4)
@@ -242,7 +242,7 @@ Core::Expected<void, std::string> GuildPanels::Step(Ui::PanelId id, const Ui::Ga
                                                          .mouseY = frame.mouseY,
                                                          .screen = frame.screen,
                                                          .send = m_send,
-                                                         .keyEdge = Ui::PageKeyEdges(m_world.Runtime().ui, frame.input),
+                                                         .keyEdge = Ui::PageKeyEdges(m_world.GameUi(), frame.input),
                                                          .keyDown = Ui::ArrowKeysDown(frame.input),
                                                          .now = frame.systemTime,
                                                          .measure = frame.measure,
@@ -271,7 +271,7 @@ Core::Expected<void, std::string> GuildPanels::StepTheDialog(const Ui::GameUiCon
 {
     Kernel::WorldRuntime& runtime = m_world.Runtime();
     const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(runtime);
-    Ui::PanelDialogState& dialog = runtime.panels.delegated.panelDialog;
+    Ui::PanelDialogState& dialog = m_world.Panels().delegated.panelDialog;
     const Ui::PanelDialogAnswer answer = [this](Ui::PanelDialogOwner owner, std::uint32_t reason)
     { return Answer(owner, reason); };
     if (auto stepped = Ui::StepThePanelDialog(dialog, globals, frame.mouseX, frame.mouseY, frame.systemTime, answer);
@@ -296,6 +296,6 @@ Core::Expected<void, std::string> GuildPanels::Draw(Ui::PanelId window, Ui::Game
 
 Core::Expected<void, std::string> GuildPanels::DrawTheDialog(Ui::GameHudContext& context)
 {
-    return DrawThePanelDialog(context, context.world.Runtime().panels.delegated.panelDialog);
+    return DrawThePanelDialog(context, context.world.Panels().delegated.panelDialog);
 }
 } // namespace Client::Guild

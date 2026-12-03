@@ -303,7 +303,7 @@ TEST_F(CharacterFirstWorldEntryTest, TheServerListResponseReturnsTheHeldItemBefo
     ASSERT_NO_FATAL_FAILURE(DrawFrames());
     const auto services = Client::Items::InventoryServicesOf(m_resources);
     const auto hero = m_world->HeroIndex();
-    m_world->Runtime().ui.logoutRequested = true;
+    m_world->GameUi().logoutRequested = true;
     m_online.session.RequestLogout(2);
     ASSERT_TRUE(Client::Items::PickUpFromTheGrid({.world = *m_world, .random = m_cloth.random, .services = services}, 0)
                     .HasValue());
@@ -319,7 +319,7 @@ TEST_F(CharacterFirstWorldEntryTest, TheServerListResponseReturnsTheHeldItemBefo
     EXPECT_EQ(m_world->Runtime().orderedScene, Client::Kernel::SceneId::Login);
     EXPECT_EQ(m_world->Cursor().count, 0);
     EXPECT_EQ(m_world->Inventory().cells[0].id, 0x1c00u);
-    EXPECT_FALSE(m_world->Runtime().ui.logoutRequested);
+    EXPECT_FALSE(m_world->GameUi().logoutRequested);
     EXPECT_FALSE(m_world->Actors()[hero].alive);
 }
 } // namespace

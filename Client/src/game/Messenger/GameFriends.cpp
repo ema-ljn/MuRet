@@ -139,7 +139,7 @@ Core::Expected<void, std::string> OpenTheFriends(const FriendsOpenContext& conte
                                                  const Ui::OldWindowStepView& view)
 {
     Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Ui::ForgetTheHiddenWindows(runtime.oldWindows);
+    Ui::ForgetTheHiddenWindows(context.world.OldWindows());
     // 0x491096: with 0x6c7b8c at 0, text 992 and nothing else; it is at 1.
     std::uint16_t level = 0;
     {
@@ -155,13 +155,14 @@ Core::Expected<void, std::string> OpenTheFriends(const FriendsOpenContext& conte
             return {};
         return SystemMessage(runtime, context.measure, context.screen, text.Value(), "0x4912fd");
     }
-    auto opened = Ui::OpenTheFriendsWindow(runtime.oldWindows, Ui::FriendsWindowX, Ui::FriendsWindowY, globals, view);
+    auto opened =
+        Ui::OpenTheFriendsWindow(context.world.OldWindows(), Ui::FriendsWindowX, Ui::FriendsWindowY, globals, view);
     if (!opened.HasValue())
         return Core::Unexpected(std::move(opened).Error());
     if (!opened.Value())
         return {};
     // 0x4914a1: 0x46b7d0, both queues with nothing to pass.
-    Ui::SlideBanner& slides = runtime.hud.slides;
+    Ui::SlideBanner& slides = context.world.Hud().slides;
     if (!Ui::SlideQueueIsIdle(slides.bold) || !Ui::SlideQueueIsIdle(slides.normal))
         return {};
     auto help = MessengerText(context.texts, Ui::FriendsHelpText);

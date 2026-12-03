@@ -100,8 +100,8 @@ struct Tested
     std::unique_ptr<Client::Kernel::WorldState> world = std::make_unique<Client::Kernel::WorldState>();
     Client::Kernel::WorldRuntime& runtime = world->Runtime();
     CrtRandom random{Seed};
-    PanelState& state = runtime.panels;
-    DialogState& dialogs = runtime.dialogs;
+    PanelState& state = world->Panels();
+    DialogState& dialogs = world->Dialogs();
     RecordingSounds recorder;
     std::vector<std::int32_t>& sounds = recorder.ids;
     PanelRegistry panels{*world, random};

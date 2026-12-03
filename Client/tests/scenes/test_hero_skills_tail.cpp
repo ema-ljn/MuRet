@@ -155,7 +155,7 @@ struct TailHero
         chosen.alpha = 1.0f;
         chosen.position = {18450.0f, 11750.0f, 0.0f};
         hero.attackPosition = chosen.position;
-        runtime.selectedTargets[2] = static_cast<std::int32_t>(ChosenSlot);
+        world.SelectedTargets()[2] = static_cast<std::int32_t>(ChosenSlot);
         runtime.movement.weaponSkill.target = static_cast<std::int32_t>(ChosenSlot);
         runtime.movement.selectedSkillRange = 4.0f;
     }
@@ -392,7 +392,7 @@ TEST(HeroSkillsTailTest, TheMagicAttacksSendTheChosenKey)
         }
         SCOPED_TRACE(skill);
         const auto tested = AHero(skill);
-        tested->world.Runtime().selectedTargets[2] = -1;
+        tested->world.SelectedTargets()[2] = -1;
         ASSERT_TRUE(tested->Use().HasValue());
         ASSERT_EQ(tested->sent.size(), 1u);
         EXPECT_EQ(tested->Sent(0), (std::vector<std::uint8_t>{0xc1, 0x06, 0x19, skill, 0x12, 0x34}));
@@ -408,7 +408,7 @@ TEST(HeroSkillsTailTest, TheMagicAttacksSendTheChosenKey)
     }
     // A chosen one outside the pool cuts where its key is read.
     const auto tested = AHero(0x44);
-    tested->world.Runtime().selectedTargets[2] = 1000;
+    tested->world.SelectedTargets()[2] = 1000;
     const auto result = tested->Use();
     ASSERT_FALSE(result.HasValue());
     EXPECT_TRUE(Contains(result.Error(), "0x595858")) << result.Error();
@@ -429,7 +429,7 @@ TEST(HeroSkillsTailTest, TheBrakeAndTheSilentNameKeepTheAction)
         EXPECT_EQ(braked->Movement().lastActionTick, Ticks - 300);
         EXPECT_EQ(braked->Hero().animation.action, DefaultActionOf(skill));
         const auto named = AHero(skill, 2);
-        named->world.Runtime().selectedTargets[2] = -1;
+        named->world.SelectedTargets()[2] = -1;
         named->CallIt("webzen");
         ASSERT_TRUE(named->Use().HasValue());
         EXPECT_TRUE(named->sent.empty());
@@ -475,7 +475,7 @@ std::unique_ptr<TailHero> AHeroClicking(std::uint8_t skill, std::int32_t map, st
     auto tested = AHero(skill, map, heroClass);
     tested->Hero().attackPosition = {};
     tested->Movement().weaponSkill.target = -1;
-    tested->world.Runtime().ui.rightClick = true;
+    tested->world.GameUi().rightClick = true;
     return tested;
 }
 

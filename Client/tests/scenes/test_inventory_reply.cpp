@@ -953,7 +953,7 @@ TEST_F(InventoryReplyTest, TheItemMoveResultPlacesTheItemOrPutsItBack)
     Stage& tested = *testedOnHeap;
     tested.PublishedHero();
     Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-    runtime.ui.field78abb39 = 1;
+    tested.world.GameUi().field78abb39 = 1;
     tested.world.Cursor().item.id = Apple;
     tested.world.Cursor().item.occupied = 1;
     tested.world.Cursor().count = 1;
@@ -961,15 +961,14 @@ TEST_F(InventoryReplyTest, TheItemMoveResultPlacesTheItemOrPutsItBack)
         Client::Protocol::Items::ItemMoveResult{.result = 0, .slot = 12 + 9, .item = ItemBytes(Apple)},
         tested.Resources(), &Client::Social::In::ApplyTradeResult);
     ASSERT_TRUE(moved.HasValue()) << moved.Error();
-    EXPECT_EQ(runtime.ui.field78abb39, 0);
+    EXPECT_EQ(tested.world.GameUi().field78abb39, 0);
     EXPECT_EQ(tested.world.Cursor().count, 0);
     EXPECT_EQ(tested.Cell(9).id, Apple);
     EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1d});
 
     Stage refused = Fresh();
     refused.PublishedHero();
-    Client::Kernel::WorldRuntime& back = refused.world.Runtime();
-    back.ui.field78abb39 = 1;
+    refused.world.GameUi().field78abb39 = 1;
     refused.world.Cursor().item.id = Apple;
     refused.world.Cursor().item.gridColumn = 1;
     refused.world.Cursor().item.occupied = 1;
@@ -980,7 +979,7 @@ TEST_F(InventoryReplyTest, TheItemMoveResultPlacesTheItemOrPutsItBack)
         Client::Protocol::Items::ItemMoveResult{.result = 0xff, .slot = 0, .item = {}}, refused.Resources(),
         &Client::Social::In::ApplyTradeResult);
     ASSERT_TRUE(rejected.HasValue()) << rejected.Error();
-    EXPECT_EQ(back.ui.field78abb39, 0);
+    EXPECT_EQ(refused.world.GameUi().field78abb39, 0);
     EXPECT_EQ(refused.world.Cursor().count, 0);
     EXPECT_EQ(refused.Cell(1).id, Apple);
     EXPECT_EQ(refused.Cell(1).occupied, 1u);
@@ -994,7 +993,6 @@ TEST_F(InventoryReplyTest, TheDeleteAndTheDurabilityTouchTheirPlace)
     tested.PublishedHero();
     ASSERT_TRUE(Client::Items::PlaceInventoryItem(12 + 2, ItemBytes(ShortSword), tested.Resources()).HasValue());
     ASSERT_TRUE(Client::Items::PlaceInventoryItem(12 + 6, ItemBytes(Apple), tested.Resources()).HasValue());
-    Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
 
     const auto worn = Client::Items::In::ApplyDurability(
         Client::Protocol::Items::Durability{.slot = 12 + 2, .durability = 7, .endsTheWait = 0}, tested.Resources());
@@ -1005,22 +1003,22 @@ TEST_F(InventoryReplyTest, TheDeleteAndTheDurabilityTouchTheirPlace)
 
     tested.world.OwnCharacter().equipment[3].id = GuardianHelm;
     const CrtRandom before = tested.cloth.random;
-    runtime.ui.field5767954 = 10;
+    tested.world.GameUi().field5767954 = 10;
     const auto helm = Client::Items::In::ApplyDurability(
         Client::Protocol::Items::Durability{.slot = 3, .durability = 9, .endsTheWait = 1}, tested.Resources());
     ASSERT_TRUE(helm.HasValue()) << helm.Error();
     EXPECT_EQ(tested.world.OwnCharacter().equipment[3].durability, 9);
-    EXPECT_EQ(runtime.ui.field5767954, 0);
+    EXPECT_EQ(tested.world.GameUi().field5767954, 0);
     CrtRandom expected = before;
     expected.Discard(OwnRecordClose);
     EXPECT_EQ(tested.cloth.random.State(), expected.State());
 
-    runtime.ui.field5767954 = 10;
+    tested.world.GameUi().field5767954 = 10;
     const auto deleted = Client::Items::In::ApplyItemDelete(
         Client::Protocol::Items::ItemDelete{.slot = 12 + 6, .endsTheWait = 1}, tested.Resources());
     ASSERT_TRUE(deleted.HasValue()) << deleted.Error();
     EXPECT_EQ(tested.Cell(6).id, EmptyOwnItemId);
-    EXPECT_EQ(runtime.ui.field5767954, 0);
+    EXPECT_EQ(tested.world.GameUi().field5767954, 0);
 
     // From 0x4c, without looking at another's shop (0x6c931c at −1): the shop grid (0x78ab0b8).
     ASSERT_TRUE(Client::Items::PlaceInventoryItem(0x4c + 1, ItemBytes(Apple), tested.Resources()).HasValue());
@@ -1039,7 +1037,6 @@ TEST_F(InventoryReplyTest, TheLifeRefillWritesTheRecordOrSpendsThePotion)
     tested->PublishedHero();
     ASSERT_TRUE(Client::Items::PlaceInventoryItem(12 + 6, ItemBytes(Apple, 0, 2), tested->Resources()).HasValue());
     Client::Kernel::WorldState& world = tested->world;
-    Client::Kernel::WorldRuntime& runtime = world.Runtime();
     CrtRandom& random = tested->cloth.random;
     namespace Inventory = Client::Protocol::Items;
     const auto refill = [&](std::uint8_t place, std::uint16_t life)
@@ -1053,9 +1050,9 @@ TEST_F(InventoryReplyTest, TheLifeRefillWritesTheRecordOrSpendsThePotion)
     EXPECT_EQ(world.OwnCharacter().maxLife, 300);
     EXPECT_EQ(world.OwnCharacter().life, 120);
 
-    runtime.ui.field5767954 = 10;
+    world.GameUi().field5767954 = 10;
     ASSERT_TRUE(refill(Inventory::EndTheWaitPlace, 0).HasValue());
-    EXPECT_EQ(runtime.ui.field5767954, 0);
+    EXPECT_EQ(world.GameUi().field5767954, 0);
     EXPECT_EQ(world.OwnCharacter().life, 120);
 
     ASSERT_TRUE(refill(12 + 6, 0).HasValue());
@@ -1115,12 +1112,12 @@ TEST_F(InventoryReplyTest, TheManaRefillWritesTheManaAndTheBpOrSpendsThePotion)
     EXPECT_EQ(tested->Cell(9).id, EmptyOwnItemId);
     EXPECT_EQ(tested->Cell(9).occupied, 0u);
 
-    world.Runtime().ui.field5767954 = 10;
+    world.GameUi().field5767954 = 10;
     const auto wait = refill(Inventory::EndTheWaitPlace, 170, 0);
     ASSERT_FALSE(wait.HasValue());
     EXPECT_TRUE(wait.Error().starts_with("0x4d3917:")) << wait.Error();
     EXPECT_EQ(own.mana, 170);
-    EXPECT_EQ(world.Runtime().ui.field5767954, 10);
+    EXPECT_EQ(world.GameUi().field5767954, 10);
 }
 
 // 0x4e316e: the 16-bit key with no mask and the 17 bytes reach the same 0x5139f0 as the viewport.

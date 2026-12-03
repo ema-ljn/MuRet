@@ -47,6 +47,7 @@
 #include "Kernel/GuildDirectory.h"
 #include "Kernel/ShopTitles.h"
 #include "Tables/TextIndex.h"
+#include "Tables/PlayerActions.h"
 
 #include <array>
 #include <cstddef>
@@ -210,7 +211,7 @@ constexpr std::uint8_t RivalRelation = 2;
 constexpr std::uint8_t MakeRelation = 1;
 constexpr std::uint8_t BreakRelation = 2;
 // 0x409669: the hero's animation (0x4ea030) and 0x409817: the action of command 8's C1 18.
-constexpr std::uint8_t EndOfHostilityAnimation = 0xb7;
+constexpr Tables::PlayerAction EndOfHostilityAnimation = Tables::FirstSharedGestureAction;
 constexpr std::uint8_t EndOfHostilityAction = 0x92;
 // 0x406195 and 0x40619a: at most two cells on each axis.
 constexpr std::int32_t CommandReach = 2;

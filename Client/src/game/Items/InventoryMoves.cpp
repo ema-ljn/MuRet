@@ -44,6 +44,7 @@
 #include "Models/Cloth.h"
 #include "Kernel/TradeState.h"
 #include "Kernel/PersonalShopState.h"
+#include "Tables/PlayerActions.h"
 
 #include <algorithm>
 #include <array>
@@ -185,8 +186,8 @@ using Maps::AtlansMap;
 using Maps::IcarusMap;
 using Maps::IsChaosCastle;
 constexpr std::uint32_t CrywolfLockFlag = 0x200000;
-constexpr std::uint16_t FirstRidingAction = 0xc5;
-constexpr std::uint16_t LastRidingAction = 0xc8;
+constexpr Tables::PlayerAction FirstRidingAction = Tables::FirstEmoteAction;
+constexpr Tables::PlayerAction LastRidingAction = 0xc8;
 constexpr std::int32_t FirstOneHanded = 0;
 constexpr std::int32_t OneHandedEnd = 0x600;
 constexpr std::int32_t FirstStaff = 0xa00;

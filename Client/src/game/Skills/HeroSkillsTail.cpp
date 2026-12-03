@@ -19,6 +19,7 @@
 #include "Skills/Skill551f40.h"
 #include "Skills/SkillDelays.h"
 #include "Kernel/WorldState.h"
+#include "Tables/PlayerActions.h"
 
 #include <bit>
 #include <cstddef>
@@ -39,12 +40,12 @@ constexpr std::uint16_t UniriaModel = 0x1c14;
 constexpr std::uint16_t DinorantModel = 0x1c15;
 constexpr std::uint16_t DarkHorseModel = 0x1c16;
 constexpr std::uint16_t FenrirModel = 0x1c37;
-constexpr std::uint8_t DarkHorseAction = 0x52;
-constexpr std::uint8_t UniriaAction = 0x40;
-constexpr std::uint8_t DinorantAction = 0x41;
-constexpr std::uint8_t FenrirAction = 0x5d; // EBX, the constant of the function's XOR32 (0x58187f, 0x599d37)
-constexpr std::uint8_t StandingAction = 0x3f;
-constexpr std::uint8_t CancelAction = 0x87;                                       // 0x598d5b, the one of 0x44 and 0x47
+constexpr Tables::PlayerAction DarkHorseAction = 0x52;
+constexpr Tables::PlayerAction UniriaAction = 0x40;
+constexpr Tables::PlayerAction DinorantAction = 0x41;
+constexpr Tables::PlayerAction FenrirAction = 0x5d; // EBX, the constant of the function's XOR32 (0x58187f, 0x599d37)
+constexpr Tables::PlayerAction StandingAction = Tables::SkillOnFootAction;
+constexpr Tables::PlayerAction CancelAction = 0x87;                               // 0x598d5b, the one of 0x44 and 0x47
 constexpr float CellReciprocal = std::bit_cast<float>(std::uint32_t{0x3c23d70a}); // [0x6b86c0], 0.01
 constexpr float DirectionScale = std::bit_cast<float>(std::uint32_t{0x3f360b61}); // [0x6ba440], 256/360
 // 0x57cf90(0): with the null pointer it gives 0 without touching the counter 0x77f3bad.

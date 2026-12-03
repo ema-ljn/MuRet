@@ -47,6 +47,7 @@
 #include "Ui/GameUiState.h"
 #include "Events/EventsTexts.h"
 #include "Tables/TextIndex.h"
+#include "Tables/PlayerActions.h"
 
 #include <bit>
 #include <array>
@@ -162,7 +163,7 @@ constexpr std::uint8_t ChaosCastleResultCount = 0xfe;
 // 0x40ba80: the time the Blood Castle and Chaos Castle 9B leave in +0x14.
 constexpr std::int32_t PlayTime = 0x384;
 // 0x5111a0(0xc0) and 0x41ed10(0x8b, 0, 1): the entry to Blood Castle.
-constexpr std::uint8_t GateAction = 0xc0;
+constexpr Tables::PlayerAction GateAction = Tables::LastSharedGestureAction;
 constexpr float GateAngle = 180.0f;
 constexpr Audio::SoundId BloodCastleMusic = Sound::BloodCastleSound;
 // 0x40c1ab..0x40c1c3: without an owner (0xffff) or without a weapon (0 or 0xff), nothing.

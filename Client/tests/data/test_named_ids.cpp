@@ -2,6 +2,7 @@
 #include "Assets/TextureSets.h"
 #include "Assets/TextureSlots.h"
 #include "Data/Textures/TextureSet.h"
+#include "Kernel/ActorState.h"
 #include "Render/TextureSlot.h"
 
 #include <gtest/gtest.h>
@@ -10,8 +11,8 @@
 #include <span>
 #include <string_view>
 
-// The homes of the texture slots and the models that several files share. Each texture slot holds, in the set that
-// uploads it, the file it is named after (Assets/TextureSets.h).
+// The homes of the texture slots, the models and the actor kinds that several files share. Each texture slot holds, in
+// the set that uploads it, the file it is named after (Assets/TextureSets.h).
 namespace
 {
 namespace Slots = Client::Assets::TextureSlots;
@@ -72,5 +73,13 @@ TEST(NamedIdsTest, TheModelSlotsAndModels)
     EXPECT_EQ(Client::Assets::DungeonModel, 0x28);
     EXPECT_EQ(Client::Assets::FirstAnimatedModel, 0xad);
     EXPECT_EQ(Client::Assets::AnimatedModelsEnd, 0x151);
+}
+
+// The kinds the actor's +0x88 holds.
+TEST(NamedIdsTest, TheActorKinds)
+{
+    EXPECT_EQ(Client::Kernel::PlayerKind, 1);
+    EXPECT_EQ(Client::Kernel::MonsterKind, 2);
+    EXPECT_EQ(Client::Kernel::NpcKind, 4);
 }
 } // namespace

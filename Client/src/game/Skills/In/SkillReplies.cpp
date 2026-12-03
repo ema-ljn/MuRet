@@ -926,9 +926,9 @@ Core::Expected<void, std::string> ApplyActorEffect(const ActorEffect& effect,
     const std::size_t index = Kernel::ActorWithKey(resources.world, effect.key);
     if (index >= NoActor)
         return {};
-    constexpr std::uint8_t PlayerObject = 1;
+    using Kernel::PlayerKind;
     constexpr std::uint8_t LevelUpKind = 0x10;
-    if (resources.world.Actors()[index].byte88 != PlayerObject || effect.kind != LevelUpKind)
+    if (resources.world.Actors()[index].kind != PlayerKind || effect.kind != LevelUpKind)
         return {};
     return LevelUpEffect(resources.world.Actors()[index], resources);
 }

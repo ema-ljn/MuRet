@@ -41,6 +41,7 @@
 #include "Audio/SoundId.h"
 #include "Kernel/ModelEffectArguments.h"
 #include "Kernel/PartySlot.h"
+#include "Tables/PlayerActions.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -79,9 +80,9 @@ constexpr float MageShinyClock = std::bit_cast<float>(0x3a83126fu);  // 0x6b89c8
 constexpr float MageShinyFactor = std::bit_cast<float>(0x3ecccccdu); // 0x6b87b4, 0.4f
 
 // 0x50f828: the actions with effects and class 4 (the Dark Lord).
-constexpr std::uint8_t LightningAction = 0x94;
-constexpr std::uint8_t FirstEffectAction = 0x51;
-constexpr std::uint8_t SecondEffectAction = 0x5b;
+constexpr Tables::PlayerAction LightningAction = 0x94;
+constexpr Tables::PlayerAction FirstEffectAction = Tables::DarkLordHighAction;
+constexpr Tables::PlayerAction SecondEffectAction = Tables::DarkLordLowAction;
 using Math::Tenth;                                                       // 0x6b87b8, 0.1f
 constexpr float FirstLightningScale = std::bit_cast<float>(0x3e99999au); // 0x6b89dc, 0.3f
 constexpr float ThirdLightningScale = 2.5f;                              // 0x6b89a8
@@ -115,7 +116,7 @@ constexpr float BindingWidth = 20.0f;
 constexpr int BindingRings = 5;
 
 // 0x50fd74: +0x358, every 100 draws with the action below 0xd, effect 0x5ac/3 with the light (0.2f, 0.7f, 0.9f).
-constexpr std::uint8_t LastCounterAction = 0xc;
+constexpr Tables::PlayerAction LastCounterAction = Tables::LastStandAction;
 constexpr std::int32_t CounterPeriod = 100;
 constexpr glm::vec3 CounterFlareLight{std::bit_cast<float>(0x3e4ccccdu), std::bit_cast<float>(0x3f333333u),
                                       std::bit_cast<float>(0x3f666666u)};
@@ -707,7 +708,7 @@ Result GuildMark(const Tail& tail)
     Kernel::ActorState& actor = tail.actor;
     const Maps::MapId map = tail.pass.map;
     // 0x510a7a: only in scene 5.
-    if (!tail.pass.gameScene || actor.byte88 != 1 || (map >= FirstBloodCastle && map <= LastBloodCastle) ||
+    if (!tail.pass.gameScene || actor.kind != 1 || (map >= FirstBloodCastle && map <= LastBloodCastle) ||
         Maps::IsChaosCastle(map) || map == CastleMap)
         return {};
     if (!tail.pass.originalFrame)

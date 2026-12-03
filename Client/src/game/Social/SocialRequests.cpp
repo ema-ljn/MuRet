@@ -45,7 +45,7 @@ namespace Client::Social
 namespace
 {
 // 0x56c6ab: +0x88 at 1, a player; 0x56c6c6: the players' type.
-constexpr std::uint8_t PlayerKind = 1;
+using Kernel::PlayerKind;
 constexpr std::uint16_t PlayerType = Tables::PlayerSkeletonModel;
 // 0x56cfbe (0x69780 = 400 × 0x438) and 0x570617 (0x190): the ones the search in front walks.
 constexpr std::size_t SearchedActors = 400;
@@ -226,7 +226,7 @@ CellDistance CellDistanceToTheHero(Kernel::WorldState& world, Crt::CrtRandom& ra
 bool CanBeAsked(const Kernel::WorldState& world, std::size_t index)
 {
     const Kernel::ActorState& actor = world.Actors()[index];
-    return actor.byte88 == PlayerKind && index != world.HeroIndex() && (actor.type == PlayerType || actor.byte3e3 != 0);
+    return actor.kind == PlayerKind && index != world.HeroIndex() && (actor.type == PlayerType || actor.byte3e3 != 0);
 }
 
 bool NextToTheHero(Kernel::WorldState& world, Crt::CrtRandom& random, std::size_t index)

@@ -620,7 +620,7 @@ bool HitsSomeone(const Effects::ModelEffect& effect, Kernel::WorldState& world, 
     {
         if (!actor.alive)
             continue;
-        if (kind != 0 && kind == actor.byte88)
+        if (kind != 0 && kind == actor.kind)
             continue;
         if (effect.ownerContext == &actor)
             continue;

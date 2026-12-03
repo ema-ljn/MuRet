@@ -97,8 +97,8 @@ bool IsPlayer(const Kernel::ActorState& actor)
 // 0x4f9780(o): the hand the cases look at, 1 (the left, +0x2d8) with the 0x20a in 0x25 or 0x26; otherwise, 0.
 std::size_t HandOf(const Kernel::ActorState& actor)
 {
-    constexpr std::uint8_t FirstLeftAction = 0x25;
-    constexpr std::uint8_t SecondLeftAction = 0x26;
+    constexpr Tables::PlayerAction FirstLeftAction = 0x25;
+    constexpr Tables::PlayerAction SecondLeftAction = 0x26;
     const bool left = IsPlayer(actor) && (ActionOf(actor) == FirstLeftAction || ActionOf(actor) == SecondLeftAction);
     return left ? 1 : 0;
 }
@@ -475,7 +475,7 @@ Core::Expected<void, std::string> StepTheSkill37(Kernel::ActorState& actor, std:
                                                  const Actors::CharacterStepContext& context,
                                                  const AttackStates& states)
 {
-    constexpr std::uint8_t ThrowAction = 0x3d;
+    constexpr Tables::PlayerAction ThrowAction = 0x3d;
     if (!IsPlayer(actor) || ActionOf(actor) != ThrowAction)
     {
         // 0x4fa47e.
@@ -547,7 +547,7 @@ Core::Expected<void, std::string> StepTheSkill38(Kernel::ActorState& actor, std:
                                                  const Actors::CharacterStepContext& context,
                                                  const AttackStates& states)
 {
-    constexpr std::uint8_t SpinAction = 0x8d;
+    using Tables::SpinAction;
     if (IsPlayer(actor) && ActionOf(actor) == SpinAction)
     {
         // 0x4fa4c1..0x4fa5ba: five 0x518cf0(0xce, o+0x10, angles, o+0xf4, 2, o, −1, 0, 0, 0, 0) with o's angles and the

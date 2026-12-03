@@ -40,8 +40,8 @@ constexpr std::uint32_t LevelMask = 0xf;
 // 0xcc and those from 0x22 to 0x97.
 constexpr Maps::MapId FirstNoStopMap = Maps::FirstChaosCastleMap;
 constexpr Maps::MapId LastNoStopMap = Maps::LastChaosCastleMap;
-constexpr std::uint8_t FirstNoStopAction = Tables::FirstEmoteAction;
-constexpr std::uint8_t LastNoStopAction = Tables::LastEmoteAction;
+constexpr Tables::PlayerAction FirstNoStopAction = Tables::FirstEmoteAction;
+constexpr Tables::PlayerAction LastNoStopAction = Tables::LastEmoteAction;
 using Tables::FirstBusyAction;
 using Tables::LastBusyAction;
 

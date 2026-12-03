@@ -35,10 +35,10 @@ namespace Client::Chat
 namespace
 {
 // +0x88 of the characters 0x557560 searches, in this order.
-constexpr std::uint8_t PlayerKind = 1;
-constexpr std::uint8_t MonsterKind = 2;
+using Kernel::MonsterKind;
+using Kernel::PlayerKind;
 // 0x55719c: with +0x88 at 4, the color is 0.
-constexpr std::uint8_t NpcKind = 4;
+using Kernel::NpcKind;
 // 0x557797: the owner's +0x376 to fill the whisper target.
 constexpr std::uint16_t WhisperableWord376 = 0xff;
 constexpr std::int32_t Width640 = 640;
@@ -219,7 +219,7 @@ Core::Expected<void, std::string> AddChatBubble(Kernel::WorldState& world, ChatR
     text = CString(text);
     ChatBubbleTable& bubbles = chat.bubbles;
     // 0x557190..0x5571a6: without a color (−1), the PK; with +0x88 at 4, 0.
-    const std::uint8_t shown = color.value_or(speaker.byte88 == NpcKind ? std::uint8_t{0} : speaker.pk);
+    const std::uint8_t shown = color.value_or(speaker.kind == NpcKind ? std::uint8_t{0} : speaker.pk);
     ChatBubble* bubble = nullptr;
     bool ownEntry = false;
     for (ChatBubble& entry : bubbles)
@@ -297,7 +297,7 @@ Core::Expected<void, std::string> AddChatBubbleByName(Kernel::WorldState& world,
         for (std::size_t index = 0; index < Searched; ++index)
         {
             const Kernel::ActorState& actor = actors[index];
-            if (actor.alive && actor.byte88 == kind && Actors::ChatNameOf(actor) == name)
+            if (actor.alive && actor.kind == kind && Actors::ChatNameOf(actor) == name)
                 return AddChatBubble(world, chat, measure, name, text, index, mode);
         }
     }

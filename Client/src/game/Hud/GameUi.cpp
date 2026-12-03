@@ -2502,8 +2502,8 @@ void KeepTheChosen(const FramePickingContext& context)
     }
     const auto actors = context.world.Actors();
     const Kernel::ActorState& chosen = actors[static_cast<std::size_t>(targets[2])];
-    constexpr std::uint8_t MonsterKind = 2;
-    if (chosen.dying != 0 || chosen.byte88 != MonsterKind)
+    using Kernel::MonsterKind;
+    if (chosen.dying != 0 || chosen.kind != MonsterKind)
     {
         targets[4] = NoTarget;
         targets[2] = NoTarget;

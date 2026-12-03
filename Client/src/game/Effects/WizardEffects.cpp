@@ -132,11 +132,11 @@ Effects::WizardEffectServices WizardEffectServicesOf(Kernel::WorldState& world, 
         .pushAround = [&world, hero = world.HeroIndex(), models = parts.models,
                        faunaModels = parts.faunaModels](float x, float y) -> Core::Expected<void, std::string>
         {
-            constexpr std::size_t PooledActors = 400;                      // 0x524b1b: 0x69780 / 0x438.
-            constexpr double PushRadius = 200.0;                           // 0x6b8928
-            constexpr std::uint16_t FenrirPet = 0x1c37;                    // 0x524aef: the 0x20a's +0x318 with Fenrir
-            constexpr std::uint8_t PlayerPushAction = Tables::ShockAction; // 0x524b03
-            constexpr std::uint8_t MonsterPushAction = 5;                  // 0x524b0a
+            constexpr std::size_t PooledActors = 400;   // 0x524b1b: 0x69780 / 0x438.
+            constexpr double PushRadius = 200.0;        // 0x6b8928
+            constexpr std::uint16_t FenrirPet = 0x1c37; // 0x524aef: the 0x20a's +0x318 with Fenrir
+            constexpr Tables::PlayerAction PlayerPushAction = Tables::ShockAction; // 0x524b03
+            constexpr std::uint8_t MonsterPushAction = 5;                          // 0x524b0a
             const auto actors = world.Actors().first<PooledActors>();
             for (std::size_t index = 0; index < actors.size(); ++index)
             {

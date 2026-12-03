@@ -41,6 +41,7 @@
 #include "Tables/PlayerModels.h"
 #include "Audio/SoundId.h"
 #include "Sound/SoundIds.h"
+#include "Tables/PlayerActions.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -312,7 +313,7 @@ Core::Expected<void, std::string> RaiseTheSpirals(Kernel::ActorState& actor,
 {
     constexpr std::int16_t SpiralEffect = 0x62c;
     constexpr Audio::SoundId SpiralSound{0x1cd};
-    constexpr std::uint8_t HighAction = 0x51, LowAction = 0x5b;
+    constexpr Tables::PlayerAction HighAction = Tables::DarkLordHighAction, LowAction = Tables::DarkLordLowAction;
     glm::vec3 point = TurnedPoint(actor, {0.0f, -90.0f, -50.0f});
     if (actor.animation.action == HighAction)
         point.z = F32(D(point.z) + 80.0); // 0x6b9ffc
@@ -816,18 +817,18 @@ Core::Expected<void, std::string> StrikeAround(const Kernel::ActorState& actor, 
 {
     constexpr Audio::SoundId AroundSound{0x27d};
     constexpr std::size_t MostTargets = 10;
-    constexpr std::uint8_t PlayerObject = 1;
-    constexpr std::uint8_t MonsterObject = 2;
+    using Kernel::MonsterKind;
+    using Kernel::PlayerKind;
     constexpr std::uint8_t MonsterFallAction = 6;
-    constexpr std::uint8_t PlayerFallAction = 0xc3;
+    constexpr Tables::PlayerAction PlayerFallAction = Tables::FirstDeathAction;
     RequestTheSound(context, AroundSound);
     std::size_t gathered = 0;
     // [ebp−0x214]: the gathered ones, in their order (0x50245e, 0x502553).
     std::array<Kernel::ActorState*, MostTargets> found{};
     for (Kernel::ActorState& other : context.world.Actors().first<PoolSlots>())
     {
-        bool candidate = other.alive && other.byte88 == MonsterObject && other.animation.action != MonsterFallAction;
-        if (!candidate && other.alive && other.byte88 == PlayerObject && other.animation.action != PlayerFallAction)
+        bool candidate = other.alive && other.kind == MonsterKind && other.animation.action != MonsterFallAction;
+        if (!candidate && other.alive && other.kind == PlayerKind && other.animation.action != PlayerFallAction)
         {
             const auto attackable = Combat::IsAttackableActor(context.world, guild, other, context.controlDown);
             if (!attackable.HasValue())

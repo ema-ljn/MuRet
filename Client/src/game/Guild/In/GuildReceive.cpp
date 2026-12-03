@@ -30,6 +30,7 @@
 #include "Ui/GameUiState.h"
 #include "Kernel/GuildDirectory.h"
 #include "Tables/TextIndex.h"
+#include "Tables/PlayerActions.h"
 
 #include <algorithm>
 #include <array>
@@ -96,11 +97,11 @@ constexpr std::uint8_t TypedWar = 1;
 // 0x4d832a..0x4d8369: the rival search looks from entry 0 to 1998 (EDI < 0x78a597d).
 constexpr std::size_t RivalSearched = Kernel::GuildTableSize - 1;
 // 0x4d8467 and 0x4d8a2d/0x4d8e11: the gestures and their actions.
-constexpr std::uint8_t WarStartAnimation = 0xc0;
+constexpr Tables::PlayerAction WarStartAnimation = Tables::LastSharedGestureAction;
 constexpr std::uint8_t WarStartAction = 0x94;
-constexpr std::uint8_t WarWonAnimation = 0xa7;
+constexpr Tables::PlayerAction WarWonAnimation = 0xa7;
 constexpr std::uint8_t WarWonAction = 0x89;
-constexpr std::uint8_t WarLostAnimation = 0xad;
+constexpr Tables::PlayerAction WarLostAnimation = 0xad;
 constexpr std::uint8_t WarLostAction = 0x8d;
 // 0x4d8870: each result's gesture: 0 the winning one, 2 the losing one, 1 none.
 constexpr std::int32_t WonGesture = 0;

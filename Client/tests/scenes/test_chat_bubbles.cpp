@@ -1,6 +1,7 @@
 #include "Chat/ChatBubbles.h"
 
 #include "Core/PixelSize.h"
+#include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/IGlyphRasterizer.h"
@@ -256,7 +257,7 @@ TEST_F(ChatBubblesTest, ALongGuildLineSpillsIntoTheShopTitle)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = map;
+        m_world->Runtime().map = Client::Maps::MapId{map};
         NameTheGuild(*m_world, 3, "", "Horneros");
         m_world->Runtime().personalShop.titles[4] =
             Client::Kernel::ShopTitle{.key = 0x0444, .name = "Tordo", .title = "Vendo"};

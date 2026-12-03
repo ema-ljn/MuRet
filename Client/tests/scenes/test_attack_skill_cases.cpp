@@ -29,6 +29,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/KalimaWaves.h"
 #include "support/LentWorld.h"
 #include "support/PlayerActors.h"
@@ -113,7 +114,7 @@ struct SkillWorld
 {
     explicit SkillWorld(std::int32_t map = 0)
     {
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Runtime().hero = HeroSlot;
         world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().ClearEquipmentForEntry();
@@ -2028,7 +2029,8 @@ TEST(AttackSkillCasesTest, AFullEffectPoolStillDisturbsKalimaWhenItsOwnerExists)
         tested.Striker().cellX = 64;
         tested.Striker().cellY = 63;
         if (hasOwner)
-            tested.world.Map().kalima = std::make_unique<Client::MapScripts::Kalima::KalimaWorld>(24);
+            tested.world.Map().kalima =
+                std::make_unique<Client::MapScripts::Kalima::KalimaWorld>(Client::Maps::MapId{24});
         for (auto& effect : tested.world.Map().effects.Effects())
             effect.alive = true;
         const auto used = tested.Head(0x0a);

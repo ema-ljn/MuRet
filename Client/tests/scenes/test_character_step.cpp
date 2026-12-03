@@ -43,6 +43,7 @@
 #include "Pathfinding/TerrainWalls.h"
 #include "Terrain/WorldTerrain.h"
 
+#include "Maps/MapId.h"
 #include "support/FileBytes.h"
 #include "support/GoldenDir.h"
 #include "support/Bytes.h"
@@ -135,7 +136,7 @@ constexpr std::uint16_t LoginScepter = 0x620;
 TEST(CharacterStepTest, TheSelectionPreviewRunsTheCommonBodyOutsideThePool)
 {
     WorldState world;
-    world.Runtime().map = 54;
+    world.Runtime().map = Client::Maps::MapId{54};
     Client::Terrain::WorldTerrain terrain;
     terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     ActorState preview;
@@ -204,7 +205,7 @@ TEST(CharacterStepTest, ANewFaceInTheGameUsesTheGameAnimationEndGate)
 TEST(CharacterStepTest, TheNewFaceHeadHasItsOwnDrawBeforeTheCommonHeadAndUsesModuloFortyEight)
 {
     WorldState world;
-    world.Runtime().map = 54;
+    world.Runtime().map = Client::Maps::MapId{54};
     Client::Terrain::WorldTerrain terrain;
     terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
     ActorState actor;
@@ -308,7 +309,7 @@ struct GameWorld
 {
     explicit GameWorld(std::int32_t map = 0)
     {
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Runtime().hero = HeroSlot;
         world.OwnCharacter().ClearEquipmentForEntry();
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
@@ -356,7 +357,7 @@ struct GameWorld
 
     void StandOnTheReportedCell(std::int32_t map)
     {
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         Hero().cellX = 5;
         Hero().cellY = 6;
         reportedCell.x = 5;
@@ -1253,7 +1254,7 @@ TEST(CharacterStepTest, TheCastleSiegePanelAndAnUnloadedMapComeBeforeTheWalls)
     EXPECT_EQ(castle.Cell(5, 5), lorencia.Cell(5, 5));
     EXPECT_EQ(castle.random.State(), lorencia.random.State());
 
-    castle.world.Runtime().map = 0;
+    castle.world.Runtime().map = Client::Maps::MapId{0};
     ASSERT_TRUE(castle.Step(Everything).HasValue());
     EXPECT_FALSE(castle.world.Runtime().castleSiege.siegePanelKind.has_value());
 
@@ -2395,7 +2396,7 @@ struct SceneCharacters
             return;
         }
         terrain = std::move(loaded).Value();
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Runtime().hero = hero;
     }
 

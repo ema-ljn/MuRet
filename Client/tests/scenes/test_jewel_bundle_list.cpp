@@ -21,6 +21,7 @@
 #include "Ui/Widget.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
 
@@ -72,7 +73,7 @@ class SteppingTheList
 public:
     explicit SteppingTheList(std::int32_t map)
     {
-        world->Runtime().map = map;
+        world->Runtime().map = Client::Maps::MapId{map};
         JewelBundleList& list = List();
         list.x = ListX;
         list.y = ListY;
@@ -391,7 +392,7 @@ class DrawingTheList
 public:
     explicit DrawingTheList(std::int32_t map)
     {
-        world->Runtime().map = map;
+        world->Runtime().map = Client::Maps::MapId{map};
         sprites.Begin(Client::Core::PixelSize{640, 480});
     }
 

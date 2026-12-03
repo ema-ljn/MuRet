@@ -35,6 +35,7 @@
 #include "Session/ModuleStates.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/PlayerActors.h"
 #include "support/Bytes.h"
 #include "support/Packets.h"
@@ -247,7 +248,7 @@ TEST(SkillRepliesTest, AnUnknownSourceIsTheLastActor)
         {
             SCOPED_TRACE(std::to_string(map) + " " + std::to_string(skill));
             auto tested = std::make_unique<Replies>();
-            tested->world.Runtime().map = map;
+            tested->world.Runtime().map = Client::Maps::MapId{map};
             const bool head = skill != 0x3b;
             const CrtRandom expected = Advanced(tested->cloth.random, head ? ActorByteRandoms : 0);
             const std::uint8_t action = tested->Actor(400).animation.action;
@@ -305,7 +306,7 @@ TEST(SkillRepliesTest, TheStrikeOfAMonsterIsTheAttackAction)
         {
             SCOPED_TRACE(std::to_string(map) + " " + std::to_string(skill));
             auto tested = std::make_unique<Replies>();
-            tested->world.Runtime().map = map;
+            tested->world.Runtime().map = Client::Maps::MapId{map};
             ActorState& caster = tested->Actor(CasterIndex);
             caster.type = MonsterType;
             caster.animation.frame = 2.0f;
@@ -373,7 +374,7 @@ TEST(SkillRepliesTest, TheSkill31DependsOnTheMap)
          {std::pair{0, 0x40}, std::pair{2, 0x40}, std::pair{8, 0x41}, std::pair{10, 0x41}, std::pair{7, 0x40}})
     {
         auto tested = std::make_unique<Replies>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{static_cast<std::int32_t>(map)};
         ASSERT_TRUE(tested->Attack(0x31).HasValue()) << map;
         EXPECT_EQ(tested->Actor(CasterIndex).animation.action, action) << map;
         EXPECT_EQ(tested->Actor(CasterIndex).byte381, 1) << map;
@@ -757,7 +758,7 @@ TEST(SkillRepliesTest, TheGuardAndSwellSkillsLightAFlareOnTheTarget)
         {
             SCOPED_TRACE(testing::Message() << "mapa " << map << ", skill " << int{skill});
             auto tested = std::make_unique<Replies>();
-            tested->world.Runtime().map = map;
+            tested->world.Runtime().map = Client::Maps::MapId{map};
             ActorState& target = tested->Actor(TargetIndex);
             auto& effects = tested->world.Map().effects;
             ASSERT_TRUE(effects.CreateSkillFlare({}, {}, {}, subtype, &target).has_value());
@@ -781,14 +782,14 @@ TEST(SkillRepliesTest, TheGuardAndSwellSkillsLightAFlareOnTheTarget)
 
             // With the bit already set, it neither kills nor creates, and the same rand().
             auto lit = std::make_unique<Replies>();
-            lit->world.Runtime().map = map;
+            lit->world.Runtime().map = Client::Maps::MapId{map};
             lit->Actor(TargetIndex).flags78 = bit;
             ASSERT_TRUE(lit->Attack(skill).HasValue());
             EXPECT_EQ(lit->AliveEffects(Client::Effects::IcarusFlareEffect), 0u);
             EXPECT_EQ(lit->cloth.random.State(), tested->cloth.random.State());
 
             auto full = std::make_unique<Replies>();
-            full->world.Runtime().map = map;
+            full->world.Runtime().map = Client::Maps::MapId{map};
             for (auto& effect : full->world.Map().effects.Effects())
                 effect.alive = true;
             ASSERT_TRUE(full->Attack(skill).HasValue());
@@ -906,7 +907,7 @@ TEST(SkillRepliesTest, TheDurationMagicOfAnotherPlayerCanBeTheAttackAction)
         {
             SCOPED_TRACE(std::to_string(map) + " " + std::to_string(skill));
             auto tested = std::make_unique<Replies>();
-            tested->world.Runtime().map = map;
+            tested->world.Runtime().map = Client::Maps::MapId{map};
             ActorState& caster = tested->Actor(CasterIndex);
             caster.animation.frame = 2.0f;
             const CrtRandom expected = Advanced(tested->cloth.random, ActorByteRandoms + OwnRecordRandoms);
@@ -974,7 +975,7 @@ TEST(SkillRepliesTest, TheDurationMagicWithoutTheKeyWritesTheLastActor)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Replies>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{map};
         ActorState& phantom = tested->Actor(400);
         phantom.animation.frame = 2.0f;
         phantom.byte380 = 4;
@@ -1322,7 +1323,7 @@ TEST(SkillRepliesTest, TheSkillTargetOfAnUnknownSourceWritesTheLastActor)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Replies>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{map};
         ActorState& phantom = tested->Actor(400);
         phantom.animation.frame = 2.0f;
         const std::uint8_t action = phantom.animation.action;

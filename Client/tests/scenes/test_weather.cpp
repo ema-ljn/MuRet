@@ -16,6 +16,7 @@
 #include "Weather/In/WeatherReply.h"
 #include "Weather/WeatherState.h"
 
+#include "Maps/MapId.h"
 #include "support/BareWorld.h"
 #include "support/Bytes.h"
 #include "support/ExpectedError.h"
@@ -143,7 +144,7 @@ TEST(WeatherSessionTest, NoCodeConsumesARandom)
     }
     EXPECT_EQ(tested.targets.size(), 256u);
     EXPECT_EQ(tested.online.session.State(), Client::FrontEnd::SessionState::LoggedIn);
-    EXPECT_EQ(tested.world.Runtime().map, -1);
+    EXPECT_EQ(Client::Maps::Number(tested.world.Runtime().map), -1);
     EXPECT_FALSE(tested.bare->selection.HasReceivedList());
 }
 

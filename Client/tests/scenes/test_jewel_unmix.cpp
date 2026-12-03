@@ -16,6 +16,7 @@
 #include "Ui/MessageArea.h"
 #include "Kernel/ItemState.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
 #include "support/SameBytes.h"
@@ -71,7 +72,7 @@ public:
     explicit UnmixingJewels(std::int32_t map)
     {
         auto& runtime = world->Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.dialogs.current = UnmixDialog;
         runtime.chaosMix.jewels.mode = 1;
         for (ItemState& cell : world->Inventory().cells)

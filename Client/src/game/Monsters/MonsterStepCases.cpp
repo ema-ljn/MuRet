@@ -29,7 +29,7 @@ namespace Client::Monsters
 {
 namespace
 {
-constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
 
 using Math::D;
 using Math::F32;

@@ -2,6 +2,7 @@
 
 #include "FrontEnd/Credentials.h"
 #include "App/GameClient.h"
+#include "Maps/MapId.h"
 #include "Scenes/ILoopClient.h"
 #include "FrontEnd/ServerAddress.h"
 #include "Audio/IMusicStream.h"
@@ -502,9 +503,9 @@ private:
         const Kernel::WorldRuntime& runtime = world.Runtime();
         const Kernel::OwnCharacterRecord& own = world.OwnCharacter();
         const Ui::PanelState& panels = runtime.panels;
-        std::string trace =
-            std::format("\n  map {} life {} mana {} zen {} panels inventory {} npc shop {} event {}", runtime.map,
-                        own.life, own.mana, own.zen, panels.inventory, panels.npcShop, panels.eventNpc);
+        std::string trace = std::format("\n  map {} life {} mana {} zen {} panels inventory {} npc shop {} event {}",
+                                        Client::Maps::Number(runtime.map), own.life, own.mana, own.zen,
+                                        panels.inventory, panels.npcShop, panels.eventNpc);
         const auto actors = world.Actors();
         for (std::size_t index = 0; index < actors.size(); ++index)
         {

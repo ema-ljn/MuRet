@@ -242,7 +242,8 @@ std::optional<std::uint8_t> PlayerActionOf(std::uint8_t skill, const Kernel::Act
     case 0x2f:
         return caster.pet.model == FenrirPet ? std::uint8_t{0x5f} : std::uint8_t{0x42};
     case 0x31:
-        return runtime.map == 8 || runtime.map == 10 ? std::uint8_t{0x41} : std::uint8_t{0x40};
+        return runtime.map == Maps::TarkanMap || runtime.map == Maps::IcarusMap ? std::uint8_t{0x41}
+                                                                                : std::uint8_t{0x40};
     case 0x3c:
     case 0x3d:
     case 0x4a:

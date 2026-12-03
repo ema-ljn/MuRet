@@ -28,6 +28,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/RegisteredPanel.h"
 #include "support/SameBytes.h"
@@ -248,7 +249,7 @@ TEST_F(EventNpcWindowTest, TheDevilSquareWindowDrawsItsSquares)
         world = std::make_unique<WorldState>();
         sprites.Begin(Screen640);
         text.texts.clear();
-        Runtime().map = probe.map;
+        Runtime().map = Client::Maps::MapId{probe.map};
         world->OwnCharacter().characterClass = probe.characterClass;
         Open(0);
         const CrtRandom expected = Advanced(random, 6u * OwnRecordCloseRandoms);
@@ -330,7 +331,7 @@ TEST_F(EventNpcWindowTest, TheBloodCastleWindowDrawsItsBridges)
         world = std::make_unique<WorldState>();
         sprites.Begin(Screen640);
         text.texts.clear();
-        Runtime().map = 2;
+        Runtime().map = Client::Maps::MapId{2};
         world->Hero().characterClass = characterClass;
         world->OwnCharacter().level = 100;
         Open(1);

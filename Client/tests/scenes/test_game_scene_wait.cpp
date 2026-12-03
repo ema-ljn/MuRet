@@ -36,6 +36,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Session/ModuleStates.h"
 
+#include "Maps/MapId.h"
 #include "support/CharacterPackets.h"
 #include "support/FakeSceneFrameHooks.h"
 #include "support/GoldenDir.h"
@@ -102,7 +103,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
     // synthetic skeleton or empty game TerrainWall is lent.
     auto loginTerrain = Client::Terrain::LoadWorldTerrain(m_dataRoot, 55);
     ASSERT_TRUE(loginTerrain.HasValue()) << loginTerrain.Error();
-    selection.RetainTerrain(55, std::move(loginTerrain).Value());
+    selection.RetainTerrain(Client::Maps::MapId{55}, std::move(loginTerrain).Value());
     selection.BeginSelection();
     const auto applied =
         selection.ApplyCharacterList(*online.session.Characters(), camera, cameraInput, &cloth, player);
@@ -124,7 +125,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
     ASSERT_NE(selectionTerrain->attributes, nullptr);
     // 0x633f4e loads the 54 into the world globals (0x61a560): the selection lends that terrain.
     ASSERT_EQ(selectionTerrain, &states.terrain.current);
-    ASSERT_EQ(world.Runtime().map, 54);
+    ASSERT_EQ(Client::Maps::Number(world.Runtime().map), 54);
     ASSERT_TRUE(world.Runtime().drawingEnabled);
     auto& hero = world.Hero();
     ASSERT_FALSE(hero.alive);
@@ -252,7 +253,7 @@ TEST_F(InitialGameWaitTest, TheFirstGameStepKeepsSelectionTerrainAndStepsEffects
     EXPECT_EQ(selectionTerrain->attributes->cells[0] & Client::Pathfinding::CharacterWallBit, 0);
     EXPECT_TRUE(world.Map().objects.empty());
     EXPECT_EQ(selection.Terrain(), &states.terrain.current);
-    EXPECT_EQ(world.Runtime().map, 54);
+    EXPECT_EQ(Client::Maps::Number(world.Runtime().map), 54);
     EXPECT_EQ(states.camera.trapezoid.x, polygon.x);
     EXPECT_EQ(states.camera.trapezoid.y, polygon.y);
     EXPECT_TRUE(manager.HoldsTheLastFrame());

@@ -26,7 +26,7 @@ constexpr std::size_t SilentLevelGate = 28;
 constexpr std::size_t WingsSlot = 7;
 constexpr std::size_t MountSlot = 8;
 using Maps::CastleSiegeMap;
-constexpr std::int32_t LandOfTrialMap = Maps::LandOfTrialsMap;
+constexpr Maps::MapId LandOfTrialMap = Maps::LandOfTrialsMap;
 
 std::int32_t ReadCell(std::uint8_t value, std::uint8_t& depth, const GameGateContext& context)
 {
@@ -113,7 +113,7 @@ Core::Expected<void, std::string> SendGate(std::uint8_t index, const Tables::Gat
     {
         return Core::Unexpected(std::string("0x599ef0: el destino del gate no está en la tabla"));
     }
-    if (destination->map == CastleSiegeMap || destination->map == LandOfTrialMap)
+    if (Maps::MapId{destination->map} == CastleSiegeMap || Maps::MapId{destination->map} == LandOfTrialMap)
     {
         if (!context.saveOptionsAndMacros)
             return Core::Unexpected(
@@ -187,7 +187,8 @@ Core::Expected<Movement::GateDecision, std::string> CheckGameGates(const GameGat
     for (std::size_t index = 0; index < Tables::GateCount && index < context.gates.Count(); ++index)
     {
         const auto gate = Tables::ReadGateRecord(context.gates, index);
-        if (!gate || gate->flag != 1 || gate->map != runtime.map || !ContainsWithAccesses(*gate, hero, context))
+        if (!gate || gate->flag != 1 || Maps::MapId{gate->map} != runtime.map ||
+            !ContainsWithAccesses(*gate, hero, context))
         {
             continue;
         }

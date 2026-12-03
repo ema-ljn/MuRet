@@ -20,6 +20,7 @@
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "MapScripts/Tarkan/TarkanObjectStep.h"
+#include "Maps/MapId.h"
 #include "Models/LogicalAccess.h"
 #include "Models/ModelTextureSlots.h"
 #include "Movement/GameMovementState.h"
@@ -300,7 +301,7 @@ Core::Expected<void, std::string> UploadTheTiles(GameFrame& frame, std::uint8_t 
     return {};
 }
 
-Core::Expected<void, std::string> LoadTheObjectModels(GameFrame& frame, std::int32_t map)
+Core::Expected<void, std::string> LoadTheObjectModels(GameFrame& frame, Maps::MapId map)
 {
     if (frame.worldModelsMap == map)
     {

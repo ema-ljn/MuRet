@@ -6,6 +6,7 @@
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainHeights.h"
 #include "Data/Terrain/TerrainMapping.h"
+#include "Maps/MapId.h"
 #include "Ui/OldWindowRuntime.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/WorldRuntime.h"
@@ -133,7 +134,7 @@ class HeroOnTheGround
 public:
     HeroOnTheGround()
     {
-        world->Runtime().map = 0;
+        world->Runtime().map = Client::Maps::MapId{0};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         terrain.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
         terrain.mapping = std::make_unique<Client::Data::Terrain::TerrainMapping>();

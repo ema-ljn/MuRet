@@ -2,6 +2,7 @@
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Render/ModelBatch.h"
 #include "Actors/Drawing/PosePublishing.h"
 #include "Kernel/PoseBuffer.h"
@@ -158,7 +159,7 @@ TEST(ObjectStepIntegrationTest, RealNoriaObjectsDrawAndStepWithTheFairyJointsAnd
                                     [](const auto& particle) { return particle.alive && particle.type == 0x5c5; }));
     const auto terrain = Client::Terrain::LoadWorldTerrain(root, 3);
     ASSERT_TRUE(terrain.HasValue()) << terrain.Error();
-    const std::int32_t map = 3;
+    const Client::Maps::MapId map{3};
     const auto particleStep = Client::Effects::StepGameParticles(
         *particles, random, map, [&](float x, float y)
         { return Client::Terrain::TerrainHeightAt(*terrain.Value().heights, *terrain.Value().attributes, x, y); });

@@ -415,7 +415,7 @@ private:
     }
 
     // 0x5ff930(map, type, count, delay): the FILD of the delay stores it as a float.
-    void RequestTheCollapse(std::int32_t map, std::int32_t type, std::int32_t counter, std::int32_t delay)
+    void RequestTheCollapse(Maps::MapId map, std::int32_t type, std::int32_t counter, std::int32_t delay)
     {
         m_runtime.objectCollapse =
             Kernel::ObjectCollapse{.map = map, .type = type, .counter = counter, .delay = static_cast<float>(delay)};
@@ -560,7 +560,7 @@ private:
         if (packet.type != AreaAttributes)
             return {};
         // 0x4dabfc..0x4dac18: in Blood Castle, attribute 8 requests the collapse.
-        const std::int32_t map = m_runtime.map;
+        const Maps::MapId map = m_runtime.map;
         if (map >= FirstBloodCastleMap && map <= LastBloodCastleMap && packet.attribute == BloodCastleGateAttribute)
             RequestTheCollapse(map, BloodCastleCollapseType, 0, CollapseDelay);
         // 0x4dac2c..0x4dac53: 0x5f8750(x1, y1, x2 − x1 + 1, y2 − y1 + 1, attribute, 1 − pkt[5]) with the subtraction's
@@ -978,7 +978,7 @@ private:
             // 0x404ecd..0x404f0f.
             ResetThePlayState(event);
             Stop(ChaosCastleMusic);
-            const std::int32_t map = m_runtime.map;
+            const Maps::MapId map = m_runtime.map;
             if (map >= FirstChaosCastleMap && map <= LastChaosCastleMap)
             {
                 Play(ChaosCastleWaitMusic, true);

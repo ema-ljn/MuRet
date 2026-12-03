@@ -57,6 +57,7 @@
 #include "support/SameBytes.h"
 #include "support/TableFiles.h"
 
+#include "Maps/MapId.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
 #include "Ui/ChatInput.h"
@@ -434,7 +435,7 @@ TEST_F(EventPacketsTest, TheEventStateSetsTheStormAndPutsTheBirdsAway)
     for (const std::int32_t map : {0, 2, 9, 11, 18, 24, 34})
     {
         SCOPED_TRACE(map);
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().events.storm = 7;
         world.Fauna().Birds()[3].active = 1;
         world.Fauna().Birds()[39].active = 1;
@@ -459,7 +460,7 @@ TEST_F(EventPacketsTest, TheCellAttributesAddWithModeZeroAndRemoveOtherwise)
     for (const std::int32_t map : {0, 2, 11, 24})
     {
         SCOPED_TRACE(map);
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Cell(10, 11) = 0x0001;
         Cell(12, 13) = 0x0005;
         Applied(Events::MapAttributes{.type = 1, .attribute = 4, .mode = 0, .count = 2, .cells = {{10, 11}, {12, 13}}});
@@ -467,7 +468,7 @@ TEST_F(EventPacketsTest, TheCellAttributesAddWithModeZeroAndRemoveOtherwise)
         EXPECT_EQ(Cell(12, 13), 0x0005);
         Applied(Events::MapAttributes{.type = 1, .attribute = 4, .mode = 1, .count = 1, .cells = {{12, 13}}});
         EXPECT_EQ(Cell(12, 13), 0x0001);
-        EXPECT_EQ(Runtime().objectCollapse.map, -1);
+        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), -1);
     }
 }
 
@@ -478,7 +479,7 @@ TEST_F(EventPacketsTest, TheAreaAttributesMarkRectanglesAndTheBloodCastleGateCol
     for (const std::int32_t map : {0, 2, 9, 11, 14, 17, 18, 24, 36})
     {
         SCOPED_TRACE(map);
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().objectCollapse = {};
         Applied(Events::MapAttributes{.type = 0, .attribute = 8, .mode = 0, .count = 1, .areas = {{13, 15, 14, 17}}});
         EXPECT_EQ(Cell(13, 15), 8);
@@ -486,7 +487,7 @@ TEST_F(EventPacketsTest, TheAreaAttributesMarkRectanglesAndTheBloodCastleGateCol
         EXPECT_EQ(Cell(15, 15), 0);
         EXPECT_EQ(Cell(13, 18), 0);
         const bool bloodCastle = map >= 11 && map <= 17;
-        EXPECT_EQ(Runtime().objectCollapse.map, bloodCastle ? map : -1);
+        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), bloodCastle ? map : -1);
         EXPECT_EQ(Runtime().objectCollapse.type, bloodCastle ? 0x24 : -1);
         EXPECT_EQ(Runtime().objectCollapse.counter, bloodCastle ? 0 : -1);
         EXPECT_EQ(Runtime().objectCollapse.delay, bloodCastle ? 1.0f : -1.0f);
@@ -503,10 +504,10 @@ TEST_F(EventPacketsTest, TheAreaAttributesMarkRectanglesAndTheBloodCastleGateCol
         Cell(13, 17) = 0;
         Cell(14, 17) = 0;
     }
-    Runtime().map = 12;
+    Runtime().map = Client::Maps::MapId{12};
     Runtime().objectCollapse = {};
     Applied(Events::MapAttributes{.type = 0, .attribute = 4, .mode = 0, .count = 1, .areas = {{1, 1, 1, 1}}});
-    EXPECT_EQ(Runtime().objectCollapse.map, -1);
+    EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), -1);
 }
 
 // Without the map's .att it stops; another type does nothing.
@@ -603,7 +604,7 @@ TEST_F(EventPacketsTest, TheDevilSquareEntryShowsItsNotice)
     const std::array<std::string_view, 5> notices{"ds sin entrada", "ds tarde", "muy fuerte", "muy debil", "ds lleno"};
     for (const std::int32_t map : {0, 2, 9, 32})
     {
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         for (std::uint8_t result = 1; result <= 5; ++result)
         {
             SCOPED_TRACE(testing::Message() << map << " " << int{result});
@@ -779,7 +780,7 @@ TEST_F(EventPacketsTest, TheCountdownStartsOnlyWithTheEventObject)
     tickCount = 123456;
     for (const std::int32_t map : OutsideMaps)
     {
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().events.eventObject.reset();
         Applied(Events::EventCountdown{.type = 3});
         EXPECT_FALSE(Runtime().events.eventObject.has_value());
@@ -788,7 +789,7 @@ TEST_F(EventPacketsTest, TheCountdownStartsOnlyWithTheEventObject)
                                     std::pair{11, EventMapKind::BloodCastle}, std::pair{18, EventMapKind::ChaosCastle}})
     {
         SCOPED_TRACE(map);
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{static_cast<std::int32_t>(map)};
         Runtime().events.eventObject = EventMapObject{.kind = kind};
         Applied(Events::EventCountdown{.type = 3});
         EXPECT_EQ(Runtime().events.eventObject->field08, 4);
@@ -867,7 +868,7 @@ TEST_F(EventPacketsTest, TheResultsFillTheEventObjectAndPushTheirDialog)
     for (const std::int32_t map : DevilSquareMaps)
     {
         Runtime() = WorldRuntime{};
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().events.eventObject = EventMapObject{.kind = EventMapKind::DevilSquare};
         Applied(Events::EventResult{.rank = 3, .count = 2, .scores = scores});
         const EventMapObject& event = *Runtime().events.eventObject;
@@ -890,7 +891,7 @@ TEST_F(EventPacketsTest, TheResultsFillTheEventObjectAndPushTheirDialog)
         {
             SCOPED_TRACE(map);
             Runtime() = WorldRuntime{};
-            Runtime().map = map;
+            Runtime().map = Client::Maps::MapId{map};
             Runtime().events.eventObject = EventMapObject{.kind = kind};
             Applied(Events::EventResult{.rank = 5, .count = 1, .scores = scores});
             EXPECT_EQ(Runtime().dialogs.current, 0);
@@ -913,7 +914,7 @@ TEST_F(EventPacketsTest, TheResultsThatOverflowTheObjectAreDiscarded)
     {
         SCOPED_TRACE(map);
         Runtime() = WorldRuntime{};
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().events.eventObject = EventMapObject{.kind = EventMapKind::DevilSquare};
         Runtime().events.eventObject->field2c[0] = 0x55;
         const std::string overflow = Discarded(
@@ -937,7 +938,7 @@ TEST_F(EventPacketsTest, TheResultsThatOverflowTheObjectAreDiscarded)
     {
         SCOPED_TRACE(map);
         Runtime() = WorldRuntime{};
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{static_cast<std::int32_t>(map)};
         Runtime().events.eventObject = EventMapObject{.kind = kind};
         const std::string shorter =
             Discarded(Events::EventResult{.rank = 4, .count = count, .scores = std::vector<std::byte>(23)});
@@ -948,7 +949,7 @@ TEST_F(EventPacketsTest, TheResultsThatOverflowTheObjectAreDiscarded)
     for (const std::int32_t map : {0, 2})
     {
         Runtime() = WorldRuntime{};
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         const EventPacketResult result =
             Applied(Events::EventResult{.rank = 1, .count = 12, .scores = std::vector<std::byte>(5)});
         EXPECT_FALSE(result.discarded.has_value());
@@ -966,7 +967,7 @@ TEST_F(EventPacketsTest, TheChipInfoOpensTheChipWindow)
     {
         SCOPED_TRACE(map);
         Runtime() = WorldRuntime{};
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         const std::uint32_t closed = AfterClosingAll();
         Applied(Events::EventChipInfo{.type = 0, .count = 0xfffe, .muto = std::array<std::uint16_t, 3>{1, 2, 3}});
         EXPECT_EQ(random.State(), closed);
@@ -1005,7 +1006,7 @@ TEST_F(EventPacketsTest, TheChipInfoWithoutTheMutoNumbersIsDiscarded)
     {
         SCOPED_TRACE(map);
         Runtime() = WorldRuntime{};
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().events.mutoNumbers = {4, 5, 6};
         const std::uint32_t closed = AfterClosingAll();
         const std::string discarded = Discarded(Events::EventChipInfo{.type = 0, .count = 7});
@@ -1079,7 +1080,7 @@ TEST_F(EventPacketsTest, TheCastleEntryResultsShowTheirNotice)
     };
     for (const std::int32_t map : {0, 2, 11, 18})
     {
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         for (const Case& probe : cases)
         {
             SCOPED_TRACE(testing::Message() << map << (probe.chaos ? " AF " : " 9A ") << int{probe.result});
@@ -1110,7 +1111,7 @@ TEST_F(EventPacketsTest, TheBloodCastlePlayStateTurnsThePlayersAndGivesTheWeapon
     for (const std::int32_t map : BloodCastleMaps)
     {
         SCOPED_TRACE(map);
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().events.eventObject = EventMapObject{.kind = EventMapKind::BloodCastle};
         Client::Kernel::ActorState& other = world.Actors()[7];
         other.alive = true;
@@ -1147,7 +1148,7 @@ TEST_F(EventPacketsTest, TheBloodCastlePlayStateTurnsThePlayersAndGivesTheWeapon
         EXPECT_EQ(reset.stoppedSounds, std::vector<Client::Audio::SoundId>{Client::Audio::SoundId{0x8b}});
 
         Applied(Events::EventPlayState{.state = 3});
-        EXPECT_EQ(Runtime().objectCollapse.map, map);
+        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), map);
         EXPECT_EQ(Runtime().objectCollapse.type, 0x24);
         EXPECT_EQ(Runtime().objectCollapse.counter, 0x14);
         Applied(Events::EventPlayState{.state = 5});
@@ -1158,7 +1159,7 @@ TEST_F(EventPacketsTest, TheBloodCastlePlayStateTurnsThePlayersAndGivesTheWeapon
 // Q-C1326: 0x511150 with nobody holding the key writes the weapon into 400 (outside those it walked).
 TEST_F(EventPacketsTest, TheWeaponWithoutItsOwnerGoesToTheFourHundredth)
 {
-    Runtime().map = 11;
+    Runtime().map = Client::Maps::MapId{11};
     Runtime().events.eventObject = EventMapObject{.kind = EventMapKind::BloodCastle};
     Hero().byte360 = 1;
     Applied(Events::EventPlayState{.state = 1, .weaponOwner = 0x0777, .weapon = 3});
@@ -1169,7 +1170,7 @@ TEST_F(EventPacketsTest, TheWeaponWithoutItsOwnerGoesToTheFourHundredth)
 // Without Player.bmd, the turn of 0x5111a0 stops.
 TEST_F(EventPacketsTest, TheGateTurnNeedsThePlayerSkeleton)
 {
-    Runtime().map = 11;
+    Runtime().map = Client::Maps::MapId{11};
     Runtime().events.eventObject = EventMapObject{.kind = EventMapKind::BloodCastle};
     auto context = Context();
     context.playerSkeleton = nullptr;
@@ -1188,7 +1189,7 @@ TEST_F(EventPacketsTest, TheChaosCastlePlayStateCollapsesItsRings)
     {
         SCOPED_TRACE(map);
         Runtime() = WorldRuntime{};
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().events.eventObject = EventMapObject{.kind = EventMapKind::ChaosCastle};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         Runtime().events.chaosCastleTrapArmed = 0;
@@ -1210,7 +1211,7 @@ TEST_F(EventPacketsTest, TheChaosCastlePlayStateCollapsesItsRings)
         EXPECT_EQ(Hero().byte360, 0);
 
         Applied(Events::EventPlayState{.state = 8});
-        EXPECT_EQ(Runtime().objectCollapse.map, -1);
+        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), -1);
         const std::array<std::uint8_t, 3> areas{0, 3, 6};
         for (std::uint8_t step = 0; step < 3; ++step)
         {
@@ -1218,7 +1219,7 @@ TEST_F(EventPacketsTest, TheChaosCastlePlayStateCollapsesItsRings)
             const EventPacketResult collapsed =
                 Applied(Events::EventPlayState{.state = static_cast<std::uint8_t>(8 + step)});
             EXPECT_EQ(Runtime().events.chaosCastleArea, areas[step] + 1);
-            EXPECT_EQ(Runtime().objectCollapse.map, map);
+            EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), map);
             EXPECT_EQ(Runtime().objectCollapse.type, 1);
             EXPECT_EQ(Runtime().objectCollapse.counter, 0x28);
             EXPECT_EQ(collapsed.sounds, (std::vector<Client::Audio::SoundId>{Client::Audio::SoundId{0x61}}));
@@ -1245,7 +1246,7 @@ TEST_F(EventPacketsTest, ThePlayStateOutsideTheCastlesDoesNothing)
 {
     for (const std::int32_t map : DevilSquareMaps)
     {
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().events.eventObject = EventMapObject{.kind = EventMapKind::DevilSquare};
         const EventPacketResult result =
             Applied(Events::EventPlayState{.state = 0, .weaponOwner = 0x0123, .weapon = 1});
@@ -1255,7 +1256,7 @@ TEST_F(EventPacketsTest, ThePlayStateOutsideTheCastlesDoesNothing)
     for (const std::int32_t map : OutsideMaps)
     {
         SCOPED_TRACE(map);
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().events.eventObject.reset();
         for (std::uint8_t state = 0; state <= 10; ++state)
         {
@@ -1263,7 +1264,7 @@ TEST_F(EventPacketsTest, ThePlayStateOutsideTheCastlesDoesNothing)
             EXPECT_TRUE(result.sounds.empty());
         }
         EXPECT_EQ(Hero().animation.action, 0);
-        EXPECT_EQ(Runtime().objectCollapse.map, -1);
+        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), -1);
         EXPECT_EQ(Runtime().events.chaosCastleTrapArmed, 1);
     }
 }
@@ -1340,7 +1341,7 @@ TEST_F(EventPacketsTest, TheJewelResultsSayTheirMessageAndReturnToTheChoice)
 // in the camera tour (0x4033b0).
 TEST_F(EventPacketsTest, TheCrywolfStageUpdatesTheInterface)
 {
-    Runtime().map = 34;
+    Runtime().map = Client::Maps::MapId{34};
     Client::Kernel::CrywolfInterface& ui = Runtime().crywolf.ui;
     Applied(Events::CrywolfState{.state = 0, .stage = 0});
     EXPECT_EQ(Runtime().cameraTour.stage, 0);
@@ -1375,7 +1376,7 @@ TEST_F(EventPacketsTest, TheCrywolfStageUpdatesTheInterface)
 // set the notice; above 2, the light buffer unwritten (Q-C1328).
 TEST_F(EventPacketsTest, TheCrywolfStateReloadsTheLightAndTheAttributes)
 {
-    Runtime().map = 34;
+    Runtime().map = Client::Maps::MapId{34};
     LoadTheTerrain(34);
     const auto plain = AttributesOf("world35/EncTerrain35.att");
     ASSERT_EQ(terrain.attributes->cells, plain->cells);
@@ -1417,7 +1418,7 @@ TEST_F(EventPacketsTest, TheCrywolfStateReloadsTheCurrentMapToo)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().crywolf.state = 0;
         Runtime().fatalDataMessage.reset();
         LoadTheTerrain(static_cast<std::uint8_t>(map));
@@ -1468,7 +1469,7 @@ TEST_F(EventPacketsTest, TheCrywolfInterfacePacketsWriteOnAnyMap)
     for (const std::int32_t map : {0, 2, 34})
     {
         SCOPED_TRACE(map);
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().crywolf = {};
         Runtime().chaosMix.field7d2dc9d = 0;
         Client::Kernel::CrywolfInterface& ui = Runtime().crywolf.ui;
@@ -1512,7 +1513,7 @@ TEST_F(EventPacketsTest, TheCrywolfTimerAndBossNeedTheDefenseInCrywolf)
         for (const std::uint8_t stage : {std::uint8_t{2}, std::uint8_t{3}, std::uint8_t{4}})
         {
             SCOPED_TRACE(static_cast<int>(stage));
-            Runtime().map = map;
+            Runtime().map = Client::Maps::MapId{map};
             Runtime().crywolf = {};
             Runtime().crywolf.stage = stage;
             Client::Kernel::CrywolfInterface& ui = Runtime().crywolf.ui;
@@ -1548,7 +1549,7 @@ TEST_F(EventPacketsTest, TheFailedCrywolfContractStandsTheHeroUp)
             SCOPED_TRACE(level);
             Runtime() = WorldRuntime{};
             Runtime().hero = 0;
-            Runtime().map = map;
+            Runtime().map = Client::Maps::MapId{map};
             Runtime().crywolf.stage = 3;
             world.OwnCharacter().level = level;
             Hero().flags7c = 0x200001;
@@ -1588,7 +1589,7 @@ TEST_F(EventPacketsTest, TheSignedCrywolfContractSitsTheHero)
         SCOPED_TRACE(map);
         Runtime() = WorldRuntime{};
         Runtime().hero = 0;
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().crywolf.stage = 4;
         Hero().flags7c = 1;
         Hero().angles.z = 90.0f;
@@ -1613,7 +1614,7 @@ TEST_F(EventPacketsTest, TheSignedCrywolfContractSitsTheHero)
     {
         SCOPED_TRACE(key);
         Runtime() = WorldRuntime{};
-        Runtime().map = 34;
+        Runtime().map = Client::Maps::MapId{34};
         Runtime().crywolf.stage = 3;
         Hero().flags7c = 1;
         Hero().animation = {};
@@ -1628,7 +1629,7 @@ TEST_F(EventPacketsTest, TheSignedCrywolfContractSitsTheHero)
         EXPECT_EQ(Hero().animation.action, 0);
         EXPECT_TRUE(worldPackets.empty());
     }
-    Runtime().map = 0;
+    Runtime().map = Client::Maps::MapId{0};
     worldPackets.clear();
     const EventPacketResult outside = Applied(Events::CrywolfContract{.result = 1, .value = 0x13, .key = 0x141});
     EXPECT_FALSE(outside.discarded.has_value());
@@ -1639,7 +1640,7 @@ TEST_F(EventPacketsTest, TheSignedCrywolfContractSitsTheHero)
 // the action does not change and the rest goes on; without that model loaded, it stops.
 TEST_F(EventPacketsTest, TheSignedCrywolfContractUsesTheActionsOfTheHeroModel)
 {
-    Runtime().map = 0;
+    Runtime().map = Client::Maps::MapId{0};
     Hero().type = EventModels::TransformedModel;
     Hero().animation = {};
     Hero().animation.action = 1;
@@ -1781,7 +1782,7 @@ TEST_F(EventPacketsTest, TheServerCommandFiveOpensTheAnswersDialog)
     {
         SCOPED_TRACE(map);
         Runtime() = WorldRuntime{};
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().tables.dialogs = table;
         for (const std::uint8_t index : {std::uint8_t{0xc7}, std::uint8_t{3}})
         {

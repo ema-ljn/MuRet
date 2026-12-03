@@ -339,7 +339,7 @@ Core::Expected<void, std::string> UseGroundClick(Kernel::ActorState& hero, const
 // Castle (18 to 23).
 bool AutoAttacksHere(const Kernel::WorldRuntime& runtime)
 {
-    constexpr std::int32_t SpectatorMap = 6;
+    constexpr Maps::MapId SpectatorMap = Maps::ArenaMap;
     using Maps::FirstChaosCastleMap;
     using Maps::LastChaosCastleMap;
     return runtime.ui.autoAttack && runtime.map != SpectatorMap &&

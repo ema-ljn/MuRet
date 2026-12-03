@@ -6,6 +6,7 @@
 #include "GameApi.h"
 #include "Kernel/JointRequest.h"
 #include "Fauna/IBirdStepServices.h"
+#include "Maps/MapId.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -42,7 +43,7 @@ struct FaunaStepEffects
 struct FaunaStepContext
 {
     FaunaState& fauna;
-    const std::int32_t& map;
+    const Maps::MapId& map;
     const std::int32_t& storm;
     const glm::vec3& heroPosition;
     const std::uint8_t& heroAction;

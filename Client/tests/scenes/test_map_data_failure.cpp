@@ -15,6 +15,7 @@
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
+#include "Maps/MapId.h"
 #include "Terrain/WorldTerrain.h"
 #include "Terrain/TerrainState.h"
 #include "support/GoldenDir.h"
@@ -44,7 +45,7 @@ class MapDataFailureTest : public Client::Tests::GoldenDataTest
 protected:
     auto Load(std::uint8_t map, const std::filesystem::path& root)
     {
-        m_world->Runtime().map = map;
+        m_world->Runtime().map = Client::Maps::MapId{map};
         return Client::Session::LoadMap(map, {.dataRoot = root,
                                               .world = *m_world,
                                               .terrain = m_terrain,

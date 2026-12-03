@@ -1836,8 +1836,9 @@ bool ChooseTheSkillByKey(const Ui::GameUiContext& context, std::uint8_t number)
             hero.skillIndex = slot;
             return true;
         }
-        const std::int32_t map = runtime.map;
-        if (runtime.ui.autoAttack && map != 6 && !(map >= 0x12 && map <= 0x17))
+        const Maps::MapId map = runtime.map;
+        if (runtime.ui.autoAttack && map != Maps::ArenaMap &&
+            !(map >= Maps::FirstChaosCastleMap && map <= Maps::LastChaosCastleMap))
         {
             const std::uint8_t chosen = Kernel::OwnSkillByte(own, hero.skillIndex);
             if (chosen == 6 || chosen == 0xf)
@@ -2487,8 +2488,8 @@ void KeepTheChosen(const FramePickingContext& context)
     const Kernel::WorldRuntime& runtime = context.world.Runtime();
     std::array<std::int32_t, 5>& targets = context.targets;
     constexpr std::int32_t LastRecord = 400;
-    constexpr std::int32_t SpectatorMap = 6;
-    const bool chaosCastle = runtime.map >= 18 && runtime.map <= 23;
+    constexpr Maps::MapId SpectatorMap = Maps::ArenaMap;
+    const bool chaosCastle = runtime.map >= Maps::FirstChaosCastleMap && runtime.map <= Maps::LastChaosCastleMap;
     if (!runtime.ui.autoAttack || runtime.map == SpectatorMap || chaosCastle || targets[2] < 0 ||
         targets[2] > LastRecord)
     {

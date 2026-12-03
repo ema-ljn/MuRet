@@ -424,7 +424,7 @@ constexpr ObjectUse LeanFacing{.leans = true, .faces = true};
 // 0x569848..0x569d7b: by the map (0x6c9dd0) and the object's type (0x7798bf0); Lorencia's through tables 0x56aba8 and
 // 0x56ab98 (type − 6) and Devias' through 0x56ac50 and 0x56ac38 (type − 0x16). Noria's 0x26 and map 30's 0x4d go
 // apart.
-ObjectUse ObjectUseOf(std::int32_t map, std::int32_t type)
+ObjectUse ObjectUseOf(Maps::MapId map, std::int32_t type)
 {
     switch (map)
     {

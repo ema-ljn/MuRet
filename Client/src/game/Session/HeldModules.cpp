@@ -10,6 +10,7 @@
 #include "Audio/SoundId.h"
 #include "CastleSiege/CastleSiegeState.h"
 #include "ChaosMix/ChaosMixState.h"
+#include "Maps/MapId.h"
 #include "Ui/ChatInput.h"
 #include "Ui/ChatLog.h"
 #include "Chat/ChatRuntime.h"
@@ -138,7 +139,7 @@ struct RuntimeStates
     Kernel::CameraTour cameraTour{};
     Kernel::ObjectCollapse objectCollapse{};
     bool serialEntry = false;
-    std::int32_t map = -1;
+    Maps::MapId map = Maps::NoMap;
     Kernel::CastleSiegeFlags castleFlags{};
     Kernel::GuildBattle guildBattle{};
     Kernel::NpcGrids npcGrids{};

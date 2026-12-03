@@ -32,6 +32,7 @@
 #include "Camera/GameCamera.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/CharacterPackets.h"
 #include "support/FakeClock.h"
@@ -93,7 +94,7 @@ struct SessionWorld
         Client::Terrain::WorldTerrain login;
         login.heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
         login.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-        selection.RetainTerrain(55, std::move(login));
+        selection.RetainTerrain(Client::Maps::MapId{55}, std::move(login));
     }
 
     Client::Kernel::WorldState world;
@@ -248,7 +249,7 @@ TEST(SessionWorldTest, TheWorldEntryGoesToTheNativeApplier)
     ASSERT_FALSE(polled.HasValue());
     EXPECT_NE(polled.Error().find("EncTerrain1.att"), std::string::npos) << polled.Error();
     EXPECT_EQ(tested->world.OwnCharacter().zen, 1234u);
-    EXPECT_EQ(tested->world.Runtime().map, 0);
+    EXPECT_EQ(Client::Maps::Number(tested->world.Runtime().map), 0);
     EXPECT_EQ(online.session.State(), Client::FrontEnd::SessionState::Failed);
 }
 
@@ -265,7 +266,7 @@ TEST(SessionWorldTest, TheReturnToSelectionGoesToTheNativeApplier)
     online.session.RequestCharacterList();
     online.ReceiveTheList({});
     ASSERT_TRUE(tested->selection.HasReceivedList());
-    tested->world.Runtime().map = 0;
+    tested->world.Runtime().map = Client::Maps::MapId{0};
     tested->world.Runtime().drawingEnabled = true;
     bool returned = false;
     AtTheLine(online, "[debug] se aplica: rehacer el mundo de la selección",
@@ -273,7 +274,7 @@ TEST(SessionWorldTest, TheReturnToSelectionGoesToTheNativeApplier)
               {
                   returned = true;
                   EXPECT_EQ(tested->world.Runtime().orderedScene, Client::Kernel::SceneId::CharacterSelect);
-                  EXPECT_EQ(tested->world.Runtime().map, 0);
+                  EXPECT_EQ(Client::Maps::Number(tested->world.Runtime().map), 0);
                   EXPECT_TRUE(tested->world.Runtime().drawingEnabled);
                   EXPECT_EQ(tested->cloth.random.State(), 1u);
                   EXPECT_TRUE(tested->selection.HasReceivedList());
@@ -285,7 +286,7 @@ TEST(SessionWorldTest, TheReturnToSelectionGoesToTheNativeApplier)
 
     ASSERT_TRUE(polled.HasValue()) << polled.Error();
     EXPECT_TRUE(returned);
-    EXPECT_EQ(tested->world.Runtime().map, -1);
+    EXPECT_EQ(Client::Maps::Number(tested->world.Runtime().map), -1);
     EXPECT_FALSE(tested->world.Runtime().drawingEnabled);
     EXPECT_EQ(tested->cloth.random.State(), Client::Tests::AfterDraws(1, 0xf08).State());
     EXPECT_EQ(online.session.State(), Client::FrontEnd::SessionState::WaitingCharacterList);
@@ -486,7 +487,7 @@ TEST(SessionWorldTest, ALogoutResponseReleasesOnlyThePendingRequest)
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
     tested->world.Runtime().ui.logoutRequested = true;
     tested->world.Runtime().drawingEnabled = true;
-    tested->world.Runtime().map = 2;
+    tested->world.Runtime().map = Client::Maps::MapId{2};
     Client::Network::PacketSerials serials;
     online.socket.reads = {Client::Tests::FromTheGameServer(Client::Tests::Bytes({0xc1, 5, 0xf1, 2, 0}), serials)};
 
@@ -494,7 +495,7 @@ TEST(SessionWorldTest, ALogoutResponseReleasesOnlyThePendingRequest)
 
     EXPECT_FALSE(tested->world.Runtime().ui.logoutRequested);
     EXPECT_TRUE(tested->world.Runtime().drawingEnabled);
-    EXPECT_EQ(tested->world.Runtime().map, 2);
+    EXPECT_EQ(Client::Maps::Number(tested->world.Runtime().map), 2);
 }
 
 // The F1 02 with 2 in clear only cleans up (0x4c275c, before the encryption check), and only in the game.
@@ -503,7 +504,7 @@ TEST(SessionWorldTest, TheServerListCleanupRunsOnlyInTheGameAndDoesNotResetTheSc
     const auto tested = std::make_unique<SessionWorld>();
     Client::Tests::LoggedInSession online(&tested->resources);
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
-    tested->world.Runtime().map = 0;
+    tested->world.Runtime().map = Client::Maps::MapId{0};
     tested->world.Runtime().drawingEnabled = true;
     tested->world.Actors()[5].alive = true;
     tested->world.Actors()[5].key = 5;
@@ -519,7 +520,7 @@ TEST(SessionWorldTest, TheServerListCleanupRunsOnlyInTheGameAndDoesNotResetTheSc
 
     EXPECT_FALSE(tested->world.Actors()[5].alive);
     EXPECT_FALSE(tested->world.Runtime().orderedScene.has_value());
-    EXPECT_EQ(tested->world.Runtime().map, 0);
+    EXPECT_EQ(Client::Maps::Number(tested->world.Runtime().map), 0);
     EXPECT_TRUE(tested->world.Runtime().drawingEnabled);
     EXPECT_EQ(tested->cloth.random.State(), random);
 }
@@ -533,7 +534,7 @@ TEST(SessionWorldTest, TheServerListReturnResetsTheWorldAndOrdersTheLogin)
     online.session.RequestCharacterList();
     online.ReceiveTheList({});
     ASSERT_TRUE(tested->selection.HasReceivedList());
-    tested->world.Runtime().map = 0;
+    tested->world.Runtime().map = Client::Maps::MapId{0};
     tested->world.Runtime().drawingEnabled = true;
     tested->world.OwnCharacter().word3e = 9;
     Client::Network::PacketSerials serials;
@@ -542,7 +543,7 @@ TEST(SessionWorldTest, TheServerListReturnResetsTheWorldAndOrdersTheLogin)
     ASSERT_TRUE(online.session.Poll().HasValue());
 
     EXPECT_EQ(tested->world.Runtime().orderedScene, Client::Kernel::SceneId::Login);
-    EXPECT_EQ(tested->world.Runtime().map, -1);
+    EXPECT_EQ(Client::Maps::Number(tested->world.Runtime().map), -1);
     EXPECT_FALSE(tested->world.Runtime().drawingEnabled);
     EXPECT_FALSE(tested->selection.HasReceivedList());
     EXPECT_EQ(tested->world.OwnCharacter().word3e, 0);
@@ -588,7 +589,7 @@ TEST(SessionWorldTest, ALogoutDoesNotSkipACursorReturnFailureBeforeReleasingTheW
         Client::Tests::LoggedInSession online(&tested->resources);
         ASSERT_NO_FATAL_FAILURE(online.LogIn());
         tested->scene = Client::Kernel::SceneId::Game;
-        tested->world.Runtime().map = 2;
+        tested->world.Runtime().map = Client::Maps::MapId{2};
         tested->world.Actors()[3].alive = true;
         tested->world.Actors()[3].key = 3;
         tested->world.Runtime().cursorItemCount = 1;
@@ -603,7 +604,7 @@ TEST(SessionWorldTest, ALogoutDoesNotSkipACursorReturnFailureBeforeReleasingTheW
         EXPECT_FALSE(polled.HasValue());
         EXPECT_TRUE(tested->world.Actors()[3].alive);
         EXPECT_EQ(tested->world.Runtime().cursorItemCount, 1);
-        EXPECT_EQ(tested->world.Runtime().map, 2);
+        EXPECT_EQ(Client::Maps::Number(tested->world.Runtime().map), 2);
         EXPECT_FALSE(tested->world.Runtime().orderedScene.has_value());
     }
 }
@@ -686,7 +687,7 @@ TEST(SessionWorldTest, TheMapJoinResetsTheWorldBeforeTheAuthenticationRandoms)
     static_cast<void>(online.session.Poll());
     ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::WaitingGameHello);
     auto& runtime = tested->world.Runtime();
-    runtime.map = 30;
+    runtime.map = Client::Maps::MapId{30};
     runtime.guildBattle.soccer.active = true;
     runtime.castleSiege.siegeBattleUi.clock.hours = 3;
     runtime.castleSiege.siegeBattleUi.clock.minutes = 7;
@@ -703,7 +704,7 @@ TEST(SessionWorldTest, TheMapJoinResetsTheWorldBeforeTheAuthenticationRandoms)
                   joined = true;
                   EXPECT_FALSE(tested->world.Actors()[1].alive);
                   EXPECT_TRUE(tested->world.Actors()[2].alive);
-                  EXPECT_EQ(runtime.map, -1);
+                  EXPECT_EQ(Client::Maps::Number(runtime.map), -1);
                   EXPECT_FALSE(runtime.guildBattle.soccer.active);
                   EXPECT_EQ(runtime.castleSiege.siegeBattleUi.clock.blink, 1);
                   EXPECT_EQ(runtime.castleSiege.siegeBattleUi.clock.hours, 3u);

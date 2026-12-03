@@ -4,6 +4,7 @@
 #include "Items/ItemsState.h"
 
 #include "Assets/FaunaModels.h"
+#include "Maps/MapId.h"
 #include "Models/Cloth.h"
 #include "Models/LogicalAccess.h"
 #include "Events/Crywolf/CameraTour.h"
@@ -51,7 +52,7 @@ namespace
 // 0x61ef04: 0x510f70 con −1, que solo deja vivo a uno con la clave 0xffff (Q-C212).
 constexpr std::int32_t NoKey = -1;
 // 0x4c24b3 y 0x4c2540: el mundo en curso en −1.
-constexpr std::int32_t NoMap = -1;
+constexpr Maps::MapId NoMap = Maps::NoMap;
 
 // 0x61eef0: objetos, pools, ítems del piso y personajes; conserva terreno y héroe publicado.
 Core::Expected<void, std::string> ReleaseTheGame(const Kernel::WorldEntryResources& resources)

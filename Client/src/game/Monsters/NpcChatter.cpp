@@ -37,7 +37,7 @@ constexpr std::int32_t LastTurnedSubtype = 0xd3;
 // 0x4fcd49: 0x42b40000 into +0x24 in Lorencia.
 constexpr float LorenciaTurn = 90.0f;
 // 0x4fc7dc: the 0x1cd does not talk on map 30.
-constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
 // 0x4fc846: +0x376 of the talking 0x20a.
 constexpr std::uint16_t TalkingNpcClass = 0x101;
 // 0x6c88b0: the 11 EUC-KR bytes that 0x4fcda2 compares with the name (+0x1d9) via strcmp.
@@ -108,7 +108,7 @@ bool HasTheMessageName(const Kernel::ActorState& actor)
     return actor.byte1e3 == MessageName[actor.name.size()] && actor.nameSpill[0] == std::byte{0};
 }
 
-bool TurnTheNpc(Kernel::ActorState& actor, std::int32_t map)
+bool TurnTheNpc(Kernel::ActorState& actor, Maps::MapId map)
 {
     if (actor.byte88 != NpcKind || (map != LorenciaMap && map != DeviasMap) ||
         actor.type != Tables::PlayerSkeletonModel || actor.subtype < FirstTurnedSubtype ||
@@ -126,7 +126,7 @@ Core::Expected<void, std::string> SayTheNpcLine(const Kernel::ActorState& actor,
     // 0x4fc7a4..0x4fc7b5
     if (context.random.Next() % 2 != 0)
         return {};
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     for (const NpcLine& line : NpcLines)
     {
         if (actor.type != line.type)

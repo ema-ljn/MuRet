@@ -529,7 +529,7 @@ Result StepThe155(ModelEffectsPass& pass, float brightness)
     if (actor.dying != 0 || Roll(pass, 4) != 0)
         return {};
     const glm::vec3 position = Scatter(pass);
-    constexpr std::int32_t Devias = 2;
+    constexpr Maps::MapId Devias = Maps::DeviasMap;
     if (pass.map == Devias)
         return Emit(pass, 0x508394, Particles::BreathParticle, 0, position, actor.angles, light);
     return Emit(pass, 0x508451, Particles::DustParticle, 0, position, actor.angles, light);
@@ -984,7 +984,7 @@ CaseResult StepTheKalimaHelper(ModelEffectsPass& pass)
 // 0x42de90(c, model), only in map 30 ([0x6c9dd0]), the table 0x42df78 over 0x42df64 from 0x19b.
 CaseResult StepTheCastleHelper(ModelEffectsPass& pass)
 {
-    constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+    constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
     if (pass.map != CastleMap)
         return false;
     Kernel::ActorState& actor = pass.actor;
@@ -1337,7 +1337,7 @@ Result StepTheCrywolfHelper(ModelEffectsPass& pass)
 // 0x42f550: the map 35 helper ends with 0, so 0x431470 also runs afterwards.
 Result StepTheKanturuHelper(ModelEffectsPass& pass)
 {
-    if (pass.map != 35)
+    if (pass.map != Maps::SecondCrywolfMap)
         return {};
     const auto action = pass.actor.animation.action;
     const float frame = pass.actor.animation.frame;

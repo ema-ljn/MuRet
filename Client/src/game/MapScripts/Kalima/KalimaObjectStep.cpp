@@ -78,13 +78,13 @@ std::uint8_t KalimaLevelOf(std::uint8_t characterClass, std::uint16_t level)
     constexpr std::array<std::uint16_t, 14> Lower{40, 131, 181, 231, 281, 331, 350, 20, 111, 161, 211, 261, 311, 350};
     constexpr std::uint16_t Upper = 999;
     constexpr std::uint8_t ClassMask = 7;
-    constexpr std::uint8_t Half = 7;
-    const auto base =
-        static_cast<std::size_t>((characterClass & ClassMask) == 3 || (characterClass & ClassMask) == 4 ? Half : 0);
-    for (std::uint8_t index = 0; index < Half; ++index)
+    constexpr std::uint8_t LevelsPerGroup = 7;
+    const auto base = static_cast<std::size_t>(
+        (characterClass & ClassMask) == 3 || (characterClass & ClassMask) == 4 ? LevelsPerGroup : 0);
+    for (std::uint8_t index = 0; index < LevelsPerGroup; ++index)
         if (level >= Lower[base + index] && level <= Upper)
             return static_cast<std::uint8_t>(index + 1);
-    return Half;
+    return LevelsPerGroup;
 }
 
 Core::Expected<std::int32_t, std::string> StepKalimaObjectPrelude(Kernel::WorldState& world, Models::ClothWorld& cloth)

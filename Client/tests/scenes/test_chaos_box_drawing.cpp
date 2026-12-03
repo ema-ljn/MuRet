@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Render/SpriteBatch.h"
 #include "Render/SpriteVertex.h"
@@ -211,7 +212,7 @@ TEST_F(ChaosBoxDrawingTest, TheUpgradeShowsItsNameRateAndTaxedPrice)
     {
         SCOPED_TRACE(map);
         Restart();
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().ui.npcWindowX = 0;
         Grids().chaosBox[0] = ItemState{.id = 0x0001, .occupied = 1};
         Grids().chaosBox[8] = ItemState{.id = 0x0001};
@@ -433,8 +434,8 @@ TEST_F(ChaosBoxDrawingTest, TheNativeDataPastTheRatesStillDrawsItsQuote)
 TEST_F(ChaosBoxDrawingTest, HighInvitationsReadTheLiveGlowMapAndCollapseGlobals)
 {
     Runtime().ui.glowDetail = 2;
-    Runtime().map = 3;
-    Runtime().objectCollapse = {.map = 18, .type = 77, .counter = 99, .delay = 1.25f};
+    Runtime().map = Client::Maps::MapId{3};
+    Runtime().objectCollapse = {.map = Client::Maps::MapId{18}, .type = 77, .counter = 99, .delay = 1.25f};
     Mix().mixKind = 2;
     const std::array<std::string_view, 6> expected{"mezcla: 2%",  "mezcla: 3%",  "mezcla: 77%",
                                                    "mezcla: 18%", "mezcla: 99%", "mezcla: 1067450368%"};

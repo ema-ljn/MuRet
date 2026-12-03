@@ -3,6 +3,7 @@
 #include "Audio/Playback.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Data/Terrain/TerrainGrid.h"
 #include "Models/LogicalAccess.h"
@@ -110,7 +111,7 @@ protected:
     Client::Kernel::WorldRuntime m_runtime = []
     {
         Client::Kernel::WorldRuntime runtime;
-        runtime.map = 0;
+        runtime.map = Client::Maps::MapId{0};
         return runtime;
     }();
     SceneId m_scene = SceneId::Game;
@@ -151,7 +152,7 @@ TEST_F(ActorStopTest, SafeZoneOrNoWeaponStands1Or2ForTheElf)
     for (const std::int32_t map : {0, 10, 30})
     {
         SCOPED_TRACE(map);
-        m_runtime.map = map;
+        m_runtime.map = Client::Maps::MapId{map};
         EXPECT_EQ(StandOf(armedSafe), 1);
         armedSafe.characterClass = 2;
         EXPECT_EQ(StandOf(armedSafe), 2);
@@ -161,7 +162,7 @@ TEST_F(ActorStopTest, SafeZoneOrNoWeaponStands1Or2ForTheElf)
     for (const std::int32_t map : {11, 23})
     {
         SCOPED_TRACE(map);
-        m_runtime.map = map;
+        m_runtime.map = Client::Maps::MapId{map};
         EXPECT_EQ(StandOf(armedSafe), 3);
     }
 }
@@ -326,7 +327,7 @@ TEST_F(ActorStopTest, FlyingMapsOfTheGameSceneAreAFrontier)
     for (const std::int32_t map : {7, 24, 29, 36})
     {
         SCOPED_TRACE(map);
-        m_runtime.map = map;
+        m_runtime.map = Client::Maps::MapId{map};
         m_scene = SceneId::Game;
         ActorState hero = UnarmedPlayer();
         const auto stopped = Stop(hero);
@@ -341,7 +342,7 @@ TEST_F(ActorStopTest, FlyingMapsOfTheGameSceneAreAFrontier)
     for (const std::int32_t map : {6, 8, 23, 30, 35, 37})
     {
         SCOPED_TRACE(map);
-        m_runtime.map = map;
+        m_runtime.map = Client::Maps::MapId{map};
         EXPECT_EQ(StandOf(UnarmedPlayer()), 1);
     }
 }

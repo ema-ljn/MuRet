@@ -3,6 +3,7 @@
 #include "Camera/GameCamera.h"
 #include "Core/Expected.h"
 #include "Core/IClock.h"
+#include "Maps/MapId.h"
 #include "Npc/NpcWindows.h"
 #include "Pathfinding/PathCell.h"
 #include "Protocol/Outgoing.h"
@@ -139,7 +140,7 @@ namespace Client::Scenes
 [[nodiscard]] Core::Expected<void, std::string> StepTheObjects(GameFrame& frame);
 // The object models of `map` (0x616ec0, WorldModels) and their textures, which the original reads in 0x61a560, on
 // loading; MuRet, the first time the draw or the step asks for them.
-[[nodiscard]] Core::Expected<void, std::string> LoadTheObjectModels(GameFrame& frame, std::int32_t map);
+[[nodiscard]] Core::Expected<void, std::string> LoadTheObjectModels(GameFrame& frame, Maps::MapId map);
 // The tiles and the grass of `map` on the GPU, which the original uploads in 0x61a560, on loading.
 [[nodiscard]] Core::Expected<void, std::string> UploadTheTiles(GameFrame& frame, std::uint8_t map);
 // The world pass's stages (0x637410, GameDrawStages.cpp's table), over the frame's canvas, trapezoid and pass.
@@ -189,7 +190,7 @@ Camera::GameCamera& CameraState(GameFrame& frame);
 // The world clock (0x5767b88) with the scene clock, in ms; without a clock, 0.
 [[nodiscard]] float WorldClockOf(const GameFrame& frame);
 // "mapa N", for the errors that name the map.
-[[nodiscard]] std::string MapText(std::int32_t map);
+[[nodiscard]] std::string MapText(Maps::MapId map);
 // Sending through the session's GameServer (Session::ServerSession::WorldSender); without a session, empty.
 [[nodiscard]] std::function<void(Protocol::Outgoing)> WorldSendOf(Session::ServerSession* session);
 // 0x5f93c0, the terrain height of the step's terrain with the camera's fixed height; empty without heights or

@@ -147,7 +147,7 @@ Core::Expected<void, std::string> DieInTheCastle(Kernel::ActorState& actor, cons
         Data::Terrain::CellIndex(static_cast<std::uint8_t>(*x & 0xff), static_cast<std::uint8_t>(*y & 0xff));
     const std::uint16_t wall = attributes->cells[cell];
     actor.byte1a1 = 0;
-    const std::int32_t map = runtime.map;
+    const Maps::MapId map = runtime.map;
     auto& random = combat.random;
     if (map >= FirstChaosCastleMap && map <= LastChaosCastleMap && (wall & FallWall) == FallWall)
     {
@@ -213,7 +213,7 @@ Core::Expected<void, std::string> ApplyDeath(const Protocol::Combat::Death& repl
     actor.dying = 1;
     actor.movement = 0;
     actor.deathSkill = reply.skill;
-    const std::int32_t map = world.Runtime().map;
+    const Maps::MapId map = world.Runtime().map;
     if (map >= FirstBloodCastleMap && map <= LastChaosCastleMap)
         return DieInTheCastle(actor, combat);
     actor.byte1a1 = 0;

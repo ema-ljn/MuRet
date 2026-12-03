@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
 #include "Models/LogicalAccess.h"
@@ -266,7 +267,7 @@ TEST_F(GameCharacterHudTest, TheKnightWindowDrawsItsQuadsTextsAndRandomsInLorenc
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Runtime().hud.characterX = 0;
         sprites.Begin(Screen640);
         text.texts.clear();
@@ -361,7 +362,7 @@ TEST_F(GameCharacterHudTest, TheDarkLordAddsTheCommandAndItsButtonsInLorenciaAnd
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         sprites.Begin(Screen640);
         text.texts.clear();
         random = CrtRandom{Seed};
@@ -684,7 +685,7 @@ TEST_F(GameCharacterHudTest, TheHudWithTheCharacterOpenSpendsItsRandomsInLorenci
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         random = CrtRandom{Seed};
         sprites.Begin(Screen640);
         const CrtRandom expected = Advanced(random, HudBaseDraws + PlainWindowCloses * Own);

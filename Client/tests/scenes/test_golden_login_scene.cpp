@@ -65,6 +65,7 @@
 #include "Terrain/TerrainState.h"
 #include "Session/ModuleStates.h"
 #include <memory>
+#include "Maps/MapId.h"
 #include "WorldObjects/WorldObjects.h"
 #include "Assets/WorldModels.h"
 
@@ -2015,7 +2016,7 @@ TEST_F(GoldenLoginWorld, AFailedLoginEntryRetainsItsTerrainBeforeDestruction)
     ASSERT_NE(state.Terrain(), nullptr);
     ASSERT_NE(state.Terrain()->heights, nullptr);
     ASSERT_NE(state.Terrain()->attributes, nullptr);
-    EXPECT_EQ(state.Map(), 55);
+    EXPECT_EQ(Client::Maps::Number(state.Map()), 55);
     EXPECT_EQ(Client::Terrain::TerrainHeightAt(*state.Terrain()->heights, *state.Terrain()->attributes, 50.0f, 50.0f,
                                                camera.fixedHeight),
               1200.0);
@@ -2061,7 +2062,7 @@ TEST_F(GoldenLoginWorld, ARecreatedSlotZeroSuppliesTheFirstLoginEmbersWithoutAno
         login.Leave();
     }
     ASSERT_NE(state.Terrain(), nullptr);
-    EXPECT_EQ(state.Map(), 55);
+    EXPECT_EQ(Client::Maps::Number(state.Map()), 55);
     Client::Tests::LoggedInSession online;
     ASSERT_NO_FATAL_FAILURE(online.LogIn());
     Client::Scenes::CharacterSelectScene selection(context, *m_data, m_models, &online.session,
@@ -2070,7 +2071,7 @@ TEST_F(GoldenLoginWorld, ARecreatedSlotZeroSuppliesTheFirstLoginEmbersWithoutAno
     online.ReceiveTheList({{0, "char0001"}});
     ASSERT_TRUE(state.ApplyCharacterList(*online.session.Characters(), camera, cameraInput).HasValue());
     EXPECT_EQ(cameraInput.hero.z, 1200.0f);
-    EXPECT_EQ(state.Map(), 55);
+    EXPECT_EQ(Client::Maps::Number(state.Map()), 55);
     RecordingFrameTarget selected;
     selection.Render(selected.BeginFrame(std::chrono::milliseconds{0}), 0.0f);
     selected.Present();
@@ -2078,7 +2079,7 @@ TEST_F(GoldenLoginWorld, ARecreatedSlotZeroSuppliesTheFirstLoginEmbersWithoutAno
     EXPECT_FALSE(state.IsInitialized());
     selection.Step(Client::Input::InputState{});
     ASSERT_TRUE(state.IsInitialized());
-    EXPECT_EQ(state.Map(), 54);
+    EXPECT_EQ(Client::Maps::Number(state.Map()), 54);
     selection.Render(selected.BeginFrame(std::chrono::milliseconds{40}), 0.0f);
     selected.Present();
     EXPECT_EQ(cameraInput.hero.z, Client::FrontEnd::CharacterSlotHeight);

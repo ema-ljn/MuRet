@@ -16,6 +16,7 @@
 #include "Ui/Widget.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/GameHudContexts.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SceneDataFiles.h"
@@ -168,7 +169,7 @@ protected:
     void Enter(std::int32_t map, std::uint8_t stage)
     {
         world->Runtime() = Client::Kernel::WorldRuntime{};
-        world->Runtime().map = map;
+        world->Runtime().map = Client::Maps::MapId{map};
         world->Runtime().crywolf.stage = stage;
     }
 

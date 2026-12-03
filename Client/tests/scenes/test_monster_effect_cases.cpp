@@ -25,6 +25,7 @@
 
 #include <glm/ext/vector_float3.hpp>
 
+#include "Maps/MapId.h"
 #include "support/PlayerActors.h"
 
 #include <gtest/gtest.h>
@@ -78,7 +79,7 @@ protected:
                                                 .particles = &m_world->Particles(),
                                                 .sprites = &m_sprites,
                                                 .worldClock = m_clock,
-                                                .map = map,
+                                                .map = Client::Maps::MapId{map},
                                                 .groundMarks = m_groundMarks,
                                                 .dynamicLighting = &m_light.Lighting(),
                                                 .faunaModels = &m_faunaModels};

@@ -2,9 +2,9 @@
 
 #include "Core/Expected.h"
 #include "GameApi.h"
+#include "Maps/MapId.h"
 
 #include <cstddef>
-#include <cstdint>
 #include <string>
 
 namespace Client::Actors
@@ -32,7 +32,7 @@ struct MonstersState;
 // 0x4fcd0c..0x4fcd55: with +0x88 at 4, on maps 0 and 2, the 0x20a with subtype 0xd1 to 0xd3 faces a fixed way (+0x1c
 // and +0x20 at 0, and +0x24 at 90 on 0 and at 0 on 2). Returns whether it turned: the local that 0x4fce47 reads at the
 // end.
-[[nodiscard]] GAME_API bool TurnTheNpc(Kernel::ActorState& actor, std::int32_t map);
+[[nodiscard]] GAME_API bool TurnTheNpc(Kernel::ActorState& actor, Maps::MapId map);
 
 // 0x4fc790(c, o) from 0x4fcd60: with +0x88 at 4, one rand() and, if even, the type's message: 0x1cd (type 253) outside
 // map 30 Text 1974, 0x1d3 (242) 1975, 0x1d5 (241) 1976 and the 0x20a with +0x376 at 0x101 (257) 1827. Without the text,

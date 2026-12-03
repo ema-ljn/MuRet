@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
 #include "Tables/TextTable.h"
@@ -159,7 +160,7 @@ protected:
     {
         m_sprites.Begin(Screen640);
         Client::Kernel::WorldRuntime& runtime = Runtime();
-        runtime.map = GetParam();
+        runtime.map = Client::Maps::MapId{GetParam()};
         runtime.ui.field78abb28 = 0;
         runtime.ui.field78abb2c = HoveredSlot;
         for (std::int32_t& bold : Lines().bold)

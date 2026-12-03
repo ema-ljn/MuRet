@@ -50,7 +50,7 @@ constexpr int TalkingNpcSpan = 16;    // 0x4fcc9f
 constexpr int TalkingNpcResting = 12; // 0x4fccab
 
 // 0x42d893..0x42d8c5: map 30 and the byte table 0x42d9f8 over the jump table 0x42d9e8, with +0x376 − 221.
-constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
 constexpr std::uint32_t CarriedFlag = 0x20000; // 0x42d99d
 
 bool IsOneOf(std::span<const std::uint8_t> values, std::uint8_t value)

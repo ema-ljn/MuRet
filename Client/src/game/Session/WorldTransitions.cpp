@@ -73,12 +73,12 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
                                                     IWorldTransitionPublisher& publisher)
 {
     const auto oldMap = resources.world.Runtime().map;
-    if (oldMap == map)
+    if (oldMap == Maps::MapId{map})
         return {};
     if (auto loaded = LoadTransitionMap(map, playerKey, resources); !loaded.HasValue())
         return loaded;
     const auto loadedMap = resources.world.Runtime().map;
-    constexpr std::int32_t Crywolf = 34;
+    constexpr Maps::MapId Crywolf = Maps::CrywolfMap;
     if (loadedMap == Crywolf)
         publisher.RequestCrywolfState();
     if (IsChaosCastle(oldMap) || IsChaosCastle(loadedMap))
@@ -200,7 +200,7 @@ Core::Expected<void, std::string> ChangeRegenMap(const Protocol::Movement::Regen
                                                  Kernel::ActorState& hero, const Kernel::WorldEntryResources& resources)
 {
     const auto oldMap = resources.world.Runtime().map;
-    if (oldMap == reply.map)
+    if (oldMap == Maps::MapId{reply.map})
         return {};
     if (auto loaded = LoadTransitionMap(reply.map, playerKey, resources); !loaded.HasValue())
         return loaded;

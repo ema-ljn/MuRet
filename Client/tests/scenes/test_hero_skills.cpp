@@ -32,6 +32,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/LentWorld.h"
 #include "support/PlayerActors.h"
 #include "support/TableFiles.h"
@@ -144,7 +145,7 @@ struct SkillHero
     explicit SkillHero(std::uint8_t skill, std::uint8_t heroClass = Knight, std::int32_t map = 0)
     {
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         auto& hero = Hero();
         hero.alive = true;

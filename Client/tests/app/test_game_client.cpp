@@ -1,5 +1,6 @@
 #include "App/GameClient.h"
 
+#include "Maps/MapId.h"
 #include "Scenes/ILoopClient.h"
 #include "Core/Expected.h"
 #include "Core/ILogSink.h"
@@ -138,7 +139,7 @@ TEST_F(GameClientTest, TheFrameClearsWithTheMapsColor)
     Scenes::ILoopClient& loop = client.Loop();
     const auto background = [&](std::int32_t map)
     {
-        client.World().Runtime().map = map;
+        client.World().Runtime().map = Client::Maps::MapId{map};
         loop.Render(0.0f);
         return m_frame.frames.back().background;
     };

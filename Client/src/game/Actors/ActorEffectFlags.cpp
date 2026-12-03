@@ -331,7 +331,7 @@ Core::Expected<void, std::string> ApplyEffectFlags(Kernel::ActorState& actor, st
     return {};
 }
 
-void ApplyCastleSiegeFlags(Kernel::ActorState& actor, std::uint32_t flags, std::int32_t map)
+void ApplyCastleSiegeFlags(Kernel::ActorState& actor, std::uint32_t flags, Maps::MapId map)
 {
     using Maps::CastleSiegeMap;
     if (map != CastleSiegeMap)

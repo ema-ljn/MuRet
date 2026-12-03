@@ -5,6 +5,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Input/InputState.h"
 #include "Network/Delivery.h"
@@ -152,7 +153,7 @@ protected:
     WarehouseKeypadTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        m_world->Runtime().map = GetParam();
+        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
         // A made-up shuffled keypad.
         Runtime().warehouseLock.keypad = {7, 3, 9, 0, 5, 1, 8, 2, 6, 4};
     }

@@ -259,11 +259,11 @@ test files that copied them.
 
 **Branch** `refactor/ar6.3-map-id`, on AR6.2.
 
-- [ ] The inventory of every map representation and the operation at each boundary (master plan, Epic AR6): the
+- [x] The inventory of every map representation and the operation at each boundary (master plan, Epic AR6): the
       signed runtime map, the packet's byte, the banner's 16 bits, the folder numbers and the byte comparisons a type
       does not catch.
-- [ ] `enum class MapId : std::int32_t {}` with the same names; tests keep the original's literal values.
-- [ ] The float constants still named by their number take `Math/FloatConstants.h`'s names where type and initializer
+- [x] `enum class MapId : std::int32_t {}` with the same names; tests keep the original's literal values.
+- [x] The float constants still named by their number take `Math/FloatConstants.h`'s names where type and initializer
       are token-identical; `named-values.tsv` matches by type (named-values plan, Task 9).
 
 ### AR6.4 (design): each module its state

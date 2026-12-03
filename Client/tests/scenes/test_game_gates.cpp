@@ -3,6 +3,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/GateRecord.h"
 #include "Tables/GateTable.h"
 #include "Movement/GateDecision.h"
@@ -56,7 +57,7 @@ struct Harness
     explicit Harness(std::initializer_list<std::pair<std::size_t, GateRecord>> records = {{23, Entry}})
         : gates(GateTableBytes(records))
     {
-        world->Runtime().map = 0;
+        world->Runtime().map = Client::Maps::MapId{0};
         world->Actors()[0].cellX = 11;
         world->Actors()[0].cellY = 21;
         world->OwnCharacter().level = 10;

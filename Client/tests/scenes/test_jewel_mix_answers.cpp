@@ -12,6 +12,7 @@
 #include "Kernel/WorldState.h"
 #include "Ui/MessageArea.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
 #include "support/SameBytes.h"
@@ -57,7 +58,7 @@ struct Stage
     explicit Stage(std::int32_t map, std::int32_t mode)
     {
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.dialogs.current = WaitingDialog;
         Client::ChaosMix::ChaosMixState& mix = runtime.chaosMix;
         mix.field6e5798 = 1;

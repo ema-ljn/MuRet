@@ -25,6 +25,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/RegisteredPanel.h"
 #include "support/SameBytes.h"
@@ -114,7 +115,7 @@ public:
     explicit PetTrainer(std::int32_t map, std::int32_t mode = Client::PetTrainer::TrainerRecoveryMode)
     {
         auto& runtime = world->Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.panels.delegated.trainer = mode;
         runtime.panels.delegated.field724584 = 7;
         runtime.items.field78abb10 = 1;

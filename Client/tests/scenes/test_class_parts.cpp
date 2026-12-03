@@ -8,6 +8,7 @@
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldRuntime.h"
 
+#include "Maps/MapId.h"
 #include "support/PlayerActors.h"
 
 #include <gtest/gtest.h>
@@ -73,7 +74,7 @@ protected:
     Client::Kernel::WorldRuntime m_runtime = []
     {
         Client::Kernel::WorldRuntime runtime;
-        runtime.map = 0;
+        runtime.map = Client::Maps::MapId{0};
         return runtime;
     }();
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();

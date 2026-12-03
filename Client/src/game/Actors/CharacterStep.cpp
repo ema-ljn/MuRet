@@ -69,15 +69,15 @@ namespace
 // 0x50919a and 0x5091c8: the two loops of 0x508f00 walk 400 records (0x69780 / 0x438); not record 401.
 constexpr std::size_t SteppedCharacters = 400;
 // 0x412162: on map 30 (0x1e), 0x412140 builds the siege panel.
-constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
 constexpr Terrain::TerrainPolygon BssTrapezoid{};
 constexpr std::string_view NoHooks = "0x508f00: no character step hooks (Session::CharacterStepHooks)";
 
 // 0x4fd603: the type that passes its name and level to 0x4381f0.
 constexpr std::uint16_t NamedType = 0xc5;
 // 0x4fbe2e..0x4fbe41: 0x4fbe10 runs only on maps 18 to 23.
-constexpr std::int32_t FirstCellReportMap = 18;
-constexpr std::int32_t LastCellReportMap = 23;
+constexpr Maps::MapId FirstCellReportMap = Maps::FirstChaosCastleMap;
+constexpr Maps::MapId LastCellReportMap = Maps::LastChaosCastleMap;
 // 0x4fb910 and 0x505425: the type that falls and turns in 0x4fb380 and that 0x52f360 then follows.
 constexpr std::uint16_t FallingType = 0xf1;
 // 0x4fb3c7..0x4fb3d9: the slide of +0x399 moves a fifth (0x6b8854) of the way per step, and the jumping 0x186 0.07f
@@ -152,8 +152,8 @@ constexpr std::array<HandLight, 5> HandLights{
     HandLight{.model = 0x61f, .color = DimHandLight, .radius = 2},
 };
 // 0x506d01 and 0x506d8b: the maps of the 0x20a case with effects.
-constexpr std::int32_t ClockEffectMap = 7;
-constexpr std::int32_t RandomEffectMap = 9;
+constexpr Maps::MapId ClockEffectMap = Maps::AtlansMap;
+constexpr Maps::MapId RandomEffectMap = Maps::DevilSquareMap;
 // 0x506e5d..0x506e63 and 0x506f62: the 0x20a actions with effects.
 constexpr std::uint8_t FirstEffectAction = 0x44;
 constexpr std::uint8_t SecondEffectAction = 0x45;
@@ -162,9 +162,9 @@ constexpr std::uint8_t BoneEffectAction = 0x96;
 constexpr std::array<std::uint8_t, 7> KalimaParticleActions{0x20, 0x21, 0x1d, 0x15, 0x1e, 0x1f, 0x4b};
 using Maps::IsKalimaMap;
 
-std::string MapText(std::int32_t map)
+std::string MapText(Maps::MapId map)
 {
-    return "mapa " + std::to_string(map);
+    return "mapa " + std::to_string(Maps::Number(map));
 }
 
 template <std::size_t N> bool IsOneOf(const std::array<std::uint8_t, N>& actions, std::uint8_t action)
@@ -656,7 +656,7 @@ Core::Expected<void, std::string> DieAgain(Kernel::ActorState& actor, const Char
         if (auto died = context.hooks->SetActorDie(actor, context); !died.HasValue())
             return died;
     }
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     using Maps::FirstBloodCastleMap;
     using Maps::LastBloodCastleMap;
     if (map >= FirstBloodCastleMap && map <= LastBloodCastleMap && actor.byte1a1 != 0)
@@ -1153,7 +1153,7 @@ Core::Expected<void, std::string> StepTheEffects(Kernel::ActorState& actor, std:
     // 0x506cac..0x506cf1: rand() & 7, unconditional, and the case of type − 0x152. With another model, its case or the
     // helpers of 0x5085db (Monsters::StepTheModelEffects); 0x50862f..0x508801 belong to the 0x20a, which falls into
     // 0x506cf8 (it looks at map 7 only in scene 5) and does not read the rand() (*static*, Q-C207).
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     if (!player)
     {
         return context.hooks->StepTheModelEffects(actor, slot, *skeleton, context);

@@ -57,14 +57,14 @@ namespace Client::Scenes
 namespace
 {
 // 0x5fc33e: map 7 has no grass pass (its water goes with 0x5fa4b0, Terrain::DrawTerrainCell).
-constexpr std::int32_t AnimatedWaterMap = 7;
+constexpr Maps::MapId AnimatedWaterMap = Maps::AtlansMap;
 // 0x6374bb
-constexpr std::int32_t WithoutTerrainMap = 10;
+constexpr Maps::MapId WithoutTerrainMap = Maps::IcarusMap;
 // 0x5f8928..0x5f8947: 0x6c9d58, the grass pass, stays at 0 on maps 18 to 23 and on 30.
-constexpr std::int32_t FirstWithoutGrassMap = 18;
-constexpr std::int32_t LastWithoutGrassMap = 23;
+constexpr Maps::MapId FirstWithoutGrassMap = Maps::FirstChaosCastleMap;
+constexpr Maps::MapId LastWithoutGrassMap = Maps::LastChaosCastleMap;
 // 0x63741d: on map 30 the draw sets or removes the fog (0x42b0a0).
-constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
 // 0x42b0a0 with the color 0x63746b..0x63747a builds on the stack, (0, 0, 0): glFogf(GL_FOG_MODE, GL_LINEAR), from
 // 2000 (0x44fa0000) to 2700 (0x4528c000).
 constexpr Render::ModelFog CastleSiegeFog{.color = glm::vec3(0.0f), .start = 2000.0f, .end = 2700.0f};
@@ -91,7 +91,7 @@ bool HeroInTheCastleSiegeFog(const Kernel::WorldState& world)
 }
 
 // 0x5f8928..0x5f8947: 0x6c9d58, which 0x5f87b0 turns on outside maps 18 to 23 and 30.
-bool HasTheGrassPass(std::int32_t map)
+bool HasTheGrassPass(Maps::MapId map)
 {
     return !(map >= FirstWithoutGrassMap && map <= LastWithoutGrassMap) && map != CastleMap;
 }
@@ -126,7 +126,7 @@ float FrameMillisecondsOf(const Render::Frame::SceneCanvas& canvas)
 Core::Expected<void, std::string> DrawTheTerrainCells(GameFrame& frame, const Terrain::TerrainView& view)
 {
     Render::Frame::SceneCanvas& canvas = *frame.canvas;
-    const std::int32_t map = frame.context.world->Runtime().map;
+    const Maps::MapId map = frame.context.world->Runtime().map;
     const Terrain::TerrainPolygon& polygon = frame.drawPolygon;
     if (Maps::IsChaosCastle(map))
     {
@@ -173,7 +173,7 @@ Core::Expected<void, std::string> DrawTheTerrainCells(GameFrame& frame, const Te
 // pass.
 Core::Expected<void, std::string> DrawTheGrass(GameFrame& frame, const Terrain::TerrainView& view)
 {
-    const std::int32_t map = frame.context.world->Runtime().map;
+    const Maps::MapId map = frame.context.world->Runtime().map;
     if (!HasTheGrassPass(map) || map == AnimatedWaterMap)
         return {};
     const Terrain::TerrainGrass grass{.heights = frame.tiles.GrassHeights(),
@@ -215,7 +215,7 @@ Core::Expected<void, std::string> DrawTheGroundMarks(GameFrame& frame)
 }
 
 // 0x6374ce: the maps whose .obj objects MuRet draws: 0 to 4, 6 to 23, 30, 31, 33, 34 and Kalima.
-bool HasTheObjectCases(std::int32_t map)
+bool HasTheObjectCases(Maps::MapId map)
 {
     return (map >= LorenciaMap && map <= LostTowerMap) || (map >= ArenaMap && map <= Maps::LastChaosCastleMap) ||
            map == CastleMap || map == LandOfTrialsMap || map == AidaMap || map == CrywolfMap || Maps::IsKalimaMap(map);
@@ -393,7 +393,7 @@ StageResult DrawTheTerrainPass(GameFrame& frame)
 
 StageResult DrawTheObjects(GameFrame& frame)
 {
-    const std::int32_t map = frame.context.world->Runtime().map;
+    const Maps::MapId map = frame.context.world->Runtime().map;
     // 0x6374ce: 0x6046a0, the .obj objects per sector.
     const bool knownObjects = HasTheObjectCases(map);
     if (!knownObjects &&
@@ -417,7 +417,7 @@ StageResult DrawTheObjects(GameFrame& frame)
 StageResult DrawTheGroundEffects(GameFrame& frame)
 {
     Render::Frame::SceneCanvas& canvas = *frame.canvas;
-    const std::int32_t map = frame.context.world->Runtime().map;
+    const Maps::MapId map = frame.context.world->Runtime().map;
     // 0x6374d3: 0x52dc20, the ground effects, on 0x518cf0's table (WorldMap's).
     if (auto ground = frame.groundEffects.Draw(
             canvas.models, FrameEffects(frame).Effects(),

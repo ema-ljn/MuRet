@@ -5,6 +5,7 @@
 #include "Audio/SoundId.h"
 #include "GameApi.h"
 #include "Kernel/ISoundRequests.h"
+#include "Maps/MapId.h"
 #include "Render/PackedColor.h"
 #include "Render/Text/FontSet.h"
 #include "Render/Text/TextStyle.h"
@@ -313,7 +314,7 @@ struct GAME_API WorldRuntime : RuntimeModules
     // writes the game's (06, "La entrada al mundo", step 1 and row 1).
     // The −1 before the first write is the one MuRet already used; the original's initial value is unread. With −1,
     // 0x511290 does not add the pet's shift (06, CL7.3 B).
-    std::int32_t& map;
+    Maps::MapId& map;
     CastleSiegeFlags& castleFlags;
     GuildBattle& guildBattle;
     // The NPC windows' grids (the shop's and the warehouse's, the chaos box and the trainer's box) and the chaos box's

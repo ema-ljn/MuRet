@@ -453,7 +453,7 @@ bool PanelRegistry::CanOpen(PanelId id)
         return false;
     if (const auto beside = std::ranges::find(OpensOnlyBeside, id, &KeptOpen::id); beside != OpensOnlyBeside.end())
         return IsOpen(beside->kept);
-    const std::int32_t map = m_world.Runtime().map;
+    const Maps::MapId map = m_world.Runtime().map;
     return (id != FriendsPanel && id != CommandsPanel) || map < FirstChaosCastleMap || map > LastChaosCastleMap;
 }
 

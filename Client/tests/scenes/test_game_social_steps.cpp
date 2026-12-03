@@ -3,6 +3,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/TextTable.h"
 #include "Input/InputState.h"
 #include "Network/Delivery.h"
@@ -92,7 +93,7 @@ class GameSocialStepsTest : public ::testing::TestWithParam<std::int32_t>
 protected:
     GameSocialStepsTest()
     {
-        Runtime().map = GetParam();
+        Runtime().map = Client::Maps::MapId{GetParam()};
         Runtime().panels.trade = 1;
         Runtime().hud.tradeX = 0x104;
         Runtime().hud.tradeY = 0;

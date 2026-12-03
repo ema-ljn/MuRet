@@ -30,6 +30,7 @@
 #include "Camera/GameCamera.h"
 #include "Effects/ModelEffects.h"
 
+#include "Maps/MapId.h"
 #include "support/DamageCreators.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
@@ -219,7 +220,7 @@ TEST(MovementRepliesTest, AChosenCrywolfAltarAlsoClearsTheGoalOfAnotherWalk)
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<Replies>();
         tested->states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{map};
         tested->world.Runtime().crywolf.stage = 4;
         tested->world.Runtime().chosenNpc.index = 9;
         tested->world.Actors()[9].type = 0x206;
@@ -518,7 +519,7 @@ TEST(MovementRepliesTest, TheJumpingMonsterTakesTheActionsOfItsLoadedModel)
     {
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<Replies>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{map};
         MovementModels fauna;
         tested->states.assets.fauna.Bind(&fauna);
         auto& other = tested->world.Actors()[8];

@@ -23,6 +23,7 @@
 #include "Ui/MessageArea.h"
 #include "Camera/GameCamera.h"
 
+#include "Maps/MapId.h"
 #include "support/ItemFiles.h"
 #include "support/LetterMeasure.h"
 #include "support/MinimumSize.h"
@@ -98,7 +99,7 @@ protected:
     PersonalShopsTest()
     {
         WorldState& world = *m_world;
-        world.Runtime().map = GetParam();
+        world.Runtime().map = Client::Maps::MapId{GetParam()};
         world.Runtime().hero = Hero;
         Place(Hero, HeroKey, "Tejon", 1);
         Place(Seller, SellerKey, "Brezal", 1);

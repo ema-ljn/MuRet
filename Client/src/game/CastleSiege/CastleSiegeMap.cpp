@@ -19,7 +19,7 @@ Core::Expected<void, std::string> SetTheSiegeActive(std::uint8_t value, Kernel::
     Kernel::WorldRuntime& runtime = world.Runtime();
     runtime.castleFlags.previousSiegeActive = runtime.castleFlags.siegeActive;
     runtime.castleFlags.siegeActive = value != 0;
-    constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+    constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
     if (runtime.map != CastleMap)
         return {};
     if (terrain == nullptr)
@@ -31,8 +31,8 @@ Core::Expected<void, std::string> SetTheSiegeActive(std::uint8_t value, Kernel::
         dataRoot, Folder, runtime.castleFlags.siegeActive ? WarAttributes : PeaceAttributes, *terrain,
         runtime.fatalDataMessage);
     const auto light = Terrain::ReloadWorldTerrainLight(
-        dataRoot, Folder, runtime.castleFlags.siegeActive ? "TerrainLight2" : "TerrainLight", CastleMap, *terrain,
-        runtime.fatalDataMessage);
+        dataRoot, Folder, runtime.castleFlags.siegeActive ? "TerrainLight2" : "TerrainLight", Maps::LowByte(CastleMap),
+        *terrain, runtime.fatalDataMessage);
     runtime.castleFlags.siegeMusicTime = 0.0f;
     if (!attributes.HasValue())
         return attributes;

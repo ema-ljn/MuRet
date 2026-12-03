@@ -82,8 +82,8 @@ using Maps::SeventhKalimaMap;
 
 // In the safe zone of maps 11 to 23 the weapon's action is chosen; outside that range, the unarmed one
 // (0x4f2c16..0x4f2c1e).
-constexpr std::int32_t FirstArmedSafeMap = 11;
-constexpr std::int32_t LastArmedSafeMap = 23;
+constexpr Maps::MapId FirstArmedSafeMap = Maps::FirstBloodCastleMap;
+constexpr Maps::MapId LastArmedSafeMap = Maps::LastChaosCastleMap;
 
 // 0x4f2c4c: byte +0x1e of the weapon's Item.bmd record (Kernel::ItemState::byte0a).
 constexpr std::size_t WeaponMarkOffset = 0x1e;
@@ -138,7 +138,7 @@ bool IsLeftGroup4(int model)
     return (model >= 0xa12 && model < 0xa19) || model == 0xa23 || model == 0xa26 || model == 0xa27;
 }
 
-bool IsFlyingMap(std::int32_t map)
+bool IsFlyingMap(Maps::MapId map)
 {
     return map == AtlansMap || (map >= FirstKalimaMap && map <= LastKalimaMap) || map == SeventhKalimaMap;
 }
@@ -175,7 +175,7 @@ Core::Expected<std::uint8_t, std::string> ByMark(int right, const Tables::ItemTa
 }
 
 // 0x4f2bf6..0x4f2d82: with the feet on the ground, by the weapons.
-Core::Expected<std::uint8_t, std::string> GroundStand(const Kernel::ActorState& actor, std::int32_t map,
+Core::Expected<std::uint8_t, std::string> GroundStand(const Kernel::ActorState& actor, Maps::MapId map,
                                                       const Tables::ItemTable* items)
 {
     const int right = Signed(actor.hands[0].model);

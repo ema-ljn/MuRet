@@ -22,6 +22,7 @@
 #include "CastleSiege/SiegePanelState.h"
 #include "Tooltips/SkillTooltip.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/RecordingTextDrawer.h"
 #include "support/SameBytes.h"
@@ -179,7 +180,7 @@ CrtRandom After(CrtRandom random, std::int32_t count)
 TEST_F(SiegeUiTest, TheGuildPostSelectsAndPreservesTheSamePanelObject)
 {
     auto& runtime = world->Runtime();
-    runtime.map = 30;
+    runtime.map = Client::Maps::MapId{30};
     runtime.guild.heroGuildIndex = 0;
     constexpr std::array<std::array<std::uint8_t, 2>, 5> posts{{{0xff, 0}, {0, 1}, {0x20, 1}, {0x40, 1}, {0x80, 2}}};
     for (const auto& [post, kind] : posts)
@@ -198,7 +199,7 @@ TEST_F(SiegeUiTest, TheGuildPostSelectsAndPreservesTheSamePanelObject)
     runtime.guild.heroGuildStatus = 0x12;
     ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime).HasValue());
     EXPECT_EQ(runtime.castleSiege.siegePanelKind, 2);
-    runtime.map = 2;
+    runtime.map = Client::Maps::MapId{2};
     ASSERT_TRUE(Client::CastleSiege::RefreshTheSiegePanel(runtime).HasValue());
     EXPECT_FALSE(runtime.castleSiege.siegePanelKind.has_value());
 }
@@ -206,7 +207,7 @@ TEST_F(SiegeUiTest, TheGuildPostSelectsAndPreservesTheSamePanelObject)
 TEST_F(SiegeUiTest, OnlyTheGuildMasterWithoutUnionOrLeadingItsUnionGetsTheCommanderPanel)
 {
     auto& runtime = world->Runtime();
-    runtime.map = 30;
+    runtime.map = Client::Maps::MapId{30};
     runtime.guild.heroGuildIndex = 0;
     runtime.guild.heroGuildStatus = 0x80;
     auto& guild = runtime.guild.table[0];
@@ -470,7 +471,7 @@ TEST_F(SiegeUiTest, TheClockUsesOneMinuteBorrowAndTheOriginalTickWrap)
 {
     auto& runtime = world->Runtime();
     runtime.castleFlags.siegeActive = true;
-    runtime.map = 30;
+    runtime.map = Client::Maps::MapId{30};
     Client::CastleSiege::ResetSiegeClock(runtime);
     Client::CastleSiege::SetSiegeClock(runtime, 0, 0, 0xfffffff0u);
     auto context = DrawContext();

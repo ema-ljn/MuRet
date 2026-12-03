@@ -1,6 +1,7 @@
 #include "Party/GamePartyWindow.h"
 
 #include "Core/Expected.h"
+#include "Maps/MapId.h"
 #include "Math/X87.h"
 #include "Protocol/Party/Party.h"
 #include "Render/PackedColor.h"
@@ -303,7 +304,7 @@ Core::Expected<void, std::string> DrawTheMembers(Ui::GameHudContext& context, st
         Ui::WindowDrawing::DrawText(context, x + MemberLeft, row + y + MemberNameTop, NameView(slot.name));
         hud.textColors = MemberDataColors;
         Ui::WindowDrawing::SelectFont(context, FontKind::Normal);
-        auto map = TextOf(context, Maps::MapNameText(slot.map), "0x5f0ec8");
+        auto map = TextOf(context, Maps::MapNameText(Maps::MapId{slot.map}), "0x5f0ec8");
         if (!map.HasValue())
             return Core::Unexpected(std::move(map).Error());
         Ui::WindowDrawing::DrawText(context, x + MemberLeft, row + y + MemberMapTop, map.Value());

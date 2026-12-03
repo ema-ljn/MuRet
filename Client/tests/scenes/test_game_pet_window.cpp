@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/SkillTable.h"
 #include "Tables/TextTable.h"
 #include "Models/LogicalAccess.h"
@@ -148,7 +149,7 @@ protected:
     GamePetWindowTest() : m_world(std::make_unique<WorldState>()), m_text(m_sprites)
     {
         m_sprites.Begin(Screen640);
-        Runtime().map = GetParam();
+        Runtime().map = Client::Maps::MapId{GetParam()};
         Own().equipment[0].id = Client::Kernel::EmptyOwnItemId;
     }
 

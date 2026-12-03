@@ -29,6 +29,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/LentWorld.h"
 #include "support/PlayerActors.h"
 #include "support/SameBytes.h"
@@ -133,7 +134,7 @@ struct ArrowWorld
 {
     explicit ArrowWorld(std::int32_t map)
     {
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Runtime().hero = HeroSlot;
         world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().ClearEquipmentForEntry();

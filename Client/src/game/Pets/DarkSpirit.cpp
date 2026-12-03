@@ -49,7 +49,7 @@ constexpr double FarSquared = 409600.0;
 constexpr int TurnSpan = 15;
 constexpr double TurnBase = 5.0;
 // 0x417c95: the flight height over the owner, 350 on map 0x37 and 250 on the others (Q-C131), and the upper margin.
-constexpr std::uint8_t LoginMap = Maps::LoginMap;
+constexpr std::uint8_t LoginMap = Maps::LowByte(Maps::LoginMap);
 // 0x417c95 compares the pet word with 0x1a04, the Dark Horse's index (13, 4), not its model (0x1c16): with the 0x512a30
 // equipment it never matches (Q-C413).
 constexpr std::uint16_t HorseIndex = 0x1a04;
@@ -69,7 +69,7 @@ constexpr int FarBase = 128;
 constexpr int ClimbSpan = 64;
 constexpr int ClimbCenter = 32;
 constexpr double Tenth = Math::TenthAsDouble;
-constexpr double MinusTenth = static_cast<double>(-0.1f);
+constexpr double MinusTenth = -Math::TenthAsDouble;
 constexpr double Half = Math::HalfAsDouble;
 constexpr float FastBelow = -12.0f;
 constexpr int ShoutSpan = 100;

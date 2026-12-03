@@ -25,6 +25,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
 #include "support/GoldenDir.h"
 #include "support/PlayerActors.h"
@@ -163,7 +164,7 @@ TEST(CameraTourTest, TheSecondStageStartsTheTourFiveSecondsLater)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Tour>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{map};
         CameraTour& tour = tested->State();
         tour.stage = 2;
         ASSERT_TRUE(tested->Step(1000).HasValue());
@@ -246,7 +247,7 @@ TEST(CameraTourTest, TheCameraLeavesFromTheHeroAndArrivesAtTheCell)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Tour>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{map};
         tested->withResources = false;
         const glm::vec3 hero{CellCenter(0x71), CellCenter(0xe8) - 900.0f, 50.0f};
         tested->world.Actors()[0].position = hero;
@@ -354,7 +355,7 @@ TEST(CameraTourTest, TheScriptActorsTurnThenWalkToTheirCell)
     {
         SCOPED_TRACE(map);
         auto tested = std::make_unique<Tour>();
-        tested->world.Runtime().map = map;
+        tested->world.Runtime().map = Client::Maps::MapId{map};
         tested->Running(1, true, 4);
         ActorState& there = tested->ScriptActor(1, 10000, {0x72 * 100 + 20.0f, 0xea * 100 + 70.0f, 0.0f}, 45.0f);
         ActorState& turning = tested->ScriptActor(2, 0x2711, {CellCenter(0x70), CellCenter(0xe8) - 500.0f, 0.0f});
@@ -435,7 +436,7 @@ protected:
         EXPECT_TRUE(loaded.HasValue()) << loaded.Error();
         if (loaded.HasValue())
             tour->states.terrain.current = std::move(loaded).Value();
-        tour->world.Runtime().map = map;
+        tour->world.Runtime().map = Client::Maps::MapId{map};
         tour->dataRoot = m_dataRoot;
         return tour;
     }

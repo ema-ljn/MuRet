@@ -11,6 +11,7 @@
 #include "WorldObjects/WorldObjectsState.h"
 
 #include "Kernel/LoopTiming.h"
+#include "Maps/MapId.h"
 #include "Music/Tracks.h"
 #include "Audio/Playback.h"
 #include "FrontEnd/ServerAddress.h"
@@ -272,9 +273,9 @@ constexpr int NoSlot = -1;
 } // namespace
 
 // The dragon: only on map 55, and its owner, the 0xb4 that 0x616ec0 creates (0x6188ae).
-constexpr std::uint8_t DragonMap = 0x37;
+constexpr std::uint8_t DragonMap = Maps::LowByte(Maps::LoginMap);
 // The login map (World56), the one of 0x530490's embers.
-constexpr std::uint8_t EmberMap = 0x37;
+constexpr std::uint8_t EmberMap = Maps::LowByte(Maps::LoginMap);
 constexpr glm::vec3 DragonOwnerPosition{5600.0f, 23000.0f, 0.0f};
 
 // The login's object models: the world's and the logo (0xa2), which the original's table keeps together with the
@@ -592,7 +593,7 @@ StageResult LoginScene::LoadTheWorld(EnterFrame& /*entry*/)
     if (m_context.selection != nullptr)
     {
         // The previous loan stops being valid before the tables are destroyed or replaced.
-        m_context.selection->BorrowTerrain(m_world ? m_world->map : EmberMap, nullptr);
+        m_context.selection->BorrowTerrain(Maps::MapId{m_world ? m_world->map : EmberMap}, nullptr);
     }
     m_terrain.Release();
     m_lighting.reset();
@@ -627,7 +628,7 @@ void LoginScene::LoadTheTerrain()
     auto loaded = m_terrain.Load(m_context.dataRoot, m_world->map, skipped);
     if (m_context.selection != nullptr)
     {
-        m_context.selection->BorrowTerrain(m_world->map, m_terrain.Terrain());
+        m_context.selection->BorrowTerrain(Maps::MapId{m_world->map}, m_terrain.Terrain());
         if (loaded.HasValue())
         {
             m_context.selection->RefreshCameraAttribute(CameraInputState());
@@ -661,7 +662,7 @@ void LoginScene::RetainTheTerrain()
     }
     if (auto terrain = m_terrain.TakeTerrain())
     {
-        m_context.selection->RetainTerrain(m_world->map, std::move(*terrain));
+        m_context.selection->RetainTerrain(Maps::MapId{m_world->map}, std::move(*terrain));
     }
 }
 
@@ -806,7 +807,7 @@ StageResult LoginScene::PlaceTheModels(EnterFrame& /*entry*/)
 Core::Expected<void, std::string> LoginScene::PlaceTheCharacter()
 {
     Kernel::WorldState& world = CharacterWorld();
-    world.Runtime().map = m_world ? m_world->map : EmberMap;
+    world.Runtime().map = Maps::MapId{m_world ? m_world->map : EmberMap};
     Terrain::WorldTerrain missingTerrain;
     Terrain::WorldTerrain* terrain = m_terrain.Terrain();
     if (terrain == nullptr)
@@ -2057,8 +2058,8 @@ StageResult LoginScene::DrawTheHorse(DrawFrame& draw)
     if (auto result = Actors::Drawing::PublishPose(*draw.carry, m_models, draw.horse, true); !result.HasValue())
         m_failure = result.Error();
     draw.horse.retainedMeshes = draw.carry->meshes;
-    Actors::Drawing::DrawDarkHorse(draw.canvas.models, m_models, draw.horse, m_world ? m_world->map : EmberMap,
-                                   draw.canvas.frameClock);
+    Actors::Drawing::DrawDarkHorse(draw.canvas.models, m_models, draw.horse,
+                                   Maps::MapId{m_world ? m_world->map : EmberMap}, draw.canvas.frameClock);
     return FrameFlow::Next;
 }
 
@@ -2359,7 +2360,7 @@ void LoginScene::DrawTheRaven(Render::Frame::SceneCanvas& canvas, float alpha, K
                                                   drawn.transform.position.y, CameraState().fixedHeight))
                                             : 0.0f;
     Actors::Drawing::DrawDarkSpirit(canvas.models, m_models, drawn, ground, canvas.frameClock,
-                                    m_world ? m_world->map : 0);
+                                    Maps::MapId{m_world ? m_world->map : 0});
     if (carry != nullptr)
         carry->models[drawn.model].position = {drawn.transform.position.x, drawn.transform.position.y, ground};
     spirit.pose =

@@ -9,6 +9,7 @@
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/SameBytes.h"
 #include "support/SceneDataFiles.h"
@@ -74,7 +75,7 @@ protected:
     void Enter(std::int32_t map, std::uint8_t stage)
     {
         Runtime() = WorldRuntime{};
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().crywolf.stage = stage;
     }
 

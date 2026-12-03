@@ -1,4 +1,5 @@
 #include "Events/EventsState.h"
+#include "Maps/MapId.h"
 #include "Pathfinding/PathCell.h"
 #include "Scenes/GameScene.h"
 #include "Scenes/GameStages.h"
@@ -234,7 +235,8 @@ Core::Expected<void, std::string> StepTheFauna(GameFrame& frame)
 
 const Terrain::WorldTerrain& StepTerrain(const GameFrame& frame)
 {
-    if (frame.context.world->Runtime().map == 54 && frame.context.selection && frame.context.selection->Terrain())
+    if (frame.context.world->Runtime().map == Maps::CharacterSelectMap && frame.context.selection &&
+        frame.context.selection->Terrain())
         return *frame.context.selection->Terrain();
     return MapTerrain(frame);
 }

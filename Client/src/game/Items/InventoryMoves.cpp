@@ -763,7 +763,7 @@ Core::Expected<bool, std::string> FitsTheSlot(const InventoryMoveContext& contex
     if (equipSlot >= FirstLevelCheckedSlot && equipSlot <= LastLevelCheckedSlot && cursor.word28 > own.level)
         ok = false;
     // 0x5bf084..0x5bf185: the map, Crywolf and the mount.
-    const std::int32_t map = runtime.map;
+    const Maps::MapId map = runtime.map;
     const bool horn = InRange(type, HornOfUnilia, DarkHorseHorn) || cursor.id == HornOfDoom;
     if (equipSlot == PetSlot && (map == AtlansMap || IsChaosCastle(map)) &&
         InRange(type, HornOfUnilia, DarkHorseHorn - 1))
@@ -887,9 +887,9 @@ Core::Expected<bool, std::string> CheckTheEntryTicket(const InventoryMoveContext
         return true;
     const Models::LogicalAccess own(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
     constexpr std::size_t SpecialClassOffset = 7;
-    constexpr std::int32_t FirstEventMap = 24;
-    constexpr std::int32_t LastEventMap = 29;
-    constexpr std::int32_t FinalEventMap = 36;
+    constexpr Maps::MapId FirstEventMap = Maps::FirstKalimaMap;
+    constexpr Maps::MapId LastEventMap = Maps::LastKalimaMap;
+    constexpr Maps::MapId FinalEventMap = Maps::SeventhKalimaMap;
     const Kernel::CharacterClass heroClass = Kernel::BaseClassOf(world.Hero().characterClass);
     const std::size_t offset =
         heroClass == Kernel::CharacterClass::MagicGladiator || heroClass == Kernel::CharacterClass::DarkLord
@@ -897,7 +897,7 @@ Core::Expected<bool, std::string> CheckTheEntryTicket(const InventoryMoveContext
             : 0;
     const std::int32_t level = world.OwnCharacter().level;
     if (level < TicketLowerLevels[offset + LevelOf(runtime.cursorItem)] ||
-        InRange(runtime.map, FirstEventMap, LastEventMap) || runtime.map == FinalEventMap)
+        (runtime.map >= FirstEventMap && runtime.map <= LastEventMap) || runtime.map == FinalEventMap)
         return false;
     // 0x437a20(1), with the nested access: the close consumes no rand() while the caller's goes on.
     const Models::LogicalAccess nested(runtime.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);

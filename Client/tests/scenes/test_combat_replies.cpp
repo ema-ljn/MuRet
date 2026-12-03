@@ -30,6 +30,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/LetterMeasure.h"
 #include "support/PlayerActors.h"
 #include "support/SceneDataFiles.h"
@@ -95,7 +96,7 @@ class CombatRepliesTest : public ::testing::Test
 protected:
     CombatRepliesTest()
     {
-        Runtime().map = 0;
+        Runtime().map = Client::Maps::MapId{0};
         Runtime().hero = HeroIndex;
         ActorState& hero = Hero();
         hero = Client::Tests::UnarmedPlayer();
@@ -264,7 +265,7 @@ TEST_F(CombatRepliesTest, TheExtendedKillAddsTheWholeThirtyTwoBitExperience)
 // records nothing.
 TEST_F(CombatRepliesTest, AShockKillsAnotherPlayerWithTheDeathActionAndSound)
 {
-    Runtime().map = 2;
+    Runtime().map = Client::Maps::MapId{2};
     ActorState& dead = PlayerAt(20, 0x55, 2);
     const auto applied = Client::Combat::In::ApplyKillExperience(
         {.key = 0x55, .shock = true, .amount = 10, .damage = 4}, Combat(), Chat());
@@ -316,7 +317,7 @@ TEST_F(CombatRepliesTest, AShockOnTheHeroZeroesTheOwnLifeInsideTheOwnRecord)
 // In Chaos Castle (18 to 23) the death sound is rand() & 1 + 0x5e, for everyone.
 TEST_F(CombatRepliesTest, InChaosCastleTheDeathSoundIsDrawn)
 {
-    Runtime().map = 18;
+    Runtime().map = Client::Maps::MapId{18};
     ActorState& dead = PlayerAt(20, 0x55, 2);
     CrtRandom expected = DrawnAfter(0);
     const std::int32_t sound = (expected.Next() & 1) + 0x5e;
@@ -419,7 +420,7 @@ TEST_F(CombatRepliesTest, SpecialEffectDeathsContinueWhenTheModelEffectPoolIsFul
                 SCOPED_TRACE(tested.model);
                 SCOPED_TRACE(tested.subtype);
                 SCOPED_TRACE(frameIndex);
-                Runtime().map = map;
+                Runtime().map = Client::Maps::MapId{map};
                 Runtime().ownRecordDepth = 0;
                 Runtime().lastSoundId.reset();
                 Runtime().modelSounds.clear();
@@ -486,7 +487,7 @@ TEST_F(CombatRepliesTest, ThePlayerAndThe170ScatterTheirBones)
     for (const auto& [model, subtype] : {std::pair{std::uint16_t{0x20a}, 0xd2}, std::pair{std::uint16_t{0x170}, 0}})
     {
         SCOPED_TRACE(model);
-        Runtime().map = 0;
+        Runtime().map = Client::Maps::MapId{0};
         Runtime().lastSoundId.reset();
         auto effectPool = m_world->Map().effects.Effects();
         for (Client::Effects::ModelEffect& effect : effectPool)
@@ -532,7 +533,7 @@ TEST_F(CombatRepliesTest, AHeroDeathClosesItsOwnRecordBeforeTheChaosSound)
     for (const std::uint8_t depth : {std::uint8_t{0}, std::uint8_t{1}, std::uint8_t{0xff}})
     {
         SCOPED_TRACE(depth);
-        Runtime().map = 18;
+        Runtime().map = Client::Maps::MapId{18};
         Runtime().ownRecordDepth = depth;
         Runtime().lastSoundId.reset();
         m_world->OwnCharacter().life = 50;
@@ -571,7 +572,7 @@ TEST_F(CombatRepliesTest, AHeroSpecialEffectDeathScattersItsSplinters)
     for (const std::size_t free : {std::size_t{2}, std::size_t{200}})
     {
         SCOPED_TRACE(free);
-        Runtime().map = 0;
+        Runtime().map = Client::Maps::MapId{0};
         Runtime().ownRecordDepth = 0;
         Runtime().lastSoundId.reset();
         m_world->OwnCharacter().life = 50;
@@ -657,7 +658,7 @@ TEST_F(CombatRepliesTest, AnOrdinaryDeathOnlyMarksTheActor)
 {
     for (const std::int32_t map : {0, 2})
     {
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         ActorState& dead = MonsterAt(12, 0x123);
         dead.movement = 1;
         dead.byte1a1 = 1;
@@ -717,7 +718,7 @@ TEST_F(CombatRepliesTest, AnotherPlayerPushedToDeathFliesThroughItsDyingSteps)
     ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x77, .skill = 0x3b, .killer = 0x55}, Combat()).HasValue());
     ASSERT_EQ(dead.dying, 1);
     const std::uint32_t afterTheDeath = m_random.State();
-    const Client::Actors::ActorDyingContext dying{.map = 0, .hero = false, .random = m_random};
+    const Client::Actors::ActorDyingContext dying{.map = Client::Maps::MapId{0}, .hero = false, .random = m_random};
 
     const float d0 = dead.floatD0;
     const float d8 = dead.floatD8;
@@ -745,7 +746,7 @@ TEST_F(CombatRepliesTest, AnotherPlayerPushedToDeathFliesThroughItsDyingSteps)
 // bit 8, with five rand().
 TEST_F(CombatRepliesTest, OnTheBloodCastleBridgeTheDeadIsPushedTowardsTheFall)
 {
-    Runtime().map = 11;
+    Runtime().map = Client::Maps::MapId{11};
     UseTerrain();
     ActorState& dead = MonsterAt(12, 0x123);
     dead.position = {1250.0f, 2350.0f, 0.0f};
@@ -804,7 +805,7 @@ TEST_F(CombatRepliesTest, OnTheEdgeOfTheGridTheBridgePushIsDiscarded)
     {
         SCOPED_TRACE(probe.name);
         m_random = CrtRandom(Seed);
-        Runtime().map = probe.map;
+        Runtime().map = Client::Maps::MapId{probe.map};
         UseTerrain();
         Actor(12) = ActorState{};
         ActorState& dead = MonsterAt(12, 0x123);
@@ -832,7 +833,7 @@ TEST_F(CombatRepliesTest, OnTheEdgeOfTheGridTheBridgePushIsDiscarded)
 // 0x4d0848..0x4d08dc: in Chaos Castle (18) on TerrainWall 8 it falls into the void, with sound 0x60 and two rand().
 TEST_F(CombatRepliesTest, InChaosCastleTheDeadFallsIntoTheVoid)
 {
-    Runtime().map = 18;
+    Runtime().map = Client::Maps::MapId{18};
     UseTerrain();
     ActorState& dead = MonsterAt(12, 0x123);
     dead.position = {1250.0f, 2350.0f, 0.0f};
@@ -852,7 +853,7 @@ TEST_F(CombatRepliesTest, InChaosCastleTheDeadFallsIntoTheVoid)
 
     // The same TerrainWall in Blood Castle does not make it fall; the skill does not push in the castles either.
     m_random = CrtRandom(Seed);
-    Runtime().map = 11;
+    Runtime().map = Client::Maps::MapId{11};
     Runtime().lastSoundId.reset();
     ASSERT_TRUE(Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0x28, .killer = 0}, Combat()).HasValue());
     EXPECT_EQ(dead.byte1a1, 0);
@@ -863,7 +864,7 @@ TEST_F(CombatRepliesTest, InChaosCastleTheDeadFallsIntoTheVoid)
 // 0x4d0a0c..0x4d0a25: the event object goes back to 0x40ba20.
 TEST_F(CombatRepliesTest, TheHeroDyingInACastleResetsTheEventObject)
 {
-    Runtime().map = 11;
+    Runtime().map = Client::Maps::MapId{11};
     UseTerrain();
     Client::Events::EventMapObject object;
     object.field10 = 5;
@@ -883,7 +884,7 @@ TEST_F(CombatRepliesTest, TheHeroDyingInACastleResetsTheEventObject)
 // Without the loaded world's attributes, 0x4d07c0 has no TerrainWall to read.
 TEST_F(CombatRepliesTest, ACastleDeathWithoutAttributesCuts)
 {
-    Runtime().map = 23;
+    Runtime().map = Client::Maps::MapId{23};
     MonsterAt(12, 0x123);
     const auto cut = Client::Combat::In::ApplyDeath({.key = 0x123, .skill = 0, .killer = 0}, Combat());
     EXPECT_TRUE(HasError(cut, "0x4d07ff"));
@@ -1135,7 +1136,7 @@ TEST_F(CombatRepliesTest, TheKalimaMonstersChooseByTheirSkillByte)
 // 31, the usual 3 or 4, by +0x38f.
 TEST_F(CombatRepliesTest, TheTrialsMonsterChoosesWithItsSkillByteOpen)
 {
-    Runtime().map = 0x1f;
+    Runtime().map = Client::Maps::MapId{0x1f};
     for (const std::uint8_t skill : {std::uint8_t{0x32}, std::uint8_t{0x11}})
     {
         SCOPED_TRACE(skill);
@@ -1152,7 +1153,7 @@ TEST_F(CombatRepliesTest, TheTrialsMonsterChoosesWithItsSkillByteOpen)
     }
     EXPECT_EQ(m_random.State(), After(2));
 
-    Runtime().map = 0;
+    Runtime().map = Client::Maps::MapId{0};
     ActorState& elsewhere = MonsterAt(13, 0x101);
     elsewhere.word376 = 0x123;
     elsewhere.animation.action = 3;
@@ -1170,7 +1171,7 @@ TEST_F(CombatRepliesTest, TheSkillMonstersLookTheirSkillUpInTheTable)
     Client::Tables::MonsterSkills crywolf;
     crywolf.skills = {6, 7, 8, 0xc8, -1};
     Runtime().tables.monsterSkills.records[0x154] = crywolf;
-    Runtime().map = 0x22;
+    Runtime().map = Client::Maps::MapId{0x22};
     struct Case
     {
         std::uint8_t skill;
@@ -1203,7 +1204,7 @@ TEST_F(CombatRepliesTest, TheSkillMonstersLookTheirSkillUpInTheTable)
     EXPECT_EQ(m_random.State(), After(5));
 
     // Maps 0x21 and 0x36 with 0x130, 0x131 and 0x135 (0x429270); without a record, the zeroed .bss finds the 0.
-    Runtime().map = 0x36;
+    Runtime().map = Client::Maps::MapId{0x36};
     ActorState& doppelganger = MonsterAt(slot++, 0x100);
     doppelganger.word376 = 0x131;
     doppelganger.animation.action = 3;
@@ -1214,7 +1215,7 @@ TEST_F(CombatRepliesTest, TheSkillMonstersLookTheirSkillUpInTheTable)
     EXPECT_EQ(m_random.State(), After(6));
 
     // On another map, it does not even check it.
-    Runtime().map = 0;
+    Runtime().map = Client::Maps::MapId{0};
     ActorState& elsewhere = MonsterAt(slot, 0x100);
     elsewhere.word376 = 0x154;
     elsewhere.byte42e = 6;

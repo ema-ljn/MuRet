@@ -5,6 +5,7 @@
 #include "Core/IClock.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/PlayerActions.h"
 #include "Kernel/CharacterAppearance.h"
@@ -146,7 +147,7 @@ class MapAtZero
 public:
     explicit MapAtZero(Kernel::WorldRuntime& runtime) : m_runtime(runtime), m_map(runtime.map)
     {
-        m_runtime.map = 0;
+        m_runtime.map = Maps::LorenciaMap;
     }
     MapAtZero(const MapAtZero&) = delete;
     MapAtZero& operator=(const MapAtZero&) = delete;
@@ -157,7 +158,7 @@ public:
 
 private:
     Kernel::WorldRuntime& m_runtime;
-    std::int32_t m_map;
+    Maps::MapId m_map;
 };
 
 Core::Expected<void, std::string> StopThePortrait(Kernel::ActorState& actor,

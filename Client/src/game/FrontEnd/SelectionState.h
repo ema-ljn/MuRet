@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "GameApi.h"
+#include "Maps/MapId.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Models/Cloth.h"
 #include "Kernel/ActorState.h"
@@ -69,13 +70,13 @@ public:
     [[nodiscard]] const std::optional<std::string>& Failure() const;
     [[nodiscard]] const Terrain::WorldTerrain* Terrain() const;
     // The current world, WorldRuntime::map.
-    [[nodiscard]] int Map() const;
+    [[nodiscard]] Maps::MapId Map() const;
     void SetScene(Terrain::CullingScene scene);
     // Both write `map` as the current world, like whoever calls 0x61a560.
     // The owner of `terrain` must keep it alive until RetainTerrain or the next BorrowTerrain.
     // If it is already the terrain this state retains, it keeps its ownership.
-    void BorrowTerrain(int map, const Terrain::WorldTerrain* terrain);
-    void RetainTerrain(int map, Terrain::WorldTerrain terrain);
+    void BorrowTerrain(Maps::MapId map, const Terrain::WorldTerrain* terrain);
+    void RetainTerrain(Maps::MapId map, Terrain::WorldTerrain terrain);
     void BeginSelection();
     void EnterLogin();
     // CL7.3 B: Hero keeps logical cell 0; it copies its live attribute without writing XYZ. After an F1 02

@@ -6,6 +6,7 @@
 #include "Data/Models/Model.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainHeights.h"
+#include "Maps/MapId.h"
 #include "Render/ModelBatch.h"
 #include "Render/ModelVertex.h"
 #include "Math/HalfLifeMath.h"
@@ -185,7 +186,7 @@ protected:
                 .scan = {},
                 .actors = m_actors,
                 .worldClock = 1000.0f,
-                .map = 0,
+                .map = Client::Maps::MapId{0},
                 .logicSteps = 1,
                 .originalFrame = true};
     }
@@ -622,7 +623,7 @@ TEST_F(GameCharacterEffectsTest, ChaosCastleSkipsTheCounterAndTheFullSet)
     m_actor.byte358 = 1;
     m_actor.counter35c = 100;
     GameCharacterEffectsPass pass = Pass();
-    pass.map = 18;
+    pass.map = Client::Maps::MapId{18};
     pass.scan = {.complete = true, .globals = {.dword743a178 = 13}};
 
     const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
@@ -1039,7 +1040,7 @@ TEST_F(GameCharacterEffectsTest, TheGuildMarkRisesWithPlus369OutsideTheEventMaps
         for (auto& particle : m_particles.All())
             particle.alive = false;
         GameCharacterEffectsPass pass = Pass();
-        pass.map = probe.map;
+        pass.map = Client::Maps::MapId{probe.map};
         pass.originalFrame = probe.originalFrame;
 
         const auto result = Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass);
@@ -1172,7 +1173,7 @@ protected:
                 .fixedHeight = 1200.0f,
                 .carry = nullptr,
                 .frameClock = Client::Core::Duration{},
-                .map = map,
+                .map = Client::Maps::MapId{map},
                 .heroByte1a1 = 0,
                 .originalFrame = true,
                 .random = &m_random,

@@ -24,6 +24,7 @@
 #include "CastleSiege/CastleBattleState.h"
 #include "CastleSiege/CastleSiegeState.h"
 
+#include "Maps/MapId.h"
 #include "support/RecordingSink.h"
 #include "support/RegisteredPanel.h"
 #include "support/FakeTextureStore.h"
@@ -83,7 +84,7 @@ class CastleBattleReceiveTest : public ::testing::TestWithParam<std::int32_t>
 protected:
     CastleBattleReceiveTest() : m_world(std::make_unique<WorldState>()), m_random(Seed)
     {
-        m_world->Runtime().map = GetParam();
+        m_world->Runtime().map = Client::Maps::MapId{GetParam()};
     }
 
     [[nodiscard]] CastleReceiveContext Context()

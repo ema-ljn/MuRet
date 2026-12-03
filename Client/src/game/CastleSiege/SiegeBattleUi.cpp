@@ -39,7 +39,7 @@ namespace Client::CastleSiege
 {
 namespace
 {
-constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
 constexpr std::uint32_t OpenGateFlag = 0x20000;
 constexpr std::uint8_t Master = 0x80;
 constexpr std::uint8_t Assistant = 0x40;

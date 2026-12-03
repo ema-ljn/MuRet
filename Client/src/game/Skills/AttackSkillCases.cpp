@@ -1266,7 +1266,7 @@ Core::Expected<void, std::string> LaunchThePierParts(const Kernel::ActorState& a
 {
     constexpr glm::vec3 LaunchOffset{80.0f, 0.0f, 20.0f}; // 0x42a00000 and 0x41a00000
     constexpr std::size_t LaunchBone = 0;
-    constexpr double Turn = 90.0, Half = 2.0, Whole = 1.0; // 0x6b8948, 0x6b8818 and 0x6b87d4
+    constexpr double Turn = 90.0, Halving = 2.0, Whole = 1.0; // 0x6b8948, 0x6b8818 and 0x6b87d4
     constexpr std::int16_t PierPart = 0x116, DarkLordSkill = 0x117;
     const glm::vec3 point = Effects::ActorBonePoint(actor, LaunchBone, LaunchOffset, context.world);
     const double yaw = static_cast<double>(actor.angles.z);
@@ -1282,7 +1282,7 @@ Core::Expected<void, std::string> LaunchThePierParts(const Kernel::ActorState& a
     };
     if (auto made = launch(static_cast<float>(yaw + Turn), 0x504e40); !made.HasValue())
         return made;
-    aim.z = static_cast<float>(static_cast<double>(aim.z) - static_cast<double>(victim.boundsTop) / Half);
+    aim.z = static_cast<float>(static_cast<double>(aim.z) - static_cast<double>(victim.boundsTop) / Halving);
     if (auto made = launch(actor.angles.z, 0x504e9c); !made.HasValue())
         return made;
     if (auto made = launch(static_cast<float>(yaw - Turn), 0x504ee0); !made.HasValue())

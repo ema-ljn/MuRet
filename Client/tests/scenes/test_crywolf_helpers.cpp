@@ -1,4 +1,5 @@
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Monsters/ModelEffects.h"
 #include "Models/Skeleton.h"
 #include "Kernel/ActorState.h"
@@ -55,7 +56,7 @@ TEST(CrywolfHelpersTest, TheThreeAttackWindowsContinueWhenTheRealPoolsAreFull)
                                                 .skeleton = skeleton,
                                                 .particles = &world->Particles(),
                                                 .sprites = &sprites,
-                                                .map = 34,
+                                                .map = Client::Maps::MapId{34},
                                                 .faunaModels = &faunaModels};
         const auto stepped = Client::Monsters::StepTheModelEffects(pass);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
@@ -101,7 +102,7 @@ TEST(CrywolfHelpersTest, TheAttackWindowsCreateTheirNativeChildrenOnlyInsideTheH
                                                     .skeleton = skeleton,
                                                     .particles = &world->Particles(),
                                                     .sprites = &sprites,
-                                                    .map = 34,
+                                                    .map = Client::Maps::MapId{34},
                                                     .faunaModels = &faunaModels};
             const auto stepped = Client::Monsters::StepTheModelEffects(pass);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
@@ -145,7 +146,7 @@ TEST(CrywolfHelpersTest, TheNamedSpritesReadTheRegisteredActorBonesAndKeepBothRo
                                                 .random = random,
                                                 .skeleton = skeleton,
                                                 .sprites = &sprites,
-                                                .map = map};
+                                                .map = Client::Maps::MapId{map}};
         const auto stepped = Client::Monsters::StepTheModelEffects(pass);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(random.State(), Client::Tests::AfterDraws(7, map == 35 ? 3 : 2).State());
@@ -179,8 +180,12 @@ TEST(CrywolfHelpersTest, ThePiercingKeepsBothInclusiveFrameEdgesAndBothHelpersIn
             actor->position = {100, 200, 300};
             Client::Models::Skeleton skeleton;
             Client::Crt::CrtRandom random(7);
-            Client::Monsters::ModelEffectsPass pass{
-                .actor = *actor, .slot = 3, .world = *world, .random = random, .skeleton = skeleton, .map = map};
+            Client::Monsters::ModelEffectsPass pass{.actor = *actor,
+                                                    .slot = 3,
+                                                    .world = *world,
+                                                    .random = random,
+                                                    .skeleton = skeleton,
+                                                    .map = Client::Maps::MapId{map}};
             const auto stepped = Client::Monsters::StepTheModelEffects(pass);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
             const int expected = frame >= 4 && frame <= 6 ? map == 35 ? 2 : 1 : 0;
@@ -214,7 +219,7 @@ TEST(CrywolfHelpersTest, TheHeadAttackCreatesTheOwnedEarthquakeAboveTheScaleThre
                                                 .random = random,
                                                 .skeleton = skeleton,
                                                 .sprites = &sprites,
-                                                .map = 34};
+                                                .map = Client::Maps::MapId{34}};
         const auto stepped = Client::Monsters::StepTheModelEffects(pass);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(sprites.Sprites()[0].texture, 0x5ac);
@@ -256,8 +261,12 @@ TEST(CrywolfHelpersTest, TheBalgassAppliesBothRandomGateOutcomesBeforeItsFrameGa
             Client::Models::Skeleton skeleton;
             skeleton.actions.resize(4);
             Client::Crt::CrtRandom random(seed);
-            Client::Monsters::ModelEffectsPass pass{
-                .actor = *actor, .slot = 3, .world = *world, .random = random, .skeleton = skeleton, .map = 34};
+            Client::Monsters::ModelEffectsPass pass{.actor = *actor,
+                                                    .slot = 3,
+                                                    .world = *world,
+                                                    .random = random,
+                                                    .skeleton = skeleton,
+                                                    .map = Client::Maps::MapId{34}};
             const auto stepped = Client::Monsters::StepTheModelEffects(pass);
             ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
             EXPECT_EQ(world->Map().effects.Effects()[0].alive, initialAction == 3);

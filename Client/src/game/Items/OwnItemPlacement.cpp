@@ -229,7 +229,7 @@ Core::Expected<void, std::string> AfterTheDressing(std::uint8_t slot, const Item
     Kernel::WorldState& world = resources.world;
     const Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::ActorState& hero = world.Hero();
-    const std::int32_t map = runtime.map;
+    const Maps::MapId map = runtime.map;
     const std::uint16_t type = item.id;
     if (slot == PetSlot && !IsChaosCastle(map))
     {

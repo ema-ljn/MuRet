@@ -5,6 +5,7 @@
 #include "Core/Log.h"
 #include "Crt/CrtRandom.h"
 #include "Kernel/CharacterClass.h"
+#include "Maps/MapId.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/SkillTable.h"
 #include "Tables/SkillRecord.h"
@@ -598,8 +599,9 @@ Core::Expected<void, std::string> CastTheSkill(const Cast& cast)
     // 0x4cdda4: on maps 8 and 10 (Atlans and the sky), 0x41.
     case 0x31:
     {
-        const std::int32_t map = world.Runtime().map;
-        return ActAndSettle(cast, map == 8 || map == 10 ? std::uint8_t{0x41} : std::uint8_t{0x40});
+        const Maps::MapId map = world.Runtime().map;
+        return ActAndSettle(cast,
+                            map == Maps::TarkanMap || map == Maps::IcarusMap ? std::uint8_t{0x41} : std::uint8_t{0x40});
     }
     // 0x4cddd3..0x4cde03: 0x518cf0(0x112, +0x10, +0x1c, +0xf4, 0, no owner, −1, 0, 0, 0, 0) on the source, with its
     // sixty 0x5ac/0 joints (Effects/BlastModelEffects), and sound 0x94.

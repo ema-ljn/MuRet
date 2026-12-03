@@ -40,7 +40,7 @@ using Math::BoneTransform;
 using Result = Core::Expected<void, std::string>;
 
 using Maps::IsKalimaMap;
-constexpr std::int32_t CastleMap = Maps::CastleSiegeMap;
+constexpr Maps::MapId CastleMap = Maps::CastleSiegeMap;
 constexpr std::uint8_t DeadAction = 6;
 constexpr std::uint16_t NoModel = 0xffff;
 
@@ -421,10 +421,10 @@ Result StepKundunAttacks(const Helper& helper)
         // 0x43d126..0x43d1b3: twenty-four 0x6ee/14 joints from bone 49 at height 400, every 30 degrees.
         glm::vec3 point = helper.Point(HandBone, {});
         point.z = 400.0f;
-        constexpr int FullTurn = 720;
+        constexpr int TwoTurns = 720;
         constexpr int TurnStep = 30;
         constexpr float Width = 100.0f;
-        for (int turn = 0; turn < FullTurn; turn += TurnStep)
+        for (int turn = 0; turn < TwoTurns; turn += TurnStep)
         {
             glm::vec3 angles{0.0f, 0.0f, static_cast<float>(turn)};
             if (auto made = helper.Joint({0x6ee, point, point, angles, 14, nullptr, Width, 0, 0, 0, -1}, "0x43d19f");

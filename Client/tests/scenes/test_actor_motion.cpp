@@ -4,6 +4,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Pathfinding/Path.h"
 #include "Pathfinding/PathFinder.h"
 #include "Data/Terrain/TerrainGrid.h"
@@ -38,7 +39,7 @@ protected:
     Client::Kernel::WorldRuntime m_runtime = []
     {
         Client::Kernel::WorldRuntime value{};
-        value.map = 0;
+        value.map = Client::Maps::MapId{0};
         return value;
     }();
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
@@ -78,7 +79,7 @@ TEST_F(ActorMotionTest, PositionUsesSharedSpeedAndTheFloatingHeight)
     actor.position = {1050.0f, 2050.0f, 900.0f};
     actor.angles.z = 90.0f;
     actor.pet.model = 0x1c15;
-    m_runtime.map = 8;
+    m_runtime.map = Client::Maps::MapId{8};
     auto moved = Client::Actors::UpdateActorPosition(actor, {m_runtime, m_random, [](float, float) { return 7.0; }});
     ASSERT_TRUE(moved.HasValue());
     EXPECT_FLOAT_EQ(actor.position.x, 1065.0f);

@@ -4,6 +4,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/SkillTable.h"
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainGrid.h"
@@ -149,7 +150,7 @@ protected:
         auto skills = Client::Tables::LoadSkillTable(std::as_bytes(std::span(*bytes)));
         ASSERT_TRUE(skills.HasValue());
         m_skills = std::move(skills).Value();
-        m_world.Runtime().map = GetParam().map;
+        m_world.Runtime().map = Client::Maps::MapId{GetParam().map};
         m_world.Runtime().hero = 0;
         m_trapezoid.everything = true;
         m_world.OwnCharacter().ClearEquipmentForEntry();
@@ -450,7 +451,7 @@ TEST_F(GameMovementMapEvidenceTest, EntryFrontiersStaySeparateFromTheSyntheticWa
         SCOPED_TRACE(boundary.map);
         Client::Kernel::WorldState world;
         Client::Terrain::TerrainState terrain;
-        world.Runtime().map = boundary.map;
+        world.Runtime().map = Client::Maps::MapId{boundary.map};
         Client::Crt::CrtRandom random(Seed);
         const auto loaded = Client::Session::LoadMap(
             boundary.map, {m_dataRoot, world, terrain, Client::Kernel::SceneId::Game, 5, random});
@@ -464,12 +465,12 @@ TEST_F(GameMovementMapEvidenceTest, TheAliasOfDevilSquareArmsItsEventObject)
 {
     Client::Kernel::WorldState world;
     Client::Terrain::TerrainState terrain;
-    world.Runtime().map = 32;
+    world.Runtime().map = Client::Maps::MapId{32};
     Client::Crt::CrtRandom random(Seed);
     const auto loaded =
         Client::Session::LoadMap(32, {m_dataRoot, world, terrain, Client::Kernel::SceneId::Game, 5, random});
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
-    EXPECT_EQ(world.Runtime().map, 9);
+    EXPECT_EQ(Client::Maps::Number(world.Runtime().map), 9);
     Client::Session::ArmEventMapObject(world.Runtime().map, world.Runtime());
     ASSERT_TRUE(world.Runtime().events.eventObject.has_value());
     EXPECT_EQ(world.Runtime().events.eventObject->kind, Client::Events::EventMapKind::DevilSquare);

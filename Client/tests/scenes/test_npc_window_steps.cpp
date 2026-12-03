@@ -36,6 +36,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
 #include "support/SameBytes.h"
@@ -366,7 +367,7 @@ TEST_F(NpcWindowStepsTest, TheShopBuysTheItemUnderTheMouseByteByByte)
         SCOPED_TRACE(map);
         SetUp();
         sent.clear();
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         world.Runtime().panels.npcShop = 1;
         Npc().buyLock = 0;
         Place(Grids().grid, ItemState{.id = Sword}, 2, 10, 1, 3);
@@ -411,7 +412,7 @@ TEST_F(NpcWindowStepsTest, SellingAPlainItemSendsItsPlace)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.panels.npcShop = 1;
         runtime.cursorItem = ItemState{.id = Shield};
         runtime.cursorItemCount = 1;
@@ -554,7 +555,7 @@ TEST_F(NpcWindowStepsTest, StoringAnItemInTheWarehouseSendsTheMove)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.cursorItemCount = 0;
         runtime.ui.field78abb39 = 0;
         runtime.items.moveTarget = 0;
@@ -685,7 +686,7 @@ TEST_F(NpcWindowStepsTest, TheTrainerBoxGridLiftsAndSendsToTheInventory)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
         runtime.cursorItemCount = 0;
         runtime.panels.delegated.trainer = 3;
@@ -732,7 +733,7 @@ TEST_F(NpcWindowStepsTest, TheMixResultLeavesTheChaosBoxForTheInventory)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.ui.field78abb39 = 0;
         runtime.cursorItemCount = 0;
         runtime.panels.chaosBox = 1;
@@ -1008,7 +1009,7 @@ TEST_F(NpcWindowStepsTest, TheKeypadChoiceShufflesTheWarehouseKeypadInSix)
     {
         SCOPED_TRACE(map);
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         Trade().warningKind = 4;
         Trade().warningByte = 0xff;
         const CrtRandom unchanged = random;
@@ -1066,7 +1067,7 @@ TEST_F(NpcWindowStepsTest, TheMixButtonAsksAndTheYesSends86WithTheKind)
         SetUp();
         sent.clear();
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.panels.chaosBox = 1;
         runtime.dialogs.current = 0;
         runtime.lastSoundId = Client::Audio::SoundId{0};

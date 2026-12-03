@@ -356,7 +356,7 @@ void DrawSmoke(Frame& frame, Color color)
 void DrawTheSands(Frame& frame)
 {
     Render::SpriteBatch& sprites = frame.context.sprites;
-    const std::int32_t map = frame.runtime.map;
+    const Maps::MapId map = frame.runtime.map;
     if (map == TarkanMap)
     {
         // 0x5a7539..0x5a7604: the white with alpha 0.5 of the normal blend draws nothing; the additive blend draws
@@ -1197,7 +1197,7 @@ Core::Expected<void, std::string> DrawTheSkillIcon(Frame& frame, std::uint32_t i
             kind = ByteAt(record.Value(), 0x31);
         }
         const auto pet = static_cast<std::int16_t>(frame.hero.pet.model);
-        const std::int32_t map = frame.runtime.map;
+        const Maps::MapId map = frame.runtime.map;
         bool tinted = false;
         if ((skill == 0x2c || skill == 0x2d || skill == 0x2e || skill == 0x39 || skill == 0x49 || skill == 0x4a) &&
             (map != CastleSiegeMap || !frame.runtime.castleFlags.siegeActive))
@@ -1603,7 +1603,7 @@ Core::Expected<void, std::string> DrawTheSwitchHolders(Frame& frame)
 // 0x5ac421..0x5ac4ea: the chosen object's, by the map (0x6c9dd0) and its type (+2): CursorLeanAgainst (8) for
 // Lorencia's 0x85, the Dungeon's 0x3c, Devias' 0x5b and Noria's 0x26, on which the hero sits (Q-C1833); CursorSitDown
 // (9) for any other.
-std::uint16_t ObjectCursorOf(std::int32_t map, std::int16_t type)
+std::uint16_t ObjectCursorOf(Maps::MapId map, std::int16_t type)
 {
     constexpr std::uint16_t LeanCursor = 8;
     constexpr std::uint16_t SitCursor = 9;

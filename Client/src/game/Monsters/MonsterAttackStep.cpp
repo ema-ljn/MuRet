@@ -1,5 +1,6 @@
 #include "Monsters/MonsterAttackStep.h"
 
+#include "Maps/MapId.h"
 #include "Monsters/MonstersState.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -1054,31 +1055,31 @@ Core::Expected<Helped, std::string> StepCrywolf(Kernel::ActorState& actor, const
 Core::Expected<Helped, std::string> StepTheMapHelpers(Kernel::ActorState& actor, std::size_t slot,
                                                       const Actors::CharacterStepContext& context)
 {
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     // 0x4f5ba3..0x4f5c0f: 0x43a7a0
-    if ((map >= 0x18 && map <= 0x1d) || map == 0x24)
+    if ((map >= Maps::FirstKalimaMap && map <= Maps::LastKalimaMap) || map == Maps::SeventhKalimaMap)
     {
         if (const KindCase* found = CaseOf(KalimaCases, actor.word376))
             return StepKalima(actor, *found, slot, context);
     }
     // 0x4436f0 (0x4f5c22): map 31 (0x43ff10).
-    if (map == 0x1f && IsOneOf(TrialsQuietKinds, actor.word376))
+    if (map == Maps::LandOfTrialsMap && IsOneOf(TrialsQuietKinds, actor.word376))
         return Helped::Exit;
     // 0x42dcf0 (0x4f5c35): map 30.
-    if (map == 0x1e)
+    if (map == Maps::CastleSiegeMap)
     {
         if (const KindCase* found = CaseOf(SiegeCases, actor.word376))
             return StepTheSiege(actor, *found, context);
     }
     // 0x429110 (0x4f5c48): maps 33 and 54 (0x425070).
-    if (map == 0x21 || map == 0x36)
+    if (map == Maps::AidaMap || map == Maps::CharacterSelectMap)
     {
         if (const KindCase* found = CaseOf(DoppelgangerCases, actor.word376))
             return StepTheDoppelganger(actor, *found, slot, context);
     }
     // 0x42fce0 (0x4f5c5b): map 35 (0x42ee20), type 0x1ad (0x42fd43) or 0x1b2 (0x42fd04) at 14; otherwise AL at 0
     // (0x42fd82).
-    if (map == 0x23 && actor.byte381 == FourteenthStep)
+    if (map == Maps::SecondCrywolfMap && actor.byte381 == FourteenthStep)
     {
         if (const KindCase* found = CaseOf(FortressCases, actor.type))
         {
@@ -1101,7 +1102,7 @@ Core::Expected<Helped, std::string> StepTheMapHelpers(Kernel::ActorState& actor,
         }
     }
     // 0x4324c0 (0x4f5c6e): map 34 (0x4303c0).
-    if (map == 0x22)
+    if (map == Maps::CrywolfMap)
     {
         if (const KindCase* found = CaseOf(CrywolfCases, actor.type))
             return StepCrywolf(actor, *found, slot, context);

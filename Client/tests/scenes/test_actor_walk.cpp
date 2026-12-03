@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Models/Skeleton.h"
 #include "Kernel/ActorState.h"
@@ -32,7 +33,7 @@ protected:
     Client::Kernel::WorldRuntime m_runtime = []
     {
         Client::Kernel::WorldRuntime value{};
-        value.map = 0;
+        value.map = Client::Maps::MapId{0};
         return value;
     }();
     Client::Models::Skeleton m_skeleton = Client::Tests::PlayerActionsSkeleton();
@@ -45,7 +46,7 @@ TEST_F(ActorWalkTest, RunRequiresClassOrTheMapSpecificLevelFivePart)
 {
     for (std::int32_t map : {0, 3, 7, 24, 29, 36})
     {
-        m_runtime.map = map;
+        m_runtime.map = Client::Maps::MapId{map};
         for (int characterClass : {0, 1, 2, 3, 4, 11, 12})
         {
             auto actor = Client::Tests::UnarmedPlayer(static_cast<std::uint8_t>(characterClass));
@@ -182,7 +183,7 @@ TEST_F(ActorWalkTest, MountedFlyingSwimmingAndSafeRavenBranchesSelectBeforeWeapo
         actor.pet.model = sample.pet;
         actor.wings.model = sample.wings;
         actor.safeZone = static_cast<std::uint8_t>(sample.safe);
-        m_runtime.map = sample.map;
+        m_runtime.map = Client::Maps::MapId{sample.map};
         Walk(actor);
         EXPECT_EQ(actor.animation.action, sample.action);
     }
@@ -303,18 +304,18 @@ TEST(ActorFootstepTest, ThresholdsUsePersistentLatchesAndDoNotDrawRandom)
     auto actor = Client::Tests::UnarmedPlayer();
     actor.animation.action = 13;
     actor.animation.frame = 1.49f;
-    auto sounds = Client::Actors::TakeActorFootstepSounds(actor, 0, 0);
+    auto sounds = Client::Actors::TakeActorFootstepSounds(actor, Client::Maps::MapId{0}, 0);
     EXPECT_FALSE(sounds[0]);
     EXPECT_EQ(actor.firstFootstepSound, 0);
     actor.animation.frame = 1.5f;
-    sounds = Client::Actors::TakeActorFootstepSounds(actor, 0, 0);
+    sounds = Client::Actors::TakeActorFootstepSounds(actor, Client::Maps::MapId{0}, 0);
     EXPECT_EQ(sounds[0], 9);
     EXPECT_EQ(actor.firstFootstepSound, 1);
     EXPECT_EQ(actor.secondFootstepSound, 0);
-    sounds = Client::Actors::TakeActorFootstepSounds(actor, 0, 0);
+    sounds = Client::Actors::TakeActorFootstepSounds(actor, Client::Maps::MapId{0}, 0);
     EXPECT_FALSE(sounds[0]);
     actor.animation.frame = 4.5f;
-    sounds = Client::Actors::TakeActorFootstepSounds(actor, 2, 0);
+    sounds = Client::Actors::TakeActorFootstepSounds(actor, Client::Maps::MapId{2}, 0);
     EXPECT_FALSE(sounds[0]);
     EXPECT_EQ(sounds[1], 10);
     EXPECT_EQ(actor.secondFootstepSound, 1);
@@ -325,7 +326,7 @@ TEST(ActorFootstepTest, FlyingActionsSetTheLatchesButSuppressSounds)
     auto actor = Client::Tests::UnarmedPlayer();
     actor.animation.action = 0x1e;
     actor.animation.frame = 5.0f;
-    const auto sounds = Client::Actors::TakeActorFootstepSounds(actor, 0, 0);
+    const auto sounds = Client::Actors::TakeActorFootstepSounds(actor, Client::Maps::MapId{0}, 0);
     EXPECT_FALSE(sounds[0]);
     EXPECT_FALSE(sounds[1]);
     EXPECT_EQ(actor.firstFootstepSound, 1);
@@ -358,7 +359,8 @@ TEST(ActorFootstepTest, MapLayerAndSafeZoneChooseTheNativeSound)
         actor.animation.action = 13;
         actor.animation.frame = 5.0f;
         actor.safeZone = static_cast<std::uint8_t>(sample.safe);
-        const auto sounds = Client::Actors::TakeActorFootstepSounds(actor, sample.map, sample.layer);
+        const auto sounds =
+            Client::Actors::TakeActorFootstepSounds(actor, Client::Maps::MapId{sample.map}, sample.layer);
         EXPECT_EQ(sounds[0], sample.sound);
         EXPECT_EQ(sounds[1], sample.sound);
     }

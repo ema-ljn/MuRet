@@ -20,6 +20,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
 #include "support/SameBytes.h"
@@ -82,10 +83,10 @@ CrtRandom Advanced(CrtRandom random, int count)
 class AnsweringDialogs
 {
 public:
-    explicit AnsweringDialogs(std::int32_t map, std::int32_t id)
+    explicit AnsweringDialogs(Client::Maps::MapId map, std::int32_t id)
     {
         auto& runtime = world->Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         runtime.dialogs.current = id;
         runtime.dialogs.pending = 0x8a;
         runtime.lastSoundId = Client::Audio::SoundId{Silent};
@@ -191,7 +192,7 @@ TEST(DialogAnswerStepsTest, TheChaosCastleYesSendsTheEntryWithTheItemLevelAndSlo
     for (const std::int32_t map : Maps)
     {
         SCOPED_TRACE(map);
-        AnsweringDialogs tested(map, Client::Ui::ChaosCastleDialog);
+        AnsweringDialogs tested(Client::Maps::MapId{map}, Client::Ui::ChaosCastleDialog);
         tested.OpenWithTheButtons();
         tested.Runtime().items.dialogItem.scalar1Low = (5u << 3) | 2u;
         tested.Runtime().slot78a6758 = 0x114;
@@ -213,7 +214,7 @@ TEST(DialogAnswerStepsTest, TheChaosCastleWithoutItemStaysAndItsNoCloses)
     for (const std::int32_t map : Maps)
     {
         SCOPED_TRACE(map);
-        AnsweringDialogs tested(map, Client::Ui::ChaosCastleDialog);
+        AnsweringDialogs tested(Client::Maps::MapId{map}, Client::Ui::ChaosCastleDialog);
         tested.OpenWithTheButtons();
         tested.Runtime().items.dialogItem.scalar1Low = 0xff;
         ASSERT_TRUE(tested.Click(YesX, ChaosCastleY).HasValue());
@@ -235,7 +236,7 @@ TEST(DialogAnswerStepsTest, TheNoticeYesSendsD0AndTheNoOnlyCloses)
     for (const std::int32_t map : Maps)
     {
         SCOPED_TRACE(map);
-        AnsweringDialogs yes(map, Client::Ui::NoticeQuestionDialog);
+        AnsweringDialogs yes(Client::Maps::MapId{map}, Client::Ui::NoticeQuestionDialog);
         yes.OpenWithTheButtons();
         const CrtRandom quiet = yes.QuietStep();
         ASSERT_TRUE(yes.Click(YesX, ButtonsY).HasValue());
@@ -245,13 +246,13 @@ TEST(DialogAnswerStepsTest, TheNoticeYesSendsD0AndTheNoOnlyCloses)
         EXPECT_TRUE(SameBytes(Xor32Decode(yes.sent[0].packet).Bytes(), Bytes({0xc1, 0x04, 0xd0, 0x00})));
         ExpectClosedWithTheSound(yes);
 
-        AnsweringDialogs no(map, Client::Ui::NoticeQuestionDialog);
+        AnsweringDialogs no(Client::Maps::MapId{map}, Client::Ui::NoticeQuestionDialog);
         no.OpenWithTheButtons();
         ASSERT_TRUE(no.Click(NoX, ButtonsY).HasValue());
         EXPECT_TRUE(no.sent.empty());
         ExpectClosedWithTheSound(no);
 
-        AnsweringDialogs escape(map, Client::Ui::NoticeQuestionDialog);
+        AnsweringDialogs escape(Client::Maps::MapId{map}, Client::Ui::NoticeQuestionDialog);
         escape.OpenWithTheButtons();
         escape.PressEscape();
         ASSERT_TRUE(escape.Step(0, 0).HasValue());
@@ -268,7 +269,7 @@ TEST(DialogAnswerStepsTest, TheLuckThirdButtonAndEscapeSkipTheItem)
     for (const std::int32_t map : Maps)
     {
         SCOPED_TRACE(map);
-        AnsweringDialogs third(map, Client::Ui::ItemNameWithLuckDialog);
+        AnsweringDialogs third(Client::Maps::MapId{map}, Client::Ui::ItemNameWithLuckDialog);
         third.OpenWithTheButtons();
         const CrtRandom quiet = third.QuietStep();
         ASSERT_TRUE(third.Click(LuckThirdX + 0x31, LuckY + 0x10).HasValue());
@@ -277,7 +278,7 @@ TEST(DialogAnswerStepsTest, TheLuckThirdButtonAndEscapeSkipTheItem)
         EXPECT_EQ(third.Runtime().dialogBox.thirdButton.state, 5);
         EXPECT_FALSE(third.Runtime().mouse.pendingClick);
 
-        AnsweringDialogs escape(map, Client::Ui::ItemNameWithLuckDialog);
+        AnsweringDialogs escape(Client::Maps::MapId{map}, Client::Ui::ItemNameWithLuckDialog);
         escape.OpenWithTheButtons();
         const CrtRandom escapeQuiet = escape.QuietStep();
         escape.PressEscape();
@@ -299,7 +300,7 @@ TEST(DialogAnswerStepsTest, TheLuckAnswersUseTheItemOrSayWhyNot)
                  {{LuckYesX, std::uint8_t{0}}, {LuckNoX, std::uint8_t{1}}}))
         {
             SCOPED_TRACE(testing::Message() << "mapa " << map << ", botón " << int{choice});
-            AnsweringDialogs refused(map, Client::Ui::ItemNameWithLuckDialog);
+            AnsweringDialogs refused(Client::Maps::MapId{map}, Client::Ui::ItemNameWithLuckDialog);
             refused.OpenWithTheButtons();
             refused.Runtime().ui.field78abb26 = 7;
             refused.Runtime().panels.warehouse = 1;
@@ -312,7 +313,7 @@ TEST(DialogAnswerStepsTest, TheLuckAnswersUseTheItemOrSayWhyNot)
             EXPECT_EQ(refused.Runtime().ui.field5767954, 0);
             ExpectClosedWithTheSound(refused);
 
-            AnsweringDialogs waiting(map, Client::Ui::ItemNameWithLuckDialog);
+            AnsweringDialogs waiting(Client::Maps::MapId{map}, Client::Ui::ItemNameWithLuckDialog);
             waiting.OpenWithTheButtons();
             waiting.Runtime().ui.field5767954 = 4;
             const CrtRandom waitingQuiet = waiting.QuietStep();
@@ -324,7 +325,7 @@ TEST(DialogAnswerStepsTest, TheLuckAnswersUseTheItemOrSayWhyNot)
             EXPECT_TRUE(waiting.messages.empty());
             ExpectClosedWithTheSound(waiting);
 
-            AnsweringDialogs used(map, Client::Ui::ItemNameWithLuckDialog);
+            AnsweringDialogs used(Client::Maps::MapId{map}, Client::Ui::ItemNameWithLuckDialog);
             used.OpenWithTheButtons();
             used.Runtime().items.dialogItemCell = LuckItemCell;
             used.Runtime().slot78a6758 = 0x73;

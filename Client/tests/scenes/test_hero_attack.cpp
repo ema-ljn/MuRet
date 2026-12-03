@@ -18,6 +18,7 @@
 #include "Kernel/WorldState.h"
 #include "Terrain/WorldTerrain.h"
 
+#include "Maps/MapId.h"
 #include "support/PlayerActors.h"
 #include "Kernel/DuelState.h"
 
@@ -81,7 +82,7 @@ protected:
     {
         m_random = CrtRandom(Seed);
         m_sent.clear();
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         Runtime().hero = HeroIndex;
         ActorState& hero = Hero();
         hero = Client::Tests::UnarmedPlayer();
@@ -734,7 +735,7 @@ TEST_F(HeroAttackTest, InChaosCastleEveryoneButTheHeroIsAttackable)
 {
     for (const std::int32_t map : {18, 23})
     {
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         ActorState& other = Chosen(20);
         other.byte88 = 0;
         EXPECT_TRUE(Client::Combat::IsAttackable(*m_world, false).Value());
@@ -750,7 +751,7 @@ TEST_F(HeroAttackTest, MonstersAndPlayersFollowTheRules)
     Chosen(TargetIndex);
     for (const std::int32_t map : {0, 2})
     {
-        Runtime().map = map;
+        Runtime().map = Client::Maps::MapId{map};
         EXPECT_TRUE(Client::Combat::IsAttackable(*m_world, false).Value());
     }
     Runtime().guild.warOn = 1;

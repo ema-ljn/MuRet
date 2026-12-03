@@ -15,6 +15,7 @@
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 
+#include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
@@ -69,7 +70,7 @@ protected:
         context->sounds = &m_world->Runtime().modelSounds;
         for (const std::int32_t number : {0, 1})
         {
-            const auto loaded = m_states.assets.fauna.LoadMonster(number, 0, *context);
+            const auto loaded = m_states.assets.fauna.LoadMonster(number, Client::Maps::MapId{0}, *context);
             ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         }
         m_models.Set(Client::Tables::PlayerSkeletonModel, {}, Client::Tests::PlayerActionsSkeleton(), {});
@@ -124,7 +125,7 @@ TEST_F(ActorShockTest, AMonsterTakesTheActionAndTheSoundOfItsLoadedModel)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = map;
+        m_world->Runtime().map = Client::Maps::MapId{map};
         for (const std::uint16_t type : {std::uint16_t{0x152}, std::uint16_t{0x153}})
         {
             SCOPED_TRACE(type);
@@ -162,7 +163,7 @@ TEST_F(ActorShockTest, AMonsterWithoutItsModelKeepsItsActionAndSoundsFromTheZero
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = map;
+        m_world->Runtime().map = Client::Maps::MapId{map};
         Monster().type = 0x154;
         Monster().animation = {};
         m_world->Runtime().lastSoundId.reset();

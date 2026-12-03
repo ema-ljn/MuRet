@@ -22,6 +22,7 @@
 #include "Kernel/WorldState.h"
 #include "Terrain/WorldTerrain.h"
 
+#include "Maps/MapId.h"
 #include "support/PlayerActors.h"
 #include "support/TableFiles.h"
 
@@ -94,7 +95,7 @@ struct ArrivingHero
     ArrivingHero(std::uint8_t used, std::int32_t map, std::uint8_t range = 4) : skills(SkillsWithRange(range))
     {
         auto& runtime = world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{map};
         terrain.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         auto& hero = Hero();
         hero.alive = true;

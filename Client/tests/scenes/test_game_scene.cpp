@@ -76,6 +76,7 @@
 #include "Ui/Dialogs.h"
 #include "Ui/MessageArea.h"
 
+#include "Maps/MapId.h"
 #include "support/AppPrinters.h"
 #include "support/Bytes.h"
 #include "support/DataWorld.h"
@@ -941,7 +942,7 @@ protected:
     // the rand() at the seed.
     void Prepare(std::uint8_t map, std::uint8_t x, std::uint8_t y)
     {
-        world.Runtime().map = map;
+        world.Runtime().map = Client::Maps::MapId{map};
         const auto loaded = Client::Session::LoadMap(map, Client::Session::MapLoadContext{.dataRoot = m_dataRoot,
                                                                                           .world = world,
                                                                                           .terrain = states.terrain,
@@ -1524,9 +1525,9 @@ TEST_F(GameSceneDrawTest, TheStepAfterADrawStepsTheSeenObjects)
         ASSERT_TRUE(
             AdvanceEnvironmentPrefix(world, states, heroBefore, weatherBefore, probe.layer, reference).HasValue());
         // MoveHero, 0x57cfc0, TerrainWall, body, seen cell and wind, after the three blendMesh.
-        reference.random =
-            Advanced(reference.random, 8 + HeroActionPrefixRandoms + 8 + HeroBodyDraws + 8 + 1 + ParticleWindDraws +
-                                           GateProbeRandoms(*data.gates, world.Runtime().map, heroBefore));
+        reference.random = Advanced(
+            reference.random, 8 + HeroActionPrefixRandoms + 8 + HeroBodyDraws + 8 + 1 + ParticleWindDraws +
+                                  GateProbeRandoms(*data.gates, Client::Maps::Number(world.Runtime().map), heroBefore));
         Client::Models::StepTheClothWorld(reference);
 
         for (const std::size_t roof : probe.roofs)
@@ -1553,7 +1554,7 @@ TEST_F(GameSceneDrawTest, TheStepAfterADrawStepsTheSeenObjects)
 TEST_F(GameSceneDrawTest, TheStepStopsAtTheSeenObjectsOfTheOtherMaps)
 {
     ASSERT_NO_FATAL_FAILURE(Prepare(18, 128, 128));
-    world.Runtime().map = 35;
+    world.Runtime().map = Client::Maps::MapId{35};
     ASSERT_FALSE(world.Map().objects.empty());
     world.Map().objects.front().seen = true;
     const Client::Kernel::WorldObject before = world.Map().objects.front();
@@ -1735,7 +1736,7 @@ TEST_F(GameSceneDrawTest, ChaosCastleDrawsRandomForEachShownCellAndNoGrass)
     const auto heroCell = Client::Data::Terrain::CellIndex(128, 128);
     states.terrain.current.attributes->cells[heroCell] = static_cast<std::uint16_t>(
         states.terrain.current.attributes->cells[heroCell] & ~Client::Terrain::HiddenCellBit);
-    world.Runtime().map = ChaosCastle;
+    world.Runtime().map = Client::Maps::MapId{ChaosCastle};
     Client::Kernel::ActorState& hero = world.Actors()[HeroSlot];
     hero.alive = true;
     hero.cellX = 128;
@@ -1812,9 +1813,9 @@ TEST_F(GameSceneDrawTest, TheFirstStepAfterTheWaitReadsTheTrapezoidOfTheSelectio
         ASSERT_EQ(scene.Failure(), std::nullopt);
         ASSERT_TRUE(
             AdvanceEnvironmentPrefix(world, states, heroBefore, weatherBefore, layerBefore, reference).HasValue());
-        reference.random =
-            Advanced(reference.random, probe.draws + HeroActionPrefixRandoms + ParticleWindDraws +
-                                           GateProbeRandoms(*data.gates, world.Runtime().map, heroBefore));
+        reference.random = Advanced(
+            reference.random, probe.draws + HeroActionPrefixRandoms + ParticleWindDraws +
+                                  GateProbeRandoms(*data.gates, Client::Maps::Number(world.Runtime().map), heroBefore));
         Client::Models::StepTheClothWorld(reference);
         EXPECT_EQ(world.Runtime().movement.warpCounter, WaitDrawThreshold - 1);
         EXPECT_EQ(Cell(221, 11), before & ~0x02);
@@ -2017,9 +2018,9 @@ TEST_F(GameSceneDrawTest, TheStepAgesTheGroundMarksAfterTheCharacters)
         ASSERT_EQ(scene.Failure(), std::nullopt);
         ASSERT_TRUE(
             AdvanceEnvironmentPrefix(world, states, heroBefore, weatherBefore, layerBefore, reference).HasValue());
-        reference.random =
-            Advanced(reference.random, probe.draws + HeroActionPrefixRandoms + ParticleWindDraws +
-                                           GateProbeRandoms(*data.gates, world.Runtime().map, heroBefore));
+        reference.random = Advanced(
+            reference.random, probe.draws + HeroActionPrefixRandoms + ParticleWindDraws +
+                                  GateProbeRandoms(*data.gates, Client::Maps::Number(world.Runtime().map), heroBefore));
         Client::Models::StepTheClothWorld(reference);
         EXPECT_TRUE(marks[17].live);
         EXPECT_EQ(marks[17].life, 59);
@@ -2056,9 +2057,9 @@ TEST_F(GameSceneDrawTest, WithoutAPreviousDrawTheFirstStepSeesWithTheTrapezoidOf
 
     ASSERT_EQ(scene.Failure(), std::nullopt);
     ASSERT_TRUE(AdvanceEnvironmentPrefix(world, states, heroBefore, weatherBefore, layerBefore, reference).HasValue());
-    reference.random =
-        Advanced(reference.random, 8 + 8 + HeroBodyDraws + 8 + 1 + HeroActionPrefixRandoms + ParticleWindDraws +
-                                       GateProbeRandoms(*data.gates, world.Runtime().map, heroBefore));
+    reference.random = Advanced(
+        reference.random, 8 + 8 + HeroBodyDraws + 8 + 1 + HeroActionPrefixRandoms + ParticleWindDraws +
+                              GateProbeRandoms(*data.gates, Client::Maps::Number(world.Runtime().map), heroBefore));
     Client::Models::StepTheClothWorld(reference);
     const Client::Kernel::ActorState& hero = world.Actors()[HeroSlot];
     EXPECT_TRUE(hero.seen);
@@ -2100,8 +2101,9 @@ TEST_F(GameSceneDrawTest, WithoutPlayerBmdTheStepStopsAtTheBody)
         ASSERT_TRUE(scene.Failure().has_value());
         EXPECT_NE(scene.Failure()->find("0x4f9580"), std::string::npos) << *scene.Failure();
         EXPECT_EQ(cloth.random.State(),
-                  Advanced(reference.random, 8 + 8 + Client::Models::OwnRecordCloseRandoms + HeroActionPrefixRandoms +
-                                                 GateProbeRandoms(*data.gates, world.Runtime().map, heroBefore))
+                  Advanced(reference.random,
+                           8 + 8 + Client::Models::OwnRecordCloseRandoms + HeroActionPrefixRandoms +
+                               GateProbeRandoms(*data.gates, Client::Maps::Number(world.Runtime().map), heroBefore))
                       .State());
         scene.Leave();
     }

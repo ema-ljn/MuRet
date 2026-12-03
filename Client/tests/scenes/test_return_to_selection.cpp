@@ -53,6 +53,7 @@
 #include "Effects/ModelEffects.h"
 #include "Terrain/WorldTerrain.h"
 
+#include "Maps/MapId.h"
 #include "support/GoldenDir.h"
 #include "support/ItemSetFiles.h"
 #include "support/PlayerActors.h"
@@ -262,7 +263,7 @@ TEST_F(ReturnToSelectionTest, TheReturnReleasesTheGameAndKeepsTheTerrain)
         EXPECT_EQ(runtime.hero, hero);
         EXPECT_EQ(runtime.orderedScene, Client::Kernel::SceneId::CharacterSelect);
         EXPECT_FALSE(runtime.drawingEnabled);
-        EXPECT_EQ(runtime.map, -1);
+        EXPECT_EQ(Client::Maps::Number(runtime.map), -1);
         EXPECT_EQ(tested.camera.level, 0);
         EXPECT_EQ(own.speedAdjustBits, 0);
         EXPECT_EQ(own.word3e, 0);
@@ -272,7 +273,7 @@ TEST_F(ReturnToSelectionTest, TheReturnReleasesTheGameAndKeepsTheTerrain)
         EXPECT_EQ(tested.cloth.random.State(), Advanced(before, OwnRecordClose).State());
         EXPECT_EQ(tested.cameraInput.hero, tested.world.Actors()[hero].position);
         EXPECT_EQ(tested.selection.Terrain(), &tested.states.terrain.current);
-        EXPECT_EQ(tested.selection.Map(), -1);
+        EXPECT_EQ(Client::Maps::Number(tested.selection.Map()), -1);
     }
 }
 
@@ -677,7 +678,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
 {
     const auto tested = std::make_unique<Returning>(std::filesystem::path{}, Seed);
     auto& runtime = tested->world.Runtime();
-    runtime.map = 30;
+    runtime.map = Client::Maps::MapId{30};
     runtime.movement.followTarget = 17;
     runtime.quest.current = 2;
     runtime.panels.delegated.quest = Client::Quests::QuestListWindow;
@@ -694,7 +695,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
     std::size_t closes = 0;
     resources.sendWindowClose = [&]
     {
-        EXPECT_EQ(runtime.map, -1);
+        EXPECT_EQ(Client::Maps::Number(runtime.map), -1);
         EXPECT_EQ(runtime.panels.delegated.quest, 0);
         EXPECT_EQ(runtime.pets[1].level, 30);
         if (closes++ == 0)

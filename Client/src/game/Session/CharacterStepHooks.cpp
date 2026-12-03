@@ -8,6 +8,7 @@
 #include "Kernel/ActorState.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
+#include "Maps/MapId.h"
 #include "Player/OwnTimers.h"
 #include "Protocol/Pets/PetOrders.h"
 #include "Combat/ActorCombat.h"
@@ -123,7 +124,7 @@ void CharacterStepHooks::StepTheAlpha(Kernel::ActorState& actor) const
     Effects::StepObjectAlpha(actor.alphaTarget, actor.alpha, actor.blendMeshLight, actor.alphaMode);
 }
 
-bool CharacterStepHooks::TurnTheNpc(Kernel::ActorState& actor, std::int32_t map) const
+bool CharacterStepHooks::TurnTheNpc(Kernel::ActorState& actor, Maps::MapId map) const
 {
     return Monsters::TurnTheNpc(actor, map);
 }

@@ -299,7 +299,7 @@ Core::Expected<bool, std::string> AttackOfKalima(Kernel::ActorState& actor, cons
 // (0x44382a..0x443897); then it closes the entry (0x443946..0x443974). It always handles the actor.
 Core::Expected<bool, std::string> AttackOfTheTrials(Kernel::ActorState& actor, const ActorCombatContext& context)
 {
-    constexpr std::int32_t TrialsMap = Maps::LandOfTrialsMap;
+    constexpr Maps::MapId TrialsMap = Maps::LandOfTrialsMap;
     constexpr std::uint16_t TrialsKind = 0x123;
     constexpr std::uint8_t FirstActionSkill = 0x32;
     if (context.world.Runtime().map != TrialsMap || actor.word376 != TrialsKind)
@@ -338,9 +338,10 @@ Core::Expected<bool, std::string> AttackOfTheSkillMaps(Kernel::ActorState& actor
 {
     constexpr std::array<std::uint16_t, 3> DoppelgangerKinds{0x130, 0x131, 0x135};
     constexpr std::array<std::uint16_t, 5> CrywolfKinds{0x154, 0x155, 0x158, 0x159, 0x15d};
-    const std::int32_t map = context.world.Runtime().map;
-    const bool doppelganger = (map == 0x21 || map == 0x36) && IsOneOf(DoppelgangerKinds, actor.word376);
-    const bool crywolf = map == 0x22 && IsOneOf(CrywolfKinds, actor.word376);
+    const Maps::MapId map = context.world.Runtime().map;
+    const bool doppelganger =
+        (map == Maps::AidaMap || map == Maps::CharacterSelectMap) && IsOneOf(DoppelgangerKinds, actor.word376);
+    const bool crywolf = map == Maps::CrywolfMap && IsOneOf(CrywolfKinds, actor.word376);
     if (!doppelganger && !crywolf)
         return false;
     return AttackFromTheSkillTable(actor, context);
@@ -436,7 +437,7 @@ void DeathSound(const Kernel::ActorState& actor, const ActorCombatContext& conte
 {
     // 0x4f5a8b and 0x4f5ae8 get the actor as the origin.
     const auto requestSound = [&](Audio::SoundId id) { context.world.Runtime().RequestSound(id, actor.position); };
-    const std::int32_t map = context.world.Runtime().map;
+    const Maps::MapId map = context.world.Runtime().map;
     if (map >= FirstChaosCastleMap && map <= LastChaosCastleMap)
     {
         requestSound(Audio::SoundId{static_cast<std::int32_t>((context.random.Next() & 1) + 0x5e)});

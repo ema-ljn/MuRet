@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainAttributes.h"
+#include "Maps/MapId.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Models/Cloth.h"
 #include "Models/Skeleton.h"
@@ -73,7 +74,7 @@ const Terrain::WorldTerrain* SelectionState::Terrain() const
     return m_ownedTerrain ? &*m_ownedTerrain : m_borrowedTerrain;
 }
 
-int SelectionState::Map() const
+Maps::MapId SelectionState::Map() const
 {
     return m_world.Runtime().map;
 }
@@ -83,7 +84,7 @@ void SelectionState::SetScene(Terrain::CullingScene scene)
     m_scene = scene;
 }
 
-void SelectionState::BorrowTerrain(int map, const Terrain::WorldTerrain* terrain)
+void SelectionState::BorrowTerrain(Maps::MapId map, const Terrain::WorldTerrain* terrain)
 {
     m_world.Runtime().map = map;
     if (m_ownedTerrain && terrain == &*m_ownedTerrain)
@@ -94,7 +95,7 @@ void SelectionState::BorrowTerrain(int map, const Terrain::WorldTerrain* terrain
     m_borrowedTerrain = terrain;
 }
 
-void SelectionState::RetainTerrain(int map, Terrain::WorldTerrain terrain)
+void SelectionState::RetainTerrain(Maps::MapId map, Terrain::WorldTerrain terrain)
 {
     m_world.Runtime().map = map;
     m_ownedTerrain = std::move(terrain);
@@ -151,7 +152,7 @@ SelectionState::InitializeSelection(SelectionMapLoader load, const std::filesyst
     constexpr std::uint8_t SelectionMap = FrontEnd::WorldOf(Kernel::SceneId::CharacterSelect)->map;
     // 0x633f44: 54 is the current world before 0x61a560, even if the load fails. The previous loan
     // stops being valid before the load overwrites the world's terrain.
-    BorrowTerrain(SelectionMap, nullptr);
+    BorrowTerrain(Maps::MapId{SelectionMap}, nullptr);
     // 0x61a560(54) → 0x6070a0: kills the effects, the particles and the other pools before opening the
     // files (it keeps +0x16c and the wind); without 0x510f70 in scene 4.
     if (load == nullptr)
@@ -167,7 +168,7 @@ SelectionState::InitializeSelection(SelectionMapLoader load, const std::filesyst
     {
         return Fail(loaded.Error());
     }
-    BorrowTerrain(SelectionMap, &terrain.current);
+    BorrowTerrain(Maps::MapId{SelectionMap}, &terrain.current);
     input.map = SelectionMap;
     RefreshCameraAttribute(input);
     m_initialized = true;

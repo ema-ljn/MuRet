@@ -4,6 +4,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Maps/MapId.h"
 #include "Render/ModelBatch.h"
 #include "Math/HalfLifeMath.h"
 #include "Math/OriginalRotation.h"
@@ -162,7 +163,7 @@ Core::Expected<void, std::string> StepGameWaterspoutFrame(Kernel::WorldObject& o
 }
 
 Core::Expected<void, std::string>
-StepGameParticles(Particles::Particles& particles, Crt::CrtRandom& random, const std::int32_t& map,
+StepGameParticles(Particles::Particles& particles, Crt::CrtRandom& random, const Maps::MapId& map,
                   const std::function<double(float, float)>& terrainHeight, const float& worldClock,
                   const std::function<Kernel::WorldObject*(std::uint64_t)>& owners,
                   const std::function<std::optional<std::uint8_t>(std::uint64_t)>& actorActions,
@@ -184,7 +185,7 @@ StepGameParticles(Particles::Particles& particles, Crt::CrtRandom& random, const
 }
 
 Core::Expected<void, std::string> StepGameParticles(
-    Particles::Particles& particles, Crt::CrtRandom& random, const std::int32_t& map,
+    Particles::Particles& particles, Crt::CrtRandom& random, const Maps::MapId& map,
     const std::function<double(float, float)>& terrainHeight, const float& worldClock,
     const std::function<Kernel::WorldObject*(std::uint64_t)>& owners,
     const std::function<std::optional<std::uint8_t>(std::uint64_t)>& actorActions,

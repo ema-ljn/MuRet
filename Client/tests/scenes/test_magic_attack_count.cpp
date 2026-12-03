@@ -27,6 +27,7 @@
 #include "Particles/ParticleOwner.h"
 #include "Particles/Particles.h"
 
+#include "Maps/MapId.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
 #include "Session/ModuleStates.h"
@@ -328,7 +329,7 @@ TEST_F(MagicAttackCountTest, AnUnknownCasterIsTheGhostSlot)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = map;
+        m_world->Runtime().map = Client::Maps::MapId{map};
         m_world->DrawTail().damage = {};
         m_world->Actors()[Ghost] = ActorState{};
         Target(FirstSlot).animation.action = 0;
@@ -366,7 +367,7 @@ TEST_F(MagicAttackCountTest, AMonsterCasterTakesTheActionOfItsModel)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().map = map;
+        m_world->Runtime().map = Client::Maps::MapId{map};
         Caster().type = MonsterModel;
         Caster().animation = {};
         Caster().byte381 = 0;

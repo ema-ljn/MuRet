@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Session/ModuleStates.h"
+#include "Maps/MapId.h"
 #include "Session/ServerSession.h"
 #include "Network/Xor32Packet.h"
 #include "Kernel/ActorState.h"
@@ -276,7 +277,7 @@ protected:
                                                              : event.kind == FrameEvent::Kind::Models && event.pass &&
                                                                    !event.modelVertices.empty();
                                         }))
-            << "mapa=" << m_world->Runtime().map << " nuevo frame=" << before;
+            << "mapa=" << Client::Maps::Number(m_world->Runtime().map) << " nuevo frame=" << before;
         if (m_manager)
         {
             ASSERT_FALSE(m_manager->Failure().has_value()) << *m_manager->Failure();

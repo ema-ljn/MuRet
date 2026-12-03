@@ -33,6 +33,7 @@
 #include "Ui/PanelRegistry.h"
 #include "Chat/WhisperSenders.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/ChatTexts.h"
 #include "support/FakeTextureStore.h"
@@ -246,7 +247,7 @@ class GameChatOnTheMaps : public GameChat, public ::testing::WithParamInterface<
 protected:
     GameChatOnTheMaps()
     {
-        world.Runtime().map = GetParam();
+        world.Runtime().map = Client::Maps::MapId{GetParam()};
     }
 };
 
@@ -1123,7 +1124,7 @@ TEST_F(GameChat, ATransformedHeroUsesItsLoadedFaunaModelBeforeSendingTheChat)
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
     Client::Models::ModelTextureSlots slots{{0x41c}};
     Client::Assets::FaunaModelLoadContext load{folder.Path(), m_faunaStore, log, slots};
-    const auto loaded = faunaModels.LoadMonster(9, 0, load);
+    const auto loaded = faunaModels.LoadMonster(9, Client::Maps::MapId{0}, load);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     auto& hero = world.Hero();
     hero.type = 0x15b;
@@ -1283,10 +1284,10 @@ TEST_F(GameChat, AWebzenNameOnlySaysCommands)
 // 0x4b5269: in Chaos Castle, outside the safe zone, Enter does nothing; nor with the dialog 0x7d.
 TEST_F(GameChat, ChaosCastleAndSomeDialogsBlockEnter)
 {
-    world.Runtime().map = 18;
+    world.Runtime().map = Client::Maps::MapId{18};
     ASSERT_TRUE(Type("\r").HasValue());
     EXPECT_FALSE(world.Runtime().ui.chatOpen);
-    world.Runtime().map = 0;
+    world.Runtime().map = Client::Maps::MapId{0};
     world.Runtime().dialogs.current = 0x7d;
     ASSERT_TRUE(Type("\r").HasValue());
     EXPECT_FALSE(world.Runtime().ui.chatOpen);

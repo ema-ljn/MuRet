@@ -31,6 +31,7 @@
 #include "Ui/PanelDialog.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/ChatTexts.h"
 #include "support/SameBytes.h"
@@ -311,7 +312,7 @@ TEST(GameUiTest, TheCrywolfResultsTakeEveryClickOnlyInCrywolf)
             const auto owned = std::make_unique<SteppingUi>();
             SteppingUi& tested = *owned;
             Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
-            runtime.map = map;
+            runtime.map = Client::Maps::MapId{map};
             runtime.crywolf.ui.byte723bf9 = 1;
             tested.Click();
             ASSERT_TRUE(tested.Step(x, y).HasValue());
@@ -327,7 +328,7 @@ TEST(GameUiTest, TheCrywolfResultsTakeEveryClickOnlyInCrywolf)
     }
     // Without the results, the click goes on.
     SteppingUi tested;
-    tested.world.Runtime().map = CrywolfMap;
+    tested.world.Runtime().map = Client::Maps::MapId{CrywolfMap};
     tested.Click();
     ASSERT_TRUE(tested.Step(320, 310).HasValue());
     EXPECT_TRUE(tested.world.Runtime().mouse.leftHeld);
@@ -339,7 +340,7 @@ TEST(GameUiTest, TheCrywolfResultsTakeEveryClickOnlyInCrywolf)
     EXPECT_FALSE(tested.world.Runtime().mouse.leftHeld);
     EXPECT_EQ(tested.world.Runtime().crywolf.ui.byte723a44, 1);
     // Another click needs the button released first (0x4b3ce3).
-    tested.world.Runtime().map = 2;
+    tested.world.Runtime().map = Client::Maps::MapId{2};
     Client::Kernel::LatchTheLeftButton(tested.world.Runtime().mouse, false, false);
     tested.Click();
     ASSERT_TRUE(tested.Step(320, 310).HasValue());
@@ -681,7 +682,7 @@ TEST(GameUiTest, TheDigitsDropTheAutoTargetsOutsideTheArenaMaps)
     {
         auto tested = std::make_unique<SteppingUi>();
         auto& runtime = tested->world.Runtime();
-        runtime.map = map;
+        runtime.map = Client::Maps::MapId{static_cast<std::int32_t>(map)};
         tested->Ui().autoAttack = true;
         tested->world.OwnCharacter().SetSkillAt(0, 6);
         tested->world.OwnCharacter().skillKeys[0].fill(0xff);
@@ -1427,7 +1428,7 @@ TEST(GameUiTest, ThePreviousMonsterStaysOutsideTheMapSix)
     ASSERT_TRUE(tested.Pick().HasValue());
     EXPECT_EQ(runtime.selectedTargets[2], 5);
     EXPECT_EQ(runtime.selectedTargets[4], 5);
-    runtime.map = 6;
+    runtime.map = Client::Maps::MapId{6};
     ASSERT_TRUE(tested.Pick().HasValue());
     EXPECT_EQ(runtime.selectedTargets[2], -1);
     EXPECT_EQ(runtime.selectedTargets[4], -1);

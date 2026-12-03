@@ -6,6 +6,7 @@
 #include "Kernel/ISoundRequests.h"
 #include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
+#include "Maps/MapId.h"
 #include "Ui/Dialogs.h"
 #include "Ui/GameUiContext.h"
 #include "Ui/GameUiState.h"
@@ -279,14 +280,14 @@ TEST(PanelRegistryTest, CanOpenKeepsItsPerIdRules)
     EXPECT_TRUE(tested.panels.CanOpen(PersonalShopPanel));
     for (const std::int32_t map : {18, 23})
     {
-        tested.runtime.map = map;
+        tested.runtime.map = Client::Maps::MapId{map};
         EXPECT_FALSE(tested.panels.CanOpen(FriendsPanel)) << map;
         EXPECT_FALSE(tested.panels.CanOpen(CommandsPanel)) << map;
         EXPECT_TRUE(tested.panels.CanOpen(PartyPanel)) << map;
     }
-    tested.runtime.map = 17;
+    tested.runtime.map = Client::Maps::MapId{17};
     EXPECT_TRUE(tested.panels.CanOpen(FriendsPanel));
-    tested.runtime.map = 24;
+    tested.runtime.map = Client::Maps::MapId{24};
     EXPECT_TRUE(tested.panels.CanOpen(CommandsPanel));
 }
 
@@ -588,7 +589,7 @@ TEST(PanelRegistryTest, OpeningPanel2000ClosesItsMaskAndResetsAcceptance)
     for (const std::int32_t map : {0, 2, 3})
     {
         Tested tested;
-        tested.runtime.map = map;
+        tested.runtime.map = Client::Maps::MapId{map};
         tested.state.inventory = 1;
         tested.state.party = 1;
         tested.state.field78abb08 = 1;
@@ -721,7 +722,7 @@ TEST(PanelRegistryTest, OpeningTheCommandsSetsTheirByte)
     EXPECT_EQ(tested.sounds, (std::vector<std::int32_t>{0x19, 0x1c}));
 
     Tested chaosCastle;
-    chaosCastle.runtime.map = 20;
+    chaosCastle.runtime.map = Client::Maps::MapId{20};
     const auto refused = chaosCastle.panels.Open(CommandsPanel);
     ASSERT_TRUE(refused.HasValue());
     EXPECT_FALSE(refused.Value());

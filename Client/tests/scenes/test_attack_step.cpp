@@ -28,6 +28,7 @@
 #include "Assets/FaunaModels.h"
 #include "Audio/SoundId.h"
 
+#include "Maps/MapId.h"
 #include "support/LentWorld.h"
 #include "support/PlayerActors.h"
 #include "Kernel/DuelState.h"
@@ -110,7 +111,7 @@ struct AttackWorld
 {
     AttackWorld()
     {
-        world.Runtime().map = 0;
+        world.Runtime().map = Client::Maps::MapId{0};
         world.Runtime().hero = HeroSlot;
         world.Runtime().heroSlot = static_cast<std::int32_t>(HeroSlot);
         world.OwnCharacter().ClearEquipmentForEntry();
@@ -367,7 +368,7 @@ TEST(AttackStepTest, TheMapHelpersOfTheMonstersExitOrCut)
     {
         SCOPED_TRACE(probe.name);
         AttackWorld tested;
-        tested.world.Runtime().map = probe.map;
+        tested.world.Runtime().map = Client::Maps::MapId{probe.map};
         ActorState& monster = tested.Monster(OtherSlot, probe.type, probe.kind, HeroSlot);
         monster.byte381 = probe.counter;
         if (probe.completesAttack)
@@ -633,7 +634,8 @@ TEST(AttackStepTest, TheChosenKeyIsTheHerosOnly)
                  tested.world.Runtime().cursorItemCount = 1;
              },
              HeroSlot, -1},
-        Case{"Chaos Castle", [](AttackWorld& tested) { tested.world.Runtime().map = 18; }, HeroSlot, Key},
+        Case{"Chaos Castle", [](AttackWorld& tested) { tested.world.Runtime().map = Client::Maps::MapId{18}; },
+             HeroSlot, Key},
         Case{"el duelo con otro",
              [](AttackWorld& tested)
              {
@@ -783,7 +785,7 @@ TEST(AttackStepTest, TheStatueWithDamageThrowsStones)
     {
         SCOPED_TRACE(map);
         AttackWorld tested;
-        tested.world.Runtime().map = map;
+        tested.world.Runtime().map = Client::Maps::MapId{map};
         tested.Victim().alive = true;
         tested.Victim().type = 0x18e;
         tested.Victim().damage = 12;
@@ -1014,7 +1016,7 @@ TEST(AttackStepTest, AMeleeAttackOfEachClassRunsItsSteps)
                     tested.world.Actors()[heroStrikes ? VictimSlot : HeroSlot].damage = 12;
                 Client::Particles::PortableParticleTrigonometry trigonometry;
                 const float clock = 0.0f;
-                const std::int32_t map = 0;
+                const Client::Maps::MapId map{0};
                 const auto heads = [&tested]
                 {
                     std::vector<glm::vec2> targets;
@@ -1072,13 +1074,13 @@ TEST(AttackStepTest, AKillOfEachClassSendsTheBeamsBackWithoutACut)
     constexpr std::int32_t HitSound = 0x23;
     const std::array cases{std::pair{0, 0x2b}, std::pair{1, 0x23}, std::pair{2, 0x22}, std::pair{3, 0x25},
                            std::pair{4, 0x24}};
-    for (const std::int32_t map : {0, 2})
+    for (const Client::Maps::MapId map : {Client::Maps::MapId{0}, Client::Maps::MapId{2}})
     {
         for (const auto& [characterClass, action] : cases)
         {
-            SCOPED_TRACE(::testing::Message() << "mapa " << map << ", clase " << characterClass);
+            SCOPED_TRACE(::testing::Message() << "mapa " << Client::Maps::Number(map) << ", clase " << characterClass);
             AttackWorld tested;
-            tested.world.Runtime().map = map;
+            tested.world.Runtime().map = Client::Maps::MapId{map};
             tested.skeleton.actions[static_cast<std::size_t>(action)] =
                 ActionInfo{.repeats = false, .speed = 0.5f, .keyCount = 30, .lockPositions = false};
             tested.Hero().characterClass = static_cast<std::uint8_t>(characterClass);

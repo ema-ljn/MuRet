@@ -33,6 +33,7 @@
 #include "Terrain/WorldTerrain.h"
 #include "Session/ModuleStates.h"
 
+#include "Maps/MapId.h"
 #include "support/FakeTextureStore.h"
 #include "support/FixedRandom.h"
 #include "support/GoldenDir.h"
@@ -100,7 +101,7 @@ protected:
         EXPECT_TRUE(terrain.HasValue());
         if (terrain.HasValue())
         {
-            state.RetainTerrain(55, std::move(terrain).Value());
+            state.RetainTerrain(Client::Maps::MapId{55}, std::move(terrain).Value());
         }
         auto context = Context();
         context.dataRoot = Client::Tests::RepoDataDir();

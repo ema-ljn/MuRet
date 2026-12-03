@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "GameApi.h"
+#include "Maps/MapId.h"
 #include "Tables/ItemTable.h"
 #include "Items/ItemPrice.h"
 #include "Kernel/ItemState.h"
@@ -92,10 +93,10 @@ struct MixQuote
 // .data; the drawing lends the current world's globals.
 struct MixQuoteData
 {
-    std::int32_t glowDetail = 4; // 0x6c9dcc.
-    std::int32_t map = -1;       // 0x6c9dd0.
+    std::int32_t glowDetail = 4;   // 0x6c9dcc.
+    Maps::MapId map = Maps::NoMap; // 0x6c9dd0.
     std::int32_t collapseType = -1;
-    std::int32_t collapseMap = -1;
+    Maps::MapId collapseMap = Maps::NoMap;
     std::int32_t collapseCounter = -1;
     float collapseDelay = -1.0f;
 };

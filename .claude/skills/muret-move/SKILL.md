@@ -75,7 +75,9 @@ After the move's squash, on its own branch, titled `docs(AR<epic>.<milestone>): 
 
   It fails if a code token changed (text inside a string or a raw string is code: the GLSL `//` lines of
   `Render/Gl/Shaders.h` stay), if a file other than a `.h`, `.cpp`, `.hpp`, `.inc` or a research `.md` changed, or if an
-  address a comment cited in the base is no longer cited in that file.
+  address a comment cited in the base is no longer cited in that file. Shorter comments shorten the long functions
+  around them: run `check_function_size.py --shrink-baseline` (AR7.1), whose lowered or dropped rows the check allows,
+  and never a new or a larger row.
 - After its squash, `move.py --record <hash>` adds it to `.git-blame-ignore-revs` too.
 
 ## The tools' tests

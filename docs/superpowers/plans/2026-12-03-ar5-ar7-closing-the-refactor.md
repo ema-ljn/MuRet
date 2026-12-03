@@ -370,6 +370,7 @@ The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in pa
       over 60 lines as a baseline that may only shrink, the transcribed `switch`es as listed exceptions; in CI next to
       the layers check. 331 functions in `function-size-baseline.tsv`, 43 switches in `function-size-exceptions.tsv`;
       `--shrink-baseline` writes the smaller sizes and never adds a row, and `move.py` keeps both files' paths.
+      A comments PR may lower or drop rows, since shorter comments shorten functions (`check_comments_only.py`).
 - [x] `Client/README.md` with the module map; ADR 0023 becomes accepted.
 
 ### AR7.2 (comments): the last comments

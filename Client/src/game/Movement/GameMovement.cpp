@@ -237,7 +237,7 @@ Core::Expected<void, std::string> LeaveTheEventWindow(const HeroMovementContext&
     if (auto sent = context.sendEventWindowLeave(); !sent.HasValue())
         return sent;
     // 0x56b6a9..0x56b72a.
-    context.hooks->CloseTheSerialEntry(runtime);
+    context.hooks->CloseTheSerialEntry(context.world);
     context.world.Panels().field78abb00 = 0;
     // 0x56b77f: SetCursorPos moves the Windows cursor; it stays requested for the platform.
     const auto [x, y] =
@@ -336,12 +336,12 @@ Core::Expected<void, std::string> UseGroundClick(Kernel::ActorState& hero, const
 
 // 0x59b23d..0x59b258, 0x59b8a7..0x59b8b9 and 0x57d1bc..0x57d1d7: the auto attack (0x6c8e3c), outside map 6 and Chaos
 // Castle (18 to 23).
-bool AutoAttacksHere(const Kernel::WorldRuntime& runtime, Maps::MapId map)
+bool AutoAttacksHere(const Kernel::WorldState& world, Maps::MapId map)
 {
     constexpr Maps::MapId SpectatorMap = Maps::ArenaMap;
     using Maps::FirstChaosCastleMap;
     using Maps::LastChaosCastleMap;
-    return runtime.ui.autoAttack && map != SpectatorMap && (map < FirstChaosCastleMap || map > LastChaosCastleMap);
+    return world.GameUi().autoAttack && map != SpectatorMap && (map < FirstChaosCastleMap || map > LastChaosCastleMap);
 }
 
 // The own record's hands (+0xb6c and +0xbb4, MOVSX), in one access.
@@ -663,7 +663,7 @@ Core::Expected<MoveHeroEnd, std::string> ProcessInput(Kernel::ActorState& hero, 
             mouse.pendingClick = false;
             clicked = true;
         }
-        if (AutoAttacksHere(runtime, context.world.CurrentMap()) && context.world.SelectedTargets()[4] == 1 &&
+        if (AutoAttacksHere(context.world, context.world.CurrentMap()) && context.world.SelectedTargets()[4] == 1 &&
             context.world.SelectedTargets()[2] != -1)
             clicked = true;
         if (!clicked)
@@ -825,7 +825,6 @@ Core::Expected<void, std::string> MoveTheHero(Kernel::ActorState& hero, const He
 // (0x6c8e30, the frame's picking). None of this draws rand().
 Core::Expected<void, std::string> NameTheChosen(Kernel::WorldState& world, const IHeroMovementHooks& hooks)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     // 0x59afdf..0x59b033: with the add-friend box (+0xf0 of [0x5763514], which only 0x49d0b0 writes and 0x490200 sets
     // back to 0; JBE: unsigned) and the right click, if 0x490a00 finds it, the chosen one's name (+0x1d9, without
     // checking −1) goes to its EDIT (+0xb4): the vtable + 0x4c (0x467ee0: SetWindowTextA with fewer than 0x100 bytes)
@@ -852,7 +851,7 @@ Core::Expected<void, std::string> NameTheChosen(Kernel::WorldState& world, const
                 named < 0 ? std::string() : Actors::ChatNameOf(world.Actors()[static_cast<std::size_t>(named)]);
             if (name.size() < SetTextLimit)
                 edit.text.SetText(name);
-            Ui::Steps::FocusTheEdit(world.OldWindows(), edit, hooks.OldWindowGlobalsOf(runtime));
+            Ui::Steps::FocusTheEdit(world.OldWindows(), edit, hooks.OldWindowGlobalsOf(world));
             edit.text.Deselect();
         }
     }
@@ -902,7 +901,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
     // In the game, StepTheDialogs already did it this step: here nothing changes.
     Kernel::LatchTheLeftButton(context.world.Mouse(), context.input.leftPressed, context.input.leftDown);
     // 0x59ae24: 0x4033d0, the camera tour (Events/Crywolf/CameraTour.h).
-    if (context.hooks->CameraTourRunning(runtime))
+    if (context.hooks->CameraTourRunning(context.world))
     {
         const auto& terrain = Terrain::TerrainOrEmpty(context.terrain);
         const auto stop =
@@ -925,7 +924,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
     // 0x59b188: the world width, with its queries (2 rand() with the inventory open); half of it, signed.
     const std::int32_t center = context.hooks->WorldWidth(context) / 2;
     const bool keepsTheHead =
-        AutoAttacksHere(runtime, context.world.CurrentMap()) && context.world.SelectedTargets()[4] != -1;
+        AutoAttacksHere(context.world, context.world.CurrentMap()) && context.world.SelectedTargets()[4] != -1;
     if (auto head = UpdateTheHead(hero, context.input, center, keepsTheHead); !head.HasValue())
         return head;
     if (hero.movement == 0)

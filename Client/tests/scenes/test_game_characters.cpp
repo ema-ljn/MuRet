@@ -410,7 +410,7 @@ TEST_F(UnarmedGameCharacterTest, TheCastleSiegeBlessingFollowsTheCompletedCharac
     EXPECT_EQ(m_cloth.random.State(), 0x18be873au);
     EXPECT_FALSE(m_world->Particles().All().front().alive);
 
-    m_world->Runtime().castleFlags.siegeActive = true;
+    m_world->CastleFlags().siegeActive = true;
     m_cloth.random = Client::Crt::CrtRandom(1);
     m_batch.Begin({});
     const auto siege = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, pass);
@@ -431,7 +431,7 @@ TEST_F(UnarmedGameCharacterTest, TheCastleSiegeBlessingFollowsTheCompletedCharac
 TEST_F(UnarmedGameCharacterTest, TheCastleSiegeRequiresTheParticlePoolAfterTheBodyPrefix)
 {
     m_world->CurrentMap() = Client::Maps::MapId{30};
-    m_world->Runtime().castleFlags.siegeActive = true;
+    m_world->CastleFlags().siegeActive = true;
 
     const auto result = Client::Actors::Drawing::DrawGameCharacters(m_batch, m_models, *m_world, Pass());
 
@@ -871,7 +871,7 @@ TEST_F(UnarmedGameCharacterTest, ThePeriodicEffectOfTheFlag800RunsBeforeTheHandB
         SCOPED_TRACE(testing::Message() << probe.counter << ' ' << int{probe.byte88} << ' ' << probe.flags);
         m_cloth.logicSteps = probe.counter;
         m_cloth.random = Client::Crt::CrtRandom(1);
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         Actor().byte88 = probe.byte88;
         Actor().flags78 = probe.flags;
         m_batch.Begin({});
@@ -885,7 +885,7 @@ TEST_F(UnarmedGameCharacterTest, ThePeriodicEffectOfTheFlag800RunsBeforeTheHandB
         {
             EXPECT_EQ(m_cloth.random.State(), 0x18be873au);
         }
-        EXPECT_EQ(m_world->Runtime().lastSoundId.has_value(), probe.raised);
+        EXPECT_EQ(m_world->LastSoundId().has_value(), probe.raised);
         EXPECT_EQ(Actor().byte38eAccesses, 0);
         EXPECT_EQ(m_terrain.attributes->cells[Client::Data::Terrain::CellIndex(119, 115)], 1);
         m_terrain.attributes->cells = *GateWalls();
@@ -947,7 +947,7 @@ TEST_F(UnarmedGameCharacterTest, TheFlag800RaisesTheSpiralsOfBothHands)
             followers.push_back(joint.subtype);
         }
         EXPECT_EQ(followers, (std::vector<std::int32_t>{5, 6, 7, 5, 6, 7}));
-        EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0x1cf});
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1cf});
     }
 }
 

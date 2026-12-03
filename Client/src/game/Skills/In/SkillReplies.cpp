@@ -722,12 +722,11 @@ Core::Expected<void, std::string> ApplyMagicAttack(const MagicAttack& attack,
                                                    const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     const std::size_t sourceIndex = Kernel::ActorWithKey(world, attack.source);
     const std::size_t targetIndex = Kernel::ActorWithKey(world, attack.target);
     if (targetIndex == NoActor)
         return {};
-    runtime.lastAttacker = static_cast<std::int32_t>(sourceIndex);
+    world.LastAttacker() = static_cast<std::int32_t>(sourceIndex);
     const auto actors = world.Actors();
     Kernel::ActorState& source = actors[sourceIndex];
     Kernel::ActorState& target = actors[targetIndex];
@@ -897,7 +896,7 @@ Core::Expected<void, std::string> ApplySkillTarget(const SkillTarget& target,
     const std::size_t targetIndex = Kernel::ActorWithKey(world, target.target);
     if (targetIndex == NoActor)
         return {};
-    world.Runtime().lastAttacker = static_cast<std::int32_t>(sourceIndex);
+    world.LastAttacker() = static_cast<std::int32_t>(sourceIndex);
     Kernel::ActorState& source = world.Actors()[sourceIndex];
     {
         const Models::LogicalAccess access(source.byte42eAccesses, resources.cloth.random, ActorByteCloseRandoms);

@@ -220,7 +220,7 @@ protected:
     void OpenManagedScene()
     {
         m_hooks.pollNetwork = [this]() { return m_online->session.Poll(); };
-        m_hooks.takeSceneOrder = [this]() { return std::exchange(m_world->Runtime().orderedScene, std::nullopt); };
+        m_hooks.takeSceneOrder = [this]() { return std::exchange(m_world->OrderedScene(), std::nullopt); };
         m_manager = std::make_unique<Scenes::SceneManager>([this](Kernel::SceneId id) { return MakeScene(id); },
                                                            m_target, m_clock, m_hooks, m_log);
         ASSERT_TRUE(m_manager->Start(Kernel::SceneId::Game).HasValue());

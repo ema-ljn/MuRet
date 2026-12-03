@@ -123,7 +123,7 @@ Core::Expected<void, std::string> UseTheSkillOnItsTarget(Kernel::ActorState& use
         const auto key = static_cast<std::uint16_t>(chosen.Value());
         if (!HasTheSilentName(world))
         {
-            runtime.lastShotSkill = skill;
+            world.LastShotSkill() = skill;
             // 0x55e881..0x55ea8e: the cell of p1's +0x3a8/+0x3ac and p2's heading, each the low byte of the ftol.
             const auto x = LowByteOf(static_cast<double>(user.attackPosition.x) * static_cast<double>(CellReciprocal));
             const auto y = LowByteOf(static_cast<double>(user.attackPosition.y) * static_cast<double>(CellReciprocal));

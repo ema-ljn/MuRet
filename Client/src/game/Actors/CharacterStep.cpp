@@ -36,7 +36,6 @@
 #include "Kernel/DrawTailState.h"
 #include "Actors/Drawing/GameRibbonCreation.h"
 #include "Kernel/SceneId.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Actors/Drawing/WeaponTrail.h"
@@ -508,8 +507,8 @@ Core::Expected<void, std::string> StepTheAnimation(Kernel::ActorState& actor, st
         }
         // 0x4fce5e: the other models, to 0x4fcbb0. AdvanceTheBody already found the model.
         const Models::Skeleton& skeleton = *ModelSkeletonOf(actor, context);
-        const auto end = context.hooks->FinishTheModelAction(actor, skeleton, context.world.Runtime(),
-                                                             context.world.CurrentMap(), context.random);
+        const auto end = context.hooks->FinishTheModelAction(actor, skeleton, context.world, context.world.CurrentMap(),
+                                                             context.random);
         if (!end.HasValue())
         {
             return Core::Unexpected(end.Error());
@@ -857,7 +856,7 @@ Core::Expected<void, std::string> StepTheBody(Kernel::ActorState& actor, std::si
         RemoveActorAtSlot(context.world, actor, slot);
     }
     // 0x5053fc: 0x42a2b0, the health bar of 0x1a8.
-    context.hooks->QueueTheHealthBar(actor, context.world.Runtime().healthBars);
+    context.hooks->QueueTheHealthBar(actor, context.world.HealthBars());
     // 0x505410: 0x4fcee0.
     if (auto trailed = StepTheWeaponTrail(actor, slot, context); !trailed.HasValue())
     {

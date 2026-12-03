@@ -87,8 +87,8 @@ struct Tested
 {
     Tested()
     {
-        world->Runtime().sounds = &recorder;
-        for (auto& item : world->Runtime().npcGrids.chaosBox)
+        world->SoundRequests() = &recorder;
+        for (auto& item : world->NpcGrids().chaosBox)
             item.id = 0xffff;
     }
 

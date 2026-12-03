@@ -205,7 +205,7 @@ protected:
 
     Client::Kernel::PersonalShopState& Shops()
     {
-        return Runtime().personalShop;
+        return shop->world.PersonalShop();
     }
 
     // What Open(0x800) or Open(0x20000) leaves: the byte of both (0x7d5370f) and 0x6c931c in the mode.

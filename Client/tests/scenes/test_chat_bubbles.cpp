@@ -259,8 +259,7 @@ TEST_F(ChatBubblesTest, ALongGuildLineSpillsIntoTheShopTitle)
         SCOPED_TRACE(map);
         m_world->CurrentMap() = Client::Maps::MapId{map};
         NameTheGuild(*m_world, 3, "", "Horneros");
-        m_world->Runtime().personalShop.titles[4] =
-            Client::Kernel::ShopTitle{.key = 0x0444, .name = "Tordo", .title = "Vendo"};
+        m_world->PersonalShop().titles[4] = Client::Kernel::ShopTitle{.key = 0x0444, .name = "Tordo", .title = "Vendo"};
         ActorState& speaker = Speaker(4, "Tordo");
         speaker.word1f2 = 3;
         ChatBubbleMeasure measure = Measure();
@@ -315,7 +314,6 @@ TEST_F(ChatBubblesTest, TheRightClickOnABubbleWhispersToItsOwner)
     Bubbles()[0].y = 50;
     Bubbles()[0].width = 40;
     Bubbles()[0].height = 20;
-    auto& runtime = m_world->Runtime();
     m_world->Hero().safeZone = 1;
     m_world->GameUi().chatOpen = true;
     m_world->GameUi().rightClick = true;
@@ -327,7 +325,7 @@ TEST_F(ChatBubblesTest, TheRightClickOnABubbleWhispersToItsOwner)
     EXPECT_EQ(m_world->ChatInput().whisperLength, 5);
     EXPECT_EQ(m_world->ChatInput().whisper.text.Value(), "Tordo");
     EXPECT_FALSE(m_world->GameUi().rightClick);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
 }
 
 TEST_F(ChatBubblesTest, AFullTableTakesNoNewSpeaker)

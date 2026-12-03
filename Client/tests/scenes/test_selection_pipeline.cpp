@@ -273,11 +273,11 @@ TEST_F(SelectionPipelineTest, SelectionForwardsTheLastFireworkSound)
     firework.life = 1;
     firework.light = glm::vec3(1);
     firework.transform.position = {1000, 2000, 100};
-    m_world.Runtime().lastSoundId.reset();
+    m_world.LastSoundId().reset();
 
     m_manager->Step(Client::Input::InputState{});
 
-    EXPECT_EQ(m_world.Runtime().lastSoundId, Client::Audio::SoundId{0x59});
+    EXPECT_EQ(m_world.LastSoundId(), Client::Audio::SoundId{0x59});
     EXPECT_FALSE(firework.alive);
 }
 
@@ -576,9 +576,9 @@ TEST_F(SelectionPipelineTest, TheLiveMapIsFiftyFourOnTheSelectionAndStaysForTheW
     EXPECT_EQ(Client::Maps::Number(m_world.CurrentMap()), SelectionMap);
     EXPECT_EQ(m_world.Actors()[0].revision, 1u);
     EXPECT_EQ(m_world.Actors()[0].position, constructed);
-    EXPECT_TRUE(m_world.Runtime().drawingEnabled);
+    EXPECT_TRUE(m_world.DrawingEnabled());
     EXPECT_EQ(m_world.Runtime().movement.warpCounter, Client::Kernel::WorldLoadingWait);
-    EXPECT_EQ(m_world.Runtime().loadingOnceFlag, 1);
+    EXPECT_EQ(m_world.LoadingOnceFlag(), 1);
     EXPECT_EQ(m_world.OwnCharacter().level, m_online.session.ChosenCharacter()->level);
 }
 
@@ -651,14 +651,14 @@ TEST_F(SelectionPipelineTest, MixedWorldFailureBeforeCharacterPreventsTheCharact
 // the FFF hands keep 0x1211 (Q-C102), so they also need their anchors' bones.
 TEST_F(SelectionPipelineTest, TheSelectionDrawingLeavesTheScanOfTheLastCharacter)
 {
-    m_world.Runtime().fullSetScan = std::nullopt;
+    m_world.FullSetScan() = std::nullopt;
     ASSERT_NO_FATAL_FAILURE(StartSelect());
     ASSERT_NO_FATAL_FAILURE(ReceiveList({Bare(0)}));
     m_manager->Step(Client::Input::InputState{});
     // The common step already needed the skeleton: it is removed only to observe the draw's guard.
     m_models.Clear();
     m_manager->Render(0.0f);
-    EXPECT_FALSE(m_world.Runtime().fullSetScan.has_value());
+    EXPECT_FALSE(m_world.FullSetScan().has_value());
 
     // One more original frame: the one from the draw without the skeleton was lost.
     auto skeleton = Client::Tests::PlayerActionsSkeleton();
@@ -676,9 +676,9 @@ TEST_F(SelectionPipelineTest, TheSelectionDrawingLeavesTheScanOfTheLastCharacter
     m_manager->Render(0.0f);
 
     ASSERT_FALSE(m_manager->Failure().has_value()) << *m_manager->Failure();
-    ASSERT_TRUE(m_world.Runtime().fullSetScan.has_value());
-    EXPECT_EQ(m_world.Runtime().fullSetScan->dword743a178, 0);
-    EXPECT_EQ(m_world.Runtime().fullSetScan->byte743a17c, 1);
+    ASSERT_TRUE(m_world.FullSetScan().has_value());
+    EXPECT_EQ(m_world.FullSetScan()->dword743a178, 0);
+    EXPECT_EQ(m_world.FullSetScan()->byte743a17c, 1);
 }
 
 // 06 § Los globos: with the list, 0x65f4b0 builds the balloons (0x63ce70) and updates them (0x63cfb0), and 0x65fe00

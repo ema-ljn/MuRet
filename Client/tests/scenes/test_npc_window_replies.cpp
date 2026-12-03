@@ -220,12 +220,12 @@ protected:
 
     [[nodiscard]] Client::Kernel::NpcGrids& Grids()
     {
-        return stage->world.Runtime().npcGrids;
+        return stage->world.NpcGrids();
     }
 
     [[nodiscard]] Client::Kernel::WarehouseLock& Lock()
     {
-        return stage->world.Runtime().warehouseLock;
+        return stage->world.WarehouseLock();
     }
 
     [[nodiscard]] Client::ChaosMix::ChaosMixState& Mix()
@@ -251,7 +251,7 @@ TEST_F(NpcWindowRepliesTest, TheDefaultOpensTheNpcShopWithTheRandomOfItsProtecte
     EXPECT_EQ(state.npcShop, 1);
     EXPECT_EQ(state.npcShopDepth, 0);
     EXPECT_EQ(state.inventory, 1);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_TRUE(Npc().cursorWarpRequested);
     EXPECT_TRUE(stage->sent.empty());
 
@@ -298,7 +298,7 @@ TEST_F(NpcWindowRepliesTest, CastleGuardTalkClosesTheCurrentNpcBeforeRequestingC
     EXPECT_TRUE(SameBytes(stage->Plain(0).Bytes(), Bytes({0xc1, 3, 0x31})));
     EXPECT_TRUE(SameBytes(stage->Plain(1).Bytes(), Bytes({0xc1, 4, 0xb2, 0})));
     EXPECT_EQ(stage->world.Panels().npcShop, 0);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1c});
 }
 
 // 0x4d2532 and 0x4d253b: the warehouse and the chaos box, each with the inventory. The box sends the C1 04 BD 09 (with
@@ -332,16 +332,15 @@ TEST_F(NpcWindowRepliesTest, TheWarehouseAndTheChaosBoxOpenWithTheInventory)
 // CloseByMask (the shop and the trade, 4), 0x449940(1) with the box empty and without the inventory.
 TEST_F(NpcWindowRepliesTest, TheTrainerOpensItsMenuWithoutTheInventory)
 {
-    auto& runtime = stage->world.Runtime();
-    runtime.npcGrids.trainerBox[4].id = Jewel;
+    stage->world.NpcGrids().trainerBox[4].id = Jewel;
     const CrtRandom expected = Advanced(stage->cloth.random, 2 + 4);
     const auto talked = Talk(7);
     ASSERT_TRUE(talked.HasValue()) << talked.Error();
     EXPECT_EQ(stage->cloth.random.State(), expected.State());
     EXPECT_EQ(stage->world.Panels().delegated.trainer, 1);
-    EXPECT_EQ(runtime.npcGrids.trainerBox[4].id, 0xffff);
+    EXPECT_EQ(stage->world.NpcGrids().trainerBox[4].id, 0xffff);
     EXPECT_EQ(stage->world.Panels().inventory, 0);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_TRUE(Npc().cursorWarpRequested);
     EXPECT_TRUE(stage->sent.empty());
 }
@@ -358,7 +357,7 @@ TEST_F(NpcWindowRepliesTest, TheFifthTalkResultOpensPanel2000WithoutTheInventory
         EXPECT_EQ(stage->world.Panels().panel2000, 1);
         EXPECT_EQ(stage->world.Panels().inventory, 0);
         EXPECT_EQ(stage->world.Panels().field78abb08, 0);
-        EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+        EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1c});
         EXPECT_TRUE(Npc().cursorWarpRequested);
         EXPECT_TRUE(stage->sent.empty());
         EXPECT_EQ(stage->cloth.random.State(), Advanced(CrtRandom(Seed), 6).State());
@@ -462,7 +461,7 @@ TEST_F(NpcWindowRepliesTest, TheListFillsTheShopGridAndTheChaosBox)
     EXPECT_EQ(Grids().chaosBox[9].id, Jewel);
     EXPECT_EQ(Grids().chaosBox[9].gridColumn, 1);
     EXPECT_EQ(Grids().chaosBox[9].gridRow, 1);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x44});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x44});
 }
 
 // The 31 with grid 5 (0x4c5fb4..0x4c6042): warning 1208 of type 2, the sounds, the trainer box empty and each item
@@ -491,7 +490,7 @@ TEST_F(NpcWindowRepliesTest, TheListFillsTheTrainerBoxWithTheTailOfEachItem)
     EXPECT_EQ(box[12].occupied, 1);
     EXPECT_EQ(box[21].occupied, 0);
     EXPECT_EQ(Grids().chaosMixState, 1);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x44});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x44});
     const auto& entry = stage->world.Runtime().chat.log.entries.back();
     EXPECT_EQ(entry.text, "pone la mascota");
     EXPECT_EQ(entry.type, 2);
@@ -508,7 +507,7 @@ TEST_F(NpcWindowRepliesTest, ABoughtItemGoesToItsInventoryPlace)
     const auto bought = Client::Npc::In::ApplyBuyResult({.slot = 12 + 9, .item = ItemBytes(Jewel)}, stage->Resources());
     ASSERT_TRUE(bought.HasValue()) << bought.Error();
     EXPECT_EQ(stage->world.Inventory().cells[9].id, Jewel);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1d});
     EXPECT_EQ(Npc().buyLock, 0);
 }
 
@@ -522,12 +521,12 @@ TEST_F(NpcWindowRepliesTest, SellRepairAndTheWarehouseMoneyWriteTheZen)
     EXPECT_EQ(stage->cloth.random.State(), sold.State());
     EXPECT_EQ(stage->world.OwnCharacter().zen, 1234u);
     EXPECT_EQ(stage->world.Cursor().count, 0);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1d});
 
     const auto repaired = Client::Npc::In::ApplyRepairResult({.money = 1000}, stage->Resources());
     ASSERT_TRUE(repaired.HasValue()) << repaired.Error();
     EXPECT_EQ(stage->world.OwnCharacter().zen, 1000u);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x25});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x25});
     ASSERT_TRUE(Client::Npc::In::ApplyRepairResult({.money = 0}, stage->Resources()).HasValue());
     EXPECT_EQ(stage->world.OwnCharacter().zen, 1000u);
 
@@ -719,9 +718,9 @@ TEST_F(NpcWindowRepliesTest, ASuccessfulMixLeavesTheNewItemInTheChaosBox)
 TEST_F(NpcWindowRepliesTest, NativeSoundPairsReachPlaybackInOrderWithoutAnOriginOrLoop)
 {
     NpcPlayback playback;
-    stage->world.Runtime().audio = &playback;
+    stage->world.AudioPlayback() = &playback;
     Client::Sound::SoundRequests playbackRequests(&playback);
-    stage->world.Runtime().sounds = &playbackRequests;
+    stage->world.SoundRequests() = &playbackRequests;
     ASSERT_TRUE(Talk(13).HasValue());
     EXPECT_EQ(playback.sounds, (std::vector<std::int32_t>{0x19, 0x1c}));
     playback.sounds.clear();
@@ -735,8 +734,8 @@ TEST_F(NpcWindowRepliesTest, NativeSoundPairsReachPlaybackInOrderWithoutAnOrigin
     ASSERT_TRUE(
         Client::Npc::In::ApplyChaosMixResult({.result = 1, .item = ItemBytes(Sword)}, stage->Resources()).HasValue());
     EXPECT_EQ(playback.sounds, (std::vector<std::int32_t>{0x57, 0x45}));
-    stage->world.Runtime().audio = nullptr;
-    stage->world.Runtime().sounds = nullptr;
+    stage->world.AudioPlayback() = nullptr;
+    stage->world.SoundRequests() = nullptr;
 }
 
 // The 86 with 100 (0x4da373): the trainer box empty and the item in its slot 0 with 0x44ad70(0, data, 1), without the
@@ -745,7 +744,7 @@ TEST_F(NpcWindowRepliesTest, TheTrainerMixLeavesItsItemInTheTrainerBox)
 {
     Grids().trainerBox[20].id = Jewel;
     Grids().chaosMixState = 1;
-    stage->world.Runtime().lastSoundId = Client::Audio::SoundId{0};
+    stage->world.LastSoundId() = Client::Audio::SoundId{0};
     const CrtRandom before = stage->cloth.random;
     const auto mixed =
         Client::Npc::In::ApplyChaosMixResult({.result = 100, .item = ItemBytes(Sword)}, stage->Resources());
@@ -756,7 +755,7 @@ TEST_F(NpcWindowRepliesTest, TheTrainerMixLeavesItsItemInTheTrainerBox)
         EXPECT_EQ(Grids().trainerBox[cell].id, Sword) << cell;
     EXPECT_EQ(Grids().trainerBox[0].occupied, 1);
     EXPECT_EQ(Grids().chaosMixState, 1);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0});
 }
 
 // The 24 with 2, 3 and 5 (0x4d1cf6.., 0x4d1d20.. and 0x4d1d4a..): 0x5bc740 with the last argument at 0 in the
@@ -780,19 +779,19 @@ TEST_F(NpcWindowRepliesTest, TheItemMoveResultPlacesInTheOtherGrids)
     }
     EXPECT_EQ(Grids().grid[10].occupied, 1);
     EXPECT_EQ(Grids().grid[19].occupied, 0);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1d});
 
-    stage->world.Runtime().lastSoundId = Client::Audio::SoundId{0};
+    stage->world.LastSoundId() = Client::Audio::SoundId{0};
     const auto chaos = Client::Items::In::ApplyItemMoveResult(
         {.result = 3, .slot = 1, .item = ItemBytes(Sword)}, stage->Resources(), &Client::Social::In::ApplyTradeResult);
     ASSERT_TRUE(chaos.HasValue()) << chaos.Error();
     for (const std::size_t cell : {1u, 9u, 17u})
         EXPECT_EQ(Grids().chaosBox[cell].id, Sword) << cell;
     EXPECT_EQ(Grids().chaosBox[1].occupied, 1);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1d});
 
     // The 24 with 5 (0x4d1d4a..0x4d1d55): 0x44ad70(slot, data, 0) in the trainer box, with the tail.
-    stage->world.Runtime().lastSoundId = Client::Audio::SoundId{0};
+    stage->world.LastSoundId() = Client::Audio::SoundId{0};
     const CrtRandom placed = Advanced(stage->cloth.random, Own);
     const auto trainer = Client::Items::In::ApplyItemMoveResult(
         {.result = 5, .slot = 6, .item = ItemBytes(Sword)}, stage->Resources(), &Client::Social::In::ApplyTradeResult);
@@ -801,7 +800,7 @@ TEST_F(NpcWindowRepliesTest, TheItemMoveResultPlacesInTheOtherGrids)
     for (const std::size_t cell : {6u, 14u, 22u})
         EXPECT_EQ(Grids().trainerBox[cell].id, Sword) << cell;
     EXPECT_EQ(Grids().trainerBox[6].occupied, 1);
-    EXPECT_EQ(stage->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1d});
+    EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1d});
 }
 
 // 0x4d28a9..0x4d28f6: x = (260 · mx / 640) · width / 640, y = height · my / 480.
@@ -824,12 +823,11 @@ TEST_F(NpcWindowRepliesTest, BothEventTalkResultsOpenTheirNativeWindowWithTheInv
         const CrtRandom expected = Advanced(stage->cloth.random, 10);
         const auto talked = Talk(result);
         ASSERT_TRUE(talked.HasValue()) << talked.Error();
-        const auto& runtime = stage->world.Runtime();
         EXPECT_EQ(stage->world.Panels().eventNpc, 1);
         EXPECT_EQ(stage->world.Panels().eventNpcKind, result == 4 ? 0 : 1);
         EXPECT_EQ(stage->world.Panels().inventory, 1);
         EXPECT_EQ(stage->cloth.random.State(), expected.State());
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
+        EXPECT_EQ(stage->world.LastSoundId(), Client::Audio::SoundId{0x1c});
         EXPECT_TRUE(Npc().cursorWarpRequested);
         EXPECT_TRUE(stage->sent.empty());
     }

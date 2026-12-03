@@ -28,7 +28,6 @@
 #include "Effects/SkillBurstEffects.h"
 #include "Effects/WizardEffects.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Effects/ColoredDecals.h"
 #include "Kernel/JointRequest.h"
@@ -1065,15 +1064,14 @@ Core::Expected<void, std::string> StepTheHeadSkill(Kernel::ActorState& actor, st
         // 0x4febdb..0x4fec2b: 0x518cf0(0x6ac, o+0x10, o+0x1c, o+0xf4, 0, o, o+0x8a, [0x5767948], 0, 0, 0) with no
         // 0x59fb80 before (Effects::FireBreathEffect: its forty 0x617/1 joints) and sound 0x72.
         constexpr Audio::SoundId BreathSound = Sound::KnightSkill3Sound;
-        if (auto made =
-                CreateHighEffect({.type = Effects::FireBreathEffect,
-                                  .position = actor.position,
-                                  .angles = actor.angles,
-                                  .light = actor.light,
-                                  .owner = &actor,
-                                  .key = static_cast<std::uint16_t>(actor.word8a),
-                                  .byte89 = static_cast<std::uint8_t>(context.world.Runtime().lastShotSkill & 0xffu)},
-                                 skill, slot, context);
+        if (auto made = CreateHighEffect({.type = Effects::FireBreathEffect,
+                                          .position = actor.position,
+                                          .angles = actor.angles,
+                                          .light = actor.light,
+                                          .owner = &actor,
+                                          .key = static_cast<std::uint16_t>(actor.word8a),
+                                          .byte89 = static_cast<std::uint8_t>(context.world.LastShotSkill() & 0xffu)},
+                                         skill, slot, context);
             !made.HasValue())
             return made;
         RequestTheSound(context, BreathSound);

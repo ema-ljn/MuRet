@@ -268,10 +268,13 @@ test files that copied them.
 
 ### AR6.4 (design): each module its state
 
-**Branches** `refactor/ar6.4a-…` to `refactor/ar6.4j-…`, one per group of modules, on AR6.3.
+**Branches** `refactor/ar6.4a-…` to `refactor/ar6.4k-…`, one per group of modules, on AR6.3.
 
 - [x] The states every module reads (the UI's, the mouse's, the panels', the dialogs', the chat input's, the old
       windows', the HUD's, the mouse selectors, the chosen NPC and the sound requests) are read through `WorldState`.
+- [x] So are the states whose types the Kernel defines, because several modules read them (Crywolf's globals, the
+      NPC windows' grids, the pets' stats, the party, the trade, the duel, the personal shops, the guild directory, the
+      characters' shared lists and the scenes' and the sound's globals); their types leave `WorldRuntime.h`.
 - [ ] Per module, its functions take its own state (and the other modules' states they read) as parameters instead of
       `Kernel::WorldRuntime&`; the composition root (`Session` and `App`) hands them over.
 - [ ] When no file includes `Kernel/WorldRuntime.h`, it is deleted (ADR 0029's amendment).
@@ -284,17 +287,19 @@ The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in pa
 | --- | --- | --- |
 | AR6.4a | Kernel | the plain fields (`map`, `hero`, `heroSlot`, `heroCellLayer`, `ownRecordDepth`, `skillDepths` and the cursor's item, as `Kernel::CursorItem`) go to `GameContext`, read through `WorldState`; a context built from the world captures the map as `Maps::MapId map` |
 | AR6.4b | all | the shared states: `world.GameUi()`, `Mouse()`, `Panels()`, `Dialogs()`, `DialogBox()`, `ChatInput()`, `OldWindows()`, `Hud()`, `SelectedTargets()`, `ChosenNpc()` and `world.RequestSound()`, `StopSound()`, `SetSoundVolume()` |
-| AR6.4c | Player (4), Party (3), PetTrainer (3), Movement (3), MapScripts (3), Fauna (2), Assets (2), Hero, Maps, Tables, Warehouse, WorldObjects | the leaves |
-| AR6.4d | Chat (9), Guild (8), Social (6), PersonalShop (5), Messenger (5) | the social modules |
-| AR6.4e | Items (11), Pets (11), Quests (7), Npc (6), ChaosMix (5) | the items and the NPC windows |
-| AR6.4f | Skills (18), Effects (9), Combat (6) | the attacks |
-| AR6.4g | Actors (30), Monsters (18) | the characters |
-| AR6.4h | Events (17), CastleSiege (24) | the events |
-| AR6.4i | Hud (18), Tooltips (12), Ui (7), FrontEnd (6) | the drawing |
-| AR6.4j | Session (17), Scenes (22), App, Kernel (11) | `GameContext` owns the states; `WorldRuntime.h` is deleted |
+| AR6.4c | all | the Kernel's states: `world.Crywolf()`, `NpcGrids()`, `PetStats()`, `Party()`, `Trade()`, `Duel()`, `PersonalShop()`, `GuildDirectory()`, `CastleFlags()` and the rest of `WorldRuntime`'s own fields; `CrywolfGlobals`, `HudState`, `PetStats`, `NamedBone` and `QueuedHealthBar` get their own headers |
+| AR6.4d | Player (4), Party (3), PetTrainer (3), Movement (3), MapScripts (3), Fauna (2), Assets (2), Hero, Maps, Tables, Warehouse, WorldObjects | the leaves |
+| AR6.4e | Chat (9), Guild (8), Social (6), PersonalShop (5), Messenger (5) | the social modules |
+| AR6.4f | Items (11), Pets (11), Quests (7), Npc (6), ChaosMix (5) | the items and the NPC windows |
+| AR6.4g | Skills (18), Effects (9), Combat (6) | the attacks |
+| AR6.4h | Actors (30), Monsters (18) | the characters |
+| AR6.4i | Events (17), CastleSiege (24) | the events |
+| AR6.4j | Hud (18), Tooltips (12), Ui (7), FrontEnd (6) | the drawing |
+| AR6.4k | Session (17), Scenes (22), App, Kernel (11) | `GameContext` owns the states; `WorldRuntime.h` is deleted |
 
 - [x] AR6.4a: the kernel's plain fields.
 - [x] AR6.4b: the shared states, through the world.
+- [x] AR6.4c: the Kernel's states, through the world.
 
 **AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
 `WorldRuntime.h` is gone (if Decision 2 keeps it in).
@@ -328,7 +333,7 @@ is in Spanish, and ADR 0023 is accepted.
 ## Order
 
 ```text
-AR5.1 ─► AR5.2 ─► AR5.3 ─► AR5.4 ─► AR5.5 ─► AR6.1 ─► AR6.2 ─► AR6.3 ─► AR6.4a … AR6.4j ─► AR7.1 ─► AR7.2
+AR5.1 ─► AR5.2 ─► AR5.3 ─► AR5.4 ─► AR5.5 ─► AR6.1 ─► AR6.2 ─► AR6.3 ─► AR6.4a … AR6.4k ─► AR7.1 ─► AR7.2
 ```
 
 AR6.2 and AR7.2 touch only tests and comments and can run beside another milestone if a stack waits for review.
@@ -350,7 +355,8 @@ AR6.2 and AR7.2 touch only tests and comments and can run beside another milesto
 5. **How a module reaches the states it reads (AR6.4).** Recommended: the states every module reads go through
    `WorldState` accessors and each module's own state is a parameter. Alternatives: every state as a parameter (mouse
    and UI alone are 540 uses, so most signatures grow by several references), or every state as a `WorldState`
-   accessor (two mechanical PRs, but any module still reaches any state).
+   accessor (two mechanical PRs, but any module still reaches any state). A state whose type the Kernel defines is
+   shared: the Kernel holds it because several modules read it.
 
 ## Self-review
 

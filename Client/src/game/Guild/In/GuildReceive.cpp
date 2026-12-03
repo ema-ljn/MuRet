@@ -518,7 +518,7 @@ Core::Expected<void, std::string> ApplyWarEnd(const WarEnd& end, const GuildRece
     GuildState& guild = runtime.guild;
     // 0x4d8958: MOV word ptr [0x5767816],BX with BX at 0, the F3 22's time that the duel's AB also sets to 0 (0x4e4d60,
     // EventGlobals::timeValue).
-    runtime.guildBattle.timeValue = 0;
+    context.world.GuildBattle().timeValue = 0;
     if (auto noticed = AddHighlightedNotice(context, line); !noticed.HasValue())
         return noticed;
     guild.warOn = 0;

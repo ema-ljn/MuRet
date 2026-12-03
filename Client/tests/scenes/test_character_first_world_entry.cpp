@@ -21,7 +21,6 @@
 #include "Kernel/SceneId.h"
 #include "FrontEnd/SelectionState.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "Kernel/ItemState.h"
@@ -316,7 +315,7 @@ TEST_F(CharacterFirstWorldEntryTest, TheServerListResponseReturnsTheHeldItemBefo
     ASSERT_TRUE(returned.HasValue()) << returned.Error();
     EXPECT_EQ(m_online.session.State(), Client::FrontEnd::SessionState::Idle);
     EXPECT_EQ(m_online.connection.State(), Client::Network::LinkState::Closed);
-    EXPECT_EQ(m_world->Runtime().orderedScene, Client::Kernel::SceneId::Login);
+    EXPECT_EQ(m_world->OrderedScene(), Client::Kernel::SceneId::Login);
     EXPECT_EQ(m_world->Cursor().count, 0);
     EXPECT_EQ(m_world->Inventory().cells[0].id, 0x1c00u);
     EXPECT_FALSE(m_world->GameUi().logoutRequested);

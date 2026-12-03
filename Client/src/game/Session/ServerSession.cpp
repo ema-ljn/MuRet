@@ -17,7 +17,6 @@
 #include "Kernel/GuildDirectory.h"
 #include "Kernel/IPacketSender.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Messenger/GameLetters.h"
 #include "Messenger/In/LetterReplies.h"
@@ -661,7 +660,7 @@ Core::Expected<void, std::string> ServerSession::ApplyTheStep(FrontEnd::WorldSte
         return {};
     // 0x4c1e54: every hello after the login clears the guild table, even without a move pending.
     case FrontEnd::WorldStep::ResetGuildTable:
-        Kernel::ResetTheGuildTable(world.world.Runtime().guildDirectory);
+        Kernel::ResetTheGuildTable(world.world.GuildDirectory());
         return {};
     }
     return Core::Unexpected(std::string("un paso del mundo que la sesión no conoce"));

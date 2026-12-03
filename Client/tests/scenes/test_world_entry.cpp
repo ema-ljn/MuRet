@@ -481,9 +481,9 @@ TEST_F(WorldEntryTest, WithTheSetTablesTheEntryRunsTheWholeRecalculation)
     EXPECT_EQ(tested.world.HeroIndex(), HeroSlotOfSeed());
     EXPECT_EQ(tested.world.Runtime().movement.warpCounter, Client::Kernel::WaitDrawThreshold);
     EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
-    ASSERT_TRUE(tested.world.Runtime().fullSetScan.has_value());
-    EXPECT_EQ(tested.world.Runtime().fullSetScan->dword743a178, 0);
-    EXPECT_EQ(tested.world.Runtime().fullSetScan->byte743a17c, 0);
+    ASSERT_TRUE(tested.world.FullSetScan().has_value());
+    EXPECT_EQ(tested.world.FullSetScan()->dword743a178, 0);
+    EXPECT_EQ(tested.world.FullSetScan()->byte743a17c, 0);
     constexpr int BeforeTheSettling = GrassRandoms + HeroRandom + ConstructionRandoms + StopRandom + TailRandoms;
     constexpr int TheSettling = OwnRecordClose + WaitClose + WindowRandoms + StopRandom;
     EXPECT_EQ(tested.cloth.random.State(),
@@ -531,7 +531,7 @@ TEST_F(WorldEntryTest, AZeroStepFrameAfterTheEntryDrawsTheTerrainUpToTheObjects)
     RecordingPublisher publisher;
     ASSERT_TRUE(ApplyWorldEntry(CableReply(), PlayerKey, resources, publisher).HasValue());
     // What loading the selection's 54 left (0x633f30): the world loaded.
-    tested.world.Runtime().drawingEnabled = true;
+    tested.world.DrawingEnabled() = true;
     CompleteFrameResources frameResources;
     const auto loadedFrame = frameResources.Load(m_dataRoot, tested.log);
     ASSERT_TRUE(loadedFrame.HasValue()) << loadedFrame.Error();
@@ -594,7 +594,7 @@ TEST_F(WorldEntryTest, AZeroStepFrameAfterTheEntryDrawsTheTerrainUpToTheObjects)
 TEST_F(WorldEntryTest, TheEntryReadsWhatTheSelectionDrawingLeft)
 {
     Entry tested(m_dataRoot, Seed);
-    tested.world.Runtime().fullSetScan = Client::Kernel::Scan505820{.dword743a178 = 12, .byte743a17c = 1};
+    tested.world.FullSetScan() = Client::Kernel::Scan505820{.dword743a178 = 12, .byte743a17c = 1};
     const Client::Tables::ItemSetTables sets = NoSets();
     WorldEntryResources resources = tested.Resources();
     resources.itemSetTables = &sets;
@@ -606,8 +606,8 @@ TEST_F(WorldEntryTest, TheEntryReadsWhatTheSelectionDrawingLeft)
 
     ASSERT_TRUE(entered.HasValue()) << entered.Error();
     EXPECT_EQ(tested.world.OwnCharacter().word62, 100 + 15);
-    ASSERT_TRUE(tested.world.Runtime().fullSetScan.has_value());
-    EXPECT_EQ(tested.world.Runtime().fullSetScan->dword743a178, 12);
+    ASSERT_TRUE(tested.world.FullSetScan().has_value());
+    EXPECT_EQ(tested.world.FullSetScan()->dword743a178, 12);
 }
 
 // If the caller does not give what 0x505820 left last, with another slot the entry stops at 0x550990 with the hero
@@ -615,7 +615,7 @@ TEST_F(WorldEntryTest, TheEntryReadsWhatTheSelectionDrawingLeft)
 TEST_F(WorldEntryTest, WithoutKnowingTheLastScanTheEntryStopsAt0x550990)
 {
     Entry tested(m_dataRoot, Seed);
-    tested.world.Runtime().fullSetScan = std::nullopt;
+    tested.world.FullSetScan() = std::nullopt;
     const Client::Tables::ItemSetTables sets = NoSets();
     WorldEntryResources resources = tested.Resources();
     resources.itemSetTables = &sets;
@@ -640,7 +640,7 @@ TEST_F(WorldEntryTest, WithThePublishedHeroSlotTheEntryScansTheHero)
 {
     Entry tested(m_dataRoot, Seed);
     tested.world.SetHero(HeroSlotOfSeed());
-    tested.world.Runtime().fullSetScan = std::nullopt;
+    tested.world.FullSetScan() = std::nullopt;
     const Client::Tables::ItemSetTables sets = NoSets();
     WorldEntryResources resources = tested.Resources();
     resources.itemSetTables = &sets;
@@ -650,9 +650,9 @@ TEST_F(WorldEntryTest, WithThePublishedHeroSlotTheEntryScansTheHero)
 
     ASSERT_TRUE(entered.HasValue()) << entered.Error();
     EXPECT_EQ(publisher.calls, 1);
-    ASSERT_TRUE(tested.world.Runtime().fullSetScan.has_value());
-    EXPECT_EQ(tested.world.Runtime().fullSetScan->dword743a178, 0);
-    EXPECT_EQ(tested.world.Runtime().fullSetScan->byte743a17c, 1);
+    ASSERT_TRUE(tested.world.FullSetScan().has_value());
+    EXPECT_EQ(tested.world.FullSetScan()->dword743a178, 0);
+    EXPECT_EQ(tested.world.FullSetScan()->byte743a17c, 1);
 }
 
 // Three inline closes (0x4c41c4, 0x4c46f0 and 0x4c481e) and 0x512a30's: each takes 3848 rand() only if it leaves
@@ -900,7 +900,7 @@ std::size_t AliveActors(const Entry& tested)
 // 0x510d00 without a seen player, so 0x505820 does not run and the scan the entry left stays.
 void DrawAGameFrame(Entry& tested)
 {
-    tested.world.Runtime().drawingEnabled = true;
+    tested.world.DrawingEnabled() = true;
     CompleteFrameResources frameResources;
     const auto loadedFrame = frameResources.Load(tested.dataRoot, tested.log);
     ASSERT_TRUE(loadedFrame.HasValue()) << loadedFrame.Error();
@@ -919,7 +919,7 @@ void DrawAGameFrame(Entry& tested)
     Client::Tests::RecordingFrameTarget target;
     const CrtRandom before = tested.cloth.random;
     const FirstObjectPass objects = LorenciaObjectPass(Advanced(before, FrameRandoms));
-    const std::optional<Client::Kernel::Scan505820> scanBefore = tested.world.Runtime().fullSetScan;
+    const std::optional<Client::Kernel::Scan505820> scanBefore = tested.world.FullSetScan();
     ASSERT_TRUE(scanBefore.has_value());
 
     scene.PrepareFrame();
@@ -929,9 +929,9 @@ void DrawAGameFrame(Entry& tested)
     ASSERT_FALSE(scene.Failure().has_value()) << *scene.Failure();
     target.Present();
     ASSERT_TRUE(target.frames.back().presented);
-    ASSERT_TRUE(tested.world.Runtime().fullSetScan.has_value());
-    ASSERT_EQ(tested.world.Runtime().fullSetScan->dword743a178, scanBefore->dword743a178);
-    ASSERT_EQ(tested.world.Runtime().fullSetScan->byte743a17c, scanBefore->byte743a17c);
+    ASSERT_TRUE(tested.world.FullSetScan().has_value());
+    ASSERT_EQ(tested.world.FullSetScan()->dword743a178, scanBefore->dword743a178);
+    ASSERT_EQ(tested.world.FullSetScan()->byte743a17c, scanBefore->byte743a17c);
     ASSERT_EQ(tested.cloth.random.State(),
               Advanced(before, FrameRandoms + objects.randoms + FramePickingRandoms + HudRandoms).State());
     scene.Leave();
@@ -1100,7 +1100,7 @@ TEST_F(WorldEntryTest, AfterAGameFrameASecondEntryElsewhereReadsTheLastScan)
     ASSERT_TRUE(ApplyWorldEntry(CableReply(), PlayerKey, resources, publisher).HasValue());
     const std::size_t firstSlot = tested.world.HeroIndex();
     ASSERT_NO_FATAL_FAILURE(DrawAGameFrame(tested));
-    const Client::Kernel::Scan505820 scan = *tested.world.Runtime().fullSetScan;
+    const Client::Kernel::Scan505820 scan = *tested.world.FullSetScan();
     const CrtRandom afterTheFrame = tested.cloth.random;
     const std::size_t secondSlot = NextHeroSlot(afterTheFrame);
     ASSERT_NE(secondSlot, firstSlot);
@@ -1113,9 +1113,9 @@ TEST_F(WorldEntryTest, AfterAGameFrameASecondEntryElsewhereReadsTheLastScan)
     EXPECT_TRUE(tested.world.Actors()[firstSlot].alive);
     EXPECT_TRUE(tested.world.Actors()[secondSlot].alive);
     EXPECT_EQ(tested.world.Actors()[secondSlot].key, PlayerKey);
-    ASSERT_TRUE(tested.world.Runtime().fullSetScan.has_value());
-    EXPECT_EQ(tested.world.Runtime().fullSetScan->dword743a178, scan.dword743a178);
-    EXPECT_EQ(tested.world.Runtime().fullSetScan->byte743a17c, scan.byte743a17c);
+    ASSERT_TRUE(tested.world.FullSetScan().has_value());
+    EXPECT_EQ(tested.world.FullSetScan()->dword743a178, scan.dword743a178);
+    EXPECT_EQ(tested.world.FullSetScan()->byte743a17c, scan.byte743a17c);
     EXPECT_EQ(tested.world.OwnRecordDepth(), 0);
     EXPECT_EQ(tested.cloth.random.State(), Advanced(afterTheFrame, WholeEntryRandoms).State());
 }
@@ -1147,9 +1147,9 @@ TEST_F(WorldEntryTest, AfterAGameFrameASecondEntryOnTheSameSlotScansTheRebuiltHe
     EXPECT_EQ(hero.cellX, 143);
     EXPECT_EQ(hero.cellY, 120);
     EXPECT_EQ(AliveActors(tested), 1u);
-    ASSERT_TRUE(tested.world.Runtime().fullSetScan.has_value());
-    EXPECT_EQ(tested.world.Runtime().fullSetScan->dword743a178, 0);
-    EXPECT_EQ(tested.world.Runtime().fullSetScan->byte743a17c, 1);
+    ASSERT_TRUE(tested.world.FullSetScan().has_value());
+    EXPECT_EQ(tested.world.FullSetScan()->dword743a178, 0);
+    EXPECT_EQ(tested.world.FullSetScan()->byte743a17c, 1);
     EXPECT_EQ(tested.cloth.random.State(), Advanced(afterTheFrame, WholeEntryRandoms).State());
 }
 
@@ -1262,7 +1262,7 @@ TEST_F(WorldEntryTest, TheFirstGameStepReadsTheTrapezoidOfTheLastSelectionDraw)
         EXPECT_EQ(tested.states.camera.trapezoid.x, selected.x) << "la entrada no toca el trapecio";
         EXPECT_EQ(tested.states.camera.trapezoid.y, selected.y);
         // What loading the selection's 54 left (0x633f30): the world loaded.
-        tested.world.Runtime().drawingEnabled = true;
+        tested.world.DrawingEnabled() = true;
         CompleteFrameResources frameResources;
         const auto loadedFrame = frameResources.Load(m_dataRoot, tested.log);
         ASSERT_TRUE(loadedFrame.HasValue()) << loadedFrame.Error();

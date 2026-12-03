@@ -283,7 +283,7 @@ protected:
 
     [[nodiscard]] Client::Ui::OldWindowGlobals Globals()
     {
-        return Client::Ui::OldWindowGlobalsOf(Runtime());
+        return Client::Ui::OldWindowGlobalsOf(*m_world);
     }
 
     Client::Core::Expected<void, std::string> Step(std::int32_t x = 639, std::int32_t y = 479)
@@ -921,7 +921,7 @@ TEST_F(GameLettersTest, AnArrivingLetterIsReadAndDeleted)
                 .index = 7, .name = "Tordo", .date = "2026/11/13", .time = "10:20", .subject = "Saludos", .type = 2},
             Context())
             .HasValue());
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x29});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x29});
     EXPECT_EQ(Manager().windowList.list.newLetter, 1);
     EXPECT_EQ(Runtime().chat.log.entries.back().text, "carta nueva");
     ASSERT_EQ(Manager().letterModel.letters.size(), 1u);

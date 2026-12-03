@@ -88,11 +88,11 @@ Core::Expected<void, std::string> CancelPopup(Kernel::WorldState& world, const C
     return Ui::CancelThePanelDialog(world.Panels().delegated.panelDialog, answerer);
 }
 
-void ConsumeClick(Kernel::WorldRuntime& runtime)
+void ConsumeClick(Kernel::WorldState& world)
 {
-    runtime.mouse.pendingClick = false;
-    runtime.mouse.updateTime = 0;
-    runtime.mouse.updateTimeMax = 6;
+    world.Mouse().pendingClick = false;
+    world.Mouse().updateTime = 0;
+    world.Mouse().updateTimeMax = 6;
 }
 
 // 0x64b400, through 0x64b700.
@@ -134,7 +134,7 @@ std::int32_t FirstMark(Kernel::WorldState& world, Crt::CrtRandom& random, std::u
 Core::Expected<std::pair<std::string_view, std::string_view>, std::string> GuildNames(const Kernel::WorldState& world)
 {
     const auto index = static_cast<std::int16_t>(world.Hero().word1f2);
-    const auto& state = world.Runtime().guildDirectory;
+    const auto& state = world.GuildDirectory();
     const auto guild = Kernel::GuildNameAt(state, index);
     const auto alliance = Kernel::UnionNameAt(state, index);
     if (!guild || !alliance)

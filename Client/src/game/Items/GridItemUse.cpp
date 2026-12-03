@@ -170,7 +170,6 @@ Core::Expected<void, std::string> UseTheFruit(const InventoryMoveContext& contex
 // 0x5c9e10: keeps the temporary mouse target until 0x5ca250 consumes it.
 Core::Expected<void, std::string> AimTheAutomaticMove(const InventoryMoveContext& context, bool inventory)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const auto footprint = ItemFootprintOf(context.services.items, context.world.Cursor().item.id, "0x5c9e10");
     if (!footprint.HasValue())
         return Core::Unexpected(footprint.Error());
@@ -180,7 +179,7 @@ Core::Expected<void, std::string> AimTheAutomaticMove(const InventoryMoveContext
     constexpr std::int32_t WarehouseTop = 50;
     constexpr std::int32_t InventoryTop = 200;
     const std::span<const ItemState> destination = inventory
-                                                       ? std::span<const ItemState>(runtime.npcGrids.grid)
+                                                       ? std::span<const ItemState>(context.world.NpcGrids().grid)
                                                        : std::span<const ItemState>(context.world.Inventory().cells);
     const auto free =
         FindFreeGridCell(destination, Columns, inventory ? WarehouseRows : InventoryRows, footprint.Value());

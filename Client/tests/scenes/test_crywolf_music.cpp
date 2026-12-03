@@ -4,6 +4,7 @@
 #include "Audio/Playback.h"
 #include "Kernel/WorldRuntime.h"
 #include "Audio/SoundId.h"
+#include "Kernel/WorldState.h"
 #include "Maps/MapId.h"
 #include "Sound/SoundRequests.h"
 
@@ -79,7 +80,7 @@ std::string Played(std::string_view track)
     return std::format("play:{}", track);
 }
 
-// A world with a playback device. The runtime is a quarter of MSVC's stack, so it goes on the heap.
+// A world with a playback device. The world does not fit MSVC's stack, so it goes on the heap.
 struct Frame
 {
     explicit Frame(std::int32_t map = CrywolfMap)
@@ -93,7 +94,7 @@ struct Frame
     void StepAt(std::uint8_t stage)
     {
         runtime.crywolf.stage = stage;
-        StepTheCrywolfMusic(runtime, current);
+        StepTheCrywolfMusic(world, current);
     }
 
     void StartWith(std::string_view track)
@@ -103,8 +104,9 @@ struct Frame
 
     RecordingPlayback playback{};
     Client::Sound::SoundRequests sounds{&playback};
-    std::unique_ptr<WorldRuntime> owned = std::make_unique<WorldRuntime>();
-    WorldRuntime& runtime = *owned;
+    std::unique_ptr<Client::Kernel::WorldState> owned = std::make_unique<Client::Kernel::WorldState>();
+    Client::Kernel::WorldState& world = *owned;
+    WorldRuntime& runtime = world.Runtime();
     Client::Maps::MapId current = Client::Maps::NoMap;
 };
 

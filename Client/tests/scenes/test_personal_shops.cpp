@@ -121,7 +121,7 @@ protected:
 
     Client::Kernel::PersonalShopState& Shops()
     {
-        return m_world->Runtime().personalShop;
+        return m_world->PersonalShop();
     }
 
     Client::Kernel::WorldEntryResources Resources()

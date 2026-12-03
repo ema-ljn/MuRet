@@ -95,7 +95,7 @@ TEST_F(CompleteGameFrameTest, EmptyTailPoolsAllowTheWholeWorldPassInBothReferenc
         const auto loaded = Client::Session::LoadMap(
             map, {m_dataRoot, world, states.terrain, Client::Kernel::SceneId::Game, 0, cloth.random});
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
-        world.Runtime().drawingEnabled = true;
+        world.DrawingEnabled() = true;
         world.Actors()[0].position = {13550.0f, 12550.0f, 0.0f};
         auto& butterfly = world.Fauna().Birds()[0];
         butterfly.active = 1;
@@ -222,7 +222,7 @@ TEST_P(CompleteWorldEntryTest, ARealWorldEntryRunsLogicBetweenCompleteFrames)
     resources.states = &states;
     const auto entered = Client::Session::ApplyWorldEntry(reply, 1, resources, publisher);
     ASSERT_TRUE(entered.HasValue()) << entered.Error();
-    world.Runtime().drawingEnabled = true;
+    world.DrawingEnabled() = true;
     Client::Input::InputState input;
     const Client::Scenes::SceneContext context{.dataRoot = m_dataRoot,
                                                .textures = textures,

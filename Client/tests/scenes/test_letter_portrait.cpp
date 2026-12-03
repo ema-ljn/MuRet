@@ -45,7 +45,6 @@
 #include "Session/CharacterStepHooks.h"
 #include "Session/ModuleStates.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
@@ -705,7 +704,6 @@ public:
     // With `cloth` of the frame's rand(): the game's or, between frames, its copy.
     Client::Messenger::LetterPortraitDraw Draw(Client::Models::ClothWorld& cloth, bool originalFrame)
     {
-        Client::Kernel::WorldRuntime& runtime = m_game.world.Runtime();
         ActorState& hero = m_game.Hero();
         m_hud.emplace(Client::Ui::GameHudContext{.world = m_game.world,
                                                  .random = cloth.random,
@@ -713,7 +711,7 @@ public:
                                                  .cellXDepth = hero.cellXAccesses,
                                                  .cellYDepth = hero.cellYAccesses,
                                                  .hud = m_game.world.Hud(),
-                                                 .crywolfSandOverlay = runtime.crywolf.sandOverlay,
+                                                 .crywolfSandOverlay = m_game.world.Crywolf().sandOverlay,
                                                  .sound = sound,
                                                  .sprites = sprites,
                                                  .text = text,
@@ -1017,7 +1015,7 @@ protected:
     Client::Ui::OldWindow* OpenTheWriteWindow(Game& game, const Client::Kernel::WorldEntryResources& resources)
     {
         auto view = View(game, resources);
-        auto globals = Client::Ui::OldWindowGlobalsOf(game.world.Runtime());
+        auto globals = Client::Ui::OldWindowGlobalsOf(game.world);
         auto created = Client::Ui::CreateTheOldWindow(
             game.world.OldWindows(),
             Client::Ui::OldWindowRequest{
@@ -1150,7 +1148,7 @@ TEST_F(LetterPortraitWindowsTest, TheStepFollowsZoomsAndTurns)
     Client::Ui::OldWindowManager& manager = game->world.OldWindows();
     game->Hero().byte360 = 4;
     game->world.GameUi().field78abaac = 1;
-    const auto globals = Client::Ui::OldWindowGlobalsOf(game->world.Runtime());
+    const auto globals = Client::Ui::OldWindowGlobalsOf(game->world);
     auto view = View(*game, resources);
     view.mouseX = part.base.x + part.base.width / 2;
     view.mouseY = part.base.y + part.base.height / 3;

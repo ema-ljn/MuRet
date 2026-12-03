@@ -113,7 +113,7 @@ TEST(WorldRuntimeAudioTest, TheInnStopsRainAndAtlantisStartsOnlyItsOwnAmbience)
     const auto world = std::make_unique<Kernel::WorldState>();
     Kernel::WorldRuntime& runtime = world->Runtime();
     Sound::SoundRequests requests(&playback);
-    runtime.sounds = &requests;
+    world->SoundRequests() = &requests;
     Crt::CrtRandom random(1);
     world->CurrentMap() = Client::Maps::MapId{0};
     world->HeroCellLayer() = 4;

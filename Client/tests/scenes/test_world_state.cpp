@@ -117,7 +117,7 @@ TEST(WorldStateTest, PreparingTheChosenCopiesItIntoTheOwnRecord)
         own.name.fill(std::byte{0x7a});
         own.skin = 5;
         own.characterClass = 9;
-        world.Runtime().loadingOnceFlag = 1;
+        world.LoadingOnceFlag() = 1;
         world.OwnRecordDepth() = probe.depth;
         CharacterEntry chosen;
         chosen.name[0] = std::byte{0x61};
@@ -136,7 +136,7 @@ TEST(WorldStateTest, PreparingTheChosenCopiesItIntoTheOwnRecord)
         EXPECT_EQ(own.level, 0x0123);
         EXPECT_EQ(own.characterClass, Client::Protocol::FrontEnd::CharacterClassOf(0x30));
         EXPECT_EQ(own.skin, 0);
-        EXPECT_EQ(world.Runtime().loadingOnceFlag, 0);
+        EXPECT_EQ(world.LoadingOnceFlag(), 0);
         EXPECT_EQ(world.OwnRecordDepth(), probe.depth);
         EXPECT_EQ(random.State(), StateAfter(probe.draws));
     }

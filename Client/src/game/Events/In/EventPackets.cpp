@@ -358,7 +358,7 @@ private:
     // 0x632e30(texto).
     void MessageBox(std::string_view text)
     {
-        Ui::OpenMessageBox(m_runtime.dialogBox, m_runtime.dialogs, text);
+        Ui::OpenMessageBox(m_world.DialogBox(), m_world.Dialogs(), text);
     }
 
     // 0x632e30 with a Text.bmd record.
@@ -404,20 +404,20 @@ private:
     void Play(Audio::SoundId sound, bool loop = false)
     {
         m_result.sounds.push_back(sound);
-        m_runtime.RequestSound(sound, std::nullopt, loop);
+        m_world.RequestSound(sound, std::nullopt, loop);
     }
 
     // 0x41ee00: the events stop the track and rewind it.
     void Stop(Audio::SoundId sound)
     {
         m_result.stoppedSounds.push_back(sound);
-        m_runtime.StopSound(sound, true);
+        m_world.StopSound(sound, true);
     }
 
     // 0x5ff930(map, type, count, delay): the FILD of the delay stores it as a float.
     void RequestTheCollapse(Maps::MapId map, std::int32_t type, std::int32_t counter, std::int32_t delay)
     {
-        m_runtime.objectCollapse =
+        m_world.ObjectCollapse() =
             Kernel::ObjectCollapse{.map = map, .type = type, .counter = counter, .delay = static_cast<float>(delay)};
     }
 
@@ -490,8 +490,8 @@ private:
     // The buttons of 0x7d368b8 zeroed and the first with `button`.
     void SetTheResultButtons(const Ui::DialogButton& button)
     {
-        m_runtime.dialogBox.buttons = {};
-        m_runtime.dialogBox.buttons[0] = button;
+        m_world.DialogBox().buttons = {};
+        m_world.DialogBox().buttons[0] = button;
     }
 
     // The rep movs of `count` 24-byte records from pkt[5] to +0x2c. With fewer bytes in the packet (the original reads
@@ -705,7 +705,7 @@ private:
             if (!second.HasValue())
                 return Core::Unexpected(std::move(second).Error());
             const std::array<std::string_view, 2> texts{first.Value(), second.Value()};
-            return Ui::OpenTheChaosCastleDialog(m_runtime.dialogBox, m_runtime.dialogs, texts);
+            return Ui::OpenTheChaosCastleDialog(m_world.DialogBox(), m_world.Dialogs(), texts);
         }
         const std::int32_t hours = remaining / MinutesPerHour;
         const std::int32_t minutes = remaining - hours * MinutesPerHour;
@@ -726,7 +726,7 @@ private:
                                        "Text.bmd (Q-C1109)",
                                        joined.size() + 1));
         const std::array<std::string_view, 1> texts{joined};
-        return Ui::OpenTheChaosCastleDialog(m_runtime.dialogBox, m_runtime.dialogs, texts);
+        return Ui::OpenTheChaosCastleDialog(m_world.DialogBox(), m_world.Dialogs(), texts);
     }
 
     // ----- 92 (0x4e4930): with the object, 0x40ba60(pkt[3] + 1): +8 and GetTickCount in +0xc.
@@ -759,7 +759,7 @@ private:
             event.field28 = packet.rank;
             if (!CopyTheResults(event, packet, packet.count, "0x40bd97"))
                 return {};
-            Ui::PushDialog(m_runtime.dialogs, DevilSquareResultDialog);
+            Ui::PushDialog(m_world.Dialogs(), DevilSquareResultDialog);
             return {};
         }
         case EventMapKind::BloodCastle:
@@ -781,7 +781,7 @@ private:
         event.field24 = packet.rank;
         if (!CopyTheResults(event, packet, 1, where))
             return {};
-        Ui::PushDialog(m_runtime.dialogs, dialog);
+        Ui::PushDialog(m_world.Dialogs(), dialog);
         return {};
     }
 
@@ -791,13 +791,13 @@ private:
     {
         if (auto closed = CloseAllPanels(); !closed.HasValue())
             return closed;
-        Ui::PanelState& panels = m_runtime.panels;
+        Ui::PanelState& panels = m_world.Panels();
         panels.field78abb04 = static_cast<std::int16_t>(packet.count);
         panels.field78abb00 = std::int32_t{packet.type} + 1;
         if (panels.field78abb00 == SerialNumberWindow)
         {
             // 0x4dd8ce..0x4dd920.
-            OpenTheSerialEntry(m_runtime);
+            OpenTheSerialEntry(m_world);
             return {};
         }
         if (panels.field78abb00 != MutoWindow)
@@ -818,7 +818,7 @@ private:
     Applied On(const Events::EventChipCount& packet)
     {
         if (packet.count != NoChipCount)
-            m_runtime.panels.field78abb04 = packet.count;
+            m_world.Panels().field78abb04 = packet.count;
         return {};
     }
 
@@ -838,7 +838,7 @@ private:
     Applied On(const Events::EventDialog& packet)
     {
         if (packet.kind < EventDialogs.size())
-            Ui::PushDialog(m_runtime.dialogs, EventDialogs[packet.kind]);
+            Ui::PushDialog(m_world.Dialogs(), EventDialogs[packet.kind]);
         return {};
     }
 
@@ -959,10 +959,10 @@ private:
             // 0x404e45..0x404e99.
             m_runtime.events.chaosCastleTrapArmed = ChaosCastleTrapArmed;
             m_runtime.events.chaosCastleArea = NoChaosCastleArea;
-            if (m_runtime.ui.chatOpen)
+            if (m_world.GameUi().chatOpen)
             {
-                m_runtime.ui.chatOpen = false;
-                Ui::ShowTheChatFields(m_runtime.chatInput, HideTheChatFields);
+                m_world.GameUi().chatOpen = false;
+                Ui::ShowTheChatFields(m_world.ChatInput(), HideTheChatFields);
             }
             if (auto turned = TurnThePlayersToTheGate("0x404e7f"); !turned.HasValue())
                 return turned;
@@ -1143,8 +1143,8 @@ private:
     // 0x4e45d9 and 0x4da5af: 0x6236f0(0) and 0x6236f0(0xa6).
     Applied OpenTheJewelDialog()
     {
-        Ui::PushDialog(m_runtime.dialogs, 0);
-        Ui::PushDialog(m_runtime.dialogs, JewelDialog);
+        Ui::PushDialog(m_world.Dialogs(), 0);
+        Ui::PushDialog(m_world.Dialogs(), JewelDialog);
         return {};
     }
 
@@ -1167,8 +1167,8 @@ private:
 
     Applied On(const Events::EventTime& packet)
     {
-        m_runtime.guildBattle.timeKind = packet.value4;
-        m_runtime.guildBattle.timeValue = packet.value6;
+        m_world.GuildBattle().timeKind = packet.value4;
+        m_world.GuildBattle().timeValue = packet.value6;
         return {};
     }
 
@@ -1190,7 +1190,7 @@ private:
 
     Applied On(const Events::SoccerScore& packet)
     {
-        Kernel::SoccerScoreGlobals& soccer = m_runtime.guildBattle.soccer;
+        Kernel::SoccerScoreGlobals& soccer = m_world.GuildBattle().soccer;
         soccer.firstName = {};
         soccer.secondName = {};
         for (std::size_t index = 0; index < packet.firstName.size(); ++index)
@@ -1210,7 +1210,7 @@ private:
     {
         if (packet.present >= 3)
             return {};
-        m_runtime.guildBattle.guildWarOutcome = {.present = packet.present,
+        m_world.GuildBattle().guildWarOutcome = {.present = packet.present,
                                                  .firstName = packet.firstName,
                                                  .secondName = packet.secondName,
                                                  .firstScore = packet.firstScore,
@@ -1245,13 +1245,13 @@ private:
                 return Discard(std::format("0x4da195: el diálogo {} de 0x632f70 cae fuera de los 200 de 0x7688ac0 "
                                            "(Q-C1325)",
                                            static_cast<int>(packet.value5)));
-            return Ui::OpenTheAnswersDialog(m_runtime.dialogBox, m_runtime.dialogs, &m_runtime.tables.dialogs,
+            return Ui::OpenTheAnswersDialog(m_world.DialogBox(), m_world.Dialogs(), &m_runtime.tables.dialogs,
                                             m_context.texts, packet.value5);
         case CommandFixedNotice:
             return MessageBoxOf(FixedNoticeText, "0x4da1a6");
         case CommandCastleNotice:
             if (packet.value5 == 0)
-                return Ui::OpenTextDialog(m_runtime.dialogBox, m_runtime.dialogs, m_context.texts, 1,
+                return Ui::OpenTextDialog(m_world.DialogBox(), m_world.Dialogs(), m_context.texts, 1,
                                           static_cast<std::int32_t>(CastleNoticeBase), CastleNoticeDialog);
             return MessageBoxOf(CastleNoticeBase + packet.value5, "0x4da1e7");
         case CommandGuildNotice:

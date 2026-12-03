@@ -9,7 +9,6 @@
 #include "CastleSiege/CastleWindows.h"
 #include "Ui/GameHudContext.h"
 #include "Ui/GameWindowDrawing.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "CastleSiege/CastleSeniorWindow.h"
 #include "CastleSiege/CastleSiegeState.h"
@@ -329,7 +328,7 @@ Core::Expected<void, std::string> Craft(Ui::GameHudContext& context, CastleSiege
             !line.HasValue())
             return line;
     Ui::WindowDrawing::DrawTheGridBoxes(context.sprites, static_cast<float>(x + 15), Top + 47,
-                                        context.world.Runtime().npcGrids.chaosBox, 8, 4);
+                                        context.world.NpcGrids().chaosBox, 8, 4);
     context.hud.textColors.text = Render::PackedColor{0xff000000u};
     Ui::WindowDrawing::SelectFont(context, Render::Text::FontKind::Bold);
     for (std::int32_t i = 0; i < 6; ++i)

@@ -12,7 +12,6 @@
 #include "Messenger/GameFriends.h"
 #include "Chat/GameMessages.h"
 #include "Ui/OldWindowRuntime.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/FriendModel.h"
 #include "Ui/GameText.h"
@@ -126,7 +125,7 @@ class OldWindowsFromAPacket
 public:
     explicit OldWindowsFromAPacket(const Chat::ChatReceiveContext& context)
         : m_texts(OldWindowTextsOf(context.texts)), m_measure(OldWindowMeasureOf(context)),
-          m_globals(Ui::OldWindowGlobalsOf(context.world.Runtime()))
+          m_globals(Ui::OldWindowGlobalsOf(context.world))
     {
         m_view.texts = &m_texts;
         m_view.measure = m_measure ? &*m_measure : nullptr;
@@ -510,7 +509,6 @@ Core::Expected<void, std::string> ApplyInviteResult(const Protocol::Messenger::I
 Core::Expected<void, std::string> ApplyRoomPacket(std::int32_t window, const Network::Packet& packet,
                                                   const Chat::ChatReceiveContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::OldWindowManager& manager = context.world.OldWindows();
     namespace Chat = Protocol::Messenger;
     const std::optional<Network::Opcode> opcode = packet.Opcode();
@@ -610,7 +608,7 @@ Core::Expected<void, std::string> ApplyRoomPacket(std::int32_t window, const Net
             return {};
         if (chat->base.state == MinimizedState)
         {
-            Ui::MarkTheChatWaiting(manager, window, runtime.lastSoundId,
+            Ui::MarkTheChatWaiting(manager, window, context.world.LastSoundId(),
                                    [&world = context.world](Audio::SoundId sound) { world.RequestSound(sound); });
             auto text = TextOf(context, ChatWaitingText, "0x4dd47c");
             if (!text.HasValue())
@@ -621,7 +619,7 @@ Core::Expected<void, std::string> ApplyRoomPacket(std::int32_t window, const Net
             Ui::Steps::AddTheWindowRow(manager, window, chat->frame.title.value_or(std::string()));
         }
         else if (chat->base.state == HiddenState || Ui::LastOldWindow(manager) != window)
-            Ui::MarkTheChatWaiting(manager, window, runtime.lastSoundId,
+            Ui::MarkTheChatWaiting(manager, window, context.world.LastSoundId(),
                                    [&world = context.world](Audio::SoundId sound) { world.RequestSound(sound); });
         return Ui::AddAChatLine(manager, *chat, message.Value().index, message.Value().text, MemberLine, 0,
                                 windows.Measure());

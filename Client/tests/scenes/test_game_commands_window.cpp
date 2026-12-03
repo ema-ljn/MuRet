@@ -229,7 +229,7 @@ TEST_P(GameCommandsWindowTest, TheDLetterOpensTheCommands)
     const auto stepped = Client::Hud::StepTheGameUi(UiContext(300, 300));
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(m_world->Panels().delegated.commands, 1);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_world->GameUi().mouseOnUi, 0);
     // Below the chat log, which with the mouse over it does not let the panels run (0x5ee174).
     const auto again = Client::Hud::StepTheGameUi(UiContext(100, 200));
@@ -354,7 +354,7 @@ TEST_P(GameCommandsWindowTest, TheCloseButtonResetsTheCommands)
     EXPECT_TRUE(mouse.leftHeld);
     EXPECT_EQ(mouse.updateTime, 0);
     EXPECT_EQ(mouse.updateTimeMax, 6);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_random.State(), Seed);
 }
 

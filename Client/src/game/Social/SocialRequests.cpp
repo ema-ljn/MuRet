@@ -15,7 +15,6 @@
 #include "Chat/ChatBubbles.h"
 #include "Social/PersonalShopTitles.h"
 #include "Kernel/PartyMembers.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Chat/ChatCommands.h"
@@ -73,7 +72,7 @@ std::int32_t ReadCell(std::uint8_t value, std::uint8_t& depth, Crt::CrtRandom& r
 // 0x451d10 and 0x451810: the character has a personal shop sign on 0x7245c8's map.
 bool HasAPersonalShop(const Kernel::WorldState& world, std::size_t index)
 {
-    return Kernel::HasShopTitle(world.Runtime().personalShop, index);
+    return Kernel::HasShopTitle(world.PersonalShop(), index);
 }
 
 // 0x5af560: neither the own personal shop (0x800) nor another's (0x20000) open, without rand().
@@ -155,7 +154,7 @@ Core::Expected<void, std::string> SendInC3(const SocialRequestContext& context, 
 Core::Expected<Chat::ChatCommandOutcome, std::string> SendATradeRequest(const SocialRequestContext& context,
                                                                         std::size_t index, std::string_view where)
 {
-    if (!NoShopOpen(context) || !context.world.Runtime().drawingEnabled)
+    if (!NoShopOpen(context) || !context.world.DrawingEnabled())
         return Handled();
     const std::uint16_t key = context.world.Actors()[index].key;
     if (auto sent = SendInC3(context, Protocol::Social::WriteTradeRequest(key), where); !sent.HasValue())
@@ -169,11 +168,10 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> SendATradeRequest(const So
 Core::Expected<Chat::ChatCommandOutcome, std::string> SendAPartyRequest(const SocialRequestContext& context,
                                                                         std::size_t index, std::string_view where)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    if (!runtime.drawingEnabled)
+    if (!context.world.DrawingEnabled())
         return Handled();
     const std::uint16_t key = context.world.Actors()[index].key;
-    runtime.party.requestKey = static_cast<std::int16_t>(key);
+    context.world.Party().requestKey = static_cast<std::int16_t>(key);
     if (auto sent = SendInC3(context, Protocol::Party::WritePartyRequest(key), where); !sent.HasValue())
         return Core::Unexpected(sent.Error());
     auto notice = NamedNotice(context, PartyRequestedText, key, where);
@@ -190,20 +188,18 @@ NoticeWithTheName(const SocialRequestContext& context, std::size_t text, std::ui
 
 bool AnotherLeadsTheParty(const Kernel::WorldState& world)
 {
-    const Kernel::WorldRuntime& runtime = world.Runtime();
-    return world.Hud().partyCount > 0 && NameUntilZero(runtime.party.slots[0].name) != Actors::ChatNameOf(world.Hero());
+    return world.Hud().partyCount > 0 && NameUntilZero(world.Party().slots[0].name) != Actors::ChatNameOf(world.Hero());
 }
 
 bool IsInTheParty(const Kernel::WorldState& world, std::size_t index)
 {
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     const std::string name = Actors::ChatNameOf(world.Actors()[index]);
     for (std::int32_t member = 0; member < world.Hud().partyCount; ++member)
     {
         const auto slot = static_cast<std::size_t>(member);
-        if (slot >= runtime.party.slots.size())
+        if (slot >= world.Party().slots.size())
             break;
-        if (NameUntilZero(runtime.party.slots[slot].name) == name)
+        if (NameUntilZero(world.Party().slots[slot].name) == name)
             return true;
     }
     return false;
@@ -211,7 +207,7 @@ bool IsInTheParty(const Kernel::WorldState& world, std::size_t index)
 
 bool IsTheDuelRival(const Kernel::WorldState& world, std::size_t index)
 {
-    return Actors::ChatNameOf(world.Actors()[index]) == NameUntilZero(world.Runtime().duel.rivalName);
+    return Actors::ChatNameOf(world.Actors()[index]) == NameUntilZero(world.Duel().rivalName);
 }
 
 CellDistance CellDistanceToTheHero(Kernel::WorldState& world, Crt::CrtRandom& random, std::size_t index)
@@ -328,10 +324,10 @@ Core::Expected<void, std::string> RequestADuel(const SocialRequestContext& conte
 
 Core::Expected<Chat::ChatCommandOutcome, std::string> RequestAParty(const SocialRequestContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::ActorState& hero = context.world.Hero();
     // 0x56f13f..0x56f1b0. strcmp: the hero's name runs on into +0x1e3 if it fills the ten bytes.
-    if (context.world.Hud().partyCount > 0 && NameUntilZero(runtime.party.slots[0].name) != Actors::ChatNameOf(hero))
+    if (context.world.Hud().partyCount > 0 &&
+        NameUntilZero(context.world.Party().slots[0].name) != Actors::ChatNameOf(hero))
         return Handled({Chat::ChatCommandNotice{.text = NotTheLeaderText, .type = Ui::SystemMessage}});
     auto chosen = TheChosen(context.world, "0x56f1b1");
     if (!chosen.HasValue())

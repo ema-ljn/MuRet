@@ -121,7 +121,7 @@ protected:
         m_sprites.Begin(Screen640);
         m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         Write(m_world->Hero().name, "Tejon");
-        Write(Runtime().duel.rivalName, "Brezal");
+        Write(m_world->Duel().rivalName, "Brezal");
     }
 
     Client::Kernel::WorldRuntime& Runtime()
@@ -170,7 +170,7 @@ TEST_P(GameSocialDrawingTest, WithoutADuelTheScoreDrawsNothing)
 // nothing.
 TEST_P(GameSocialDrawingTest, TheScoreDrawsTheBandTheNamesAndThePoints)
 {
-    Client::Kernel::DuelState& duel = Runtime().duel;
+    Client::Kernel::DuelState& duel = m_world->Duel();
     duel.active = 1;
     duel.ownScore = 3;
     duel.rivalScore = 12;
@@ -214,7 +214,7 @@ TEST_P(GameSocialDrawingTest, TheScoreDrawsTheBandTheNamesAndThePoints)
 // NPC shop (0x10000) and the trade (0x20): 16 rand().
 TEST_P(GameSocialDrawingTest, EachWorldWidthOfTheScoreDrawsItsQueries)
 {
-    Runtime().duel.active = 1;
+    m_world->Duel().active = 1;
     m_world->Panels().inventory = 1;
     Score();
     const std::vector<DrawnQuad> quads = QuadsOf(m_sprites);

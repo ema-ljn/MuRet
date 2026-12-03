@@ -303,7 +303,7 @@ TEST(GameMovementTest, AWalkWithTheEventWindowOpenLeavesItAndAsksForTheCursor)
             input.messageBuffer[0] = 'm';
             input.messageLength = 1;
             input.whisperBuffer[0] = 'w';
-            out.tested->world.Runtime().serialEntry = true;
+            out.tested->world.SerialEntry() = true;
         }
         auto context = out.tested->Context();
         context.input.leftPressed = true;
@@ -358,7 +358,7 @@ TEST(GameMovementTest, AWalkWithTheEventWindowOpenLeavesItAndAsksForTheCursor)
         EXPECT_EQ(serial.tested->world.ChatInput().messageLength, 0);
         EXPECT_EQ(serial.tested->world.ChatInput().focus, Client::Ui::ChatFocus::Dialog);
         EXPECT_FALSE(serial.tested->world.GameUi().chatOpen);
-        EXPECT_FALSE(runtime.serialEntry);
+        EXPECT_FALSE(serial.tested->world.SerialEntry());
     }
 }
 
@@ -440,7 +440,7 @@ TEST(GameMovementTest, AWalkWithTheSecondGuildWindowOpenClosesItAfterTheD3)
         EXPECT_EQ(sent[1],
                   (std::vector<std::byte>{std::byte{0xc1}, std::byte{0x04}, std::byte{0x54}, std::byte{0x00}}));
         EXPECT_EQ(tested->world.Panels().delegated.secondGuild, 0);
-        EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+        EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x1c});
     }
 }
 
@@ -465,13 +465,12 @@ TEST(GameMovementTest, AWalkWithAnNpcWindowOpenClosesItAfterTheD3)
             SCOPED_TRACE(std::to_integer<int>(window.closeCode));
             SCOPED_TRACE(map);
             auto tested = std::make_unique<MovingHero>();
-            auto& runtime = tested->world.Runtime();
             tested->world.CurrentMap() = Client::Maps::MapId{map};
             tested->world.Mouse().updateTime = 6;
             tested->world.Panels().*window.open = 1;
             tested->world.Panels().inventory = 1;
-            runtime.npcGrids.grid[5].id = 0x0c01;
-            runtime.npcGrids.grid[5].occupied = 1;
+            tested->world.NpcGrids().grid[5].id = 0x0c01;
+            tested->world.NpcGrids().grid[5].occupied = 1;
             std::vector<std::vector<std::byte>> sent;
             auto context = tested->Context();
             context.input.leftPressed = true;
@@ -501,8 +500,8 @@ TEST(GameMovementTest, AWalkWithAnNpcWindowOpenClosesItAfterTheD3)
             EXPECT_EQ(tested->world.Panels().inventory, 0);
             if (window.open != &PanelState::chaosBox)
             {
-                EXPECT_EQ(runtime.npcGrids.grid[5].id, 0xffff);
-                EXPECT_EQ(runtime.npcGrids.grid[5].occupied, 0u);
+                EXPECT_EQ(tested->world.NpcGrids().grid[5].id, 0xffff);
+                EXPECT_EQ(tested->world.NpcGrids().grid[5].occupied, 0u);
             }
         }
     }
@@ -633,7 +632,7 @@ TEST(GameMovementTest, AnObjectAtTheHerosCellIsUsedInPlace)
     EXPECT_EQ(hero.movementType, 4);
     EXPECT_EQ(hero.angles.z, 90.0f);
     EXPECT_EQ(hero.animation.action, 0xc5);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1e});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x1e});
 }
 
 TEST(GameMovementTest, ATransformedHeroUsesItsSevenActionModelFromClickThroughArrival)
@@ -768,8 +767,8 @@ TEST(GameMovementTest, ACameraTourStopsBeforeTouchingTheWaitCounter)
 {
     MovingHero tested;
     tested.world.Runtime().movement.warpCounter = 50;
-    tested.world.Runtime().cameraTour.stage = 2;
-    tested.world.Runtime().cameraTour.waiting = false;
+    tested.world.CameraTour().stage = 2;
+    tested.world.CameraTour().waiting = false;
     tested.world.Actors()[0].run = 20;
     const auto result = StepHeroMovement(tested.Context());
     ASSERT_TRUE(result.HasValue()) << result.Error();
@@ -829,7 +828,6 @@ TEST(GameMovementTest, TheRightClickOnTheChosenWritesItsNameAndLeavesTheOldOneIn
         const auto tested = AHeroRightClickingTheChosen(map);
         const auto result = StepHeroMovement(tested->Context());
         ASSERT_TRUE(result.HasValue()) << result.Error();
-        const auto& runtime = tested->world.Runtime();
         const auto& input = tested->world.ChatInput();
         const auto& slot = input.whisperNames[static_cast<std::size_t>(input.whisperNameAt)];
         EXPECT_FALSE(tested->world.GameUi().rightClick);
@@ -841,7 +839,7 @@ TEST(GameMovementTest, TheRightClickOnTheChosenWritesItsNameAndLeavesTheOldOneIn
         // strcpy: after the 0, the slot keeps what it had.
         EXPECT_EQ(slot[8], 'y');
         EXPECT_EQ(input.whisper.text.Value(), "Viejo07");
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+        EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x19});
     }
 }
 
@@ -858,7 +856,7 @@ TEST(GameMovementTest, TheRightClickOnTheChosenNeedsItsWordAndAMapOutsideChaosCa
         EXPECT_FALSE(tested->world.GameUi().rightClick);
         EXPECT_EQ(Client::Ui::CStringOf(input.whisperNames[static_cast<std::size_t>(input.whisperNameAt)]), "Viejo07");
         EXPECT_EQ(input.whisperBuffer[0], 'x');
-        EXPECT_FALSE(tested->world.Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(tested->world.LastSoundId().has_value());
     }
     {
         const auto tested = AHeroRightClickingTheChosen(0);
@@ -867,7 +865,7 @@ TEST(GameMovementTest, TheRightClickOnTheChosenNeedsItsWordAndAMapOutsideChaosCa
         ASSERT_TRUE(result.HasValue()) << result.Error();
         EXPECT_FALSE(tested->world.GameUi().rightClick);
         EXPECT_EQ(tested->world.ChatInput().whisperBuffer[0], 'x');
-        EXPECT_FALSE(tested->world.Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(tested->world.LastSoundId().has_value());
     }
 }
 
@@ -882,7 +880,7 @@ TEST(GameMovementTest, ALetterIdWithoutItsWindowDoesNotTakeTheRightClick)
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_FALSE(tested->world.GameUi().rightClick);
     EXPECT_EQ(tested->world.ChatInput().whisperBuffer[0], 'x');
-    EXPECT_FALSE(tested->world.Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(tested->world.LastSoundId().has_value());
 }
 
 // The add-friend box (0x49d0b0) open, with its id in +0xf0 of [0x5763514] and its EDIT in +0xb4. The ids are invented.
@@ -1223,7 +1221,7 @@ TEST(GameMovementTest, AChosenOffTheGridDiscardsTheClickAndACrywolfAltarClearsTh
         const auto tested = AHeroClickingAPlayer(185);
         auto& runtime = tested->world.Runtime();
         tested->world.CurrentMap() = Client::Maps::MapId{probe.map};
-        runtime.crywolf.stage = probe.stage;
+        tested->world.Crywolf().stage = probe.stage;
         tested->world.Actors()[ChosenSlot].position = {probe.position.x, probe.position.y, 0.0f};
         auto& goalWall = tested->terrain.attributes->cells[115 * 256 + 185];
         const bool onTheGrid = probe.position == near;

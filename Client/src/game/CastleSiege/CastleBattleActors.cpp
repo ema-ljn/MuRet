@@ -95,7 +95,7 @@ Core::Expected<void, std::string> SetTheCastleGate(Kernel::ActorState& cellsActo
 
 Core::Expected<void, std::string> ApplyTheCastleOwner(std::string_view name, Kernel::WorldState& world)
 {
-    return ApplyTheCastleOwner(name, world.Actors().first<CastleBattleActorCount>(), world.Runtime().guildDirectory);
+    return ApplyTheCastleOwner(name, world.Actors().first<CastleBattleActorCount>(), world.GuildDirectory());
 }
 
 Core::Expected<void, std::string> ApplyTheCastleOwner(std::string_view name,

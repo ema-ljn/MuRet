@@ -12,7 +12,6 @@
 #include "Social/PersonalShopTitles.h"
 #include "Kernel/PartyMembers.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/GameText.h"
 #include "Ui/PanelRegistry.h"
@@ -133,7 +132,7 @@ void ClearTheTradeForSelection(Kernel::TradeState& trade)
 Core::Expected<void, std::string> CloseTheTradeGrids(Kernel::WorldState& world, Crt::CrtRandom& random, bool aux,
                                                      const GamePacketSender& send)
 {
-    Kernel::TradeState& trade = world.Runtime().trade;
+    Kernel::TradeState& trade = world.Trade();
     if (!aux)
     {
         if (!send)

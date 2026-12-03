@@ -4,6 +4,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/NamedBone.h"
 #include "Maps/MapId.h"
 #include "Render/ModelBatch.h"
 #include "Math/HalfLifeMath.h"
@@ -12,7 +13,6 @@
 #include "Kernel/ActorState.h"
 #include "Actors/Drawing/CharacterDrawing.h"
 #include "Kernel/PoseBuffer.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
 #include "Effects/ModelEffects.h"
@@ -264,7 +264,7 @@ ParticleOwnerStatesOf(Kernel::WorldState& world)
         // translating with the own bones (+0x120), times the scale (+0xc) and plus the position (+0x10).
         auto namedBone = [&world, slot](std::string_view name) -> std::optional<glm::vec3>
         {
-            const auto& bones = world.Runtime().namedBones;
+            const auto& bones = world.NamedBones();
             const auto found = std::ranges::find_if(bones, [slot, name](const Kernel::NamedBone& bone)
                                                     { return bone.actor == slot && bone.name == name; });
             if (found == bones.end())

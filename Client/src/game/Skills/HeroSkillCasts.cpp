@@ -756,7 +756,7 @@ Core::Expected<bool, std::string> UseTheElfWeaponOptions(Kernel::ActorState& her
         if (!NamedWebzen(world.Hero()))
         {
             // 0x562af5..0x563b78 and 0x563f19..0x564e84: 0x5767948, the logical cell again and the 1E.
-            context.world.Runtime().lastShotSkill = skill;
+            context.world.LastShotSkill() = skill;
             send.y = ReadCell(hero.cellYAccesses, hero.cellY, context.random);
             send.x = ReadCell(hero.cellXAccesses, hero.cellX, context.random);
             const auto direction =

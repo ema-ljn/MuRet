@@ -1,5 +1,6 @@
 #include "Monsters/ModelEffects.h"
 
+#include "Kernel/NamedBone.h"
 #include "Monsters/ModelBody.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -26,7 +27,6 @@
 #include "Joints/FaunaJointCreation.h"
 #include "Assets/FaunaModels.h"
 #include "Kernel/DrawTailState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Terrain/GroundMarks.h"
 #include "Kernel/JointRequest.h"
@@ -1021,9 +1021,8 @@ CaseResult StepTheCastleHelper(ModelEffectsPass& pass)
     {
         // 0x42dec1..0x42dee4: +0x58 at −2; with the siege (0x4294b0) and [0x7239e4] at 0x20000, at −1. Returns 0.
         actor.dword58 = -2;
-        const Kernel::WorldRuntime& runtime = pass.world.Runtime();
         constexpr std::uint32_t CrownOpen = 0x20000;
-        if (runtime.castleFlags.siegeActive && runtime.castleFlags.castleFlags7239e4 == CrownOpen)
+        if (pass.world.CastleFlags().siegeActive && pass.world.CastleFlags().castleFlags7239e4 == CrownOpen)
             actor.dword58 = -1;
         return false;
     }
@@ -1050,7 +1049,7 @@ constexpr glm::vec3 UnwrittenDustLight{0.0f, 0.0f, 0.0f};
 Core::Expected<glm::vec3, std::string> CrywolfNamedPoint(ModelEffectsPass& pass, std::string_view name,
                                                          std::uint32_t address)
 {
-    const auto& bones = pass.world.Runtime().namedBones;
+    const auto& bones = pass.world.NamedBones();
     const auto found = std::ranges::find_if(bones, [&](const Kernel::NamedBone& bone)
                                             { return bone.actor == pass.slot && bone.name == name; });
     if (found == bones.end())
@@ -1176,7 +1175,7 @@ Result StepTheCrywolfHelper(ModelEffectsPass& pass)
     const std::uint8_t action = actor.animation.action;
     const float frame = actor.animation.frame;
     const glm::vec3 ember{Bits(0x3f666666u), Bits(0x3e4ccccdu), Tenth};
-    const std::uint8_t stage = pass.world.Runtime().crywolf.stage;
+    const std::uint8_t stage = pass.world.Crywolf().stage;
     constexpr std::uint8_t Siege = Protocol::Events::CrywolfStartStage;
     switch (actor.type)
     {
@@ -1203,7 +1202,7 @@ Result StepTheCrywolfHelper(ModelEffectsPass& pass)
     case 0x1ae:
     {
         // 0x431a3c..0x431bd2: the notice is consumed before every spawn, also with the pools full.
-        auto& flag = pass.world.Runtime().crywolf.ui.byte723bec;
+        auto& flag = pass.world.Crywolf().ui.byte723bec;
         if (stage != Siege || flag == 0)
             return {};
         flag = 0;

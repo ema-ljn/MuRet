@@ -28,6 +28,7 @@
 #include "Camera/GameCamera.h"
 #include "Kernel/ItemState.h"
 
+#include "Kernel/PetStats.h"
 #include "support/ItemSetFiles.h"
 #include "support/PlayerActors.h"
 #include "support/RecordingSink.h"
@@ -101,7 +102,7 @@ struct Pets
     {
         Client::Kernel::WorldRuntime& runtime = world.Runtime();
         world.SetHero(HeroIndex);
-        runtime.fullSetScan = Client::Kernel::Scan505820{};
+        world.FullSetScan() = Client::Kernel::Scan505820{};
         runtime.items.hoveredCopy.id = 0xffff;
         ActorState lord = Client::Tests::UnarmedPlayer(4);
         lord.alive = true;
@@ -144,7 +145,7 @@ struct Pets
     }
     PetStats& Pet(std::size_t index)
     {
-        return world.Runtime().pets[index];
+        return world.PetStats()[index];
     }
     int Draws() const
     {
@@ -154,7 +155,6 @@ struct Pets
     // separately), measured on this same equipment.
     int RecalculationDraws()
     {
-        Client::Kernel::WorldRuntime& runtime = world.Runtime();
         const CrtRandom before = cloth.random;
         {
             const Client::Models::LogicalAccess access(world.OwnRecordDepth(), cloth.random, OwnRecordCloseRandoms);
@@ -167,7 +167,7 @@ struct Pets
                                                 .ownRecordAccesses = world.OwnRecordDepth(),
                                                 .random = cloth.random,
                                                 .held = Client::Player::HeldItemOf(world.Cursor()),
-                                                .scan505820 = runtime.fullSetScan});
+                                                .scan505820 = world.FullSetScan()});
             EXPECT_TRUE(recalculated.HasValue()) << recalculated.Error();
         }
         return DrawsBetween(before, cloth.random.State());
@@ -293,7 +293,7 @@ TEST(PetStatsTest, APetBeyondTheThirdIsDiscardedWhenItWrites)
         trainer->world.Panels().delegated.trainer = 1;
         ASSERT_TRUE(trainer->Reply({.pet = pet, .kind = 0, .slot = 1, .level = 3, .experience = 9}).HasValue());
         EXPECT_EQ(trainer->Draws(), OwnRecordCloseRandoms + std::make_unique<Pets>()->RecalculationDraws());
-        for (const PetStats& entry : trainer->world.Runtime().pets)
+        for (const PetStats& entry : trainer->world.PetStats())
             EXPECT_EQ(entry.level, 0);
     }
 }

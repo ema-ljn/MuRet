@@ -39,7 +39,7 @@ namespace Client::Npc
 // 0x5e7aa0(mode): the warehouse keypad shuffled (Items::ShuffleTheKeypad, 40 rand()), what was typed (0x78ab9fc..) at
 // 0 and the mode in 0x78abb20. Inline in dropping on the inventory with the lock (0x5cb3af..) and in the warehouse's
 // button 2 (0x5ea1aa..); called by the OK of the 0x73 (0x627c33, with 1) and that of the 0x8f (0x628276, with 6).
-void OpenTheKeypad(Kernel::WorldRuntime& runtime, Crt::CrtRandom& random, std::int32_t mode);
+void OpenTheKeypad(Kernel::WorldState& world, Crt::CrtRandom& random, std::int32_t mode);
 
 // 0x5ed960, with the shop open (IsOpen(0x10000), its rand()). With 0x78abb09: the two repair-mode buttons (x + 0x19 and
 // x + 0x55, y + 0x16d), the repair-all one (x + 0x73), which sends C1 05 34 FF 00 in C3 without spending the click, and

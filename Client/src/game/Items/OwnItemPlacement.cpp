@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/Log.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/PetStats.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/ItemTable.h"
 #include "Maps/MapId.h"
@@ -142,7 +143,7 @@ void AddTheDarkHorseOption(ItemState& item, const Kernel::WorldState& world, std
         // OptionTag stops with a diagnostic if the index goes past the nine ItemState keeps.
         static_cast<void>(item.OptionTag(index));
         const std::uint32_t agility = world.OwnCharacter().agility;
-        const auto level = static_cast<std::uint8_t>(world.Runtime().pets[Kernel::DarkHorsePetStats].level);
+        const auto level = static_cast<std::uint8_t>(world.PetStats()[Kernel::DarkHorsePetStats].level);
         item.optionBytes[Kernel::ItemOptionValueOffset + index] =
             static_cast<std::uint8_t>((agility / AgilityDivisor) + (HorseLevelFactor * level) + DarkHorseOptionBase);
     }
@@ -322,7 +323,7 @@ Core::Expected<Actors::ActorStopResult, std::string> PlaceInEquipment(std::uint8
         .own = world.OwnCharacter(),
         .ownRecordAccesses = world.OwnRecordDepth(),
         .publishedHero = hero,
-        .fullSetScan = runtime.fullSetScan,
+        .fullSetScan = world.FullSetScan(),
         .stop =
             Actors::ActorStopContext{
                 .runtime = runtime,

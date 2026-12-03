@@ -1,6 +1,7 @@
 #include "Pets/GamePetWindow.h"
 
 #include "Core/Expected.h"
+#include "Kernel/PetStats.h"
 #include "Math/X87.h"
 #include "Models/LogicalAccess.h"
 #include "Pets/PetWindowState.h"
@@ -581,7 +582,7 @@ Core::Expected<void, std::string> DrawTheHorseTab(Ui::GameHudContext& context, U
     Ui::WindowDrawing::SelectFont(context, FontKind::Bold);
     SetColors(context, NameColors);
     Ui::WindowDrawing::DrawCenteredText(context, left + HorseNameLeft, PetNameTop, horse.Value());
-    return DrawTheStats(context, 1, left, 0, runtime.pets[Kernel::DarkHorsePetStats], false);
+    return DrawTheStats(context, 1, left, 0, context.world.PetStats()[Kernel::DarkHorsePetStats], false);
 }
 
 // 0x416670, thiscall on the raven.

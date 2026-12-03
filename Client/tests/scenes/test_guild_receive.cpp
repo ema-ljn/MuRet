@@ -369,7 +369,7 @@ TEST_F(GuildReceiveTest, CreatingAGuildOpensTheSecondWindowAndTheResultClosesIt)
         EXPECT_EQ(m_world->Panels().delegated.secondGuild, 0);
         EXPECT_EQ(m_world->Actors()[0].word1f2, 0xffff);
         EXPECT_EQ(GuildOf().createKind, 0);
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
         EXPECT_EQ(m_world->ChatInput().messageBuffer[0], '\0');
         EXPECT_EQ(m_world->ChatInput().messageLength, 0);
         EXPECT_EQ(m_world->Mouse().updateTimeMax, 6);
@@ -555,7 +555,7 @@ TEST_F(GuildReceiveTest, LeavingTheGuildClosesTheWindow)
         EXPECT_EQ(GuildOf().memberCount, -1);
         EXPECT_EQ(m_world->Panels().delegated.guild, 0);
         EXPECT_EQ(GuildOf().window.tab, 1);
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
         EXPECT_EQ(DrawsSince(), 0);
 
         ASSERT_TRUE(Apply(Guild::LeaveResult{5}).HasValue());
@@ -630,7 +630,7 @@ TEST_F(GuildReceiveTest, AViewportGuildDeleteOfSomeoneOutOfSightIsDiscarded)
         EXPECT_EQ(other.word1f2, 4);
         EXPECT_EQ(other.guildStatus, 0x20);
         EXPECT_EQ(m_world->Panels().delegated.guild, 1);
-        EXPECT_FALSE(Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(m_world->LastSoundId().has_value());
         EXPECT_EQ(DrawsSince(), 0);
         EXPECT_TRUE(m_sent.empty());
     }
@@ -980,9 +980,9 @@ TEST_F(GuildReceiveTest, AWarStartsScoresAndEndsWithTwoActions)
         // The gesture's animation ended: the hero is standing again. 0x4d8958 sets the WORD 0x5767816 to 0, the F3 22's
         // time that the duel's AB also clears (0x4e4d60).
         hero.animation.action = Standing;
-        Runtime().guildBattle.timeValue = 0x1234;
+        m_world->GuildBattle().timeValue = 0x1234;
         ASSERT_TRUE(Apply(Guild::WarEnd{0}).HasValue());
-        EXPECT_EQ(Runtime().guildBattle.timeValue, 0);
+        EXPECT_EQ(m_world->GuildBattle().timeValue, 0);
         EXPECT_EQ(LastNotice(), "fin 527");
         EXPECT_EQ(GuildOf().warOn, 0);
         EXPECT_EQ(GuildOf().rivalIndex, -1);
@@ -1021,14 +1021,14 @@ TEST_F(GuildReceiveTest, TheWarEndGestureDependsOnTheResult)
     GuildOf().warOn = 1;
     GuildOf().rivalIndex = 2;
     Fill(GuildOf().rival, "Teros");
-    Runtime().guildBattle.timeValue = 0x1234;
+    m_world->GuildBattle().timeValue = 0x1234;
     const std::string notice = LastNotice();
     const auto applied = Apply(Guild::WarEnd{7});
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(GuildOf().warOn, 1);
     EXPECT_EQ(GuildOf().rivalIndex, 2);
     EXPECT_EQ(TextOf(GuildOf().rival), "Teros");
-    EXPECT_EQ(Runtime().guildBattle.timeValue, 0x1234);
+    EXPECT_EQ(m_world->GuildBattle().timeValue, 0x1234);
     EXPECT_EQ(LastNotice(), notice);
     EXPECT_EQ(m_sent.size(), 3u);
 }

@@ -41,7 +41,6 @@
 #include "Terrain/TerrainState.h"
 #include "Terrain/WorldTerrain.h"
 #include "Models/IModelLibrary.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Ui/OldWindowBase.h"

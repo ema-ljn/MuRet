@@ -8,7 +8,6 @@
 #include "Protocol/Outgoing.h"
 #include "Skills/HeroSkills.h"
 #include "Items/InventoryMoves.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Audio/SoundId.h"
 
@@ -118,7 +117,7 @@ TEST(HeroSkillCastsTest, WithoutManaTheSkillLooksForAPotion)
     EXPECT_EQ(bytes[4], std::byte{0});
     EXPECT_EQ(bytes[5], std::byte{7});
     EXPECT_EQ(tested->world.GameUi().field5767954, 10);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x20});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x20});
     EXPECT_EQ(cells[20].id, 0x1c06);
     EXPECT_EQ(tested->random.State(), Advanced(before, 3).State());
     // With the wait active, only the protected trade is checked: no other send and no other sound.

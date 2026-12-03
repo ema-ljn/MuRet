@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Items/ItemsState.h"
+#include "Kernel/PetStats.h"
 #include "Tables/ItemTable.h"
 #include "Protocol/Session/Logout.h"
 #include "Protocol/Npc/NpcWindows.h"
@@ -153,7 +154,6 @@ Core::Expected<void, std::string> WarnTheBoxIsNotEmpty(const Items::InventorySer
 Core::Expected<std::optional<Items::RepairPrice>, std::string> PriceThePet(const PetQuoteContext& context,
                                                                            const Pet& pet, bool& found)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::ItemState& item = context.world.OwnCharacter().equipment[pet.slot];
     const Models::LogicalAccess own(context.ownRecordDepth, context.random, Models::OwnRecordCloseRandoms);
     found = item.id == pet.type;
@@ -168,8 +168,8 @@ Core::Expected<std::optional<Items::RepairPrice>, std::string> PriceThePet(const
     const std::uint16_t maximum = Items::MaxDurability(item, *record, level);
     if (item.durability >= maximum)
         return std::optional<Items::RepairPrice>{};
-    const Items::PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
-                                     .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
+    const Items::PetPriceLevels pets{.raven = context.world.PetStats()[Kernel::RavenPetStats].level,
+                                     .horse = context.world.PetStats()[Kernel::DarkHorsePetStats].level};
     auto price = Items::ItemPrice(item, *context.items, Items::RepairPriceMode, pets);
     if (!price.HasValue())
         return Core::Unexpected(std::move(price).Error());
@@ -180,14 +180,13 @@ Core::Expected<std::optional<Items::RepairPrice>, std::string> PriceThePet(const
 
 void OpenTheTrainer(Kernel::WorldState& world, std::int32_t mode)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     world.Panels().delegated.trainer = mode;
-    runtime.npcGrids.trainerBox = Kernel::EmptyTrainerBox();
+    world.NpcGrids().trainerBox = Kernel::EmptyTrainerBox();
 }
 
 bool TrainerBoxHasItems(const Kernel::WorldState& world)
 {
-    return std::ranges::any_of(world.Runtime().npcGrids.trainerBox,
+    return std::ranges::any_of(world.NpcGrids().trainerBox,
                                [](const Kernel::ItemState& cell) { return cell.id != EmptyCell; });
 }
 
@@ -216,7 +215,6 @@ std::uint32_t TrainerMixPrice(std::uint8_t kind)
 
 void ScanTheTrainerBox(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     world.Panels().delegated.field724584 = 0;
     world.Panels().delegated.trainerZenShort = 0;
     std::int32_t bless = 0;
@@ -225,7 +223,7 @@ void ScanTheTrainerBox(Kernel::WorldState& world, Crt::CrtRandom& random)
     std::int32_t chaos = 0;
     std::int32_t horse = 0;
     std::int32_t raven = 0;
-    for (const Kernel::ItemState& cell : runtime.npcGrids.trainerBox)
+    for (const Kernel::ItemState& cell : world.NpcGrids().trainerBox)
     {
         if (cell.id == EmptyCell || cell.occupied == 0)
             continue;
@@ -264,7 +262,7 @@ void ScanTheTrainerBox(Kernel::WorldState& world, Crt::CrtRandom& random)
 void ForgetThePetTooltipQuery(Kernel::WorldState& world)
 {
     // 0x421d90: REP STOSD of 18 DWORDs from 0x723918. The key 0x723914 and the stats 0x723960 stay out.
-    Kernel::PetTooltipQuery& query = world.Runtime().petTooltipQuery;
+    Kernel::PetTooltipQuery& query = world.PetTooltipQuery();
     query.type = 0;
     query.scalar = 0;
 }

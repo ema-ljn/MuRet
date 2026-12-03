@@ -1,8 +1,31 @@
 #pragma once
 
 #include "Audio/SoundId.h"
+#include "Audio/MusicPlayer.h"
+#include "Audio/Playback.h"
 #include "GameApi.h"
+#include "Kernel/CameraTour.h"
+#include "Kernel/CastleSiegeFlags.h"
+#include "Kernel/CrywolfGlobals.h"
+#include "Kernel/DuelState.h"
+#include "Kernel/FullSetScanGlobals.h"
 #include "Kernel/GameContext.h"
+#include "Kernel/GuildBattle.h"
+#include "Kernel/GuildDirectory.h"
+#include "Kernel/HudState.h"
+#include "Kernel/ISoundRequests.h"
+#include "Kernel/ModelSounds.h"
+#include "Kernel/NamedBone.h"
+#include "Kernel/NpcGrids.h"
+#include "Kernel/ObjectCollapse.h"
+#include "Kernel/PartyMembers.h"
+#include "Kernel/PersonalShopState.h"
+#include "Kernel/PetStats.h"
+#include "Kernel/QueuedHealthBar.h"
+#include "Kernel/SceneId.h"
+#include "Kernel/TradeState.h"
+#include "Kernel/WarehouseLock.h"
+#include "Kernel/WorldTextQueue.h"
 #include "Protocol/FrontEnd/CharacterList.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/ChosenNpc.h"
@@ -24,11 +47,13 @@
 #include <cstddef>
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <optional>
 #include <string>
 #include <span>
 #include <memory>
+#include <vector>
 
 namespace Client::Crt
 {
@@ -170,6 +195,70 @@ public:
     [[nodiscard]] const std::array<std::int32_t, 5>& SelectedTargets() const;
     [[nodiscard]] Kernel::ChosenNpc& ChosenNpc();
     [[nodiscard]] const Kernel::ChosenNpc& ChosenNpc() const;
+    // The Kernel's states that several modules read: the scenes' and the sound's globals, the events', the
+    // NPC windows' grids, the pets' stats, the characters' shared lists, the guild directory and the social states.
+    [[nodiscard]] std::optional<std::string>& FatalDataMessage();
+    [[nodiscard]] const std::optional<std::string>& FatalDataMessage() const;
+    [[nodiscard]] WorldTextQueue& WorldTexts();
+    [[nodiscard]] const WorldTextQueue& WorldTexts() const;
+    [[nodiscard]] std::optional<Audio::SoundId>& LastSoundId();
+    [[nodiscard]] const std::optional<Audio::SoundId>& LastSoundId() const;
+    [[nodiscard]] std::int32_t& ObjectSelectionCount();
+    [[nodiscard]] const std::int32_t& ObjectSelectionCount() const;
+    [[nodiscard]] CrywolfGlobals& Crywolf();
+    [[nodiscard]] const CrywolfGlobals& Crywolf() const;
+    [[nodiscard]] Kernel::CameraTour& CameraTour();
+    [[nodiscard]] const Kernel::CameraTour& CameraTour() const;
+    [[nodiscard]] Kernel::ObjectCollapse& ObjectCollapse();
+    [[nodiscard]] const Kernel::ObjectCollapse& ObjectCollapse() const;
+    [[nodiscard]] bool& SerialEntry();
+    [[nodiscard]] const bool& SerialEntry() const;
+    [[nodiscard]] CastleSiegeFlags& CastleFlags();
+    [[nodiscard]] const CastleSiegeFlags& CastleFlags() const;
+    [[nodiscard]] Kernel::GuildBattle& GuildBattle();
+    [[nodiscard]] const Kernel::GuildBattle& GuildBattle() const;
+    [[nodiscard]] Kernel::NpcGrids& NpcGrids();
+    [[nodiscard]] const Kernel::NpcGrids& NpcGrids() const;
+    [[nodiscard]] Kernel::WarehouseLock& WarehouseLock();
+    [[nodiscard]] const Kernel::WarehouseLock& WarehouseLock() const;
+    [[nodiscard]] bool& DrawingEnabled();
+    [[nodiscard]] const bool& DrawingEnabled() const;
+    [[nodiscard]] std::optional<SceneId>& OrderedScene();
+    [[nodiscard]] const std::optional<SceneId>& OrderedScene() const;
+    [[nodiscard]] std::uint8_t& LoadingOnceFlag();
+    [[nodiscard]] const std::uint8_t& LoadingOnceFlag() const;
+    [[nodiscard]] std::array<Kernel::PetStats, PetStatsCount>& PetStats();
+    [[nodiscard]] const std::array<Kernel::PetStats, PetStatsCount>& PetStats() const;
+    [[nodiscard]] Kernel::PetTooltipQuery& PetTooltipQuery();
+    [[nodiscard]] const Kernel::PetTooltipQuery& PetTooltipQuery() const;
+    [[nodiscard]] std::int32_t& LastAttacker();
+    [[nodiscard]] const std::int32_t& LastAttacker() const;
+    [[nodiscard]] std::uint32_t& LastShotSkill();
+    [[nodiscard]] const std::uint32_t& LastShotSkill() const;
+    [[nodiscard]] ModelSoundTable& ModelSounds();
+    [[nodiscard]] const ModelSoundTable& ModelSounds() const;
+    [[nodiscard]] std::deque<QueuedHealthBar>& HealthBars();
+    [[nodiscard]] const std::deque<QueuedHealthBar>& HealthBars() const;
+    [[nodiscard]] std::vector<NamedBone>& NamedBones();
+    [[nodiscard]] const std::vector<NamedBone>& NamedBones() const;
+    [[nodiscard]] Audio::IPlayback*& AudioPlayback();
+    [[nodiscard]] Audio::IPlayback* const& AudioPlayback() const;
+    [[nodiscard]] ISoundRequests*& SoundRequests();
+    [[nodiscard]] ISoundRequests* const& SoundRequests() const;
+    [[nodiscard]] Audio::MusicPlayer& Music();
+    [[nodiscard]] const Audio::MusicPlayer& Music() const;
+    [[nodiscard]] Kernel::GuildDirectory& GuildDirectory();
+    [[nodiscard]] const Kernel::GuildDirectory& GuildDirectory() const;
+    [[nodiscard]] std::optional<Scan505820>& FullSetScan();
+    [[nodiscard]] const std::optional<Scan505820>& FullSetScan() const;
+    [[nodiscard]] PartyState& Party();
+    [[nodiscard]] const PartyState& Party() const;
+    [[nodiscard]] TradeState& Trade();
+    [[nodiscard]] const TradeState& Trade() const;
+    [[nodiscard]] DuelState& Duel();
+    [[nodiscard]] const DuelState& Duel() const;
+    [[nodiscard]] PersonalShopState& PersonalShop();
+    [[nodiscard]] const PersonalShopState& PersonalShop() const;
     // 0x41ed10 and the stop and volume requests, through the runtime's sound port.
     void RequestSound(Audio::SoundId id, std::optional<glm::vec3> origin = std::nullopt, bool loop = false);
     void StopSound(Audio::SoundId id, bool rewind);

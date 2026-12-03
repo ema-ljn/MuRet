@@ -521,7 +521,7 @@ Core::Expected<void, std::string> UseTheObjectOnArrival(Kernel::ActorState& hero
     if (world.CurrentMap() == Maps::CastleSiegeMap && type == CastleSiegeThrone)
     {
         const auto allowed = Kernel::IsMasterOrAllied(
-            runtime.guildDirectory, static_cast<std::int16_t>(published.word1f2), published.guildStatus);
+            world.GuildDirectory(), static_cast<std::int16_t>(published.word1f2), published.guildStatus);
         if (!allowed)
             return Core::Unexpected(std::string("0x42ac50: el gremio del héroe cae fuera de la tabla (0x787aa48)"));
         if (*allowed)

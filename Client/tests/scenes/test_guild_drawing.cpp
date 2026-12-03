@@ -262,8 +262,8 @@ protected:
 
 TEST_P(GuildDrawingTest, TheEventClockKeepsItsNativeWindowAndShadow)
 {
-    Runtime().guildBattle.timeValue = 61;
-    Runtime().guildBattle.timeKind = 1;
+    m_world->GuildBattle().timeValue = 61;
+    m_world->GuildBattle().timeKind = 1;
     m_world->Panels().inventory = 1;
     ASSERT_TRUE(EventSummary().HasValue());
     ASSERT_EQ(m_text.texts.size(), 2u);
@@ -278,7 +278,7 @@ TEST_P(GuildDrawingTest, TheEventClockKeepsItsNativeWindowAndShadow)
     EXPECT_EQ(m_world->Hud().dcFont, Client::Render::Text::FontKind::Normal);
     EXPECT_EQ(Draws(m_random), 2);
     m_text.texts.clear();
-    Runtime().guildBattle.timeValue = 660;
+    m_world->GuildBattle().timeValue = 660;
     ASSERT_TRUE(EventSummary().HasValue());
     EXPECT_TRUE(m_text.texts.empty());
     EXPECT_EQ(Draws(m_random), 2);
@@ -286,7 +286,7 @@ TEST_P(GuildDrawingTest, TheEventClockKeepsItsNativeWindowAndShadow)
 
 TEST_P(GuildDrawingTest, TheOutcomeReadsTenBytesAndTheAdjacentSecondScore)
 {
-    auto& outcome = Runtime().guildBattle.guildWarOutcome;
+    auto& outcome = m_world->GuildBattle().guildWarOutcome;
     outcome.present = 0;
     outcome.firstName = {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'};
     outcome.secondName = {'0', '1', '2', '3', '4', '5', '6', '7', '8', '9'};
@@ -424,7 +424,7 @@ TEST_P(GuildDrawingTest, WithoutTheMarksTheWarIsCut)
 // even if tableCount is lower; the second name that does not exist uses mark 0.
 TEST_P(GuildDrawingTest, SoccerDrawsTheReceivedTeamsWithoutTheHeroGuild)
 {
-    auto& soccer = Runtime().guildBattle.soccer;
+    auto& soccer = m_world->GuildBattle().soccer;
     soccer.active = true;
     Fill(soccer.firstName, "Teros");
     Fill(soccer.secondName, "Ausente");
@@ -455,7 +455,7 @@ TEST_P(GuildDrawingTest, SoccerFollowsTheWarAndDoesNotSearchTheLastGuild)
 {
     Runtime().guild.warOn = 1;
     Hero().word1f2 = HeroGuild;
-    auto& soccer = Runtime().guildBattle.soccer;
+    auto& soccer = m_world->GuildBattle().soccer;
     soccer.active = true;
     Fill(soccer.firstName, "Ultimo");
     Fill(soccer.secondName, "Horneros");

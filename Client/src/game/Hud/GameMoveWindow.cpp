@@ -143,11 +143,11 @@ std::string DecimalOf(std::int32_t value)
 }
 
 // 0x448ef8..0x448f0e and 0x448f70..0x448f81: the window closed, the button and the edge off.
-void CloseTheWindow(Kernel::WorldRuntime& runtime)
+void CloseTheWindow(Kernel::WorldState& world)
 {
-    runtime.panels.overlayMode = 0;
-    runtime.mouse.leftHeld = false;
-    runtime.mouse.pendingClick = false;
+    world.Panels().overlayMode = 0;
+    world.Mouse().leftHeld = false;
+    world.Mouse().pendingClick = false;
 }
 
 Core::Expected<std::string_view, std::string> TextOf(const Tables::TextTable* texts, std::size_t index,
@@ -192,7 +192,7 @@ Core::Expected<void, std::string> StepTheMoveWindow(const Ui::GameUiContext& con
             const std::string said = std::format("{} {}", command.Value(), move.name);
             if (auto spoken = Chat::SayInTheChat(*context.chat, said); !spoken.HasValue())
                 return spoken;
-            CloseTheWindow(runtime);
+            CloseTheWindow(world);
             // 0x448f34..0x448f6e: the bottom row no longer sees the button.
             return {};
         }
@@ -200,7 +200,7 @@ Core::Expected<void, std::string> StepTheMoveWindow(const Ui::GameUiContext& con
     }
     // 0x448f43..0x448f81: the bottom row.
     if (x >= 3 && x < columns.width - 2 && y >= bottom - rowHeight - 6 && y < bottom - 6 && world.Mouse().leftHeld)
-        CloseTheWindow(runtime);
+        CloseTheWindow(world);
     return {};
 }
 

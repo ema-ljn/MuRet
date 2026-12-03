@@ -196,13 +196,13 @@ TEST_F(ActionReplyTest, EveryActionWithEveryClass)
             Other().characterClass = characterClass;
             Other().animation.action = 0;
             Other().movement = 1;
-            m_world->Runtime().lastSoundId.reset();
+            m_world->LastSoundId().reset();
             ASSERT_TRUE(Apply(2, action).HasValue());
             const std::uint8_t animation = ExpectedAnimation(action, characterClass);
             EXPECT_EQ(Other().animation.action, animation < Client::Tests::PlayerActionCount ? animation : 0);
             EXPECT_EQ(Other().movement, 0);
             EXPECT_EQ(Other().angles.z, 45.0f);
-            EXPECT_EQ(m_world->Runtime().lastSoundId,
+            EXPECT_EQ(m_world->LastSoundId(),
                       action == 0x12 ? std::optional{Client::Audio::SoundId{0x6f}} : std::nullopt);
         }
     }
@@ -372,8 +372,8 @@ TEST_F(ActionReplyTest, TheStrikeAttacksAndRemembersTheAttacker)
         {
             SCOPED_TRACE(testing::Message() << "mapa " << map << ", acción " << int{action});
             m_world->CurrentMap() = Client::Maps::MapId{map};
-            m_world->Runtime().lastAttacker = 0;
-            m_world->Runtime().lastSoundId.reset();
+            m_world->LastAttacker() = 0;
+            m_world->LastSoundId().reset();
             Other().movement = 1;
             Other().byte381 = 0;
             Other().attackCount = 0;
@@ -391,8 +391,8 @@ TEST_F(ActionReplyTest, TheStrikeAttacksAndRemembersTheAttacker)
             EXPECT_EQ(Other().byte381, 1);
             EXPECT_EQ(Other().attackCount, 1);
             EXPECT_EQ(Other().attackTarget, 7);
-            EXPECT_EQ(m_world->Runtime().lastAttacker, static_cast<std::int32_t>(OtherSlot));
-            EXPECT_FALSE(m_world->Runtime().lastSoundId.has_value());
+            EXPECT_EQ(m_world->LastAttacker(), static_cast<std::int32_t>(OtherSlot));
+            EXPECT_FALSE(m_world->LastSoundId().has_value());
             EXPECT_EQ(m_cloth.random.State(), expected.State());
         }
     }
@@ -436,7 +436,7 @@ TEST_F(ActionReplyTest, AStrikeThatCutsLeavesTheAttackerAlone)
     EXPECT_NE(applied.Error().find("0x4f4a10: falta Item.bmd"), std::string::npos) << applied.Error();
     EXPECT_EQ(Other().movement, 0);
     EXPECT_EQ(Other().byte381, 0);
-    EXPECT_EQ(m_world->Runtime().lastAttacker, 0);
+    EXPECT_EQ(m_world->LastAttacker(), 0);
 }
 
 // Without the strike Combat lends through the route, the 0x78 stops at 0x4cb820 after the common stores, with no rand()
@@ -450,7 +450,7 @@ TEST_F(ActionReplyTest, AStrikeWithoutTheAttackStarterStops)
     EXPECT_NE(applied.Error().find("0x4cb820"), std::string::npos) << applied.Error();
     EXPECT_EQ(Other().movement, 0);
     EXPECT_EQ(Other().byte381, 0);
-    EXPECT_EQ(m_world->Runtime().lastAttacker, 0);
+    EXPECT_EQ(m_world->LastAttacker(), 0);
     EXPECT_EQ(m_cloth.random.State(), before);
 }
 
@@ -468,7 +468,7 @@ TEST_F(ActionReplyTest, DarkHorseInTheSpareSlotStopsTheReplyBeforeAnyStores)
     spare.animation.action = 0x20;
     spare.animation.frame = 9.5f;
     spare.pet.model = 0x1c16;
-    m_world->Runtime().lastSoundId = Client::Audio::SoundId{0x44};
+    m_world->LastSoundId() = Client::Audio::SoundId{0x44};
     const auto random = m_cloth.random.State();
 
     const auto applied = Apply(0xff, 0x78, 0x4321);
@@ -480,7 +480,7 @@ TEST_F(ActionReplyTest, DarkHorseInTheSpareSlotStopsTheReplyBeforeAnyStores)
     EXPECT_EQ(spare.movement, 7);
     EXPECT_EQ(spare.animation.action, 0x20);
     EXPECT_EQ(spare.animation.frame, 9.5f);
-    EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0x44});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x44});
     EXPECT_EQ(m_cloth.random.State(), random);
 }
 
@@ -498,7 +498,7 @@ TEST_F(ActionReplyTest, AStrikeOnTheSpareSlotCompletesTheAttackAndItsSuffix)
     spare.animation.action = 0x20;
     spare.animation.frame = 9.5f;
     spare.attackTarget = 0x1234;
-    m_world->Runtime().lastAttacker = 77;
+    m_world->LastAttacker() = 77;
 
     for (const std::uint8_t action : {std::uint8_t{0x78}, std::uint8_t{0x79}})
     {
@@ -514,7 +514,7 @@ TEST_F(ActionReplyTest, AStrikeOnTheSpareSlotCompletesTheAttackAndItsSuffix)
         EXPECT_EQ(spare.animation.action, 0x22);
         EXPECT_EQ(spare.animation.frame, 0.0f);
         EXPECT_EQ(spare.attackTarget, static_cast<std::uint16_t>(m_world->HeroSlot()));
-        EXPECT_EQ(m_world->Runtime().lastAttacker, 400);
+        EXPECT_EQ(m_world->LastAttacker(), 400);
     }
 }
 
@@ -551,13 +551,13 @@ TEST_F(ActionReplyTest, ShieldSetsItsSoundWhenTheModelLacksItsAnimation)
     m_models.player.actions.resize(0x98);
     Other().animation.action = 3;
     Other().animation.frame = 7.5f;
-    m_world->Runtime().lastSoundId = Client::Audio::SoundId{0x44};
+    m_world->LastSoundId() = Client::Audio::SoundId{0x44};
 
     ASSERT_TRUE(Apply(3, 0x12).HasValue());
 
     EXPECT_EQ(Other().animation.action, 3);
     EXPECT_EQ(Other().animation.frame, 7.5f);
-    EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0x6f});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x6f});
 }
 
 // 0x4ea030 does not reset the frame if the reply asks for the current action again, but the previous stores still run.

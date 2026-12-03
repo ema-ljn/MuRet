@@ -450,7 +450,7 @@ TEST_F(ViewportPlayersTest, TheTeleportStateKeepsWhatTheOldOneHad)
     EXPECT_EQ(actor.byte80, 3);
     EXPECT_EQ(actor.alphaTarget, 1.0f);
     EXPECT_EQ(actor.alpha, 0.0f);
-    EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0x76});
+    EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0x76});
     const auto effects = game->world.Map().effects.Effects();
     EXPECT_EQ(effects[0].type, Client::Effects::TeleportEffect);
     EXPECT_EQ(effects[1].type, Client::Effects::ArrivalEffect);
@@ -1042,7 +1042,7 @@ TEST_F(ShownEquipmentTest, ThePushedTypeCreatesTwentySparksWithoutMovingItsCell)
     EXPECT_EQ(Other().floatE4, 20.0f);
     EXPECT_EQ(Other().floatD0, 800.0f);
     EXPECT_EQ(Other().floatCC, 800.0f);
-    EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0x1b});
+    EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0x1b});
     EXPECT_EQ(Other().cellX, 138);
     EXPECT_EQ(Other().cellY, 143);
     EXPECT_EQ(game->cloth.random.State(), AfterDraws(Seed, CellDraws + 20 * 7).State());
@@ -1166,25 +1166,25 @@ TEST_F(ViewportPlayersTest, ACreatedPlayerStrikesWithTheEighteen)
         EXPECT_EQ(actor.byte381, 1);
         EXPECT_EQ(actor.attackCount, 1);
         EXPECT_EQ(actor.attackTarget, 0);
-        EXPECT_EQ(game->world.Runtime().lastAttacker, 1);
+        EXPECT_EQ(game->world.LastAttacker(), 1);
         EXPECT_EQ(actor.hands[0].model, 0x1211);
         EXPECT_EQ(actor.hands[1].model, 0x1211);
         auto encoded = AfterDraws(created, OwnRecordDraws);
         const std::int32_t encodedSound = (encoded.Next() & 1) + 0x3c;
-        EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{encodedSound});
+        EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{encodedSound});
         EXPECT_EQ(game->cloth.random.State(), encoded.State());
 
         // 0x4f5181/0x4f5186: only both WORDs at 0xffff skip the rand() and the sound.
         actor.hands[0].model = Client::Kernel::NoItemModel;
         actor.hands[1].model = Client::Kernel::NoItemModel;
-        game->world.Runtime().lastSoundId.reset();
+        game->world.LastSoundId().reset();
         const auto unarmed = AfterDraws(encoded.State(), OwnRecordDraws);
         applied = Client::Actors::In::ApplyActionReply(
             Client::Protocol::Movement::Action{.key = 0x0456, .direction = 5, .action = 0x78}, game->Resources(), {},
             &Client::Combat::StartTheAttack);
         ASSERT_TRUE(applied.HasValue()) << applied.Error();
         EXPECT_EQ(actor.animation.action, 0x22);
-        EXPECT_FALSE(game->world.Runtime().lastSoundId.has_value());
+        EXPECT_FALSE(game->world.LastSoundId().has_value());
         EXPECT_EQ(game->cloth.random.State(), unarmed.State());
 
         actor.hands[0].model = Sword;
@@ -1198,7 +1198,7 @@ TEST_F(ViewportPlayersTest, ACreatedPlayerStrikesWithTheEighteen)
         // +0x38f at 2 after the two attacks: (2 & 1) + 0x23.
         EXPECT_EQ(actor.animation.action, 0x23);
         EXPECT_EQ(actor.attackCount, 3);
-        EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{sound});
+        EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{sound});
         EXPECT_EQ(game->cloth.random.State(), expected.State());
     }
 }

@@ -58,16 +58,15 @@ void Cover(const Ui::GameUiContext& context, std::int32_t x, std::int32_t y)
 
 bool Click(const Ui::GameUiContext& context, Ui::OldButton& button)
 {
-    return Ui::ClickTheButton(button, Ui::OldWindowGlobalsOf(context.world.Runtime()), context.mouseX, context.mouseY);
+    return Ui::ClickTheButton(button, Ui::OldWindowGlobalsOf(context.world), context.mouseX, context.mouseY);
 }
 
 Core::Expected<void, std::string> Close(const Ui::GameUiContext& context, Ui::PanelId id, std::int32_t x)
 {
-    auto& runtime = context.world.Runtime();
     if (!context.world.Mouse().pendingClick ||
         !Hit(context, x, CastleUi::CloseY, CastleUi::CloseSize, CastleUi::CloseSize))
         return {};
-    ConsumeClick(runtime);
+    ConsumeClick(context.world);
     context.world.RequestSound(ClickSound);
     // The button calls the window's logical destructor, not the wrapper that also closes its companions.
     Ui::PanelRegistry panels(context);
@@ -104,7 +103,6 @@ Core::Expected<void, std::string> RegistrationAction(const Ui::GameUiContext& co
 
 void StepList(const Ui::GameUiContext& context, Ui::OldList& list, std::deque<CastleSiege::CastleGuildRow>& rows)
 {
-    auto& runtime = context.world.Runtime();
     auto& ui = context.world.GameUi();
     ui.capture = list.base.id;
     while (!list.base.queue.empty())
@@ -118,7 +116,7 @@ void StepList(const Ui::GameUiContext& context, Ui::OldList& list, std::deque<Ca
                                .capture = ui.capture,
                                .focusedList = ui.focusedList,
                                .mouseOnUi = ui.mouseOnUi,
-                               .sound = runtime.lastSoundId,
+                               .sound = context.world.LastSoundId(),
                                .drawn = context.world.OldWindows().drawn != 0,
                                .modal = context.world.OldWindows().modal,
                                .soundRequest = [&world = context.world](Audio::SoundId sound)
@@ -239,7 +237,7 @@ Core::Expected<void, std::string> EnterHunt(const Ui::GameUiContext& context, Pa
                 return Core::Unexpected(std::move(popup).Error());
         }
     }
-    ConsumeClick(runtime);
+    ConsumeClick(world);
     return {};
 }
 
@@ -255,21 +253,21 @@ Core::Expected<void, std::string> StepHunt(const Ui::GameUiContext& context, Pan
     {
         if (context.world.Mouse().pendingClick && Hit(context, window.x + 20, window.y + 115, 150, 24))
         {
-            ConsumeClick(runtime);
+            ConsumeClick(context.world);
             if (auto sent = Send(context, Castle::WriteHuntZoneGate(static_cast<std::uint8_t>(window.allowed ^ 1u)));
                 !sent.HasValue())
                 return sent;
         }
         if (Click(context, window.commit))
         {
-            ConsumeClick(runtime);
+            ConsumeClick(context.world);
             if (auto sent = Send(context, Castle::WriteTaxRate(3, static_cast<std::uint32_t>(window.editedFee)));
                 !sent.HasValue())
                 return sent;
         }
         if (Click(context, window.plus))
         {
-            ConsumeClick(runtime);
+            ConsumeClick(context.world);
             window.editedFee = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(window.editedFee) +
                                                            static_cast<std::uint32_t>(window.step));
             if (window.editedFee > window.max)
@@ -277,7 +275,7 @@ Core::Expected<void, std::string> StepHunt(const Ui::GameUiContext& context, Pan
         }
         if (Click(context, window.minus))
         {
-            ConsumeClick(runtime);
+            ConsumeClick(context.world);
             window.editedFee = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(window.editedFee) -
                                                            static_cast<std::uint32_t>(window.step));
             if (window.editedFee < 0)

@@ -1,7 +1,6 @@
 #include "CastleSiege/CastleSiegeMap.h"
 
 #include "Data/Terrain/TerrainAttributes.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Terrain/WorldTerrain.h"
 
@@ -26,34 +25,32 @@ TEST(CastleSiegeMapTest, OtherMapsKeepTheirMusicAndOnlyRememberBothSiegeStates)
     auto world = std::make_unique<Client::Kernel::WorldState>();
     for (const std::int32_t map : {-1, 0, 2})
     {
-        auto& runtime = world->Runtime();
         world->CurrentMap() = Client::Maps::MapId{map};
-        runtime.castleFlags.siegeActive = false;
-        runtime.castleFlags.previousSiegeActive = true;
-        runtime.castleFlags.siegeMusicTime = 123.0f;
+        world->CastleFlags().siegeActive = false;
+        world->CastleFlags().previousSiegeActive = true;
+        world->CastleFlags().siegeMusicTime = 123.0f;
         ASSERT_TRUE(Client::CastleSiege::SetTheSiegeActive(255, *world, nullptr, {}).HasValue());
-        EXPECT_TRUE(runtime.castleFlags.siegeActive);
-        EXPECT_FALSE(runtime.castleFlags.previousSiegeActive);
-        EXPECT_EQ(runtime.castleFlags.siegeMusicTime, 123.0f);
+        EXPECT_TRUE(world->CastleFlags().siegeActive);
+        EXPECT_FALSE(world->CastleFlags().previousSiegeActive);
+        EXPECT_EQ(world->CastleFlags().siegeMusicTime, 123.0f);
         ASSERT_TRUE(Client::CastleSiege::SetTheSiegeActive(0, *world, nullptr, {}).HasValue());
-        EXPECT_FALSE(runtime.castleFlags.siegeActive);
-        EXPECT_TRUE(runtime.castleFlags.previousSiegeActive);
-        EXPECT_FALSE(runtime.fatalDataMessage.has_value());
+        EXPECT_FALSE(world->CastleFlags().siegeActive);
+        EXPECT_TRUE(world->CastleFlags().previousSiegeActive);
+        EXPECT_FALSE(world->FatalDataMessage().has_value());
     }
 }
 
 TEST(CastleSiegeMapTest, TheSiegeMapWithoutATerrainStopsAfterRememberingTheState)
 {
     auto world = std::make_unique<Client::Kernel::WorldState>();
-    auto& runtime = world->Runtime();
     world->CurrentMap() = Client::Maps::MapId{30};
-    runtime.castleFlags.siegeActive = false;
+    world->CastleFlags().siegeActive = false;
 
     const auto changed = Client::CastleSiege::SetTheSiegeActive(255, *world, nullptr, {});
 
     ASSERT_FALSE(changed.HasValue());
     EXPECT_NE(changed.Error().find("0x4294c0"), std::string::npos) << changed.Error();
-    EXPECT_TRUE(runtime.castleFlags.siegeActive);
+    EXPECT_TRUE(world->CastleFlags().siegeActive);
 }
 
 class CastleSiegeMapFilesTest : public Client::Tests::GoldenDataTest
@@ -73,7 +70,7 @@ TEST_F(CastleSiegeMapFilesTest, RepeatedWarPacketsReloadTheFilesAndPeaceRestores
     for (const std::uint8_t value : std::array<std::uint8_t, 3>{1, 255, 0})
     {
         terrain.attributes->cells[0] = 0xabcd;
-        world->Runtime().castleFlags.siegeMusicTime = 999.0f;
+        world->CastleFlags().siegeMusicTime = 999.0f;
         const auto changed = Client::CastleSiege::SetTheSiegeActive(value, *world, &terrain, m_dataRoot);
         ASSERT_TRUE(changed.HasValue()) << changed.Error();
         const auto number = value == 0 ? "31" : "312";
@@ -84,11 +81,11 @@ TEST_F(CastleSiegeMapFilesTest, RepeatedWarPacketsReloadTheFilesAndPeaceRestores
             Client::Data::Terrain::LoadTerrainAttributesOfAnyWorld(std::as_bytes(std::span(*bytes)));
         ASSERT_TRUE(attributes.HasValue());
         EXPECT_EQ(terrain.attributes->cells, attributes.Value()->cells);
-        EXPECT_EQ(world->Runtime().castleFlags.siegeMusicTime, 0.0f);
+        EXPECT_EQ(world->CastleFlags().siegeMusicTime, 0.0f);
         EXPECT_EQ(terrain.mapping.get(), mapping);
         EXPECT_EQ(terrain.heights.get(), heights);
     }
-    EXPECT_TRUE(world->Runtime().castleFlags.previousSiegeActive);
-    EXPECT_FALSE(world->Runtime().castleFlags.siegeActive);
+    EXPECT_TRUE(world->CastleFlags().previousSiegeActive);
+    EXPECT_FALSE(world->CastleFlags().siegeActive);
 }
 } // namespace

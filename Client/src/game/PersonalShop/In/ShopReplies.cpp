@@ -14,7 +14,6 @@
 #include "Social/PersonalShopTitles.h"
 #include "Social/SocialEvents.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/MessageArea.h"
 #include "Ui/PanelRegistry.h"
@@ -81,7 +80,7 @@ Core::Expected<void, std::string> PlaceTheEntry(const Shop::ShopListEntry& entry
 {
     if (auto placed = Items::PlaceMovedItem(entry.slot, entry.item, resources); !placed.HasValue())
         return placed;
-    Kernel::PersonalShopState& shops = resources.world.Runtime().personalShop;
+    Kernel::PersonalShopState& shops = resources.world.PersonalShop();
     if (shops.pricesBuilt)
         shops.otherPrices[entry.slot] = entry.price;
     return {};
@@ -136,8 +135,7 @@ Core::Expected<void, std::string> ApplyPriceResult(const Shop::PriceResult& resu
                                                    const Kernel::WorldEntryResources& resources,
                                                    const Social::GamePacketSender& send)
 {
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
-    Kernel::PersonalShopState& shops = runtime.personalShop;
+    Kernel::PersonalShopState& shops = resources.world.PersonalShop();
     if (result.result == 1 || shops.mode != Kernel::OwnShopView)
         return {};
     if (resources.world.Cursor().count > 0)
@@ -172,7 +170,7 @@ Core::Expected<void, std::string> ApplyShopItemList(const Shop::ShopItemList& li
         return {};
     }
     Kernel::WorldState& world = resources.world;
-    Kernel::PersonalShopState& shops = world.Runtime().personalShop;
+    Kernel::PersonalShopState& shops = world.PersonalShop();
     // Opening someone else's shop (0x65b319) closes the rest: the trade with the 3D and the quests with the 31.
     Ui::PanelRegistry registry(world, resources.cloth.random);
     // 0x4db8a7..0x4db8e8: the warehouse and the inventory, if they are open (IsOpen of both without rand()).
@@ -219,8 +217,7 @@ Core::Expected<void, std::string> ApplyShopPurchase(const Shop::ShopPurchase& pu
                                                     const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
-    Kernel::PersonalShopState& shops = runtime.personalShop;
+    Kernel::PersonalShopState& shops = world.PersonalShop();
     if (purchase.result == Bought)
     {
         if (const auto past =
@@ -270,7 +267,7 @@ Core::Expected<void, std::string> ApplyShopRefresh(const Shop::ShopRefresh& refr
                                                    const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::PersonalShopState& shops = world.Runtime().personalShop;
+    Kernel::PersonalShopState& shops = world.PersonalShop();
     // 0x4dbc8f: otherwise, the log 0x6c85b0.
     if (refresh.result != Shop::ListedResult || shops.mode != Kernel::OtherShopView)
         return {};

@@ -32,7 +32,6 @@
 #include "Skills/In/SkillReplies.h"
 #include "Kernel/WorldEntryResources.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "Effects/ModelEffects.h"
@@ -809,7 +808,7 @@ TEST_F(MonsterDrawingTest, The1a4DiesInStonesOverItsPosedBody)
     const auto drawn = Draw(Pass());
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_FALSE(golem.alive);
-    EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0x209});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x209});
     Client::Crt::CrtRandom expected{seed};
     for (int draw = 0; draw < 3; ++draw)
         static_cast<void>(expected.Next());
@@ -1924,7 +1923,7 @@ TEST_F(MonsterDrawingTest, TheMagicCancelLeavesThe197sStonesOnItsNextDraw)
         glow.flags78 = flag;
         glow.byte110 = 0;
         m_world->Map().effects.Clear();
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
 
         ASSERT_TRUE(
             Client::Skills::In::ApplyMagicCancel(Client::Protocol::Skills::MagicCancel{skill, GlowKey}, resources)
@@ -1940,7 +1939,7 @@ TEST_F(MonsterDrawingTest, TheMagicCancelLeavesThe197sStonesOnItsNextDraw)
         const auto drawn = Draw(pass);
         ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
         EXPECT_EQ(glow.byte110, 0);
-        EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0x88});
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x88});
         const auto& first = m_world->Map().effects.Effects()[0];
         EXPECT_TRUE(first.alive);
         EXPECT_EQ(first.type, 0x10b);

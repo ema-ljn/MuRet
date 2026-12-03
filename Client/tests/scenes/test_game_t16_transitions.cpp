@@ -67,15 +67,15 @@ protected:
     {
         if (map == 5)
         {
-            EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World6\\TerrainHeight.OZB file not found.");
+            EXPECT_EQ(m_world->FatalDataMessage(), "Data\\World6\\TerrainHeight.OZB file not found.");
         }
         else if (map == 35)
         {
-            EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World36\\EncTerrain36.att file not found.");
+            EXPECT_EQ(m_world->FatalDataMessage(), "Data\\World36\\EncTerrain36.att file not found.");
         }
         else
         {
-            EXPECT_FALSE(m_world->Runtime().fatalDataMessage.has_value());
+            EXPECT_FALSE(m_world->FatalDataMessage().has_value());
         }
     }
 };

@@ -616,12 +616,12 @@ TEST_F(GameInventoryHudTest, TheShopAndWarehouseGridsSpendTheRandomsOfTheirItems
         SCOPED_TRACE(shop ? "la tienda" : "el almacén");
         world.Panels().npcShop = shop ? 1 : 0;
         world.Panels().warehouse = shop ? 0 : 1;
-        world.Runtime().npcGrids.grid = {};
+        world.NpcGrids().grid = {};
         const CrtRandom before = random;
         ASSERT_TRUE(GridItems().HasValue());
         const CrtRandom empty = random;
 
-        ItemState& item = world.Runtime().npcGrids.grid[2 * 8 + 1];
+        ItemState& item = world.NpcGrids().grid[2 * 8 + 1];
         item.id = 0x0c0e;
         item.occupied = 1;
         random = before;
@@ -639,7 +639,7 @@ TEST_F(GameInventoryHudTest, TheShopAndWarehouseNumbersStartAtTheNpcCorner)
     world.Panels().inventory = 0;
     world.GameUi().npcWindowX = 0x104;
     world.GameUi().npcWindowY = 0;
-    ItemState& potion = world.Runtime().npcGrids.grid[3 * 8 + 2];
+    ItemState& potion = world.NpcGrids().grid[3 * 8 + 2];
     potion.id = 0x1c00;
     potion.durability = 3;
     potion.occupied = 1;
@@ -692,13 +692,12 @@ TEST_F(GameInventoryHudTest, TheChaosBoxGridDrawsFromTheNpcWindowCorner)
     for (const std::int32_t map : {0, 2, 3})
     {
         SCOPED_TRACE(map);
-        auto& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
         world.Panels().inventory = 0;
         world.Panels().chaosBox = 1;
         world.GameUi().npcWindowX = 0x104;
         world.GameUi().npcWindowY = 0;
-        auto& box = runtime.npcGrids.chaosBox;
+        auto& box = world.NpcGrids().chaosBox;
         for (ItemState& cell : box)
             cell = ItemState{.id = 0xffff};
         box[0] = ItemState{.id = 0x000e, .occupied = 1};
@@ -727,13 +726,12 @@ TEST_F(GameInventoryHudTest, TheTrainerBoxGridDrawsAtItsFixedCorner)
     for (const std::int32_t map : {0, 2})
     {
         SCOPED_TRACE(map);
-        auto& runtime = world.Runtime();
         world.CurrentMap() = Client::Maps::MapId{map};
         world.Panels().inventory = 0;
         world.Panels().delegated.trainer = 3;
         world.GameUi().npcWindowX = 0x40;
         world.GameUi().npcWindowY = 0x20;
-        auto& box = runtime.npcGrids.trainerBox;
+        auto& box = world.NpcGrids().trainerBox;
         for (ItemState& cell : box)
             cell = ItemState{.id = 0xffff};
         box[0] = ItemState{.id = 0x000e, .occupied = 1};
@@ -811,7 +809,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     world.Cursor().item.id = 0x0c0e;
     world.Cursor().count = 0;
     world.Dialogs().current = 0x98;
-    runtime.trade.warningKind = 2;
+    world.Trade().warningKind = 2;
     const CrtRandom unchanged = random;
     {
         GameHudContext context = Context();
@@ -819,7 +817,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     }
     EXPECT_EQ(random.State(), unchanged.State());
 
-    runtime.trade.warningKind = 1;
+    world.Trade().warningKind = 1;
     const CrtRandom sold = Advanced(random, 2);
     {
         GameHudContext context = Context();
@@ -830,7 +828,7 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
     world.Cursor().item.id = 0xffff;
     runtime.items.dialogItem.id = 0x0c0e;
     world.Dialogs().current = 0x99;
-    runtime.trade.warningKind = 0;
+    world.Trade().warningKind = 0;
     const CrtRandom priced = Advanced(random, 2);
     GameHudContext context = Context();
     ASSERT_TRUE(Client::Hud::DrawTheDialogItem(context, 2000.0f).HasValue());
@@ -842,10 +840,9 @@ TEST_F(GameInventoryHudTest, TheDialogItemSpendsTheRandomsOfTheItemItShows)
 // goes in the 40 × 60 one. The earlier 2D stays below and the UI items pass goes back to its far of 2000.
 TEST_F(GameInventoryHudTest, TheDialogItemDrawsInItsFixedBox)
 {
-    Client::Kernel::WorldRuntime& runtime = world.Runtime();
     world.Cursor().item.id = 0x000e;
     world.Dialogs().current = 0x98;
-    runtime.trade.warningKind = 1;
+    world.Trade().warningKind = 1;
     mouse = {260, 140};
     worldClock = 4321.0f;
     for (const Client::Core::PixelSize screen : {Screen640, Client::Core::PixelSize{1024, 768}})
@@ -876,7 +873,6 @@ TEST_F(GameInventoryHudTest, TheDialogItemDrawsInItsFixedBox)
 // the dialog. With the whole HUD, the rand() of the 0x0c0e do not come out.
 TEST_F(GameInventoryHudTest, TheCursorItemWaitsWhileItsDialogIsOpen)
 {
-    Client::Kernel::WorldRuntime& runtime = world.Runtime();
     world.Cursor().item.id = 0x0c0e;
     world.Cursor().count = 1;
     struct Case
@@ -888,8 +884,8 @@ TEST_F(GameInventoryHudTest, TheCursorItemWaitsWhileItsDialogIsOpen)
     for (const Case tested : {Case{0, 0, 2}, Case{1, 0, 0}, Case{0, 2, 0}, Case{0, 1, 2}})
     {
         SCOPED_TRACE(tested.warning * 10 + tested.shopDialog);
-        runtime.trade.warningKind = tested.warning;
-        runtime.personalShop.dialogMode = tested.shopDialog;
+        world.Trade().warningKind = tested.warning;
+        world.PersonalShop().dialogMode = tested.shopDialog;
         random = CrtRandom{Seed};
         sprites.Begin(Screen640);
         const CrtRandom expected =

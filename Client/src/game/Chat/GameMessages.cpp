@@ -117,7 +117,7 @@ void DrawTheMessages(const Kernel::WorldState& world, Kernel::HudState& hud, Ren
                                    .heroSafeZone = hero.safeZone != 0,
                                    .heroName = Actors::HeroNameOf(hero),
                                    .showChat = world.GameUi().chatModes.showChat,
-                                   .crywolfStage = runtime.crywolf.stage};
+                                   .crywolfStage = world.Crywolf().stage};
     Ui::DrawTheMessageArea(runtime.chat.area, hud.messageFrame, context, view);
 }
 } // namespace Client::Chat

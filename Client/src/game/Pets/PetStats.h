@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GameApi.h"
+#include "Kernel/PetStats.h"
 #include "Kernel/WorldRuntime.h"
 
 #include <array>

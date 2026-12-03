@@ -82,7 +82,7 @@ class SharedTail
 {
 public:
     SharedTail(Kernel::ActorState& hero, std::uint8_t skill, const HeroSkillContext& context)
-        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world), m_runtime(context.world.Runtime()),
+        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world),
           m_state(context.world.Runtime().movement)
     {
     }
@@ -103,7 +103,6 @@ private:
     std::uint8_t m_skill;
     const HeroSkillContext& m_context;
     Kernel::WorldState& m_world;
-    Kernel::WorldRuntime& m_runtime;
     Movement::GameMovementState& m_state;
 };
 
@@ -203,7 +202,7 @@ Core::Expected<void, std::string> SharedTail::CastTheStern()
     {
         // 0x594137..0x594de1: 0x5767948 and the 1E. 0x4e7e40 reads the logical cell while building it: X (0x5942c9)
         // before Y (0x5943c8).
-        m_context.world.Runtime().lastShotSkill = m_skill;
+        m_context.world.LastShotSkill() = m_skill;
         const std::uint8_t x = ReadTheSkillCell(m_hero.cellXAccesses, m_hero.cellX, m_context.random);
         const std::uint8_t y = ReadTheSkillCell(m_hero.cellYAccesses, m_hero.cellY, m_context.random);
         const auto direction =
@@ -233,7 +232,7 @@ Core::Expected<void, std::string> SharedTail::SendTheMagicAttack(const MagicAtta
     // building it.
     if (HasTheSilentName(m_world))
         return {};
-    const std::int32_t chosen = m_runtime.selectedTargets[2];
+    const std::int32_t chosen = m_world.SelectedTargets()[2];
     const auto passes = PassesTheSkillBrake(m_skill, m_context, chosen == -1 ? site.brake : site.chosenBrake);
     if (!passes.HasValue())
         return Core::Unexpected(passes.Error());

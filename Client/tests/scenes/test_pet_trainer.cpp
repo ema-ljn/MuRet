@@ -25,6 +25,7 @@
 #include "Kernel/ItemState.h"
 #include "Audio/SoundId.h"
 
+#include "Kernel/PetStats.h"
 #include "Maps/MapId.h"
 #include "support/Bytes.h"
 #include "support/RegisteredPanel.h"
@@ -119,8 +120,8 @@ public:
         world->Panels().delegated.trainer = mode;
         world->Panels().delegated.field724584 = 7;
         runtime.items.field78abb10 = 1;
-        runtime.pets[Client::Kernel::DarkHorsePetStats].level = 3;
-        runtime.pets[Client::Kernel::RavenPetStats].level = 2;
+        world->PetStats()[Client::Kernel::DarkHorsePetStats].level = 3;
+        world->PetStats()[Client::Kernel::RavenPetStats].level = 2;
         world->OwnCharacter().ClearEquipmentForEntry();
         world->OwnCharacter().zen = PlentyOfZen;
         services.items = &items;
@@ -172,7 +173,7 @@ public:
     // The box with `count` items of `type` (level `level`) from cell `first`; returns the next free one.
     std::size_t Put(std::size_t first, std::uint16_t type, int count, std::uint32_t level = 0)
     {
-        auto& box = world->Runtime().npcGrids.trainerBox;
+        auto& box = world->NpcGrids().trainerBox;
         for (int i = 0; i < count; ++i, ++first)
             box.at(first) = ItemState{.id = type, .scalar1Low = level << 3, .occupied = 1};
         return first;
@@ -205,9 +206,8 @@ public:
         const std::uint16_t maximum = Client::Items::MaxDurability(pet, *items.Record(pet.id), 0);
         if (pet.durability >= maximum)
             return 0;
-        const Client::Items::PetPriceLevels levels{.raven = world->Runtime().pets[Client::Kernel::RavenPetStats].level,
-                                                   .horse =
-                                                       world->Runtime().pets[Client::Kernel::DarkHorsePetStats].level};
+        const Client::Items::PetPriceLevels levels{.raven = world->PetStats()[Client::Kernel::RavenPetStats].level,
+                                                   .horse = world->PetStats()[Client::Kernel::DarkHorsePetStats].level};
         const auto price = Client::Items::ItemPrice(pet, items, Client::Items::RepairPriceMode, levels);
         const auto gold =
             static_cast<std::uint32_t>(Client::Items::RepairPriceOf(price.Value(), pet.durability, maximum, 0).gold);
@@ -242,8 +242,8 @@ TEST(PetTrainerTest, TheHorseButtonSendsTheRepairOfThePetSlotAndClosesTheTrainer
         PetTrainer trainer(map);
         const ItemState horse{.id = Horse, .durability = 100, .occupied = 1};
         trainer.world->OwnCharacter().equipment[HorseSlot] = horse;
-        trainer.Runtime().petTooltipQuery = {.key = 0x12345678, .type = Horse, .scalar = 0x3f};
-        trainer.Runtime().pets[0].experience = 987;
+        trainer.world->PetTooltipQuery() = {.key = 0x12345678, .type = Horse, .scalar = 0x3f};
+        trainer.world->PetStats()[0].experience = 987;
         // Level 3 is worth 6000000 (0x54db28) and recovering it, 3 · √p · ∜p · (1 − 100 / 255) + 1, at 100: 221000
         // (0x48).
         const std::uint32_t price = trainer.PriceOf(horse);
@@ -262,10 +262,10 @@ TEST(PetTrainerTest, TheHorseButtonSendsTheRepairOfThePetSlotAndClosesTheTrainer
         EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
         EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
         EXPECT_EQ(runtime.items.field78abb10, 0);
-        EXPECT_EQ(runtime.petTooltipQuery.key, 0x12345678u);
-        EXPECT_EQ(runtime.petTooltipQuery.type, 0);
-        EXPECT_EQ(runtime.petTooltipQuery.scalar, 0u);
-        EXPECT_EQ(runtime.pets[0].experience, 987u);
+        EXPECT_EQ(trainer.world->PetTooltipQuery().key, 0x12345678u);
+        EXPECT_EQ(trainer.world->PetTooltipQuery().type, 0);
+        EXPECT_EQ(trainer.world->PetTooltipQuery().scalar, 0u);
+        EXPECT_EQ(trainer.world->PetStats()[0].experience, 987u);
         EXPECT_EQ(trainer.world->GameUi().mouseOnUi, 1);
         EXPECT_FALSE(trainer.world->Mouse().pendingClick);
         EXPECT_FALSE(trainer.world->Mouse().leftHeld);
@@ -435,10 +435,9 @@ TEST(PetTrainerTest, TheSecondMenuButtonOpensTheBoxWithTheInventory)
         const auto stepped = trainer.Step(ButtonX, MenuY + MenuStep);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
-        auto& runtime = trainer.Runtime();
         EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerBoxMode);
         EXPECT_EQ(trainer.world->Panels().inventory, 1);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
+        EXPECT_EQ(trainer.world->LastSoundId(), Client::Audio::SoundId{0x1c});
         EXPECT_FALSE(trainer.world->Mouse().pendingClick);
         EXPECT_TRUE(trainer.sent.empty());
         trainer.WithThePanels([](Client::Ui::PanelRegistry& panels)
@@ -492,7 +491,7 @@ TEST(PetTrainerTest, TheMenuCloseButtonClosesUnlessTheBoxHasItems)
         EXPECT_EQ(trainer.world->Panels().delegated.trainer, Client::PetTrainer::TrainerMenuMode);
         EXPECT_FALSE(trainer.world->Mouse().pendingClick);
 
-        trainer.Runtime().npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
+        trainer.world->NpcGrids().trainerBox = Client::Kernel::EmptyTrainerBox();
         const CrtRandom expected = trainer.random;
         ASSERT_TRUE(trainer.Step(CloseX + 0x17, CloseY + 0x17).HasValue());
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
@@ -557,7 +556,6 @@ TEST(PetTrainerTest, TheBoxScanFindsTheRavenMix)
 TEST(PetTrainerTest, TheBoxScanNeedsTheExactJewels)
 {
     PetTrainer trainer(0, Client::PetTrainer::TrainerBoxMode);
-    auto& runtime = trainer.Runtime();
     const CrtRandom unchanged = trainer.random;
     // One soul too many.
     trainer.FillTheHorseMix();
@@ -568,20 +566,20 @@ TEST(PetTrainerTest, TheBoxScanNeedsTheExactJewels)
     EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
     EXPECT_EQ(trainer.world->Panels().delegated.trainerZenShort, 0);
     // The level-2 spirit.
-    runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
+    trainer.world->NpcGrids().trainerBox = Client::Kernel::EmptyTrainerBox();
     trainer.FillTheHorseMix();
-    runtime.npcGrids.trainerBox[0].scalar1Low = 2u << 3;
+    trainer.world->NpcGrids().trainerBox[0].scalar1Low = 2u << 3;
     ASSERT_TRUE(trainer.Step(0, 0, false).HasValue());
     EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
     // The chaos jewel with +0x3c at 0.
-    runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
+    trainer.world->NpcGrids().trainerBox = Client::Kernel::EmptyTrainerBox();
     trainer.FillTheHorseMix();
-    runtime.npcGrids.trainerBox[12].occupied = 0;
+    trainer.world->NpcGrids().trainerBox[12].occupied = 0;
     ASSERT_TRUE(trainer.Step(0, 0, false).HasValue());
     EXPECT_EQ(trainer.world->Panels().delegated.field724584, 0);
     EXPECT_EQ(trainer.random.State(), unchanged.State());
     // The life jewel and a sword change nothing: the horse's stays.
-    runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
+    trainer.world->NpcGrids().trainerBox = Client::Kernel::EmptyTrainerBox();
     trainer.FillTheHorseMix();
     trainer.Put(20, Life, 3);
     trainer.Put(25, 0x0001, 1);
@@ -636,7 +634,6 @@ TEST(PetTrainerTest, TheBoxCloseButtonClosesThePanelAndTheInventory)
     for (const std::int32_t map : Maps)
     {
         PetTrainer trainer(map, Client::PetTrainer::TrainerBoxMode);
-        auto& runtime = trainer.Runtime();
         trainer.world->Panels().inventory = 1;
         trainer.Put(3, Bless, 1);
         const CrtRandom expected = trainer.random;
@@ -648,8 +645,8 @@ TEST(PetTrainerTest, TheBoxCloseButtonClosesThePanelAndTheInventory)
         EXPECT_EQ(trainer.world->Panels().inventory, 1);
         EXPECT_FALSE(trainer.world->Mouse().pendingClick);
 
-        runtime.npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
-        runtime.lastSoundId = Client::Audio::SoundId{0};
+        trainer.world->NpcGrids().trainerBox = Client::Kernel::EmptyTrainerBox();
+        trainer.world->LastSoundId() = Client::Audio::SoundId{0};
         const auto closed = trainer.Step(BoxCloseX + 0x17, BoxCloseY + 0x17);
         ASSERT_TRUE(closed.HasValue()) << closed.Error();
         EXPECT_EQ(trainer.random.State(), expected.State()) << map;
@@ -658,7 +655,7 @@ TEST(PetTrainerTest, TheBoxCloseButtonClosesThePanelAndTheInventory)
         EXPECT_TRUE(SameBytes(trainer.sent[0].packet.Bytes(), Bytes({0xc1, 0x03, 0x31})));
         EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
         EXPECT_EQ(trainer.world->Panels().inventory, 0);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
+        EXPECT_EQ(trainer.world->LastSoundId(), Client::Audio::SoundId{0x1c});
     }
 }
 
@@ -669,7 +666,6 @@ TEST(PetTrainerTest, OpeningThePanelStartsTheMenuWithAnEmptyBox)
     for (const std::int32_t map : Maps)
     {
         PetTrainer trainer(map, 0);
-        auto& runtime = trainer.Runtime();
         trainer.Put(0, Bless, 4);
         trainer.world->Panels().character = 1;
         const CrtRandom expected = Advanced(trainer.random, PanelOpen);
@@ -685,7 +681,7 @@ TEST(PetTrainerTest, OpeningThePanelStartsTheMenuWithAnEmptyBox)
         EXPECT_FALSE(Client::PetTrainer::TrainerBoxHasItems(*trainer.world));
         EXPECT_EQ(trainer.world->Panels().character, 0);
         EXPECT_EQ(trainer.world->Panels().inventory, 0);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x1c});
+        EXPECT_EQ(trainer.world->LastSoundId(), Client::Audio::SoundId{0x1c});
         EXPECT_TRUE(trainer.sent.empty());
     }
 }
@@ -704,7 +700,7 @@ TEST(PetTrainerTest, ClosingAllPanelsKeepsTheTrainerWithItemsInTheBox)
         EXPECT_EQ(trainer.messages[0].first, BoxNotEmptyText);
         EXPECT_TRUE(trainer.sent.empty());
 
-        trainer.Runtime().npcGrids.trainerBox = Client::Kernel::EmptyTrainerBox();
+        trainer.world->NpcGrids().trainerBox = Client::Kernel::EmptyTrainerBox();
         trainer.WithThePanels([](Client::Ui::PanelRegistry& panels) { ASSERT_TRUE(panels.CloseAll().HasValue()); });
         EXPECT_EQ(trainer.world->Panels().delegated.trainer, 0);
         ASSERT_EQ(trainer.sent.size(), 1u);

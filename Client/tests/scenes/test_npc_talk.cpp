@@ -343,7 +343,7 @@ TEST(NpcTalkTest, TheWalkToACrywolfAltarClearsItsCell)
         SCOPED_TRACE(stage);
         const auto tested = std::make_unique<TalkingHero>();
         tested->world.CurrentMap() = Client::Maps::MapId{34};
-        tested->world.Runtime().crywolf.stage = stage;
+        tested->world.Crywolf().stage = stage;
         tested->Npc().type = 0x205;
         auto& walls = tested->terrain.attributes->cells;
         const std::size_t altar = Client::Data::Terrain::CellIndex(185, 115);
@@ -377,9 +377,8 @@ TEST(NpcTalkTest, AGroundClickWithAChosenAltarAlsoClearsItsCell)
     {
         SCOPED_TRACE(map);
         const auto tested = std::make_unique<TalkingHero>();
-        auto& runtime = tested->world.Runtime();
         tested->world.CurrentMap() = Client::Maps::MapId{map};
-        runtime.crywolf.stage = 4;
+        tested->world.Crywolf().stage = 4;
         tested->world.ChosenNpc().index = static_cast<std::int32_t>(NpcSlot);
         tested->Npc().type = 0x205;
         auto& walls = tested->terrain.attributes->cells;
@@ -423,7 +422,7 @@ TEST(NpcTalkTest, TheWalkToAFloorItemWithAChosenAltarAlsoClearsItsCell)
         const auto tested = std::make_unique<TalkingHero>();
         auto& runtime = tested->world.Runtime();
         tested->world.CurrentMap() = Client::Maps::MapId{map};
-        runtime.crywolf.stage = 4;
+        tested->world.Crywolf().stage = 4;
         tested->world.ChosenNpc().index = static_cast<std::int32_t>(NpcSlot);
         tested->Npc().type = 0x205;
         tested->world.SelectedTargets()[0] = FloorItem;
@@ -613,9 +612,8 @@ TEST(NpcTalkTest, CrywolfAltarsTalkOnlyWhenTheyCan)
     {
         SCOPED_TRACE(std::format("{} {} {:#x} {}", tested.map, tested.stage, tested.model, tested.characterClass));
         const auto hero = std::make_unique<TalkingHero>();
-        auto& runtime = hero->world.Runtime();
         hero->world.CurrentMap() = Client::Maps::MapId{tested.map};
-        runtime.crywolf.stage = tested.stage;
+        hero->world.Crywolf().stage = tested.stage;
         hero->Npc().type = tested.model;
         hero->Hero().characterClass = tested.characterClass;
         hero->texts = Client::Tests::MakeTextTable(
@@ -658,8 +656,8 @@ TEST(NpcTalkTest, AnElfAtACrywolfAltarSeesItsStateInsteadOfTalking)
             const auto hero = std::make_unique<TalkingHero>();
             auto& runtime = hero->world.Runtime();
             hero->world.CurrentMap() = Client::Maps::MapId{34};
-            runtime.crywolf.stage = stage;
-            runtime.crywolf.ui.altars[2] = tested.altar;
+            hero->world.Crywolf().stage = stage;
+            hero->world.Crywolf().ui.altars[2] = tested.altar;
             hero->Npc().type = 0x206;
             hero->Npc().key = AltarKey;
             hero->Npc().word376 = 0xe5;
@@ -670,7 +668,7 @@ TEST(NpcTalkTest, AnElfAtACrywolfAltarSeesItsStateInsteadOfTalking)
             const auto arrived = hero->Arrive();
             ASSERT_TRUE(arrived.HasValue()) << arrived.Error();
             EXPECT_TRUE(hero->events.empty());
-            const auto& ui = runtime.crywolf.ui;
+            const auto& ui = hero->world.Crywolf().ui;
             EXPECT_EQ(std::string_view(ui.contractLines[0].data()), tested.first);
             EXPECT_EQ(std::string_view(ui.contractLines[1].data()), tested.second);
             EXPECT_EQ(ui.byte723a44, tested.window);
@@ -709,9 +707,8 @@ TEST_F(NpcTalkDataTest, OnlyInCrywolfTheWalkReachesTheAltarCell)
         auto loaded = Client::Terrain::LoadWorldTerrain(m_dataRoot, static_cast<std::uint8_t>(probe.map));
         ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
         tested->terrain = std::move(loaded).Value();
-        auto& runtime = tested->world.Runtime();
         tested->world.CurrentMap() = Client::Maps::MapId{probe.map};
-        runtime.crywolf.stage = 4;
+        tested->world.Crywolf().stage = 4;
         const auto heroX = static_cast<std::uint8_t>(probe.altarX + Away);
         const auto center = [](std::uint8_t cell) { return (static_cast<float>(cell) * 100.0f) + 50.0f; };
         ActorState& hero = tested->Hero();
@@ -760,7 +757,7 @@ TEST_F(NpcTalkDataTest, OnlyInCrywolfTheWalkReachesTheAltarCell)
         EXPECT_EQ(hero.cellY, last.y);
         EXPECT_EQ(tested->world.ChosenNpc().index, -1);
         const std::string walk = std::format("D3 {} {}", probe.altarX, probe.altarY);
-        const auto& ui = runtime.crywolf.ui;
+        const auto& ui = tested->world.Crywolf().ui;
         if (probe.map == CrywolfMap)
         {
             EXPECT_EQ(tested->events, (std::vector<std::string>{walk}));

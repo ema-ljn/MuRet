@@ -85,9 +85,9 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
     {
         // 4c7af1..4c7b2f: el mismo prefijo corre al entrar y al salir, antes de 512a30: el sonido, las ventanas viejas
         // escondidas sin anotarlas (0x4906a0 con 1 y 0, Q-C572) y la de amigos suelta (0x4914e0).
-        Kernel::WorldRuntime& runtime = resources.world.Runtime();
         resources.world.RequestSound(Sound::ChaosSound, std::nullopt, true);
-        if (auto hidden = Ui::HideTheOldWindows(resources.world.OldWindows(), 1, 0, Ui::OldWindowGlobalsOf(runtime));
+        if (auto hidden =
+                Ui::HideTheOldWindows(resources.world.OldWindows(), 1, 0, Ui::OldWindowGlobalsOf(resources.world));
             !hidden.HasValue())
             return hidden;
         if (auto dropped =
@@ -104,10 +104,9 @@ Core::Expected<void, std::string> ChangeTeleportMap(std::uint8_t map, std::uint1
     }
     if (!IsChaosCastle(loadedMap))
     {
-        Kernel::WorldRuntime& runtime = resources.world.Runtime();
         resources.world.StopSound(Sound::ChaosCastleSound, true);
         resources.world.StopSound(Sound::ChaosSound, true);
-        runtime.lastSoundId = Sound::ChaosSound;
+        resources.world.LastSoundId() = Sound::ChaosSound;
     }
     ArmEventMapObject(loadedMap, resources.world);
     if (auto height = RefreshTransitionHeight(Actors::PublishedHero(resources), resources); !height.HasValue())
@@ -213,10 +212,9 @@ Core::Expected<void, std::string> ChangeRegenMap(const Protocol::Movement::Regen
     }
     if (!IsChaosCastle(resources.world.CurrentMap()))
     {
-        Kernel::WorldRuntime& runtime = resources.world.Runtime();
         resources.world.StopSound(Sound::ChaosCastleSound, true);
         resources.world.StopSound(Sound::ChaosSound, true);
-        runtime.lastSoundId = Sound::ChaosSound;
+        resources.world.LastSoundId() = Sound::ChaosSound;
     }
     return RefreshTransitionHeight(hero, resources);
 }

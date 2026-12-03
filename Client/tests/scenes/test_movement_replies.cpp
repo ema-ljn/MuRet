@@ -25,7 +25,6 @@
 #include "FrontEnd/SelectionState.h"
 #include "Session/ModuleStates.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "Effects/ModelEffects.h"
@@ -221,7 +220,7 @@ TEST(MovementRepliesTest, AChosenCrywolfAltarAlsoClearsTheGoalOfAnotherWalk)
         const auto tested = std::make_unique<Replies>();
         tested->states.terrain.current.attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>();
         tested->world.CurrentMap() = Client::Maps::MapId{map};
-        tested->world.Runtime().crywolf.stage = 4;
+        tested->world.Crywolf().stage = 4;
         tested->world.ChosenNpc().index = 9;
         tested->world.Actors()[9].type = 0x206;
         auto& other = tested->world.Actors()[8];
@@ -386,7 +385,7 @@ struct ShieldReplies
         auto& striker = tested.world.Actors()[static_cast<std::size_t>(source)];
         striker.position = strikerAt;
         striker.angles.z = strikerYaw;
-        tested.world.Runtime().lastAttacker = source;
+        tested.world.LastAttacker() = source;
     }
     Client::Core::Expected<void, std::string> Hit()
     {
@@ -662,7 +661,7 @@ TEST(MovementRepliesTest, ShockTreatsAnUnorderedExistingFrameAsEqualForTheHitSou
         Client::Protocol::Movement::Damage{Replies::PlayerKey, true, 30, 0, false},
         Client::Kernel::PlayerKey{Replies::PlayerKey}, tested.Resources(), Client::Tests::DamageCreators());
     ASSERT_TRUE(result.HasValue()) << result.Error();
-    EXPECT_TRUE(tested.world.Runtime().lastSoundId.has_value());
+    EXPECT_TRUE(tested.world.LastSoundId().has_value());
     EXPECT_EQ(tested.cloth.random.State(), Client::Tests::AfterDraws(1, 1).State());
 }
 } // namespace

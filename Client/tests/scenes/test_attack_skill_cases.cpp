@@ -18,7 +18,6 @@
 #include "Kernel/OwnCharacterRecord.h"
 #include "Effects/SkillBurstEffects.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Effects/ModelEffects.h"
 #include "Kernel/KalimaWater.h"
@@ -416,7 +415,7 @@ TEST(AttackSkillCasesTest, TheBreathCaseRaisesTheFireBreathOverTheStriker)
     SkillWorld tested;
     ActorState& striker = tested.Striker();
     striker.word8a = 0x1234;
-    tested.world.Runtime().lastShotSkill = 0x1f31;
+    tested.world.LastShotSkill() = 0x1f31;
 
     ASSERT_TRUE(tested.Head(0x31).HasValue());
 

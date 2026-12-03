@@ -3,7 +3,6 @@
 #include "Monsters/ModelEffects.h"
 #include "Models/Skeleton.h"
 #include "Kernel/ActorState.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
 #include "Kernel/OwnCharacterRecord.h"
@@ -116,7 +115,7 @@ TEST(CrywolfHelpersTest, TheAttackWindowsCreateTheirNativeChildrenOnlyInsideTheH
             {
                 EXPECT_EQ(world->Map().effects.Effects()[0].type, 0x636);
                 EXPECT_EQ(world->Particles().All()[0].subtype, 2);
-                EXPECT_EQ(world->Runtime().lastSoundId, Client::Audio::SoundId{0x40});
+                EXPECT_EQ(world->LastSoundId(), Client::Audio::SoundId{0x40});
             }
         }
 }
@@ -136,7 +135,7 @@ TEST(CrywolfHelpersTest, TheNamedSpritesReadTheRegisteredActorBonesAndKeepBothRo
         actor->bodyPose[0][3] = {10, 20, 30};
         actor->bodyPose[1][3] = {40, 50, 60};
         actor->bodyPose[2][3] = {70, 80, 90};
-        world->Runtime().namedBones = {{3, "Monster96_Center", 0}, {3, "Monster96_Top", 1}, {3, "Monster96_Bottom", 2}};
+        world->NamedBones() = {{3, "Monster96_Center", 0}, {3, "Monster96_Top", 1}, {3, "Monster96_Bottom", 2}};
         Client::Models::Skeleton skeleton;
         Client::Particles::FrameSprites sprites;
         Client::Crt::CrtRandom random(7);
@@ -207,7 +206,7 @@ TEST(CrywolfHelpersTest, TheHeadAttackCreatesTheOwnedEarthquakeAboveTheScaleThre
         actor->animation.action = 3;
         actor->animation.frame = 2.5f;
         actor->bodyPose.assign(21, Client::Math::BoneTransform(1.0f));
-        world->Runtime().namedBones = {{3, "Monster95_Head", 0}};
+        world->NamedBones() = {{3, "Monster95_Head", 0}};
         world->OwnRecordDepth() = 1;
         Client::Models::Skeleton skeleton;
         skeleton.actions.assign(12, {.repeats = true, .speed = 0.25f, .keyCount = 10, .lockPositions = false});
@@ -256,7 +255,7 @@ TEST(CrywolfHelpersTest, TheBalgassAppliesBothRandomGateOutcomesBeforeItsFrameGa
             actor->animation.action = initialAction;
             actor->animation.frame = 5;
             actor->movementPhase = 1;
-            world->Runtime().crywolf.stage = 4;
+            world->Crywolf().stage = 4;
             world->OwnRecordDepth() = 1;
             Client::Models::Skeleton skeleton;
             skeleton.actions.resize(4);

@@ -24,7 +24,6 @@
 #include "Assets/FaunaModels.h"
 #include "Monsters/MonsterCreation.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Math/Ftol.h"
 #include "Terrain/TerrainDefines.h"
@@ -808,7 +807,7 @@ void RemoveTheCameraTourActors(Kernel::WorldState& world, const Kernel::CameraTo
 
 Core::Expected<void, std::string> StepTheCameraTour(const CameraTourContext& context)
 {
-    Kernel::CameraTour& tour = context.world.Runtime().cameraTour;
+    Kernel::CameraTour& tour = context.world.CameraTour();
     // 0x4033f0.
     if (tour.stage == TourStage && tour.waiting && TourTimerFires(tour, context.now, TourDelay))
         tour.waiting = false;

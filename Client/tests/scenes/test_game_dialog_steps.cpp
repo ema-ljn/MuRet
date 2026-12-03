@@ -319,7 +319,6 @@ TEST(GameDialogStepsTest, ExitingTheGameSavesTheOptionsAndAsksToQuit)
     for (const std::int32_t map : {Lorencia, Devias})
     {
         SteppingDialogs tested(map);
-        auto& runtime = tested.world.Runtime();
         const CrtRandom expected = Advanced(tested.random, OptionDataRandoms + LogoutRandoms);
 
         const auto stepped = tested.Click(MenuX, ExitGameY);
@@ -334,7 +333,7 @@ TEST(GameDialogStepsTest, ExitingTheGameSavesTheOptionsAndAsksToQuit)
         EXPECT_TRUE(tested.world.GameUi().logoutRequested);
         EXPECT_EQ(tested.world.Dialogs().current, 0);
         EXPECT_FALSE(tested.world.Mouse().pendingClick);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+        EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
     }
 }
 
@@ -408,7 +407,7 @@ TEST(GameDialogStepsTest, TheOptionRowsToggleTheirSettings)
     EXPECT_TRUE(runtime.chat.noticeSound);
     ASSERT_TRUE(tested.Click(0x110, 0x96).HasValue());
     EXPECT_FALSE(runtime.chat.slidesOn);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
     // Outside the rows, nothing.
     ASSERT_TRUE(tested.Click(0x17c, 0x3c).HasValue());
     EXPECT_FALSE(tested.world.GameUi().autoAttack);
@@ -425,7 +424,6 @@ TEST(GameDialogStepsTest, OptionsAndGenericOkKeepTheirNativeSoundAndPendingDialo
     for (const bool options : {true, false})
     {
         SteppingDialogs tested(Lorencia);
-        auto& runtime = tested.world.Runtime();
         tested.world.Dialogs().current = options ? Client::Ui::OptionsDialog : 0x72;
         tested.world.Dialogs().pending = 0x8b;
         DialogPlayback playback;
@@ -439,9 +437,9 @@ TEST(GameDialogStepsTest, OptionsAndGenericOkKeepTheirNativeSoundAndPendingDialo
             EXPECT_EQ(tested.world.Mouse().updateTime, 0);
             EXPECT_EQ(tested.world.Mouse().updateTimeMax, 6);
         };
-        runtime.audio = &playback;
+        tested.world.AudioPlayback() = &playback;
         Client::Sound::SoundRequests playbackRequests(&playback);
-        runtime.sounds = &playbackRequests;
+        tested.world.SoundRequests() = &playbackRequests;
         ASSERT_TRUE(tested.Click(options ? 0x110 : 0x161, options ? 0xe8 : 0x76).HasValue());
         EXPECT_EQ(sounds, 1);
         EXPECT_EQ(tested.world.Dialogs().current, 0x8b);
@@ -457,15 +455,14 @@ TEST(GameDialogStepsTest, QuittingOkDialogsKeepTheCloseStateWithoutAnAudibleClic
     {
         SCOPED_TRACE(id);
         SteppingDialogs tested(Devias);
-        auto& runtime = tested.world.Runtime();
         tested.world.Dialogs().current = id;
         tested.world.Dialogs().pending = 0x8b;
         DialogPlayback playback;
         int sounds = 0;
         playback.onSound = [&](Client::Audio::SoundId) { ++sounds; };
-        runtime.audio = &playback;
+        tested.world.AudioPlayback() = &playback;
         Client::Sound::SoundRequests playbackRequests(&playback);
-        runtime.sounds = &playbackRequests;
+        tested.world.SoundRequests() = &playbackRequests;
         tested.world.GameUi().enterPressed = true;
         tested.world.Mouse().updateTime = 20;
         ASSERT_TRUE(tested.Dialogs(0, 0).HasValue());
@@ -535,12 +532,11 @@ TEST(GameDialogStepsTest, TheVolumeBarAndTheWheelSetTheVolume)
 TEST(GameDialogStepsTest, TheGlowBoxesKeepTheClick)
 {
     SteppingDialogs tested(Lorencia);
-    auto& runtime = tested.world.Runtime();
     tested.world.Dialogs().current = Client::Ui::OptionsDialog;
     ASSERT_TRUE(tested.Click(0x10e + 0x14 + 0x12, 0xda).HasValue());
     EXPECT_EQ(tested.world.GameUi().glowDetail, 1);
     EXPECT_TRUE(tested.world.Mouse().pendingClick);
-    EXPECT_FALSE(runtime.lastSoundId.has_value());
+    EXPECT_FALSE(tested.world.LastSoundId().has_value());
     ASSERT_TRUE(tested.Click(0x10e, 0xc8).HasValue());
     EXPECT_EQ(tested.world.GameUi().glowDetail, 0);
 }
@@ -571,7 +567,6 @@ TEST(GameDialogStepsTest, TheGenericOkClosesWithItsButtonOrEnter)
 TEST(GameDialogStepsTest, TheBoxesCloseWithAButtonOrEnter)
 {
     SteppingDialogs tested(Lorencia);
-    auto& runtime = tested.world.Runtime();
     tested.world.Dialogs().current = 0;
     Client::Ui::OpenMessageBox(tested.world.DialogBox(), tested.world.Dialogs(), "aviso");
     ASSERT_TRUE(tested.Dialogs(0x47 + 0xd5, 0x8c + 0x3c).HasValue());
@@ -579,7 +574,7 @@ TEST(GameDialogStepsTest, TheBoxesCloseWithAButtonOrEnter)
     EXPECT_EQ(tested.world.DialogBox().buttons[0].state, 2);
     ASSERT_TRUE(tested.Click(0x47 + 0xd5, 0x8c + 0x3c).HasValue());
     EXPECT_EQ(tested.world.Dialogs().current, 0);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
 
     Client::Ui::OpenMessageBox(tested.world.DialogBox(), tested.world.Dialogs(), "aviso");
     tested.world.GameUi().enterPressed = true;
@@ -593,9 +588,8 @@ TEST(GameDialogStepsTest, TheBoxesCloseWithAButtonOrEnter)
 TEST(GameDialogStepsTest, YesToThePartyInvitationSendsTheAnswerInC3)
 {
     SteppingDialogs tested(Lorencia);
-    auto& runtime = tested.world.Runtime();
     tested.world.Dialogs().current = 0x77;
-    runtime.party.requestKey = 0x1234;
+    tested.world.Party().requestKey = 0x1234;
     const CrtRandom expected = Advanced(tested.random, 2);
     ASSERT_TRUE(tested.Click(0xea, 0x62).HasValue());
     ASSERT_EQ(tested.requests.requests.size(), 1u);
@@ -605,7 +599,7 @@ TEST(GameDialogStepsTest, YesToThePartyInvitationSendsTheAnswerInC3)
     EXPECT_EQ(tested.world.Dialogs().current, 0);
     EXPECT_FALSE(tested.world.Mouse().pendingClick);
     EXPECT_EQ(tested.world.Mouse().updateTimeMax, 6);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
 }
 
 // 0x62c50e and 0x62d4a2: the no to the trade request (0x78) sends the C1 04 37 00 in clear, with the button or with
@@ -689,7 +683,7 @@ TEST(GameDialogStepsTest, EscapeClosesTheLowestWindowWithWhatItSends)
         }
         {
             auto tested = std::make_unique<SteppingDialogs>(map);
-            Client::Kernel::PersonalShopState& shop = tested->world.Runtime().personalShop;
+            Client::Kernel::PersonalShopState& shop = tested->world.PersonalShop();
             tested->world.Panels().personalShop = 1;
             shop.mode = Client::Kernel::OtherShopView;
             shop.ownerKey = 0x1234;
@@ -829,7 +823,7 @@ TEST_P(WarRequestTest, YesSendsTheAcceptanceAndKeepsTheRival)
     EXPECT_EQ(m_tested->world.Dialogs().current, 0);
     EXPECT_FALSE(m_tested->world.Mouse().pendingClick);
     EXPECT_EQ(m_tested->world.Mouse().updateTimeMax, 6);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_tested->world.LastSoundId(), Client::Audio::SoundId{0x19});
     ExpectTheRivalKept();
 }
 
@@ -846,7 +840,7 @@ TEST_P(WarRequestTest, NoSendsTheRefusalAndClearsTheWar)
     EXPECT_EQ(m_tested->random.State(), CrtRandom().State());
     EXPECT_EQ(m_tested->world.Dialogs().current, 0x77);
     EXPECT_EQ(m_tested->world.Dialogs().pending, 0);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_tested->world.LastSoundId(), Client::Audio::SoundId{0x19});
     ExpectTheWarCleared();
 }
 
@@ -937,7 +931,7 @@ TEST_P(MoneyOkTest, TooMuchMoneyOpensTheWarning)
 // opens and closes (3848 rand() after the one of IsOpen).
 TEST_P(MoneyOkTest, MoreThanTheOwnMoneyOpensTheOtherWarning)
 {
-    Runtime().trade.ownMoney = 200;
+    m_tested->world.Trade().ownMoney = 200;
     for (const std::int32_t typed : {1201, -1})
     {
         SCOPED_TRACE(typed);
@@ -956,7 +950,7 @@ TEST_P(MoneyOkTest, MoreThanTheOwnMoneyOpensTheOtherWarning)
 // closes towards the pending one.
 TEST_P(MoneyOkTest, TheMoneyGoesInTheThreeA)
 {
-    Client::Kernel::TradeState& trade = Runtime().trade;
+    Client::Kernel::TradeState& trade = m_tested->world.Trade();
     trade.ownOk = 1;
     trade.ownMoney = 200;
     m_tested->world.Dialogs().pending = 0x77;
@@ -995,7 +989,7 @@ TEST_P(MoneyOkTest, TheMoneyGoesInTheThreeA)
 TEST_P(MoneyOkTest, WithoutTheTradeTheMoneyGoesToTheWarehouse)
 {
     m_tested->world.Panels().trade = 0;
-    Runtime().trade.field78abacc = 0;
+    m_tested->world.Trade().field78abacc = 0;
     const CrtRandom expected = Advanced(m_tested->random, 1 + OwnRecordRandoms);
     const auto stepped = Enter(1001);
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
@@ -1083,7 +1077,7 @@ TEST_P(LeaveNumberTest, YesSendsTheLeaveWithTheTypedNumber)
     EXPECT_EQ(sent[2], 0x53);
     EXPECT_EQ(m_tested->random.State(), CrtRandom().State());
     EXPECT_EQ(m_tested->world.Dialogs().current, 0);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_tested->world.LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_FALSE(m_tested->world.Mouse().pendingClick);
     // The ten bytes and the length at 0; what comes after, as it was.
     for (std::size_t index = 0; index < 10; ++index)
@@ -1120,7 +1114,7 @@ TEST_P(LeaveNumberTest, NoClearsTheBufferButNotTheEdit)
     ASSERT_TRUE(m_tested->Click(NoX, ButtonY).HasValue());
     EXPECT_TRUE(m_tested->requests.requests.empty());
     EXPECT_EQ(m_tested->world.Dialogs().current, 0);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_tested->world.LastSoundId(), Client::Audio::SoundId{0x19});
     for (std::size_t index = 0; index < 10; ++index)
         EXPECT_EQ(Input().messageBuffer[index], '\0') << index;
     EXPECT_EQ(Input().messageBuffer[10], 'a');
@@ -1228,14 +1222,14 @@ TEST(GameDialogStepsTest, TheAnswersLeadToTheirNextDialog)
         tested->world.Mouse().pendingClick = false;
     }
     EXPECT_TRUE(tested->world.GameUi().enterPressed);
-    EXPECT_FALSE(runtime.lastSoundId.has_value());
+    EXPECT_FALSE(tested->world.LastSoundId().has_value());
 
     // The first, on the right edge: the 5, with no answers ("1) " and the 609), stays open.
     tested->world.Mouse().updateTime = 4;
     tested->world.Mouse().updateTimeMax = 12;
     ASSERT_TRUE(tested->Click(0x13f + 0x6a, 147).HasValue());
     EXPECT_FALSE(tested->world.Mouse().pendingClick);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_EQ(tested->world.Mouse().updateTime, 0);
     EXPECT_EQ(tested->world.Mouse().updateTimeMax, 6);
     EXPECT_EQ(tested->world.Dialogs().current, Client::Ui::AnswersDialog);
@@ -1293,11 +1287,11 @@ TEST(GameDialogStepsTest, TheWarningAnswersWithItsTwoButtons)
         SteppingDialogs tested(map);
         auto& runtime = tested.world.Runtime();
         OpenTheWarning(runtime);
-        runtime.lastSoundId = Client::Audio::SoundId{0};
+        tested.world.LastSoundId() = Client::Audio::SoundId{0};
         ASSERT_TRUE(tested.Click(0x15 + 0xd5, 0x5a + 0x64).HasValue());
-        EXPECT_EQ(runtime.trade.warningByte, 1);
+        EXPECT_EQ(tested.world.Trade().warningByte, 1);
         EXPECT_EQ(tested.world.Dialogs().current, 0);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+        EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
         EXPECT_EQ(tested.world.Mouse().updateTimeMax, 6);
         EXPECT_FALSE(tested.world.Mouse().pendingClick);
         EXPECT_EQ(tested.world.DialogBox().buttons[0].state, 2);
@@ -1306,7 +1300,7 @@ TEST(GameDialogStepsTest, TheWarningAnswersWithItsTwoButtons)
         OpenTheWarning(runtime);
         tested.world.Dialogs().pending = 0x77;
         ASSERT_TRUE(tested.Click(0x78 + 0xd5 + 0x46, 0x5a + 0x64 + 0x15).HasValue());
-        EXPECT_EQ(runtime.trade.warningByte, 2);
+        EXPECT_EQ(tested.world.Trade().warningByte, 2);
         EXPECT_EQ(tested.world.Dialogs().current, 0x77);
         EXPECT_EQ(tested.world.Dialogs().pending, 0);
         EXPECT_EQ(tested.world.DialogBox().buttons[1].state, 4);
@@ -1315,7 +1309,7 @@ TEST(GameDialogStepsTest, TheWarningAnswersWithItsTwoButtons)
         OpenTheWarning(runtime);
         ASSERT_TRUE(tested.Click(0x78 + 0xd5 + 0x47, 0x5a + 0x64).HasValue());
         EXPECT_FALSE(tested.world.Mouse().pendingClick);
-        EXPECT_EQ(runtime.trade.warningByte, 0xff);
+        EXPECT_EQ(tested.world.Trade().warningByte, 0xff);
         EXPECT_EQ(tested.world.Dialogs().current, 0x94);
         EXPECT_EQ(tested.world.DialogBox().buttons[0].state, 1);
         EXPECT_EQ(tested.world.DialogBox().buttons[1].state, 3);
@@ -1331,14 +1325,14 @@ TEST(GameDialogStepsTest, TheLowPriceWarningAnswersLikeTheWarning)
     auto& runtime = tested.world.Runtime();
     OpenTheWarning(runtime, Client::Ui::MoneyTextDialog);
     ASSERT_TRUE(tested.Click(0x15 + 0xd5 + 0x46, 0x5a + 0x64).HasValue());
-    EXPECT_EQ(runtime.trade.warningByte, 1);
+    EXPECT_EQ(tested.world.Trade().warningByte, 1);
     EXPECT_EQ(tested.world.Dialogs().current, 0);
 
     OpenTheWarning(runtime, Client::Ui::MoneyTextDialog);
     tested.input.Apply(
         Client::Input::InputEvent{.kind = Client::Input::InputEvent::Kind::KeyDown, .key = Client::Input::Key::Escape});
     ASSERT_TRUE(tested.Dialogs(0, 0).HasValue());
-    EXPECT_EQ(runtime.trade.warningByte, 2);
+    EXPECT_EQ(tested.world.Trade().warningByte, 2);
     EXPECT_EQ(tested.world.Dialogs().current, 0);
     EXPECT_EQ(tested.random.State(), CrtRandom().State());
 }
@@ -1352,7 +1346,7 @@ TEST(GameDialogStepsTest, EscapeAnswersNoToTheWarning)
     tested.input.Apply(
         Client::Input::InputEvent{.kind = Client::Input::InputEvent::Kind::KeyDown, .key = Client::Input::Key::Escape});
     ASSERT_TRUE(tested.Dialogs(0, 0).HasValue());
-    EXPECT_EQ(runtime.trade.warningByte, 2);
+    EXPECT_EQ(tested.world.Trade().warningByte, 2);
     EXPECT_EQ(tested.world.Dialogs().current, 0);
     EXPECT_TRUE(tested.requests.requests.empty());
 }
@@ -1379,12 +1373,11 @@ TEST(GameDialogStepsTest, TheWarehouseConfirmationSendsItsPasswordRequestAndBoth
     for (const bool accept : {false, true})
     {
         auto tested = std::make_unique<SteppingDialogs>(Devias);
-        auto& runtime = tested->world.Runtime();
         tested->world.Dialogs().current = 0x95;
         tested->world.ChatInput().messageBuffer[0] = '1';
         tested->world.ChatInput().messageBuffer[1] = '2';
         tested->world.ChatInput().messageLength = 2;
-        runtime.warehouseLock.typedNumber = {'4', '3', '2', '1'};
+        tested->world.WarehouseLock().typedNumber = {'4', '3', '2', '1'};
         const auto before = tested->random;
         const auto stepped = tested->Click(accept ? 0x143 : 0x175, 0x62);
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
@@ -1412,16 +1405,15 @@ TEST(GameDialogStepsTest, TheWarehouseConfirmationSendsItsPasswordRequestAndBoth
 TEST(GameDialogStepsTest, TheA7ClosesOnlyInsideItsInclusiveButtonWithoutConsumingTheClick)
 {
     auto tested = std::make_unique<SteppingDialogs>(Lorencia);
-    auto& runtime = tested->world.Runtime();
     tested->world.Dialogs().current = 0xa7;
     tested->world.Dialogs().pending = 0x70;
-    runtime.guildBattle.guildWarOutcome.present = 2;
-    runtime.guildBattle.guildWarOutcome.firstName.fill('A');
-    runtime.guildBattle.guildWarOutcome.secondName.fill('B');
-    runtime.guildBattle.guildWarOutcome.firstScore = 4;
-    runtime.guildBattle.guildWarOutcome.secondScore = 7;
-    runtime.guildBattle.timeValue = 300;
-    runtime.lastSoundId = Client::Audio::SoundId{55};
+    tested->world.GuildBattle().guildWarOutcome.present = 2;
+    tested->world.GuildBattle().guildWarOutcome.firstName.fill('A');
+    tested->world.GuildBattle().guildWarOutcome.secondName.fill('B');
+    tested->world.GuildBattle().guildWarOutcome.firstScore = 4;
+    tested->world.GuildBattle().guildWarOutcome.secondScore = 7;
+    tested->world.GuildBattle().timeValue = 300;
+    tested->world.LastSoundId() = Client::Audio::SoundId{55};
     const auto before = tested->random;
     const auto outside = tested->Click(0x11c, 0x106);
     ASSERT_TRUE(outside.HasValue()) << outside.Error();
@@ -1429,15 +1421,15 @@ TEST(GameDialogStepsTest, TheA7ClosesOnlyInsideItsInclusiveButtonWithoutConsumin
     const auto inside = tested->Click(0x163, 0x11a);
     ASSERT_TRUE(inside.HasValue()) << inside.Error();
     EXPECT_EQ(tested->world.Dialogs().current, 0x70);
-    EXPECT_EQ(runtime.guildBattle.guildWarOutcome.present, 0);
-    EXPECT_EQ(runtime.guildBattle.guildWarOutcome.firstName.back(), 0);
-    EXPECT_EQ(runtime.guildBattle.guildWarOutcome.secondName.back(), 0);
-    EXPECT_EQ(runtime.guildBattle.guildWarOutcome.firstScore, 0);
-    EXPECT_EQ(runtime.guildBattle.guildWarOutcome.secondScore, 0);
-    EXPECT_EQ(runtime.guildBattle.timeValue, 0);
+    EXPECT_EQ(tested->world.GuildBattle().guildWarOutcome.present, 0);
+    EXPECT_EQ(tested->world.GuildBattle().guildWarOutcome.firstName.back(), 0);
+    EXPECT_EQ(tested->world.GuildBattle().guildWarOutcome.secondName.back(), 0);
+    EXPECT_EQ(tested->world.GuildBattle().guildWarOutcome.firstScore, 0);
+    EXPECT_EQ(tested->world.GuildBattle().guildWarOutcome.secondScore, 0);
+    EXPECT_EQ(tested->world.GuildBattle().timeValue, 0);
     EXPECT_EQ(tested->world.Dialogs().pending, 0);
     EXPECT_TRUE(tested->world.Mouse().pendingClick);
     EXPECT_EQ(tested->random.State(), before.State());
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{55});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{55});
     EXPECT_TRUE(tested->requests.requests.empty());
 }

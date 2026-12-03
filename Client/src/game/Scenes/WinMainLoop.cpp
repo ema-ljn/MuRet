@@ -39,12 +39,11 @@ void Draw(Crt::CrtRandom& random, std::uint16_t count)
 
 void StepTheGameMusic(Kernel::WorldState& world, Crt::CrtRandom& random)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     StepWorldAmbience(world, random);
     Kernel::ActorState& hero = world.Hero();
-    Music::StepTheMapMusic(runtime.music, world.CurrentMap(), hero.safeZone != 0, world.HeroCellLayer(),
+    Music::StepTheMapMusic(world.Music(), world.CurrentMap(), hero.safeZone != 0, world.HeroCellLayer(),
                            [&hero, &random] { return InTheDeviasChurch(hero, random); });
-    Events::Crywolf::StepTheCrywolfMusic(runtime, world.CurrentMap());
+    Events::Crywolf::StepTheCrywolfMusic(world, world.CurrentMap());
 }
 } // namespace
 

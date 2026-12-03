@@ -367,7 +367,7 @@ TEST_F(MonsterViewportTest, AChosenCrywolfAltarAlsoClearsTheGoalOfAMonster)
     {
         SCOPED_TRACE(static_cast<int>(map));
         Load(map);
-        game->world.Runtime().crywolf.stage = 4;
+        game->world.Crywolf().stage = 4;
         game->world.ChosenNpc().index = 9;
         Actor(9).type = 0x205;
         const Cell cell = FreeRow();
@@ -620,7 +620,7 @@ TEST_F(MonsterViewportTest, TheSiegeSwitchAndBothCatapultsCanBePickedForTalkAndO
         SCOPED_TRACE(type);
         Load(30);
         auto& runtime = game->world.Runtime();
-        runtime.castleFlags.siegeActive = true;
+        game->world.CastleFlags().siegeActive = true;
         runtime.quest.characterClass = 0;
         const Cell cell = FreeRow();
         const std::array<MonsterRecordBytes, 1> records{
@@ -781,7 +781,7 @@ TEST_F(MonsterViewportTest, TheCrywolfStatueNamesItsBonesUntilItLeaves)
     EXPECT_EQ(actor.type, 0x1b2);
     EXPECT_EQ(actor.word376, 312);
     EXPECT_EQ(actor.scale, Real(0x3f99999a));
-    const auto& bones = game->world.Runtime().namedBones;
+    const auto& bones = game->world.NamedBones();
     ASSERT_EQ(bones.size(), 3u);
     EXPECT_EQ(bones[0].actor, 1u);
     EXPECT_EQ(bones[0].name, "Monster96_Top");
@@ -792,7 +792,7 @@ TEST_F(MonsterViewportTest, TheCrywolfStatueNamesItsBonesUntilItLeaves)
     EXPECT_EQ(bones[2].bone, 29u);
 
     Client::Actors::RemoveActor(game->world, 0x0500);
-    EXPECT_TRUE(game->world.Runtime().namedBones.empty());
+    EXPECT_TRUE(game->world.NamedBones().empty());
 }
 
 // Crywolf's 348 (0x4313a2): the creation turns it 180 and, with the argument's X at 62 or 183, writes 90 to +0x24. The
@@ -956,7 +956,7 @@ TEST_F(MonsterViewportTest, TheNewArrivalsAskForTheirSoundOrAction)
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(Actor(1).type, 0x180);
     EXPECT_EQ(Actor(1).hands[1].model, 0xa15);
-    EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0x173});
+    EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0x173});
     EXPECT_EQ(Actor(1).alpha, 1.0f);
     EXPECT_EQ(game->cloth.random.State(), AfterDraws(Seed, ArrivingRecordDraws).State());
 
@@ -968,7 +968,7 @@ TEST_F(MonsterViewportTest, TheNewArrivalsAskForTheirSoundOrAction)
     EXPECT_EQ(Actor(2).animation.action, 1);
     EXPECT_EQ(Actor(2).animation.previousAction, 1);
     EXPECT_EQ(Actor(2).alpha, 1.0f);
-    EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0x13});
+    EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0x13});
     // Loading draws no rand(): the creation and the cells, like 85.
     EXPECT_EQ(game->cloth.random.State(), AfterDraws(Seed, 2 * ArrivingRecordDraws).State());
 
@@ -977,14 +977,14 @@ TEST_F(MonsterViewportTest, TheNewArrivalsAskForTheirSoundOrAction)
     arriving.alpha = 0.0f;
     arriving.animation.action = 0;
     arriving.animation.previousAction = 0;
-    game->world.Runtime().lastSoundId.reset();
+    game->world.LastSoundId().reset();
     auto arrived = Client::Monsters::In::ArriveAsNew(arriving, game->Resources());
     ASSERT_TRUE(arrived.HasValue()) << arrived.Error();
     EXPECT_EQ(arriving.movementCooldown, 0x3c);
     EXPECT_EQ(arriving.animation.action, 1);
     EXPECT_EQ(arriving.animation.previousAction, 1);
     EXPECT_EQ(arriving.alpha, 1.0f);
-    EXPECT_FALSE(game->world.Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(game->world.LastSoundId().has_value());
     EXPECT_EQ(game->cloth.random.State(), AfterDraws(Seed, 2 * ArrivingRecordDraws).State());
     arriving.word376 = 0x154;
     arrived = Client::Monsters::In::ArriveAsNew(arriving, game->Resources());
@@ -1094,13 +1094,13 @@ TEST_F(MonsterViewportTest, CrywolfArrivalsUseTheTourStageAndPreserveTheJointWid
         ActorState& actor = Actor(1);
         actor.word376 = type;
         actor.position = {100, 200, 300};
-        game->world.Runtime().cameraTour.stage = 3;
+        game->world.CameraTour().stage = 3;
         ASSERT_TRUE(Client::Monsters::In::ArriveAsNew(actor, game->Resources()).HasValue());
         EXPECT_EQ(actor.alpha, 1.0f);
         EXPECT_FALSE(game->world.DrawTail().joints[0].alive);
         EXPECT_FALSE(game->world.Particles().Any());
         EXPECT_EQ(game->cloth.random.State(), Seed);
-        game->world.Runtime().cameraTour.stage = 2;
+        game->world.CameraTour().stage = 2;
         ASSERT_TRUE(Client::Monsters::In::ArriveAsNew(actor, game->Resources()).HasValue());
         EXPECT_EQ(actor.alpha, 0.0f);
         const auto& joints = game->world.DrawTail().joints;
@@ -1258,7 +1258,7 @@ TEST_F(MonsterViewportTest, ANewSummonDropsFourBoltsAfterItsName)
         EXPECT_TRUE(summon.alive);
         EXPECT_EQ(summon.level, 3);
         EXPECT_EQ(summon.animation.frame, 0.0f);
-        EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0x61});
+        EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0x61});
         const auto effects = std::as_const(game->world.Map().effects).Effects();
         const auto circle = std::ranges::find_if(effects, [](const Client::Effects::ModelEffect& effect)
                                                  { return effect.alive && effect.type == 0xec; });
@@ -1337,7 +1337,7 @@ TEST_F(MonsterViewportTest, TheOtherSummonsTakeTheOwnersName)
     EXPECT_EQ(spilled.key, 0x0c00);
 
     records[0] = {.key = 0x0c01, .isNew = true, .type = 3, .x = cell.x, .y = cell.y, .owner = "Carpincho"};
-    const std::optional<Client::Audio::SoundId> lastSound = game->world.Runtime().lastSoundId;
+    const std::optional<Client::Audio::SoundId> lastSound = game->world.LastSoundId();
     CrtRandom expected = game->cloth.random;
     expected.Discard(ArrivingRecordDraws);
     applied = Summons(records);
@@ -1359,7 +1359,7 @@ TEST_F(MonsterViewportTest, TheOtherSummonsTakeTheOwnersName)
     ASSERT_NE(bolt, particles.end());
     EXPECT_EQ(bolt->subtype, 2);
     EXPECT_EQ(bolt->typedOwner, (Client::Particles::ParticleOwner{Client::Particles::ParticleOwnerKind::Actor, 3}));
-    EXPECT_EQ(game->world.Runtime().lastSoundId, lastSound);
+    EXPECT_EQ(game->world.LastSoundId(), lastSound);
 }
 
 // 0x51743f..0x517466 with NpcName(Eng).txt loaded: the tail leaves "Magic stone of %s " for 152 to 157 (0x98..0x9d) and

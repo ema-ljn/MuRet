@@ -18,7 +18,6 @@
 #include "Assets/FaunaModels.h"
 #include "FrontEnd/LoginModels.h"
 #include "Scenes/SceneContext.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Session/ModuleStates.h"
 
@@ -87,7 +86,7 @@ TEST(GameSceneEmoteTest, ATransformedHeroSendsBothActionsAndTheChatBeforeTheFirs
     scene.Step(Client::Input::InputState{});
     ASSERT_FALSE(scene.Failure().has_value()) << *scene.Failure();
     ASSERT_EQ(online.session.State(), Client::FrontEnd::SessionState::EnteringWorld);
-    ASSERT_FALSE(world->Runtime().drawingEnabled);
+    ASSERT_FALSE(world->DrawingEnabled());
 
     Client::Models::ModelTextureSlots slots{FaunaFirstTexture};
     Client::Assets::FaunaModelLoadContext load{dataRoot, store, online.log, slots};
@@ -111,7 +110,7 @@ TEST(GameSceneEmoteTest, ATransformedHeroSendsBothActionsAndTheChatBeforeTheFirs
     scene.Step(input);
 
     ASSERT_FALSE(scene.Failure().has_value()) << *scene.Failure();
-    EXPECT_FALSE(world->Runtime().drawingEnabled);
+    EXPECT_FALSE(world->DrawingEnabled());
     EXPECT_EQ(hero.animation.action, 1); // 0x4ea030 does not change to 0xaf: Monster32 has only eight actions.
     Client::Network::PacketSerials serials;
     const auto received =

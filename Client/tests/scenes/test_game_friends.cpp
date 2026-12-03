@@ -143,12 +143,12 @@ protected:
                                                                     .measure = &m_letters,
                                                                     .screen = Client::Core::PixelSize{640, 480},
                                                                     .texts = &m_texts},
-                                                 Client::Ui::OldWindowGlobalsOf(Runtime()), View());
+                                                 Client::Ui::OldWindowGlobalsOf(*m_world), View());
     }
 
     Client::Core::Expected<void, std::string> StepTheWindows()
     {
-        return Client::Ui::StepTheOldWindows(Manager(), Client::Ui::OldWindowGlobalsOf(Runtime()), View());
+        return Client::Ui::StepTheOldWindows(Manager(), Client::Ui::OldWindowGlobalsOf(*m_world), View());
     }
 
     [[nodiscard]] Client::Kernel::WorldRuntime& Runtime()
@@ -395,7 +395,7 @@ TEST_F(GameFriendsTest, ARequestAsksAndTheYesGoesBackWithTheName)
     const auto applied = Client::Messenger::In::ApplyFriendRequest(FriendRequest{.name = "Calandria"}, Context());
     ASSERT_TRUE(applied.HasValue()) << applied.Error();
     EXPECT_EQ(BoxLines(), std::vector<std::string>{"Calandria quiere ser amigo"});
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x2a});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x2a});
     const std::int32_t box = Manager().order.back();
     EXPECT_EQ(Manager().windows.at(box).box.owner, -1);
     EXPECT_EQ(Manager().windows.at(box).box.friendName, "Calandria");

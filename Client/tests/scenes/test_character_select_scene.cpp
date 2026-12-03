@@ -1548,9 +1548,9 @@ TEST(CharacterSelectSceneTest, TheFirstStepClosesEitherSiegeWeaponBetweenInvento
         world->Panels().delegated.siegeWeapon = mode;
         world->Panels().delegated.siegeGate = 1;
         runtime.castleSiege.siegeBattleUi.weaponChoice = 2;
-        runtime.trade.changed = 1;
-        runtime.trade.ownGrid[0].id = 7;
-        runtime.trade.ownGrid[0].occupied = 1;
+        world->Trade().changed = 1;
+        world->Trade().ownGrid[0].id = 7;
+        world->Trade().ownGrid[0].occupied = 1;
         world->Inventory().cells[0].id = 9;
         world->Inventory().cells[0].occupied = 1;
         world->OwnCharacter().equipment[0].scalar1Low = 31;
@@ -1560,8 +1560,8 @@ TEST(CharacterSelectSceneTest, TheFirstStepClosesEitherSiegeWeaponBetweenInvento
             EXPECT_EQ(world->Panels().delegated.siegeWeapon, mode); // The 31 precedes 0x44dcf0.
             EXPECT_EQ(world->Inventory().cells[0].id, Client::Kernel::EmptyOwnItemId);
             EXPECT_EQ(world->Inventory().cells[0].occupied, 0);
-            EXPECT_EQ(runtime.trade.changed, 1);
-            EXPECT_EQ(runtime.trade.ownGrid[0].id, 7);
+            EXPECT_EQ(world->Trade().changed, 1);
+            EXPECT_EQ(world->Trade().ownGrid[0].id, 7);
             EXPECT_EQ(world->OwnCharacter().equipment[0].scalar1Low, 31u); // The own reset comes after.
             sent.push_back(std::move(packet));
         };
@@ -1576,8 +1576,8 @@ TEST(CharacterSelectSceneTest, TheFirstStepClosesEitherSiegeWeaponBetweenInvento
         EXPECT_EQ(world->Panels().delegated.siegeWeapon, 0);
         EXPECT_EQ(runtime.castleSiege.siegeBattleUi.weaponChoice, 0);
         EXPECT_EQ(world->Panels().delegated.siegeGate, 1); // 0x5bbe10 only queries the two weapons.
-        EXPECT_EQ(runtime.trade.changed, 0);
-        EXPECT_EQ(runtime.trade.ownGrid[0].id, Client::Kernel::EmptyOwnItemId);
+        EXPECT_EQ(world->Trade().changed, 0);
+        EXPECT_EQ(world->Trade().ownGrid[0].id, Client::Kernel::EmptyOwnItemId);
         EXPECT_EQ(world->OwnCharacter().equipment[0].scalar1Low, 0u);
         EXPECT_EQ(cloth.random.State(), Client::Tests::AfterDraws(1, 3934 + 3848 + 65536).State());
     }

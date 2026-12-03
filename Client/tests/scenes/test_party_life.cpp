@@ -26,7 +26,6 @@
 #include "Kernel/PartyMembers.h"
 #include "Session/ModuleStates.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Ui/Widget.h"
 #include "Camera/GameCamera.h"
@@ -267,7 +266,6 @@ protected:
 
     Client::Core::Expected<void, std::string> DrawTheLife()
     {
-        auto& runtime = game->world.Runtime();
         ActorState& hero = game->world.Hero();
         Client::Ui::GameHudContext context{.world = game->world,
                                            .random = m_random,
@@ -275,7 +273,7 @@ protected:
                                            .cellXDepth = hero.cellXAccesses,
                                            .cellYDepth = hero.cellYAccesses,
                                            .hud = game->world.Hud(),
-                                           .crywolfSandOverlay = runtime.crywolf.sandOverlay,
+                                           .crywolfSandOverlay = game->world.Crywolf().sandOverlay,
                                            .sound = m_sound,
                                            .projection = m_projection ? &*m_projection : nullptr,
                                            .sprites = m_sprites,
@@ -301,7 +299,7 @@ TEST_P(PartyLifeTest, TheMembersInTheViewportShowTheirLifeOverTheirHeads)
     TwoPlayersArrive();
     ThePartyArrives();
     Pick();
-    const auto& slots = game->world.Runtime().party.slots;
+    const auto& slots = game->world.Party().slots;
     EXPECT_EQ(slots[0].actorIndex, 2);
     EXPECT_EQ(slots[1].actorIndex, -3) << "el héroe de UnarmedPlayer no está a la vista";
     EXPECT_EQ(slots[2].actorIndex, 1);

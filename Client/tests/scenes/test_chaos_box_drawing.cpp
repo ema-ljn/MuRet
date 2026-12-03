@@ -136,7 +136,7 @@ protected:
 
     Client::Kernel::NpcGrids& Grids()
     {
-        return Runtime().npcGrids;
+        return m_world->NpcGrids();
     }
 
     Client::ChaosMix::ChaosMixState& Mix()
@@ -435,7 +435,7 @@ TEST_F(ChaosBoxDrawingTest, HighInvitationsReadTheLiveGlowMapAndCollapseGlobals)
 {
     m_world->GameUi().glowDetail = 2;
     m_world->CurrentMap() = Client::Maps::MapId{3};
-    Runtime().objectCollapse = {.map = Client::Maps::MapId{18}, .type = 77, .counter = 99, .delay = 1.25f};
+    m_world->ObjectCollapse() = {.map = Client::Maps::MapId{18}, .type = 77, .counter = 99, .delay = 1.25f};
     Mix().mixKind = 2;
     const std::array<std::string_view, 6> expected{"mezcla: 2%",  "mezcla: 3%",  "mezcla: 77%",
                                                    "mezcla: 18%", "mezcla: 99%", "mezcla: 1067450368%"};

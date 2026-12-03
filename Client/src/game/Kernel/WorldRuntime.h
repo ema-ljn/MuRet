@@ -5,9 +5,6 @@
 #include "Audio/SoundId.h"
 #include "GameApi.h"
 #include "Kernel/ISoundRequests.h"
-#include "Render/PackedColor.h"
-#include "Render/Text/FontSet.h"
-#include "Render/Text/TextStyle.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldTextQueue.h"
 #include "Kernel/ChosenNpc.h"
@@ -20,10 +17,14 @@
 #include "Kernel/CastleSiegeFlags.h"
 #include "Kernel/NpcGrids.h"
 #include "Kernel/WarehouseLock.h"
+#include "Kernel/CrywolfGlobals.h"
+#include "Kernel/HudState.h"
+#include "Kernel/NamedBone.h"
+#include "Kernel/PetStats.h"
+#include "Kernel/QueuedHealthBar.h"
 
 #include <glm/ext/vector_float3.hpp>
 
-#include <cstddef>
 #include <array>
 #include <cstdint>
 #include <deque>
@@ -38,198 +39,8 @@
 // MuRet sets to 0 without having read them (CL7.P, P-C22 c).
 namespace Client::Kernel
 {
-// An entry of the health bars' queue (0x7239a8, 0x10 bytes): the character's position with z over the top of its box
-// (+0x18 + +0x138 + 100) and its +0x93, the low byte of the fourth DWORD (the other three are what was on the stack,
-// which 0x42a53d discards).
-struct QueuedHealthBar
-{
-    glm::vec3 position{};
-    std::uint8_t fill = 0;
-};
-
 // .data[0x6c8c5c] = 1e 00 00 00; the weather's other four fields are in the .bss.
 inline constexpr std::int32_t InitialLeafCount = 30;
-
-// The Crywolf interface's globals that the BD 00 (0x42fe80), the BD 02 to 09 and the drawing (0x4365c0) write, and that
-// 0x42fdc0 puts back to their initial value (not all: the .data ones at 0x6c73cc.., the rest in the .bss).
-struct CrywolfInterface
-{
-    // 0x723a40: a float (FLD, FADD and FSTP at 0x4370d6 and 0x4372dc), how far the state's ornament 0x6b8 drops: it
-    // rises by 1 up to 21 with 0x723a3d at 1 and goes back by 1 to 0 with 0x723a3d at 0. 0x42fdc0 writes the dword 0.
-    float float723a40 = 0.0f;
-    // 0x723a3d: 0x6b7's bar (with 0x723a40 at 21); the BD 05 shows and hides it by its dword's sign.
-    std::uint8_t byte723a3d = 0;
-    // 0x723a44: the altars' contract window (06 § La interfaz de Crywolf), 1 with Yes and No or 2 with OK. 0x435b00
-    // opens it; the drawing (0x436240, with the button pressed under the mouse), the results window (0x436b15) and
-    // 0x42fdc0 close it.
-    std::uint8_t byte723a44 = 0;
-    // 0x723a48 and 0x723b10: that window's two 200-byte lines, which 0x435b00 fills (strcpy from Text.bmd or
-    // wsprintfA) and 0x436240 draws. 0x42fdc0 does not touch them.
-    std::array<std::array<char, 200>, 2> contractLines{};
-    std::uint8_t byte723ca0 = 0;
-    std::uint8_t byte723bec = 0;
-    // 0x723bd8: the BD 05's pkt[8] (0x435a8e): text number 1948 and icon 0x6bb (or 0x6bc with 0).
-    std::int32_t dword723bd8 = 0;
-    // 0x723bdc, 0x723be0, 0x723be4 and 0x723be8, at 0 in 0x42fdc0. The first is the pressed button: 5 the results
-    // one, which the drawing closes with the mouse over it (0x436ad8), and 1 (No), 2 (Yes) or 3 (OK) the contract's
-    // (0x435c5c, 0x436274); the second, 0x435b00's value (the altar's key, which Yes sends); the third and the fourth
-    // are the BD 04's pkt[4] and pkt[5] (0x435a46, with stage 4 on map 34), the fourth the state clock's minutes.
-    std::array<std::int32_t, 4> dwords723bdc{};
-    // 0x7239f4: the BD 04's GetTickCount (0x435a51), which the state clock counts from.
-    std::int32_t dword7239f4 = 0;
-    // 0x6c73d1 (.data 0xff): the notice; with −1 (signed) 0x4365c0 does not draw the banner (0x436bc7).
-    std::int8_t message = -1;
-    // 0x6c73d4 (.data 0x64): the BD 05's dword (0x436590), the length of bar 0x6b7.
-    std::int32_t dword6c73d4 = 0x64;
-    // 0x6c73d8 (.data 1): the banner's frame count.
-    std::int32_t dword6c73d8 = 1;
-    // 0x6c73dc (.data 0xa): the banner is 0x6b6 + this (0x6c0, icon_failure; 0x6c1, icon_success with state 1).
-    std::int32_t dword6c73dc = 0x0a;
-    // 0x6c73e0..0x6c73f4, six dwords at −1: the first, 0x430180's tip (0 to 3); the other five, the results' points
-    // (0x6c73e4 + 4 · place, from the BD 08), with −1 an empty row.
-    std::array<std::int32_t, 6> dwords6c73e0{-1, -1, -1, -1, -1, -1};
-    // 0x6c73f8 (.data 0x186): how far the rank (0x6d1) still has to go; it drops by 15 per frame.
-    std::int32_t dword6c73f8 = 0x186;
-    // 0x723c08: the light of state 2's two 0x4ecc30 (0x430a33) and the length of bar 0x6bf; the BD 02 writes it.
-    std::int32_t light = 0;
-    // 0x6c73cc..0x6c73d0 (.data 02 × 5): the BD 02's five altars (0x430000): with 0x1? in the high nibble, 0x6cd,
-    // 0x6ce or 0x6cf by the low one (1, 2 or other); otherwise 0x6bd or 0x6be with 1 or 2, and nothing with other.
-    std::array<std::uint8_t, 5> altars{2, 2, 2, 2, 2};
-    // 0x723bed and 0x723bf0: the BD 07's rank (0x6d2 + this) and experience (nine digits), 0x437600.
-    std::uint8_t byte723bed = 0;
-    std::int32_t dword723bf0 = 0;
-    // 0x723a30 + place and 0x7239f8 + 11 · place: the results' class and name (10 bytes and the 0), 0x437620.
-    std::array<std::uint8_t, 5> rankingClasses{};
-    std::array<std::array<char, 11>, 5> rankingNames{};
-    // 0x723bf9: the results window, which the BD 08 opens and the button closes (0x436b21).
-    std::uint8_t byte723bf9 = 0;
-    // 0x723bf8: at 1 with the BD 04 and with each drawing of the state (0x4373fb).
-    std::uint8_t byte723bf8 = 0;
-    // 0x723bf4, 0x723bfc and 0x723c00 (.bss 0): the minutes left, the seconds gone (0 to 59) and the last second
-    // counted from 0x7239f4 (0x437412..0x437490).
-    std::int32_t dword723bf4 = 0;
-    std::int32_t dword723bfc = 0;
-    std::int32_t dword723c00 = 0;
-    // 0x7d3a0e4 and 0x7d3a0e8 (.bss 0): 0x63b0e3's timer, which only 0x430180 asks for (every 10,000 ms of
-    // timeGetTime).
-    std::uint8_t tipTimerRestart = 0;
-    std::uint32_t tipTimerStart = 0;
-};
-
-// Crywolf's globals (map 34), all in the .bss.
-struct CrywolfGlobals
-{
-    // 0x723c05: the stage the chat's drawings read (with 3 or 4 their lines drop). Only the BD 00 (0x42fe80, CL9
-    // milestone 11) and 0x42fdc0 (the return to the selection and stage 6) write it.
-    std::uint8_t stage = 0;
-    // 0x723c04: the event's state, which 0x42fe50 reads. Only the BD 00 changes it (0x42fe80, CL9 milestone 11) and
-    // 0x42fdc0 resets it to 0. With 0, map 34's load takes EncTerrain35.att and TerrainLight (0x61a560), and the
-    // drawing of its objects takes state 0's cases (Q-C340).
-    std::uint8_t state = 0;
-    CrywolfInterface ui{};
-    // 0x576353c: the 0x49 sets it to 1 with the weather at 0 (0x430950); the HUD spends it (0x5a7520 → 0x435930,
-    // CL8), which MuRet does not have.
-    std::uint8_t sandOverlay = 0;
-};
-
-// The game HUD's globals (0x5a7320 and its children, CL8 milestone 2), in the .bss unless they say otherwise.
-struct HudState : HudModules
-{
-    // 0x78aba48: how many are in the party. Opening the window zeroes it (0x659aa0) and the list writes it (C1 42,
-    // 0x4d67e0, CL9.4).
-    std::int32_t partyCount = 0;
-    // 0x78a7068 and 0x78a706c: the party window's corner, which its drawing (0x5f0be0) sets with the window open, at
-    // (0x1c2, 0). Its step (0x5e3c80) reads it and sees the .bss zeros before the first drawing (Q-C650).
-    std::int32_t partyX = 0;
-    std::int32_t partyY = 0;
-    // 0x78a5a1c and 0x78a5a18: the trade window's corner, which its drawing (0x5f3b40) sets at (0x104, 0). Its step
-    // (0x5ecde0) reads it and sees the .bss zeros before the first drawing (Q-C650).
-    std::int32_t tradeX = 0;
-    std::int32_t tradeY = 0;
-    // +0xc and +0x10 of [0x6e592c]: the commands window's corner, which its drawing (0x40a650) sets with the window
-    // open, at (0x1c2, 0). Its step (0x40a450) reads it and sees the constructor's zeros before the first drawing
-    // (*inferred*, Q-C650).
-    std::int32_t commandsX = 0;
-    std::int32_t commandsY = 0;
-    // 0x5767960: the summon's life, 0 to 100. Its packet writes it (CL9.2).
-    std::int32_t summonLife = 0;
-    // 0x77f3b74: the macros' throttle. One that reaches it sets it to 0x64 (0x5a1ea1) and 0x637d44 lowers it by one
-    // per step; above 0 none goes out (0x5a116f) and the HUD draws "Macro Time" (0x5a7369).
-    std::int32_t macroTime = 0;
-    // 0x6c8e5c (.data −1) and 0x6c8e64 (.data 0x80000000): the text color and the background color 0x465950 reads.
-    // Each HUD text leaves its own, and the next one that sets none comes out with them, also in the next frame.
-    Render::Text::TextColors textColors{.text = Render::PackedColor{0xffffffffu},
-                                        .background = Render::PackedColor{0x80000000u}};
-    // 0x77f3b66: a durability warning (0x5aac20) and a bubble (0x555b00) set it, and the bar (0x5a9290) clears it.
-    // 0x554000 reads it to shift the texts' y (MuRet, only in the bubbles: 08, P-C83), and so does the inventory
-    // (milestone 4).
-    std::uint8_t durabilityWarning = 0;
-    // 0x77f31b8 and 0x77f31bc: the 640 × 480 size of the last text that stored it: the arrows or the bolts
-    // (0x5ab810), the old area (0x5554e0) and the notices (0x554810); a bubble's (0x555b00) is in pixels.
-    std::int32_t arrowsTextWidth = 0;
-    std::int32_t arrowsTextHeight = 0;
-    // 0x77f3b5c: with the left button down, cursor 0xa (CursorDontMove) instead of 3 (0x5ac7a2). Who writes it,
-    // unread: it stays at 0.
-    std::uint8_t pushCursor = 0;
-    // The font of the last SelectObject on the texts' DC (0x57634f4), which 0x45bb20, 0x555190 and 0x554610 measure.
-    // 0x61bcd0 creates the DC with none (the system's) and the login draws with one before the first message: MuRet
-    // starts with the normal one.
-    Render::Text::FontKind dcFont = Render::Text::FontKind::Normal;
-    // 0x78a5a14 and 0x78a5a10: the inventory's corner, which its drawing (0x5f2340) sets each frame: x at 0x104 with
-    // the character or the party open and at 0x1c2 otherwise, and y always at 0. The 3D items of its grids (0x5f7610)
-    // and the figures (0x5f7840) of the same frame read them (CL8 milestone 4).
-    std::int32_t inventoryX = 0;
-    std::int32_t inventoryY = 0;
-    // 0x78aba14 and 0x78aba18: the character window's corner, which its drawing (0x5ee2e0) sets each frame, at (0x1c2,
-    // 0). Its step (0x5e4510) and its close button (0x5f74b4) read them, CL8 milestone 5.
-    std::int32_t characterX = 0;
-    std::int32_t characterY = 0;
-    // 0x78aadcc..0x78aadd4 (.bss, at 0): the angles 0x5e0720 poses each UI item with. It writes them on each item and
-    // they last to the next item and the next frame: the 0x1e1e with a step other than 0, 1 or 2 poses with the
-    // previous one's (Q-C478).
-    glm::vec3 uiItemAngles{};
-};
-
-// The pets of 0x723960 (CL9 milestone 4): 0x14 bytes per type, three (0x420cd0 zeroes fifteen dwords).
-inline constexpr std::size_t PetStatsCount = 3;
-inline constexpr std::size_t RavenPetStats = 0;
-inline constexpr std::size_t DarkHorsePetStats = 1;
-
-struct PetStats
-{
-    std::uint32_t experience = 0;     // +0: the A9's DWORD (pkt[8])
-    std::uint32_t nextExperience = 0; // +4: (level + 11) · (level + 1)³ · 100, in 32 bits (0x4221d0)
-    std::uint16_t level = 0;          // +8: pkt[6]
-    std::uint16_t durability = 0;     // +0xa: the durability of the own record's horse (+0xdc6) or of the label
-    // +0xc to +0x12: what 0x4221d0 computes from the level, the leadership (+0x36 + +0x20 of the own record) and, for
-    // the horse, the strength and +0x2a. The pet window (0x4249a0) and its tooltip (0x422990) read them.
-    std::uint16_t word0c = 0;
-    std::uint16_t word0e = 0;
-    std::uint16_t word10 = 0;
-    std::uint16_t word12 = 0;
-};
-
-// 0x723914, 0x723918 and 0x72391c: the last item the pets' tooltip (0x422990) asked the A9 for. If the item it shows
-// is not that one (another place in the box, another type or another D+4), it notes it, asks for the A9 and draws
-// nothing that frame. They start at 0 (the .bss). 0x421d90, from the trade (0x44b910, CL9.3), zeroes eighteen dwords
-// from 0x723918: the type and D+4, not the key.
-struct PetTooltipQuery
-{
-    // ((y & 0xffff) << 16) | (x & 0xffff), with 0x422990's x and y: the box's top center.
-    std::uint32_t key = 0;
-    std::uint16_t type = 0;
-    // The item's D+4 (Kernel::ItemState::scalar1Low).
-    std::uint32_t scalar = 0;
-};
-
-// A node of [0x6e5640]'s named bone list (0x401000 → 0x4011c0): the character (its pool place), the name the
-// monster's creator gives it and its model's bone. The effects read it (CL11).
-struct NamedBone
-{
-    std::size_t actor = 0;
-    std::string name{};
-    std::uint32_t bone = 0;
-};
 
 struct GAME_API WorldRuntime : RuntimeModules
 {

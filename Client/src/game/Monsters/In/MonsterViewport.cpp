@@ -24,7 +24,6 @@
 #include "Actors/ViewportHooks.h"
 #include "Actors/ViewportRecord.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "Kernel/JointRequest.h"
@@ -419,7 +418,6 @@ Core::Expected<void, std::string> ApplyObjectMonster(const Protocol::Actors::Obj
 
 Core::Expected<void, std::string> ArriveAsNew(Kernel::ActorState& actor, const Kernel::WorldEntryResources& resources)
 {
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
     switch (actor.word376)
     {
     case 0x15:
@@ -448,7 +446,7 @@ Core::Expected<void, std::string> ArriveAsNew(Kernel::ActorState& actor, const K
     case 0x158:
     case 0x159:
         // 0x4c9883: stage 3 reaches no constructor and does not touch the RNG.
-        if (runtime.cameraTour.stage == Protocol::Events::CrywolfReadyStage)
+        if (resources.world.CameraTour().stage == Protocol::Events::CrywolfReadyStage)
         {
             actor.alpha = 1.0f;
             return {};

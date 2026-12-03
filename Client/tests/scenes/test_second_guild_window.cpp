@@ -405,7 +405,7 @@ TEST_P(SecondGuildWindowTest, CreateGoesToTheNamePageAndAnswersYes)
     ASSERT_EQ(m_sent.size(), 1u);
     EXPECT_EQ(PlainOf(m_sent[0]), BytesOf({0xc1, 0x04, 0x54, 0x01}));
     // 0x45b200: the button's sound, 0x19.
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
 }
 
 // 0x6560b3: the mark opens the panels' dialog with 1269 and Accept, and stores it in +0x2a0.
@@ -472,7 +472,7 @@ TEST_P(SecondGuildWindowTest, TheCloseButtonAnswersNoTwiceAndClosesTheWindow)
     EXPECT_EQ(PlainOf(m_sent[0]), BytesOf({0xc1, 0x04, 0x54, 0x00}));
     EXPECT_EQ(PlainOf(m_sent[1]), BytesOf({0xc1, 0x04, 0x54, 0x00}));
     // 0x41ed10(0x19) and then 0x6570b0's 0x1c.
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
 }
 
 // 0x45aa80(0): with the mouse over the window and another one that grabbed the mouse, it does not take its step; with
@@ -503,7 +503,7 @@ TEST_P(SecondGuildWindowTest, TheEditorPaintsErasesAndChoosesColors)
     Choose(1, 3);
     EXPECT_EQ(Guild().markColor, 11);
     EXPECT_FALSE(m_world->Mouse().pendingClick);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_FLOAT_EQ(Hero().angles.z, 112.5f);
     Paint(2, 5);
     EXPECT_EQ(Guild().table[Creating].mark[2 * 8 + 5], 11);
@@ -698,7 +698,7 @@ TEST_P(SecondGuildWindowTest, WithoutTheMarksOrTheTextsTheDrawIsCut)
                            .cellXDepth = Hero().cellXAccesses,
                            .cellYDepth = Hero().cellYAccesses,
                            .hud = m_world->Hud(),
-                           .crywolfSandOverlay = Runtime().crywolf.sandOverlay,
+                           .crywolfSandOverlay = m_world->Crywolf().sandOverlay,
                            .sound = m_sound,
                            .sprites = m_sprites,
                            .text = m_text};

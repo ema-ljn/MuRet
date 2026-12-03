@@ -411,8 +411,8 @@ Core::Expected<void, std::string> DrawTheChaosBox(Ui::GameHudContext& context, U
     // 0x5fec2c: 0x5ee220(0x104, 0, 0) and the grid (0x5e3660).
     Ui::WindowDrawing::DrawTheWindowBack(sprites, x, y);
     Ui::WindowDrawing::DrawTheGridBoxes(sprites, F32(static_cast<double>(x) + GridLeft),
-                                        F32(static_cast<double>(y) + GridTop), runtime.npcGrids.chaosBox, GridColumns,
-                                        GridRows);
+                                        F32(static_cast<double>(y) + GridTop), context.world.NpcGrids().chaosBox,
+                                        GridColumns, GridRows);
     sprites.SetColor(White);
     Ui::WindowDrawing::SelectFont(context, FontKind::Bold);
     hud.textColors = TitleColors;
@@ -420,9 +420,9 @@ Core::Expected<void, std::string> DrawTheChaosBox(Ui::GameHudContext& context, U
         return title;
     // 0x5fed98..0x5feda6: the price at 0, and with the mix requested (2 or more) nothing more.
     mix.mixPrice = 0;
-    if (runtime.npcGrids.chaosMixState >= 2)
+    if (context.world.NpcGrids().chaosMixState >= 2)
         return {};
-    const auto& collapse = runtime.objectCollapse;
+    const auto& collapse = context.world.ObjectCollapse();
     auto quote = MixQuoteOf(mix, {.glowDetail = context.world.GameUi().glowDetail,
                                   .map = context.world.CurrentMap(),
                                   .collapseType = collapse.type,

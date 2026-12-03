@@ -246,13 +246,13 @@ TEST_F(MonsterCombatTest, TheCreationWritesTheModelSounds)
 {
     Load(0);
     static_cast<void>(Create(LorenciaType));
-    const auto& lorencia = game->world.Runtime().modelSounds;
+    const auto& lorencia = game->world.ModelSounds();
     ASSERT_EQ(lorencia.size(), 1u);
     EXPECT_EQ(lorencia.at(LorenciaModel), Sounds(0xd, 0xd, 0xd, 0xd, 0xd));
 
     Load(2);
     static_cast<void>(Create(19));
-    const auto& devias = game->world.Runtime().modelSounds;
+    const auto& devias = game->world.ModelSounds();
     ASSERT_EQ(devias.size(), 2u);
     EXPECT_EQ(devias.at(0x15e), Sounds(0x44, 0x44, 0x46, 0x46, 0x47));
     EXPECT_EQ(devias.at(0x15f), Sounds(0x44, 0x45, 0x46, 0x46, 0x47));
@@ -278,8 +278,8 @@ TEST_F(MonsterCombatTest, AMonsterAttacksAndStepsItsAttack)
     EXPECT_EQ(monster.attackCount, 2);
     EXPECT_EQ(monster.byte381, 1);
     EXPECT_EQ(monster.attackTarget, static_cast<std::uint16_t>(HeroSlot));
-    EXPECT_EQ(game->world.Runtime().lastAttacker, static_cast<std::int32_t>(slot));
-    EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0xd + 0xd2});
+    EXPECT_EQ(game->world.LastAttacker(), static_cast<std::int32_t>(slot));
+    EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0xd + 0xd2});
     EXPECT_EQ(DrawsSince(created, game->cloth.random), 1);
 
     monster.attackTarget = 0;
@@ -321,16 +321,16 @@ TEST_F(MonsterCombatTest, AMonsterIsHurtKilledAndDies)
     ASSERT_TRUE(damaged.HasValue()) << damaged.Error();
     // 0x4f53a0: action 5 and, with the frame at 0, the hit of WORD 2 or 3 of its table (0x4f553d..0x4f55ac).
     EXPECT_EQ(monster.animation.action, 5);
-    EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0xd + 0xd2});
+    EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0xd + 0xd2});
     EXPECT_GE(DrawsSince(created, game->cloth.random), 1);
-    game->world.Runtime().lastSoundId.reset();
+    game->world.LastSoundId().reset();
 
     Client::Chat::ChatReceiveContext chat{.world = game->world, .random = game->cloth.random};
     const Client::Protocol::Combat::KillExperience kill{.key = MonsterKey, .shock = true, .amount = 0, .damage = 12};
     const auto killed =
         Client::Combat::In::ApplyKillExperience(kill, Client::Combat::CombatContextOf(game->Resources()), chat);
     ASSERT_TRUE(killed.HasValue()) << killed.Error();
-    EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0xd + 0xd2});
+    EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0xd + 0xd2});
 
     const Client::Protocol::Combat::Death death{.key = MonsterKey, .skill = 0, .killer = HeroKey};
     const auto died = Client::Combat::In::ApplyDeath(death, Client::Combat::CombatContextOf(game->Resources()));
@@ -449,7 +449,7 @@ TEST_F(MonsterCombatTest, TheBlackSkullKeepsItsSparkLoopAcrossFreePartialAndFull
         monster.position = {100.0f, 200.0f, 300.0f};
         monster.angles = {10.0f, 20.0f, 30.0f};
         monster.light = {0.25f, 0.5f, 0.75f};
-        game->world.Runtime().modelSounds[0x18f] = Sounds(0x31, 0x32, 0x41, 0x42, 0x43);
+        game->world.ModelSounds()[0x18f] = Sounds(0x31, 0x32, 0x41, 0x42, 0x43);
 
         auto actual = game->world.Particles().All();
         auto expected = std::make_unique<Client::Particles::Particles>();
@@ -470,7 +470,7 @@ TEST_F(MonsterCombatTest, TheBlackSkullKeepsItsSparkLoopAcrossFreePartialAndFull
 
         constexpr std::uint32_t SparkSeed = 2;
         game->cloth.random = CrtRandom(SparkSeed);
-        game->world.Runtime().lastSoundId.reset();
+        game->world.LastSoundId().reset();
         CrtRandom expectedRandom(SparkSeed);
         static_cast<void>(expectedRandom.Next()); // The hit sound comes before the spark loop.
         std::size_t expectedSparkCount = 0;
@@ -492,7 +492,7 @@ TEST_F(MonsterCombatTest, TheBlackSkullKeepsItsSparkLoopAcrossFreePartialAndFull
         const auto shocked = Client::Actors::SetActorShock(monster, 30, game->Resources());
         EXPECT_TRUE(shocked.HasValue()) << (shocked.HasValue() ? "" : shocked.Error());
         EXPECT_EQ(monster.animation.action, 3);
-        EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0x86});
+        EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0x86});
         EXPECT_EQ(game->cloth.random.State(), expectedRandom.State());
         EXPECT_EQ(expectedSparkCount, probe.expectedSparks);
 
@@ -527,7 +527,7 @@ TEST_F(MonsterCombatTest, AMonsterHitUsesTheCanonicalRuntimeSoundRecord)
     ActorState& monster = game->world.Actors()[slot];
     monster.animation = {.action = 3, .frame = 0.0f};
     const ModelSounds sounds = Sounds(0x31, 0x32, 0x41, 0x42, 0x43);
-    game->world.Runtime().modelSounds[LorenciaModel] = sounds;
+    game->world.ModelSounds()[LorenciaModel] = sounds;
 
     constexpr std::uint32_t HitSeed = 0x2468;
     game->cloth.random = CrtRandom(HitSeed);
@@ -535,7 +535,7 @@ TEST_F(MonsterCombatTest, AMonsterHitUsesTheCanonicalRuntimeSoundRecord)
     const std::size_t word = 2 + static_cast<std::size_t>(expected.Next() & 1);
     const auto shocked = Client::Actors::SetActorShock(monster, 30, game->Resources());
     ASSERT_TRUE(shocked.HasValue()) << shocked.Error();
-    EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{sounds[word] + 0xd2});
+    EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{sounds[word] + 0xd2});
     EXPECT_EQ(game->cloth.random.State(), expected.State());
 }
 
@@ -559,9 +559,9 @@ TEST_F(MonsterCombatTest, TheBlackSkullKeepsItsFinalSoundWhenEverySparkGateMisse
         ActorState& monster = game->world.Actors()[slot];
         monster.type = 0x18f;
         monster.animation = {.action = 3, .frame = probe.frame};
-        game->world.Runtime().modelSounds[0x18f] = Sounds(0x31, 0x32, 0x41, 0x42, 0x43);
+        game->world.ModelSounds()[0x18f] = Sounds(0x31, 0x32, 0x41, 0x42, 0x43);
         game->cloth.random = CrtRandom(probe.seed);
-        game->world.Runtime().lastSoundId.reset();
+        game->world.LastSoundId().reset();
 
         CrtRandom expected(probe.seed);
         if (probe.soundDraw)
@@ -577,7 +577,7 @@ TEST_F(MonsterCombatTest, TheBlackSkullKeepsItsFinalSoundWhenEverySparkGateMisse
         else
             EXPECT_EQ(monster.animation.frame, probe.frame);
         EXPECT_FALSE(game->world.Particles().Any());
-        EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{0x86});
+        EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{0x86});
         EXPECT_EQ(game->cloth.random.State(), expected.State());
     }
 }
@@ -591,8 +591,8 @@ TEST_F(MonsterCombatTest, TheTwoDeviasModelsUseTheirOwnCanonicalHitSoundPairs)
     ActorState& monster = game->world.Actors()[slot];
     const ModelSounds first = Sounds(0x20, 0x21, 0x41, 0x42, 0x43);
     const ModelSounds second = Sounds(0x30, 0x31, 0x51, 0x52, 0x53);
-    game->world.Runtime().modelSounds[0x15e] = first;
-    game->world.Runtime().modelSounds[0x15f] = second;
+    game->world.ModelSounds()[0x15e] = first;
+    game->world.ModelSounds()[0x15f] = second;
 
     for (const auto& [model, sounds] :
          {std::pair{std::uint16_t{0x15e}, first}, std::pair{std::uint16_t{0x15f}, second}})
@@ -602,13 +602,13 @@ TEST_F(MonsterCombatTest, TheTwoDeviasModelsUseTheirOwnCanonicalHitSoundPairs)
         monster.animation = {.action = 3, .frame = 0.0f};
         constexpr std::uint32_t HitSeed = 0x1357;
         game->cloth.random = CrtRandom(HitSeed);
-        game->world.Runtime().lastSoundId.reset();
+        game->world.LastSoundId().reset();
         CrtRandom expected(HitSeed);
         const std::size_t word = 2 + static_cast<std::size_t>(expected.Next() & 1);
 
         const auto shocked = Client::Actors::SetActorShock(monster, 30, game->Resources());
         ASSERT_TRUE(shocked.HasValue()) << shocked.Error();
-        EXPECT_EQ(game->world.Runtime().lastSoundId, Client::Audio::SoundId{sounds[word] + 0xd2});
+        EXPECT_EQ(game->world.LastSoundId(), Client::Audio::SoundId{sounds[word] + 0xd2});
         EXPECT_EQ(game->cloth.random.State(), expected.State());
     }
 }

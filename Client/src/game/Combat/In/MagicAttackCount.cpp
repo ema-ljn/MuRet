@@ -16,7 +16,6 @@
 #include "Monsters/MonsterCreation.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Sound/SoundIds.h"
 #include "Audio/SoundId.h"
@@ -64,11 +63,10 @@ Core::Expected<void, std::string> ApplyMagicAttackCount(const Protocol::Actors::
                                                         const Kernel::WorldEntryResources& resources)
 {
     Kernel::WorldState& world = resources.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Crt::CrtRandom& random = resources.cloth.random;
     // 0x4cedec..0x4cedf7.
     const std::size_t casterSlot = Kernel::ActorWithKey(world, attack.key);
-    runtime.lastAttacker = static_cast<std::int32_t>(casterSlot);
+    world.LastAttacker() = static_cast<std::int32_t>(casterSlot);
     Kernel::ActorState& caster = world.Actors()[casterSlot];
     // 0x4cee0f.
     if (auto raised =

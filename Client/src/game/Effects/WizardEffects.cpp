@@ -13,7 +13,6 @@
 #include "Actors/CharacterStep.h"
 #include "Kernel/DrawTailState.h"
 #include "Actors/SkillHits.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Effects/BlastModelEffects.h"
 #include "Kernel/JointRequest.h"
@@ -38,7 +37,6 @@ namespace Client::Effects
 Effects::WizardEffectServices WizardEffectServicesOf(Kernel::WorldState& world, Crt::CrtRandom& random,
                                                      const WizardSceneParts& parts)
 {
-    Kernel::WorldRuntime& runtime = world.Runtime();
     std::function<double(float, float)> terrainHeight;
     const Terrain::WorldTerrain* terrain = parts.terrain;
     if (terrain != nullptr && terrain->heights && terrain->attributes)
@@ -54,7 +52,7 @@ Effects::WizardEffectServices WizardEffectServicesOf(Kernel::WorldState& world, 
         .terrainAttributes = terrain != nullptr ? terrain->attributes.get() : nullptr,
         .map = &world.CurrentMap(),
         .cameraShake = parts.cameraShake,
-        .siegeActive = runtime.castleFlags.siegeActive,
+        .siegeActive = world.CastleFlags().siegeActive,
         .sound = parts.sound,
         .joint = [&world, &random, joints = parts.joints](const Kernel::JointRequest& request,
                                                           bool effectOwner) -> Core::Expected<void, std::string>

@@ -128,7 +128,7 @@ Core::Expected<void, std::string> NpcWindowOpened(const NpcWindowContext& contex
 {
     if (id == Ui::WarehousePanel)
     {
-        context.world.Runtime().warehouseLock.locked = 0;
+        context.world.WarehouseLock().locked = 0;
         context.world.GameUi().field78abb20 = 0;
         return {};
     }
@@ -144,20 +144,19 @@ Core::Expected<void, std::string> NpcWindowOpened(const NpcWindowContext& contex
     if (auto sent = Ui::SendThrough(context.send, Npc::WriteChaosRateRequest(), "0x65a956: el C1 04 BD 09");
         !sent.HasValue())
         return sent;
-    context.world.Runtime().npcGrids.chaosMixState = MixIdle;
+    context.world.NpcGrids().chaosMixState = MixIdle;
     return {};
 }
 
 Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& context, Ui::PanelId id)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     switch (id)
     {
     case Ui::WarehousePanel:
     {
         if (context.world.GameUi().field78abb39 != 0)
             return false;
-        EmptyTheGrid(runtime.npcGrids.grid);
+        EmptyTheGrid(context.world.NpcGrids().grid);
         if (context.world.Cursor().count > 0)
         {
             const Items::InventoryMoveContext moves{
@@ -168,12 +167,12 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
         if (auto sent = Ui::SendThrough(context.send, Npc::WriteWarehouseClose(), "0x658567: el C1 03 82");
             !sent.HasValue())
             return Core::Unexpected(sent.Error());
-        runtime.warehouseLock.locked = 0;
+        context.world.WarehouseLock().locked = 0;
         return true;
     }
     case Ui::ChaosBoxPanel:
     {
-        if (!GridIsEmpty(runtime.npcGrids.chaosBox) || context.world.Cursor().count > 0)
+        if (!GridIsEmpty(context.world.NpcGrids().chaosBox) || context.world.Cursor().count > 0)
         {
             if (auto shown = ShowTheMessage(context.services, ChaosBoxNotEmptyText, ErrorMessage, "0x658959");
                 !shown.HasValue())
@@ -183,7 +182,7 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
         if (auto sent = Ui::SendThrough(context.send, Npc::WriteChaosBoxClose(), "0x658767: el C1 03 87");
             !sent.HasValue())
             return Core::Unexpected(sent.Error());
-        EmptyTheGrid(runtime.npcGrids.chaosBox);
+        EmptyTheGrid(context.world.NpcGrids().chaosBox);
         return true;
     }
     case Ui::TrainerPanel:
@@ -207,7 +206,7 @@ Core::Expected<bool, std::string> NpcWindowClosing(const NpcWindowContext& conte
         if (auto sent = Ui::SendThrough(context.send, Protocol::Session::WriteWindowClose(), "0x659063: el C1 03 31");
             !sent.HasValue())
             return Core::Unexpected(sent.Error());
-        EmptyTheGrid(runtime.npcGrids.grid);
+        EmptyTheGrid(context.world.NpcGrids().grid);
         return true;
     }
     default:

@@ -5,7 +5,6 @@
 #include "Kernel/ActorState.h"
 #include "Kernel/JointRequest.h"
 #include "Kernel/ModelEffectArguments.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Combat/BlastEffectCalls.h"
 #include "CastleSiege/CastleBattleActors.h"
@@ -152,7 +151,7 @@ void ViewportLeaveHooks::ForgetTheSwitchHolder(std::uint16_t key) const
 
 void ViewportLeaveHooks::RemoveTheShopTitle(std::int32_t key) const
 {
-    Kernel::PersonalShopState& shops = m_world.Runtime().personalShop;
+    Kernel::PersonalShopState& shops = m_world.PersonalShop();
     if (const std::optional<std::size_t> owner = Social::ShopTitleWithKey(shops, key))
         Social::RemoveShopTitle(shops, *owner);
 }

@@ -435,7 +435,7 @@ Result DrawTheCastleResult(Ui::GameHudContext& context, const EventMapObject& ev
 
 Result DrawTheEventTime(Ui::GameHudContext& context)
 {
-    const Kernel::GuildBattle& battle = context.world.Runtime().guildBattle;
+    const Kernel::GuildBattle& battle = context.world.GuildBattle();
     const std::uint16_t time = battle.timeValue;
     if (time == 0)
         return {};

@@ -155,7 +155,7 @@ protected:
         m_sprites.Begin(Screen640);
         m_world->CurrentMap() = Client::Maps::MapId{GetParam()};
         // A made-up shuffled keypad.
-        Runtime().warehouseLock.keypad = {7, 3, 9, 0, 5, 1, 8, 2, 6, 4};
+        m_world->WarehouseLock().keypad = {7, 3, 9, 0, 5, 1, 8, 2, 6, 4};
     }
 
     Client::Kernel::WorldRuntime& Runtime()
@@ -186,9 +186,9 @@ protected:
 
     void Type(std::string_view digits)
     {
-        Runtime().warehouseLock.typedNumber.fill(0);
+        m_world->WarehouseLock().typedNumber.fill(0);
         for (std::size_t i = 0; i < digits.size(); ++i)
-            Runtime().warehouseLock.typedNumber[i] = static_cast<std::uint8_t>(digits[i]);
+            m_world->WarehouseLock().typedNumber[i] = static_cast<std::uint8_t>(digits[i]);
     }
 
     // 0x5e7bf0 with the mouse at (x, y), with the NPC windows' wiring as the UI step lends it.
@@ -221,7 +221,7 @@ protected:
     {
         for (const char digit : digits)
         {
-            const auto& keys = Runtime().warehouseLock.keypad;
+            const auto& keys = m_world->WarehouseLock().keypad;
             const auto found = std::ranges::find(keys, static_cast<std::uint16_t>(digit - '0'));
             ASSERT_NE(found, keys.end()) << digit;
             const auto pressed = Press(static_cast<int>(std::distance(keys.begin(), found)));
@@ -232,7 +232,7 @@ protected:
 
     [[nodiscard]] std::string Typed()
     {
-        const auto& typed = Runtime().warehouseLock.typedNumber;
+        const auto& typed = m_world->WarehouseLock().typedNumber;
         return {typed.begin(), std::ranges::find(typed, std::uint8_t{0})};
     }
 
@@ -452,7 +452,7 @@ TEST_P(WarehouseKeypadTest, ClosedTheStepLetsTheClickThrough)
     EXPECT_TRUE(m_world->Mouse().pendingClick);
     EXPECT_TRUE(m_world->Mouse().leftHeld);
     EXPECT_EQ(Runtime().npcWindows.keypadPressed, 0);
-    EXPECT_FALSE(Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(m_world->LastSoundId().has_value());
 }
 
 // 0x5e7c2b..0x5e7ce5 and 0x5e9aad..0x5e9ae1: the key's digit is appended with sound 0x19 up to mode 1's four; the key
@@ -464,7 +464,7 @@ TEST_P(WarehouseKeypadTest, TheKeysTypeEraseAndPress)
 
     PressDigits("90");
     EXPECT_EQ(Typed(), "90");
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_EQ(Runtime().npcWindows.keypadPressed, 1);
     EXPECT_FALSE(m_world->Mouse().pendingClick);
     EXPECT_FALSE(m_world->Mouse().leftHeld);
@@ -567,7 +567,7 @@ TEST_P(WarehouseKeypadTest, SettingAPasswordSends83WithOne)
 
     ASSERT_TRUE(Press(OkKey).HasValue());
     EXPECT_EQ(m_random.State(), keys.State());
-    EXPECT_EQ(Runtime().warehouseLock.keypad, keypad);
+    EXPECT_EQ(m_world->WarehouseLock().keypad, keypad);
     EXPECT_EQ(m_world->GameUi().field78abb20, 5);
     EXPECT_EQ(Typed(), "");
     EXPECT_EQ(Runtime().npcWindows.newPassword, (std::array<std::uint8_t, 4>{'2', '5', '8', '0'}));
@@ -575,7 +575,7 @@ TEST_P(WarehouseKeypadTest, SettingAPasswordSends83WithOne)
     PressDigits("2580");
     ASSERT_TRUE(Press(OkKey).HasValue());
     EXPECT_EQ(m_random.State(), keys.State());
-    EXPECT_EQ(Runtime().warehouseLock.keypad, keypad);
+    EXPECT_EQ(m_world->WarehouseLock().keypad, keypad);
     EXPECT_EQ(m_world->GameUi().field78abb20, 2);
     EXPECT_EQ(Runtime().npcWindows.warehousePassword, 2580);
     EXPECT_EQ(Typed(), "");

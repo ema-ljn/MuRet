@@ -16,7 +16,6 @@
 #include "FrontEnd/SelectionState.h"
 #include "Session/ModuleStates.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 #include "Particles/Particles.h"
@@ -82,7 +81,7 @@ struct Tour
 
     [[nodiscard]] CameraTour& State()
     {
-        return world.Runtime().cameraTour;
+        return world.CameraTour();
     }
 
     // The tour running from script stage `scriptStage`, with the camera still.
@@ -531,7 +530,7 @@ TEST_F(CameraTourActorsTest, TheGuardsCompleteTheirArrivalInCrywolf)
         EXPECT_EQ(tested->State().step, map == CrywolfMap ? 2 : 1);
         if (map != CrywolfMap)
             continue;
-        EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x243});
+        EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x243});
         const auto* skeleton = tested->states.assets.fauna.SkeletonOf(Client::Models::ModelId{0x1ae});
         ASSERT_NE(skeleton, nullptr);
         ASSERT_GT(skeleton->actions.size(), 2u);
@@ -572,7 +571,7 @@ TEST_F(CameraTourActorsTest, TheBarrierArrivalContinuesAcrossPartialAndFullPools
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(tested->State().step, 1);
         EXPECT_EQ(tested->State().nextActorKey, 10001);
-        EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x243});
+        EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x243});
         EXPECT_EQ(tested->cloth.random.State(), expected.State());
         if (capacity.joints >= 10)
         {

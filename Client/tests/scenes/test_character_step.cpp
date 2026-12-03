@@ -1453,7 +1453,7 @@ TEST(CharacterStepTest, TheLordInThePartySlowsItsActionsToAnEighth)
         const std::string_view name = "Lord";
         for (std::size_t at = 0; at < name.size(); ++at)
             hero.name[at] = static_cast<std::byte>(name[at]);
-        Client::Kernel::PartyState& party = tested.world.Runtime().party;
+        Client::Kernel::PartyState& party = tested.world.Party();
         const std::string_view member = "Lordes";
         for (std::size_t at = 0; at < member.size(); ++at)
             party.slots[1].name[at] = static_cast<std::byte>(member[at]);
@@ -2057,7 +2057,7 @@ TEST(CharacterStepTest, AnotherCharacterRetriesItsPathWithTheCrywolfAltarFlag)
     {
         SCOPED_TRACE(::testing::Message() << "mapa " << map);
         GameWorld tested(map);
-        tested.world.Runtime().crywolf.stage = 4;
+        tested.world.Crywolf().stage = 4;
         tested.world.ChosenNpc().index = 9;
         tested.world.Actors()[9].type = 0x205;
         ActorState& other = tested.Other(3);
@@ -2913,7 +2913,7 @@ TEST(CharacterStepTest, ExpiringOneActorCleansOnlyItsOwnEffectsAndLetsTheBodyFin
     duplicate.key = 77;
     tested.world.Helpers()[0] = {.alive = true, .type = 0xbf, .rider = 1};
     tested.world.Helpers()[1] = {.alive = true, .type = 0xbf, .rider = 2};
-    tested.world.Runtime().namedBones = {{1, "RightHand", 3}, {2, "LeftHand", 4}};
+    tested.world.NamedBones() = {{1, "RightHand", 3}, {2, "LeftHand", 4}};
 
     const auto stepped = tested.Step(Everything);
 
@@ -2927,9 +2927,9 @@ TEST(CharacterStepTest, ExpiringOneActorCleansOnlyItsOwnEffectsAndLetsTheBodyFin
     EXPECT_TRUE(duplicate.alive);
     EXPECT_FALSE(tested.world.Helpers()[0].alive);
     EXPECT_TRUE(tested.world.Helpers()[1].alive);
-    ASSERT_EQ(tested.world.Runtime().namedBones.size(), 1u);
-    EXPECT_EQ(tested.world.Runtime().namedBones[0].actor, 2u);
-    EXPECT_EQ(tested.world.Runtime().namedBones[0].name, "LeftHand");
+    ASSERT_EQ(tested.world.NamedBones().size(), 1u);
+    EXPECT_EQ(tested.world.NamedBones()[0].actor, 2u);
+    EXPECT_EQ(tested.world.NamedBones()[0].name, "LeftHand");
 }
 
 TEST(CharacterStepTest, AnExpiringActorOutsideThePoolStillRunsItsDirectCleanup)
@@ -3001,14 +3001,14 @@ TEST(CharacterStepTest, RemovingADyingActorForgetsOnlyItsNamedBones)
     ActorState& removed = tested.Other(1);
     removed.dying = 1;
     removed.dyingTime = 1.98f;
-    tested.world.Runtime().namedBones = {{1, "Left_Hand", 3}, {1, "Right_Hand", 4}, {2, "Left_Hand", 3}};
+    tested.world.NamedBones() = {{1, "Left_Hand", 3}, {1, "Right_Hand", 4}, {2, "Left_Hand", 3}};
 
     ASSERT_TRUE(tested.Step(Everything).HasValue());
 
     EXPECT_FALSE(removed.alive);
-    ASSERT_EQ(tested.world.Runtime().namedBones.size(), 1u);
-    EXPECT_EQ(tested.world.Runtime().namedBones[0].actor, 2u);
-    EXPECT_EQ(tested.world.Runtime().namedBones[0].name, "Left_Hand");
+    ASSERT_EQ(tested.world.NamedBones().size(), 1u);
+    EXPECT_EQ(tested.world.NamedBones()[0].actor, 2u);
+    EXPECT_EQ(tested.world.NamedBones()[0].name, "Left_Hand");
 }
 
 // An open count in the protection table is not encrypted again on close: the cell spends nothing, and the own record,

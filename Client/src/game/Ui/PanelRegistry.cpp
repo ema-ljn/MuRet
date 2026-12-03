@@ -315,9 +315,8 @@ IPanelDialog* PanelTable::Dialog() const
 // 0x661b90.
 bool CastleSeniorBusy(const Kernel::WorldState& world)
 {
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     return world.Cursor().count > 0 ||
-           std::ranges::any_of(runtime.npcGrids.chaosBox, [](const auto& item) { return item.id != EmptySlot; });
+           std::ranges::any_of(world.NpcGrids().chaosBox, [](const auto& item) { return item.id != EmptySlot; });
 }
 
 // 0x6689d0.

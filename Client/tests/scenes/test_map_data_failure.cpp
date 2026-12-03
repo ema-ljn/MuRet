@@ -13,7 +13,6 @@
 #include "Crt/CrtRandom.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/WorldMap.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Maps/MapId.h"
 #include "Terrain/WorldTerrain.h"
@@ -83,7 +82,7 @@ TEST_F(MapDataFailureTest, WorldThirtySixReachesItsMissingAttributesAfterTheMiss
     const auto loaded = Load(35, m_dataRoot);
     ASSERT_FALSE(loaded.HasValue());
     EXPECT_NE(loaded.Error().find("Data\\World36\\EncTerrain36.att"), std::string::npos) << loaded.Error();
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World36\\EncTerrain36.att file not found.");
+    EXPECT_EQ(m_world->FatalDataMessage(), "Data\\World36\\EncTerrain36.att file not found.");
     EXPECT_FALSE(m_terrain.current.mapping);
     EXPECT_FALSE(m_terrain.current.attributes);
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 65536).State());
@@ -101,7 +100,7 @@ TEST_F(MapDataFailureTest, WorldSixCreatesItsObjectsBeforeTheMissingHeights)
     EXPECT_TRUE(m_terrain.current.mapping);
     EXPECT_TRUE(m_terrain.current.attributes);
     EXPECT_FALSE(m_terrain.current.heights);
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World6\\TerrainHeight.OZB file not found.");
+    EXPECT_EQ(m_world->FatalDataMessage(), "Data\\World6\\TerrainHeight.OZB file not found.");
     EXPECT_EQ(m_random.State(), Client::Tests::AfterDraws(Seed, 65536).State());
 }
 // World6's real OBJ has no records. World1 proves a non-empty prefix before the failure.
@@ -117,7 +116,7 @@ TEST_F(MapDataFailureTest, MissingHeightsPreserveTheCreatedObjectsAndTheRandomPr
     const auto loaded = Load(0, folder.Path());
 
     ASSERT_FALSE(loaded.HasValue());
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World1\\TerrainHeight.OZB file not found.");
+    EXPECT_EQ(m_world->FatalDataMessage(), "Data\\World1\\TerrainHeight.OZB file not found.");
     EXPECT_EQ(m_world->Map().objectRecords.size(), records.Value().size());
     EXPECT_EQ(m_world->Map().objects.size(), records.Value().size());
     EXPECT_TRUE(m_terrain.current.mapping);
@@ -136,7 +135,7 @@ TEST_F(MapDataFailureTest, MissingMappingWithValidAttributesDoesNotFabricateTerr
 
     ASSERT_FALSE(loaded.HasValue());
     EXPECT_NE(loaded.Error().find("EncTerrain1.map"), std::string::npos);
-    EXPECT_FALSE(m_world->Runtime().fatalDataMessage);
+    EXPECT_FALSE(m_world->FatalDataMessage());
     EXPECT_FALSE(m_terrain.current.mapping);
     EXPECT_TRUE(m_terrain.current.attributes);
     EXPECT_TRUE(m_world->Map().objects.empty());
@@ -153,7 +152,7 @@ TEST_F(MapDataFailureTest, AShortAttributeFileHasNoNativeQuitRequest)
 
     ASSERT_FALSE(loaded.HasValue());
     EXPECT_NE(loaded.Error().find("EncTerrain1.att"), std::string::npos);
-    EXPECT_FALSE(m_world->Runtime().fatalDataMessage);
+    EXPECT_FALSE(m_world->FatalDataMessage());
     EXPECT_TRUE(m_terrain.current.mapping);
     EXPECT_FALSE(m_terrain.current.attributes);
 }
@@ -169,7 +168,7 @@ TEST_F(MapDataFailureTest, ShortHeightsHaveNoNativeQuitRequestAndKeepTheObjectPr
 
     ASSERT_FALSE(loaded.HasValue());
     EXPECT_NE(loaded.Error().find("TerrainHeight.OZB"), std::string::npos);
-    EXPECT_FALSE(m_world->Runtime().fatalDataMessage);
+    EXPECT_FALSE(m_world->FatalDataMessage());
     EXPECT_FALSE(m_world->Map().objects.empty());
     EXPECT_FALSE(m_terrain.current.heights);
 }
@@ -186,7 +185,7 @@ TEST_F(MapDataFailureTest, ARejectedAttributeHeaderRequestsTheNativeDataError)
     const auto loaded = Load(0, folder.Path());
 
     ASSERT_FALSE(loaded.HasValue());
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data error");
+    EXPECT_EQ(m_world->FatalDataMessage(), "Data error");
     EXPECT_NE(loaded.Error().find("EncTerrain1.att"), std::string::npos);
 }
 
@@ -200,7 +199,7 @@ TEST_F(MapDataFailureTest, AWrongWorldInTheMappingRequestsTheNativeCorruptionMes
     const auto loaded = Load(0, folder.Path());
 
     ASSERT_FALSE(loaded.HasValue());
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World1\\EncTerrain1.map file corrupted.");
+    EXPECT_EQ(m_world->FatalDataMessage(), "Data\\World1\\EncTerrain1.map file corrupted.");
     EXPECT_NE(loaded.Error().find("es de otro mundo"), std::string::npos);
 }
 
@@ -215,7 +214,7 @@ TEST_F(MapDataFailureTest, AWrongWorldInTheAttributesRequestsTheNativeCorruption
     const auto loaded = Load(0, folder.Path());
 
     ASSERT_FALSE(loaded.HasValue());
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World1\\EncTerrain1.att file corrupted.");
+    EXPECT_EQ(m_world->FatalDataMessage(), "Data\\World1\\EncTerrain1.att file corrupted.");
     EXPECT_NE(loaded.Error().find("es de otro mundo"), std::string::npos);
 }
 
@@ -228,7 +227,7 @@ TEST_F(MapDataFailureTest, MissingLightRequestsQuitAfterPublishingHeightsAndObje
     const auto loaded = Load(0, folder.Path());
 
     ASSERT_FALSE(loaded.HasValue());
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World1\\TerrainLight.OZJ - File not exist.");
+    EXPECT_EQ(m_world->FatalDataMessage(), "Data\\World1\\TerrainLight.OZJ - File not exist.");
     EXPECT_TRUE(m_terrain.current.heights);
     EXPECT_FALSE(m_world->Map().objects.empty());
     EXPECT_FALSE(m_terrain.current.lighting);
@@ -240,21 +239,21 @@ TEST_F(MapDataFailureTest, UnsupportedMapErrorsDoNotRequestQuit)
     {
         const auto loaded = Load(map, m_dataRoot);
         ASSERT_FALSE(loaded.HasValue());
-        EXPECT_FALSE(m_world->Runtime().fatalDataMessage);
+        EXPECT_FALSE(m_world->FatalDataMessage());
     }
 }
 
 TEST_F(MapDataFailureTest, TheFirstFatalMessageSurvivesAnotherLoadAndAnotherFailure)
 {
     ASSERT_FALSE(Load(5, m_dataRoot).HasValue());
-    const auto first = m_world->Runtime().fatalDataMessage;
+    const auto first = m_world->FatalDataMessage();
     ASSERT_TRUE(first);
     ASSERT_FALSE(Load(35, m_dataRoot).HasValue());
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, first);
+    EXPECT_EQ(m_world->FatalDataMessage(), first);
     ASSERT_FALSE(Load(55, m_dataRoot).HasValue());
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, first);
+    EXPECT_EQ(m_world->FatalDataMessage(), first);
     ASSERT_TRUE(Load(0, m_dataRoot).HasValue());
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, first);
+    EXPECT_EQ(m_world->FatalDataMessage(), first);
 }
 TEST_F(MapDataFailureTest, MissingObjectsRequestQuitBeforeTheHeightsAreRead)
 {
@@ -265,7 +264,7 @@ TEST_F(MapDataFailureTest, MissingObjectsRequestQuitBeforeTheHeightsAreRead)
     const auto loaded = Load(0, folder.Path());
 
     ASSERT_FALSE(loaded.HasValue());
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, "Data\\World1\\EncTerrain1.obj file not found.");
+    EXPECT_EQ(m_world->FatalDataMessage(), "Data\\World1\\EncTerrain1.obj file not found.");
     EXPECT_TRUE(m_terrain.current.attributes);
     EXPECT_FALSE(m_terrain.current.heights);
 }
@@ -291,10 +290,10 @@ TEST_P(MapDataSessionFailureTest, TheFatalDataRequestSurvivesSessionAndManagerPo
     EXPECT_NE(manager.Failure()->find(path), std::string::npos);
     ASSERT_TRUE(m_online->session.Failure());
     EXPECT_EQ(*m_online->session.Failure(), Client::FrontEnd::SessionFailure::ApplicationFailed);
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, path + " file not found.");
-    const auto first = m_world->Runtime().fatalDataMessage;
+    EXPECT_EQ(m_world->FatalDataMessage(), path + " file not found.");
+    const auto first = m_world->FatalDataMessage();
     manager.Poll();
-    EXPECT_EQ(m_world->Runtime().fatalDataMessage, first);
+    EXPECT_EQ(m_world->FatalDataMessage(), first);
 }
 
 INSTANTIATE_TEST_SUITE_P(RealMissingData, MapDataSessionFailureTest, ::testing::Values(5, 35),

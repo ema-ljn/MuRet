@@ -232,7 +232,7 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
     {
         if (auto walked = WorldObjects::WalkTheObjectSectors(objects, {}, collapse); !walked.HasValue())
             return Core::Unexpected(walked.Error() + ", en la selección");
-        Events::CountDownTheObjectCollapse(world.Runtime());
+        Events::CountDownTheObjectCollapse(world.ObjectCollapse());
         return {};
     }
     const auto map = static_cast<std::uint8_t>(world.CurrentMap());
@@ -247,7 +247,7 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
     {
         return Core::Unexpected(stepped.Error() + ", en la selección");
     }
-    Events::CountDownTheObjectCollapse(world.Runtime());
+    Events::CountDownTheObjectCollapse(world.ObjectCollapse());
     return {};
 }
 
@@ -485,7 +485,7 @@ SelectionWorld::DrawObjects(Kernel::WorldState& world, const SelectionWorldFrame
                                       .systemTime = [systemTime]() { return systemTime; },
                                       .scene = SelectionScene,
                                       .objectDrawCounter = &world.Runtime().worldObjects.drawCounter,
-                                      .crywolf = &world.Runtime().crywolf};
+                                      .crywolf = &world.Crywolf()};
     if (auto drawn = WorldObjects::DrawGameWorldObjects(frame.batch, m_models, FrameObjects(), frame.polygon,
                                                         &FrameLighting(), frame.frameClock, pass);
         !drawn.HasValue())

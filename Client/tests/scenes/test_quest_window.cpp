@@ -430,17 +430,17 @@ TEST_P(QuestWindowTest, TheCharacterButtonOpensAndClosesTheList)
     EXPECT_FALSE(Mouse().pendingClick);
     EXPECT_EQ(Mouse().updateTime, 0);
     EXPECT_EQ(Mouse().updateTimeMax, 6);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     // 0x419840: quest 0 available, with the conditions without the zen, and its dialog 10.
     EXPECT_EQ(m_world->DialogBox().dialogIndex, 10);
     EXPECT_TRUE(requests.requests.empty());
 
-    Runtime().lastSoundId = Client::Audio::SoundId{0};
+    m_world->LastSoundId() = Client::Audio::SoundId{0};
     Click();
     ASSERT_TRUE(Step(0x1f9, 0x18b, &requests).HasValue());
     EXPECT_EQ(Window(), 0);
     EXPECT_EQ(requests.requests, (std::vector<std::string>{"31"}));
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
 }
 
 // 0x419bd0, action 2: the click on the second answer (the answers at 0xfa with state 3) spends the click, releases the
@@ -461,7 +461,7 @@ TEST_P(QuestWindowTest, TheCloseAnswerClosesTheWindow)
     EXPECT_FALSE(Mouse().leftHeld);
     EXPECT_EQ(Mouse().updateTime, 0);
     EXPECT_EQ(Mouse().updateTimeMax, 6);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_world->DialogBox().dialogIndex, 10);
     EXPECT_EQ(m_random.State(), Seed);
 }
@@ -476,7 +476,7 @@ TEST_P(QuestWindowTest, TheAcceptAnswerSendsTheQuestAndShowsTheNextDialog)
     EXPECT_EQ(requests.requests, (std::vector<std::string>{"A2 0 1"}));
     EXPECT_EQ(Window(), Client::Quests::QuestDialogWindow);
     EXPECT_EQ(m_world->DialogBox().dialogIndex, 12);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_random.State(), Advanced(CrtRandom{Seed}, C3Randoms).State());
 
     // Without the wiring, the A2 cuts before drawing the rand().
@@ -503,14 +503,14 @@ TEST_P(QuestWindowTest, TheCheckingAnswerLooksAtTheConditionsWithTheZen)
 
     m_world->OwnCharacter().zen = 999;
     OpenTheDialog(Client::Quests::QuestAvailable);
-    Runtime().lastSoundId = Client::Audio::SoundId{0};
+    m_world->LastSoundId() = Client::Audio::SoundId{0};
     const std::uint32_t before = m_random.State();
     Click();
     ASSERT_TRUE(Step(AnswersCenterX, AnswersTopOtherwise + 17, &requests).HasValue());
     EXPECT_EQ(requests.requests.size(), 1U);
     EXPECT_EQ(Quest().currentState, Client::Quests::QuestConditionFailed);
     EXPECT_EQ(m_world->DialogBox().dialogIndex, 20);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_random.State(), Advanced(CrtRandom{before}, 2 * OwnRecordClose).State());
 }
 
@@ -527,14 +527,14 @@ TEST_P(QuestWindowTest, TheAnswerRowsAreMeasuredLikeTheOriginal)
 
     OpenTheDialog(Client::Quests::QuestInProgress);
     requests.requests.clear();
-    Runtime().lastSoundId = Client::Audio::SoundId{0};
+    m_world->LastSoundId() = Client::Audio::SoundId{0};
     const std::uint32_t before = m_random.State();
     Click();
     ASSERT_TRUE(Step(AnswersCenterX, AnswersTopInProgress - 18, &requests).HasValue());
     EXPECT_TRUE(requests.requests.empty());
     EXPECT_FALSE(Mouse().pendingClick) << "el clic se gasta igual";
     EXPECT_FALSE(Mouse().leftHeld);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0});
     EXPECT_EQ(m_random.State(), before);
 
     // 0x419c62..0x419c71: |0x236 − x| up to 0x6a.
@@ -579,7 +579,7 @@ TEST_P(QuestWindowTest, TheFinishButtonNeedsTheItems)
     EXPECT_FALSE(Mouse().leftHeld);
     EXPECT_EQ(Mouse().updateTime, 4);
     EXPECT_EQ(Mouse().updateTimeMax, 12);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_random.State(), Advanced(CrtRandom{Seed}, C3Randoms).State());
 }
 
@@ -604,7 +604,7 @@ TEST_P(QuestWindowTest, TheDialogCloseButtonAndTheMouse)
     EXPECT_FALSE(Mouse().pendingClick);
     EXPECT_TRUE(Mouse().leftHeld);
     EXPECT_EQ(Mouse().updateTimeMax, 6);
-    EXPECT_EQ(Runtime().lastSoundId, std::nullopt);
+    EXPECT_EQ(m_world->LastSoundId(), std::nullopt);
 }
 
 // 0x41b170: tab 0 is chosen and spends the click, without the C1 9F (Q-C845); tabs 1 and 2 spend nothing. The chosen
@@ -630,7 +630,7 @@ TEST_P(QuestWindowTest, TheListTabsAndItsCloseButton)
     ASSERT_TRUE(Step(Alone + 0x19, 0x18b, &requests).HasValue());
     EXPECT_EQ(Window(), 0);
     EXPECT_EQ(requests.requests, (std::vector<std::string>{"31"}));
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     EXPECT_EQ(m_random.State(), Seed);
 }
 

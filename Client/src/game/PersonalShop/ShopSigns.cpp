@@ -12,7 +12,6 @@
 #include "Kernel/GameProjection.h"
 #include "Kernel/ShopTitles.h"
 #include "Render/Frame/ITextDrawer.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Ui/PanelRegistry.h"
@@ -259,8 +258,7 @@ Ui::Point ShopSignRowAt(Ui::Point at, std::int32_t width, std::int32_t rows, Cor
 
 Core::Expected<void, std::string> DrawTheShopSigns(ShopSignDrawContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
-    Kernel::PersonalShopState& shops = runtime.personalShop;
+    Kernel::PersonalShopState& shops = context.world.PersonalShop();
     // 0x451c27..0x451c2c
     if (shops.titles.empty())
         return {};

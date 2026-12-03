@@ -57,6 +57,7 @@
 #include "support/SameBytes.h"
 #include "support/TableFiles.h"
 
+#include "Kernel/CrywolfGlobals.h"
 #include "Maps/MapId.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
@@ -409,7 +410,7 @@ TEST_F(EventPacketsTest, ClosingForAnEventKeepsTheSeniorBusyWarningAsALocalConti
 {
     texts = Client::Tests::MakeTextTable({{1641, "la caja sigue ocupada"}});
     world.Panels().delegated.castleSiegeList = 1;
-    Runtime().npcGrids.chaosBox[0].id = 1;
+    world.NpcGrids().chaosBox[0].id = 1;
     const Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels> castlePanels(
         world, random, [this](Client::Protocol::Outgoing packet) { worldPackets.push_back(std::move(packet)); },
         &Client::Guild::AnswerThePanelDialog, &letters, &texts, nullptr);
@@ -468,7 +469,7 @@ TEST_F(EventPacketsTest, TheCellAttributesAddWithModeZeroAndRemoveOtherwise)
         EXPECT_EQ(Cell(12, 13), 0x0005);
         Applied(Events::MapAttributes{.type = 1, .attribute = 4, .mode = 1, .count = 1, .cells = {{12, 13}}});
         EXPECT_EQ(Cell(12, 13), 0x0001);
-        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), -1);
+        EXPECT_EQ(Client::Maps::Number(world.ObjectCollapse().map), -1);
     }
 }
 
@@ -480,17 +481,17 @@ TEST_F(EventPacketsTest, TheAreaAttributesMarkRectanglesAndTheBloodCastleGateCol
     {
         SCOPED_TRACE(map);
         world.CurrentMap() = Client::Maps::MapId{map};
-        Runtime().objectCollapse = {};
+        world.ObjectCollapse() = {};
         Applied(Events::MapAttributes{.type = 0, .attribute = 8, .mode = 0, .count = 1, .areas = {{13, 15, 14, 17}}});
         EXPECT_EQ(Cell(13, 15), 8);
         EXPECT_EQ(Cell(14, 17), 8);
         EXPECT_EQ(Cell(15, 15), 0);
         EXPECT_EQ(Cell(13, 18), 0);
         const bool bloodCastle = map >= 11 && map <= 17;
-        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), bloodCastle ? map : -1);
-        EXPECT_EQ(Runtime().objectCollapse.type, bloodCastle ? 0x24 : -1);
-        EXPECT_EQ(Runtime().objectCollapse.counter, bloodCastle ? 0 : -1);
-        EXPECT_EQ(Runtime().objectCollapse.delay, bloodCastle ? 1.0f : -1.0f);
+        EXPECT_EQ(Client::Maps::Number(world.ObjectCollapse().map), bloodCastle ? map : -1);
+        EXPECT_EQ(world.ObjectCollapse().type, bloodCastle ? 0x24 : -1);
+        EXPECT_EQ(world.ObjectCollapse().counter, bloodCastle ? 0 : -1);
+        EXPECT_EQ(world.ObjectCollapse().delay, bloodCastle ? 1.0f : -1.0f);
 
         Applied(Events::MapAttributes{.type = 0, .attribute = 8, .mode = 1, .count = 1, .areas = {{13, 15, 13, 15}}});
         EXPECT_EQ(Cell(13, 15), 0);
@@ -505,9 +506,9 @@ TEST_F(EventPacketsTest, TheAreaAttributesMarkRectanglesAndTheBloodCastleGateCol
         Cell(14, 17) = 0;
     }
     world.CurrentMap() = Client::Maps::MapId{12};
-    Runtime().objectCollapse = {};
+    world.ObjectCollapse() = {};
     Applied(Events::MapAttributes{.type = 0, .attribute = 4, .mode = 0, .count = 1, .areas = {{1, 1, 1, 1}}});
-    EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), -1);
+    EXPECT_EQ(Client::Maps::Number(world.ObjectCollapse().map), -1);
 }
 
 // Without the map's .att it stops; another type does nothing.
@@ -670,8 +671,8 @@ TEST_F(EventPacketsTest, TheBloodCastleEntryClosesAnOpenNpcWindow)
 
         world.Panels().*window.open = 1;
         world.Panels().inventory = 1;
-        Runtime().npcGrids.grid[5].id = 0x0c01;
-        Runtime().npcGrids.grid[5].occupied = 1;
+        world.NpcGrids().grid[5].id = 0x0c01;
+        world.NpcGrids().grid[5].occupied = 1;
         std::vector<std::vector<std::byte>> sent;
         Client::Tests::RegisteredPanel<Client::Npc::NpcPanels> npcs(
             world, random, Client::Items::InventoryServices{},
@@ -689,8 +690,8 @@ TEST_F(EventPacketsTest, TheBloodCastleEntryClosesAnOpenNpcWindow)
         EXPECT_EQ(world.Panels().inventory, 0);
         if (window.open != &PanelState::chaosBox)
         {
-            EXPECT_EQ(Runtime().npcGrids.grid[5].id, 0xffff);
-            EXPECT_EQ(Runtime().npcGrids.grid[5].occupied, 0u);
+            EXPECT_EQ(world.NpcGrids().grid[5].id, 0xffff);
+            EXPECT_EQ(world.NpcGrids().grid[5].occupied, 0u);
         }
         EXPECT_TRUE(worldPackets.empty());
     }
@@ -993,7 +994,7 @@ TEST_F(EventPacketsTest, TheChipInfoOpensTheChipWindow)
         EXPECT_EQ(world.ChatInput().messageBuffer[0], '\0');
         EXPECT_EQ(world.ChatInput().messageLength, 0);
         EXPECT_EQ(world.ChatInput().fieldCount, 1);
-        EXPECT_TRUE(Runtime().serialEntry);
+        EXPECT_TRUE(world.SerialEntry());
         EXPECT_EQ(random.State(), closedAgain);
     }
 }
@@ -1131,7 +1132,7 @@ TEST_F(EventPacketsTest, TheBloodCastlePlayStateTurnsThePlayersAndGivesTheWeapon
         EXPECT_EQ(other.animation.action, 0xc0);
         EXPECT_EQ(monster.angles.z, 0.0f);
         EXPECT_EQ(started.sounds, std::vector<Client::Audio::SoundId>{Client::Audio::SoundId{0x8b}});
-        EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x8b});
+        EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x8b});
         const EventMapObject& event = *Runtime().events.eventObject;
         EXPECT_EQ(event.field10, 1);
         EXPECT_EQ(event.field14, (std::array<std::int32_t, 4>{900, 300, 40, 2}));
@@ -1148,9 +1149,9 @@ TEST_F(EventPacketsTest, TheBloodCastlePlayStateTurnsThePlayersAndGivesTheWeapon
         EXPECT_EQ(reset.stoppedSounds, std::vector<Client::Audio::SoundId>{Client::Audio::SoundId{0x8b}});
 
         Applied(Events::EventPlayState{.state = 3});
-        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), map);
-        EXPECT_EQ(Runtime().objectCollapse.type, 0x24);
-        EXPECT_EQ(Runtime().objectCollapse.counter, 0x14);
+        EXPECT_EQ(Client::Maps::Number(world.ObjectCollapse().map), map);
+        EXPECT_EQ(world.ObjectCollapse().type, 0x24);
+        EXPECT_EQ(world.ObjectCollapse().counter, 0x14);
         Applied(Events::EventPlayState{.state = 5});
         EXPECT_EQ(Runtime().events.eventObject->field10, 0);
     }
@@ -1211,7 +1212,7 @@ TEST_F(EventPacketsTest, TheChaosCastlePlayStateCollapsesItsRings)
         EXPECT_EQ(Hero().byte360, 0);
 
         Applied(Events::EventPlayState{.state = 8});
-        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), -1);
+        EXPECT_EQ(Client::Maps::Number(world.ObjectCollapse().map), -1);
         const std::array<std::uint8_t, 3> areas{0, 3, 6};
         for (std::uint8_t step = 0; step < 3; ++step)
         {
@@ -1219,9 +1220,9 @@ TEST_F(EventPacketsTest, TheChaosCastlePlayStateCollapsesItsRings)
             const EventPacketResult collapsed =
                 Applied(Events::EventPlayState{.state = static_cast<std::uint8_t>(8 + step)});
             EXPECT_EQ(Runtime().events.chaosCastleArea, areas[step] + 1);
-            EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), map);
-            EXPECT_EQ(Runtime().objectCollapse.type, 1);
-            EXPECT_EQ(Runtime().objectCollapse.counter, 0x28);
+            EXPECT_EQ(Client::Maps::Number(world.ObjectCollapse().map), map);
+            EXPECT_EQ(world.ObjectCollapse().type, 1);
+            EXPECT_EQ(world.ObjectCollapse().counter, 0x28);
             EXPECT_EQ(collapsed.sounds, (std::vector<Client::Audio::SoundId>{Client::Audio::SoundId{0x61}}));
         }
         // The first ring: (0x17, 0x4b) of 0x16 × 2, (0x2b, 0x4d) of 2 × 0x20, ...
@@ -1264,7 +1265,7 @@ TEST_F(EventPacketsTest, ThePlayStateOutsideTheCastlesDoesNothing)
             EXPECT_TRUE(result.sounds.empty());
         }
         EXPECT_EQ(Hero().animation.action, 0);
-        EXPECT_EQ(Client::Maps::Number(Runtime().objectCollapse.map), -1);
+        EXPECT_EQ(Client::Maps::Number(world.ObjectCollapse().map), -1);
         EXPECT_EQ(Runtime().events.chaosCastleTrapArmed, 1);
     }
 }
@@ -1297,7 +1298,7 @@ TEST_F(EventPacketsTest, TheEventSoundPlaysItsSound)
     EXPECT_EQ(Applied(Events::EventSound{0}).sounds, std::vector<Client::Audio::SoundId>{Client::Audio::SoundId{0x5b}});
     EXPECT_EQ(Applied(Events::EventSound{2}).sounds, std::vector<Client::Audio::SoundId>{Client::Audio::SoundId{0x5d}});
     EXPECT_TRUE(Applied(Events::EventSound{3}).sounds.empty());
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x5d});
+    EXPECT_EQ(world.LastSoundId(), Client::Audio::SoundId{0x5d});
 }
 
 // ----- BC 00 and BC 01.
@@ -1342,12 +1343,12 @@ TEST_F(EventPacketsTest, TheJewelResultsSayTheirMessageAndReturnToTheChoice)
 TEST_F(EventPacketsTest, TheCrywolfStageUpdatesTheInterface)
 {
     world.CurrentMap() = Client::Maps::MapId{34};
-    Client::Kernel::CrywolfInterface& ui = Runtime().crywolf.ui;
+    Client::Kernel::CrywolfInterface& ui = world.Crywolf().ui;
     Applied(Events::CrywolfState{.state = 0, .stage = 0});
-    EXPECT_EQ(Runtime().cameraTour.stage, 0);
+    EXPECT_EQ(world.CameraTour().stage, 0);
 
     Applied(Events::CrywolfState{.state = 0, .stage = 4});
-    EXPECT_EQ(Runtime().crywolf.stage, 4);
+    EXPECT_EQ(world.Crywolf().stage, 4);
     EXPECT_EQ(ui.byte723bec, 1);
 
     ui.dwords6c73e0 = {5, 5, 5, 5, 5, 5};
@@ -1359,16 +1360,16 @@ TEST_F(EventPacketsTest, TheCrywolfStageUpdatesTheInterface)
     EXPECT_EQ(ui.message, 1);
     EXPECT_EQ(ui.dword6c73dc, 0xb);
     EXPECT_EQ(ui.dword6c73f8, 0x186);
-    EXPECT_EQ(Runtime().cameraTour.stage, 5);
+    EXPECT_EQ(world.CameraTour().stage, 5);
 
     world.SelectedTargets()[1] = 9;
     Applied(Events::CrywolfState{.state = 0, .stage = 6});
-    EXPECT_EQ(Runtime().crywolf.stage, 0);
+    EXPECT_EQ(world.Crywolf().stage, 0);
     EXPECT_EQ(ui.message, -1);
     EXPECT_EQ(ui.byte723bec, 0);
     EXPECT_EQ(ui.dword6c73dc, 0x0a);
     EXPECT_EQ(world.SelectedTargets()[1], -1);
-    EXPECT_EQ(Runtime().cameraTour.stage, 6);
+    EXPECT_EQ(world.CameraTour().stage, 6);
 }
 
 // With another state, 0x42ff81 and 0x42ffe8 reload the light and the .att from the map's folder + 1, after the stage
@@ -1380,18 +1381,18 @@ TEST_F(EventPacketsTest, TheCrywolfStateReloadsTheLightAndTheAttributes)
     LoadTheTerrain(34);
     const auto plain = AttributesOf("world35/EncTerrain35.att");
     ASSERT_EQ(terrain.attributes->cells, plain->cells);
-    Client::Kernel::CrywolfInterface& ui = Runtime().crywolf.ui;
+    Client::Kernel::CrywolfInterface& ui = world.Crywolf().ui;
     ui.message = -1;
     const auto first = Shaded("world35/TerrainLight1.OZJ");
     Applied(Events::CrywolfState{.state = 1, .stage = 1});
-    EXPECT_EQ(Runtime().crywolf.state, 1);
+    EXPECT_EQ(world.Crywolf().state, 1);
     EXPECT_EQ(terrain.lighting->cells, first->cells);
     EXPECT_EQ(terrain.attributes->cells, AttributesOf("world35/EncTerrain351.att")->cells);
-    EXPECT_EQ(Runtime().cameraTour.stage, 1);
+    EXPECT_EQ(world.CameraTour().stage, 1);
 
     Applied(Events::CrywolfState{.state = 2, .stage = 5});
-    EXPECT_EQ(Runtime().crywolf.state, 2);
-    EXPECT_EQ(Runtime().crywolf.stage, 5);
+    EXPECT_EQ(world.Crywolf().state, 2);
+    EXPECT_EQ(world.Crywolf().stage, 5);
     EXPECT_EQ(ui.message, -1);
     EXPECT_EQ(terrain.lighting->cells, Shaded("world35/TerrainLight2.OZJ")->cells);
     EXPECT_EQ(terrain.attributes->cells, AttributesOf("world35/EncTerrain352.att")->cells);
@@ -1399,16 +1400,16 @@ TEST_F(EventPacketsTest, TheCrywolfStateReloadsTheLightAndTheAttributes)
     Applied(Events::CrywolfState{.state = 0, .stage = 5});
     EXPECT_EQ(terrain.lighting->cells, Shaded("world35/TerrainLight.OZJ")->cells);
     EXPECT_EQ(terrain.attributes->cells, plain->cells);
-    EXPECT_FALSE(Runtime().fatalDataMessage.has_value());
+    EXPECT_FALSE(world.FatalDataMessage().has_value());
 
     // Q-C1328: with the state already written, the load and 0x4033b0 are dropped; the session goes on.
     const std::string broken = Discarded(Events::CrywolfState{.state = 3, .stage = 2});
     EXPECT_NE(broken.find("Q-C1328"), std::string::npos) << broken;
-    EXPECT_EQ(Runtime().crywolf.state, 3);
-    EXPECT_EQ(Runtime().crywolf.stage, 2);
+    EXPECT_EQ(world.Crywolf().state, 3);
+    EXPECT_EQ(world.Crywolf().stage, 2);
     EXPECT_EQ(terrain.lighting->cells, Shaded("world35/TerrainLight.OZJ")->cells);
     EXPECT_EQ(terrain.attributes->cells, plain->cells);
-    EXPECT_EQ(Runtime().cameraTour.stage, 5);
+    EXPECT_EQ(world.CameraTour().stage, 5);
 }
 
 // In Lorencia and Devias BD 00 also reloads, from World1 and World3 (Q-C1340): TerrainLight1 is missing and leaves the
@@ -1419,16 +1420,16 @@ TEST_F(EventPacketsTest, TheCrywolfStateReloadsTheCurrentMapToo)
     {
         SCOPED_TRACE(map);
         world.CurrentMap() = Client::Maps::MapId{map};
-        Runtime().crywolf.state = 0;
-        Runtime().fatalDataMessage.reset();
+        world.Crywolf().state = 0;
+        world.FatalDataMessage().reset();
         LoadTheTerrain(static_cast<std::uint8_t>(map));
         // The copies, on the heap: the light takes 768 KB and the Windows stack is 1 MB.
         const auto lighting = std::make_unique<Client::Terrain::TerrainLighting>(*terrain.lighting);
         const auto attributes = std::make_unique<Client::Data::Terrain::TerrainAttributes>(*terrain.attributes);
         Applied(Events::CrywolfState{.state = 1, .stage = 0});
         const std::string folder = map == 0 ? "World1" : "World3";
-        ASSERT_TRUE(Runtime().fatalDataMessage.has_value());
-        EXPECT_EQ(*Runtime().fatalDataMessage, "Data\\" + folder + "\\TerrainLight1.OZJ - File not exist.");
+        ASSERT_TRUE(world.FatalDataMessage().has_value());
+        EXPECT_EQ(*world.FatalDataMessage(), "Data\\" + folder + "\\TerrainLight1.OZJ - File not exist.");
         EXPECT_EQ(terrain.lighting->cells, lighting->cells);
         EXPECT_EQ(terrain.attributes->cells, attributes->cells);
 
@@ -1436,7 +1437,7 @@ TEST_F(EventPacketsTest, TheCrywolfStateReloadsTheCurrentMapToo)
         Applied(Events::CrywolfState{.state = 0, .stage = 0});
         EXPECT_EQ(terrain.attributes->cells, attributes->cells);
     }
-    Runtime().crywolf.state = 0;
+    world.Crywolf().state = 0;
     dataRoot.clear();
     const std::string cut = Cut(Events::CrywolfState{.state = 1, .stage = 0});
     EXPECT_NE(cut.find("0x42ff81"), std::string::npos) << cut;
@@ -1445,18 +1446,18 @@ TEST_F(EventPacketsTest, TheCrywolfStateReloadsTheCurrentMapToo)
 // 0x42fdc0 (also the return to the selection): the interface globals to their initial value.
 TEST_F(EventPacketsTest, TheCrywolfInterfaceResetMatchesTheData)
 {
-    Client::Kernel::CrywolfInterface& ui = Runtime().crywolf.ui;
+    Client::Kernel::CrywolfInterface& ui = world.Crywolf().ui;
     ui.dwords6c73e0 = {1, 2, 3, 4, 5, 6};
     ui.dword6c73d4 = 0;
     ui.light = 3;
-    Runtime().crywolf.state = 2;
-    Runtime().crywolf.stage = 3;
-    Client::Events::Crywolf::In::ResetTheCrywolfInterface(Runtime());
+    world.Crywolf().state = 2;
+    world.Crywolf().stage = 3;
+    Client::Events::Crywolf::In::ResetTheCrywolfInterface(world);
     EXPECT_EQ(ui.dwords6c73e0, (std::array<std::int32_t, 6>{-1, 2, 3, 4, 5, 6}));
     EXPECT_EQ(ui.dword6c73d4, 0x64);
     EXPECT_EQ(ui.light, 0);
-    EXPECT_EQ(Runtime().crywolf.state, 0);
-    EXPECT_EQ(Runtime().crywolf.stage, 0);
+    EXPECT_EQ(world.Crywolf().state, 0);
+    EXPECT_EQ(world.Crywolf().stage, 0);
 }
 
 // ----- BD 02 to 0C: the Crywolf interface (GS 0.97 does not send them; the oracle is the client's ASM).
@@ -1470,9 +1471,9 @@ TEST_F(EventPacketsTest, TheCrywolfInterfacePacketsWriteOnAnyMap)
     {
         SCOPED_TRACE(map);
         world.CurrentMap() = Client::Maps::MapId{map};
-        Runtime().crywolf = {};
+        world.Crywolf() = {};
         Runtime().chaosMix.field7d2dc9d = 0;
-        Client::Kernel::CrywolfInterface& ui = Runtime().crywolf.ui;
+        Client::Kernel::CrywolfInterface& ui = world.Crywolf().ui;
         EXPECT_EQ(ui.altars, (std::array<std::uint8_t, 5>{2, 2, 2, 2, 2}));
         Applied(Events::CrywolfAltars{.light = 0x60, .altars = {0x11, 0x12, 1, 0x13, 0}});
         EXPECT_EQ(ui.light, 0x60);
@@ -1514,9 +1515,9 @@ TEST_F(EventPacketsTest, TheCrywolfTimerAndBossNeedTheDefenseInCrywolf)
         {
             SCOPED_TRACE(static_cast<int>(stage));
             world.CurrentMap() = Client::Maps::MapId{map};
-            Runtime().crywolf = {};
-            Runtime().crywolf.stage = stage;
-            Client::Kernel::CrywolfInterface& ui = Runtime().crywolf.ui;
+            world.Crywolf() = {};
+            world.Crywolf().stage = stage;
+            Client::Kernel::CrywolfInterface& ui = world.Crywolf().ui;
             tickCount = 0x12345;
             Applied(Events::CrywolfTimer{.value4 = 1, .minutes = 15});
             const bool timer = map == 34 && stage == 4;
@@ -1550,7 +1551,7 @@ TEST_F(EventPacketsTest, TheFailedCrywolfContractStandsTheHeroUp)
             Runtime() = WorldRuntime{};
             world.SetHero(0);
             world.CurrentMap() = Client::Maps::MapId{map};
-            Runtime().crywolf.stage = 3;
+            world.Crywolf().stage = 3;
             world.OwnCharacter().level = level;
             Hero().flags7c = 0x200001;
             const CrtRandom before = random;
@@ -1560,7 +1561,7 @@ TEST_F(EventPacketsTest, TheFailedCrywolfContractStandsTheHeroUp)
             EXPECT_EQ(random.State(), expected.State());
             EXPECT_EQ(world.OwnRecordDepth(), 0);
             EXPECT_EQ(Hero().flags7c, 1u);
-            const auto& ui = Runtime().crywolf.ui;
+            const auto& ui = world.Crywolf().ui;
             const bool shown = map == 34;
             EXPECT_EQ(ui.byte723a44, shown ? 2 : 0);
             EXPECT_EQ(std::string(ui.contractLines[0].data()),
@@ -1590,7 +1591,7 @@ TEST_F(EventPacketsTest, TheSignedCrywolfContractSitsTheHero)
         Runtime() = WorldRuntime{};
         world.SetHero(0);
         world.CurrentMap() = Client::Maps::MapId{map};
-        Runtime().crywolf.stage = 4;
+        world.Crywolf().stage = 4;
         Hero().flags7c = 1;
         Hero().angles.z = 90.0f;
         Hero().animation = {};
@@ -1598,7 +1599,7 @@ TEST_F(EventPacketsTest, TheSignedCrywolfContractSitsTheHero)
         const CrtRandom before = random;
         Applied(Events::CrywolfContract{.result = 1, .value = 0x13, .key = 0x140});
         EXPECT_EQ(random.State(), before.State());
-        const auto& ui = Runtime().crywolf.ui;
+        const auto& ui = world.Crywolf().ui;
         const bool shown = map == 34;
         EXPECT_EQ(ui.byte723a44, shown ? 2 : 0);
         EXPECT_EQ(std::string(ui.contractLines[0].data()), shown ? "contrato firmado" : "");
@@ -1615,13 +1616,13 @@ TEST_F(EventPacketsTest, TheSignedCrywolfContractSitsTheHero)
         SCOPED_TRACE(key);
         Runtime() = WorldRuntime{};
         world.CurrentMap() = Client::Maps::MapId{34};
-        Runtime().crywolf.stage = 3;
+        world.Crywolf().stage = 3;
         Hero().flags7c = 1;
         Hero().animation = {};
         worldPackets.clear();
         const std::string discarded = Discarded(Events::CrywolfContract{.result = 1, .value = 0x13, .key = key});
         EXPECT_NE(discarded.find("0x435aeb"), std::string::npos) << discarded;
-        const auto& ui = Runtime().crywolf.ui;
+        const auto& ui = world.Crywolf().ui;
         EXPECT_EQ(std::string(ui.contractLines[0].data()), "contrato firmado");
         EXPECT_EQ(std::string(ui.contractLines[1].data()), "altar tomado");
         EXPECT_EQ(ui.altars, (std::array<std::uint8_t, 5>{2, 2, 2, 2, 2}));
@@ -1669,8 +1670,8 @@ TEST_F(EventPacketsTest, TheTruncatedCrywolfEffectIsDiscardedBeforeReadingItsDir
 TEST_F(EventPacketsTest, TheEventTimeIsKept)
 {
     Applied(Events::EventTime{.value4 = 2, .value6 = 0x0e10});
-    EXPECT_EQ(Runtime().guildBattle.timeKind, 2);
-    EXPECT_EQ(Runtime().guildBattle.timeValue, 0x0e10);
+    EXPECT_EQ(world.GuildBattle().timeKind, 2);
+    EXPECT_EQ(world.GuildBattle().timeValue, 0x0e10);
 }
 
 // 0x4d9f00: the two names with their '\0', the points and the active match with pkt[0xc] other than 0xff; then the
@@ -1694,7 +1695,7 @@ TEST_F(EventPacketsTest, TheSoccerScoreSharesTheWarPointsAndEmitsOnTheRawHeroCel
     EXPECT_EQ(effect.life, 75);
     EXPECT_EQ(effect.light, glm::vec3(1));
     EXPECT_EQ(random.State(), before);
-    const auto& soccer = Runtime().guildBattle.soccer;
+    const auto& soccer = world.GuildBattle().soccer;
     EXPECT_EQ(std::string(soccer.firstName.data()), "Azulesxy");
     EXPECT_EQ(std::string(soccer.secondName.data()), "Rojo");
     EXPECT_TRUE(soccer.active);
@@ -1715,7 +1716,7 @@ TEST_F(EventPacketsTest, TheGuildOutcomePublishesOnlyTheNativeThreeKinds)
                                           .secondScore = 0x5678};
     const auto before = random.State();
     Applied(outcome);
-    const auto& kept = Runtime().guildBattle.guildWarOutcome;
+    const auto& kept = world.GuildBattle().guildWarOutcome;
     EXPECT_EQ(kept.present, 2);
     EXPECT_EQ(kept.firstName, outcome.firstName);
     EXPECT_EQ(kept.secondName, outcome.secondName);

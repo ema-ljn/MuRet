@@ -9,7 +9,6 @@
 #include "Data/Terrain/TerrainAttributes.h"
 #include "Data/Terrain/TerrainGrid.h"
 #include "Events/Crywolf/CameraTour.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Maps/MapId.h"
 #include "Math/X87.h"
@@ -70,7 +69,6 @@ std::uint8_t HeroCellAttribute(Kernel::ActorState& hero, const Data::Terrain::Te
 Render::Camera3D CameraOfTheFrame(GameFrame& frame, Render::Frame::SceneCanvas& canvas, int frames)
 {
     Kernel::WorldState& world = *frame.context.world;
-    const Kernel::WorldRuntime& runtime = world.Runtime();
     Kernel::ActorState& hero = world.Hero();
     Camera::GameCameraInput& input = CameraInputState(frame);
     // What 0x635ae0 reads from the globals: the published hero (0x743a170), the world (0x6c9dd0) and the world clock
@@ -84,7 +82,7 @@ Render::Camera3D CameraOfTheFrame(GameFrame& frame, Render::Frame::SceneCanvas& 
         static_cast<float>(std::chrono::duration_cast<std::chrono::milliseconds>(canvas.frameClock).count());
     // 0x635ead and 0x637324: 0x4033d0 on [0x6e5904] and, if true, 0x4034b0. Nothing between the camera and the world
     // center touches the tour: both read it the same.
-    const Kernel::CameraTour& tour = runtime.cameraTour;
+    const Kernel::CameraTour& tour = world.CameraTour();
     input.tour = Events::Crywolf::CameraTourRunning(tour)
                      ? std::optional(Camera::GameCameraTour{tour.position, tour.level})
                      : std::nullopt;

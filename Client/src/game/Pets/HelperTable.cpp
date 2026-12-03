@@ -26,7 +26,6 @@
 #include "Pets/PetHelperSteps.h"
 #include "Pets/TransitionRaven.h"
 #include "Kernel/SceneId.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/ChaosCastleAlpha.h"
 #include "Kernel/JointRequest.h"
@@ -716,8 +715,7 @@ constexpr std::uint8_t ShownInTheSiege = 1;
 
 bool HiddenInTheSiege(const Kernel::WorldState& world, std::size_t rider)
 {
-    const Kernel::WorldRuntime& runtime = world.Runtime();
-    if (rider >= CharacterTableSlots || rider == world.HeroIndex() || !runtime.castleFlags.siegeActive)
+    if (rider >= CharacterTableSlots || rider == world.HeroIndex() || !world.CastleFlags().siegeActive)
     {
         return false;
     }

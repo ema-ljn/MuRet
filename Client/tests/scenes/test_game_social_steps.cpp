@@ -164,7 +164,7 @@ TEST_P(GameSocialStepsTest, AClosedTradeOnlyDrawsItsQuery)
 TEST_P(GameSocialStepsTest, TheOkButtonTogglesTheOwnOk)
 {
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61, 0x186).HasValue());
-    const Client::Kernel::TradeState& trade = Runtime().trade;
+    const Client::Kernel::TradeState& trade = m_world->Trade();
     EXPECT_EQ(trade.ownOk, 1);
     EXPECT_EQ(trade.changed, 1);
     ASSERT_EQ(m_requests.sent.size(), 1u);
@@ -172,7 +172,7 @@ TEST_P(GameSocialStepsTest, TheOkButtonTogglesTheOwnOk)
     EXPECT_EQ(m_requests.sent[0].bytes, (std::vector<std::uint8_t>{0xc1, 0x04, 0x3c, 0x01}));
     EXPECT_EQ(Draws(), 1 + 2);
     EXPECT_FALSE(m_world->Mouse().pendingClick);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
 
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61 + 0x17, 0x186 + 0x17).HasValue());
     EXPECT_EQ(trade.ownOk, 0);
@@ -184,12 +184,12 @@ TEST_P(GameSocialStepsTest, TheOkButtonTogglesTheOwnOk)
 // 0x94) and nothing goes out.
 TEST_P(GameSocialStepsTest, AChangedGridWarnsInsteadOfOk)
 {
-    Runtime().trade.changed = 1;
+    m_world->Trade().changed = 1;
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61, 0x186).HasValue());
     EXPECT_TRUE(m_requests.sent.empty());
-    EXPECT_EQ(Runtime().trade.ownOk, 0);
-    EXPECT_EQ(Runtime().trade.warningKind, 3);
-    EXPECT_EQ(Runtime().trade.warningByte, 0xff);
+    EXPECT_EQ(m_world->Trade().ownOk, 0);
+    EXPECT_EQ(m_world->Trade().warningKind, 3);
+    EXPECT_EQ(m_world->Trade().warningByte, 0xff);
     EXPECT_EQ(m_world->Dialogs().current, 0x94);
 }
 
@@ -197,13 +197,13 @@ TEST_P(GameSocialStepsTest, AChangedGridWarnsInsteadOfOk)
 // blocks it too.
 TEST_P(GameSocialStepsTest, TheOkWaitsAndSkipsTheCursorItem)
 {
-    Runtime().trade.okWait = 2;
+    m_world->Trade().okWait = 2;
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61, 0x186).HasValue());
-    EXPECT_EQ(Runtime().trade.okWait, 1);
+    EXPECT_EQ(m_world->Trade().okWait, 1);
     EXPECT_TRUE(m_requests.sent.empty());
     EXPECT_TRUE(m_world->Mouse().pendingClick);
     ASSERT_TRUE(StepTheTrade(0x104 + 0x61, 0x186).HasValue());
-    EXPECT_EQ(Runtime().trade.okWait, 0);
+    EXPECT_EQ(m_world->Trade().okWait, 0);
     EXPECT_EQ(m_requests.sent.size(), 1u);
 
     m_world->Cursor().count = 1;
@@ -222,8 +222,8 @@ TEST_P(GameSocialStepsTest, TheMoneyButtonOpensTheMoneyDialog)
     EXPECT_FALSE(m_world->GameUi().chatOpen);
     EXPECT_EQ(m_world->ChatInput().moneyField, 1);
     EXPECT_EQ(m_world->ChatInput().typedMoney, 0);
-    EXPECT_EQ(Runtime().trade.field78abacc, 2);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(m_world->Trade().field78abacc, 2);
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_FALSE(m_world->Mouse().pendingClick);
     EXPECT_TRUE(m_requests.sent.empty());
 }
@@ -231,9 +231,9 @@ TEST_P(GameSocialStepsTest, TheMoneyButtonOpensTheMoneyDialog)
 // 0x5ed4cc..0x5ed936: cancel clears 0x78abaa5 and sends the C1 03 3D in C3; the GS's 3D closes the window.
 TEST_P(GameSocialStepsTest, TheCancelButtonSendsTheCancel)
 {
-    Runtime().trade.changed = 1;
+    m_world->Trade().changed = 1;
     ASSERT_TRUE(StepTheTrade(0x104 + 0x89, 0x186).HasValue());
-    EXPECT_EQ(Runtime().trade.changed, 0);
+    EXPECT_EQ(m_world->Trade().changed, 0);
     ASSERT_EQ(m_requests.sent.size(), 1u);
     EXPECT_TRUE(m_requests.sent[0].encrypted);
     EXPECT_EQ(m_requests.sent[0].bytes, (std::vector<std::uint8_t>{0xc1, 0x03, 0x3d}));
@@ -249,7 +249,7 @@ TEST_P(GameSocialStepsTest, TheDuelRequestAnswersYesOrNo)
     ASSERT_TRUE(StepTheDuel(0xed, 0xfa).HasValue());
     EXPECT_TRUE(m_requests.sent.empty());
 
-    Client::Kernel::DuelState& duel = Runtime().duel;
+    Client::Kernel::DuelState& duel = m_world->Duel();
     duel.rivalKey = 0x0102;
     const std::string_view rival = "Brezal";
     for (std::size_t at = 0; at < rival.size(); ++at)
@@ -314,7 +314,7 @@ TEST_P(GameSocialStepsTest, TheSessionClosesBothGuildWindows)
     const auto second = panels.Close(Client::Ui::SecondGuildPanel);
     ASSERT_TRUE(second.HasValue()) << second.Error();
     EXPECT_EQ(delegated.secondGuild, 0);
-    EXPECT_EQ(Runtime().lastSoundId, Client::Audio::SoundId{0x1c});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0x1c});
     ASSERT_EQ(m_requests.guild.size(), 1u);
     EXPECT_FALSE(m_requests.guild[0].encrypted);
     EXPECT_EQ(m_requests.guild[0].bytes, (std::vector<std::uint8_t>{0xc1, 0x04, 0x54, 0x00}));

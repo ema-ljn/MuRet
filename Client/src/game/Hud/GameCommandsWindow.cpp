@@ -366,7 +366,6 @@ Core::Expected<void, std::string> CommandATrade(const Ui::GameUiContext& context
                                                 std::size_t index)
 {
     Kernel::WorldState& world = context.world;
-    Kernel::WorldRuntime& runtime = world.Runtime();
     Ui::DelegatedPanels& delegated = world.Panels().delegated;
     std::uint16_t level = 0;
     {
@@ -375,7 +374,7 @@ Core::Expected<void, std::string> CommandATrade(const Ui::GameUiContext& context
     }
     if (level < Chat::DefaultTradeLevel)
         return Refuse(chat, delegated.commandsWindow, Chat::TradeLevelText, Ui::SystemMessage, "0x406476");
-    if (Kernel::HasShopTitle(runtime.personalShop, index))
+    if (Kernel::HasShopTitle(world.PersonalShop(), index))
         return Refuse(chat, delegated.commandsWindow, PersonalShopText, Ui::ErrorMessage, "0x4064b6");
     const Social::SocialRequestContext requests{
         .world = world, .random = context.random, .texts = *chat.texts, .send = chat.send};
@@ -438,11 +437,10 @@ Core::Expected<void, std::string> CommandAWhisper(const Ui::GameUiContext& conte
 Core::Expected<void, std::string> CommandADuel(const Ui::GameUiContext& context, const Chat::GameChatContext& chat,
                                                std::size_t index)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Kernel::ActorState& target = context.world.Actors()[index];
     const Social::SocialRequestContext requests{
         .world = context.world, .random = context.random, .texts = *chat.texts, .send = chat.send};
-    const std::uint8_t active = runtime.duel.active;
+    const std::uint8_t active = context.world.Duel().active;
     if (active == 0)
         return Social::SendInC3(requests, Protocol::Social::WriteDuelStart(target.key, target.name), "0x4079b3");
     if (active == 1 && Social::IsTheDuelRival(context.world, index))
@@ -461,7 +459,7 @@ Core::Expected<void, std::string> CommandAGuildJoin(const Ui::GameUiContext& con
     if (context.world.Hero().guildStatus != NoGuildStatus)
         return Refuse(chat, context.world.Panels().delegated.commandsWindow, InAGuildText, Ui::SystemMessage,
                       "0x4085ec");
-    if (!runtime.drawingEnabled)
+    if (!context.world.DrawingEnabled())
         return {};
     const std::uint16_t key = context.world.Actors()[index].key;
     runtime.guild.requester = static_cast<std::int16_t>(key);
@@ -855,7 +853,7 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RequestAGuildJoin(const Ch
     auto found = Social::TheOneToAsk(requests, "0x573fbb");
     if (!found.HasValue())
         return Core::Unexpected(found.Error());
-    if (!found.Value() || !runtime.drawingEnabled)
+    if (!found.Value() || !world.DrawingEnabled())
         return Chat::ChatCommandOutcome{.handled = true, .notices = {}};
     const std::uint16_t key = world.Actors()[*found.Value()].key;
     runtime.guild.requester = static_cast<std::int16_t>(key);

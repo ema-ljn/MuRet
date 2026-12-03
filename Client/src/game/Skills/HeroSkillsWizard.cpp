@@ -130,7 +130,7 @@ class WizardBranch
 {
 public:
     WizardBranch(Kernel::ActorState& hero, std::uint8_t skill, const HeroSkillContext& context)
-        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world), m_runtime(context.world.Runtime()),
+        : m_hero(hero), m_skill(skill), m_context(context), m_world(context.world),
           m_state(context.world.Runtime().movement)
     {
     }
@@ -164,7 +164,6 @@ private:
     std::uint8_t m_skill;
     const HeroSkillContext& m_context;
     Kernel::WorldState& m_world;
-    Kernel::WorldRuntime& m_runtime;
     Movement::GameMovementState& m_state;
     Kernel::CharacterClass m_class = Kernel::CharacterClass::DarkWizard;
     bool m_aimed = false;
@@ -172,7 +171,7 @@ private:
 
 Core::Expected<Kernel::ActorState*, std::string> WizardBranch::ChosenActor(std::string_view where) const
 {
-    const std::int32_t chosen = m_runtime.selectedTargets[2];
+    const std::int32_t chosen = m_world.SelectedTargets()[2];
     if (chosen < 0 || static_cast<std::size_t>(chosen) >= m_world.Actors().size())
         return Core::Unexpected(std::format("{}: el elegido {} está fuera del pool", where, chosen));
     return &m_world.Actors()[static_cast<std::size_t>(chosen)];
@@ -223,7 +222,7 @@ Core::Expected<bool, std::string> WizardBranch::PassesTheHead()
     {
         if (charged)
         {
-            Ui::GameUiState& ui = m_runtime.ui;
+            Ui::GameUiState& ui = m_world.GameUi();
             ui.rightReleased = false;
             ui.rightClick = false;
             ui.rightDown = false;
@@ -306,7 +305,7 @@ Core::Expected<void, std::string> WizardBranch::ShootTheCharge()
     if (!IsPlayer(m_hero))
         return {};
     const auto chosenKey =
-        Combat::ChosenKeyOf(m_world, SlotOf(m_world, m_hero), m_runtime.selectedTargets[2], m_context.controlDown);
+        Combat::ChosenKeyOf(m_world, SlotOf(m_world, m_hero), m_world.SelectedTargets()[2], m_context.controlDown);
     if (!chosenKey.HasValue())
         return Core::Unexpected(chosenKey.Error());
     const std::uint16_t key =
@@ -326,7 +325,7 @@ Core::Expected<void, std::string> WizardBranch::ShootTheCharge()
 // and it continues like the others (0x58c15e).
 Core::Expected<void, std::string> WizardBranch::RaiseTheSoulBarrier()
 {
-    const std::int32_t chosen = m_runtime.selectedTargets[2];
+    const std::int32_t chosen = m_world.SelectedTargets()[2];
     if (chosen == -1)
     {
         if (auto sent = SendTheMagicAttack(m_context.playerKey, "0x58ba54"); !sent.HasValue())
@@ -339,7 +338,7 @@ Core::Expected<void, std::string> WizardBranch::RaiseTheSoulBarrier()
             return Core::Unexpected(target.Error());
         if (target.Value()->byte88 != PlayerObject)
         {
-            m_runtime.selectedTargets[4] = -1;
+            m_world.SelectedTargets()[4] = -1;
             return {};
         }
         // 0x58b06e: 0x59e680, the chosen target's name among the party's (0x77f3cd0, in steps of 0x24); outside it or
@@ -380,7 +379,7 @@ Core::Expected<void, std::string> WizardBranch::CastAround(std::uint8_t action, 
         return {};
     if (!HasTheSilentName(m_world))
     {
-        m_context.world.Runtime().lastShotSkill = m_skill;
+        m_context.world.LastShotSkill() = m_skill;
         const SkillCell cell = ReadTheHeroCell(m_hero, m_context);
         const auto direction = DirectionOf(m_hero, where);
         if (!direction.HasValue())
@@ -422,9 +421,9 @@ Core::Expected<void, std::string> WizardBranch::CastTheSkill4c()
     if (!casts)
     {
         // 0x58ebaa..0x58eca3.
-        if (m_runtime.selectedTargets[2] == -1)
+        if (m_world.SelectedTargets()[2] == -1)
         {
-            m_runtime.selectedTargets[4] = -1;
+            m_world.SelectedTargets()[4] = -1;
             return {};
         }
         // 0x58ec44..0x58ec5a: FMUL and FSTP to a float on the stack.
@@ -440,7 +439,7 @@ Core::Expected<void, std::string> WizardBranch::CastTheSkill4c()
     const auto relative = RelativeTargetCell(m_hero.position.x, m_hero.position.y, *wholeX, *wholeY);
     if (!relative)
         return Core::Unexpected(std::string("0x58dd70: un ftol de la celda relativa de la 0x4c fuera de su perfil"));
-    const std::int32_t chosen = m_runtime.selectedTargets[2];
+    const std::int32_t chosen = m_world.SelectedTargets()[2];
     if (chosen == -1)
     {
         m_hero.skillTarget4c = -1;
@@ -459,7 +458,7 @@ Core::Expected<void, std::string> WizardBranch::CastTheSkill4c()
     m_hero.skillTarget4c = chosen;
     if (!HasTheSilentName(m_world))
     {
-        m_context.world.Runtime().lastShotSkill = m_skill;
+        m_context.world.LastShotSkill() = m_skill;
         const SkillCell cell = ReadTheHeroCell(m_hero, m_context);
         const auto direction = DirectionOf(m_hero, "0x58e232");
         if (!direction.HasValue())
@@ -485,7 +484,7 @@ Core::Expected<void, std::string> WizardBranch::CastTheSkill4c()
 // 0x58c15e..0x58ef17: the others by reach.
 Core::Expected<void, std::string> WizardBranch::UseByReach()
 {
-    const std::int32_t chosen = m_runtime.selectedTargets[2];
+    const std::int32_t chosen = m_world.SelectedTargets()[2];
     if (chosen != -1)
     {
         // 0x58c16e..0x58c1b1.
@@ -529,7 +528,7 @@ Core::Expected<void, std::string> WizardBranch::UseByReach()
     if (!seen)
         return UseTheWizardOnly();
     // 0x58eeb8..0x58eecc.
-    if (m_runtime.selectedTargets[2] != -1)
+    if (m_world.SelectedTargets()[2] != -1)
     {
         const auto attackable = Attackable();
         if (!attackable.HasValue())
@@ -568,7 +567,7 @@ Core::Expected<void, std::string> WizardBranch::CastTheMagicKey()
 {
     if (!HasTheSilentName(m_world))
     {
-        m_context.world.Runtime().lastShotSkill = m_skill;
+        m_context.world.LastShotSkill() = m_skill;
         const SkillCell cell = ReadTheHeroCell(m_hero, m_context);
         const auto direction = DirectionOf(m_hero, "0x58f371");
         if (!direction.HasValue())
@@ -602,7 +601,7 @@ Core::Expected<void, std::string> WizardBranch::CastTheFlame()
 {
     if (!HasTheSilentName(m_world))
     {
-        m_context.world.Runtime().lastShotSkill = m_skill;
+        m_context.world.LastShotSkill() = m_skill;
         const auto cell = AttackCellOf(m_hero, "0x590d01");
         if (!cell.HasValue())
             return Core::Unexpected(cell.Error());
@@ -636,7 +635,7 @@ Core::Expected<void, std::string> WizardBranch::CastAtTheWeaponTarget()
     }
     if (!HasTheSilentName(m_world))
     {
-        m_context.world.Runtime().lastShotSkill = m_skill;
+        m_context.world.LastShotSkill() = m_skill;
         const auto cell = AttackCellOf(m_hero, "0x591a6c");
         if (!cell.HasValue())
             return Core::Unexpected(cell.Error());
@@ -704,13 +703,13 @@ Core::Expected<void, std::string> WizardBranch::Teleport()
 // 0x5925d9..0x593050: Teleport Ally (0xf) of the chosen target to a free cell next to the hero.
 Core::Expected<void, std::string> WizardBranch::TeleportTheAlly()
 {
-    if (m_runtime.selectedTargets[2] == -1)
+    if (m_world.SelectedTargets()[2] == -1)
         return {};
     const auto chosen = ChosenActor("0x59266d");
     if (!chosen.HasValue())
         return Core::Unexpected(chosen.Error());
     Kernel::ActorState& target = *chosen.Value();
-    if (m_runtime.castleFlags.siegeActive)
+    if (m_world.CastleFlags().siegeActive)
     {
         // 0x5925f3..0x5926c8: the siege post (+0x360) of the published hero and of the hero, in the same pair.
         const std::uint8_t published = m_world.Hero().byte360;

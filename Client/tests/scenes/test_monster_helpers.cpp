@@ -23,7 +23,6 @@
 #include "Kernel/ActorState.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Assets/FaunaModels.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
 #include "Particles/ParticleOwner.h"
@@ -142,7 +141,7 @@ protected:
 
     void Name(std::string_view name, std::uint32_t bone)
     {
-        Client::Actors::NameABone(m_world->Runtime(), Slot, name, bone);
+        Client::Actors::NameABone(*m_world, Slot, name, bone);
     }
 
     MonsterHelperPass Pass(std::int32_t map, CrtRandom& random, bool originalFrame = true)
@@ -171,7 +170,7 @@ protected:
 
     std::optional<Client::Audio::SoundId> Sound() const
     {
-        return m_world->Runtime().lastSoundId;
+        return m_world->LastSoundId();
     }
 
     // 0x53fe70's table full: the original creates nothing and draws no rand().
@@ -344,7 +343,7 @@ TEST_F(MonsterHelpersTest, The1a3AttackSoundsOnceUntilItRests)
     EXPECT_EQ(Sound(), Client::Audio::SoundId{0x1f7 + (CrtRandom(5).Next() & 1)});
     EXPECT_EQ(random.State(), AfterDraws(5, 1).State());
 
-    m_world->Runtime().lastSoundId.reset();
+    m_world->LastSoundId().reset();
     ASSERT_TRUE(Client::Monsters::Drawing::DrawTheEffectsOf1a3To1a9(pass).HasValue());
     EXPECT_FALSE(Sound().has_value());
     EXPECT_EQ(random.State(), AfterDraws(5, 1).State());
@@ -397,7 +396,7 @@ TEST_F(MonsterHelpersTest, The1a4AndThe1a6DieInStones)
         for (const bool original : {true, false})
         {
             SCOPED_TRACE(original);
-            m_world->Runtime().lastSoundId.reset();
+            m_world->LastSoundId().reset();
             ActorState& actor = Monster(death.type, 6);
             CrtRandom random(calm);
             MonsterHelperPass pass = Pass(Lorencia, random, original);
@@ -516,7 +515,7 @@ TEST_F(MonsterHelpersTest, The1a4LeavesFantasAndSmokesOnItsBones)
     for (const std::int32_t map : {Lorencia, Devias})
     {
         SCOPED_TRACE(map);
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         Monster(0x1a4, 2);
         CrtRandom full(growl);
         MonsterHelperPass crowded = Pass(map, full);
@@ -560,7 +559,7 @@ TEST_F(MonsterHelpersTest, The1a4StrikesTheGroundUnderItsHandAndItsVictims)
             effect.alive = false;
         for (auto& joint : m_world->DrawTail().joints)
             joint.alive = false;
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         FillParticles();
         ActorState& actor = Monster(0x1a4, 3, 9.0f);
         actor.subtype = 0;
@@ -673,7 +672,7 @@ TEST_F(MonsterHelpersTest, The1a4AttackBurstKeepsItsRandomsAndSoundWithThePartic
         SCOPED_TRACE(frame);
         ActorState& actor = Monster(0x1a4, 4, frame);
         actor.subtype = 0;
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         CrtRandom random(quiet);
         MonsterHelperPass pass = Pass(Lorencia, random);
         const auto drawn = Client::Monsters::Drawing::DrawTheEffectsOf1a3To1a9(pass);
@@ -1016,7 +1015,7 @@ TEST_F(MonsterHelpersTest, The1a9AttackMarksItsFirstFrame)
     for (auto& particle : m_particles->All())
         particle.alive = false;
     // The second time, with +4 at 1, neither the effect nor the sound; the same two particles.
-    m_world->Runtime().lastSoundId.reset();
+    m_world->LastSoundId().reset();
     random = CrtRandom(1);
     const auto drawn = Client::Monsters::Drawing::DrawTheEffectsOf1a3To1a9(pass);
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
@@ -1095,7 +1094,7 @@ TEST_F(MonsterHelpersTest, TheCrywolfMonstersSoundByAction)
     actor.type = 0x1b5;
     actor.animation.action = 4;
     actor.subtype = 0;
-    m_world->Runtime().lastSoundId.reset();
+    m_world->LastSoundId().reset();
     ASSERT_TRUE(Client::Monsters::Drawing::DrawTheCrywolfEffectsOf1abTo208(pass).HasValue());
     EXPECT_EQ(Sound(), Client::Audio::SoundId{0x241});
     EXPECT_EQ(actor.subtype, 0);
@@ -1656,7 +1655,7 @@ TEST_F(MonsterHelpersTest, The1b6FollowsItsTailWithAFullTable)
         actor.animation.action = 3;
         actor.animation.frame = 8.0f;
         actor.subtype = 0;
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         CrtRandom swing(11);
         MonsterHelperPass third = Pass(map, swing);
         ASSERT_TRUE(Client::Monsters::Drawing::DrawTheMonsterHelpers(third).HasValue());
@@ -1714,7 +1713,7 @@ TEST_F(MonsterHelpersTest, The1b7MistsItsArmsAndHeadAndWavesItsArm)
         SCOPED_TRACE(testing::Message() << int{value.action} << " " << value.frame);
         ClearParticles();
         m_sprites.Clear();
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         ActorState& actor = Monster(0x1b7, value.action, value.frame);
         actor.subtype = 0;
         actor.attackTarget = 0x190;
@@ -1741,7 +1740,7 @@ TEST_F(MonsterHelpersTest, The1b8SparksGreenAtItsHead)
         SCOPED_TRACE(map);
         ClearParticles();
         m_sprites.Clear();
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         ActorState& actor = Monster(0x1b8, 3);
         actor.subtype = 0;
         CrtRandom random(21);
@@ -1779,7 +1778,7 @@ TEST_F(MonsterHelpersTest, The1baSparksAtItsHornsAndSmokesAtItsFoot)
         SCOPED_TRACE(static_cast<int>(action));
         ClearParticles();
         m_sprites.Clear();
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         ActorState& actor = Monster(0x1ba, action);
         actor.subtype = 0;
         actor.angles = {0.0f, 0.0f, 45.0f};
@@ -1834,7 +1833,7 @@ TEST_F(MonsterHelpersTest, The1bbLightsAFantaInEachHand)
         SCOPED_TRACE(testing::Message() << static_cast<int>(value.action) << " " << value.frame);
         ClearParticles();
         m_sprites.Clear();
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         Monster(0x1bb, value.action, value.frame).subtype = 0;
         CrtRandom random(21);
         MonsterHelperPass pass = Pass(Lorencia, random);
@@ -1903,7 +1902,7 @@ TEST_F(MonsterHelpersTest, The1b7To1bbFollowTheirTailWithAFullTable)
         {
             SCOPED_TRACE(testing::Message() << value.type << " " << value.frame << " " << map);
             m_sprites.Clear();
-            m_world->Runtime().lastSoundId.reset();
+            m_world->LastSoundId().reset();
             ActorState& actor = Monster(value.type, value.action, value.frame);
             actor.subtype = 0;
             actor.attackTarget = 0x18f;

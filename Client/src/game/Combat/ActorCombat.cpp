@@ -407,7 +407,7 @@ std::optional<Sound::ModelSounds> SoundsOf(const Kernel::ActorState& actor, cons
 {
     if (context.modelSounds)
         return context.modelSounds(actor.type);
-    return Sound::WrittenSounds(context.world.Runtime().modelSounds, actor.type);
+    return Sound::WrittenSounds(context.world.ModelSounds(), actor.type);
 }
 
 void AttackSound(const Kernel::ActorState& actor, const ActorCombatContext& context)

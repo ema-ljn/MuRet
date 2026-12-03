@@ -12,7 +12,6 @@
 #include "Actors/ActorActions.h"
 #include "Sound/MonsterSounds.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Particles/Particles.h"
 #include "Audio/SoundId.h"
@@ -93,9 +92,8 @@ void HitSound(const Kernel::ActorState& actor, const Kernel::WorldEntryResources
     // model without a table or not loaded); at −1, no sound and no rand(). Otherwise rand() & 1 picks +0xae or +0xb0,
     // and the sound is that WORD + 0xd2, + 5 with subtype 9.
     constexpr std::size_t HitSoundWord = 2;
-    if (const auto drawn =
-            Sound::DrawModelSound(Sound::WrittenSounds(resources.world.Runtime().modelSounds, actor.type), HitSoundWord,
-                                  actor.subtype, resources.cloth.random))
+    if (const auto drawn = Sound::DrawModelSound(Sound::WrittenSounds(resources.world.ModelSounds(), actor.type),
+                                                 HitSoundWord, actor.subtype, resources.cloth.random))
         requestSound(Audio::SoundId{*drawn});
 }
 // 0x4f55bb..0x4f5649: five attempts, even with the pool full, and the sound after all of them.

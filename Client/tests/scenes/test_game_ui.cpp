@@ -176,12 +176,12 @@ TEST(GameUiTest, EscapeOpensTheMenuWithTheTwoQueriesOfThePanelKey)
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(tested.random.State(), expected.State());
     EXPECT_EQ(tested.world.Dialogs().current, Client::Ui::EscapeMenuDialog);
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
     // The latch does not let the same Esc be read twice.
-    tested.world.Runtime().lastSoundId.reset();
+    tested.world.LastSoundId().reset();
     ASSERT_TRUE(tested.Dialogs().HasValue());
     EXPECT_EQ(tested.world.Dialogs().current, Client::Ui::EscapeMenuDialog);
-    EXPECT_FALSE(tested.world.Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(tested.world.LastSoundId().has_value());
 }
 
 TEST(GameUiTest, EscapeClosesTheMenuWithoutQueries)
@@ -193,7 +193,7 @@ TEST(GameUiTest, EscapeClosesTheMenuWithoutQueries)
     ASSERT_TRUE(tested.Dialogs().HasValue());
     EXPECT_EQ(tested.random.State(), before);
     EXPECT_EQ(tested.world.Dialogs().current, 0);
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
 }
 
 TEST(GameUiTest, TheMenuStepsWithTheUiBlockAndKeepsTheMouse)
@@ -209,7 +209,6 @@ TEST(GameUiTest, TheMenuStepsWithTheUiBlockAndKeepsTheMouse)
 TEST(GameUiTest, TheLastMenuButtonGoesBackToTheGame)
 {
     SteppingUi tested;
-    auto& runtime = tested.world.Runtime();
     tested.world.Dialogs().current = Client::Ui::EscapeMenuDialog;
     tested.world.Mouse().updateTime = 3;
     tested.Click();
@@ -218,7 +217,7 @@ TEST(GameUiTest, TheLastMenuButtonGoesBackToTheGame)
     EXPECT_FALSE(tested.world.Mouse().pendingClick);
     EXPECT_EQ(tested.world.Mouse().updateTime, 0);
     EXPECT_EQ(tested.world.Mouse().updateTimeMax, 6);
-    EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
 }
 
 TEST(GameUiTest, TheLetterIOpensTheInventory)
@@ -310,19 +309,18 @@ TEST(GameUiTest, TheCrywolfResultsTakeEveryClickOnlyInCrywolf)
             // On the heap: with the one below there would be two WorldState on Windows' 1 MB stack.
             const auto owned = std::make_unique<SteppingUi>();
             SteppingUi& tested = *owned;
-            Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
             tested.world.CurrentMap() = Client::Maps::MapId{map};
-            runtime.crywolf.ui.byte723bf9 = 1;
+            tested.world.Crywolf().ui.byte723bf9 = 1;
             tested.Click();
             ASSERT_TRUE(tested.Step(x, y).HasValue());
             const bool crywolf = map == CrywolfMap;
-            EXPECT_EQ(runtime.crywolf.ui.dwords723bdc[0], crywolf && pushed ? 5 : 0);
+            EXPECT_EQ(tested.world.Crywolf().ui.dwords723bdc[0], crywolf && pushed ? 5 : 0);
             if (crywolf)
             {
                 EXPECT_FALSE(tested.world.Mouse().leftHeld);
                 EXPECT_FALSE(tested.world.Mouse().pendingClick);
             }
-            EXPECT_EQ(runtime.crywolf.ui.byte723bf9, 1);
+            EXPECT_EQ(tested.world.Crywolf().ui.byte723bf9, 1);
         }
     }
     // Without the results, the click goes on.
@@ -331,13 +329,13 @@ TEST(GameUiTest, TheCrywolfResultsTakeEveryClickOnlyInCrywolf)
     tested.Click();
     ASSERT_TRUE(tested.Step(320, 310).HasValue());
     EXPECT_TRUE(tested.world.Mouse().leftHeld);
-    EXPECT_EQ(tested.world.Runtime().crywolf.ui.dwords723bdc[0], 0);
+    EXPECT_EQ(tested.world.Crywolf().ui.dwords723bdc[0], 0);
     // The contract's window 1 (0x435c5c, Events/Crywolf/CrywolfContract) also keeps the click, only in the 34.
-    tested.world.Runtime().crywolf.ui.byte723a44 = 1;
+    tested.world.Crywolf().ui.byte723a44 = 1;
     tested.Click();
     ASSERT_TRUE(tested.Step(320, 310).HasValue());
     EXPECT_FALSE(tested.world.Mouse().leftHeld);
-    EXPECT_EQ(tested.world.Runtime().crywolf.ui.byte723a44, 1);
+    EXPECT_EQ(tested.world.Crywolf().ui.byte723a44, 1);
     // Another click needs the button released first (0x4b3ce3).
     tested.world.CurrentMap() = Client::Maps::MapId{2};
     Client::Kernel::LatchTheLeftButton(tested.world.Mouse(), false, false);
@@ -418,7 +416,7 @@ TEST(GameUiTest, TheQuickSlotKeysUseTheirPotions)
         ASSERT_EQ(sink.sent.size(), 1u);
         const auto packet = Client::Protocol::Items::WriteUseItem(sink.sent.front());
         EXPECT_TRUE(SameBytes(Xor32Decode(packet.packet).Bytes(), Bytes({0xc1, 0x06, 0x26, 9 + 12, 0, 0})));
-        EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{slot.sound});
+        EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{slot.sound});
         EXPECT_EQ(tested.Ui().field5767954, 10);
 
         Release(tested.input, slot.key);
@@ -477,7 +475,7 @@ TEST(GameUiTest, TheRightClickOnAQuickSlotUsesItsItem)
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     ASSERT_EQ(sink.sent.size(), 1u);
     EXPECT_EQ(sink.sent.front().slot, 12);
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x20});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x20});
     EXPECT_FALSE(tested.Ui().rightClick);
 }
 
@@ -581,7 +579,7 @@ TEST(GameUiTest, TheClickOnTheListChoosesTheSkillAndClosesIt)
     ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
     EXPECT_EQ(tested->world.Actors()[0].skillIndex, 4);
     EXPECT_EQ(tested->Ui().skillListOpen, 0);
-    EXPECT_EQ(tested->world.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested->world.LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_FALSE(tested->world.Mouse().pendingClick);
     EXPECT_EQ(tested->world.Mouse().updateTimeMax, 6);
 }
@@ -808,7 +806,7 @@ TEST(GameUiTest, TheSiegeTabWaitsForTheCanonicalTextInputGateWithoutConsumingIts
         }
         Press(tested->input, Key::Tab);
         GameUiContext context{.world = tested->world, .random = tested->random, .input = tested->input};
-        EXPECT_TRUE(Client::Ui::GameTextInputBusy(runtime));
+        EXPECT_TRUE(Client::Ui::GameTextInputBusy(tested->world));
         ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 1);
         EXPECT_EQ(tested->world.GameUi().keyLatches[9], 0);
@@ -817,7 +815,7 @@ TEST(GameUiTest, TheSiegeTabWaitsForTheCanonicalTextInputGateWithoutConsumingIts
         tested->world.ChatInput().dialogFieldOn = false;
         tested->world.ChatInput().focus = Client::Ui::ChatFocus::Game;
         field.opened = 0;
-        EXPECT_FALSE(Client::Ui::GameTextInputBusy(runtime));
+        EXPECT_FALSE(Client::Ui::GameTextInputBusy(tested->world));
         ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(context).HasValue());
         EXPECT_EQ(runtime.castleSiege.siegePanel.visible, 0);
         EXPECT_EQ(tested->world.GameUi().keyLatches[9], 1);
@@ -834,7 +832,7 @@ TEST(GameUiTest, APanelDialogWithoutTextStillAllowsTheSiegeTab)
     tested->world.Panels().delegated.panelDialog.opened = 1;
     tested->world.Panels().delegated.panelDialog.flags = Client::Ui::PanelDialogTimed;
     Press(tested->input, Key::Tab);
-    EXPECT_FALSE(Client::Ui::GameTextInputBusy(runtime));
+    EXPECT_FALSE(Client::Ui::GameTextInputBusy(tested->world));
     ASSERT_TRUE(Client::CastleSiege::StepTheBattlePanel(
                     {.world = tested->world, .random = tested->random, .input = tested->input})
                     .HasValue());
@@ -1094,7 +1092,7 @@ TEST(GameUiTest, TheArrowsWalkTheHistoryOrTheWhisperNames)
     Press(tested.input, Key::Up);
     ASSERT_TRUE(tested.Step(320, 100).HasValue());
     EXPECT_EQ(input.message.text.Value(), "dicho");
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
 
     Release(tested.input, Key::Up);
     ASSERT_TRUE(tested.Step(320, 100).HasValue());
@@ -1128,12 +1126,12 @@ TEST(GameUiTest, TheChatFieldsArrowSoundsOnTheFirstStepOfTheClick)
     constexpr std::int32_t ArrowY = 0x1a9;
     tested.Click();
     ASSERT_TRUE(tested.Step(ArrowX, ArrowY).HasValue());
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
     EXPECT_EQ(input.message.arrowRepeat, 1);
 
-    tested.world.Runtime().lastSoundId.reset();
+    tested.world.LastSoundId().reset();
     ASSERT_TRUE(tested.Step(ArrowX, ArrowY).HasValue());
-    EXPECT_FALSE(tested.world.Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(tested.world.LastSoundId().has_value());
     EXPECT_EQ(input.message.arrowRepeat, 2);
 
     Client::Kernel::LatchTheLeftButton(tested.world.Mouse(), false, false);
@@ -1142,7 +1140,7 @@ TEST(GameUiTest, TheChatFieldsArrowSoundsOnTheFirstStepOfTheClick)
 
     tested.Click();
     ASSERT_TRUE(tested.Step(0x100, ArrowY).HasValue());
-    EXPECT_FALSE(tested.world.Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(tested.world.LastSoundId().has_value());
     EXPECT_EQ(input.message.arrowRepeat, 0);
 }
 
@@ -1156,12 +1154,12 @@ TEST(GameUiTest, TheFunctionKeysChangeTheChatModes)
             .world = tested.world, .random = tested.random, .input = tested.input, .mouseX = 320, .mouseY = 100});
     };
     ASSERT_TRUE(keys().HasValue());
-    EXPECT_FALSE(tested.world.Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(tested.world.LastSoundId().has_value());
 
     Press(tested.input, Key::F2);
     ASSERT_TRUE(keys().HasValue());
     EXPECT_FALSE(tested.Ui().chatModes.showChat);
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
 
     Press(tested.input, Key::F3);
     ASSERT_TRUE(keys().HasValue());
@@ -1199,7 +1197,7 @@ TEST(GameUiTest, TheF1KeyWalksTheHelps)
     ASSERT_TRUE(f1());
     EXPECT_EQ(mode, 1);
     EXPECT_EQ(tested.world.ItemSets().byte9305, 0);
-    EXPECT_EQ(tested.world.Runtime().lastSoundId, Client::Audio::SoundId{0x19});
+    EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
     ASSERT_TRUE(f1());
     EXPECT_EQ(mode, 2);
     ASSERT_TRUE(f1());
@@ -1300,14 +1298,13 @@ std::int32_t OpenABox(WorldState& world, std::int32_t x, std::int32_t y)
 void OpenTheFriendsWindowIn(WorldState& world)
 {
     const TypedLetters letters;
-    auto& runtime = world.Runtime();
     const Client::Ui::OldWindowTexts texts{.notice = "Aviso", .question = "Pregunta", .yes = "Si", .no = "No"};
     const Client::Ui::OldWindowMeasure measure{
         .measure = letters, .dcFont = Client::Render::Text::FontKind::Normal, .screen = {640, 480}};
     const Client::Ui::OldWindowStepView view{.texts = &texts, .measure = &measure};
     const auto opened =
         Client::Ui::OpenTheFriendsWindow(world.OldWindows(), Client::Ui::FriendsWindowX, Client::Ui::FriendsWindowY,
-                                         Client::Ui::OldWindowGlobalsOf(runtime), view);
+                                         Client::Ui::OldWindowGlobalsOf(world), view);
     ASSERT_TRUE(opened.HasValue()) << opened.Error();
     EXPECT_TRUE(opened.Value());
 }
@@ -1355,7 +1352,6 @@ TEST(GameUiTest, EscapeReachesTheOldWindowsOnlyWithTheFriendsWindowOpen)
         // in Windows' 1 MB stack.
         const auto owned = std::make_unique<SteppingUi>();
         SteppingUi& tested = *owned;
-        auto& runtime = tested.world.Runtime();
         if (friendsOpen)
             OpenTheFriendsWindowIn(tested.world);
         const std::int32_t box = OpenABox(tested.world, 300, 0);
@@ -1373,7 +1369,7 @@ TEST(GameUiTest, EscapeReachesTheOldWindowsOnlyWithTheFriendsWindowOpen)
         ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
         EXPECT_EQ(tested.world.OldWindows().windows.contains(box), !friendsOpen);
         EXPECT_EQ(tested.world.Dialogs().current == Client::Ui::EscapeMenuDialog, !friendsOpen);
-        EXPECT_EQ(runtime.lastSoundId, Client::Audio::SoundId{0x19});
+        EXPECT_EQ(tested.world.LastSoundId(), Client::Audio::SoundId{0x19});
     }
 }
 

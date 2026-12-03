@@ -49,8 +49,8 @@ void PrepareDrawProjection(GameFrame& frame, int frames)
     frame.projection->ownRecordDepth = world.OwnRecordDepth();
     frame.projection->cameraShake = CameraInputState(frame).shake;
     frame.projection->hud = world.Hud();
-    frame.projection->crywolfSandOverlay = world.Runtime().crywolf.sandOverlay;
-    frame.projection->crywolfInterface = world.Runtime().crywolf.ui;
+    frame.projection->crywolfSandOverlay = world.Crywolf().sandOverlay;
+    frame.projection->crywolfInterface = world.Crywolf().ui;
     frame.projection->sound.reset();
     frame.projection->altLatch = world.GameUi().keyLatches[Ui::AltVirtualKey];
     frame.projection->altNames = world.GameUi().altNames;

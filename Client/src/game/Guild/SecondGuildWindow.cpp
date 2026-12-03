@@ -310,9 +310,9 @@ void StepTheMarkEditor(Kernel::WorldState& world, std::int32_t x, std::int32_t y
 }
 
 // 0x6236f0 with the notice.
-void Notice(Kernel::WorldRuntime& runtime, std::int32_t dialog)
+void Notice(Kernel::WorldState& world, std::int32_t dialog)
 {
-    Ui::PushDialog(runtime.dialogs, dialog);
+    Ui::PushDialog(world.Dialogs(), dialog);
 }
 
 // 0x655087..0x6550b4 and 0x6550d8..0x655100: with the EDIT (0x6c7b8c at 1), SetText(0), 0x467360 (the IME mode, which
@@ -415,13 +415,13 @@ Core::Expected<void, std::string> StepTheName(const SecondGuildStepContext& cont
                                       .server = server.Value()};
         const std::string_view message = Ui::CStringOf(input.messageBuffer);
         if (Ui::IsFilteredName(message, filters))
-            Notice(runtime, FilteredNameDialog);
+            Notice(context.world, FilteredNameDialog);
         else if (Ui::HasForbiddenSymbol(std::string_view(input.messageBuffer.data(), input.messageBuffer.size())))
-            Notice(runtime, ForbiddenSymbolDialog);
+            Notice(context.world, ForbiddenSymbolDialog);
         else if (message.size() < ShortestName)
-            Notice(runtime, ShortNameDialog);
+            Notice(context.world, ShortNameDialog);
         else if (!MarkHasColor(guild))
-            Notice(runtime, EmptyMarkDialog);
+            Notice(context.world, EmptyMarkDialog);
         else
         {
             HideTheNameField(input);
@@ -453,7 +453,7 @@ void StepTheMark(const SecondGuildStepContext& context, const Ui::OldWindowGloba
         if (MarkHasColor(guild))
             NextPage(guild);
         else
-            Notice(runtime, EmptyMarkDialog);
+            Notice(context.world, EmptyMarkDialog);
     }
     if (Ui::ClickTheButton(ButtonOf(guild, SecondGuildBackButton), globals, context.mouseX, context.mouseY))
         PreviousPage(guild);
@@ -768,7 +768,7 @@ Core::Expected<void, std::string> StepTheSecondGuildWindow(const SecondGuildStep
         return {};
     if (Ui::MouseInRect(context.mouseX, context.mouseY, base.x, base.y, base.width, MouseHeight, TopLeftRect))
         context.world.GameUi().mouseOnUi = 1;
-    const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(runtime);
+    const Ui::OldWindowGlobals globals = Ui::OldWindowGlobalsOf(context.world);
     switch (guild.createStep)
     {
     case QuestionPage:

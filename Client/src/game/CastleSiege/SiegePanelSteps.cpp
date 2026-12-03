@@ -31,10 +31,10 @@ bool Inside(std::int32_t x, std::int32_t y, std::int32_t left, std::int32_t top,
 {
     return left <= x && x <= left + width && top <= y && y <= top + height;
 }
-void ConsumeLeft(Kernel::WorldRuntime& runtime)
+void ConsumeLeft(Kernel::WorldState& world)
 {
-    runtime.mouse.pendingClick = false;
-    runtime.mouse.leftHeld = false;
+    world.Mouse().pendingClick = false;
+    world.Mouse().leftHeld = false;
 }
 Core::Expected<void, std::string> SendCommand(const Ui::GameUiContext& context)
 {
@@ -52,7 +52,7 @@ bool StepBase(const Ui::GameUiContext& context)
     Kernel::WorldRuntime& runtime = context.world.Runtime();
     CastleSiege::SiegePanelState& panel = runtime.castleSiege.siegePanel;
     // 0x40f6df..0x40f6f6: first 0x6578e0; only without another's field/focus does it check and consume Tab.
-    if (!Ui::GameTextInputBusy(runtime) && Ui::OldWindowKeyEdge(context.world.GameUi(), context.input, 9))
+    if (!Ui::GameTextInputBusy(context.world) && Ui::OldWindowKeyEdge(context.world.GameUi(), context.input, 9))
         panel.visible ^= 1;
     if (panel.visible == 0)
         return false;
@@ -82,7 +82,7 @@ bool StepBase(const Ui::GameUiContext& context)
         else if (!(sum >= 0.5))
             panel.alpha = 1.0f;
     }
-    ConsumeLeft(runtime);
+    ConsumeLeft(context.world);
     return true;
 }
 
@@ -118,7 +118,7 @@ bool ChooseCommand(const Ui::GameUiContext& context)
         if (Inside(x, y, panel.x + 22, top + command * 18, 30, 18))
         {
             panel.command = command;
-            ConsumeLeft(runtime);
+            ConsumeLeft(context.world);
             break;
         }
     }
@@ -144,7 +144,7 @@ Core::Expected<void, std::string> PlaceCommand(const Ui::GameUiContext& context)
             return sent;
         panel.command = NoCommand;
         panel.selected = 0;
-        ConsumeLeft(runtime);
+        ConsumeLeft(context.world);
         return {};
     }
     if (context.world.GameUi().rightClick)

@@ -108,11 +108,10 @@ Core::Expected<void, std::string> Strike(Kernel::ActorState& actor, std::size_t 
         return Core::Unexpected(std::string("0x4cb820: falta quien empiece el ataque de 0x4f4a10"));
     if (auto attacked = startTheAttack(actor, resources); !attacked.HasValue())
         return attacked;
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
     actor.byte381 = 1;
     actor.animation.frame = 0.0f;
     actor.attackTarget = static_cast<std::uint16_t>(resources.world.HeroSlot());
-    runtime.lastAttacker = static_cast<std::int32_t>(index);
+    resources.world.LastAttacker() = static_cast<std::int32_t>(index);
     return {};
 }
 } // namespace

@@ -11,7 +11,6 @@
 #include "FrontEnd/LoginModels.h"
 #include "FrontEnd/SelectionState.h"
 #include "Kernel/WorldEntryResources.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Camera/GameCamera.h"
 
@@ -67,7 +66,7 @@ protected:
         m_states.assets.fauna.TextureTable().Bind(m_store);
         auto context = m_states.assets.fauna.LoadContextOf(m_folder.Path(), m_log);
         ASSERT_TRUE(context.has_value());
-        context->sounds = &m_world->Runtime().modelSounds;
+        context->sounds = &m_world->ModelSounds();
         for (const std::int32_t number : {0, 1})
         {
             const auto loaded = m_states.assets.fauna.LoadMonster(number, Client::Maps::MapId{0}, *context);
@@ -131,14 +130,14 @@ TEST_F(ActorShockTest, AMonsterTakesTheActionAndTheSoundOfItsLoadedModel)
             SCOPED_TRACE(type);
             Monster().type = type;
             Monster().animation = {};
-            m_world->Runtime().lastSoundId.reset();
+            m_world->LastSoundId().reset();
             CrtRandom random(Seed);
             const auto shocked = Shock(random);
             ASSERT_TRUE(shocked.HasValue()) << shocked.Error();
             EXPECT_EQ(Monster().animation.action, 5);
             const std::int32_t first = type == 0x152 ? 2 : 7;
             const std::int32_t drawn = CrtRandom(Seed).Next() & 1;
-            EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{first + drawn + 0xd2});
+            EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{first + drawn + 0xd2});
             EXPECT_EQ(random.State(), Client::Tests::AfterDraws(Seed, 1).State());
         }
     }
@@ -153,7 +152,7 @@ TEST_F(ActorShockTest, TheNinthSubtypeShiftsTheSoundAndTheAttackKeepsItsAction)
     ASSERT_TRUE(Shock(random).HasValue());
     EXPECT_EQ(Monster().animation.action, 3);
     const std::int32_t drawn = CrtRandom(Seed).Next() & 1;
-    EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{2 + drawn + 5 + 0xd2});
+    EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{2 + drawn + 5 + 0xd2});
 }
 
 // A model not loaded is the original's zeroed record: 0x4ea030 sets nothing (0x4ea056) and its table, at 0 (0x60dbe0),
@@ -166,12 +165,12 @@ TEST_F(ActorShockTest, AMonsterWithoutItsModelKeepsItsActionAndSoundsFromTheZero
         m_world->CurrentMap() = Client::Maps::MapId{map};
         Monster().type = 0x154;
         Monster().animation = {};
-        m_world->Runtime().lastSoundId.reset();
+        m_world->LastSoundId().reset();
         CrtRandom random(Seed);
         const auto shocked = Shock(random);
         ASSERT_TRUE(shocked.HasValue()) << shocked.Error();
         EXPECT_EQ(Monster().animation.action, 0);
-        EXPECT_EQ(m_world->Runtime().lastSoundId, Client::Audio::SoundId{0xd2});
+        EXPECT_EQ(m_world->LastSoundId(), Client::Audio::SoundId{0xd2});
         EXPECT_EQ(random.State(), Client::Tests::AfterDraws(Seed, 1).State());
     }
 }
@@ -182,7 +181,7 @@ TEST_F(ActorShockTest, TheSilentMonsterDrawsNothing)
     Monster().type = 0x160;
     CrtRandom random(Seed);
     ASSERT_TRUE(Shock(random).HasValue());
-    EXPECT_FALSE(m_world->Runtime().lastSoundId.has_value());
+    EXPECT_FALSE(m_world->LastSoundId().has_value());
     EXPECT_EQ(random.State(), CrtRandom(Seed).State());
 }
 } // namespace

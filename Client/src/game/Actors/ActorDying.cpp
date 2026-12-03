@@ -222,7 +222,7 @@ Core::Expected<void, std::string> StepActorDying(Kernel::ActorState& actor, std:
             actor.byte1a1 = 0;
             actor.byte1bc = 0;
             if (context.world != nullptr)
-                ForgetNamedBones(context.world->Runtime(), slot);
+                ForgetNamedBones(*context.world, slot);
         }
         if (context.world != nullptr && slot < Kernel::ActorPoolSize)
         {

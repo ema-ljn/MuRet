@@ -151,7 +151,6 @@ namespace
 Ui::GameHudContext HudContextOf(GameFrame& frame, const Kernel::GameProjection* projection)
 {
     Render::Frame::SceneCanvas& canvas = *frame.canvas;
-    Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     const Input::InputState& input = DrawInputOf(frame);
     Kernel::ActorState& hero = frame.context.world->Hero();
     Ui::GameHudContext hud{
@@ -163,9 +162,10 @@ Ui::GameHudContext HudContextOf(GameFrame& frame, const Kernel::GameProjection* 
         .cellYDepth = frame.projectingFrame ? frame.projection->heroYDepth : hero.cellYAccesses,
         .hud = frame.projectingFrame ? frame.projection->hud : frame.context.world->Hud(),
         .crywolfSandOverlay =
-            frame.projectingFrame ? frame.projection->crywolfSandOverlay : runtime.crywolf.sandOverlay,
-        .crywolfInterface = frame.projectingFrame ? &frame.projection->crywolfInterface : &runtime.crywolf.ui,
-        .sound = frame.projectingFrame ? frame.projection->sound : runtime.lastSoundId,
+            frame.projectingFrame ? frame.projection->crywolfSandOverlay : frame.context.world->Crywolf().sandOverlay,
+        .crywolfInterface =
+            frame.projectingFrame ? &frame.projection->crywolfInterface : &frame.context.world->Crywolf().ui,
+        .sound = frame.projectingFrame ? frame.projection->sound : frame.context.world->LastSoundId(),
         .soundRequest = !frame.projectingFrame
                             ? std::function<void(Audio::SoundId)>{[&world = *frame.context.world](Audio::SoundId sound)
                                                                   { world.RequestSound(sound); }}
@@ -269,7 +269,6 @@ struct OldWindowState
 
 Ui::OldWindowGlobals OldWindowGlobalsOf(GameFrame& frame, const OldWindowState& state)
 {
-    Kernel::WorldRuntime& runtime = frame.context.world->Runtime();
     return Ui::OldWindowGlobals{
         .leftHeld = state.mouse.leftHeld,
         .leftClick = state.mouse.pendingClick,
@@ -279,7 +278,7 @@ Ui::OldWindowGlobals OldWindowGlobalsOf(GameFrame& frame, const OldWindowState& 
         .capture = state.ui.capture,
         .pressedButton = state.ui.pressedButton,
         .keyboardFocus = state.focus,
-        .sound = frame.projectingFrame ? frame.projection->sound : runtime.lastSoundId,
+        .sound = frame.projectingFrame ? frame.projection->sound : frame.context.world->LastSoundId(),
         .focusedList = state.ui.focusedList,
         .wheel = state.ui.wheel,
         .rightClick = state.ui.rightClick,
@@ -349,7 +348,7 @@ StageResult DrawTheWorldTexts(GameInterface& ui)
 {
     Render::Frame::SceneCanvas& canvas = *ui.frame.canvas;
     // 0x63764b: 0x4383f0, the 3D texts.
-    Hud::WorldTextDrawContext worldTexts{.queue = ui.frame.context.world->Runtime().worldTexts,
+    Hud::WorldTextDrawContext worldTexts{.queue = ui.frame.context.world->WorldTexts(),
                                          .projection = ui.projection,
                                          .sprites = canvas.sprites,
                                          .text = canvas.text,

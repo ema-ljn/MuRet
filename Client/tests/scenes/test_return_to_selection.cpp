@@ -220,13 +220,12 @@ TEST_F(ReturnToSelectionTest, TheReturnReleasesTheGameAndKeepsTheTerrain)
         const auto entered =
             Client::Session::ApplyWorldEntry(ReplyAt(probe.map, probe.x, probe.y), PlayerKey, resources, publisher);
         ASSERT_TRUE(entered.HasValue()) << entered.Error();
-        Client::Kernel::WorldRuntime& runtime = tested.world.Runtime();
         const std::size_t hero = tested.world.HeroIndex();
         ASSERT_TRUE(tested.world.Actors()[hero].alive);
         ASSERT_FALSE(tested.world.Map().objects.empty());
         ASSERT_GT(tested.AliveEffects(), 0u);
         // What the selection's 54 load (0x633f30) or the game step in state 0x3d left.
-        runtime.drawingEnabled = true;
+        tested.world.DrawingEnabled() = true;
         tested.camera.level = 2;
         const std::size_t stranger = SlotOtherThan(7, hero);
         const std::size_t survivor = SlotOtherThan(9, hero);
@@ -261,8 +260,8 @@ TEST_F(ReturnToSelectionTest, TheReturnReleasesTheGameAndKeepsTheTerrain)
         EXPECT_TRUE(tested.world.Actors()[survivor].alive);
         EXPECT_TRUE(tested.world.Actors()[LastActor].alive);
         EXPECT_EQ(tested.world.HeroIndex(), hero);
-        EXPECT_EQ(runtime.orderedScene, Client::Kernel::SceneId::CharacterSelect);
-        EXPECT_FALSE(runtime.drawingEnabled);
+        EXPECT_EQ(tested.world.OrderedScene(), Client::Kernel::SceneId::CharacterSelect);
+        EXPECT_FALSE(tested.world.DrawingEnabled());
         EXPECT_EQ(Client::Maps::Number(tested.world.CurrentMap()), -1);
         EXPECT_EQ(tested.camera.level, 0);
         EXPECT_EQ(own.speedAdjustBits, 0);
@@ -291,7 +290,7 @@ TEST(ReturnToSelectionWithoutDataTest, WithTheOwnRecordOpenTheReturnDrawsNoRand)
     EXPECT_EQ(tested.cloth.random.State(), before.State());
     EXPECT_EQ(tested.world.OwnRecordDepth(), 1);
     EXPECT_EQ(tested.world.OwnCharacter().word40, 0);
-    EXPECT_EQ(tested.world.Runtime().orderedScene, Client::Kernel::SceneId::CharacterSelect);
+    EXPECT_EQ(tested.world.OrderedScene(), Client::Kernel::SceneId::CharacterSelect);
 }
 
 // 0x4c26e7 → 0x657670 → 0x420cd0 (CL9 milestone 4): the return sets the tab, the window and the three pets to 0.
@@ -301,16 +300,16 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnForgetsThePets)
     Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
     runtime.petWindow.tab = 1;
     tested->world.Panels().delegated.pet = 2;
-    runtime.pets[1].level = 30;
-    runtime.pets[0].experience = 12;
+    tested->world.PetStats()[1].level = 30;
+    tested->world.PetStats()[0].experience = 12;
 
     const auto returned = ApplyReturnToSelection(tested->Resources());
     ASSERT_TRUE(returned.HasValue()) << returned.Error();
 
     EXPECT_EQ(runtime.petWindow.tab, 0);
     EXPECT_EQ(tested->world.Panels().delegated.pet, 0);
-    EXPECT_EQ(runtime.pets[1].level, 0);
-    EXPECT_EQ(runtime.pets[0].experience, 0u);
+    EXPECT_EQ(tested->world.PetStats()[1].level, 0);
+    EXPECT_EQ(tested->world.PetStats()[0].experience, 0u);
 }
 
 // 0x4c26e7 → 0x657670 → jmp 0x5eb960 (CL9 milestone 7): the return empties the personal shops (0x78aba50, 0x6c931c,
@@ -319,7 +318,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnForgetsThePets)
 TEST(ReturnToSelectionWithoutDataTest, TheReturnEmptiesThePersonalShops)
 {
     const auto tested = std::make_unique<Returning>(std::filesystem::path{}, Seed);
-    Client::Kernel::PersonalShopState& shops = tested->world.Runtime().personalShop;
+    Client::Kernel::PersonalShopState& shops = tested->world.PersonalShop();
     shops.ownOpen = 1;
     shops.mode = Client::Kernel::OtherShopView;
     shops.dialogMode = 2;
@@ -460,14 +459,14 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnRestartsTheSiegeClockAndKeepsThe
     auto& clock = runtime.castleSiege.siegeBattleUi.clock;
     clock = {.blink = 0, .x = 1, .y = 2, .hours = 3, .minutes = 4, .blinkTime = 5.0f, .tick = 6};
     runtime.castleSiege.siegeBattleUi.gateKey = 7;
-    runtime.castleFlags.siegeActive = true;
-    runtime.castleFlags.previousSiegeActive = true;
-    runtime.castleFlags.siegeMusicTime = 8.0f;
-    runtime.castleFlags.castleByte7239d8 = 2;
-    runtime.castleFlags.castleGatesClosed = 1;
-    runtime.castleFlags.castleMarkX = 9.0f;
-    runtime.castleFlags.castleMarkY = 10.0f;
-    runtime.castleFlags.castleFlags7239e4 = 0x20000;
+    tested->world.CastleFlags().siegeActive = true;
+    tested->world.CastleFlags().previousSiegeActive = true;
+    tested->world.CastleFlags().siegeMusicTime = 8.0f;
+    tested->world.CastleFlags().castleByte7239d8 = 2;
+    tested->world.CastleFlags().castleGatesClosed = 1;
+    tested->world.CastleFlags().castleMarkX = 9.0f;
+    tested->world.CastleFlags().castleMarkY = 10.0f;
+    tested->world.CastleFlags().castleFlags7239e4 = 0x20000;
     runtime.castleSiege.siegePanelKind = std::uint8_t{1};
     runtime.castleSiege.siegePanel.selected = 11;
     runtime.castleSiege.castleSiegeInfo.emplace();
@@ -485,14 +484,14 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnRestartsTheSiegeClockAndKeepsThe
     EXPECT_EQ(clock.minutes, 4u);
     EXPECT_EQ(clock.tick, 6u);
     EXPECT_EQ(runtime.castleSiege.siegeBattleUi.gateKey, 7);
-    EXPECT_TRUE(runtime.castleFlags.siegeActive);
-    EXPECT_TRUE(runtime.castleFlags.previousSiegeActive);
-    EXPECT_EQ(runtime.castleFlags.siegeMusicTime, 8.0f);
-    EXPECT_EQ(runtime.castleFlags.castleByte7239d8, 2);
-    EXPECT_EQ(runtime.castleFlags.castleGatesClosed, 1);
-    EXPECT_EQ(runtime.castleFlags.castleMarkX, 9.0f);
-    EXPECT_EQ(runtime.castleFlags.castleMarkY, 10.0f);
-    EXPECT_EQ(runtime.castleFlags.castleFlags7239e4, 0x20000u);
+    EXPECT_TRUE(tested->world.CastleFlags().siegeActive);
+    EXPECT_TRUE(tested->world.CastleFlags().previousSiegeActive);
+    EXPECT_EQ(tested->world.CastleFlags().siegeMusicTime, 8.0f);
+    EXPECT_EQ(tested->world.CastleFlags().castleByte7239d8, 2);
+    EXPECT_EQ(tested->world.CastleFlags().castleGatesClosed, 1);
+    EXPECT_EQ(tested->world.CastleFlags().castleMarkX, 9.0f);
+    EXPECT_EQ(tested->world.CastleFlags().castleMarkY, 10.0f);
+    EXPECT_EQ(tested->world.CastleFlags().castleFlags7239e4, 0x20000u);
     EXPECT_EQ(runtime.castleSiege.siegePanelKind, 1);
     EXPECT_EQ(runtime.castleSiege.siegePanel.selected, 11);
     EXPECT_TRUE(runtime.castleSiege.castleSiegeInfo.has_value());
@@ -507,16 +506,16 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnKeepsTheTradeAndEmptiesThePartyA
 {
     const auto tested = std::make_unique<Returning>(std::filesystem::path{}, Seed);
     Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-    runtime.trade.otherLevel = 1;
-    runtime.trade.ownMoney = 2;
-    runtime.trade.ownOk = 1;
+    tested->world.Trade().otherLevel = 1;
+    tested->world.Trade().ownMoney = 2;
+    tested->world.Trade().ownOk = 1;
     tested->world.Hud().partyCount = 2;
-    runtime.party.requestKey = 3;
+    tested->world.Party().requestKey = 3;
     tested->world.GameUi().field78abad9 = 1;
-    runtime.duel.active = 1;
-    runtime.duel.rivalKey = 7;
-    runtime.duel.ownScore = 9;
-    runtime.duel.rivalScore = 4;
+    tested->world.Duel().active = 1;
+    tested->world.Duel().rivalKey = 7;
+    tested->world.Duel().ownScore = 9;
+    tested->world.Duel().rivalScore = 4;
     runtime.social.confirmBox.id = 5;
     runtime.social.confirmBox.lines.emplace_back("line");
     tested->world.ChatInput().dialogFieldLimit = 8;
@@ -525,16 +524,16 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnKeepsTheTradeAndEmptiesThePartyA
 
     ASSERT_TRUE(ApplyReturnToSelection(tested->Resources()).HasValue());
 
-    EXPECT_EQ(runtime.trade.otherLevel, 1u);
-    EXPECT_EQ(runtime.trade.ownMoney, 2u);
-    EXPECT_EQ(runtime.trade.ownOk, 1);
+    EXPECT_EQ(tested->world.Trade().otherLevel, 1u);
+    EXPECT_EQ(tested->world.Trade().ownMoney, 2u);
+    EXPECT_EQ(tested->world.Trade().ownOk, 1);
     EXPECT_EQ(tested->world.Hud().partyCount, 0);
-    EXPECT_EQ(runtime.party.requestKey, 0);
+    EXPECT_EQ(tested->world.Party().requestKey, 0);
     EXPECT_EQ(tested->world.GameUi().field78abad9, 0);
-    EXPECT_EQ(runtime.duel.active, 0);
-    EXPECT_EQ(runtime.duel.rivalKey, 7);
-    EXPECT_EQ(runtime.duel.ownScore, 0);
-    EXPECT_EQ(runtime.duel.rivalScore, 0);
+    EXPECT_EQ(tested->world.Duel().active, 0);
+    EXPECT_EQ(tested->world.Duel().rivalKey, 7);
+    EXPECT_EQ(tested->world.Duel().ownScore, 0);
+    EXPECT_EQ(tested->world.Duel().rivalScore, 0);
     EXPECT_EQ(runtime.social.confirmBox.id, 5);
     EXPECT_EQ(runtime.social.confirmBox.lines.size(), 1u);
     EXPECT_EQ(tested->world.ChatInput().dialogFieldLimit, 8);
@@ -549,11 +548,11 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnResetsTheGlobalsOf0x4c2480)
 {
     const auto tested = std::make_unique<Returning>(std::filesystem::path{}, Seed);
     Client::Kernel::WorldRuntime& runtime = tested->world.Runtime();
-    runtime.guildBattle.guildWarOutcome.present = 1;
-    runtime.guildBattle.guildWarOutcome.firstName[0] = 'A';
-    runtime.guildBattle.guildWarOutcome.secondScore = 3;
-    runtime.guildBattle.timeKind = 1;
-    runtime.guildBattle.timeValue = 5;
+    tested->world.GuildBattle().guildWarOutcome.present = 1;
+    tested->world.GuildBattle().guildWarOutcome.firstName[0] = 'A';
+    tested->world.GuildBattle().guildWarOutcome.secondScore = 3;
+    tested->world.GuildBattle().timeKind = 1;
+    tested->world.GuildBattle().timeValue = 5;
     tested->world.Hud().summonLife = 60;
     tested->world.GameUi().hoveredItem.place = Client::Ui::HoveredItem::Place::InventoryCell;
     tested->world.Panels().repairMode = 1;
@@ -573,11 +572,11 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnResetsTheGlobalsOf0x4c2480)
 
     ASSERT_TRUE(ApplyReturnToSelection(tested->Resources()).HasValue());
 
-    EXPECT_EQ(runtime.guildBattle.guildWarOutcome.present, 0);
-    EXPECT_EQ(runtime.guildBattle.guildWarOutcome.firstName[0], '\0');
-    EXPECT_EQ(runtime.guildBattle.guildWarOutcome.secondScore, 0);
-    EXPECT_EQ(runtime.guildBattle.timeKind, 1);
-    EXPECT_EQ(runtime.guildBattle.timeValue, 0);
+    EXPECT_EQ(tested->world.GuildBattle().guildWarOutcome.present, 0);
+    EXPECT_EQ(tested->world.GuildBattle().guildWarOutcome.firstName[0], '\0');
+    EXPECT_EQ(tested->world.GuildBattle().guildWarOutcome.secondScore, 0);
+    EXPECT_EQ(tested->world.GuildBattle().timeKind, 1);
+    EXPECT_EQ(tested->world.GuildBattle().timeValue, 0);
     EXPECT_EQ(tested->world.Hud().summonLife, 0);
     EXPECT_EQ(tested->world.GameUi().hoveredItem.place, Client::Ui::HoveredItem::Place::None);
     EXPECT_EQ(tested->world.Panels().repairMode, 0);
@@ -601,18 +600,18 @@ TEST(ReturnToSelectionWithoutDataTest, TheReturnKeepsTheNpcWindows)
 {
     const auto tested = std::make_unique<Returning>(std::filesystem::path{}, Seed);
     tested->world.Runtime().chaosMix.chaosRates[0] = 1;
-    tested->world.Runtime().npcGrids.chaosMixState = 2;
+    tested->world.NpcGrids().chaosMixState = 2;
     tested->world.Runtime().chaosMix.field7d2dc9d = 3;
-    tested->world.Runtime().warehouseLock.locked = 1;
-    tested->world.Runtime().warehouseLock.field78abb1c = 4;
+    tested->world.WarehouseLock().locked = 1;
+    tested->world.WarehouseLock().field78abb1c = 4;
 
     ASSERT_TRUE(ApplyReturnToSelection(tested->Resources()).HasValue());
 
     EXPECT_EQ(tested->world.Runtime().chaosMix.chaosRates[0], 1);
-    EXPECT_EQ(tested->world.Runtime().npcGrids.chaosMixState, 2);
+    EXPECT_EQ(tested->world.NpcGrids().chaosMixState, 2);
     EXPECT_EQ(tested->world.Runtime().chaosMix.field7d2dc9d, 3);
-    EXPECT_EQ(tested->world.Runtime().warehouseLock.locked, 1);
-    EXPECT_EQ(tested->world.Runtime().warehouseLock.field78abb1c, 4);
+    EXPECT_EQ(tested->world.WarehouseLock().locked, 1);
+    EXPECT_EQ(tested->world.WarehouseLock().field78abb1c, 4);
 }
 
 // 0x4c2515..0x4c252d: the return leaves the five picking ones at −1, also the chosen character and 0x6c8e38; and
@@ -684,7 +683,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
     tested->world.Panels().delegated.quest = Client::Quests::QuestListWindow;
     tested->world.Panels().delegated.trainer = 3;
     tested->world.Panels().delegated.field724584 = 9;
-    runtime.pets[1].level = 30;
+    tested->world.PetStats()[1].level = 30;
     auto& dialog = tested->world.Panels().delegated.panelDialog;
     dialog.opened = 77;
     dialog.owner = Client::Ui::PanelDialogOwner::GuildJoin;
@@ -697,7 +696,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
     {
         EXPECT_EQ(Client::Maps::Number(tested->world.CurrentMap()), -1);
         EXPECT_EQ(tested->world.Panels().delegated.quest, 0);
-        EXPECT_EQ(runtime.pets[1].level, 30);
+        EXPECT_EQ(tested->world.PetStats()[1].level, 30);
         if (closes++ == 0)
         {
             EXPECT_EQ(runtime.movement.followTarget, 17);
@@ -721,7 +720,7 @@ TEST(ReturnToSelectionWithoutDataTest, TheTwoClosesObserveTheirOwnNativeResetChe
     const auto result = ApplyReturnToSelection(resources);
     ASSERT_TRUE(result.HasValue()) << result.Error();
     EXPECT_EQ(closes, 2u);
-    EXPECT_EQ(runtime.pets[1].level, 0);
+    EXPECT_EQ(tested->world.PetStats()[1].level, 0);
     EXPECT_EQ(dialog.opened, 0u);
     EXPECT_EQ(dialog.timerMs, 777u);
     EXPECT_TRUE(tested->world.ChatInput().dialogFieldOn); // 0x660090 calls no callback and does no EDIT cleanup.
@@ -740,11 +739,11 @@ TEST(ReturnToSelectionWithoutDataTest, AnOccupiedTrainerWarnsSkipsTheSecondClose
 {
     const auto tested = std::make_unique<Returning>(std::filesystem::path{}, Seed);
     auto& runtime = tested->world.Runtime();
-    runtime.npcGrids.trainerBox[31].id = 1;
-    runtime.npcGrids.trainerBox[31].occupied = 0; // 449c10 mira eltipo, no occupied.
+    tested->world.NpcGrids().trainerBox[31].id = 1;
+    tested->world.NpcGrids().trainerBox[31].occupied = 0; // 449c10 mira eltipo, no occupied.
     tested->world.Panels().delegated.trainer = 3;
     tested->world.Panels().delegated.field724584 = 9;
-    runtime.pets[1].level = 30;
+    tested->world.PetStats()[1].level = 30;
     const ResetLetterMeasure measure;
     const auto texts = Client::Tests::MakeTextTable({{1211, "caja ocupada"}});
     auto resources = tested->Resources();
@@ -757,7 +756,7 @@ TEST(ReturnToSelectionWithoutDataTest, AnOccupiedTrainerWarnsSkipsTheSecondClose
     EXPECT_EQ(closes, 1u);
     EXPECT_EQ(tested->world.Panels().delegated.trainer, 3);
     EXPECT_EQ(tested->world.Panels().delegated.field724584, 9);
-    EXPECT_EQ(runtime.pets[1].level, 0);
+    EXPECT_EQ(tested->world.PetStats()[1].level, 0);
     ASSERT_EQ(runtime.chat.log.entries.size(), 1u);
     EXPECT_EQ(runtime.chat.log.entries[0].text, "caja ocupada");
     EXPECT_EQ(runtime.chat.log.entries[0].type, 2);

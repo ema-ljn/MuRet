@@ -104,8 +104,8 @@ Core::Expected<void, std::string> PlaceInTheTradeGrid(std::uint8_t slot, const P
     const InventoryItemBytes bytes(item);
     if (Protocol::Items::InventoryItemType(bytes) == Protocol::Items::NoInventoryItem)
         return {};
-    if (auto placed = PlaceItemInOtherGrid(resources.world.Runtime().trade.ownGrid, Kernel::TradeGridColumns, slot,
-                                           bytes, resources, "0x5bc740, la grilla de 0x78a92a8");
+    if (auto placed = PlaceItemInOtherGrid(resources.world.Trade().ownGrid, Kernel::TradeGridColumns, slot, bytes,
+                                           resources, "0x5bc740, la grilla de 0x78a92a8");
         !placed.HasValue())
         return placed;
     ReviewTheHeroAfterThePlacement(resources);
@@ -116,7 +116,7 @@ Core::Expected<void, std::string> PlaceInTheTradeGrid(std::uint8_t slot, const P
 Core::Expected<void, std::string> ReplayTheTradeResult(const Kernel::WorldEntryResources& resources,
                                                        TradeResultApplier applyTheTradeResult)
 {
-    Kernel::TradeState& trade = resources.world.Runtime().trade;
+    Kernel::TradeState& trade = resources.world.Trade();
     if (trade.resultDeferred == 0)
         return {};
     if (applyTheTradeResult == nullptr)
@@ -131,14 +131,13 @@ Core::Expected<void, std::string> ReplayTheTradeResult(const Kernel::WorldEntryR
 Core::Expected<void, std::string> PlaceTheMovedItem(const Protocol::Items::ItemMoveResult& result,
                                                     const Kernel::WorldEntryResources& resources)
 {
-    Kernel::WorldRuntime& runtime = resources.world.Runtime();
     if (result.result == Protocol::Items::ItemMoveRejected)
     {
         const InventoryServices services = InventoryServicesOf(resources);
         return ReturnTheCursorItem(
             InventoryMoveContext{.world = resources.world, .random = resources.cloth.random, .services = services});
     }
-    MoveTheShopPrice(runtime.personalShop, resources.world.Cursor().slot78a6758, result.slot);
+    MoveTheShopPrice(resources.world.PersonalShop(), resources.world.Cursor().slot78a6758, result.slot);
     resources.world.Cursor().count = 0;
     resources.world.Cursor().item.occupied = 0;
     switch (result.result)
@@ -153,22 +152,25 @@ Core::Expected<void, std::string> PlaceTheMovedItem(const Protocol::Items::ItemM
         break;
     case 2:
         // 0x4d1cf6..0x4d1d0a: 0x5bc740(0x78a7070, 8, 15, slot, data, 0), the warehouse grid.
-        if (auto placed = PlaceMovedItemInOtherGrid(runtime.npcGrids.grid, Kernel::NpcGridColumns, result.slot,
-                                                    result.item, resources, "0x4d1d0a, 0x5bc740(0x78a7070)");
+        if (auto placed =
+                PlaceMovedItemInOtherGrid(resources.world.NpcGrids().grid, Kernel::NpcGridColumns, result.slot,
+                                          result.item, resources, "0x4d1d0a, 0x5bc740(0x78a7070)");
             !placed.HasValue())
             return placed;
         break;
     case 3:
         // 0x4d1d20..0x4d1d34: 0x5bc740(0x7d2d380, 8, 4, slot, data, 0), the chaos box.
-        if (auto placed = PlaceMovedItemInOtherGrid(runtime.npcGrids.chaosBox, Kernel::NpcGridColumns, result.slot,
-                                                    result.item, resources, "0x4d1d34, 0x5bc740(0x7d2d380)");
+        if (auto placed =
+                PlaceMovedItemInOtherGrid(resources.world.NpcGrids().chaosBox, Kernel::NpcGridColumns, result.slot,
+                                          result.item, resources, "0x4d1d34, 0x5bc740(0x7d2d380)");
             !placed.HasValue())
             return placed;
         break;
     case 5:
         // 0x4d1d4a..0x4d1d55: 0x44ad70(slot, data, 0), 0x5bc740(0x723c80, 8, 4, slot, data, 0), the trainer box.
-        if (auto placed = PlaceMovedItemInOtherGrid(runtime.npcGrids.trainerBox, Kernel::NpcGridColumns, result.slot,
-                                                    result.item, resources, "0x4d1d55, 0x5bc740(0x723c80)");
+        if (auto placed =
+                PlaceMovedItemInOtherGrid(resources.world.NpcGrids().trainerBox, Kernel::NpcGridColumns, result.slot,
+                                          result.item, resources, "0x4d1d55, 0x5bc740(0x723c80)");
             !placed.HasValue())
             return placed;
         break;
@@ -207,14 +209,13 @@ Core::Expected<void, std::string> ApplyItemDelete(const Protocol::Items::ItemDel
 {
     if (deleted.slot != Protocol::Items::NoItemToDelete)
     {
-        Kernel::WorldRuntime& runtime = resources.world.Runtime();
         const InventoryServices services = InventoryServicesOf(resources);
         const InventoryMoveContext context{
             .world = resources.world, .random = resources.cloth.random, .services = services};
-        if (deleted.slot >= FirstSecondGridSlot && runtime.personalShop.mode == Kernel::OtherShopView)
+        if (deleted.slot >= FirstSecondGridSlot && resources.world.PersonalShop().mode == Kernel::OtherShopView)
         {
             // 0x4c5ee3: viewing another's shop, 0x5bd750 with the own one's copy (0x78a6768, from the slot − 0x4c).
-            if (auto removed = RemoveFromTheGrid(context, runtime.personalShop.ownGridBackup,
+            if (auto removed = RemoveFromTheGrid(context, resources.world.PersonalShop().ownGridBackup,
                                                  deleted.slot - FirstSecondSlot, "0x5bd750, la grilla de 0x78a6768");
                 !removed.HasValue())
                 return removed;

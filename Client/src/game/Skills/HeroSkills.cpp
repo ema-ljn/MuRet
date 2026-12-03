@@ -63,9 +63,9 @@ constexpr std::size_t PartyOffset = Tables::SkillRecordLayout::Origin;
 constexpr std::size_t WeaponHands = 2; // 0x57d74c: +0xb6c and +0xbb4
 
 // 0x57d1bc..0x57d1d7 and 0x57d3ab..0x57d3c9: auto attack (0x6c8e3c), outside map 6 and Chaos Castle.
-bool AutoAttacksHere(const Kernel::WorldRuntime& runtime, Maps::MapId map)
+bool AutoAttacksHere(const Kernel::WorldState& world, Maps::MapId map)
 {
-    return runtime.ui.autoAttack && map != SpectatorMap && !IsChaosCastle(map);
+    return world.GameUi().autoAttack && map != SpectatorMap && !IsChaosCastle(map);
 }
 
 // 0x57d369..0x57d3a5: what can be used from the Blood Castle and Chaos Castle safe zone.
@@ -174,11 +174,11 @@ Core::Expected<std::uint8_t, std::string> PartyByteOf(std::uint8_t skill, const 
 }
 
 // 0x5a5540(skill): the siege ones (0x2c, 0x2d, 0x2e, 0x39, 0x49 and 0x4a) only on map 30 with the siege (0x4294b0).
-bool UsableOnThisMap(std::uint8_t skill, const Kernel::WorldRuntime& runtime, Maps::MapId map)
+bool UsableOnThisMap(std::uint8_t skill, const Kernel::WorldState& world, Maps::MapId map)
 {
     const bool siegeSkill =
         skill == 0x2c || skill == 0x2d || skill == 0x2e || skill == 0x39 || skill == 0x49 || skill == 0x4a;
-    return !siegeSkill || (map == CastleSiegeMap && runtime.castleFlags.siegeActive);
+    return !siegeSkill || (map == CastleSiegeMap && world.CastleFlags().siegeActive);
 }
 
 // 0x420f70(hero, slot): the raven's orders. Without a raven (+0x430), without the click or the right button, or with a
@@ -441,7 +441,7 @@ Core::Expected<void, std::string> UseTheHeroSkill(Kernel::ActorState& hero, cons
             return {};
         uses = right == RightButton::Uses;
         // 0x57d1bc..0x57d1ef: auto attack with the other choice (0x6c8e38) at 2 and a chosen target.
-        if (AutoAttacksHere(runtime, world.CurrentMap()) && world.SelectedTargets()[4] == 2 &&
+        if (AutoAttacksHere(world, world.CurrentMap()) && world.SelectedTargets()[4] == 2 &&
             world.SelectedTargets()[2] != -1)
             uses = true;
         if (!uses)
@@ -473,7 +473,7 @@ Core::Expected<void, std::string> UseTheHeroSkill(Kernel::ActorState& hero, cons
         if (ordered.Value())
             return {};
     }
-    if (!UsableOnThisMap(skill, runtime, world.CurrentMap()))
+    if (!UsableOnThisMap(skill, world, world.CurrentMap()))
         return {};
     const auto party = PartyByteOf(skill, context);
     if (!party.HasValue())
@@ -491,7 +491,7 @@ Core::Expected<void, std::string> UseTheHeroSkill(Kernel::ActorState& hero, cons
         if (!UsableInTheSafeZone(skill))
             return {};
     }
-    if (AutoAttacksHere(runtime, world.CurrentMap()))
+    if (AutoAttacksHere(world, world.CurrentMap()))
         world.SelectedTargets()[4] = AutoTargetOf(heroClass, skill);
     switch (GateOfTheAction(hero))
     {

@@ -1140,7 +1140,7 @@ TEST(SceneManagerTest, TheMosaicStaysUntilTheCounterIsThirty)
     const auto loaded = gameResources.Load(world, states.terrain, cloth, textures, log);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     // 0x633f30: the selection already marked the world loaded.
-    world.Runtime().drawingEnabled = true;
+    world.DrawingEnabled() = true;
     const Client::Scenes::SceneContext context{.dataRoot = gameResources.dataRoot,
                                                .textures = textures,
                                                .log = log,
@@ -1278,7 +1278,7 @@ public:
 
     Expected<void, std::string> Enter() override
     {
-        m_world.Runtime().drawingEnabled = true;
+        m_world.DrawingEnabled() = true;
         return {};
     }
 
@@ -1342,7 +1342,7 @@ TEST(SceneManagerTest, GameSelectionGameHoldsAndReloadsAgain)
     const auto loaded = gameResources.Load(world, states.terrain, cloth, textures, log);
     ASSERT_TRUE(loaded.HasValue()) << loaded.Error();
     // 0x633f30: the selection already marked the world loaded.
-    world.Runtime().drawingEnabled = true;
+    world.DrawingEnabled() = true;
     const Client::Scenes::SceneContext context{.dataRoot = gameResources.dataRoot,
                                                .textures = textures,
                                                .log = log,
@@ -1380,7 +1380,7 @@ TEST(SceneManagerTest, GameSelectionGameHoldsAndReloadsAgain)
             }
             return {};
         });
-    hooks.takeSceneOrder = [&world]() { return std::exchange(world.Runtime().orderedScene, std::nullopt); };
+    hooks.takeSceneOrder = [&world]() { return std::exchange(world.OrderedScene(), std::nullopt); };
     SceneManager manager(
         [&](SceneId id) -> std::unique_ptr<IScene>
         {
@@ -1422,7 +1422,7 @@ TEST(SceneManagerTest, GameSelectionGameHoldsAndReloadsAgain)
     draw();
 
     EXPECT_EQ(manager.Current(), SceneId::Game) << "la orden entra en el próximo paso";
-    EXPECT_FALSE(world.Runtime().drawingEnabled);
+    EXPECT_FALSE(world.DrawingEnabled());
     EXPECT_EQ(Client::Maps::Number(world.CurrentMap()), -1);
     EXPECT_EQ(target.frames.size(), 1u) << "sin el mundo cargado, el juego no dibuja";
 

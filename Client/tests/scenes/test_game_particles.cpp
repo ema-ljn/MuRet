@@ -652,8 +652,8 @@ TEST(GameParticlesTest, TheOwnerStateOfAnActorReadsItsActionAndItsNamedBones)
     actor.animation.action = 3;
     actor.bodyPose.assign(40, Client::Math::BoneTransform(1.0f));
     actor.bodyPose[34][3] = glm::vec3(1, 2, 3);
-    Client::Actors::NameABone(world->Runtime(), 7, "Monster82_LHand", 34);
-    Client::Actors::NameABone(world->Runtime(), 8, "Monster82_RHand", 34);
+    Client::Actors::NameABone(*world, 7, "Monster82_LHand", 34);
+    Client::Actors::NameABone(*world, 8, "Monster82_RHand", 34);
     const auto states = Client::Effects::ParticleOwnerStatesOf(*world);
     const auto state = states({Client::Particles::ParticleOwnerKind::Actor, 7});
     ASSERT_TRUE(state.has_value());

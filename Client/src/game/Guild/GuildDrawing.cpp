@@ -258,7 +258,7 @@ Core::Expected<void, std::string> DrawTheGuildWarScore(Ui::GameHudContext& conte
 // 0x5a7a01..0x5a7cbd: the received names look up their marks in the current table, even without a war.
 Core::Expected<void, std::string> DrawTheSoccerScore(Ui::GameHudContext& context, Ui::PanelRegistry& panels)
 {
-    const auto& soccer = context.world.Runtime().guildBattle.soccer;
+    const auto& soccer = context.world.GuildBattle().soccer;
     if (!soccer.active)
         return {};
     if (context.guildMarks == nullptr)
@@ -295,7 +295,7 @@ Core::Expected<void, std::string> DrawTheWarScore(Ui::GameHudContext& context, U
 
 Core::Expected<void, std::string> DrawTheEventTimeAndOutcome(Ui::GameHudContext& context)
 {
-    auto& battle = context.world.Runtime().guildBattle;
+    auto& battle = context.world.GuildBattle();
     auto& hud = context.hud;
     // 0x5a7f1c..0x5a8006: both texts use the same world width and the big font; the second is the shadow.
     if (battle.timeValue != 0 && battle.timeValue / 60 <= 10)

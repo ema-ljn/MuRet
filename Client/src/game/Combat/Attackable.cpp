@@ -112,7 +112,7 @@ Core::Expected<bool, std::string> AttackableTarget(const Kernel::WorldState& wor
         return guild.warOn == 0 || guild.warType != 0;
     if (target.byte88 != PlayerObject)
         return false;
-    if (runtime.castleFlags.siegeActive)
+    if (world.CastleFlags().siegeActive)
     {
         if (const auto decided = SiegeDecides(hero, target))
             return *decided;
@@ -130,7 +130,7 @@ Core::Expected<bool, std::string> AttackableTarget(const Kernel::WorldState& wor
     }
     // 0x558dff..0x558e3d: with a duel on (the BYTE of 0x78abad8), only the rival: the key with MOVSX against the DWORD
     // of 0x78abadc and strcmp of +0x1d9 with 0x78abae0 (SocialState::duel).
-    const Kernel::DuelState& duel = runtime.duel;
+    const Kernel::DuelState& duel = world.Duel();
     if (duel.active != 0)
     {
         const bool rival = static_cast<std::int32_t>(static_cast<std::int16_t>(target.key)) == duel.rivalKey;
@@ -213,7 +213,7 @@ Core::Expected<std::int32_t, std::string> ChosenKeyOf(const Kernel::WorldState& 
             return NoKey;
     }
     // 0x558f84..0x558fed: with a duel on, the rival's key or −1, without the name.
-    if (const Kernel::DuelState& duel = runtime.duel; duel.active != 0)
+    if (const Kernel::DuelState& duel = world.Duel(); duel.active != 0)
         return key == duel.rivalKey ? key : NoKey;
     if (target.byte370 == 2 || target.byte370 == 8)
         return key;

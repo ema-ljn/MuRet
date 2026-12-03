@@ -3,6 +3,7 @@
 #include "CastleSiege/CastleSiegeState.h"
 #include "Core/Expected.h"
 #include "Items/ItemsState.h"
+#include "Kernel/PetStats.h"
 #include "Tables/ItemTable.h"
 #include "Render/ScreenScale.h"
 #include "Render/SpriteBatch.h"
@@ -216,8 +217,8 @@ Core::Expected<Items::RepairPrice, std::string> RepairTheWornItem(Ui::GameHudCon
     Kernel::WorldRuntime& runtime = hud.world.Runtime();
     if (!hud.projecting)
         hud.world.Panels().repairMode = 2;
-    const Items::PetPriceLevels pets{.raven = runtime.pets[Kernel::RavenPetStats].level,
-                                     .horse = runtime.pets[Kernel::DarkHorsePetStats].level};
+    const Items::PetPriceLevels pets{.raven = hud.world.PetStats()[Kernel::RavenPetStats].level,
+                                     .horse = hud.world.PetStats()[Kernel::DarkHorsePetStats].level};
     auto price = Items::ItemPrice(item, *hud.items, Items::RepairPriceMode, pets);
     if (!price.HasValue())
         return Core::Unexpected(std::move(price).Error());

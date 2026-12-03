@@ -105,10 +105,10 @@ protected:
                                                               &m_online.session, m_models.get(), nullptr,
                                                               &m_models->TextureSlots(), nullptr, &m_skills);
         ASSERT_TRUE(m_scene->Enter().HasValue());
-        m_world->Runtime().drawingEnabled = false;
+        m_world->DrawingEnabled() = false;
         m_scene->Step(m_input);
         ASSERT_FALSE(m_scene->Failure().has_value()) << *m_scene->Failure();
-        m_world->Runtime().drawingEnabled = true;
+        m_world->DrawingEnabled() = true;
         m_world->Runtime().movement.warpCounter = 0;
         ASSERT_TRUE(m_online.session.Poll().HasValue());
         m_online.socket.sent.clear();
@@ -128,7 +128,7 @@ protected:
             .mouseX = 639, .mouseY = 479, .texts = &m_texts, .measure = &m_measure};
         const auto opened = Client::Ui::OpenTheFriendsWindow(m_world->OldWindows(), Client::Ui::FriendsWindowX,
                                                              Client::Ui::FriendsWindowY,
-                                                             Client::Ui::OldWindowGlobalsOf(m_world->Runtime()), view);
+                                                             Client::Ui::OldWindowGlobalsOf(*m_world), view);
         ASSERT_TRUE(opened.HasValue()) << opened.Error();
         ASSERT_TRUE(opened.Value());
         Friends().base.state = Client::Ui::DraggedWindow;

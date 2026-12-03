@@ -35,9 +35,9 @@ void ClearSelectionInventory(Kernel::WorldState& world, Crt::CrtRandom& random)
         Clear(world.OwnCharacter().equipment);
     }
     Clear(world.Inventory().cells);
-    Clear(world.Runtime().npcGrids.grid);
-    Clear(world.Runtime().npcGrids.chaosBox);
-    Clear(world.Runtime().npcGrids.trainerBox);
+    Clear(world.NpcGrids().grid);
+    Clear(world.NpcGrids().chaosBox);
+    Clear(world.NpcGrids().trainerBox);
     ChaosMix::ResetTheJewelMix(world.Runtime().chaosMix);
     // 0x78ab0b8 does exist, but it is not one of the grids this function of the original empties.
 }

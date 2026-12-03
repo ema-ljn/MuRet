@@ -89,7 +89,7 @@ Core::Expected<void, std::string> Say(const Kernel::ActorState& actor, std::size
             std::format("{:#x}: el Text {} del globo del lugar {} no está en Text.bmd", address, index, slot));
     if (context.textMeasure == nullptr)
         return Core::Unexpected(std::format("{:#x}: el globo del lugar {} no tiene medidor", address, slot));
-    return Chat::AddChatBubble(context.world,
+    return Chat::AddChatBubble(context.world, context.world.Runtime().chat,
                                Chat::ChatBubbleMeasure{.measure = *context.textMeasure, .screen = context.screen},
                                Actors::ChatNameOf(actor), *text, slot, Chat::ChatBubbleMode::Chat);
 }

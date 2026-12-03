@@ -163,8 +163,10 @@ public:
     const Client::Tables::ItemSetTables setTables = EmptySets();
     const Client::Tables::ItemSetTables* sets = &setTables;
     const Client::Items::InventoryServices inventory{.items = &items};
-    const Client::Chat::GameChatContext chat{
-        .world = world, .random = random, .send = [this](Outgoing packet) { sent.push_back(std::move(packet)); }};
+    const Client::Chat::GameChatContext chat{.world = world,
+                                             .chat = world.Runtime().chat,
+                                             .random = random,
+                                             .send = [this](Outgoing packet) { sent.push_back(std::move(packet)); }};
 };
 
 ::testing::AssertionResult SamePacket(const Outgoing& actual, const Outgoing& expected)

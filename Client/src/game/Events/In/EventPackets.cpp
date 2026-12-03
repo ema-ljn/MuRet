@@ -388,8 +388,8 @@ private:
     {
         if (m_context.measure == nullptr)
             return Core::Unexpected(std::format("{}: sin el medidor de los mensajes (0x555190)", where));
-        return Chat::AddGameMessage(m_runtime, *m_context.measure, m_context.screen, std::string_view{}, text,
-                                    Ui::SystemMessage);
+        return Chat::AddGameMessage(m_world, m_runtime.chat, *m_context.measure, m_context.screen, std::string_view{},
+                                    text, Ui::SystemMessage);
     }
 
     // 0x657a90 sobre [0x576352c].
@@ -636,7 +636,7 @@ private:
             return Core::Unexpected(std::move(text).Error());
         if (m_context.measure == nullptr)
             return Core::Unexpected(std::string("0x4d6b4d: sin el medidor de los mensajes (0x555190)"));
-        return Chat::AddGameMessage(m_runtime, *m_context.measure, m_context.screen,
+        return Chat::AddGameMessage(m_world, m_runtime.chat, *m_context.measure, m_context.screen,
                                     Actors::ChatNameOf(m_world.Actors()[owner]), text.Value(), Ui::SystemMessage);
     }
 

@@ -85,8 +85,8 @@ Core::Expected<void, std::string> AddTheExperienceMessage(std::uint32_t amount, 
         return Core::Unexpected(std::string("0x555190: no hay con qué medir el mensaje de la experiencia"));
     const std::string text = Crt::Sprintf(CString(*format), amount);
     // 0x576798c and 0x5767990, in .bss: nothing MuRet ports writes a name to them (*inferred*, P-C252 d).
-    return Chat::AddGameMessage(chat.world.Runtime(), *chat.measure, chat.screen, std::string_view{}, text,
-                                Ui::SystemMessage);
+    return Chat::AddGameMessage(chat.world, chat.world.Runtime().chat, *chat.measure, chat.screen, std::string_view{},
+                                text, Ui::SystemMessage);
 }
 
 // 0x4d08ea..0x4d0a06: pushed off the bridge, toward the side of the neighbor cell with bit 8: the right one (0x4d0949)

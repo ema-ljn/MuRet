@@ -120,7 +120,7 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
                        std::optional<GameClientServer> server)
     : m_data(data), m_devices(devices), m_sounds(devices.playback), m_options(std::move(options)),
       m_cloth{.random = Crt::CrtRandom(m_options.crtSeed)}, m_selection(m_world),
-      m_onScreenMessages(m_world.Runtime(), devices.textMeasure, devices.screen),
+      m_onScreenMessages(m_world, m_world.Runtime().chat, devices.textMeasure, devices.screen),
       m_worldEntry{.world = m_world,
                    .selection = m_selection,
                    .dataRoot = m_options.dataRoot,
@@ -387,7 +387,8 @@ Core::Expected<void, std::string> GameClient::AfterSceneStep()
     {
         return {};
     }
-    if (auto clocks = Chat::StepTheMessageClocks(m_world.Runtime(), m_devices.textMeasure, m_devices.screen());
+    if (auto clocks =
+            Chat::StepTheMessageClocks(m_world, m_world.Runtime().chat, m_devices.textMeasure, m_devices.screen());
         !clocks.HasValue())
     {
         return clocks;

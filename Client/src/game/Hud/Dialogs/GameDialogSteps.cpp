@@ -5,6 +5,7 @@
 #include "Crt/CrtRandom.h"
 #include "Items/ItemsState.h"
 #include "Protocol/FrontEnd/CharacterName.h"
+#include "Social/SocialState.h"
 #include "Tables/DialogTable.h"
 #include "Protocol/Session/Logout.h"
 #include "Protocol/Npc/DialogAnswers.h"
@@ -324,7 +325,8 @@ Core::Expected<void, std::string> SayTheChaosBoxIsOpen(const Ui::GameUiContext& 
         return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, ChaosBoxOpenText));
     if (context.measure == nullptr)
         return Core::Unexpected(std::format("{}: el mensaje del texto {} sin medidor", where, ChaosBoxOpenText));
-    return Chat::AddGameMessage(context.world.Runtime(), *context.measure, context.screen, {}, *text, Ui::ErrorMessage);
+    return Chat::AddGameMessage(context.world, context.world.Runtime().chat, *context.measure, context.screen, {},
+                                *text, Ui::ErrorMessage);
 }
 
 // 0x62411c..: 0x576793c at 1 and the C3 F1 02 with `kind`: one rand() for the padding (0x62449a) and the serial
@@ -1072,7 +1074,7 @@ Core::Expected<void, std::string> StepTheYesNo(const Ui::GameUiContext& context,
     {
         if (auto said = AnswerTheWar(context, false); !said.HasValue())
             return said;
-        Guild::ClearTheWar(context.world);
+        Guild::ClearTheWar(context.world, context.world.Runtime().guild);
     }
     if (id == PartyRequestDialog || id == Ui::ForcedDialog)
     {
@@ -1140,9 +1142,9 @@ Core::Expected<void, std::string> StepTheOpenDialog(const Ui::GameUiContext& con
     case DialogStep::JewelResult:
         return ChaosMix::StepTheJewelResult(context);
     case DialogStep::ConfirmBox:
-        return PersonalShop::StepTheConfirmBox(context);
+        return PersonalShop::StepTheConfirmBox(context, context.world.Runtime().social.confirmBox);
     case DialogStep::ShopDialog:
-        return PersonalShop::StepTheShopDialog(context);
+        return PersonalShop::StepTheShopDialog(context, context.world.Runtime().chat);
     case DialogStep::Warning:
         return StepTheWarning(context, escape);
     case DialogStep::WarOutcome:

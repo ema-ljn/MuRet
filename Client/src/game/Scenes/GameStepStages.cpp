@@ -185,7 +185,8 @@ StageResult StepTheChatBubbles(GameFrame& frame)
 {
     const Ui::Point mouse = Ui::MouseIn640x480(*frame.input, frame.screen);
     return Then(Chat::StepTheChatBubbles(
-        *frame.context.world, Chat::ChatBubbleStepInput{.mouseX = mouse.x, .mouseY = mouse.y, .screen = frame.screen}));
+        *frame.context.world, frame.context.world->Runtime().chat,
+        Chat::ChatBubbleStepInput{.mouseX = mouse.x, .mouseY = mouse.y, .screen = frame.screen}));
 }
 
 // 0x6370fe..0x637105: 0x451c10, the personal shop signs (0x7245c8) that changed key or type.

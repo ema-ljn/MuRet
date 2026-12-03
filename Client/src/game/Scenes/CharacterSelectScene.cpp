@@ -470,7 +470,8 @@ bool CharacterSelectScene::PrepareTheCharacters()
     m_context.world->ChatInput().otherInput = false;
     m_context.world->ChatInput().moneyField = 0;
     m_context.world->GameUi().chatOpen = true;
-    if (auto emptied = Chat::AddTheEmptyMessages(runtime, m_context.textMeasure); !emptied.HasValue())
+    if (auto emptied = Chat::AddTheEmptyMessages(*m_context.world, runtime.chat, m_context.textMeasure);
+        !emptied.HasValue())
     {
         m_failure = emptied.Error();
         return false;
@@ -500,8 +501,8 @@ Core::Expected<void, std::string> CharacterSelectScene::AddTheAccountNotice()
     // The original uses the text as the sprintf format (Q-C61): MuRet puts the two numbers in their marks.
     const std::string text =
         Ui::PlaceArguments(Ui::TextAt(m_texts, AccountNoticeText).value_or(std::string_view{}), arguments);
-    return Chat::AddGameMessage(m_context.world->Runtime(), *m_context.textMeasure, m_screen, {}, text,
-                                Ui::SystemMessage);
+    return Chat::AddGameMessage(*m_context.world, m_context.world->Runtime().chat, *m_context.textMeasure, m_screen, {},
+                                text, Ui::SystemMessage);
 }
 
 const Terrain::WorldTerrain* CharacterSelectScene::StepTerrain() const
@@ -1198,8 +1199,8 @@ void CharacterSelectScene::AddTheCountdown(int seconds)
     const std::array<std::string_view, 1> arguments{left};
     const std::string text =
         Ui::PlaceArguments(Ui::TextAt(m_texts, FrontEnd::LeavingTheGameText).value_or(std::string_view{}), arguments);
-    if (auto added = Chat::AddGameMessage(m_context.world->Runtime(), *m_context.textMeasure, m_screen, {}, text,
-                                          Ui::SystemMessage);
+    if (auto added = Chat::AddGameMessage(*m_context.world, m_context.world->Runtime().chat, *m_context.textMeasure,
+                                          m_screen, {}, text, Ui::SystemMessage);
         !added.HasValue())
     {
         m_failure = added.Error();
@@ -2030,7 +2031,8 @@ void CharacterSelectScene::DrawTheMessages(Render::Frame::SceneCanvas& canvas)
     Kernel::HudState& hud = frames > 0 ? m_context.world->Hud() : (projected = m_context.world->Hud());
     const Ui::Point mouse =
         m_context.input != nullptr ? Ui::MouseIn640x480(*m_context.input, canvas.screen) : Ui::Point{};
-    Chat::DrawTheMessages(*m_context.world, hud, canvas.sprites, canvas.text, mouse, false);
+    Chat::DrawTheMessages(*m_context.world, m_context.world->Runtime().chat, hud, canvas.sprites, canvas.text, mouse,
+                          false);
 }
 
 void CharacterSelectScene::DrawTheCursor(Render::Frame::SceneCanvas& canvas) const

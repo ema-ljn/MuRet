@@ -18,6 +18,7 @@
 #include "Scenes/GameStages.h"
 #include "Scenes/SceneUiRequests.h"
 #include "Social/SocialRequests.h"
+#include "Tables/TablesState.h"
 #include "Ui/GameCursor.h"
 #include "Ui/GameUiState.h"
 #include "Ui/Widget.h"
@@ -142,12 +143,14 @@ Chat::GameChatContext ChatContext(GameFrame& frame)
     Session::ServerSession* session = frame.session;
     return Chat::GameChatContext{
         .world = *frame.context.world,
+        .chat = frame.context.world->Runtime().chat,
         .random = frame.context.cloth->random,
         .texts = frame.texts,
         .items = frame.items,
         .setOptions = frame.chatTables.setOptions,
         .filter = frame.chatTables.filter,
         .filterName = frame.chatTables.filterName,
+        .addedEmotes = frame.context.world->Runtime().tables.addedEmotes,
         .measure = frame.context.textMeasure,
         .screen = frame.screen,
         .send = session != nullptr

@@ -325,7 +325,8 @@ TEST_F(MonsterCombatTest, AMonsterIsHurtKilledAndDies)
     EXPECT_GE(DrawsSince(created, game->cloth.random), 1);
     game->world.LastSoundId().reset();
 
-    Client::Chat::ChatReceiveContext chat{.world = game->world, .random = game->cloth.random};
+    Client::Chat::ChatReceiveContext chat{
+        .world = game->world, .chat = game->world.Runtime().chat, .random = game->cloth.random};
     const Client::Protocol::Combat::KillExperience kill{.key = MonsterKey, .shock = true, .amount = 0, .damage = 12};
     const auto killed =
         Client::Combat::In::ApplyKillExperience(kill, Client::Combat::CombatContextOf(game->Resources()), chat);
@@ -391,8 +392,11 @@ TEST_F(MonsterCombatTest, APlainDeathThenKillExperienceReplyFinishesTheMonster)
 
     Client::Tables::TextTable texts = Client::Tests::MakeTextTable({{486, "Experiencia %d"}});
     CombatMessageMeasure measure;
-    Client::Chat::ChatReceiveContext chat{
-        .world = game->world, .random = game->cloth.random, .measure = &measure, .texts = &texts};
+    Client::Chat::ChatReceiveContext chat{.world = game->world,
+                                          .chat = game->world.Runtime().chat,
+                                          .random = game->cloth.random,
+                                          .measure = &measure,
+                                          .texts = &texts};
     const auto appliedExperience = Client::Combat::In::ApplyKillExperience(
         experience.Value(), Client::Combat::CombatContextOf(game->Resources()), chat);
     ASSERT_TRUE(appliedExperience.HasValue()) << appliedExperience.Error();

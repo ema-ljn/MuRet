@@ -81,8 +81,12 @@ protected:
 TEST_F(ChatBubblesTest, TheSameSpeakerKeepsItsEntryAndMovesTheLineUp)
 {
     Speaker(4, "Tordo");
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", "uno", 4, ChatBubbleMode::Chat).HasValue());
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", "dos", 4, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", "uno", 4,
+                                            ChatBubbleMode::Chat)
+                    .HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", "dos", 4,
+                                            ChatBubbleMode::Chat)
+                    .HasValue());
 
     EXPECT_EQ(Bubbles()[0].line1, "dos");
     EXPECT_EQ(Bubbles()[0].line2, "uno");
@@ -96,7 +100,9 @@ TEST_F(ChatBubblesTest, ALongTextGoesInTwoLines)
 {
     Speaker(4, "Tordo");
     const std::string text = "una frase muy bien larga";
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", text, 4, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", text, 4,
+                                            ChatBubbleMode::Chat)
+                    .HasValue());
 
     EXPECT_EQ(Bubbles()[0].line2 + Bubbles()[0].line1, text);
     EXPECT_EQ(Bubbles()[0].line1.front(), ' ');
@@ -108,10 +114,14 @@ TEST_F(ChatBubblesTest, ALongTextGoesInTwoLines)
 TEST_F(ChatBubblesTest, AnEmptyTextOnlyShowsTheName)
 {
     Speaker(4, "Tordo");
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", "", 4, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(
+        Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", "", 4, ChatBubbleMode::Chat)
+            .HasValue());
     EXPECT_EQ(Bubbles()[0].nameTime, 100);
     EXPECT_EQ(Bubbles()[0].time1, 0);
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", "", 4, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(
+        Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", "", 4, ChatBubbleMode::Chat)
+            .HasValue());
     EXPECT_EQ(Bubbles()[0].nameTime, 10);
 }
 
@@ -119,12 +129,15 @@ TEST_F(ChatBubblesTest, AnEmptyTextOnlyShowsTheName)
 TEST_F(ChatBubblesTest, OnlyLivingSeenSpeakersGetABubble)
 {
     Speaker(4, "Tordo").seen = false;
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", "hola", 4, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", "hola", 4,
+                                            ChatBubbleMode::Chat)
+                    .HasValue());
     EXPECT_FALSE(Bubbles()[0].owner.has_value());
 
     Speaker(5, "Guardia", 4);
-    ASSERT_TRUE(
-        Client::Chat::AddChatBubble(*m_world, Measure(), "Guardia", "alto", 5, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Guardia", "alto", 5,
+                                            ChatBubbleMode::Chat)
+                    .HasValue());
     EXPECT_EQ(Bubbles()[0].color, 0);
 }
 
@@ -133,8 +146,9 @@ TEST_F(ChatBubblesTest, ByNamePrefersPlayers)
 {
     Speaker(2, "Gemelo", 2);
     Speaker(9, "Gemelo", 1);
-    ASSERT_TRUE(
-        Client::Chat::AddChatBubbleByName(*m_world, Measure(), "Gemelo", "hola", ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubbleByName(*m_world, m_world->Runtime().chat, Measure(), "Gemelo", "hola",
+                                                  ChatBubbleMode::Chat)
+                    .HasValue());
     EXPECT_EQ(Bubbles()[0].owner, std::optional<std::size_t>(9));
 }
 
@@ -191,8 +205,9 @@ TEST_F(ChatBubblesTest, ASpeakerWithAGuildShowsTheUnionAndThePost)
         speaker.byte374 = 2;
         ChatBubbleMeasure measure = Measure();
         measure.texts = &texts;
-        ASSERT_TRUE(
-            Client::Chat::AddChatBubble(*m_world, measure, "Tordo", "hola", 4, ChatBubbleMode::Chat).HasValue());
+        ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, measure, "Tordo", "hola", 4,
+                                                ChatBubbleMode::Chat)
+                        .HasValue());
         EXPECT_EQ(Bubbles()[0].guild, c.guild);
         EXPECT_EQ(Bubbles()[0].guildPost, c.post);
         EXPECT_EQ(Bubbles()[0].guildByte, 2);
@@ -210,13 +225,17 @@ TEST_F(ChatBubblesTest, WithoutAUnionOrAGuildTheLinesAreEmpty)
     speaker.byte374 = 1;
     ChatBubbleMeasure measure = Measure();
     measure.texts = &texts;
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, measure, "Tordo", "uno", 4, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(
+        Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, measure, "Tordo", "uno", 4, ChatBubbleMode::Chat)
+            .HasValue());
     EXPECT_EQ(Bubbles()[0].guild, "");
     EXPECT_EQ(Bubbles()[0].guildPost, "[Teros] socio");
     EXPECT_EQ(Bubbles()[0].guildByte, 1);
 
     speaker.word1f2 = 0xffff;
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, measure, "Tordo", "dos", 4, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(
+        Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, measure, "Tordo", "dos", 4, ChatBubbleMode::Chat)
+            .HasValue());
     EXPECT_EQ(Bubbles()[0].guild, "");
     EXPECT_EQ(Bubbles()[0].guildPost, "");
     EXPECT_EQ(Bubbles()[0].guildByte, 0);
@@ -230,20 +249,25 @@ TEST_F(ChatBubblesTest, AGuildLineWithoutItsTextOrPastTheColorIsCut)
     ActorState& speaker = Speaker(4, "Tordo");
     speaker.word1f2 = 3;
     speaker.guildStatus = 0x80;
-    EXPECT_FALSE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", "hola", 4, ChatBubbleMode::Chat).HasValue());
+    EXPECT_FALSE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", "hola", 4,
+                                             ChatBubbleMode::Chat)
+                     .HasValue());
 
     const auto longPost = Client::Tables::LoadTextTable(
         Client::Tests::TextTableBytes({{1300, "un puesto tan largo que llega al color"}}));
     ASSERT_TRUE(longPost.HasValue());
     ChatBubbleMeasure measure = Measure();
     measure.texts = &longPost.Value();
-    const auto cut = Client::Chat::AddChatBubble(*m_world, measure, "Tordo", "hola", 4, ChatBubbleMode::Chat);
+    const auto cut = Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, measure, "Tordo", "hola", 4,
+                                                 ChatBubbleMode::Chat);
     ASSERT_FALSE(cut.HasValue());
     EXPECT_NE(cut.Error().find("Q-C1283"), std::string::npos);
     EXPECT_NE(cut.Error().find("0x557024"), std::string::npos);
 
     speaker.word1f2 = 2000;
-    EXPECT_FALSE(Client::Chat::AddChatBubble(*m_world, measure, "Tordo", "hola", 4, ChatBubbleMode::Chat).HasValue());
+    EXPECT_FALSE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, measure, "Tordo", "hola", 4,
+                                             ChatBubbleMode::Chat)
+                     .HasValue());
 }
 
 // 0x557024 (Q-C1283): "[%s] %s" goes to +0x36 without a limit. With 8 letters and a 19-byte post (Text.bmd's 1300,
@@ -267,7 +291,8 @@ TEST_F(ChatBubblesTest, ALongGuildLineSpillsIntoTheShopTitle)
         const auto said = [&](std::uint8_t status)
         {
             speaker.guildStatus = status;
-            const auto added = Client::Chat::AddChatBubble(*m_world, measure, "Tordo", "hola", 4, ChatBubbleMode::Chat);
+            const auto added = Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, measure, "Tordo", "hola",
+                                                           4, ChatBubbleMode::Chat);
             EXPECT_TRUE(added.HasValue()) << added.Error();
             return Bubbles()[0];
         };
@@ -292,12 +317,16 @@ TEST_F(ChatBubblesTest, TheStepAgesTheBubblesAndForgetsTheDead)
 {
     Speaker(4, "Tordo");
     Speaker(6, "Zorzal");
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", "hola", 4, ChatBubbleMode::Chat).HasValue());
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Zorzal", "chau", 6, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", "hola", 4,
+                                            ChatBubbleMode::Chat)
+                    .HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Zorzal", "chau", 6,
+                                            ChatBubbleMode::Chat)
+                    .HasValue());
     m_world->Actors()[6].alive = false;
 
     const Client::Chat::ChatBubbleStepInput input{.mouseX = 0, .mouseY = 0, .screen = {640, 480}};
-    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, input).HasValue());
+    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, m_world->Runtime().chat, input).HasValue());
 
     EXPECT_EQ(Bubbles()[0].time1, 2 * 4 + 0xa0 - 1);
     EXPECT_EQ(Bubbles()[1].time1, 0);
@@ -309,7 +338,9 @@ TEST_F(ChatBubblesTest, TheStepAgesTheBubblesAndForgetsTheDead)
 TEST_F(ChatBubblesTest, TheRightClickOnABubbleWhispersToItsOwner)
 {
     Speaker(4, "Tordo").word376 = 0xff;
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", "hola", 4, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", "hola", 4,
+                                            ChatBubbleMode::Chat)
+                    .HasValue());
     Bubbles()[0].x = 100;
     Bubbles()[0].y = 50;
     Bubbles()[0].width = 40;
@@ -319,7 +350,7 @@ TEST_F(ChatBubblesTest, TheRightClickOnABubbleWhispersToItsOwner)
     m_world->GameUi().rightClick = true;
 
     const Client::Chat::ChatBubbleStepInput input{.mouseX = 110, .mouseY = 60, .screen = {640, 480}};
-    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, input).HasValue());
+    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, m_world->Runtime().chat, input).HasValue());
 
     EXPECT_EQ(Client::Ui::CStringOf(m_world->ChatInput().whisperBuffer), "Tordo");
     EXPECT_EQ(m_world->ChatInput().whisperLength, 5);
@@ -333,7 +364,9 @@ TEST_F(ChatBubblesTest, AFullTableTakesNoNewSpeaker)
     for (auto& bubble : Bubbles())
         bubble.time1 = 1;
     Speaker(4, "Tordo");
-    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, Measure(), "Tordo", "hola", 4, ChatBubbleMode::Chat).HasValue());
+    ASSERT_TRUE(Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, Measure(), "Tordo", "hola", 4,
+                                            ChatBubbleMode::Chat)
+                    .HasValue());
     for (const auto& bubble : Bubbles())
         EXPECT_FALSE(bubble.owner.has_value());
 }

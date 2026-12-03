@@ -318,7 +318,8 @@ Core::Expected<void, std::string> Notify(const Chat::GameChatContext& chat, cons
             return Core::Unexpected(std::format("{}: sin el texto {} de Text.bmd", where, notice.text));
         text = std::string(*found);
     }
-    return Chat::AddGameMessage(chat.world.Runtime(), *chat.measure, chat.screen, "", text, notice.type);
+    return Chat::AddGameMessage(chat.world, chat.world.Runtime().chat, *chat.measure, chat.screen, "", text,
+                                notice.type);
 }
 
 Core::Expected<void, std::string> NotifyAll(const Chat::GameChatContext& chat, const Chat::ChatCommandOutcome& outcome,

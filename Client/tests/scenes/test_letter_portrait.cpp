@@ -1099,6 +1099,7 @@ TEST_F(LetterPortraitWindowsTest, ReceivingALetterDressesThePortrait)
                                                            .body = "Hola che",
                                                            .copy = {}};
         const Client::Chat::ChatReceiveContext context{.world = game->world,
+                                                       .chat = game->world.Runtime().chat,
                                                        .random = game->cloth.random,
                                                        .measure = &m_letters,
                                                        .screen = Client::Core::PixelSize{640, 480},

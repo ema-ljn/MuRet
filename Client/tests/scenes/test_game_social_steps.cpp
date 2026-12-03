@@ -304,7 +304,8 @@ TEST_P(GameSocialStepsTest, TheSessionClosesBothGuildWindows)
     delegated.guild = 1;
     delegated.secondGuild = 1;
     Client::Tests::RegisteredPanel<Client::Guild::GuildPanels> guild(
-        *m_world, [this](Client::Protocol::Outgoing packet) { m_requests.SendGuildPacket(std::move(packet)); });
+        *m_world, m_world->Runtime().guild, m_world->Runtime().chat,
+        [this](Client::Protocol::Outgoing packet) { m_requests.SendGuildPacket(std::move(packet)); });
     Client::Ui::PanelRegistry panels(*m_world, m_random);
 
     const auto first = panels.Close(Client::Ui::GuildPanel);

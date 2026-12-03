@@ -22,8 +22,12 @@ struct DialogState;
 namespace Client::Kernel
 {
 class WorldState;
-struct WorldRuntime;
 } // namespace Client::Kernel
+
+namespace Client::Chat
+{
+struct ChatRuntime;
+} // namespace Client::Chat
 
 namespace Client::Ui
 {
@@ -33,6 +37,7 @@ struct GameUiContext;
 namespace Client::Items
 {
 struct InventoryMoveContext;
+struct ItemsState;
 } // namespace Client::Items
 
 namespace Client::Social
@@ -63,7 +68,8 @@ GAME_API void OpenTheShopDialog(Kernel::WorldState& world, std::int32_t mode);
 // cancel was pressed, without reading the EDIT; without Enter or a button, nothing. Then, 0x6c932e at 1 with the OK and
 // a non-empty title or a price above 0 (signed), and at 2 otherwise; the text fields emptied (0x553570(0)), the chat
 // field closed, the focus to the game's window and the pending dialog open. No rand().
-[[nodiscard]] Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& context);
+[[nodiscard]] Core::Expected<void, std::string> StepTheShopDialog(const Ui::GameUiContext& context,
+                                                                  Chat::ChatRuntime& chat);
 
 // 0x4716e0(id, text, type) on 0x575d9d0: with the 0x9c open (0x7d3a10c), false. Otherwise, the 0x9c through 0x6236f0
 // (with another open, waiting) and, with the type outside 1..2, false with the dialog already requested. Otherwise,
@@ -77,7 +83,8 @@ GAME_API void OpenTheShopDialog(Kernel::WorldState& world, std::int32_t mode);
 // the edges (h: the rows times the letter step (0x7758568) + 2, compared in the x87). With two buttons, the one with x
 // from 0xff to 0x133 answers 1 and the one from 0x14a to 0x17e answers 2; with one, the one from 0x127 to 0x15b answers
 // 1. Each spends the click and calls 0x623750 with the box's id.
-[[nodiscard]] Core::Expected<void, std::string> StepTheConfirmBox(const Ui::GameUiContext& context);
+[[nodiscard]] Core::Expected<void, std::string> StepTheConfirmBox(const Ui::GameUiContext& context,
+                                                                  const Social::ConfirmBoxState& box);
 
 // 0x623750(id, answer): with the 1000 and the 1, the C1 28 3F 02 with the title (0x78aba64) in C3, all panels closed
 // (0x657a90) and the pending dialog open (0x7d3a110 to 0x7d3a10c); with the 1000 and the 2, only the latter. With
@@ -98,7 +105,8 @@ GAME_API void OpenTheShopDialog(Kernel::WorldState& world, std::int32_t mode);
 // - the title one (x from x + 0x14 to x + 0xaa and y from y + 0x41 to y + 0x59, with the click, which it does not
 //   spend): 0x5eba70(1).
 [[nodiscard]] Core::Expected<void, std::string> StepThePersonalShopWindow(const Ui::GameUiContext& context,
-                                                                          Ui::PanelRegistry& panels);
+                                                                          Ui::PanelRegistry& panels,
+                                                                          Social::ConfirmBoxState& confirmBox);
 
 // 0x5d8dee..0x5dc798 and 0x5deaa7..0x5deac0: what 0x5d8d50 does before the cursor item, already without the C3 24
 // lock. With 0x78abb14 from 1 to 6 (in that order) or, otherwise, with 0x78aba60 at 2, the answer of 0x6c932e: with 1
@@ -118,6 +126,7 @@ GAME_API void OpenTheShopDialog(Kernel::WorldState& world, std::int32_t mode);
 // C1 09 3F 01 with the slot [0x78a6758] and the price in C3, the 24 from grid 0 to 4 (with the lock released) and the
 // price in the mode's map at 0x77f3cc8; without an item, the 3F 01 and the price in the map at [0x78a6758]. At the
 // end 0x77f3b6c at 0.
-[[nodiscard]] GAME_API Core::Expected<bool, std::string>
-StepTheWarningAnswers(const Ui::GameUiContext& context, const Items::InventoryMoveContext& moves);
+[[nodiscard]] GAME_API Core::Expected<bool, std::string> StepTheWarningAnswers(const Ui::GameUiContext& context,
+                                                                               const Items::InventoryMoveContext& moves,
+                                                                               const Items::ItemsState& items);
 } // namespace Client::PersonalShop

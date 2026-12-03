@@ -569,7 +569,7 @@ StageResult LoginScene::EmptyTheMessages(EnterFrame& /*entry*/)
     m_messageFrames = {};
     if (m_context.world == nullptr)
         return FrameFlow::Next;
-    return Then(Chat::AddTheEmptyMessages(m_context.world->Runtime(), m_context.textMeasure));
+    return Then(Chat::AddTheEmptyMessages(*m_context.world, m_context.world->Runtime().chat, m_context.textMeasure));
 }
 
 // 0x634bf0..0x634c2e: the commands window ([0x6e592c]) closed and without a command.
@@ -1397,8 +1397,8 @@ void LoginScene::AddTheMessage(std::size_t index, std::span<const std::string_vi
         return;
     }
     const std::string text = Ui::PlaceArguments(Ui::TextAt(m_texts, index).value_or(std::string_view{}), arguments);
-    if (auto added = Chat::AddGameMessage(m_context.world->Runtime(), *m_context.textMeasure, m_screen, {}, text,
-                                          Ui::SystemMessage);
+    if (auto added = Chat::AddGameMessage(*m_context.world, m_context.world->Runtime().chat, *m_context.textMeasure,
+                                          m_screen, {}, text, Ui::SystemMessage);
         !added.HasValue())
     {
         m_failure = added.Error();
@@ -2393,7 +2393,8 @@ void LoginScene::DrawTheMessages(Render::Frame::SceneCanvas& canvas, Kernel::Hud
         return;
     const Ui::Point mouse =
         m_context.input != nullptr ? Ui::MouseIn640x480(*m_context.input, canvas.screen) : Ui::Point{};
-    Chat::DrawTheMessages(*m_context.world, hud, canvas.sprites, canvas.text, mouse, false);
+    Chat::DrawTheMessages(*m_context.world, m_context.world->Runtime().chat, hud, canvas.sprites, canvas.text, mouse,
+                          false);
 }
 
 void LoginScene::DrawTexts(Render::Frame::SceneCanvas& canvas) const

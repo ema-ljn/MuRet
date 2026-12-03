@@ -8,6 +8,7 @@
 #include "Models/Cloth.h"
 #include "Protocol/Outgoing.h"
 #include "Session/ServerSession.h"
+#include "Session/SessionContexts.h"
 #include "Ui/PanelRegistry.h"
 
 #include <initializer_list>
@@ -24,8 +25,9 @@ GamePanelWires WiresOf(Session::ServerSession& session)
 }
 
 GamePanelSet::GamePanelSet(const Kernel::WorldEntryResources& resources, GamePanelWires wires)
-    : m_world(resources.world), m_guild(resources.world, wires.send),
-      m_castle(resources.world, resources.cloth.random, wires.send, &Guild::AnswerThePanelDialog, resources.textMeasure,
+    : m_world(resources.world),
+      m_guild(resources.world, resources.world.Runtime().guild, resources.world.Runtime().chat, wires.send),
+      m_castle(resources.world, resources.cloth.random, wires.send, &AnswerThePanelDialog, resources.textMeasure,
                resources.texts, resources.screen),
       m_npc(resources.world, resources.cloth.random, Items::InventoryServicesOf(resources),
             std::move(wires.sendNpcWindow)),

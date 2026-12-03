@@ -158,8 +158,11 @@ protected:
     }
     [[nodiscard]] Client::Chat::ChatReceiveContext Chat()
     {
-        return Client::Chat::ChatReceiveContext{
-            .world = *m_world, .random = m_random, .measure = &m_letters, .texts = &m_texts};
+        return Client::Chat::ChatReceiveContext{.world = *m_world,
+                                                .chat = m_world->Runtime().chat,
+                                                .random = m_random,
+                                                .measure = &m_letters,
+                                                .texts = &m_texts};
     }
     void UseTerrain()
     {

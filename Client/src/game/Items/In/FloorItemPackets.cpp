@@ -180,7 +180,8 @@ Core::Expected<void, std::string> SystemLine(const Kernel::WorldEntryResources& 
     if (resources.textMeasure == nullptr)
         return Core::Unexpected(std::format("{}: 0x555190 sin el medidor de los textos", where));
     const Core::PixelSize screen = resources.screen ? resources.screen() : Core::PixelSize{640, 480};
-    return Chat::AddGameMessage(resources.world.Runtime(), *resources.textMeasure, screen, {}, text, Ui::SystemMessage);
+    return Chat::AddGameMessage(resources.world, resources.world.Runtime().chat, *resources.textMeasure, screen, {},
+                                text, Ui::SystemMessage);
 }
 
 Core::Expected<void, std::string> PickUpMessage(const Protocol::Items::PickUpResult& result,

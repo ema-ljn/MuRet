@@ -36,7 +36,8 @@ public:
                    std::function<Core::PixelSize()>{}),
           m_eventNpcs(std::function<void(Protocol::Outgoing)>{}),
           m_quests(world, random, nullptr, std::function<void(Protocol::Outgoing)>{}),
-          m_pets(std::function<void(Protocol::Outgoing)>{}), m_guild(world, Guild::GuildSender{})
+          m_pets(std::function<void(Protocol::Outgoing)>{}),
+          m_guild(world, world.Runtime().guild, world.Runtime().chat, Guild::GuildSender{})
     {
         Ui::PanelTable& table = m_world.Runtime().panelTable;
         table.RegisterTheWindows(Party::PartyPanels::Windows, m_party);

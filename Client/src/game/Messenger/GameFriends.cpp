@@ -11,7 +11,6 @@
 #include "Chat/In/ChatReceive.h"
 #include "Chat/GameMessages.h"
 #include "Ui/OldWindowRuntime.h"
-#include "Kernel/WorldRuntime.h"
 #include "Ui/GameUiContext.h"
 #include "Kernel/WorldState.h"
 #include "Ui/ChatLog.h"
@@ -65,13 +64,13 @@ Core::Expected<std::string, std::string> MessengerText(const Tables::TextTable* 
 
 // 0x555190("", text, 1): the empty name is the string 0x6e57a4 in 0x491080 and the .bss ones 0x5767a94 and 0x5767a98
 // in 0x4dc010 and 0x4dc3d0 (*static*).
-Core::Expected<void, std::string> SystemMessage(Kernel::WorldRuntime& runtime,
+Core::Expected<void, std::string> SystemMessage(Kernel::WorldState& world, Chat::ChatRuntime& chat,
                                                 const Render::Text::ITextMeasure* measure, Core::PixelSize screen,
                                                 std::string_view text, std::string_view where)
 {
     if (measure == nullptr)
         return Core::Unexpected(std::string(where) + ": no hay con qué medir el mensaje");
-    return Chat::AddGameMessage(runtime, *measure, screen, "", text, Ui::SystemMessage);
+    return Chat::AddGameMessage(world, chat, *measure, screen, "", text, Ui::SystemMessage);
 }
 
 Ui::OldWindowTexts OldWindowTextsOf(const Tables::TextTable* texts)
@@ -138,7 +137,6 @@ void SendAFriendPacket(Ui::IGameUiRequests& requests, Crt::CrtRandom& random, co
 Core::Expected<void, std::string> OpenTheFriends(const FriendsOpenContext& context, const Ui::OldWindowGlobals& globals,
                                                  const Ui::OldWindowStepView& view)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::ForgetTheHiddenWindows(context.world.OldWindows());
     // 0x491096: with 0x6c7b8c at 0, text 992 and nothing else; it is at 1.
     std::uint16_t level = 0;
@@ -151,9 +149,9 @@ Core::Expected<void, std::string> OpenTheFriends(const FriendsOpenContext& conte
         auto text = MessengerText(context.texts, Ui::FriendsLevelText);
         if (!text.HasValue())
             return Core::Unexpected(std::move(text).Error());
-        if (Ui::SaidRecently(runtime.chat.log, text.Value(), 1))
+        if (Ui::SaidRecently(context.chat.log, text.Value(), 1))
             return {};
-        return SystemMessage(runtime, context.measure, context.screen, text.Value(), "0x4912fd");
+        return SystemMessage(context.world, context.chat, context.measure, context.screen, text.Value(), "0x4912fd");
     }
     auto opened =
         Ui::OpenTheFriendsWindow(context.world.OldWindows(), Ui::FriendsWindowX, Ui::FriendsWindowY, globals, view);

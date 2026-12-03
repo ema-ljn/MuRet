@@ -364,11 +364,11 @@ TEST_P(PersonalShopsTest, ABubbleHidesTheTitle)
     bubble.owner = Seller;
     bubble.time1 = 5;
     const Client::Chat::ChatBubbleStepInput input{.mouseX = 0, .mouseY = 0, .screen = {640, 480}};
-    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, input).HasValue());
+    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, m_world->Runtime().chat, input).HasValue());
     EXPECT_FALSE(Client::Social::ShopTitleShown(Shops(), Seller));
     EXPECT_TRUE(Client::Kernel::HasShopTitle(Shops(), Seller));
     bubble.time1 = 1;
-    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, input).HasValue());
+    ASSERT_TRUE(Client::Chat::StepTheChatBubbles(*m_world, m_world->Runtime().chat, input).HasValue());
     EXPECT_TRUE(Client::Social::ShopTitleShown(Shops(), Seller));
 }
 
@@ -378,8 +378,8 @@ TEST_P(PersonalShopsTest, TheBubbleOfAShopOwnerTakesTheShortTitle)
 {
     Client::Social::In::ApplyShopTitles(Shop::ShopTitles{{{SellerKey, "Arcos y flechas finas"}}}, *m_world);
     const Client::Chat::ChatBubbleMeasure measure{.measure = m_letters, .screen = Client::Core::PixelSize{640, 480}};
-    const auto added =
-        Client::Chat::AddChatBubble(*m_world, measure, "Brezal", "hola", Seller, Client::Chat::ChatBubbleMode::Chat);
+    const auto added = Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, measure, "Brezal", "hola", Seller,
+                                                   Client::Chat::ChatBubbleMode::Chat);
     ASSERT_TRUE(added.HasValue()) << added.Error();
     const auto bubbleOf = [&](std::size_t owner) -> const Client::Chat::ChatBubble*
     {
@@ -393,8 +393,8 @@ TEST_P(PersonalShopsTest, TheBubbleOfAShopOwnerTakesTheShortTitle)
     ASSERT_NE(bubbleOf(Seller), nullptr);
     EXPECT_EQ(bubbleOf(Seller)->shopTitle, "Arcos y flec..");
 
-    const auto other =
-        Client::Chat::AddChatBubble(*m_world, measure, "Cardo", "hola", Buyer, Client::Chat::ChatBubbleMode::Chat);
+    const auto other = Client::Chat::AddChatBubble(*m_world, m_world->Runtime().chat, measure, "Cardo", "hola", Buyer,
+                                                   Client::Chat::ChatBubbleMode::Chat);
     ASSERT_TRUE(other.HasValue()) << other.Error();
     ASSERT_NE(bubbleOf(Buyer), nullptr);
     EXPECT_EQ(bubbleOf(Buyer)->shopTitle, "");

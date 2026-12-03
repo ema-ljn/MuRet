@@ -4,7 +4,6 @@
 #include "Actors/ActorName.h"
 #include "Input/Key.h"
 #include "Input/TextInputEvent.h"
-#include "Tables/TablesState.h"
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -24,7 +23,6 @@
 #include "Player/ItemSetState.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Tables/AddedEmotes.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/WorldState.h"
 #include "Chat/ChatCommands.h"
 #include "Ui/ChatInput.h"
@@ -116,7 +114,7 @@ Core::Expected<void, std::string> AddMessage(const GameChatContext& context, std
 {
     if (context.measure == nullptr)
         return Core::Unexpected(std::format("{}: 0x555190 sin el medidor de los textos", where));
-    return AddGameMessage(context.world.Runtime(), *context.measure, context.screen, name, text, type);
+    return AddGameMessage(context.world, context.chat, *context.measure, context.screen, name, text, type);
 }
 
 // 0x555190("", texto `index`, tipo).
@@ -185,8 +183,7 @@ Core::Expected<void, std::string> DoTheEmotes(const GameChatContext& context, st
     if (context.texts == nullptr)
         return Core::Unexpected(std::string("0x576eb0: los emotes sin Text.bmd"));
     const std::optional<Actors::EmoteCase> emote = Chat::FindTheEmote(*context.texts, said);
-    const Tables::AddedEmote* added =
-        emote ? nullptr : Chat::FindTheAddedEmote(context.world.Runtime().tables.addedEmotes, said);
+    const Tables::AddedEmote* added = emote ? nullptr : Chat::FindTheAddedEmote(context.addedEmotes, said);
     if (!emote && added == nullptr)
         return {};
     // 0x576abf→0x4ea030 reads the global array: the models loaded by the viewport are also available. Fauna keeps those
@@ -212,7 +209,6 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
 {
     if (context.texts == nullptr)
         return Core::Unexpected(std::string("0x56c440: los comandos sin Text.bmd"));
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::PanelRegistry panels(context.world, context.random);
     const Chat::ChatCommandContext commands{
         .texts = *context.texts,
@@ -221,7 +217,7 @@ Core::Expected<Chat::ChatCommandOutcome, std::string> RunTheCommand(const GameCh
         .map = context.world.CurrentMap(),
         .logoutRequested = context.world.GameUi().logoutRequested,
         .warehouseOpen = panels.IsOpen(Ui::WarehousePanel),
-        .log = runtime.chat.log,
+        .log = context.chat.log,
         .macros = context.world.ChatInput().macros,
         .overlayMode = context.world.Panels().overlayMode,
         .helpItem = context.world.Panels().helpItem,
@@ -308,7 +304,6 @@ Core::Expected<std::string, std::string> FilteredOf(const GameChatContext& conte
 
 Core::Expected<void, std::string> SayInTheChat(const GameChatContext& context, std::string_view said)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::ChatInputState& input = context.world.ChatInput();
     const Kernel::ActorState& hero = context.world.Hero();
     if (input.brake > BrakeLimit)
@@ -329,7 +324,7 @@ Core::Expected<void, std::string> SayInTheChat(const GameChatContext& context, s
                 return Core::Unexpected(off.Error());
             if (StartsWithTheCommand(said, off.Value()))
             {
-                runtime.chat.whisperBlocked = true;
+                context.chat.whisperBlocked = true;
                 return AddNotice(context, WhisperOffNoticeText, Ui::SystemMessage, "0x4b5aa1");
             }
             auto on = TextOf(context, WhisperOnCommandText, "0x4b5aae");
@@ -337,7 +332,7 @@ Core::Expected<void, std::string> SayInTheChat(const GameChatContext& context, s
                 return Core::Unexpected(on.Error());
             if (StartsWithTheCommand(said, on.Value()))
             {
-                runtime.chat.whisperBlocked = false;
+                context.chat.whisperBlocked = false;
                 return AddNotice(context, WhisperOnNoticeText, Ui::SystemMessage, "0x4b5b00");
             }
         }
@@ -361,7 +356,6 @@ namespace
 // 0x77997f8 (strcmp, which runs on into the next slot if the name fills its own); if not, the notice 479.
 Core::Expected<bool, std::string> MayWhisper(const GameChatContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const Ui::ChatInputState& input = context.world.ChatInput();
     {
         const Models::LogicalAccess own(context.world.OwnRecordDepth(), context.random, Models::OwnRecordCloseRandoms);
@@ -371,7 +365,7 @@ Core::Expected<bool, std::string> MayWhisper(const GameChatContext& context)
     const std::string_view target = Ui::CStringOf(input.whisperBuffer);
     for (std::size_t slot = 0; slot < Chat::WhisperSenderSlots; ++slot)
     {
-        if (Chat::WhisperSenderAt(runtime.chat.whisperSenders, slot) == target)
+        if (Chat::WhisperSenderAt(context.chat.whisperSenders, slot) == target)
             return true;
     }
     auto added = AddNotice(context, WhisperDeniedText, Ui::SystemMessage, "0x554d0b");
@@ -389,7 +383,6 @@ Core::Expected<void, std::string> WhisperIt(const GameChatContext& context, std:
         return Core::Unexpected(allowed.Error());
     if (!allowed.Value())
         return {};
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::ChatInputState& input = context.world.ChatInput();
     const Kernel::ActorState& hero = context.world.Hero();
     if (!Ui::ContainsLikeTheOriginal(Actors::HeroNameOf(hero), WebzenWord))
@@ -401,7 +394,7 @@ Core::Expected<void, std::string> WhisperIt(const GameChatContext& context, std:
             context.send(Protocol::Chat::WriteWhisper(target, said));
         // 0x4b87e9: the ten bytes and the '\0' of 0x57678ce, as the 0C reads them.
         const std::string_view sent(input.whisperBuffer.data(), Protocol::Chat::ChatNameSize);
-        runtime.chat.lastWhisperTarget = std::string(sent.substr(0, sent.find('\0')));
+        context.chat.lastWhisperTarget = std::string(sent.substr(0, sent.find('\0')));
     }
     return AddMessage(context, Actors::HeroNameOf(hero), said, Ui::WhisperMessage, "0x4b8839");
 }
@@ -586,7 +579,6 @@ Core::Expected<void, std::string> TypeTheGameInput(const GameChatContext& contex
 
 Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::GameUiState& ui = context.world.GameUi();
     Ui::ChatInputState& input = context.world.ChatInput();
     const Kernel::ActorState& hero = context.world.Hero();
@@ -695,11 +687,11 @@ Core::Expected<void, std::string> PressEnterInTheGame(const GameChatContext& con
     if (!said.HasValue())
         return Core::Unexpected(said.Error());
     if (said.Value())
-        runtime.chat.area.firstShown = Ui::FirstShownRow;
+        context.chat.area.firstShown = Ui::FirstShownRow;
     // 0x4b884b..0x4b8883.
     Ui::SetTheChatFields(input, std::string_view{}, std::nullopt);
     Ui::ShowTheChatFields(input, Hide, &context.world.GameUi().focusedList);
-    Ui::ScrollTheLog(runtime.chat.log, ui.chatModes, ScrollAfterSaying);
+    Ui::ScrollTheLog(context.chat.log, ui.chatModes, ScrollAfterSaying);
     ForgetWhatWasTyped(context.world, input, ui);
     return {};
 }

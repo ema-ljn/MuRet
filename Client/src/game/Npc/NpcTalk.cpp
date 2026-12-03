@@ -96,7 +96,8 @@ Core::Expected<void, std::string> SayIt(const Movement::HeroMovementContext& con
 {
     if (context.measure == nullptr)
         return Core::Unexpected(std::format("{}: el aviso sin medidor", where));
-    return Chat::AddGameMessage(context.world.Runtime(), *context.measure, context.screen, {}, text, type);
+    return Chat::AddGameMessage(context.world, context.world.Runtime().chat, *context.measure, context.screen, {}, text,
+                                type);
 }
 
 Core::Expected<std::string_view, std::string> TextOf(const Movement::HeroMovementContext& context, std::size_t index,

@@ -305,6 +305,11 @@ The groups, fixed when AR6.4 started (files that name `WorldRuntime` today in pa
       warehouse keypad the NPC windows' state, and the fauna asks the world for its sounds. A caller in a later group
       passes `world.Runtime().<state>` until its own group. The wait's thresholds move next to the counter they
       compare (`Movement::WaitDrawThreshold`, `Movement::WorldLoadingWait`).
+- [x] AR6.4e: the social modules. The chat's, the guild's and the messenger's contexts carry the chat state (and the
+      guild's its `GuildState` and the battle scores); the guild windows' owner, the chat bubbles, the messages and the
+      personal shop's steps take theirs as parameters. The castle's hooks answer the panels' dialog through
+      `Session::AnswerThePanelDialog`, which hands `Guild::AnswerThePanelDialog` the world's guild. The appliers that
+      take the whole bag (`WorldEntryResources`) still reach their states through it until AR6.4k.
 
 **AR6 is done when** every real double port is one, the copied test helpers are shared, `MapId` is opaque and
 `WorldRuntime.h` is gone (if Decision 2 keeps it in).

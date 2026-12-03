@@ -8,7 +8,6 @@
 #include "Chat/In/ChatReceive.h"
 #include "Chat/GameMessages.h"
 #include "Ui/OldWindowRuntime.h"
-#include "Kernel/WorldRuntime.h"
 #include "Ui/GameUiContext.h"
 #include "Kernel/WorldState.h"
 #include "Ui/FriendModel.h"
@@ -91,7 +90,6 @@ Core::Expected<std::string, std::string> NoticeText(const Chat::ChatReceiveConte
 Core::Expected<void, std::string> ApplyFriendList(const Protocol::Messenger::FriendList& list,
                                                   const Chat::ChatReceiveContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::OldWindowManager& manager = context.world.OldWindows();
     Ui::ClearTheFriends(manager.friendModel);
     for (const Protocol::Messenger::FriendRow& row : list.friends)
@@ -110,13 +108,12 @@ Core::Expected<void, std::string> ApplyFriendList(const Protocol::Messenger::Fri
     // 0x4dc38f..0x4dc395: both unsigned (AND with 0xff and MOVZX).
     const std::string text = Crt::Sprintf(format.Value(), static_cast<std::int32_t>(list.letters),
                                           static_cast<std::int32_t>(list.maxLetters));
-    return SystemMessage(runtime, context.measure, context.screen, text, "0x4dc3b5");
+    return SystemMessage(context.world, context.chat, context.measure, context.screen, text, "0x4dc3b5");
 }
 
 Core::Expected<void, std::string> ApplyFriendAddResult(const Protocol::Messenger::FriendAddResult& result,
                                                        const Chat::ChatReceiveContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     Ui::OldWindowManager& manager = context.world.OldWindows();
     const std::string name = Ui::FriendName(result.name);
     std::size_t index = 0;
@@ -128,7 +125,8 @@ Core::Expected<void, std::string> ApplyFriendAddResult(const Protocol::Messenger
         auto text = MessengerText(context.texts, OfflineUntilBothText);
         if (!text.HasValue())
             return Core::Unexpected(std::move(text).Error());
-        if (auto said = SystemMessage(runtime, context.measure, context.screen, text.Value(), "0x4dc493");
+        if (auto said =
+                SystemMessage(context.world, context.chat, context.measure, context.screen, text.Value(), "0x4dc493");
             !said.HasValue())
             return said;
         Ui::AddAFriend(manager.friendModel, name, 0, result.state);

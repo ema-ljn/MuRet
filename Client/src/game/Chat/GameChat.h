@@ -3,6 +3,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "GameApi.h"
+#include "Tables/AddedEmotes.h"
 #include "Tables/ItemSetTables.h"
 #include "Tables/ItemTable.h"
 #include "Tables/TextTable.h"
@@ -55,6 +56,7 @@ class WorldState;
 // whom they whisper to does not go to the log. *Static*.
 namespace Client::Chat
 {
+struct ChatRuntime;
 
 // Who sends the chat packets (Session::ServerSession::WorldSender). Empty, nothing is sent.
 using ChatSender = std::function<void(Protocol::Outgoing)>;
@@ -62,6 +64,7 @@ using ChatSender = std::function<void(Protocol::Outgoing)>;
 struct GameChatContext
 {
     Kernel::WorldState& world;
+    ChatRuntime& chat;
     // The cloth's rand(): 0x554a40's own record spends it on closing.
     Crt::CrtRandom& random;
     // Text.bmd: the commands, the notices and the filter's "...". Without it, the first one read is the error.
@@ -73,6 +76,8 @@ struct GameChatContext
     std::span<const std::string> filter{};
     // Those of FilterName.bmd, which 0x622c70 checks with Filter.bmd in the new guild's name (0x654f80).
     std::span<const std::string> filterName{};
+    // MuRet's added emotes (Tables::TablesState::addedEmotes), tried after the original's.
+    std::span<const Tables::AddedEmote> addedEmotes{};
     // GetTextExtentPointA on the texts' DC, which 0x555190 uses when splitting. Without it, a notice is the error.
     const Render::Text::ITextMeasure* measure = nullptr;
     Core::PixelSize screen{640, 480};

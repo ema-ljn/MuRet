@@ -41,6 +41,7 @@
 #include "Chat/WhisperSenders.h"
 #include "Audio/SoundId.h"
 
+#include "Session/SessionContexts.h"
 #include "support/SceneDataFiles.h"
 #include "Chat/ChatRuntime.h"
 #include "Kernel/QuickSlots.h"
@@ -126,13 +127,18 @@ protected:
     [[nodiscard]] ChatReceiveContext Context(std::optional<SceneId> scene = SceneId::Game)
     {
         return ChatReceiveContext{.world = *m_world,
+                                  .chat = m_world->Runtime().chat,
                                   .random = m_random,
                                   .measure = &m_letters,
                                   .screen = Client::Core::PixelSize{640, 480},
                                   .scene = scene,
                                   .chosenSlot = std::uint8_t{1},
                                   .talkToTheGuildMaster = &Client::Guild::In::TalkToTheGuildMaster,
-                                  .addTheGuildNotice = &Client::Guild::In::AddTheNoticeToTheGuildWindow};
+                                  .addTheGuildNotice = [this](const Client::Render::Text::ITextMeasure& measure,
+                                                              Client::Core::PixelSize screen, std::string_view text) {
+                                      return Client::Guild::In::AddTheNoticeToTheGuildWindow(
+                                          *m_world, m_world->Runtime().guild, measure, screen, text);
+                                  }};
     }
 
     // A live player in view at `index`.
@@ -165,7 +171,7 @@ protected:
     [[nodiscard]] RegisteredCastle CastlePanels(std::function<void(Client::Protocol::Outgoing)> send)
     {
         return std::make_unique<Client::Tests::RegisteredPanel<Client::CastleSiege::CastlePanels>>(
-            *m_world, m_random, std::move(send), &Client::Guild::AnswerThePanelDialog, &m_letters, nullptr, nullptr);
+            *m_world, m_random, std::move(send), &Client::Session::AnswerThePanelDialog, &m_letters, nullptr, nullptr);
     }
 
     std::unique_ptr<WorldState> m_world;

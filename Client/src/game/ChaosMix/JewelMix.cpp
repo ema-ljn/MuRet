@@ -259,7 +259,8 @@ Core::Expected<bool, std::string> AskForTheJewels(const Ui::GameUiContext& conte
         if (context.measure == nullptr)
             return Core::Unexpected(std::format("0x402b9f: el mensaje del texto {} sin medidor", index));
         // 0x555190(0x6e57a4, text, 2): the name is an empty .bss string.
-        if (auto added = Chat::AddGameMessage(runtime, *context.measure, context.screen, {}, *text, Ui::ErrorMessage);
+        if (auto added = Chat::AddGameMessage(context.world, runtime.chat, *context.measure, context.screen, {}, *text,
+                                              Ui::ErrorMessage);
             !added.HasValue())
             return Core::Unexpected(std::move(added).Error());
     }
@@ -480,8 +481,8 @@ Core::Expected<void, std::string> StepTheJewelUnmix(const Ui::GameUiContext& con
             if (context.measure == nullptr)
                 return Core::Unexpected(std::format("0x625da4: el mensaje del texto {} sin medidor", NoBundleText));
             // 0x555190(0x7d3a158, text, 2): the name is a .bss string only this PUSH reads (*inferred*: empty).
-            if (auto added =
-                    Chat::AddGameMessage(runtime, *context.measure, context.screen, {}, *text, Ui::ErrorMessage);
+            if (auto added = Chat::AddGameMessage(context.world, runtime.chat, *context.measure, context.screen, {},
+                                                  *text, Ui::ErrorMessage);
                 !added.HasValue())
                 return Core::Unexpected(std::move(added).Error());
             if (auto back = ReturnToTheChoice(context); !back.HasValue())

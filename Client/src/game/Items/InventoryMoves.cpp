@@ -973,7 +973,8 @@ InventoryServices InventoryServicesOf(const Kernel::WorldEntryResources& resourc
             if (resources.textMeasure == nullptr)
                 return Core::Unexpected(std::string("sin el medidor de los textos"));
             const Core::PixelSize screen = resources.screen ? resources.screen() : Core::PixelSize{640, 480};
-            return Chat::AddGameMessage(resources.world.Runtime(), *resources.textMeasure, screen, {}, *text, type);
+            return Chat::AddGameMessage(resources.world, resources.world.Runtime().chat, *resources.textMeasure, screen,
+                                        {}, *text, type);
         },
         .sendItemMove = {},
         .texts = resources.texts,
@@ -982,7 +983,8 @@ InventoryServices InventoryServicesOf(const Kernel::WorldEntryResources& resourc
             if (resources.textMeasure == nullptr)
                 return Core::Unexpected(std::string("sin el medidor de los textos"));
             const Core::PixelSize screen = resources.screen ? resources.screen() : Core::PixelSize{640, 480};
-            return Chat::AddGameMessage(resources.world.Runtime(), *resources.textMeasure, screen, {}, text, type);
+            return Chat::AddGameMessage(resources.world, resources.world.Runtime().chat, *resources.textMeasure, screen,
+                                        {}, text, type);
         },
         .helpers = resources.helperHooks};
 }

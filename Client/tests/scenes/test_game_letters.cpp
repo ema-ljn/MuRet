@@ -236,6 +236,7 @@ protected:
     [[nodiscard]] ChatReceiveContext Context()
     {
         return ChatReceiveContext{.world = *m_world,
+                                  .chat = m_world->Runtime().chat,
                                   .random = m_random,
                                   .measure = &m_letters,
                                   .screen = Client::Core::PixelSize{640, 480},

@@ -15,7 +15,6 @@
 #include "Kernel/GameProjection.h"
 #include "Render/Frame/ITextDrawer.h"
 #include "Kernel/ShopTitles.h"
-#include "Kernel/WorldRuntime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Chat/ChatRuntime.h"
@@ -324,15 +323,14 @@ Core::Expected<void, std::string> MeasureTheChatBubble(ChatBubble& bubble, const
 
 Core::Expected<void, std::string> DrawTheChatBubbles(ChatBubbleDrawContext& context)
 {
-    Kernel::WorldRuntime& runtime = context.world.Runtime();
     const std::span<const Kernel::ActorState, Kernel::ActorPoolSize> actors = context.world.Actors();
     const Core::PixelSize screen = context.sprites.Screen();
     const int fontStep = Render::Text::FontStepFor(screen.width);
     // An intermediate draw writes to a copy.
     std::optional<ChatBubbleTable> scratch;
     if (context.projecting)
-        scratch.emplace(runtime.chat.bubbles);
-    ChatBubbleTable& bubbles = scratch ? *scratch : runtime.chat.bubbles;
+        scratch.emplace(context.chat.bubbles);
+    ChatBubbleTable& bubbles = scratch ? *scratch : context.chat.bubbles;
 
     // 0x5a9056..0x5a9065: SelectObject with the normal font.
     context.dcFont = FontKind::Normal;

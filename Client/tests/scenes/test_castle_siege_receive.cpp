@@ -22,6 +22,7 @@
 #include "Ui/PanelRegistry.h"
 
 #include "Maps/MapId.h"
+#include "Session/SessionContexts.h"
 #include "support/Bytes.h"
 #include "support/LetterMeasure.h"
 #include "support/RecordingSink.h"
@@ -98,7 +99,7 @@ protected:
                                      .measure = &m_letters,
                                      .screen = Client::Core::PixelSize{640, 480},
                                      .texts = &m_texts};
-        context.answerThePanelDialog = &Client::Guild::AnswerThePanelDialog;
+        context.answerThePanelDialog = &Client::Session::AnswerThePanelDialog;
         context.tick = 1234;
         if (withSender)
             context.send = [this](Client::Protocol::Outgoing packet) { m_sent.push_back(std::move(packet)); };
@@ -168,7 +169,7 @@ protected:
         *m_world,
         m_random,
         [this](Client::Protocol::Outgoing packet) { m_sent.push_back(std::move(packet)); },
-        &Client::Guild::AnswerThePanelDialog,
+        &Client::Session::AnswerThePanelDialog,
         &m_letters,
         &m_texts,
         [] { return Client::Core::PixelSize{640, 480}; }};

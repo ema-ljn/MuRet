@@ -75,34 +75,34 @@ WorldSpecialModelSet SpecialWorldModelsOf(std::uint8_t map)
         return {ChaosCastle, WorldSpecialKind::ChaosCastle, "Npc\\"};
     if (Maps::IsKalimaMap(world))
         return {Kalima, WorldSpecialKind::Kalima, {}};
-    switch (world)
+    switch (Maps::Number(world))
     {
-    case Maps::LorenciaMap:
+    case Maps::Number(Maps::LorenciaMap):
         return {Lorencia, {}, {}};
-    case Maps::DungeonMap:
-    case Maps::LostTowerMap:
+    case Maps::Number(Maps::DungeonMap):
+    case Maps::Number(Maps::LostTowerMap):
         return {Dungeon, {}, {}};
-    case Maps::DeviasMap:
+    case Maps::Number(Maps::DeviasMap):
         return {Devias, {}, {}};
-    case Maps::NoriaMap:
+    case Maps::Number(Maps::NoriaMap):
         return {Noria, WorldSpecialKind::Noria, {}};
-    case Maps::ExileMap:
+    case Maps::Number(Maps::ExileMap):
         return {Exile, WorldSpecialKind::Exile, {}};
-    case Maps::ArenaMap:
+    case Maps::Number(Maps::ArenaMap):
         return {Stadium, {}, {}};
-    case Maps::AtlansMap:
+    case Maps::Number(Maps::AtlansMap):
         return {Atlans, {}, {}};
-    case Maps::TarkanMap:
+    case Maps::Number(Maps::TarkanMap):
         return {Tarkan, {}, {}};
-    case Maps::IcarusMap:
+    case Maps::Number(Maps::IcarusMap):
         return {Icarus, {}, {}};
-    case Maps::LandOfTrialsMap:
+    case Maps::Number(Maps::LandOfTrialsMap):
         return {Trials, {}, {}};
-    case Maps::AidaMap:
+    case Maps::Number(Maps::AidaMap):
         return {Aida, {}, {}};
-    case Maps::CrywolfMap:
+    case Maps::Number(Maps::CrywolfMap):
         return {Crywolf, {}, {}};
-    case Maps::LoginMap:
+    case Maps::Number(Maps::LoginMap):
         return {Login, {}, {}};
     default:
         return {};

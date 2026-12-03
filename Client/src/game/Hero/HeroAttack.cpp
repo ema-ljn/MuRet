@@ -425,31 +425,31 @@ constexpr ObjectUse LeanFacing{.leans = true, .faces = true};
 // apart.
 ObjectUse ObjectUseOf(Maps::MapId map, std::int32_t type)
 {
-    switch (map)
+    switch (Maps::Number(map))
     {
-    case Maps::LorenciaMap:
+    case Maps::Number(Maps::LorenciaMap):
         if (type == 6 || type == 0x92)
             return Sit;
         if (type == 0x91)
             return SitFacing;
         return type == 0x85 ? LeanFacing : ObjectUse{};
-    case Maps::DungeonMap:
+    case Maps::Number(Maps::DungeonMap):
         if (type == 0x3b)
             return Sit;
         return type == 0x3c ? LeanFacing : ObjectUse{};
-    case Maps::DeviasMap:
+    case Maps::Number(Maps::DeviasMap):
         if (type == 0x2d || type == 0x49)
             return Sit;
         if (type == 0x16 || type == 0x19 || type == 0x28 || type == 0x37)
             return SitFacing;
         return type == 0x5b ? LeanFacing : ObjectUse{};
-    case Maps::NoriaMap:
+    case Maps::Number(Maps::NoriaMap):
         return type == 8 ? Sit : ObjectUse{};
-    case Maps::AtlansMap:
+    case Maps::Number(Maps::AtlansMap):
         return type == 0x27 ? LeanFacing : ObjectUse{};
-    case Maps::TarkanMap:
+    case Maps::Number(Maps::TarkanMap):
         return type == 0x4e ? Sit : ObjectUse{};
-    case Maps::CastleSiegeMap:
+    case Maps::Number(Maps::CastleSiegeMap):
         return type == 0x54 ? SitFacing : ObjectUse{};
     default:
         return {};

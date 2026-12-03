@@ -38,8 +38,15 @@ and "Non-negotiable: fidelity". This plan continues AR7.1 of
   Nothing is renamed or deleted and recreated (`check_pure_move.py`).
 - **Comments.** English, CODING_RULES §9. Each extracted function cites the address range of the block it carries
   (`0x5457a5..0x545982`). No other comment is added unless it is strictly necessary.
-- **One PR per task.** The branch is `refactor/debt.N-<name>`, from `main` and not stacked (Decision 4). The title is
-  `refactor(debt.N): …`. Nothing merges to `main` without Emanuel.
+- **Three PRs, not one per task** (Emanuel, 2026-12-03). Each task is a commit, or a few, inside its PR:
+  - PR A, debt.1 and debt.2: `refactor(debt.1-2): cut the long functions of Particles, Joints and Effects`, on
+    `refactor/debt.1-particles-joints`.
+  - PR B, debt.3 to debt.6: `refactor(debt.3-6): one home for every named value; no named-value baseline`, on
+    `refactor/debt.3-named-values`.
+  - PR C, debt.7 to debt.13: `refactor(debt.7-13): cut the other long functions; no size baseline`, on
+    `refactor/debt.7-function-sizes`.
+
+  Each branch starts from `main`, not stacked. Nothing merges to `main` without Emanuel.
 - **Checks before each push:**
   - the stub build and `ctest`;
   - the include cleaner on every changed file, and clang-format 18 on the whole tree;
@@ -163,8 +170,8 @@ ParticleKernel>`. `Particles`' public API does not change.
 - [ ] **Step 4: Green.** Run the check again. Expected: exit 0 and `0 grown or new`. Run `ctest --preset
   linux-x64-debug -R 'Particle|Joint'`, then the whole suite and `test_characterization`. Expected: all pass, and the
   goldens are unchanged.
-- [ ] **Step 5: Commit, push and open the PR** `refactor(debt.1): cut the long functions of Particles and Joints`. Its
-  body lists each cut, with its shape and the address ranges.
+- [ ] **Step 5: Commit** `refactor(debt.1): cut the long functions of Particles and Joints`. PR A's body lists each
+  cut, with its shape and the address ranges.
 
 ### debt.2 (design): Effects
 
@@ -181,7 +188,7 @@ ParticleKernel>`. `Particles`' public API does not change.
   `WizardEffectServicesOf` (139) is a lambda bag and takes the lambda rule. The arrows (`BeginTheArrow`,
   `HitWithTheMarkedArrow`…) take shape 3, at the blocks of the arrow cases that their comments already cite.
 - [ ] **Step 3: Green.** Expected: `0 grown or new`, `ctest -R 'Effect|Arrow'`, the suite and the goldens.
-- [ ] **Step 4: PR** `refactor(debt.2): cut the long functions of Effects`.
+- [ ] **Step 4: Commit** `refactor(debt.2): cut the long functions of Effects`.
 
 ### debt.3 (design): the texts
 
@@ -206,7 +213,7 @@ modules print (63 lines). Debt.4 to debt.6 use the same form for their homes.
   is.
 - [ ] **Step 4: Green.** Expected: `0 new`, `TextIndexTest`, the suite and the goldens. With `-Wconversion` on Linux and
   `/W4 /WX` on Windows, every comparison keeps the declared type it had.
-- [ ] **Step 5: PR** `refactor(debt.3): give each repeated text line one home`.
+- [ ] **Step 5: Commit** `refactor(debt.3): give each repeated text line one home`.
 
 ### debt.4 (design): skills, models, textures and sounds
 
@@ -225,7 +232,7 @@ modules print (63 lines). Debt.4 to debt.6 use the same form for their homes.
   sound (`MirroredSkill`, `FirstAttackSound` if it is an index offset) is renamed for what it is, so it leaves the
   space.
 - [ ] **Step 4: Green.** Expected: `0 new`, the suite and the goldens.
-- [ ] **Step 5: PR** `refactor(debt.4): give skills, models, textures and sounds one home each`.
+- [ ] **Step 5: Commit** `refactor(debt.4): give skills, models, textures and sounds one home each`.
 
 ### debt.5 (design): player actions and the actor's kind, by type
 
@@ -249,7 +256,7 @@ modules print (63 lines). Debt.4 to debt.6 use the same form for their homes.
   name. A model's own actions (`ModelBody`, `HelperTable`, `KalimaParticleKernels`) and other "actions" stay as they
   are, outside the space.
 - [ ] **Step 4: Green.** Expected: `0 new` with both spaces strict, the suite and the goldens.
-- [ ] **Step 5: PR** `refactor(debt.5): match player actions and classes by type`.
+- [ ] **Step 5: Commit** `refactor(debt.5): match player actions and classes by type`.
 
 ### debt.6 (design): items, and the end of the named-value baseline
 
@@ -265,7 +272,7 @@ steps (`Tables/ItemCode.h`, `ItemGroup`, `Codes::`, `Models::`, the five `ItemCo
   `muret-move` skill, `CODING_RULES.md` §5 and rule 7, `AGENTS.md` and `Client/README.md`.
 - [ ] **Step 6: Green.** Run `python3 -I -m unittest discover -s Client/tools/architecture -p 'test_*.py'`, then the
   check without a baseline. Expected: `0` findings, the suite and the goldens.
-- [ ] **Step 7: PR** `refactor(debt.6): one home for item codes and models; no named-value baseline`.
+- [ ] **Step 7: Commit** `refactor(debt.6): one home for item codes and models; no named-value baseline`.
 
 ### debt.7 to debt.12 (design): the other function groups
 
@@ -278,11 +285,11 @@ the 14 small game modules, and the rest. Each one:
 - ends with `0 grown or new`, the suite and the goldens.
 
 Their steps are written in full when each one starts, as in the master plan, because a group's shapes are read from
-its code. The titles are `refactor(debt.N): cut the long functions of <modules>`.
+its code. Their commits are `refactor(debt.N): cut the long functions of <modules>`, all in PR C.
 
 ### debt.13 (design): no size baseline
 
-**Branch** `refactor/debt.13-no-size-baseline`, after debt.12 merges.
+The last commits of PR C, after debt.12.
 
 - [ ] Delete `function-size-baseline.tsv`, the `--baseline` and `--shrink-baseline` options, and their tests in
   `test_check_function_size.py`. The check reads only the exceptions.
@@ -292,7 +299,7 @@ its code. The titles are `refactor(debt.N): cut the long functions of <modules>`
   over 60 lines fails unless it is a listed transcribed switch.
 - [ ] Green: run `python3 -I -m unittest discover -s Client/tools/architecture -p 'test_*.py'` and the check. Expected:
   `0 grown or new`.
-- [ ] PR `refactor(debt.13): the size check runs without a baseline`.
+- [ ] Commit `refactor(debt.13): the size check runs without a baseline`, and open PR C.
 
 ## Order
 
@@ -302,7 +309,8 @@ debt.1 ─► debt.2 ─► debt.3 ─► debt.4 ─► debt.5 ─► debt.6 ─
 
 The order is Emanuel's: Particles, Effects and the texts come first (2026-12-03). The other named-value tasks come next
 because they are small and turn their spaces strict early. The rest of the function groups follow, from the largest.
-No task depends on another's code, so two can be open at once. Debt.13 waits for all of the function groups.
+No task depends on another's code, so two PRs can be open at once. Debt.13 waits for all of the function groups.
+PR A opens after debt.2, PR B after debt.6 and PR C after debt.13.
 
 ## Decisions
 
@@ -326,6 +334,7 @@ No task depends on another's code, so two can be open at once. Debt.13 waits for
      CI on its own and can merge in any order. A conflict in a baseline file is a one-line merge of `main`, without a
      force push.
    - Alternative: one stack, like AR5 to AR7, where only the top builds.
+   - Outcome (Emanuel, 2026-12-03): branches from `main`, but three combined PRs instead of one per task.
 
 ## Self-review
 

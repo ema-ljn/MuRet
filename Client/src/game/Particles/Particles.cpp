@@ -1093,94 +1093,69 @@ bool IsDrop(const Particle& particle)
     return particle.type == DropParticle && particle.subtype >= 0 && particle.subtype <= LastDropSubtype;
 }
 
-std::optional<ParticleError> BindingError(std::int32_t type, std::int32_t subtype)
+bool TakesAnySubtype(std::int32_t type)
 {
-    if (IsEffectParticle(type, subtype))
-        return std::nullopt;
-    if (IsSwellLifeParticle(type, subtype))
-        return std::nullopt;
     // 0x54109f and 0x54573f: the 5ca handles any subtype; the /1 and the /2 also have their own (0x5410d9, 0x545745).
-    if (type == ThunderParticle)
-        return std::nullopt;
-    if (type == ShinyParticle || type == FairySparkParticle)
-        return IsNoriaParticle(type, subtype) ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
-    if (type == Particle67 || type == Particle68)
-    {
-        return subtype == 0 ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
-    }
-    // 0x542d60 and 0x546fa2: the 607 from 0 to 4.
-    if (type == DropParticle)
-    {
-        return subtype >= 0 && subtype <= LastDropSubtype ? std::nullopt
-                                                          : std::optional(ParticleError::UnsupportedSubtype);
-    }
     // 0x541172 and 0x5457a5: the fire handles any subtype (those outside its cases, with nothing of their own).
-    if (IsFireType(type))
-        return std::nullopt;
-    // 0x540260 and 0x544e87: the /2, the /3 and the /4 (those of 0x1b6 and Crywolf's hand).
-    if (type == MagicSparkParticle)
-        return subtype >= 2 && subtype <= 4 ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
     // 0x540d13..0x54109e and 0x545565: the 5da handles any subtype (those outside 0..9, only with the turn).
-    if (type == MissileFireParticle)
-        return std::nullopt;
-    if (type == BreathParticle)
-    {
-        return subtype == CrywolfTideSmokeSubtype || subtype == CrywolfSwingSmokeSubtype ||
-                       subtype == MissileSmokeSubtype || subtype == ExplosionSmokeSubtype ||
-                       subtype == ViperSmokeSubtype || subtype == BreathSubtype || subtype == WorldSmokeSubtype ||
-                       subtype == CrywolfSmokeSubtype || subtype == CrywolfRisingSmokeSubtype ||
-                       subtype == StoneDustSubtype
-                   ? std::nullopt
-                   : std::optional(ParticleError::UnsupportedSubtype);
-    }
-    if (type == BubbleParticle)
-        return subtype == 0 ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
     // 0x542c4b and 0x546da6: the flowers 608..60a are born without reading the subtype and their step only checks the
     // /0 and the /1; 0x542d01 and 0x546f0d: the 62b outside the /0 only has the prefix; 0x543bf1 and 0x547d42: the 6ae
     // does not read the subtype.
-    if (IsFlowerType(type) || type == FlareColumnParticle || type == HoleParticle)
-        return std::nullopt;
+    // 0x542a94 and 0x545ce3: the 5ee does not read the subtype.
+    // 0x543939 and 0x5478d7: the 6ad handles any subtype (those outside /0 and /1 are born with nothing of their own).
+    // 0x5443ae and 0x5481ab: neither does the 6eb.
+    // 0x542b3b and 0x546b04: the 5e4 does not read the subtype.
+    // 0x540bb2 and 0x545419: the 5d5 handles any subtype (those outside the table, like the /0 without its scale).
+    return type == ThunderParticle || IsFireType(type) || type == MissileFireParticle || IsFlowerType(type) ||
+           type == FlareColumnParticle || type == HoleParticle || type == BlazeParticle || type == CinderParticle ||
+           type == ShockWaveParticle || type == BloodParticle || type == SiegeBlessingParticle ||
+           type == LightningParticle;
+}
+
+// Whether a type that reads its subtype takes this one; nothing for a type without a kernel.
+std::optional<bool> AcceptsTheSubtype(std::int32_t type, std::int32_t subtype)
+{
+    if (type == ShinyParticle || type == FairySparkParticle)
+        return IsNoriaParticle(type, subtype);
+    if (type == Particle67 || type == Particle68 || type == BubbleParticle)
+        return subtype == 0;
+    // 0x542d60 and 0x546fa2: the 607 from 0 to 4.
+    if (type == DropParticle)
+        return subtype >= 0 && subtype <= LastDropSubtype;
+    // 0x540260 and 0x544e87: the /2, the /3 and the /4 (those of 0x1b6 and Crywolf's hand).
+    if (type == MagicSparkParticle)
+        return subtype >= 2 && subtype <= 4;
+    if (type == BreathParticle)
+        return subtype == CrywolfTideSmokeSubtype || subtype == CrywolfSwingSmokeSubtype ||
+               subtype == MissileSmokeSubtype || subtype == ExplosionSmokeSubtype || subtype == ViperSmokeSubtype ||
+               subtype == BreathSubtype || subtype == WorldSmokeSubtype || subtype == CrywolfSmokeSubtype ||
+               subtype == CrywolfRisingSmokeSubtype || subtype == StoneDustSubtype;
     // 0x54271f: the 5f3 and the 5f6 with the /0 (Chaos Castle's stones, 0x405630 and 0x405e00) and the /1 (the path,
     // 0x403c0c, and the +0x3e5 brake, 0x506a73).
-    if (IsDustType(type))
-        return subtype == 0 || subtype == 1 ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
+    if (IsDustType(type) || type == PoundingBallParticle)
+        return subtype == 0 || subtype == 1;
     if (type == FireworkParticle)
-        return subtype >= -1 && subtype <= 29 ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
-    if (type == PoundingBallParticle)
-        return subtype == 0 || subtype == 1 ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
+        return subtype >= -1 && subtype <= 29;
     if (type == ExplosionParticle)
-        return subtype >= 0 && subtype <= 2 ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
-    // 0x542a94 and 0x545ce3: the 5ee does not read the subtype.
-    if (type == BlazeParticle)
-        return std::nullopt;
-    // 0x543939 and 0x5478d7: the 6ad handles any subtype (those outside /0 and /1 are born with nothing of their own).
-    if (type == CinderParticle)
-        return std::nullopt;
-    // 0x5443ae and 0x5481ab: neither does the 6eb.
-    if (type == ShockWaveParticle)
-        return std::nullopt;
-    // 0x542b3b and 0x546b04: the 5e4 does not read the subtype.
-    if (type == BloodParticle || type == SiegeBlessingParticle)
-        return std::nullopt;
-    // 0x540bb2 and 0x545419: the 5d5 handles any subtype (those outside the table, like the /0 without its scale).
-    if (type == LightningParticle)
-        return std::nullopt;
+        return subtype >= 0 && subtype <= 2;
     if (type == HandShineParticle)
-        return IsHandShine(type, subtype) ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
+        return IsHandShine(type, subtype);
     if (type == SparkParticle)
-    {
         return subtype == TeleportSparkSubtype || subtype == RavenSparkSubtype || subtype == MapSparkSubtype ||
-                       subtype == BowSparkSubtype || IsWeaponSpark(type, subtype) || IsFenrirSpark(type, subtype)
-                   ? std::nullopt
-                   : std::optional(ParticleError::UnsupportedSubtype);
-    }
+               subtype == BowSparkSubtype || IsWeaponSpark(type, subtype) || IsFenrirSpark(type, subtype);
     if (type == CloudParticle)
-    {
-        return subtype == LoginCloudSubtype || subtype == 8 || subtype == CrywolfCloudSubtype
-                   ? std::nullopt
-                   : std::optional(ParticleError::UnsupportedSubtype);
-    }
-    return ParticleError::UnsupportedType;
+        return subtype == LoginCloudSubtype || subtype == 8 || subtype == CrywolfCloudSubtype;
+    return std::nullopt;
+}
+
+std::optional<ParticleError> BindingError(std::int32_t type, std::int32_t subtype)
+{
+    if (IsEffectParticle(type, subtype) || IsSwellLifeParticle(type, subtype) || TakesAnySubtype(type))
+        return std::nullopt;
+    const auto accepted = AcceptsTheSubtype(type, subtype);
+    if (!accepted)
+        return ParticleError::UnsupportedType;
+    return *accepted ? std::nullopt : std::optional(ParticleError::UnsupportedSubtype);
 }
 
 // 0x53fe9c..0x53ff37: interleaved copies and a reread of P, without a snapshot or a reset of the reused slot.
@@ -1229,25 +1204,64 @@ void CreateTheTeleportSpark(Particle& particle, Crt::CrtRandom& random)
         Math::OriginalVectorRotate(glm::vec3(0.0f, Speed, 0.0f), Math::OriginalAngleMatrix(particle.angles));
 }
 
+constexpr double FireTallScaleStep = static_cast<double>(std::bit_cast<float>(0x3c449ba6u)); // 0x6ba334, 0.012f
+constexpr int FireTallScaleSpan = 16, FireTallScaleBase = 150;
+
+// 0x541253..0x5412bf: life 20, rises straight and does not use the requested scale.
+void CreateTheFireFountain(Particle& particle, Crt::CrtRandom& random)
+{
+    constexpr std::int32_t ShortFireLife = 20;                                              // 0x541253
+    constexpr double FountainStep = static_cast<double>(std::bit_cast<float>(0x3e19999au)); // 0x6b8ae8, 0.15f
+    constexpr int FountainSpan = 128, FountainBase = 128;
+    particle.life = ShortFireLife;
+    particle.velocity.x = 0.0f;
+    particle.velocity.y = 0.0f;
+    particle.velocity.z = F32(static_cast<double>(random.Next() % FountainSpan + FountainBase) * FountainStep);
+    particle.rotation = static_cast<float>(random.Next() % FullTurn);
+    particle.scale =
+        F32(static_cast<double>(random.Next() % FireTallScaleSpan + FireTallScaleBase) * FireTallScaleStep);
+}
+
+// 0x5412d2 (/7) and 0x54132c (/11, which sets the life back to 24): the speed (0; ((rand() & 31) − 16) · −0.1f; 0) and
+// the scale ((rand() & 63) + 128) · 0.008f plus the requested one.
+void CreateTheSwayingFire(Particle& particle, Crt::CrtRandom& random, std::int32_t subtype, float argumentScale)
+{
+    constexpr double SwayScaleStep = static_cast<double>(std::bit_cast<float>(0x3c03126fu)); // 0x6ba330, 0.008f
+    constexpr int SwaySpan = 32, SwayCenter = 16;
+    if (subtype == FireLongSwaySubtype)
+        particle.life = FireLife;
+    particle.velocity.x = 0.0f;
+    const int sway = random.Next() % SwaySpan - SwayCenter;
+    particle.velocity.z = 0.0f;
+    particle.velocity.y = F32(static_cast<double>(sway) * FireSpeed);
+    particle.scale = F32(static_cast<double>(random.Next() % FireScaleSpan + FireScaleBase) * SwayScaleStep +
+                         static_cast<double>(argumentScale));
+}
+
+// 0x54138a..0x5413bf: the start (+0x6c) is (r; r; 190 − |r| · 1.5) with r = rand() % 60 − 30; the step adds the
+// owner's position.
+void CreateTheFireRing(Particle& particle, Crt::CrtRandom& random)
+{
+    constexpr int RingSpan = 60, RingCenter = 30;
+    constexpr double RingTop = 190.0; // 0x6b8a08
+    constexpr double RingSlope = 1.5; // 0x6b8b94
+    const int offset = random.Next() % RingSpan - RingCenter;
+    particle.start.x = static_cast<float>(offset);
+    particle.start.y = static_cast<float>(offset);
+    particle.start.z = F32(RingTop - static_cast<double>(offset < 0 ? -offset : offset) * RingSlope);
+}
+
 // 0x541172..0x54140a, the same case for 5d9, 5db and 5dc: life 24, the speed (0; ((rand() & 15) + 32) · −0.1f; 0),
 // each subtype's part (read once, after the first rand(), at 0x541197), the /1's scale (0x5413c2 rereads the subtype)
 // and the final turn. The subtypes without a case (2..4, 6, 8, 10 and those outside) only do the common part.
 void CreateTheFire(Particle& particle, Crt::CrtRandom& random)
 {
-    constexpr std::int32_t ShortFireLife = 20;                                               // 0x541253
-    constexpr double FountainStep = static_cast<double>(std::bit_cast<float>(0x3e19999au));  // 0x6b8ae8, 0.15f
-    constexpr double TallScaleStep = static_cast<double>(std::bit_cast<float>(0x3c449ba6u)); // 0x6ba334, 0.012f
-    constexpr double SwayScaleStep = static_cast<double>(std::bit_cast<float>(0x3c03126fu)); // 0x6ba330, 0.008f
-    constexpr int TallScaleSpan = 16, TallScaleBase = 150, FountainSpan = 128, FountainBase = 128;
-    constexpr int SwaySpan = 32, SwayCenter = 16, RingSpan = 60, RingCenter = 30;
-    constexpr double RingTop = 190.0; // 0x6b8a08
-    constexpr double RingSlope = 1.5; // 0x6b8b94
     const float argumentScale = particle.scale;
     particle.life = FireLife;
     particle.velocity.x = 0.0f;
     const int speed = (random.Next() % FireSpeedSpan) + FireSpeedBase;
     particle.velocity.z = 0.0f;
-    const std::int32_t subtype = particle.subtype; // Relectura posterior a R1 (00541197).
+    const std::int32_t subtype = particle.subtype;
     particle.velocity.y = F32(static_cast<double>(speed) * FireSpeed);
     switch (subtype)
     {
@@ -1262,42 +1276,19 @@ void CreateTheFire(Particle& particle, Crt::CrtRandom& random)
         // 0x54120b: the final turn overrides this rand()'s.
         particle.rotation = static_cast<float>(random.Next() % FullTurn);
         particle.scale =
-            F32((static_cast<double>(random.Next() % TallScaleSpan + TallScaleBase) * argumentScale) * TallScaleStep);
+            F32((static_cast<double>(random.Next() % FireTallScaleSpan + FireTallScaleBase) * argumentScale) *
+                FireTallScaleStep);
         break;
     case FireFountainSubtype:
-        // 0x541253..0x5412bf: life 20, rises straight and does not use the requested scale.
-        particle.life = ShortFireLife;
-        particle.velocity.x = 0.0f;
-        particle.velocity.y = 0.0f;
-        particle.velocity.z = F32(static_cast<double>(random.Next() % FountainSpan + FountainBase) * FountainStep);
-        particle.rotation = static_cast<float>(random.Next() % FullTurn);
-        particle.scale = F32(static_cast<double>(random.Next() % TallScaleSpan + TallScaleBase) * TallScaleStep);
+        CreateTheFireFountain(particle, random);
         break;
     case FireSwaySubtype:
     case FireLongSwaySubtype:
-        // 0x5412d2 (/7) and 0x54132c (/11, which sets the life back to 24): the speed (0; ((rand() & 31) − 16) · −0.1f;
-        // 0) and the scale ((rand() & 63) + 128) · 0.008f plus the requested one.
-        if (subtype == FireLongSwaySubtype)
-            particle.life = FireLife;
-        particle.velocity.x = 0.0f;
-        {
-            const int sway = random.Next() % SwaySpan - SwayCenter;
-            particle.velocity.z = 0.0f;
-            particle.velocity.y = F32(static_cast<double>(sway) * FireSpeed);
-        }
-        particle.scale = F32(static_cast<double>(random.Next() % FireScaleSpan + FireScaleBase) * SwayScaleStep +
-                             static_cast<double>(argumentScale));
+        CreateTheSwayingFire(particle, random, subtype, argumentScale);
         break;
     case FireRingSubtype:
-    {
-        // 0x54138a..0x5413bf: the start (+0x6c) is (r; r; 190 − |r| · 1.5) with r = rand() % 60 − 30; the step adds the
-        // owner's position.
-        const int offset = random.Next() % RingSpan - RingCenter;
-        particle.start.x = static_cast<float>(offset);
-        particle.start.y = static_cast<float>(offset);
-        particle.start.z = F32(RingTop - static_cast<double>(offset < 0 ? -offset : offset) * RingSlope);
+        CreateTheFireRing(particle, random);
         break;
-    }
     default:
         break;
     }

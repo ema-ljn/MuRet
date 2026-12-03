@@ -86,6 +86,61 @@ void CreateBootsMist(Particle& p, Crt::CrtRandom& random, const glm::vec3& light
     p.scale = F32(static_cast<double>(random.Next() % ScaleSpan + ScaleSpan) * ScaleStep);
     Jitter(p, random, ShortLife, 40);
 }
+Core::Expected<void, ParticleError> CreateTheWaterfallMist(Particle& p, Crt::CrtRandom& random,
+                                                           std::optional<std::int32_t> scene, float scaleArgument,
+                                                           const glm::vec3& lightArgument)
+{
+    constexpr int MistSpan = 6, FallSpan = 3, ObjectMistLife = 40;
+    if (p.subtype == ObjectSubtype)
+    {
+        p.life = ObjectMistLife;
+        p.scale = F32(static_cast<double>(random.Next() % MistSpan + MistSpan) * Tenth + scaleArgument);
+    }
+    else
+        p.scale = F32(static_cast<double>(random.Next() % MistSpan + MistSpan) * Tenth);
+    const int fall = -3 - random.Next() % FallSpan;
+    // 0x543fcd queries Scene after R2 and before the vz store at 0x543fd8. The /1 overrides that light (0x544057)
+    // without reading it: it does not ask for it.
+    const bool arm = p.subtype == ArmMistSubtype;
+    if (!scene && !arm)
+        return Core::Unexpected(ParticleError::MissingScene);
+    p.velocity.z = static_cast<float>(fall);
+    if (scene)
+        p.light = glm::vec3(*scene == SelectionScene ? 0.25f : 0.4f);
+    Jitter(p, random, ShortLife, 40);
+    if (arm)
+    {
+        // 0x544057..0x544085: the light (0; 0.4f; 0.4f) from ebx, life 50 and another fall −3 − rand() % 3: seven
+        // rand().
+        constexpr float Cyan = std::bit_cast<float>(0x3ecccccdu);
+        constexpr std::int32_t ArmLife = 50;
+        p.light = {0.0f, Cyan, Cyan};
+        p.life = ArmLife;
+        p.velocity.z = static_cast<float>(-3 - random.Next() % FallSpan);
+    }
+    if (p.subtype == BootsMistSubtype)
+        CreateBootsMist(p, random, lightArgument);
+    return {};
+}
+void CreateTheWaterfallFall(Particle& p, Crt::CrtRandom& random, float scaleArgument)
+{
+    constexpr int FallSpan = 5, FallBase = 7;
+    constexpr float FallScale = 1.6f;
+    if (p.type == KalimaWaterfallLast && p.subtype == BrazierFallSubtype)
+    {
+        // 0x543f21..0x543f47: the argument's scale plus 0.6f (0x6b8a20) and the fall −12 − rand() % 5.
+        constexpr int BrazierFallBase = 12;
+        constexpr double BrazierGrowth = static_cast<double>(std::bit_cast<float>(0x3f19999au));
+        p.scale = F32(static_cast<double>(scaleArgument) + BrazierGrowth);
+        p.velocity.z = static_cast<float>(-BrazierFallBase - random.Next() % FallSpan);
+    }
+    else
+    {
+        p.scale = p.subtype == ObjectSubtype ? F32(static_cast<double>(scaleArgument) + FallScale) : FallScale;
+        p.velocity.z = static_cast<float>(-FallBase - random.Next() % FallSpan);
+    }
+    p.light = glm::vec3(0.2f);
+}
 Core::Expected<void, ParticleError> CreateWaterfall(Particle& p, Crt::CrtRandom& random,
                                                     std::optional<std::int32_t> scene)
 {
@@ -103,55 +158,8 @@ Core::Expected<void, ParticleError> CreateWaterfall(Particle& p, Crt::CrtRandom&
     p.life = LongLife;
     p.rotation = static_cast<float>(random.Next() % FullTurn);
     if (p.type == KalimaWaterfallMist)
-    {
-        constexpr int MistSpan = 6, FallSpan = 3, ObjectMistLife = 40;
-        if (p.subtype == ObjectSubtype)
-        {
-            p.life = ObjectMistLife;
-            p.scale = F32(static_cast<double>(random.Next() % MistSpan + MistSpan) * Tenth + scaleArgument);
-        }
-        else
-            p.scale = F32(static_cast<double>(random.Next() % MistSpan + MistSpan) * Tenth);
-        const int fall = -3 - random.Next() % FallSpan;
-        // 0x543fcd queries Scene after R2 and before the vz store at 0x543fd8. The /1 overrides that light (0x544057)
-        // without reading it: it does not ask for it.
-        const bool arm = p.subtype == ArmMistSubtype;
-        if (!scene && !arm)
-            return Core::Unexpected(ParticleError::MissingScene);
-        p.velocity.z = static_cast<float>(fall);
-        if (scene)
-            p.light = glm::vec3(*scene == SelectionScene ? 0.25f : 0.4f);
-        Jitter(p, random, ShortLife, 40);
-        if (arm)
-        {
-            // 0x544057..0x544085: the light (0; 0.4f; 0.4f) from ebx, life 50 and another fall −3 − rand() % 3: seven
-            // rand().
-            constexpr float Cyan = std::bit_cast<float>(0x3ecccccdu);
-            constexpr std::int32_t ArmLife = 50;
-            p.light = {0.0f, Cyan, Cyan};
-            p.life = ArmLife;
-            p.velocity.z = static_cast<float>(-3 - random.Next() % FallSpan);
-        }
-        if (p.subtype == BootsMistSubtype)
-            CreateBootsMist(p, random, lightArgument);
-        return {};
-    }
-    constexpr int FallSpan = 5, FallBase = 7;
-    constexpr float FallScale = 1.6f;
-    if (p.type == KalimaWaterfallLast && p.subtype == BrazierFallSubtype)
-    {
-        // 0x543f21..0x543f47: the argument's scale plus 0.6f (0x6b8a20) and the fall −12 − rand() % 5.
-        constexpr int BrazierFallBase = 12;
-        constexpr double BrazierGrowth = static_cast<double>(std::bit_cast<float>(0x3f19999au));
-        p.scale = F32(static_cast<double>(scaleArgument) + BrazierGrowth);
-        p.velocity.z = static_cast<float>(-BrazierFallBase - random.Next() % FallSpan);
-    }
-    else
-    {
-        p.scale = p.subtype == ObjectSubtype ? F32(static_cast<double>(scaleArgument) + FallScale) : FallScale;
-        p.velocity.z = static_cast<float>(-FallBase - random.Next() % FallSpan);
-    }
-    p.light = glm::vec3(0.2f);
+        return CreateTheWaterfallMist(p, random, scene, scaleArgument, lightArgument);
+    CreateTheWaterfallFall(p, random, scaleArgument);
     return {};
 }
 // 0x544295..0x544318 (6f2/2, 6f3/2) and 0x543e14..0x543e97 (6f4/4), the splashes of Kundun's joint: life 6, the rise
@@ -336,32 +344,48 @@ void StepFanta(Particle& p)
     p.position.z = F32(static_cast<double>(p.position.z) + 1);
     p.light = glm::vec3(F32(static_cast<double>(p.life) * FantaLight));
 }
+void StepTheWaterfallMist(Particle& p, Crt::CrtRandom& random)
+{
+    p.scale = F32(static_cast<double>(p.scale) + MistGrowth);
+    for (int axis = 0; axis < 2; ++axis)
+        p.velocity[axis] = F32(static_cast<double>(random.Next() % ShortLife - LifeSpan) * Tenth);
+    // 0x548059: fst, the sum stays on the x87 stack for the 6f1/3 subtraction.
+    const double rise = static_cast<double>(p.velocity.z) + Tenth;
+    p.velocity.z = F32(rise);
+    if (p.life < LifeSpan)
+        ScaleParticleLight(p, MistFade);
+    // 0x54808a..0x5480ab: the /1 also fades by 0.95238101f (0x6ba264).
+    if (p.subtype == ArmMistSubtype)
+        ScaleParticleLight(p, static_cast<double>(std::bit_cast<float>(0x3f73cf3eu)));
+    if (p.subtype == BootsMistSubtype)
+    {
+        // 0x5480b7..0x5480ed: the scale drops 0.038f, vz is the unrounded sum minus 0.02f and the light by
+        // 0.98039216f.
+        constexpr double Shrink = static_cast<double>(std::bit_cast<float>(0x3d1ba5e3u));    // 0x6ba344, 0.038f
+        constexpr double Sink = static_cast<double>(std::bit_cast<float>(0x3ca3d70au));      // 0x6b8b90, 0.02f
+        constexpr double BootsFade = static_cast<double>(std::bit_cast<float>(0x3f7afafbu)); // 0x6ba340
+        p.scale = F32(static_cast<double>(p.scale) - Shrink);
+        p.velocity.z = F32(rise - Sink);
+        ScaleParticleLight(p, BootsFade);
+    }
+}
+void StepTheFootstep(Particle& p, Crt::CrtRandom& random)
+{
+    constexpr int WalkSpan = 10, WalkCenter = 5;
+    p.scale = F32(static_cast<double>(p.scale) + Tenth);
+    for (int axis = 0; axis < 2; ++axis)
+        p.position[axis] = F32(static_cast<double>(random.Next() % WalkSpan - WalkCenter) + p.position[axis]);
+    constexpr int FootstepFade = 8;
+    if (p.life < FootstepFade)
+        ScaleParticleLight(p, Fade);
+    else if (p.life > ShortLife)
+        ScaleParticleLight(p, Brighten);
+}
 void StepWaterfall(Particle& p, Crt::CrtRandom& random)
 {
     if (p.type == KalimaWaterfallMist)
     {
-        p.scale = F32(static_cast<double>(p.scale) + MistGrowth);
-        for (int axis = 0; axis < 2; ++axis)
-            p.velocity[axis] = F32(static_cast<double>(random.Next() % ShortLife - LifeSpan) * Tenth);
-        // 0x548059: fst, the sum stays on the x87 stack for the 6f1/3 subtraction.
-        const double rise = static_cast<double>(p.velocity.z) + Tenth;
-        p.velocity.z = F32(rise);
-        if (p.life < LifeSpan)
-            ScaleParticleLight(p, MistFade);
-        // 0x54808a..0x5480ab: the /1 also fades by 0.95238101f (0x6ba264).
-        if (p.subtype == ArmMistSubtype)
-            ScaleParticleLight(p, static_cast<double>(std::bit_cast<float>(0x3f73cf3eu)));
-        if (p.subtype == BootsMistSubtype)
-        {
-            // 0x5480b7..0x5480ed: the scale drops 0.038f, vz is the unrounded sum minus 0.02f and the light by
-            // 0.98039216f.
-            constexpr double Shrink = static_cast<double>(std::bit_cast<float>(0x3d1ba5e3u));    // 0x6ba344, 0.038f
-            constexpr double Sink = static_cast<double>(std::bit_cast<float>(0x3ca3d70au));      // 0x6b8b90, 0.02f
-            constexpr double BootsFade = static_cast<double>(std::bit_cast<float>(0x3f7afafbu)); // 0x6ba340
-            p.scale = F32(static_cast<double>(p.scale) - Shrink);
-            p.velocity.z = F32(rise - Sink);
-            ScaleParticleLight(p, BootsFade);
-        }
+        StepTheWaterfallMist(p, random);
         return;
     }
     if (p.type == WaterfallSplash || p.type == WaterfallSplash + 1)
@@ -373,15 +397,7 @@ void StepWaterfall(Particle& p, Crt::CrtRandom& random)
     }
     if (p.type == KalimaWaterfallLast && p.subtype == 1)
     {
-        constexpr int WalkSpan = 10, WalkCenter = 5;
-        p.scale = F32(static_cast<double>(p.scale) + Tenth);
-        for (int axis = 0; axis < 2; ++axis)
-            p.position[axis] = F32(static_cast<double>(random.Next() % WalkSpan - WalkCenter) + p.position[axis]);
-        constexpr int FootstepFade = 8;
-        if (p.life < FootstepFade)
-            ScaleParticleLight(p, Fade);
-        else if (p.life > ShortLife)
-            ScaleParticleLight(p, Brighten);
+        StepTheFootstep(p, random);
         return;
     }
     if (p.type == KalimaWaterfallLast && p.subtype == KundunDebrisSubtype)

@@ -50,6 +50,7 @@
 #include "Session/RuntimeStates.h"
 #include "Kernel/LoopTiming.h"
 #include "Kernel/PacingControl.h"
+#include "Kernel/PacingMode.h"
 #include "Kernel/StepTime.h"
 #include "Kernel/WorldState.h"
 #include "Session/GamePanelSet.h"
@@ -600,8 +601,9 @@ struct Harness
     LoggedInSession online;
     Client::Camera::GameCamera camera;
     Client::Camera::GameCameraInput cameraInput;
-    // The app's: Smooth at 25 steps, as without a loop, until a test sets it.
-    Client::Kernel::PacingControl pacing;
+    // Smooth at 25 steps, as without a loop, until a test sets it: the decoupled pace these tests were written for,
+    // which leaves with the cleanup PR after the flip (plan #704, Task 10).
+    Client::Kernel::PacingControl pacing{.mode = Client::Kernel::PacingMode::Smooth};
     Client::FrontEnd::SelectionState* selection;
     Client::Models::ClothWorld* sharedRandom;
     RecordingFrameTarget target;

@@ -108,6 +108,13 @@ float StepTime::Rate(float perOriginalStep) const noexcept
     return AtTheOriginalRate() ? perOriginalStep : Scaled(perOriginalStep, StepShare);
 }
 
+double StepTime::Rate(double perOriginalStep) const noexcept
+{
+    return AtTheOriginalRate() ? perOriginalStep
+                               : perOriginalStep * static_cast<double>(StepShare.numerator) /
+                                     static_cast<double>(StepShare.denominator);
+}
+
 float StepTime::FrameRate(float perOriginalFrame) const noexcept
 {
     return AtTheOriginalRate() ? perOriginalFrame : Scaled(perOriginalFrame, FrameShare);
@@ -125,13 +132,18 @@ float StepTime::FrameDecay(float perOriginalFrame) const noexcept
 
 bool StepTime::Chance(int oneIn, Crt::CrtRandom& random) const noexcept
 {
+    return Chance(oneIn, random.Next());
+}
+
+bool StepTime::Chance(int oneIn, std::int32_t draw) const noexcept
+{
     if (AtTheOriginalRate())
     {
-        return random.Next() % oneIn == 0;
+        return draw % oneIn == 0;
     }
     const std::int64_t share = StepShare.denominator * oneIn;
     const std::int64_t below = (2 * RandomValues * StepShare.numerator + share) / (2 * share);
-    return random.Next() < below;
+    return draw < below;
 }
 
 bool StepTime::ReferenceStep() const noexcept

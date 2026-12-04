@@ -220,6 +220,7 @@ Core::Expected<void, std::string> StepTheFauna(GameFrame& frame)
     context.fixedHeight = CameraState(frame).fixedHeight;
     context.prefixModel = LoadedFaunaModels(frame).PrefixModel();
     context.world = &world;
+    context.time = &world.Time();
     auto* slots = frame.worldModels.TextureSlots();
     if (!slots)
         return Core::Unexpected(std::string("612d90: falta la tabla de texturas del mundo"));

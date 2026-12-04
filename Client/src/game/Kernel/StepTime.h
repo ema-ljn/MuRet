@@ -30,6 +30,8 @@ public:
     }
     // An amount added once per original step (a walk, a spin, a key speed): × 5/12 at 60.
     [[nodiscard]] float Rate(float perOriginalStep) const noexcept;
+    // The same for an amount the original keeps unrounded in a register.
+    [[nodiscard]] double Rate(double perOriginalStep) const noexcept;
     // Once per original drawn frame: × 16/45 at 60.
     [[nodiscard]] float FrameRate(float perOriginalFrame) const noexcept;
     // A factor applied once per original step: ^ 5/12 at 60.
@@ -38,6 +40,8 @@ public:
     // rand() % oneIn == 0 once per original step. At 60, one draw below 5/12 of the original's share of the 0x8000
     // values, so the events per second and the mean wait are the original's.
     [[nodiscard]] bool Chance(int oneIn, Crt::CrtRandom& random) const noexcept;
+    // The same with the draw already taken.
+    [[nodiscard]] bool Chance(int oneIn, std::int32_t draw) const noexcept;
     // Whether this step crossed a 40 ms, or a 46.875 ms, mark of game time: what a hidden counter counts. Always at 25.
     [[nodiscard]] bool ReferenceStep() const noexcept;
     [[nodiscard]] bool ReferenceFrame() const noexcept;

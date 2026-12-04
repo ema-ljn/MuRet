@@ -39,6 +39,54 @@ address	file	function	what	class	test
 0x548f80	game/Combat/DamageNumberDrawing.cpp	StepDamage	a damage number's shrink per step	rate	GameDrawTailTest.AtSixtyADamageNumberRisesAsHighAndLivesAsLong
 0x4e9a12	game/Effects/ObjectAlpha.cpp	StepObjectAlpha	the alpha's share of the gap to its target per step (mode 0)	decay	ObjectAlphaTest.AtSixtyTheFadeTakesTheOriginalsTime
 0x4e99a9	game/Effects/ObjectAlpha.cpp	StepObjectAlpha	the alpha's 0.05 per step (the other modes)	rate	ObjectAlphaTest.AtSixtyTheFadeTakesTheOriginalsTime
+0x446962	game/Fauna/Birds.cpp	FinishOrdinaryBirdMotion	a bird's timer	hidden-counter	FaunaStepTest.AtSixtyABirdsTimerCountsTheOriginalsSteps
+0x44613e	game/Fauna/Birds.cpp	Prefix	the storm's lightning, one in 40 per step	chance	-
+0x4462e1	game/Fauna/Birds.cpp	SpecialBirth	a storm bird's birth, one in 300 per step	chance	-
+0x44675d	game/Fauna/Birds.cpp	SpecialMotion	a storm bird's flight along x per step	rate	-
+0x446767	game/Fauna/Birds.cpp	SpecialMotion	a storm bird's flight along y per step	rate	-
+0x44677c	game/Fauna/Birds.cpp	SpecialMotion	a storm bird's flight along z per step	rate	-
+0x4467c0	game/Fauna/Birds.cpp	SpecialMotion	a storm bird's timer	hidden-counter	-
+0x4467e3	game/Fauna/Birds.cpp	SpecialMotion	a storm bird's wave phase per step	rate	-
+0x4467fe	game/Fauna/Birds.cpp	SpecialMotion	a storm bird's cry, one in 128 per step	chance	-
+0x4469a8	game/Fauna/Birds.cpp	OrdinaryAudio	a bird's first song, one in 512 per step	chance	-
+0x4469ca	game/Fauna/Birds.cpp	OrdinaryAudio	a bird's second song, one in 512 per step	chance	-
+0x4469ec	game/Fauna/Birds.cpp	OrdinaryAudio	a bat's squeak, one in 256 per step	chance	-
+0x446a1c	game/Fauna/Birds.cpp	OrdinaryAudio	a crow's caw, one in 128 per step	chance	-
+0x446717	game/Fauna/Birds.cpp	Update	a bird's keys per step (0x44685a for the ordinary ones)	rate	-
+0x446293	game/Fauna/Birds.cpp	StepBirds	Kalima's bird births, one in 10 per step	chance	-
+0x445a94	game/Fauna/FaunaBirdHandlers.cpp	MoveButterfly	a butterfly's new heading, one in 32 per step	chance	-
+0x445afa	game/Fauna/FaunaBirdHandlers.cpp	MoveButterfly	a butterfly's climb nudge per step	rate	-
+0x445b2c	game/Fauna/FaunaBirdHandlers.cpp	MoveButterfly	a low butterfly's climb settling toward its rise (0x445b32)	decay	-
+0x445b54	game/Fauna/FaunaBirdHandlers.cpp	MoveButterfly	a high butterfly's climb settling toward its fall (0x445b5a)	decay	-
+0x445b7c	game/Fauna/FaunaBirdHandlers.cpp	MoveButterfly	a butterfly's height jitter per step	rate	-
+0x445c2f	game/Fauna/FaunaBirdHandlers.cpp	MoveBirdOrCrow	a flying bird's height jitter per step	rate	-
+0x445cce	game/Fauna/FaunaBirdHandlers.cpp	MoveBirdOrCrow	a perched bird's take-off, one in 256 per step	chance	-
+0x445d28	game/Fauna/FaunaBirdHandlers.cpp	MoveBirdOrCrow	a rising bird's height jitter per step	rate	-
+0x445d34	game/Fauna/FaunaBirdHandlers.cpp	MoveBirdOrCrow	a rising bird's shrink per step	rate	-
+0x439aaa	game/Fauna/FaunaBirdHandlers.cpp	MoveMonster34	a Kalima bird's turn per step	rate	-
+0x439ab3	game/Fauna/FaunaBirdHandlers.cpp	MoveMonster34	a Kalima bird's turn flip, one in 5 per step	chance	-
+0x439ae4	game/Fauna/FaunaBirdHandlers.cpp	MoveMonster34	a leaving Kalima bird's fade per step	decay	-
+0x439af6	game/Fauna/FaunaBirdHandlers.cpp	MoveMonster34	a leaving Kalima bird's growth per step	rate	-
+0x439b05	game/Fauna/FaunaBirdHandlers.cpp	MoveMonster34	a leaving Kalima bird's pitch per step	rate	-
+0x445e1c	game/Fauna/FaunaBirdHandlers.cpp	MoveRidingSpear	a riding spear's flight along x per step	rate	-
+0x445e2d	game/Fauna/FaunaBirdHandlers.cpp	MoveRidingSpear	a riding spear's flight along y per step	rate	-
+0x445e58	game/Fauna/FaunaBirdHandlers.cpp	MoveRidingSpear	a riding spear's weave per step	rate	-
+0x445e8f	game/Fauna/FaunaBirdHandlers.cpp	MoveRidingSpear	a riding spear's end, one in 5120 per step	chance	-
+0x446006	game/Fauna/FaunaBirdHandlers.cpp	CommonMotion	Atlans' fish-bird speed phase per step	rate	-
+0x44605b	game/Fauna/FaunaBirdHandlers.cpp	CommonMotion	a bird's flight along x per step	rate	FaunaStepTest.AtSixtyABirdFliesAsFarInTheSameTime
+0x446069	game/Fauna/FaunaBirdHandlers.cpp	CommonMotion	a bird's flight along y per step	rate	FaunaStepTest.AtSixtyABirdFliesAsFarInTheSameTime
+0x446072	game/Fauna/FaunaBirdHandlers.cpp	CommonMotion	a bird's flight along z per step	rate	FaunaStepTest.AtSixtyABirdFliesAsFarInTheSameTime
+0x4460e9	game/Fauna/FaunaBirdHandlers.cpp	CommonMotion	a bird's leaving, one in 512 per step	chance	-
+0x445a75	game/Fauna/FaunaBirdHandlers.cpp	RunFaunaBirdHandler	a bat's wave phase per step	rate	-
+0x4e9b5f	game/Fauna/FaunaMotion.cpp	SteerFauna	a bird's or a fish's turn toward its flock per step	rate	FaunaStepTest.AtSixtyABirdTurnsTowardItsFlockAsFast
+0x447642	game/Fauna/Fish.cpp	Update	a fish's keys per step	rate	-
+0x44768e	game/Fauna/Fish.cpp	Update	an Atlans fish's sway phase per step	rate	-
+0x44772f	game/Fauna/Fish.cpp	FullMovement	a fish's swim along x per step	rate	FishLifecycleTest.AtSixtyAFishSwimsAsFarInTheSameTime
+0x44773b	game/Fauna/Fish.cpp	FullMovement	a fish's swim along y per step	rate	FishLifecycleTest.AtSixtyAFishSwimsAsFarInTheSameTime
+0x44774a	game/Fauna/Fish.cpp	FullMovement	a fish's swim along z per step	rate	FishLifecycleTest.AtSixtyAFishSwimsAsFarInTheSameTime
+0x44793a	game/Fauna/Fish.cpp	FullMovement	a rat's squeak, one in 256 per step	chance	-
+0x44796c	game/Fauna/Fish.cpp	Epilogue	a fish's timer	hidden-counter	FishLifecycleTest.AtSixtyAFishsTimerCountsTheOriginalsSteps
+0x44797e	game/Fauna/Fish.cpp	Epilogue	a fish's new timer, one in 64 per step	chance	-
 0x60889b	game/Items/GameFloorItems.cpp	StepFloorItems	a floor item's fall per step	rate	GameDrawTailTest.AtSixtyAFloorItemLandsAtTheSameInstantAndSparksAsOften
 0x6088ad	game/Items/GameFloorItems.cpp	StepFloorItems	a floor item's gravity per step	rate	GameDrawTailTest.AtSixtyAFloorItemLandsAtTheSameInstantAndSparksAsOften
 0x608798	game/Items/GameFloorItems.cpp	Spark	the floor sparks' count (+0x4) on the 40 ms marks	hidden-counter	GameDrawTailTest.AtSixtyAFloorItemLandsAtTheSameInstantAndSparksAsOften
@@ -57,6 +105,8 @@ address	file	function	what	class	test
 0x637114	game/Scenes/GameStepStages.cpp	StepTheDamageNumbers	the damage numbers' step	stage	-
 0x63712d	game/Scenes/GameStepStages.cpp	StepTheGroundMarks	the ground marks' step	stage	-
 0x637082	game/Scenes/GameStepStages.cpp	StepTheLeaves	the leaves, the rain and the snow	stage	-
+0x6370ea	game/Scenes/GameStepStages.cpp	StepTheFauna	the birds and the fish	stage	-
+0	game/Scenes/GameStepStages.cpp	ForgetTheFaunaSounds	MuRet's: the fauna's sounds of the last step are forgotten, no amount	none	-
 0x5490a4	game/Terrain/GroundMarks.cpp	StepMark	a ground mark's life on the 40 ms marks	hidden-counter	GroundMarksTest.AtSixtyAMarkAgesInTheOriginalsTime
 0x5490c5	game/Terrain/GroundMarks.cpp	StepMark	the shrinking mark's 0.05 per step	rate	GroundMarksTest.AtSixtyAMarkAgesInTheOriginalsTime
 0x5490ef	game/Terrain/GroundMarks.cpp	StepMark	the blood mark's growth per step	rate	GroundMarksTest.AtSixtyAMarkAgesInTheOriginalsTime

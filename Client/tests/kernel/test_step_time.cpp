@@ -189,6 +189,29 @@ TEST(StepTimeTest, ChancesFireAsOftenPerSecond)
     EXPECT_NEAR(sixtyPerSecond / originalPerSecond, 1.0, 0.01);
 }
 
+// A draw some code takes before it knows the chance (the fauna's services draw it) gives what drawing it would.
+TEST(StepTimeTest, ADrawAlreadyTakenGivesTheSameChance)
+{
+    for (const StepTime time : {StepTime(StepRate::Original), StepTime(StepRate::Sixty)})
+    {
+        CrtRandom random(99);
+        CrtRandom drawn(99);
+        for (int draw = 0; draw < 2000; ++draw)
+        {
+            ASSERT_EQ(time.Chance(24, random), time.Chance(24, drawn.Next())) << draw;
+        }
+    }
+}
+
+// An amount the original keeps in a register, unrounded, keeps its bits at the original pace and is 5/12 of it at 60.
+TEST(StepTimeTest, AnUnroundedAmountKeepsItsBitsAndIsFiveTwelfthsAtSixty)
+{
+    const double amount = 7 * static_cast<double>(0.2f);
+    EXPECT_EQ(std::bit_cast<std::uint64_t>(StepTime(StepRate::Original).Rate(amount)),
+              std::bit_cast<std::uint64_t>(amount));
+    EXPECT_DOUBLE_EQ(StepTime(StepRate::Sixty).Rate(12.0), 5.0);
+}
+
 TEST(StepTimeTest, TailsSpanTheSameTime)
 {
     const StepTime time(StepRate::Sixty);

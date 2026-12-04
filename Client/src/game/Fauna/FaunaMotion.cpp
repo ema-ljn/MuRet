@@ -10,6 +10,8 @@
 #include "Fauna/FaunaStep.h"
 #include "Math/Ftol.h"
 #include "Effects/ObjectAlpha.h"
+#include "Kernel/LoopTiming.h"
+#include "Kernel/StepTime.h"
 #include "Terrain/TerrainHeight.h"
 #include "Terrain/WorldTerrain.h"
 
@@ -42,6 +44,10 @@ std::int32_t TargetAngle(float fromX, float fromY, float targetX, float targetY)
 }
 } // namespace
 
+const Kernel::StepTime& FaunaTime(const FaunaStepContext& context)
+{
+    return context.time != nullptr ? *context.time : Kernel::OriginalStepTime();
+}
 double FaunaHeight(const FaunaStepContext& context, float x, float y)
 {
     return Terrain::TerrainHeightAt(*context.terrain.heights, *context.terrain.attributes, x, y, context.fixedHeight);
@@ -68,7 +74,21 @@ std::int32_t TurnFaunaAngle(std::int32_t from, std::int32_t target, std::int32_t
         delta = distance < std::abs(difference + FullTurn) ? std::min(step, distance) : -std::min(step, distance);
     return (from + delta + FullTurn) % FullTurn;
 }
-void SteerFauna(FaunaObject& object, std::size_t index, std::span<FaunaObject> pool)
+float TurnFaunaAngleAtTheRate(float from, std::int32_t target, float step)
+{
+    // TurnFaunaAngle's choice of side, and its equality, on the angle as it is.
+    constexpr auto Turn = static_cast<float>(FullTurn);
+    const auto to = static_cast<float>(target);
+    const float distance = std::abs(from - to);
+    const float turn = std::min(step, distance);
+    float delta = from;
+    if (from > to)
+        delta = distance < std::abs(to - from + Turn) ? -turn : turn;
+    if (from < to)
+        delta = distance < std::abs(from - to + Turn) ? turn : -turn;
+    return std::fmod(from + delta + Turn, Turn);
+}
+void SteerFauna(FaunaObject& object, std::size_t index, std::span<FaunaObject> pool, const Kernel::StepTime& time)
 {
     double sumX = 0, sumY = 0;
     std::size_t count = 0;
@@ -103,8 +123,14 @@ void SteerFauna(FaunaObject& object, std::size_t index, std::span<FaunaObject> p
     const float targetX = F32(sumX / denominator + object.position.x);
     const float targetY = F32(static_cast<double>(savedY) / denominator + object.position.y);
     const auto target = TargetAngle(object.position.x, object.position.y, targetX, targetY);
-    object.angles.z =
-        static_cast<float>(TurnFaunaAngle(Math::FtolLow(object.angles.z), target, Math::FtolLow(object.turnRate)));
+    if (time.StepsPerSecond() == Kernel::StepRate::Original)
+    {
+        object.angles.z =
+            static_cast<float>(TurnFaunaAngle(Math::FtolLow(object.angles.z), target, Math::FtolLow(object.turnRate)));
+        return;
+    }
+    const float turn = time.Rate(static_cast<float>(Math::FtolLow(object.turnRate))); // 0x4e9b5f
+    object.angles.z = TurnFaunaAngleAtTheRate(object.angles.z, target, turn);
 }
 void SetFaunaAction(FaunaObject& object, const Models::Skeleton& skeleton, std::uint8_t action)
 {
@@ -130,8 +156,8 @@ void AdvanceFaunaAnimation(FaunaObject& object, const Models::Skeleton& skeleton
     object.frame = animation.frame;
     object.previousAction = animation.previousAction;
 }
-void FinalizeFauna(FaunaObject& object)
+void FinalizeFauna(FaunaObject& object, const Kernel::StepTime& time)
 {
-    Effects::StepObjectAlpha(object.alphaTarget, object.alpha, object.ceiling, object.alphaMode);
+    Effects::StepObjectAlpha(object.alphaTarget, object.alpha, object.ceiling, object.alphaMode, time);
 }
 } // namespace Client::Fauna

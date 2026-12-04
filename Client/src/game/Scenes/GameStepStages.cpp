@@ -203,7 +203,7 @@ StageResult CheckTheShopKeys(GameFrame& frame)
 // 0x637114: 0x548f40, the damage numbers.
 StageResult StepTheDamageNumbers(GameFrame& frame)
 {
-    Combat::StepDamage(frame.context.world->DrawTail().damage);
+    Combat::StepDamage(frame.context.world->DrawTail().damage, frame.context.world->Time());
     return FrameFlow::Next;
 }
 
@@ -211,7 +211,7 @@ StageResult StepTheDamageNumbers(GameFrame& frame)
 // stays empty while MuRet has nothing to fill it (08 P-C49).
 StageResult StepTheGroundMarks(GameFrame& frame)
 {
-    Terrain::StepGroundMarks(frame.context.states->terrain.groundMarks);
+    Terrain::StepGroundMarks(frame.context.states->terrain.groundMarks, frame.context.world->Time());
     return FrameFlow::Next;
 }
 

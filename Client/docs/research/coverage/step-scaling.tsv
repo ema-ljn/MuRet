@@ -32,8 +32,16 @@ address	file	function	what	class	test
 0x4ea270	game/Actors/MovePath.cpp	UpdateHeading	the turn closes half the angle per step	decay	SixtyFpsMotionTest.AWalkArrivesAtTheSameInstant
 0x636008	game/Camera/GameCamera.cpp	AdvanceZoom	the zoom's 10 per drawn frame, up to 210 and down to 0	rate	GameCameraTest.AtSixtyTheZoomAndTheDistanceTakeTheOriginalsTime
 0x636241	game/Camera/GameCamera.cpp	DistanceShare	a third of the gap to the target distance per drawn frame	decay	GameCameraTest.AtSixtyTheZoomAndTheDistanceTakeTheOriginalsTime
+0x557664	game/Chat/ChatBubbles.cpp	StepTheChatBubbles	a bubble's three clocks on the 40 ms marks	hidden-counter	ChatBubblesTest.AtSixtyABubbleStaysAsLong
+0x548f4e	game/Combat/DamageNumberDrawing.cpp	StepDamage	a damage number's wait on the 40 ms marks	hidden-counter	GameDrawTailTest.AtSixtyADamageNumberRisesAsHighAndLivesAsLong
+0x548f5b	game/Combat/DamageNumberDrawing.cpp	StepDamage	a damage number's rise per step	rate	GameDrawTailTest.AtSixtyADamageNumberRisesAsHighAndLivesAsLong
+0x548f64	game/Combat/DamageNumberDrawing.cpp	StepDamage	a damage number's slowdown per step	rate	GameDrawTailTest.AtSixtyADamageNumberRisesAsHighAndLivesAsLong
+0x548f80	game/Combat/DamageNumberDrawing.cpp	StepDamage	a damage number's shrink per step	rate	GameDrawTailTest.AtSixtyADamageNumberRisesAsHighAndLivesAsLong
 0x4e9a12	game/Effects/ObjectAlpha.cpp	StepObjectAlpha	the alpha's share of the gap to its target per step (mode 0)	decay	ObjectAlphaTest.AtSixtyTheFadeTakesTheOriginalsTime
 0x4e99a9	game/Effects/ObjectAlpha.cpp	StepObjectAlpha	the alpha's 0.05 per step (the other modes)	rate	ObjectAlphaTest.AtSixtyTheFadeTakesTheOriginalsTime
+0x60889b	game/Items/GameFloorItems.cpp	StepFloorItems	a floor item's fall per step	rate	GameDrawTailTest.AtSixtyAFloorItemLandsAtTheSameInstantAndSparksAsOften
+0x6088ad	game/Items/GameFloorItems.cpp	StepFloorItems	a floor item's gravity per step	rate	GameDrawTailTest.AtSixtyAFloorItemLandsAtTheSameInstantAndSparksAsOften
+0x608798	game/Items/GameFloorItems.cpp	Spark	the floor sparks' count (+0x4) on the 40 ms marks	hidden-counter	GameDrawTailTest.AtSixtyAFloorItemLandsAtTheSameInstantAndSparksAsOften
 0x4fb91f	game/Monsters/MonsterStepCases.cpp	StepTheFallingBall	the 0xf1 ball's fall per step	rate	MonsterStepCasesTest.AtSixtyTheFallingBallFallsAndSpinsAsFarInTheSameTime
 0x4fb936	game/Monsters/MonsterStepCases.cpp	StepTheFallingBall	the 0xf1 ball's gravity per step	rate	MonsterStepCasesTest.AtSixtyTheFallingBallFallsAndSpinsAsFarInTheSameTime
 0x4fb976	game/Monsters/MonsterStepCases.cpp	StepTheFallingBall	the 0xf1 ball's spin, x per step	rate	MonsterStepCasesTest.AtSixtyTheFallingBallFallsAndSpinsAsFarInTheSameTime
@@ -44,3 +52,10 @@ address	file	function	what	class	test
 0x59e248	game/Movement/GameMovement.cpp	ProcessInput	the click repeat count (MouseUpdateTime) on the 40 ms marks	hidden-counter	-
 0x59af0a	game/Movement/GameMovement.cpp	StepTheCounter	the warp wait on the 40 ms marks	hidden-counter	-
 0x636dce	game/Scenes/GameStepStages.cpp	CalmTheCameraShake	the camera shake's 0.2 per step	decay	SixtyFpsMotionTest.TheCameraShakeCalmsInTheSameTime
+0x637078	game/Scenes/GameStepStages.cpp	StepTheFloorItems	the floor items' step	stage	-
+0x6370f9	game/Scenes/GameStepStages.cpp	StepTheChatBubbles	the chat bubbles' step	stage	-
+0x637114	game/Scenes/GameStepStages.cpp	StepTheDamageNumbers	the damage numbers' step	stage	-
+0x63712d	game/Scenes/GameStepStages.cpp	StepTheGroundMarks	the ground marks' step	stage	-
+0x5490a4	game/Terrain/GroundMarks.cpp	StepMark	a ground mark's life on the 40 ms marks	hidden-counter	GroundMarksTest.AtSixtyAMarkAgesInTheOriginalsTime
+0x5490c5	game/Terrain/GroundMarks.cpp	StepMark	the shrinking mark's 0.05 per step	rate	GroundMarksTest.AtSixtyAMarkAgesInTheOriginalsTime
+0x5490ef	game/Terrain/GroundMarks.cpp	StepMark	the blood mark's growth per step	rate	GroundMarksTest.AtSixtyAMarkAgesInTheOriginalsTime

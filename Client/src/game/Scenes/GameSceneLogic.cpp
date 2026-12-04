@@ -89,9 +89,9 @@ Core::Expected<void, std::string> StepTheFloorItems(GameFrame& frame)
         return {};
     if (!terrain.heights || !terrain.attributes)
         return Core::Unexpected(std::string("0x608880: falta el terreno para los ítems del piso"));
-    return Items::StepFloorItems(floorItems,
-                                 {*terrain.heights, *terrain.attributes, frame.context.cloth->random,
-                                  frame.context.world->Particles(), frame.worldClock, CameraState(frame).fixedHeight});
+    return Items::StepFloorItems(floorItems, {*terrain.heights, *terrain.attributes, frame.context.cloth->random,
+                                              frame.context.world->Particles(), frame.worldClock,
+                                              CameraState(frame).fixedHeight, frame.context.world->Time()});
 }
 
 Core::Expected<void, std::string> StepTheCharacters(GameFrame& frame)

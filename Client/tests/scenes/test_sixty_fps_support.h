@@ -8,6 +8,7 @@
 #include "Kernel/PacingMode.h"
 #include "Kernel/StepTime.h"
 #include "Models/Animation.h"
+#include "Models/Cloth.h"
 #include "Network/Packet.h"
 #include "Pathfinding/Path.h"
 #include "Pathfinding/PathCell.h"
@@ -165,6 +166,10 @@ public:
     [[nodiscard]] Crt::CrtRandom& Random()
     {
         return m_cloth->random;
+    }
+    [[nodiscard]] Models::ClothWorld& Cloth()
+    {
+        return *m_cloth;
     }
     [[nodiscard]] Kernel::WorldState& World()
     {

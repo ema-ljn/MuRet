@@ -160,3 +160,6 @@ address	file	function	what	class	test
 0x52f683	game/MapScripts/Dungeon/DungeonObjectStep.cpp	KickObject	a kicked object's slide in z per step	rate	-
 0x52f68c	game/MapScripts/Dungeon/DungeonObjectStep.cpp	KickObject	a kicked object's spin per step	rate	DungeonObjectsTest.AtSixtyAKickedObjectSlowsInTheOriginalsTime
 0x60536e	game/MapScripts/Noria/NoriaObjectStep.cpp	StepNoriaObject	the 0x142's spark on the 40 ms marks	hidden-counter	-
+0x637cec	game/Scenes/GameStepStages.cpp	BlowTheClothWind	the wind's walk, the water's texture frame and the logic step count (0x637f8c) on the 40 ms marks	hidden-counter	SixtyFpsMotionTest.TheLogicStepsCountTheOriginalSteps
+0x636de8	game/Scenes/GameStepStages.cpp	LightTheWaves	the dynamic light is copied fresh on every step and the waves read the real clock	none	-
+0x0	game/Scenes/GameStepStages.cpp	ReadTheWorldClock	the world clock is the real clock, read once per step	none	-

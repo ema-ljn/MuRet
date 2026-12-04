@@ -190,6 +190,26 @@ float ShakeAfterAHit(StepRate rate)
     return run->CameraInput().shake;
 }
 
+// The logic steps (0x637f91) the cloth wind's stage counted in a second.
+std::int32_t LogicStepsInASecond(StepRate rate)
+{
+    const auto run = std::make_unique<PaceRun>(rate);
+    run->Enter(Lorencia, FieldX, FieldY);
+    if (::testing::Test::HasFatalFailure())
+        return -1;
+    const std::int32_t before = run->Cloth().logicSteps;
+    run->RunFor(1s);
+    return run->Cloth().logicSteps - before;
+}
+
+// 0x637cec: the wind, the water's texture frame and the logic step count go on the original's 40 ms steps, which the
+// preludes, the helpers and the fauna read as such.
+TEST(SixtyFpsMotionTest, TheLogicStepsCountTheOriginalSteps)
+{
+    EXPECT_EQ(LogicStepsInASecond(StepRate::Original), 25);
+    EXPECT_EQ(LogicStepsInASecond(StepRate::Sixty), 25);
+}
+
 // 0x636dce: the shake shrinks to a fifth on each step, 0.2^5 in 200 ms.
 TEST(SixtyFpsMotionTest, TheCameraShakeCalmsInTheSameTime)
 {

@@ -81,8 +81,12 @@ StageResult StepTheLoadedWorld(GameFrame& frame)
 // 0x637cec: the cloth's wind, after the scene's logic (02, "Qué corre en cada paso").
 StageResult BlowTheClothWind(GameFrame& frame)
 {
-    if (frame.context.cloth != nullptr)
-        Models::StepTheClothWorld(*frame.context.cloth);
+    if (frame.context.cloth == nullptr)
+        return FrameFlow::Next;
+    // The wind's walk, the water's texture frame and the logic step count go on the 40 ms marks (ADR 0030).
+    if (frame.context.world != nullptr && !frame.context.world->Time().ReferenceStep()) // 0x637cec
+        return FrameFlow::Next;
+    Models::StepTheClothWorld(*frame.context.cloth);
     return FrameFlow::Next;
 }
 

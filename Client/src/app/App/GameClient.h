@@ -104,7 +104,7 @@ struct GameClientOptions
     std::string version{};
     // The login's saved account (SceneContext::savedAccount).
     std::string savedAccount{};
-    Kernel::PacingMode pacing = Kernel::PacingMode::Decoupled;
+    Kernel::PacingMode pacing = Kernel::PacingMode::Smooth;
     bool music = true;
     // 0x4bad9a: srand(time(NULL)).
     std::uint32_t crtSeed = 0;

@@ -66,7 +66,7 @@ struct SceneContext
     const Input::InputState* input = nullptr;
     // The loop's pacing (Kernel/PacingMode.h): in Faithful, what the original runs once per drawn frame (the cloth and
     // the scepter's glow) runs once per draw (OriginalFramePaceOf).
-    Kernel::PacingMode pacing = Kernel::PacingMode::Decoupled;
+    Kernel::PacingMode pacing = Kernel::PacingMode::Smooth;
     // 0x635ae0's global state: it lives in main and survives the scene changes.
     Camera::GameCamera* camera = nullptr;
     // 0x635ae0's inputs, not a full copy of the Hero actor. SelectionState publishes the position each reception
@@ -100,7 +100,7 @@ struct SceneContext
 // How the cloth and the scepter count the original's frames with the pace `pacing`.
 [[nodiscard]] constexpr Models::OriginalFramePace OriginalFramePaceOf(Kernel::PacingMode pacing)
 {
-    return pacing == Kernel::PacingMode::Faithful ? Models::OriginalFramePace::OncePerDraw
+    return pacing == Kernel::PacingMode::Original ? Models::OriginalFramePace::OncePerDraw
                                                   : Models::OriginalFramePace::ByTheClock;
 }
 } // namespace Client::Scenes

@@ -1188,7 +1188,7 @@ TEST_F(GoldenLoginWorld, InTheFaithfulModeTheClothAndTheScepterRunOncePerDrawnFr
                                      .textures = m_store,
                                      .log = m_log,
                                      .cloth = &faithfulCloth,
-                                     .pacing = Client::Kernel::PacingMode::Faithful},
+                                     .pacing = Client::Kernel::PacingMode::Original},
                         *m_data, m_models, nullptr, Version, FixedSeed, &m_models.TextureSlots());
     LoginScene exact(SceneContext{.dataRoot = m_dataRoot, .textures = m_store, .log = m_log, .cloth = &exactCloth},
                      *m_data, m_models, nullptr, Version, FixedSeed, &m_models.TextureSlots());
@@ -1250,8 +1250,8 @@ TEST_F(GoldenLoginWorld, AfterAHeldFrameTheClothAndTheScepterRunOneFrame)
     constexpr int FramesBefore = 3;
     constexpr int MaxSteps = 10;
     std::array<LoginWithASession, 2> logins;
-    const std::array<Client::Kernel::PacingMode, 2> pacings{Client::Kernel::PacingMode::Decoupled,
-                                                            Client::Kernel::PacingMode::Faithful};
+    const std::array<Client::Kernel::PacingMode, 2> pacings{Client::Kernel::PacingMode::Smooth,
+                                                            Client::Kernel::PacingMode::Original};
     for (std::size_t k = 0; k < logins.size(); ++k)
     {
         LoginWithASession& login = logins[k];
@@ -1504,7 +1504,7 @@ TEST_F(GoldenLoginWorld, EverySeenObjectTakesARandInTheDraw)
                                   .textures = m_store,
                                   .log = m_log,
                                   .cloth = &cloth,
-                                  .pacing = Client::Kernel::PacingMode::Faithful},
+                                  .pacing = Client::Kernel::PacingMode::Original},
                      *m_data, m_models, nullptr, Version, FixedSeed, &m_models.TextureSlots());
     ASSERT_TRUE(scene.Enter().HasValue());
     scene.Step(Client::Input::InputState{});

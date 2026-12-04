@@ -26,7 +26,7 @@ int GameLoop::RunFrame(const Platform::WindowState& state, Input::InputState& in
     // like WinMain's message loop (Q-C44). Minimized, the original spins nonstop and here the Poll runs at about 25 Hz
     // (it sleeps until the next 40 ms step), plenty for a 20 s keepalive.
     m_client.Poll();
-    const int steps = m_mode == Kernel::PacingMode::Faithful ? RunFaithful(state, input) : RunDecoupled(state, input);
+    const int steps = m_mode == Kernel::PacingMode::Original ? RunFaithful(state, input) : RunDecoupled(state, input);
     ++m_stats.frames;
     m_stats.steps += static_cast<std::uint64_t>(steps);
     return steps;

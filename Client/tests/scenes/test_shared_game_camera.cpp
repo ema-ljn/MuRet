@@ -71,7 +71,7 @@ protected:
         Client::Tests::WriteTextureSet(m_folder.Path(), Client::Assets::WindowTextureSet);
     }
 
-    Client::Scenes::SceneContext Context(Client::Kernel::PacingMode pacing = Client::Kernel::PacingMode::Decoupled)
+    Client::Scenes::SceneContext Context(Client::Kernel::PacingMode pacing = Client::Kernel::PacingMode::Smooth)
     {
         return {.dataRoot = m_folder.Path(),
                 .textures = m_store,
@@ -199,7 +199,7 @@ TEST_F(SharedGameCameraTest, FaithfulDrawsAdvanceEvenAtTheSameClockAndReentryKee
 {
     m_camera.zoom = 210.0f;
     m_camera.fixedHeight = 1201.0f;
-    Client::Scenes::LoginScene login(Context(Client::Kernel::PacingMode::Faithful), m_data, m_models, nullptr, "1.0",
+    Client::Scenes::LoginScene login(Context(Client::Kernel::PacingMode::Original), m_data, m_models, nullptr, "1.0",
                                      Client::Tests::FixedSeed);
     ASSERT_TRUE(login.Enter().HasValue());
     static_cast<void>(Frame(login, 0ns));
@@ -212,7 +212,7 @@ TEST_F(SharedGameCameraTest, FaithfulDrawsAdvanceEvenAtTheSameClockAndReentryKee
     EXPECT_EQ(m_camera.zoom, 180.0f);
     EXPECT_EQ(m_camera.fixedHeight, 1201.0f);
     login.Leave();
-    Client::Scenes::CharacterSelectScene selection(Context(Client::Kernel::PacingMode::Faithful), m_data, m_models,
+    Client::Scenes::CharacterSelectScene selection(Context(Client::Kernel::PacingMode::Original), m_data, m_models,
                                                    nullptr);
     ASSERT_TRUE(selection.Enter().HasValue());
     static_cast<void>(Frame(selection, 0ns));

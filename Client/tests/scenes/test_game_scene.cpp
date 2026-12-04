@@ -1007,7 +1007,7 @@ protected:
     // With `texts`, the Data's Text.bmd (without it, what reads it stops); with faithful pacing, each draw is a frame
     // of the original.
     [[nodiscard]] GameScene Scene(const Client::Tables::TextTable* texts = nullptr,
-                                  Client::Kernel::PacingMode pacing = Client::Kernel::PacingMode::Decoupled)
+                                  Client::Kernel::PacingMode pacing = Client::Kernel::PacingMode::Smooth)
     {
         return GameScene(SceneContext{.dataRoot = m_dataRoot,
                                       .textures = store,
@@ -1380,7 +1380,7 @@ TEST_F(GameSceneDrawTest, TheCameraFollowsTheTourWhileItRunsAndThenTheHeroAgain)
         {
             ASSERT_NO_FATAL_FAILURE(Prepare(probe.map, probe.x, probe.y));
             startTheTour(0);
-            GameScene scene = Scene(nullptr, Client::Kernel::PacingMode::Faithful);
+            GameScene scene = Scene(nullptr, Client::Kernel::PacingMode::Original);
             ASSERT_TRUE(scene.Enter().HasValue());
             Client::Tests::RecordingFrameTarget target;
             const Drawn first = draw(scene, target, FirstFrame);
@@ -1415,7 +1415,7 @@ TEST_F(GameSceneDrawTest, TheCameraFollowsTheTourWhileItRunsAndThenTheHeroAgain)
         // D's target are already level 2's; the far, from the second.
         ASSERT_NO_FATAL_FAILURE(Prepare(probe.map, probe.x, probe.y));
         startTheTour(2);
-        GameScene scene = Scene(nullptr, Client::Kernel::PacingMode::Faithful);
+        GameScene scene = Scene(nullptr, Client::Kernel::PacingMode::Original);
         ASSERT_TRUE(scene.Enter().HasValue());
         Client::Tests::RecordingFrameTarget target;
         Client::Core::Duration at = FirstFrame;

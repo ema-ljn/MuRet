@@ -1,5 +1,6 @@
 #include "Tooltips/ItemTooltips.h"
 
+#include "Tables/ItemCode.h"
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Items/ItemsState.h"
@@ -42,6 +43,10 @@ namespace Client::Tooltips
 {
 namespace
 {
+namespace Codes = Tables::ItemCodes;
+using Tables::FirstCodeOf;
+using Tables::ItemGroup;
+
 // 0x5b2aae
 constexpr std::uint16_t NoItem = 0xffff;
 // 0x5b2b3b..0x5b2b54: the level, (D+4 >> 3) & 0xf.
@@ -49,26 +54,27 @@ constexpr std::uint32_t LevelShift = 3;
 constexpr std::uint32_t LevelMask = 0xf;
 
 // 0x5b2b57..0x5b2cad: the name's color.
-constexpr std::array<std::uint16_t, 4> GoldJewels{0x1c0d, 0x1c0e, 0x180f, 0x1c1f};
+constexpr std::array<std::uint16_t, 4> GoldJewels{Codes::JewelOfBless, Codes::JewelOfSoul, Codes::JewelOfChaos,
+                                                  Codes::JewelOfGuardian};
 // 0x402b30: 2 or more with the jewel bundles.
-constexpr std::array<std::uint16_t, 2> JewelBundles{0x181e, 0x181f};
-constexpr std::array<std::uint16_t, 2> GoldOthers{0x1c10, 0x1c16};
-constexpr std::array<std::uint16_t, 4> PurpleItems{0xa0a, 0x13, 0x812, 0x40d};
-constexpr std::array<std::uint16_t, 5> GoldQuestItems{0x1c11, 0x1c12, 0x1c13, 0x1a10, 0x1a11};
+constexpr std::array<std::uint16_t, 2> JewelBundles{Codes::JewelOfBlessPlus1, Codes::JewelOfSoulPlus1};
+constexpr std::array<std::uint16_t, 2> GoldOthers{Codes::JewelOfLife, Codes::JewelOfCreation};
+constexpr std::array<std::uint16_t, 4> PurpleItems{Codes::DivineStaffOfArchangel, Codes::DivineSwordOfArchangel,
+                                                   Codes::DivineCrossbowOfArchangel, Codes::DivineScepterOfArchangel};
+constexpr std::array<std::uint16_t, 5> GoldQuestItems{Codes::DevilsEye, Codes::DevilsKey, Codes::DevilsInvitation,
+                                                      Codes::ScrollOfArchangel, Codes::BloodBone};
 constexpr std::uint8_t SetKindMask = 3;
 constexpr std::uint8_t ExcellentBits = 0x3f;
 constexpr std::int32_t GoldLevel = 7;
-constexpr std::uint16_t FirstLateWing = 0x1803;
-constexpr std::uint16_t LastLateWing = 0x1806;
-constexpr std::uint16_t CapeOfLord = 0x1a1e;
+constexpr std::uint16_t FirstLateWing = static_cast<std::uint16_t>(Codes::WingsOfSpirit);
+constexpr std::uint16_t LastLateWing = static_cast<std::uint16_t>(Codes::WingsOfDarkness);
+constexpr std::uint16_t CapeOfLord = static_cast<std::uint16_t>(Codes::CapeOfLord);
 
 // 0x5b2cad..0x5b2f86: what does not look at the shops.
-constexpr std::uint16_t Scroll = 0x1c0c;
-constexpr std::uint16_t FirstQuestScroll = 0x1c17;
-constexpr std::uint16_t LastQuestScroll = 0x1c1a;
-constexpr std::uint16_t WarriorRing = 0x1a14;
-constexpr std::uint16_t LuckyBox = 0x1c0b;
-constexpr std::uint16_t EventTicket = 0x1c14;
+constexpr std::uint16_t FirstQuestScroll = static_cast<std::uint16_t>(Codes::ScrollOfTheEmperor);
+constexpr std::uint16_t LastQuestScroll = static_cast<std::uint16_t>(Codes::SoulShardOfWizard);
+constexpr std::uint16_t LuckyBox = static_cast<std::uint16_t>(Codes::BoxOfLuck);
+constexpr std::uint16_t EventTicket = static_cast<std::uint16_t>(Codes::RemedyOfLove);
 constexpr std::int32_t LastFreeTicketLevel = 5;
 
 // 0x5b808b: the centered mode of 0x467060 and the frame.
@@ -138,8 +144,8 @@ Core::Expected<void, std::string> WriteTheShopPrice(Ui::GameHudContext& context,
                                                     std::int32_t nameColor, std::uint8_t grid)
 {
     const std::uint16_t id = item.id;
-    if (id == Scroll || (id >= FirstQuestScroll && id <= LastQuestScroll) ||
-        (id == WarriorRing && level >= 1 && level <= 2))
+    if (id == Codes::Heart || (id >= FirstQuestScroll && id <= LastQuestScroll) ||
+        (id == Codes::WizardsRing && level >= 1 && level <= 2))
         return {};
     Ui::PanelRegistry registry(context.world, context.random);
     if (registry.IsOpen(Ui::NpcShopPanel) && id != LuckyBox &&
@@ -178,9 +184,12 @@ Core::Expected<void, std::string> WriteTheShopPrice(Ui::GameHudContext& context,
 bool IsRepairable(std::int32_t type)
 {
     const auto in = [type](std::int32_t first, std::int32_t last) { return type >= first && type <= last; };
-    if (in(0x1a00, 0x1a04) || type == 0x1a0a || type == 0x807 || type == 0x80f || type >= 0x1c00 ||
-        in(0x1807, 0x1813) || in(0x1a0e, 0x1a13) || type == 0x1a14 || type == 0x1a1d || type == 0x1a05 ||
-        type == 0x1a07 || type == 0x1a0b || in(0x1a20, 0x1a25))
+    if (in(FirstCodeOf(ItemGroup::Helpers), Codes::DarkHorse) || type == Codes::TransformationRing ||
+        type == Codes::Bolt || type == Codes::Arrow || type >= FirstCodeOf(ItemGroup::Potions) ||
+        in(Codes::OrbOfTwistingSlash, Codes::OrbOfDeathStab) ||
+        in(Codes::BlueFeather, Codes::AbsoluteWeaponOfArchangel) || type == Codes::WizardsRing ||
+        type == Codes::ArmorOfGuardman || type == Codes::DarkRaven || type == Codes::ContractSummon ||
+        type == Codes::OrderGuardianLifeStone || in(Codes::SplinterOfArmor, Codes::HornOfDoom))
         return false;
     return true;
 }
@@ -193,11 +202,11 @@ std::int32_t RepairNameColorOf(const Kernel::ItemState& item, std::int32_t level
     const bool options = item.optionCount > 0;
     const std::int32_t plain = options ? TooltipBlue : TooltipWhite;
     std::int32_t color = plain;
-    if (id == 0x1c0d || id == 0x1c0e || id == 0x180f || IsOneOf(id, JewelBundles))
+    if (id == Codes::JewelOfBless || id == Codes::JewelOfSoul || id == Codes::JewelOfChaos || IsOneOf(id, JewelBundles))
         color = TooltipGold;
     else if (IsOneOf(id, PurpleItems))
         color = TooltipPurple;
-    else if (id == 0x1c11 || id == 0x1c12 || id == 0x1c13)
+    else if (id == Codes::DevilsEye || id == Codes::DevilsKey || id == Codes::DevilsInvitation)
         color = TooltipGold;
     else if (options && (item.flags1b & ExcellentBits) != 0)
         color = TooltipGreen;

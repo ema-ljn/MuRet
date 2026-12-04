@@ -16,6 +16,14 @@ class CrtRandom;
 // returns its argument; at 60 each one converts by its class, so the wall time is the original's.
 namespace Client::Kernel
 {
+// Equal steps run once per original drawn frame (a cloth's five of 0x455190): how many this step runs, and how long
+// each is against the original's.
+struct FrameSubsteps
+{
+    int count = 0;
+    float length = 1.0f;
+};
+
 class GAME_API StepTime
 {
 public:
@@ -54,9 +62,10 @@ public:
     // Whether this step crossed a 40 ms, or a 46.875 ms, mark of game time: what a hidden counter counts. Always at 25.
     [[nodiscard]] bool ReferenceStep() const noexcept;
     [[nodiscard]] bool ReferenceFrame() const noexcept;
-    // Of `perOriginalFrame` whole things done once per original drawn frame, how many this step does: all at 25; at 60
-    // 16/45 of them, carried, so 3 s do the original's 64 frames' worth.
-    [[nodiscard]] int FrameSteps(int perOriginalFrame) const noexcept;
+    // Of `perOriginalFrame` equal steps done once per original drawn frame: all of them, whole, at 25; at 60 the same
+    // count on every step, each shortened so they simulate 16/45 of a frame (two of 8/9 for five). The motion stays
+    // even and 3 s simulate the original's 64 frames.
+    [[nodiscard]] FrameSubsteps EvenFrameSteps(int perOriginalFrame) const noexcept;
     // A tail of `originalPoints`, one per step, spans the same time with × 12/5 of them, rounded up.
     [[nodiscard]] std::size_t TailPoints(std::size_t originalPoints) const noexcept;
 

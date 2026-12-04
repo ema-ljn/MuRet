@@ -177,18 +177,20 @@ bool StepTime::ReferenceFrame() const noexcept
     return AtTheOriginalRate() || Crossed(m_step, FrameShare.numerator, FrameShare.denominator);
 }
 
-int StepTime::FrameSteps(int perOriginalFrame) const noexcept
+FrameSubsteps StepTime::EvenFrameSteps(int perOriginalFrame) const noexcept
 {
     if (AtTheOriginalRate())
     {
-        return perOriginalFrame;
+        return {perOriginalFrame, 1.0f};
     }
-    if (m_step <= 0)
+    if (m_step <= 0 || perOriginalFrame <= 0)
     {
-        return 0;
+        return {0, 1.0f};
     }
     const std::int64_t share = perOriginalFrame * FrameShare.numerator;
-    return static_cast<int>(m_step * share / FrameShare.denominator - (m_step - 1) * share / FrameShare.denominator);
+    const std::int64_t count = (share + FrameShare.denominator - 1) / FrameShare.denominator;
+    return {static_cast<int>(count),
+            static_cast<float>(static_cast<double>(share) / static_cast<double>(FrameShare.denominator * count))};
 }
 
 std::size_t StepTime::TailPoints(std::size_t originalPoints) const noexcept

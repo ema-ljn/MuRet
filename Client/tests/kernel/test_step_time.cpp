@@ -16,6 +16,7 @@
 namespace
 {
 using Client::Crt::CrtRandom;
+using Client::Kernel::FrameSubsteps;
 using Client::Kernel::StepRate;
 using Client::Kernel::StepTime;
 
@@ -138,29 +139,26 @@ TEST(StepTimeTest, TheReferencesKeepTheirPatternPastThreeSeconds)
     EXPECT_EQ(frames, 64 * 50);
 }
 
-// ADR 0030: the cloth's five steps per drawn frame (0x455190) spread over the draws at 60, as many in 3 s as in the
-// original's 64 frames.
-TEST(StepTimeTest, TheClothRuns320SubstepsInThreeSeconds)
+// ADR 0030: the cloth's five steps per drawn frame (0x455190) at 60 are the same two on every draw, each 8/9 of the
+// original's length, so the motion stays even and 3 s simulate the original's 64 frames of five.
+TEST(StepTimeTest, TheClothRunsTheSameSubstepsEveryDraw)
 {
     StepTime sixty(StepRate::Sixty);
-    EXPECT_EQ(sixty.FrameSteps(5), 0);
-    int substeps = 0;
-    for (int step = 0; step < 180 * 2; ++step)
+    EXPECT_EQ(sixty.EvenFrameSteps(5).count, 0);
+    double simulated = 0.0;
+    for (int step = 0; step < 180; ++step)
     {
         sixty.Advance();
-        const int now = sixty.FrameSteps(5);
-        EXPECT_GE(now, 1) << step;
-        EXPECT_LE(now, 2) << step;
-        substeps += now;
-        if (step == 179)
-        {
-            EXPECT_EQ(substeps, 320);
-        }
+        const FrameSubsteps now = sixty.EvenFrameSteps(5);
+        EXPECT_EQ(now.count, 2) << step;
+        EXPECT_FLOAT_EQ(now.length, 8.0f / 9.0f) << step;
+        simulated += now.count * static_cast<double>(now.length);
     }
-    EXPECT_EQ(substeps, 640);
+    EXPECT_NEAR(simulated, 64.0 * 5.0, 1e-3);
     StepTime original(StepRate::Original);
     original.Advance();
-    EXPECT_EQ(original.FrameSteps(5), 5);
+    EXPECT_EQ(original.EvenFrameSteps(5).count, 5);
+    EXPECT_EQ(original.EvenFrameSteps(5).length, 1.0f);
 }
 
 TEST(StepTimeTest, NoStepNoReference)

@@ -10,7 +10,6 @@
 #include "Fauna/FaunaStep.h"
 #include "Math/Ftol.h"
 #include "Effects/ObjectAlpha.h"
-#include "Kernel/LoopTiming.h"
 #include "Kernel/StepTime.h"
 #include "Terrain/TerrainHeight.h"
 #include "Terrain/WorldTerrain.h"
@@ -62,21 +61,9 @@ double FaunaWave(float sine)
 {
     return sine >= 0 ? static_cast<double>(sine) : -static_cast<double>(sine);
 }
-std::int32_t TurnFaunaAngle(std::int32_t from, std::int32_t target, std::int32_t step)
+float TurnFaunaAngle(float from, std::int32_t target, float step)
 {
     // 0x4e94c0: the callers hand in bounded angles. Equality keeps the odd EAX=from.
-    const std::int32_t difference = from - target;
-    const std::int32_t distance = std::abs(difference);
-    std::int32_t delta = from;
-    if (from > target)
-        delta = distance < std::abs(target - from + FullTurn) ? -std::min(step, distance) : std::min(step, distance);
-    if (from < target)
-        delta = distance < std::abs(difference + FullTurn) ? std::min(step, distance) : -std::min(step, distance);
-    return (from + delta + FullTurn) % FullTurn;
-}
-float TurnFaunaAngleAtTheRate(float from, std::int32_t target, float step)
-{
-    // TurnFaunaAngle's choice of side, and its equality, on the angle as it is.
     constexpr auto Turn = static_cast<float>(FullTurn);
     const auto to = static_cast<float>(target);
     const float distance = std::abs(from - to);
@@ -123,14 +110,9 @@ void SteerFauna(FaunaObject& object, std::size_t index, std::span<FaunaObject> p
     const float targetX = F32(sumX / denominator + object.position.x);
     const float targetY = F32(static_cast<double>(savedY) / denominator + object.position.y);
     const auto target = TargetAngle(object.position.x, object.position.y, targetX, targetY);
-    if (time.StepsPerSecond() == Kernel::StepRate::Original)
-    {
-        object.angles.z =
-            static_cast<float>(TurnFaunaAngle(Math::FtolLow(object.angles.z), target, Math::FtolLow(object.turnRate)));
-        return;
-    }
     const float turn = time.Rate(static_cast<float>(Math::FtolLow(object.turnRate))); // 0x4e9b5f
-    object.angles.z = TurnFaunaAngleAtTheRate(object.angles.z, target, turn);
+    const float from = time.Whole(object.angles.z);                                   // 0x4e9b5f
+    object.angles.z = TurnFaunaAngle(from, target, turn);
 }
 void SetFaunaAction(FaunaObject& object, const Models::Skeleton& skeleton, std::uint8_t action)
 {

@@ -101,6 +101,20 @@ class CallsTest(unittest.TestCase):
         self.assertEqual([(call.line, call.address) for call in check_step_scaling.calls(text, 'A.cpp')],
                          [(3, '0x4fba5f'), (4, '0x4fd77b')])
 
+    def test_an_approach_or_a_whole_value_counts(self):
+        text = ('void F(const Kernel::StepTime& time)\n{\n'
+                '    const float rate = time.Approach(AlphaRate); // 0x4e9a12\n'
+                '    angle = Turn(time.Whole(angle), target); // 0x4e9b5f\n'
+                '    share = time.FrameApproach(Third); // 0x636241\n}\n')
+        self.assertEqual([(call.line, call.address) for call in check_step_scaling.calls(text, 'A.cpp')],
+                         [(3, '0x4e9a12'), (4, '0x4e9b5f'), (5, '0x636241')])
+
+    def test_a_comparison_of_the_steps_per_second_asks_the_pace(self):
+        text = ('void F(const Kernel::StepTime& time)\n{\n'
+                '    if (time.StepsPerSecond() == Kernel::StepRate::Original)\n        return;\n'
+                '    const auto rate = time.StepsPerSecond();\n}\n')
+        self.assertEqual(check_step_scaling.pace_questions(text), [3])
+
 
 class CheckStepScalingTest(unittest.TestCase):
     def setUp(self):
@@ -179,6 +193,19 @@ class CheckStepScalingTest(unittest.TestCase):
         status, output = self.run_check(rows)
         self.assertEqual(status, 1)
         self.assertIn('class "fast"', output)
+
+    def test_asking_the_pace_outside_the_time_base_and_the_scenes_fails(self):
+        rows = self.complete()
+        question = 'void F(const Kernel::StepTime& time)\n{\n    if (time.StepsPerSecond() != StepRate::Original)\n    {}\n}\n'
+        self.write('game/Fauna/FaunaMotion.cpp', question)
+        self.write('game/Scenes/SceneContext.h', question)
+        self.write('app/App/GameClient.cpp', question)
+        status, output = self.run_check(rows)
+        self.assertEqual(status, 1)
+        self.assertIn('game/Fauna/FaunaMotion.cpp:3: asks which pace runs; a conversion of Kernel::StepTime answers it',
+                      output)
+        self.assertNotIn('SceneContext.h:3', output)
+        self.assertNotIn('GameClient.cpp:3', output)
 
     def test_the_time_base_itself_is_not_read(self):
         rows = self.complete()

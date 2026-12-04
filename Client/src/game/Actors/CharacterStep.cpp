@@ -37,7 +37,6 @@
 #include "Actors/Drawing/GameRibbonCreation.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/StepTime.h"
-#include "Kernel/LoopTiming.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Actors/Drawing/WeaponTrail.h"
@@ -420,9 +419,7 @@ Core::Expected<void, std::string> StopAtTheEnd(Kernel::ActorState& actor, const 
 // 0030).
 double SlideShare(double factor, const Kernel::StepTime& time)
 {
-    if (time.StepsPerSecond() == Kernel::StepRate::Original)
-        return factor;
-    return 1.0 - static_cast<double>(time.Decay(static_cast<float>(1.0 - factor))); // 0x4fb898
+    return time.Approach(factor); // 0x4fb898
 }
 
 // 0x4fb3f7..0x4fb879: in Chaos Castle the slide goes toward the corner of the cell, and its last step stands the

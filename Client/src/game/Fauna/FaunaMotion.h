@@ -22,9 +22,8 @@ struct FaunaStepContext;
 [[nodiscard]] double FaunaHeight(const FaunaStepContext& context, float x, float y);
 [[nodiscard]] float FaunaSine(float phase);
 [[nodiscard]] double FaunaWave(float sine);
-[[nodiscard]] GAME_API std::int32_t TurnFaunaAngle(std::int32_t from, std::int32_t target, std::int32_t step);
-// ADR 0030: the same turn by a share of its whole degrees, which the angle keeps.
-[[nodiscard]] GAME_API float TurnFaunaAngleAtTheRate(float from, std::int32_t target, float step);
+// 0x4e94c0 on whole degrees at the original pace; at 60 the angle keeps the fraction of a step's share (ADR 0030).
+[[nodiscard]] GAME_API float TurnFaunaAngle(float from, std::int32_t target, float step);
 GAME_API void SteerFauna(FaunaObject& object, std::size_t index, std::span<FaunaObject> pool,
                          const Kernel::StepTime& time);
 GAME_API void SetFaunaAction(FaunaObject& object, const Models::Skeleton& skeleton, std::uint8_t action);

@@ -212,6 +212,33 @@ TEST(StepTimeTest, AnUnroundedAmountKeepsItsBitsAndIsFiveTwelfthsAtSixty)
     EXPECT_DOUBLE_EQ(StepTime(StepRate::Sixty).Rate(12.0), 5.0);
 }
 
+// A share of the gap closed once per original step keeps its bits at the original pace; at 60, twelve steps leave the
+// remainder five original steps leave.
+TEST(StepTimeTest, AnApproachKeepsItsShareAndLeavesTheSameRemainder)
+{
+    const StepTime original(StepRate::Original);
+    const StepTime sixty(StepRate::Sixty);
+    for (const float share : {0.1f, 0.2f, 1.0f / 3.0f, 0.9f})
+    {
+        EXPECT_EQ(std::bit_cast<std::uint32_t>(original.Approach(share)), std::bit_cast<std::uint32_t>(share));
+        const auto wide = static_cast<double>(share);
+        EXPECT_EQ(std::bit_cast<std::uint64_t>(original.Approach(wide)), std::bit_cast<std::uint64_t>(wide));
+        EXPECT_EQ(std::bit_cast<std::uint64_t>(original.FrameApproach(wide)), std::bit_cast<std::uint64_t>(wide));
+        EXPECT_NEAR(Raised(1.0 - sixty.Approach(share), 12), Raised(1.0 - share, 5), 1e-6) << share;
+        EXPECT_NEAR(Raised(1.0 - sixty.Approach(wide), 12), Raised(1.0 - wide, 5), 1e-6) << share;
+        EXPECT_NEAR(Raised(1.0 - sixty.FrameApproach(wide), 45), Raised(1.0 - wide, 16), 1e-6) << share;
+    }
+}
+
+// A value the original keeps in whole units (an angle through ftol) is whole at the original pace and keeps its
+// fraction at 60, so a turn of 5/12 of a degree adds up.
+TEST(StepTimeTest, AWholeValueIsTruncatedOnlyAtTheOriginalPace)
+{
+    EXPECT_EQ(StepTime(StepRate::Original).Whole(12.75f), 12.0f);
+    EXPECT_EQ(StepTime(StepRate::Original).Whole(-12.75f), -12.0f);
+    EXPECT_EQ(StepTime(StepRate::Sixty).Whole(12.75f), 12.75f);
+}
+
 TEST(StepTimeTest, TailsSpanTheSameTime)
 {
     const StepTime time(StepRate::Sixty);

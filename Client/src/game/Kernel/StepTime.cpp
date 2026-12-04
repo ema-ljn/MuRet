@@ -3,6 +3,7 @@
 #include "Core/IClock.h"
 #include "Crt/CrtRandom.h"
 #include "Kernel/LoopTiming.h"
+#include "Math/Ftol.h"
 #include "Models/Animation.h"
 
 #include <chrono>
@@ -128,6 +129,26 @@ float StepTime::Decay(float perOriginalStep) const noexcept
 float StepTime::FrameDecay(float perOriginalFrame) const noexcept
 {
     return AtTheOriginalRate() ? perOriginalFrame : Raised(perOriginalFrame, FrameShare);
+}
+
+float StepTime::Approach(float share) const noexcept
+{
+    return AtTheOriginalRate() ? share : 1.0f - Raised(1.0f - share, StepShare);
+}
+
+double StepTime::Approach(double share) const noexcept
+{
+    return AtTheOriginalRate() ? share : 1.0 - static_cast<double>(Raised(static_cast<float>(1.0 - share), StepShare));
+}
+
+double StepTime::FrameApproach(double share) const noexcept
+{
+    return AtTheOriginalRate() ? share : 1.0 - static_cast<double>(Raised(static_cast<float>(1.0 - share), FrameShare));
+}
+
+float StepTime::Whole(float value) const noexcept
+{
+    return AtTheOriginalRate() ? static_cast<float>(Math::FtolLow(static_cast<double>(value))) : value;
 }
 
 bool StepTime::Chance(int oneIn, Crt::CrtRandom& random) const noexcept

@@ -37,6 +37,15 @@ public:
     // A factor applied once per original step: ^ 5/12 at 60.
     [[nodiscard]] float Decay(float perOriginalStep) const noexcept;
     [[nodiscard]] float FrameDecay(float perOriginalFrame) const noexcept;
+    // A share of the gap to a target closed once per original step (an alpha's 0.1, a slide's): the share itself at 25;
+    // at 60 1 − (1 − share)^(5/12), so the remainder after the same time is the original's.
+    [[nodiscard]] float Approach(float share) const noexcept;
+    [[nodiscard]] double Approach(double share) const noexcept;
+    // The same once per original drawn frame.
+    [[nodiscard]] double FrameApproach(double share) const noexcept;
+    // A value the original keeps in whole units through ftol (a fauna angle): truncated at 25, as it is at 60, where a
+    // step's share of a turn is a fraction.
+    [[nodiscard]] float Whole(float value) const noexcept;
     // rand() % oneIn == 0 once per original step. At 60, one draw below 5/12 of the original's share of the 0x8000
     // values, so the events per second and the mean wait are the original's.
     [[nodiscard]] bool Chance(int oneIn, Crt::CrtRandom& random) const noexcept;

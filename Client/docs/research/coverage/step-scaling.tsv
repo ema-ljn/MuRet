@@ -127,11 +127,11 @@ address	file	function	what	class	test
 0x5490c5	game/Terrain/GroundMarks.cpp	StepMark	the shrinking mark's 0.05 per step	rate	GroundMarksTest.AtSixtyAMarkAgesInTheOriginalsTime
 0x5490ef	game/Terrain/GroundMarks.cpp	StepMark	the blood mark's growth per step	rate	GroundMarksTest.AtSixtyAMarkAgesInTheOriginalsTime
 0x530010	game/Weather/GameLeaves.cpp	StepRain	a raindrop's fall per step (0x52ffe0, 0x5300c0, 0x5301a0)	rate	GameLeavesTest.AtSixtyARainDropFallsInTheOriginalsTime
-0x530261	game/Weather/GameLeaves.cpp	FlutterAtTheRate	a drifting leaf's push per step	rate	-
-0x5302b6	game/Weather/GameLeaves.cpp	FlutterAtTheRate	a drifting leaf's drift per step	rate	-
-0x5302eb	game/Weather/GameLeaves.cpp	FlutterAtTheRate	a drifting leaf's spin push per step	rate	-
-0x530340	game/Weather/GameLeaves.cpp	FlutterAtTheRate	a drifting leaf's turn per step	rate	-
+0x530261	game/Weather/GameLeaves.cpp	Flutter	a drifting leaf's push per step	rate	-
+0x5302b6	game/Weather/GameLeaves.cpp	Flutter	a drifting leaf's drift per step	rate	-
+0x5302eb	game/Weather/GameLeaves.cpp	Flutter	a drifting leaf's spin push per step	rate	-
+0x530340	game/Weather/GameLeaves.cpp	Flutter	a drifting leaf's turn per step	rate	-
 0x530520	game/Weather/GameLeaves.cpp	StepGameLeaves	the rain's ramp toward its target on the 40 ms marks	hidden-counter	GameLeavesTest.AtSixtyTheRainRampsAsFast
-0x530421	game/Weather/Leaves.cpp	FallAtTheRate	a falling leaf's push per step	rate	-
-0x530476	game/Weather/Leaves.cpp	FallAtTheRate	a falling leaf's fall per step	rate	-
-0x5303c7	game/Weather/Leaves.cpp	FallAtTheRate	a fallen leaf's fade per step	rate	-
+0x530421	game/Weather/Leaves.cpp	Fall	a falling leaf's push per step	rate	-
+0x530476	game/Weather/Leaves.cpp	Fall	a falling leaf's fall per step	rate	-
+0x5303c7	game/Weather/Leaves.cpp	Fall	a fallen leaf's fade per step	rate	-

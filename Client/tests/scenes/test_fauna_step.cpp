@@ -318,12 +318,12 @@ TEST_F(FaunaStepTest, AtSixtyABirdsTimerCountsTheOriginalsSteps)
     }
     EXPECT_EQ(timer, 75);
 }
-TEST_F(FaunaStepTest, IntegerSteeringPreservesTheNativeEqualityAndOppositeTies)
+TEST_F(FaunaStepTest, WholeSteeringPreservesTheNativeEqualityAndOppositeTies)
 {
-    EXPECT_EQ(Client::Fauna::TurnFaunaAngle(90, 90, 13), 180);
-    EXPECT_EQ(Client::Fauna::TurnFaunaAngle(0, 180, 13), 347);
-    EXPECT_EQ(Client::Fauna::TurnFaunaAngle(180, 0, 13), 193);
-    EXPECT_EQ(Client::Fauna::TurnFaunaAngle(359, 0, 13), 12);
+    EXPECT_EQ(Client::Fauna::TurnFaunaAngle(90.0f, 90, 13.0f), 180.0f);
+    EXPECT_EQ(Client::Fauna::TurnFaunaAngle(0.0f, 180, 13.0f), 347.0f);
+    EXPECT_EQ(Client::Fauna::TurnFaunaAngle(180.0f, 0, 13.0f), 193.0f);
+    EXPECT_EQ(Client::Fauna::TurnFaunaAngle(359.0f, 0, 13.0f), 12.0f);
 }
 TEST_F(FaunaStepTest, TheOrdinaryFamiliesAndAtlansRunBothRealSteps)
 {

@@ -1,6 +1,5 @@
 #include "Pets/DarkHorse.h"
 #include "Kernel/HelperTable.h"
-#include "Kernel/LoopTiming.h"
 #include "Kernel/StepTime.h"
 
 #include "Models/Animation.h"
@@ -51,9 +50,7 @@ DarkHorseGait DarkHorseGaitOf(std::uint8_t riderAction)
 void FadeInDarkHorse(Kernel::DarkHorse& horse, const Kernel::StepTime& time)
 {
     // On the x87 (0x4e9a0c..0x4e9a1e): a single rounding to float, at the end.
-    const float rate = time.StepsPerSecond() == Kernel::StepRate::Original
-                           ? AlphaRate
-                           : 1.0f - time.Decay(1.0f - AlphaRate); // 0x4e9a12
+    const float rate = time.Approach(AlphaRate); // 0x4e9a12
     horse.alpha = static_cast<float>(
         ((static_cast<double>(AlphaGoal) - static_cast<double>(horse.alpha)) * static_cast<double>(rate)) +
         static_cast<double>(horse.alpha));

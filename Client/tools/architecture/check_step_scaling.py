@@ -16,7 +16,9 @@ Client/src), function, what, class and test. The classes:
 It fails when a stage of a step table (a FrameStage table of StepFrame, or any table of a *StepStages.cpp) has no row
 for its function, when a function that branches on originalFrame or on a count of drawn frames has no row, when a line
 calling StepTime cites no address or one with no row in its file, when a row of the first six classes has no line
-calling StepTime that cites it, and when a row names a function its file does not have.
+calling StepTime that cites it, and when a row names a function its file does not have. It also fails when code outside
+the time base and the composition (app/, game/Scenes/) compares StepsPerSecond(): a module never asks which pace runs,
+a conversion of StepTime answers it, so the original pace keeps its code and the 60 FPS pace stays in one place.
 
     python3 -I Client/tools/architecture/check_step_scaling.py --src Client/src \\
         --audit Client/docs/research/coverage/step-scaling.tsv
@@ -48,8 +50,10 @@ SETS_THE_FLAG = re.compile(r'\boriginalFrame\s*=(?!=)')
 FRAME_COUNT = re.compile(r'\b(?:frames|originalFrames)\s*(?:==|!=|>=?|<=?)\s*0\b')
 CONDITION = re.compile(r'\bif\s*\(|\?|&&|\|\||![\s\w.>-]*\boriginalFrame\b')
 CALL = re.compile(r'(?:\b\w*[tT]ime\b|\b\w*Time\w*\([^()]*\))\s*(?:\.|->)\s*(?:Rate|FrameRate|Decay|FrameDecay|Chance'
-                  r'|ReferenceStep|ReferenceFrame|FrameSteps|TailPoints)\s*\(')
+                  r'|ReferenceStep|ReferenceFrame|FrameSteps|TailPoints|Approach|FrameApproach|Whole)\s*\(')
 CITATION = re.compile(r'//.*?\b(0x[0-9a-f]+)\b')
+PACE_QUESTION = re.compile(r'\bStepsPerSecond\(\)\s*[!=]=')
+COMPOSITION = re.compile(r'^(?:app/|game/Scenes/)')
 
 
 @dataclass(frozen=True)
@@ -125,6 +129,11 @@ def calls(text: str, file: str) -> list[Call]:
     return found
 
 
+def pace_questions(text: str) -> list[int]:
+    """The lines that compare the steps per second, which only the time base and the composition may do."""
+    return [number for number, line in enumerate(code_of(text).split('\n'), start=1) if PACE_QUESTION.search(line)]
+
+
 @dataclass(frozen=True)
 class Row:
     address: str
@@ -147,6 +156,7 @@ class Source:
     branches: list[Branch]
     calls: list[Call]
     functions: set[str]
+    questions: list[int]
 
 
 def read_sources(src: pathlib.Path) -> dict[str, Source]:
@@ -156,8 +166,9 @@ def read_sources(src: pathlib.Path) -> dict[str, Source]:
             continue
         file = path.relative_to(src).as_posix()
         text = path.read_text(encoding='utf-8', errors='replace')
+        questions = [] if TIME_BASE.search(file) or COMPOSITION.search(file) else pace_questions(text)
         sources[file] = Source(stages(text, file), branches(text, file), calls(text, file),
-                               {function.name for function in functions(text, file)})
+                               {function.name for function in functions(text, file)}, questions)
     return sources
 
 
@@ -178,6 +189,8 @@ def _missing(sources: dict[str, Source], rows: list[Row]) -> list[str]:
                 missing.append(f'{file}:{call.line}: the call to StepTime cites no address')
             elif (file, call.address) not in cited:
                 missing.append(f'{file}:{call.line}: the call to StepTime cites {call.address}, which has no row')
+        missing += [f'{file}:{line}: asks which pace runs; a conversion of Kernel::StepTime answers it'
+                    for line in source.questions]
     return missing
 
 

@@ -78,8 +78,8 @@ namespace
 using Math::BoneTransform;
 using Result = Core::Expected<void, std::string>;
 
-constexpr std::uint8_t PlayerKind = 1;
-constexpr std::uint8_t NpcKind = 4;
+using Kernel::NpcKind;
+using Kernel::PlayerKind;
 constexpr std::uint8_t UnwalledKind = 8;
 using Maps::IsBloodCastle;
 using Maps::IsChaosCastle;
@@ -201,7 +201,7 @@ std::array<Actors::Drawing::ObjectOutlinePass, 2> OutlinePassesOf(const Kernel::
 {
     const float scale94 = actor.float94;
     const auto atLeast = [](float value) { return value > MinimumOutline ? value : MinimumOutline; };
-    if (!IsChaosCastle(map) && actor.byte88 == NpcKind)
+    if (!IsChaosCastle(map) && actor.kind == NpcKind)
     {
         return {{{scale94, Render::Color{std::bit_cast<float>(0x3ca3d70au), OuterSpan, 0.0f, 1.0f}},
                  {atLeast(F32(D(scale94) - D(NpcOutlineStep))),
@@ -1021,7 +1021,7 @@ Result DrawTheShadow(MonsterFrame& frame)
 {
     Kernel::ActorState& actor = frame.actor;
     constexpr std::array<std::uint16_t, 7> Unshadowed{0x19, 0x16, 0x2a, 0xf2, 0x3b, 0x3f, 0x98};
-    if (actor.byte88 == UnwalledKind || OneOf(actor.word376, Unshadowed) || frame.map == NoShadowMap ||
+    if (actor.kind == UnwalledKind || OneOf(actor.word376, Unshadowed) || frame.map == NoShadowMap ||
         actor.alpha < ShadowAlpha)
         return {};
     // 0x50be15..0x50be52: in Blood Castle, with +0x1a1 and dying, the z drops to the terrain's (also with NaN).
@@ -1096,7 +1096,7 @@ Result DrawTheParts(MonsterFrame& frame)
     Kernel::ActorState& actor = frame.actor;
     if (actor.byte3e3 != 0)
         return {};
-    if (actor.byte88 == PlayerKind && IsChaosCastle(frame.map))
+    if (actor.kind == PlayerKind && IsChaosCastle(frame.map))
         return Cut("0x50d383", "el Angel de Chaos Castle en un personaje que no es un jugador", actor.type);
     const std::array<Actors::Drawing::ObjectOutlinePass, 2> outline =
         Actors::Drawing::PartOutlinePassesOf(actor, frame.map);
@@ -1407,7 +1407,7 @@ Result DrawTheChainOfHelpers(MonsterFrame& frame)
 Result RaiseTheMonsterGuildMark(MonsterFrame& frame)
 {
     Kernel::ActorState& actor = frame.actor;
-    if (actor.byte88 != PlayerKind || IsBloodCastle(frame.map) || IsChaosCastle(frame.map) || frame.map == CastleMap ||
+    if (actor.kind != PlayerKind || IsBloodCastle(frame.map) || IsChaosCastle(frame.map) || frame.map == CastleMap ||
         !frame.originalFrame || !Effects::GuildMarkIsDue(actor, frame.worldClock))
         return {};
     if (frame.pass.particles == nullptr)

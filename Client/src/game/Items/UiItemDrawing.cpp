@@ -26,6 +26,7 @@
 #include "Kernel/WorldState.h"
 #include "Ui/GameHudContext.h"
 #include "Ui/KitMetrics.h"
+#include "Tables/ItemCode.h"
 
 #include <glm/ext/matrix_float4x4.hpp>
 #include <glm/ext/vector_float3.hpp>
@@ -231,9 +232,9 @@ std::optional<AnchorFactors> AnchorFactorsOf(std::int32_t type, std::uint32_t le
 // 0x5e0720: the angles, the shifts and the scale.
 
 constexpr std::uint16_t PlayerModel = Tables::PlayerSkeletonModel;
-constexpr std::int32_t FirstArmor = 0x1012;
-constexpr std::int32_t EndArmor = 0x1a12;
-constexpr std::int32_t Zen = 0x1e1e;
+constexpr std::int32_t FirstArmor = Tables::FirstModelOf(Tables::ItemGroup::Helms);
+constexpr std::int32_t EndArmor = Tables::FirstModelOf(Tables::ItemGroup::Wings);
+constexpr std::int32_t HeartModel = Tables::ItemModels::Heart;
 
 // The point's shifts: each one fld, fadd or fsub of a float and fstp.
 constexpr float Shift001 = 0.01f;   // 0x6b88d4
@@ -397,7 +398,7 @@ void SetTheOtherAngles(std::int32_t model, std::int32_t step, glm::vec3& angles)
     const auto set = [&angles](float x, float y, float z) { angles = glm::vec3(x, y, z); };
     if (model >= 0x1c1e && model < 0x1e12 && model != 0x1c20 && model != 0x1c21)
         set(360.0f, 0.0f, 0.0f);
-    else if (model == Zen)
+    else if (model == HeartModel)
     {
         // 0x5e0cd9: with another step, without touching them (Q-C478).
         if (step == 0)
@@ -592,7 +593,7 @@ std::optional<UiItemCall> UiItemCallOf(std::int32_t type, std::uint32_t level)
     const auto packed = static_cast<std::int32_t>(level);
     const std::int32_t step = packed >> 3;
     const std::uint32_t steps = level & 0xfffffff8u;
-    constexpr std::int32_t ModelOffset = 0x212;
+    constexpr std::int32_t ModelOffset = Tables::FirstItemModel;
     constexpr std::int32_t NoLevel = -1;
     const auto call = [packed](std::int32_t model) { return UiItemCall{.model = model, .level = packed}; };
     switch (type)
@@ -703,9 +704,9 @@ Core::Expected<UiItemPlacement, std::string> PlaceUiItem(const UiItemCall& call,
     std::int32_t poseModel = model;
     if (model >= FirstArmor && model < EndArmor)
         poseModel = PlayerModel;
-    else if (model == Zen && step == 0)
+    else if (model == HeartModel && step == 0)
         model = poseModel = 0x223a;
-    else if (model == Zen && step == 2)
+    else if (model == HeartModel && step == 2)
         model = poseModel = 0x223b;
     // 0x5e0e7c..0x5e0ef2: the poser's extra root z, by the drawn model.
     placement.rootHeight = BodyPartRootHeight(static_cast<std::int16_t>(model));

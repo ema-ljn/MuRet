@@ -48,7 +48,7 @@ namespace
 {
 constexpr std::uint8_t ShotSkill = Tables::PenetrationSkill;
 constexpr std::uint8_t Skill4c = 0x4c;
-constexpr std::uint8_t PlayerObject = 1;
+using Kernel::PlayerKind;
 constexpr Maps::MapId SummonForbiddenMap = Maps::IcarusMap;
 using Maps::FirstChaosCastleMap;
 using Maps::LastChaosCastleMap;
@@ -282,7 +282,7 @@ Core::Expected<void, std::string> ElfBranch::WalkToThePlayer(std::int32_t chosen
     const auto target = ActorAt(chosen, "0x57f0d5");
     if (!target.HasValue())
         return Core::Unexpected(target.Error());
-    if (target.Value()->byte88 != PlayerObject)
+    if (target.Value()->kind != PlayerKind)
         return {};
     return WalkToward(m_hero, std::bit_cast<std::int32_t>(m_state.targetX),
                       std::bit_cast<std::int32_t>(m_state.targetY), m_state.selectedSkillRange, true, m_context,
@@ -296,7 +296,7 @@ Core::Expected<bool, std::string> ElfBranch::UseOnTheSeenTarget()
     if (!target.HasValue())
         return Core::Unexpected(target.Error());
     // 0x57f203..0x57f251: 0x1a to 0x1c on a player, 0x55faa0 and nothing more.
-    if (target.Value()->byte88 == PlayerObject && InRange(m_skill, 0x1a, 0x1c))
+    if (target.Value()->kind == PlayerKind && InRange(m_skill, 0x1a, 0x1c))
     {
         if (auto used = UseTheElfSkillOnItsTarget(m_hero, m_hero, m_context); !used.HasValue())
             return Core::Unexpected(used.Error());

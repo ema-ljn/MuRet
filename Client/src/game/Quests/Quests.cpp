@@ -1,6 +1,7 @@
 #include "Quests/Quests.h"
 
 #include "Core/Expected.h"
+#include "Tables/ItemCode.h"
 #include "Tables/QuestTable.h"
 #include "Models/LogicalAccess.h"
 #include "Kernel/ActorState.h"
@@ -34,7 +35,7 @@ namespace
 // 0x418e81 and 0x418f19: the hero's +0x390 follows quest 3.
 constexpr std::int32_t HeroFlagQuest = 3;
 // 0x4194e6: the item's type is group · 0x200 + index.
-constexpr std::int32_t ItemGroupSize = 0x200;
+constexpr std::int32_t ItemGroupSize = Tables::ItemModelsPerGroup;
 // 0x418fe3 and 0x419011: the link of a condition that applies to every request.
 constexpr std::uint8_t AnyEntry = 0xff;
 // 0x4194c0 and 0x419b10: the item requests.

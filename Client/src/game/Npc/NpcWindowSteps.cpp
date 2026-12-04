@@ -1,5 +1,6 @@
 #include "Npc/NpcWindowSteps.h"
 
+#include "Tables/ItemCode.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Items/ItemsState.h"
@@ -51,6 +52,10 @@ namespace Client::Npc
 {
 namespace
 {
+namespace Codes = Tables::ItemCodes;
+using Tables::FirstCodeOf;
+using Tables::ItemGroup;
+
 namespace Npc = Protocol::Npc;
 
 // 0x41ed10(0x19, 0, 0): the buttons' sound.
@@ -203,9 +208,11 @@ void CloseTheDialog(Ui::DialogState& dialogs)
 bool IsLeftOutOfTheRepair(std::uint16_t id)
 {
     const std::int32_t type = Signed(id);
-    return InRange(type, 0x1a00, 0x1a05) || type == 0x1a0a || type == 0x1a1f || type == 0x807 || type == 0x80f ||
-           type >= 0x1c00 || InRange(type, 0x1807, 0x1813) || InRange(type, 0x1a0e, 0x1a13) || type == 0x1c15 ||
-           type == 0x1a14 || type == 0x1a25;
+    return InRange(type, Codes::GuardianAngel, Codes::DarkRaven) || type == Codes::TransformationRing ||
+           type == Codes::Spirit || type == Codes::Bolt || type == Codes::Arrow ||
+           type >= FirstCodeOf(ItemGroup::Potions) || InRange(type, Codes::OrbOfTwistingSlash, Codes::OrbOfDeathStab) ||
+           InRange(type, Codes::BlueFeather, Codes::AbsoluteWeaponOfArchangel) || type == Codes::Rena ||
+           type == Codes::WizardsRing || type == Codes::HornOfDoom;
 }
 
 // 0x5b17bf..0x5b1884: what a worn item adds to the repair-all price. 0x5b1ba0 runs before looking at the type.
@@ -239,12 +246,16 @@ bool IsValuable(const Kernel::ItemState& item)
     const std::int32_t level = LevelOf(item);
     const std::uint32_t kind = item.flags1c & 3u;
     // 0x402b30 gives 2 or more only with the Bless (0x181e) and Soul (0x181f) bundles.
-    const bool bundle = type == 0x181e || type == 0x181f;
-    return InRange(type, 0x1a00, 0x1a03) || type == 0x1a25 || type == 0x1c0d || type == 0x1c0e || type == 0x1c10 ||
-           type == 0x1c16 || type == 0x1c1f || bundle || InRange(type, 0x1800, 0x1806) || type == 0x1a04 ||
-           type == 0x1a05 || type == 0x1a1e || kind == 1 || kind == 2 || type == 0x13 || type == 0xa0a ||
-           type == 0x812 || type == 0x40d || type == 0x180f || type == 0x1a0e || type == 0x1a0f ||
-           (level > LastCheapLevel && type < 0x1800) || (item.flags1b & 0x3f) != 0;
+    const bool bundle = type == Codes::JewelOfBlessPlus1 || type == Codes::JewelOfSoulPlus1;
+    return InRange(type, Codes::GuardianAngel, Codes::HornOfDinorant) || type == Codes::HornOfDoom ||
+           type == Codes::JewelOfBless || type == Codes::JewelOfSoul || type == Codes::JewelOfLife ||
+           type == Codes::JewelOfCreation || type == Codes::JewelOfGuardian || bundle ||
+           InRange(type, FirstCodeOf(ItemGroup::Wings), Codes::WingsOfDarkness) || type == Codes::DarkHorse ||
+           type == Codes::DarkRaven || type == Codes::CapeOfLord || kind == 1 || kind == 2 ||
+           type == Codes::DivineSwordOfArchangel || type == Codes::DivineStaffOfArchangel ||
+           type == Codes::DivineCrossbowOfArchangel || type == Codes::DivineScepterOfArchangel ||
+           type == Codes::JewelOfChaos || type == Codes::BlueFeather || type == Codes::Fruit ||
+           (level > LastCheapLevel && type < FirstCodeOf(ItemGroup::Wings)) || (item.flags1b & 0x3f) != 0;
 }
 
 // 0x5dee43..0x5dee79: what the shop does not buy.
@@ -252,8 +263,8 @@ bool IsUnsellable(const Kernel::ItemState& item)
 {
     const std::int32_t type = Signed(item.id);
     const std::int32_t level = LevelOf(item);
-    return InRange(type, 0x1c17, 0x1c1a) || type == 0x1c0b || type == 0x1a13 ||
-           (type == 0x1c14 && level >= 1 && level <= 5);
+    return InRange(type, Codes::ScrollOfTheEmperor, Codes::SoulShardOfWizard) || type == Codes::BoxOfLuck ||
+           type == Codes::AbsoluteWeaponOfArchangel || (type == Codes::RemedyOfLove && level >= 1 && level <= 5);
 }
 
 // 0x555190(0x6e57a4, text, 2): the error warning, with no name.

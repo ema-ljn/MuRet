@@ -71,6 +71,7 @@ inline constexpr std::int16_t ItemCodesEnd = 0x2000;
 // The items, by their Item.bmd names.
 namespace ItemCodes
 {
+inline constexpr std::int16_t LightSaber = ItemCode(ItemGroup::Swords, 10);
 inline constexpr std::int16_t DivineSwordOfArchangel = ItemCode(ItemGroup::Swords, 19);
 inline constexpr std::int16_t DarkReignBlade = ItemCode(ItemGroup::Swords, 21);
 inline constexpr std::int16_t BoneBlade = ItemCode(ItemGroup::Swords, 22);
@@ -83,12 +84,17 @@ inline constexpr std::int16_t LordScepter = ItemCode(ItemGroup::Maces, 11);
 inline constexpr std::int16_t GreatLordScepter = ItemCode(ItemGroup::Maces, 12);
 inline constexpr std::int16_t DivineScepterOfArchangel = ItemCode(ItemGroup::Maces, 13);
 inline constexpr std::int16_t SoleyScepter = ItemCode(ItemGroup::Maces, 14);
+inline constexpr std::int16_t LightSpear = ItemCode(ItemGroup::Spears, 0);
+inline constexpr std::int16_t Spear = ItemCode(ItemGroup::Spears, 1);
+inline constexpr std::int16_t DragonLance = ItemCode(ItemGroup::Spears, 2);
+inline constexpr std::int16_t DoublePoleaxe = ItemCode(ItemGroup::Spears, 5);
 inline constexpr std::int16_t BillOfBalrog = ItemCode(ItemGroup::Spears, 9);
 inline constexpr std::int16_t DragonSpear = ItemCode(ItemGroup::Spears, 10);
 inline constexpr std::int16_t ShortBow = ItemCode(ItemGroup::Bows, 0);
 inline constexpr std::int16_t ChaosNatureBow = ItemCode(ItemGroup::Bows, 6);
 inline constexpr std::int16_t Bolt = ItemCode(ItemGroup::Bows, 7);
 inline constexpr std::int16_t Crossbow = ItemCode(ItemGroup::Bows, 8);
+inline constexpr std::int16_t BlueWingCrossbow = ItemCode(ItemGroup::Bows, 13);
 inline constexpr std::int16_t AquaGoldCrossbow = ItemCode(ItemGroup::Bows, 14);
 inline constexpr std::int16_t Arrow = ItemCode(ItemGroup::Bows, 15);
 inline constexpr std::int16_t SaintCrossbow = ItemCode(ItemGroup::Bows, 16);
@@ -111,6 +117,9 @@ inline constexpr std::int16_t LegendaryArmor = ItemCode(ItemGroup::Armors, 3);
 inline constexpr std::int16_t BoneArmor = ItemCode(ItemGroup::Armors, 4);
 inline constexpr std::int16_t ScaleArmor = ItemCode(ItemGroup::Armors, 6);
 inline constexpr std::int16_t BrassArmor = ItemCode(ItemGroup::Armors, 8);
+inline constexpr std::int16_t StormCrowArmor = ItemCode(ItemGroup::Armors, 15);
+inline constexpr std::int16_t ThunderHawkArmor = ItemCode(ItemGroup::Armors, 20);
+inline constexpr std::int16_t HurricaneArmor = ItemCode(ItemGroup::Armors, 23);
 inline constexpr std::int16_t DragonKnightArmor = ItemCode(ItemGroup::Armors, 29);
 inline constexpr std::int16_t VenomMistArmor = ItemCode(ItemGroup::Armors, 30);
 inline constexpr std::int16_t VolcanoArmor = ItemCode(ItemGroup::Armors, 32);
@@ -217,17 +226,27 @@ inline constexpr std::int16_t ScrollOfDecay = ItemCode(ItemGroup::Scrolls, 16);
 // Their models: 0x1c15 is the Rena's code and the Horn of Dinorant's model.
 namespace ItemModels
 {
+inline constexpr std::int16_t LightSaber = ModelOf(ItemCodes::LightSaber);
 inline constexpr std::int16_t DivineSwordOfArchangel = ModelOf(ItemCodes::DivineSwordOfArchangel);
+inline constexpr std::int16_t DarkReignBlade = ModelOf(ItemCodes::DarkReignBlade);
+inline constexpr std::int16_t ExplosionBlade = ModelOf(ItemCodes::ExplosionBlade);
+inline constexpr std::int16_t RuneBlade = ModelOf(ItemCodes::RuneBlade);
 inline constexpr std::int16_t BattleScepter = ModelOf(ItemCodes::BattleScepter);
 inline constexpr std::int16_t LordScepter = ModelOf(ItemCodes::LordScepter);
 inline constexpr std::int16_t GreatLordScepter = ModelOf(ItemCodes::GreatLordScepter);
 inline constexpr std::int16_t DivineScepterOfArchangel = ModelOf(ItemCodes::DivineScepterOfArchangel);
 inline constexpr std::int16_t SoleyScepter = ModelOf(ItemCodes::SoleyScepter);
+inline constexpr std::int16_t LightSpear = ModelOf(ItemCodes::LightSpear);
+inline constexpr std::int16_t Spear = ModelOf(ItemCodes::Spear);
+inline constexpr std::int16_t DragonLance = ModelOf(ItemCodes::DragonLance);
+inline constexpr std::int16_t DoublePoleaxe = ModelOf(ItemCodes::DoublePoleaxe);
 inline constexpr std::int16_t BillOfBalrog = ModelOf(ItemCodes::BillOfBalrog);
 inline constexpr std::int16_t DragonSpear = ModelOf(ItemCodes::DragonSpear);
 inline constexpr std::int16_t Bolt = ModelOf(ItemCodes::Bolt);
 inline constexpr std::int16_t Crossbow = ModelOf(ItemCodes::Crossbow);
+inline constexpr std::int16_t BlueWingCrossbow = ModelOf(ItemCodes::BlueWingCrossbow);
 inline constexpr std::int16_t Arrow = ModelOf(ItemCodes::Arrow);
+inline constexpr std::int16_t SaintCrossbow = ModelOf(ItemCodes::SaintCrossbow);
 inline constexpr std::int16_t CelestialBow = ModelOf(ItemCodes::CelestialBow);
 inline constexpr std::int16_t DivineCrossbowOfArchangel = ModelOf(ItemCodes::DivineCrossbowOfArchangel);
 inline constexpr std::int16_t GreatReignCrossbow = ModelOf(ItemCodes::GreatReignCrossbow);

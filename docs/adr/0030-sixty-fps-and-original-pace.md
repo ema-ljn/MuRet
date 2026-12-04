@@ -59,6 +59,12 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
     the players' effects create, sound and roll random lights on the marks, while their lights and sprites go on every
     step; a strike whose window is one step at 25 takes one step at 60. The weapon trails grow and age on the marks,
     and their head follows the blade in between.
+11. **What lives a frame, in every draw.** What an own step on a mark leaves only for the next draw, its frame sprites
+    and its dynamic lights (a Power Slash wave's glow, a bolt's light), is kept with the model effect, joint or
+    particle that left it and left again in each step up to the next mark, moved as far as its emitter went
+    (`Particles::StepEmissions`). The joints a character's, a floor item's or a helper's draw makes in every draw (the
+    Magic Gladiator's wing beams, the monsters' links) count their life on every step, so one set shows in each draw
+    as in each frame of the original, never two or three piled up between the marks.
 
 ## Consequences
 

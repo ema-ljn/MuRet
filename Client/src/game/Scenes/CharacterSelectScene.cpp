@@ -84,6 +84,7 @@
 #include "Camera/TerrainPolygonFrame.h"
 #include "Assets/TextureSets.h"
 #include "Session/RuntimeStates.h"
+#include "Joints/JointPace.h"
 #include "Kernel/StepTime.h"
 #include "Kernel/WorldState.h"
 #include "Terrain/DynamicWorldLight.h"
@@ -1438,6 +1439,11 @@ std::span<const FrameStage<CharacterSelectScene::DrawFrame>> CharacterSelectScen
     return Stages;
 }
 
+template <auto Stage> StageResult CharacterSelectScene::MakingJoints(DrawFrame& draw)
+{
+    return Joints::DrawMakingJoints(draw.scene.m_world.FrameTail().joints, [&draw] { return OnTheScene<Stage>(draw); });
+}
+
 std::span<const FrameStage<CharacterSelectScene::DrawFrame>> CharacterSelectScene::WorldPassStages()
 {
     static constexpr std::array<FrameStage<DrawFrame>, 11> Stages{{
@@ -1447,8 +1453,8 @@ std::span<const FrameStage<CharacterSelectScene::DrawFrame>> CharacterSelectScen
         {"chosen light", 0x6347e9, &OnTheScene<&CharacterSelectScene::LightTheChosenOne>},
         {"terrain", 0x634844, &OnTheScene<&CharacterSelectScene::DrawTheTerrain>},
         {"objects", 0x63484c, &OnTheScene<&CharacterSelectScene::DrawTheObjects>},
-        {"characters", 0x634851, &OnTheScene<&CharacterSelectScene::DrawTheCharacters>},
-        {"helpers", 0x63486a, &OnTheScene<&CharacterSelectScene::DrawTheHelpers>},
+        {"characters", 0x634851, &MakingJoints<&CharacterSelectScene::DrawTheCharacters>},
+        {"helpers", 0x63486a, &MakingJoints<&CharacterSelectScene::DrawTheHelpers>},
         {"ribbons", 0x63486f, &OnTheScene<&CharacterSelectScene::DrawTheRibbons>},
         {"chosen particles", 0x634896, &OnTheScene<&CharacterSelectScene::LendTheChosenLight>},
         {"eye pass", 0x63490d, &OnTheScene<&CharacterSelectScene::DrawTheEyePass>},

@@ -40,8 +40,9 @@ public:
     // 0x549510: sets +0x16c of the live ones, before the pass.
     void MarkSeen();
     void Clear();
-    // Copies each sprite created from now on to `journal`, until it is called with nullptr.
-    void Record(std::vector<Sprite>* journal) noexcept;
+    // Copies each sprite created from now on to `journal`, until it is called with nullptr; returns the journal it
+    // replaces.
+    std::vector<Sprite>* Record(std::vector<Sprite>* journal) noexcept;
 
     [[nodiscard]] std::span<Sprite> Sprites();
     [[nodiscard]] bool Any() const;

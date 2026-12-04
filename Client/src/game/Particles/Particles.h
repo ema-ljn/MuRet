@@ -5,6 +5,7 @@
 #include "Kernel/StepChange.h"
 #include "Maps/MapId.h"
 #include "Particles/ParticleOwner.h"
+#include "Particles/StepEmissions.h"
 #include "Audio/SoundId.h"
 
 #include <glm/ext/vector_float2.hpp>
@@ -218,6 +219,8 @@ struct Particle
     ParticleOwner typedOwner{};
     // MuRet's own (ADR 0030): what the particle's last original step changed, for the 60 FPS steps up to the next mark.
     Kernel::StepChange stepChange{};
+    // MuRet's own (ADR 0030): what its last own step left for the draw, for the 60 FPS steps up to the next mark.
+    StepEmissions emissions{};
 };
 
 // 0x7609bb8 (x, y), between −1.7 and 1.7, and its change per step, 0x7609bc4, between −0.6 and 0.6.

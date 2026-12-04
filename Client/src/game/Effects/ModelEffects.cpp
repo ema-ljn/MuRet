@@ -215,6 +215,7 @@ void InitializeCommonEffect(ModelEffect& effect, std::int16_t type, const glm::v
     effect.velocity = glm::vec3(0.0f);
     effect.previousPosition = position;
     effect.stepChange = {};
+    effect.emissions = {};
     effect.hasOwner = false;
     effect.ownerContext = nullptr;
     effect.owner = {};

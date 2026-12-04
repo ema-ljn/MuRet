@@ -6,6 +6,7 @@
 #include "Models/Animation.h"
 #include "Models/Pose.h"
 #include "Models/Skeleton.h"
+#include "Particles/StepEmissions.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -70,5 +71,11 @@ void GoOnWithTheOwnStep(ModelEffect& effect, const Models::Skeleton* skeleton, c
         animation.frame = static_cast<float>(action.keyCount);
         animation.action = EndedEffectAction;
     }
+}
+
+void EmitWhatTheOwnStepLeft(const ModelEffect& effect, const Particles::EmissionTables& tables)
+{
+    if (effect.alive)
+        Particles::EmitAgain(effect.emissions, effect.transform.position - effect.emissions.origin, tables);
 }
 } // namespace Client::Effects

@@ -22,6 +22,7 @@
 #include "Particles/ParticlePace.h"
 #include "Kernel/StepTime.h"
 #include "Particles/ParticleOwner.h"
+#include "Particles/StepEmissions.h"
 
 #include "Session/CharacterStepHooks.h"
 #include "Session/ModuleStates.h"
@@ -369,7 +370,7 @@ Core::Expected<void, std::string> StepTheModelEffects(GameFrame& frame)
             continue;
         const auto* skeleton = frame.worldModels.SkeletonOf(Models::ModelId{static_cast<std::uint16_t>(effect.type)});
         if (auto stepped = Effects::StepAtTheWorldsPace(
-                effect, skeleton, time,
+                effect, skeleton, time, {services.sprites, services.lighting},
                 [&] { return StepTheModelEffect(frame, effect, slot, {services, wizard, terrainHeight}); });
             !stepped.HasValue())
             return stepped;
@@ -411,14 +412,16 @@ Core::Expected<void, std::string> StepTheJoints(GameFrame& frame)
                                                       .skillHits = [&frame](const Actors::SkillHitsRequest& request)
                                                       { return HitTheTargetsAround(frame, request); }};
     return Joints::StepJointsAtTheWorldsPace(
-        frame.context.world->DrawTail().joints, frame.context.world->Time(),
-        [&]
+        frame.context.world->DrawTail().joints, frame.context.world->Time(), frame.jointEmissions,
+        {&frame.sprites, &DynamicLight(frame).Lighting()},
+        [&](std::span<Particles::StepEmissions> emissions)
         {
             return Joints::StepJoints(
                 frame.context.world->DrawTail().joints, frame.context.cloth->random, frame.context.cloth,
                 &frame.context.world->Particles(), frame.worldClock, &frame.sprites, &DynamicLight(frame).Lighting(),
                 [&](Audio::SoundId sound) { frame.context.world->RequestSound(sound); }, terrainHeight, actors,
-                arrowHit, &frame.context.world->Map().effects, hero, frame.context.world, &volley, frame.models);
+                arrowHit, &frame.context.world->Map().effects, hero, frame.context.world, &volley, frame.models,
+                emissions);
         });
 }
 
@@ -426,7 +429,7 @@ Core::Expected<void, std::string> StepTheParticles(GameFrame& frame)
 {
     Kernel::WorldState& world = *frame.context.world;
     return Particles::StepParticlesAtTheWorldsPace(
-        world.Particles().All(), world.Time(),
+        world.Particles().All(), world.Time(), {&frame.sprites, &DynamicLight(frame).Lighting()},
         [&]
         {
             return Effects::StepGameParticles(

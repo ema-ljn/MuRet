@@ -139,6 +139,8 @@ public:
     [[nodiscard]] static std::span<const FrameStage<DrawFrame>> WorldPassStages();
 
 private:
+    // ADR 0030: a draw stage whose joints live their life in draws (Joints/JointPace.h).
+    template <auto Stage> static StageResult MakingJoints(DrawFrame& draw);
     // A list character at its slot, with the entry it came from.
     struct Character
     {

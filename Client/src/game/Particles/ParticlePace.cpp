@@ -3,6 +3,7 @@
 #include "Kernel/StepChange.h"
 #include "Kernel/StepTime.h"
 #include "Particles/Particles.h"
+#include "Particles/StepEmissions.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -68,5 +69,19 @@ void GoOnWithTheOwnSteps(std::span<Particle> particles, const Kernel::StepTime& 
         particle.scale = Kernel::GoOnToZero(particle.scale, time.Rate(change.growth)); // 0x5446e0
         particle.rotation += time.Rate(change.spin);                                   // 0x5446e0
     }
+}
+
+void KeepTheEmissions(std::span<Particle> particles)
+{
+    for (Particle& particle : particles)
+        if (particle.alive)
+            particle.emissions.origin = particle.position;
+}
+
+void EmitWhatTheOwnStepsLeft(std::span<const Particle> particles, const EmissionTables& tables)
+{
+    for (const Particle& particle : particles)
+        if (particle.alive)
+            EmitAgain(particle.emissions, particle.position - particle.emissions.origin, tables);
 }
 } // namespace Client::Particles

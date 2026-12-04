@@ -6,6 +6,7 @@
 #include "Kernel/StepTime.h"
 #include "Models/Pose.h"
 #include "Models/Skeleton.h"
+#include "Particles/StepEmissions.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -34,20 +35,32 @@ GAME_API void SpreadTheOwnStep(ModelEffect& effect, const ModelEffectBefore& bef
 // Between two marks: the effect goes on with this step's share of the last change; its frame advances by `skeleton`'s
 // action.
 GAME_API void GoOnWithTheOwnStep(ModelEffect& effect, const Models::Skeleton* skeleton, const Kernel::StepTime& time);
+// Between two marks: the sprites and lights its last own step left in `tables` (Particles/StepEmissions.h), again,
+// where the effect went since.
+GAME_API void EmitWhatTheOwnStepLeft(const ModelEffect& effect, const Particles::EmissionTables& tables);
 
 template <typename OwnStep>
 Core::Expected<void, std::string> StepAtTheWorldsPace(ModelEffect& effect, const Models::Skeleton* skeleton,
-                                                      const Kernel::StepTime& time, OwnStep&& ownStep)
+                                                      const Kernel::StepTime& time,
+                                                      const Particles::EmissionTables& tables, OwnStep&& ownStep)
 {
     if (!time.ReferenceStep()) // 0x52d220
     {
         GoOnWithTheOwnStep(effect, skeleton, time);
+        EmitWhatTheOwnStepLeft(effect, tables);
         return {};
     }
     const ModelEffectBefore before = BeforeTheOwnStep(effect);
-    auto stepped = std::forward<OwnStep>(ownStep)();
+    auto stepped = [&]
+    {
+        const Particles::RecordedEmissions recorded(effect.emissions, tables);
+        return std::forward<OwnStep>(ownStep)();
+    }();
     if (stepped.HasValue())
+    {
         SpreadTheOwnStep(effect, before, time);
+        effect.emissions.origin = effect.transform.position;
+    }
     return stepped;
 }
 } // namespace Client::Effects

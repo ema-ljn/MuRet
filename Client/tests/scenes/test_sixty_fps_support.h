@@ -12,6 +12,7 @@
 #include "Network/Packet.h"
 #include "Pathfinding/Path.h"
 #include "Pathfinding/PathCell.h"
+#include "Session/ModuleStates.h"
 
 #include <gtest/gtest.h>
 
@@ -178,6 +179,10 @@ public:
     [[nodiscard]] Camera::GameCameraInput& CameraInput()
     {
         return m_cameraInput;
+    }
+    [[nodiscard]] Session::ModuleStates& States()
+    {
+        return *m_states;
     }
 
 private:

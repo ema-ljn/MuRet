@@ -95,6 +95,8 @@ struct JointState
     std::int32_t target = 0;
     // MuRet's own (ADR 0030): what the joint's last original step changed, for the 60 FPS steps up to the next mark.
     StepChange stepChange{};
+    // MuRet's own (ADR 0030): an actor's draw made it, and at 60 makes it again in every draw (Joints/JointPace.h).
+    bool madeByTheDraw = false;
 };
 
 inline constexpr std::size_t RibbonPointCount = 30;

@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace Client::Particles
@@ -60,9 +61,9 @@ void FrameSprites::Clear()
     }
 }
 
-void FrameSprites::Record(std::vector<Sprite>* journal) noexcept
+std::vector<Sprite>* FrameSprites::Record(std::vector<Sprite>* journal) noexcept
 {
-    m_journal = journal;
+    return std::exchange(m_journal, journal);
 }
 
 bool FrameSprites::Any() const

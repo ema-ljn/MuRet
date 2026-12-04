@@ -128,6 +128,7 @@
 #include "Particles/ParticleDrawing.h"
 #include "Particles/Particles.h"
 #include "Particles/PortableParticleTrigonometry.h"
+#include "Particles/StepEmissions.h"
 #include "Terrain/TerrainLighting.h"
 #include "Effects/WizardModelEffects.h"
 #include "WorldObjects/WorldObjects.h"
@@ -1209,7 +1210,7 @@ StageResult LoginScene::StepTheModelEffects(StepFrame& /*step*/)
         // 0x5208a0 with its first rand() (0x5208c5) for all: the spells' (the meteor 0xc2/9) through
         // Effects/WizardModelEffects and the others (the dragon 0xb4) through Effects::StepGameModelEffect.
         const auto stepped = Effects::StepAtTheWorldsPace(
-            effect, skeleton, time,
+            effect, skeleton, time, {services.sprites, services.lighting},
             [&]
             {
                 return Effects::IsWizardModelEffect(effect.type)
@@ -1235,13 +1236,13 @@ StageResult LoginScene::StepTheJoints(StepFrame& /*step*/)
     const std::size_t heroSlot = world.HeroIndex();
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
     const auto stepped = Joints::StepJointsAtTheWorldsPace(
-        world.DrawTail().joints, world.Time(),
-        [&]
+        world.DrawTail().joints, world.Time(), m_jointEmissions, {&m_sprites, &DynamicLight().Lighting()},
+        [&](std::span<Particles::StepEmissions> emissions)
         {
             return Joints::StepJoints(
                 world.DrawTail().joints, cloth.random, &cloth, &world.Particles(), WorldClock(), &m_sprites,
                 &DynamicLight().Lighting(), [&world](Audio::SoundId id) { world.RequestSound(id); }, TerrainHeight(),
-                actors, {}, &world.Map().effects, hero, &world);
+                actors, {}, &world.Map().effects, hero, &world, nullptr, nullptr, emissions);
         });
     if (!stepped.HasValue())
         return Core::Unexpected(stepped.Error() + ", en el login (0x634d1d → 0x53c670)");
@@ -1257,7 +1258,7 @@ StageResult LoginScene::StepTheParticles(StepFrame& /*step*/)
     const float worldClock = WorldClock();
     Particles::PortableParticleTrigonometry trigonometry;
     const auto stepped = Particles::StepParticlesAtTheWorldsPace(
-        world.Particles().All(), world.Time(),
+        world.Particles().All(), world.Time(), {&m_sprites, &DynamicLight().Lighting()},
         [&]
         {
             return Particles::StepParticlesChecked(
@@ -1810,12 +1811,18 @@ std::span<const FrameStage<LoginScene::DrawFrame>> LoginScene::DrawStages()
     return Stages;
 }
 
+template <auto Stage> StageResult LoginScene::MakingJoints(DrawFrame& draw)
+{
+    return Joints::DrawMakingJoints(draw.scene.CharacterWorld().DrawTail().joints,
+                                    [&draw] { return OnTheScene<Stage>(draw); });
+}
+
 std::span<const FrameStage<LoginScene::DrawFrame>> LoginScene::WorldPassStages()
 {
     static constexpr std::array<FrameStage<DrawFrame>, 9> Stages{{
         {"credits", 0x6351f0, &OnTheScene<&LoginScene::SkipTheWorldForTheCredits>},
         {"terrain", 0x635201, &OnTheScene<&LoginScene::DrawTheTerrain>},
-        {"characters", 0x635206, &OnTheScene<&LoginScene::DrawTheCharacters>},
+        {"characters", 0x635206, &MakingJoints<&LoginScene::DrawTheCharacters>},
         {"horse", 0x63520b, &OnTheScene<&LoginScene::DrawTheHorse>},
         {"objects", 0x635210, &OnTheScene<&LoginScene::DrawTheObjects>},
         {"joints", 0x635217, &OnTheScene<&LoginScene::DrawTheJoints>},

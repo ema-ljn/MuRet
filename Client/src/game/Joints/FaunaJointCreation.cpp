@@ -15,6 +15,7 @@
 #include "Particles/KalimaParticleKernels.h"
 #include "Particles/Particles.h"
 #include "Effects/ModelEffects.h"
+#include "Particles/StepEmissions.h"
 #include "Particles/Sprites.h"
 #include "Audio/SoundId.h"
 #include <cmath>
@@ -48,6 +49,7 @@ void Prefix(Kernel::JointState& joint, const Kernel::JointRequest& request, Kern
 {
     joint.alive = true;
     joint.stepChange = {};
+    joint.madeByTheDraw = false;
     joint.type = request.type;
     joint.texture = static_cast<std::uint16_t>(request.type);
     joint.subtype = request.subtype;
@@ -2508,7 +2510,7 @@ StepJointsChecked(std::span<Kernel::JointState> joints, Crt::CrtRandom* random, 
                   const std::function<double(float, float)>& terrainHeight, std::span<const Kernel::ActorState> actors,
                   const JointKernels::EffectHit& effectHit, Effects::ModelEffects* effects,
                   const Kernel::ActorState* hero, Kernel::WorldState* world, const JointKernels::VolleyServices* volley,
-                  const Models::IModelLibrary* models)
+                  const Models::IModelLibrary* models, std::span<Particles::StepEmissions> emissions)
 {
     // [ebp−0xe8]: the matrix of the last joint of this loop that computed it (0x53590e).
     std::optional<Math::OriginalMatrix> frameMatrix;
@@ -2517,6 +2519,9 @@ StepJointsChecked(std::span<Kernel::JointState> joints, Crt::CrtRandom* random, 
         auto& joint = joints[i];
         if (!joint.alive)
             continue;
+        std::optional<Particles::RecordedEmissions> recorded;
+        if (i < emissions.size())
+            recorded.emplace(emissions[i], Particles::EmissionTables{sprites, lighting});
         if (const auto family = FamilyStep(joint))
         {
             const JointKernels::StepServices services{.joints = joints,
@@ -2558,7 +2563,7 @@ StepJointsChecked(std::span<Kernel::JointState> joints, Crt::CrtRandom* random, 
 Core::Expected<void, std::string> StepJoints(std::span<Kernel::JointState> joints)
 {
     return StepJointsChecked(joints, nullptr, nullptr, nullptr, 0, nullptr, nullptr, {}, {}, {}, {}, nullptr, nullptr,
-                             nullptr, nullptr, nullptr);
+                             nullptr, nullptr, nullptr, {});
 }
 
 Core::Expected<void, std::string>
@@ -2567,9 +2572,10 @@ StepJoints(std::span<Kernel::JointState> joints, Crt::CrtRandom& random, Models:
            Terrain::TerrainLighting* lighting, const std::function<void(Audio::SoundId)>& soundRequest,
            const std::function<double(float, float)>& terrainHeight, std::span<const Kernel::ActorState> actors,
            const JointKernels::EffectHit& effectHit, Effects::ModelEffects* effects, const Kernel::ActorState* hero,
-           Kernel::WorldState* world, const JointKernels::VolleyServices* volley, const Models::IModelLibrary* models)
+           Kernel::WorldState* world, const JointKernels::VolleyServices* volley, const Models::IModelLibrary* models,
+           std::span<Particles::StepEmissions> emissions)
 {
     return StepJointsChecked(joints, &random, cloth, particles, worldClock, sprites, lighting, soundRequest,
-                             terrainHeight, actors, effectHit, effects, hero, world, volley, models);
+                             terrainHeight, actors, effectHit, effects, hero, world, volley, models, emissions);
 }
 } // namespace Client::Joints

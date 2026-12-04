@@ -5,6 +5,7 @@
 #include "Kernel/DrawTailState.h"
 #include "Joints/JointKernels.h"
 #include "Kernel/JointRequest.h"
+#include "Particles/StepEmissions.h"
 #include "Audio/SoundId.h"
 
 #include <cstddef>
@@ -102,5 +103,5 @@ StepJoints(std::span<Kernel::JointState> joints, Crt::CrtRandom& random, Models:
            std::span<const Kernel::ActorState> actors = {}, const JointKernels::EffectHit& effectHit = {},
            Effects::ModelEffects* effects = nullptr, const Kernel::ActorState* hero = nullptr,
            Kernel::WorldState* world = nullptr, const JointKernels::VolleyServices* volley = nullptr,
-           const Models::IModelLibrary* models = nullptr);
+           const Models::IModelLibrary* models = nullptr, std::span<Particles::StepEmissions> emissions = {});
 } // namespace Client::Joints

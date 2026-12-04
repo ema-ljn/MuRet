@@ -3,6 +3,7 @@
 #include "GameApi.h"
 #include "Kernel/StepTime.h"
 #include "Particles/Particles.h"
+#include "Particles/StepEmissions.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -33,20 +34,29 @@ GAME_API void SpreadTheOwnSteps(std::span<Particle> particles, std::span<const P
                                 const Kernel::StepTime& time);
 // Between two marks: each particle goes on with this step's share of its last change.
 GAME_API void GoOnWithTheOwnSteps(std::span<Particle> particles, const Kernel::StepTime& time);
+// After the own steps: where each living particle left what its own step left for the draw (StepEmissions.h).
+GAME_API void KeepTheEmissions(std::span<Particle> particles);
+// Between two marks: what each living particle's last own step left in `tables`, again, where it went since.
+GAME_API void EmitWhatTheOwnStepsLeft(std::span<const Particle> particles, const EmissionTables& tables);
 
 template <typename OwnSteps>
 auto StepParticlesAtTheWorldsPace(std::span<Particle> particles, const Kernel::StepTime& time,
+                                  const EmissionTables& tables,
                                   OwnSteps&& ownSteps) -> decltype(std::forward<OwnSteps>(ownSteps)())
 {
     if (!time.ReferenceStep()) // 0x5446e0
     {
         GoOnWithTheOwnSteps(particles, time);
+        EmitWhatTheOwnStepsLeft(particles, tables);
         return {};
     }
     const std::vector<ParticleBefore> before = BeforeTheOwnSteps(particles);
     auto stepped = std::forward<OwnSteps>(ownSteps)();
     if (stepped.HasValue())
+    {
         SpreadTheOwnSteps(particles, before, time);
+        KeepTheEmissions(particles);
+    }
     return stepped;
 }
 } // namespace Client::Particles

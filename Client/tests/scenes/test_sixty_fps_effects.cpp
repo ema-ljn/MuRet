@@ -1,11 +1,19 @@
 #include "test_sixty_fps_support.h"
 
+#include "Core/Expected.h"
+#include "Effects/ModelEffectPace.h"
 #include "Effects/ModelEffects.h"
+#include "Effects/WizardEffects.h"
+#include "Effects/WizardModelEffects.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Kernel/DrawTailState.h"
 #include "Kernel/JointRequest.h"
 #include "Kernel/LoopTiming.h"
+#include "Kernel/StepTime.h"
 #include "Particles/Particles.h"
+#include "Particles/Sprites.h"
+#include "Session/ModuleStates.h"
+#include "Terrain/TerrainLighting.h"
 
 #include <gtest/gtest.h>
 
@@ -13,12 +21,15 @@
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 // ADR 0030: at 60 steps a second the effects live and travel the original pace's wall time.
@@ -272,6 +283,134 @@ TEST(SixtyFpsEffectsTest, TheMapObjectsKeepTheOriginalsFramesPerSecond)
     EXPECT_GE(original, 21);
     EXPECT_LE(original, 22);
     EXPECT_NEAR(sixty, original, 1);
+}
+
+// Skill 0x38's wave (0x4fa4c1): the 0xce/2 of the hero, as Power Slash leaves it.
+std::optional<std::size_t> CreatePowerSlashWave(PaceRun& run)
+{
+    constexpr std::int32_t WaveSubtype = 2;
+    Client::Kernel::ActorState& hero = run.Hero();
+    const Client::Effects::WizardEffectServices services =
+        Client::Effects::WizardEffectServicesOf(run.World(), run.Random(),
+                                                {.particles = &run.World().Particles(),
+                                                 .dynamicLighting = &run.States().terrain.dynamicLight.Lighting(),
+                                                 .faunaModels = &run.States().assets.fauna});
+    const auto created = Client::Effects::CreateWizardModelEffect(
+        run.World().Map().effects,
+        Client::Effects::WizardArguments(Client::Effects::MagicEffect, hero.position, hero.angles, hero.light,
+                                         WaveSubtype, &hero),
+        run.Random(), services);
+    EXPECT_TRUE(created.HasValue()) << created.Error();
+    return created.HasValue() ? created.Value() : std::nullopt;
+}
+
+// 0x522c4f: a Power Slash wave lights the ground under it in every step at 60, where it went since its last own step,
+// as it does in every frame of the original; never only on the 40 ms marks. Until its light fades (life 5, 0x5208c5).
+TEST(SixtyFpsEffectsTest, APowerSlashWaveLightsTheGroundInEveryStep)
+{
+    constexpr std::int32_t FadeLife = 5;
+    const auto run = std::make_unique<PaceRun>(StepRate::Sixty);
+    run->Enter(Lorencia, FieldX, FieldY);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    const auto slot = CreatePowerSlashWave(*run);
+    ASSERT_TRUE(slot.has_value());
+    const Client::Terrain::TerrainLighting& ground = *run->States().terrain.current.lighting;
+    const Client::Terrain::TerrainLighting& lit = run->States().terrain.dynamicLight.Lighting();
+    int steps = 0;
+    std::vector<int> dark;
+    run->RunUntil(
+        [&]()
+        {
+            const Client::Effects::ModelEffect& wave = run->World().Map().effects.Effects()[*slot];
+            if (!wave.alive || wave.life <= FadeLife)
+                return true;
+            const glm::vec3 at = wave.transform.position;
+            const bool lights =
+                Client::Terrain::LightAt(lit, at.x, at.y) != Client::Terrain::LightAt(ground, at.x, at.y);
+            if (steps > 0 || lights)
+                ++steps;
+            if (steps > 0 && !lights)
+                dark.push_back(steps);
+            return false;
+        },
+        Lifetime);
+    EXPECT_GT(steps, 10);
+    EXPECT_TRUE(dark.empty()) << "dark in " << dark.size() << " of " << steps << " steps, first " << dark.front();
+}
+
+// What a model effect's own step leaves for the draw (0x5491e0) shows after every step at 60, not only after the 40 ms
+// marks, and moves with the effect.
+TEST(SixtyFpsEffectsTest, WhatAnEffectsOwnStepLeftShowsInEveryStepWhereTheEffectWent)
+{
+    constexpr std::uint16_t AnySprite = 0x62b;
+    constexpr float StepAhead = 60.0f;
+    constexpr int Steps = 12;
+    Client::Kernel::StepTime time(StepRate::Sixty);
+    Client::Particles::FrameSprites sprites;
+    Client::Effects::ModelEffect effect;
+    effect.alive = true;
+    effect.transform.position = {5000.0f, 5000.0f, 0.0f};
+    int marks = 0;
+    float lastShown = 0.0f;
+    for (int step = 0; step < Steps; ++step)
+    {
+        time.Advance();
+        const auto stepped = Client::Effects::StepAtTheWorldsPace(
+            effect, nullptr, time, {&sprites, nullptr},
+            [&]() -> Client::Core::Expected<void, std::string>
+            {
+                ++marks;
+                effect.transform.position.x += StepAhead;
+                static_cast<void>(sprites.Create(AnySprite, effect.transform.position, 1.0f, glm::vec3(1.0f), 0.0f, 0));
+                return {};
+            });
+        ASSERT_TRUE(stepped.HasValue()) << stepped.Error();
+        std::vector<Client::Particles::Sprite> shown;
+        std::ranges::copy_if(sprites.Sprites(), std::back_inserter(shown),
+                             [](const Client::Particles::Sprite& sprite) { return sprite.alive; });
+        sprites.Clear();
+        time.Drawn();
+        if (marks == 0)
+            continue;
+        ASSERT_EQ(shown.size(), 1u) << "step " << step;
+        EXPECT_LE(std::abs(shown.front().position.x - effect.transform.position.x), StepAhead) << "step " << step;
+        EXPECT_GT(shown.front().position.x, lastShown) << "step " << step;
+        lastShown = shown.front().position.x;
+    }
+    EXPECT_GT(marks, 1);
+    EXPECT_LT(marks, Steps);
+}
+
+// 0x53861c: the kill beam lights the ground under it in every own step; at 60 in every step while it lives, where it
+// went since the mark, not only after the 40 ms marks.
+TEST(SixtyFpsEffectsTest, AKillBeamLightsTheGroundInEveryStep)
+{
+    const auto run = std::make_unique<PaceRun>(StepRate::Sixty);
+    run->Enter(Lorencia, FieldX, FieldY);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    const auto slot = CreateKillBeam(*run);
+    ASSERT_TRUE(slot.has_value());
+    const Client::Terrain::TerrainLighting& ground = *run->States().terrain.current.lighting;
+    const Client::Terrain::TerrainLighting& lit = run->States().terrain.dynamicLight.Lighting();
+    int steps = 0;
+    std::vector<int> dark;
+    run->RunUntil(
+        [&]()
+        {
+            const Client::Kernel::JointState& beam = run->World().DrawTail().joints[*slot];
+            if (!beam.alive)
+                return true;
+            const bool lights = Client::Terrain::LightAt(lit, beam.position.x, beam.position.y) !=
+                                Client::Terrain::LightAt(ground, beam.position.x, beam.position.y);
+            if (steps > 0 || lights)
+                ++steps;
+            if (steps > 0 && !lights)
+                dark.push_back(steps);
+            return false;
+        },
+        Lifetime);
+    EXPECT_GT(steps, 10);
+    EXPECT_TRUE(dark.empty()) << "dark in " << dark.size() << " of " << steps << " steps, first " << dark.front();
 }
 
 // Its light fades and its position moves in every step at 60.

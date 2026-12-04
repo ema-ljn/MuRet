@@ -1471,6 +1471,8 @@ game/Effects/BlastModelEffects.cpp	1521	game/Effects	game/Effects	medium	model e
 game/Effects/BlastModelEffects.h	86	game/Effects	game/Effects	medium	model effects; uses Joints and Particles (2026-11-21 review)
 game/Particles/ParticlePace.cpp	72	game/Particles	game/Particles	high	the particles' step at the world's pace: each own step on the 40 ms marks, what it changed spread over every step (ADR 0030)
 game/Particles/ParticlePace.h	52	game/Particles	game/Particles	high	the particles' step at the world's pace: each own step on the 40 ms marks, what it changed spread over every step (ADR 0030)
+game/Particles/StepEmissions.cpp	42	game/Particles	game/Particles	high	what an own step leaves only for the next draw, the frame sprites and the dynamic lights, emitted again between the 40 ms marks (ADR 0030)
+game/Particles/StepEmissions.h	50	game/Particles	game/Particles	high	what an own step leaves only for the next draw, the frame sprites and the dynamic lights, emitted again between the 40 ms marks (ADR 0030)
 game/Particles/BloodCastleParticleKernels.cpp	194	game/Particles	game/Particles	medium	particles, a module of their own below Effects (2026-11-21 review)
 game/Particles/BloodCastleParticleKernels.h	40	game/Particles	game/Particles	medium	particles, a module of their own below Effects (2026-11-21 review)
 game/MapScripts/CastleSiege/CastleSiegeEmission.cpp	157	game/MapScripts/CastleSiege	game/MapScripts/CastleSiege	high	map 30's object step and emissions, which the world objects run with the map as its gate (AR4.5 design: the map script)

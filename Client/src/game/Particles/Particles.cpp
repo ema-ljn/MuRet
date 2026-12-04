@@ -18,6 +18,7 @@
 #include "Particles/KalimaParticleKernels.h"
 #include "Particles/MissileFireParticleKernels.h"
 #include "Particles/ParticleOwner.h"
+#include "Particles/StepEmissions.h"
 #include "Terrain/DynamicWorldLight.h"
 #include "Audio/SoundId.h"
 #include "Sound/SoundIds.h"
@@ -1165,6 +1166,7 @@ void Initialize(Particle& particle, std::int32_t type, const glm::vec3& position
     particle.subtype = subtype;
     particle.alive = true;
     particle.stepChange = {};
+    particle.emissions = {};
     particle.type = type;
     particle.texture = type;
     for (int axis = 0; axis < 3; ++axis)
@@ -3091,6 +3093,7 @@ Core::Expected<void, ParticleError> StepParticlesImpl(
     {
         if (!particle.alive)
             continue;
+        const RecordedEmissions recorded(particle.emissions, {sprites, lighting});
         if (const auto stepped = StepTheParticle(particle, context); !stepped.HasValue())
             return stepped;
     }

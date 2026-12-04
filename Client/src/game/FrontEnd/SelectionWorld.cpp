@@ -53,6 +53,7 @@
 #include "Particles/PortableParticleTrigonometry.h"
 #include "Terrain/SphereFrustum.h"
 #include "Particles/Sprites.h"
+#include "Particles/StepEmissions.h"
 #include "Terrain/TerrainCells.h"
 #include "Terrain/TerrainCulling.h"
 #include "Terrain/TerrainLighting.h"
@@ -107,7 +108,9 @@ Core::Expected<void, std::string> StepTheEffectTable(Kernel::WorldState& world, 
             return Effects::StepGameModelEffect(effect, skeleton, world.Particles(), worldClock, random,
                                                 world.Map().kalima.get(), services);
         };
-        if (auto stepped = Effects::StepAtTheWorldsPace(effect, skeleton, world.Time(), ownStep); !stepped.HasValue())
+        if (auto stepped = Effects::StepAtTheWorldsPace(effect, skeleton, world.Time(),
+                                                        {services.sprites, services.lighting}, ownStep);
+            !stepped.HasValue())
             return Core::Unexpected(stepped.Error() + ", en la selección (0x52d220)");
     }
     return {};
@@ -327,16 +330,15 @@ Core::Expected<void, std::string> SelectionWorld::StepEffects(Kernel::WorldState
     const auto actors = world.Actors();
     const std::size_t heroSlot = world.HeroIndex();
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
-    if (auto stepped = Joints::StepJointsAtTheWorldsPace(world.DrawTail().joints, world.Time(),
-                                                         [&]
-                                                         {
-                                                             return Joints::StepJoints(
-                                                                 world.DrawTail().joints, cloth.random, &cloth,
-                                                                 &world.Particles(), worldClock, &m_sprites,
-                                                                 &dynamicLighting, [&world](Audio::SoundId id)
-                                                                 { world.RequestSound(id); }, height, actors, {},
-                                                                 &world.Map().effects, hero, &world);
-                                                         });
+    if (auto stepped = Joints::StepJointsAtTheWorldsPace(
+            world.DrawTail().joints, world.Time(), m_jointEmissions, {&m_sprites, &dynamicLighting},
+            [&](std::span<Particles::StepEmissions> emissions)
+            {
+                return Joints::StepJoints(
+                    world.DrawTail().joints, cloth.random, &cloth, &world.Particles(), worldClock, &m_sprites,
+                    &dynamicLighting, [&world](Audio::SoundId id) { world.RequestSound(id); }, height, actors, {},
+                    &world.Map().effects, hero, &world, nullptr, nullptr, emissions);
+            });
         !stepped.HasValue())
     {
         return Core::Unexpected(stepped.Error() + ", en la selección (0x53c670)");
@@ -352,7 +354,7 @@ Core::Expected<void, std::string> SelectionWorld::StepParticles(Kernel::WorldSta
     const auto actors = world.Actors();
     Particles::PortableParticleTrigonometry trigonometry;
     const auto stepped = Particles::StepParticlesAtTheWorldsPace(
-        world.Particles().All(), world.Time(),
+        world.Particles().All(), world.Time(), {&m_sprites, dynamicLighting},
         [&]
         {
             return Particles::StepParticlesChecked(

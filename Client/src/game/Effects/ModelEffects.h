@@ -6,6 +6,7 @@
 #include "Models/ObjectState.h"
 #include "Models/Pose.h"
 #include "Models/Skeleton.h"
+#include "Particles/StepEmissions.h"
 
 #include <glm/ext/vector_float3.hpp>
 
@@ -204,6 +205,8 @@ struct ModelEffect
     // MuRet's own: the position before the last step, to draw between two steps (D-C4).
     glm::vec3 previousPosition{};
     ModelEffectStepChange stepChange{};
+    // MuRet's own (ADR 0030): what its last own step left for the draw, for the 60 FPS steps up to the next mark.
+    Particles::StepEmissions emissions{};
     std::int32_t textureFrame = 0;           // +0x1c4: signed selector of the 0x14e decal at 0x52d8f2.
     std::uint32_t textureTime = 0;           // +0x1c0: the timeGetTime() of the 0x14e decal's last change.
     const std::int16_t* itemType = nullptr;  // the effect's +0x108 → the durable owner's +0x8c, for 0xf4/0xfa.

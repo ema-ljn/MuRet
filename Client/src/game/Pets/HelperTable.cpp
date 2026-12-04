@@ -26,6 +26,7 @@
 #include "Pets/PetHelperSteps.h"
 #include "Pets/TransitionRaven.h"
 #include "Kernel/SceneId.h"
+#include "Kernel/StepTime.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/ChaosCastleAlpha.h"
 #include "Kernel/JointRequest.h"
@@ -398,6 +399,12 @@ Core::Expected<void, std::string> StepTheDarkHorse(Kernel::HelperState& helper, 
     // 0x444145..0x444535. With another action, 0x444523 also sets +0x8e to 0, which only the action 3 effect (0x4453e0,
     // below) reads.
     TakeTheRidersGait(helper.horse, skeleton, riderAction);
+    // ADR 0030: the dust, the breath, the quake and the orbits once per original step.
+    if (!context.world.Time().ReferenceStep()) // 0x44416b
+    {
+        helper.alive = rider.alive;
+        return {};
+    }
     if (riderAction == GallopingRiderAction)
     {
         if (auto dust = RaiseTheDust(helper, rider, context); !dust.HasValue())
@@ -469,7 +476,7 @@ Core::Expected<void, std::string> StepHelper(Kernel::HelperState& helper, Kernel
         helper.alive = false;
         return {};
     }
-    FadeInDarkHorse(helper.horse); // 0x444054
+    FadeInDarkHorse(helper.horse, context.world.Time()); // 0x444054
     if (!HasItsBody(helper.type))
     {
         return Core::Unexpected(std::format("0x444083: el paso del ayudante {:#x} no está portado", helper.type));
@@ -491,10 +498,11 @@ Core::Expected<void, std::string> StepHelper(Kernel::HelperState& helper, Kernel
     // 0x445006..0x445039: the model's +0xa0 with the action, which the ported code does not read, and the advance.
     AdvanceDarkHorse(helper.horse, *skeleton,
                      context.scene == Kernel::SceneId::CharacterSelect ? Models::AnimationScene::CharacterSelect
-                                                                       : Models::AnimationScene::Other);
+                                                                       : Models::AnimationScene::Other,
+                     context.world.Time());
     if (helper.type == RiderlessHelper)
     {
-        FlyTheGuardianAngel(helper, rider, riderStart, context.random);
+        FlyTheGuardianAngel(helper, rider, riderStart, context.random, context.world.Time());
     }
     return {};
 }

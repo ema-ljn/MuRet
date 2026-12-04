@@ -1,5 +1,7 @@
 #include "Pets/DarkHorse.h"
 #include "Kernel/HelperTable.h"
+#include "Kernel/LoopTiming.h"
+#include "Kernel/StepTime.h"
 
 #include "Models/Animation.h"
 #include "Models/Pose.h"
@@ -46,11 +48,14 @@ DarkHorseGait DarkHorseGaitOf(std::uint8_t riderAction)
     }
 }
 
-void FadeInDarkHorse(Kernel::DarkHorse& horse)
+void FadeInDarkHorse(Kernel::DarkHorse& horse, const Kernel::StepTime& time)
 {
     // On the x87 (0x4e9a0c..0x4e9a1e): a single rounding to float, at the end.
+    const float rate = time.StepsPerSecond() == Kernel::StepRate::Original
+                           ? AlphaRate
+                           : 1.0f - time.Decay(1.0f - AlphaRate); // 0x4e9a12
     horse.alpha = static_cast<float>(
-        ((static_cast<double>(AlphaGoal) - static_cast<double>(horse.alpha)) * static_cast<double>(AlphaRate)) +
+        ((static_cast<double>(AlphaGoal) - static_cast<double>(horse.alpha)) * static_cast<double>(rate)) +
         static_cast<double>(horse.alpha));
 }
 
@@ -66,12 +71,14 @@ void TakeTheRidersGait(Kernel::DarkHorse& horse, const Models::Skeleton& skeleto
     horse.speed = gait.speed;
 }
 
-void AdvanceDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton, Models::AnimationScene scene)
+void AdvanceDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton, Models::AnimationScene scene,
+                      const Kernel::StepTime& time)
 {
     if (horse.animation.action < skeleton.actions.size())
     {
+        const float speed = time.Rate(horse.speed); // 0x445039
         static_cast<void>(
-            Models::AdvanceAnimation(horse.animation, skeleton.actions[horse.animation.action], horse.speed, scene));
+            Models::AdvanceAnimation(horse.animation, skeleton.actions[horse.animation.action], speed, scene));
     }
 }
 

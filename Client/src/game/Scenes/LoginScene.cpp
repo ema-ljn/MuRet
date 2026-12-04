@@ -119,6 +119,7 @@
 #include "Weather/Leaves.h"
 #include "Effects/GameModelEffects.h"
 #include "Effects/ModelEffects.h"
+#include "Effects/ModelEffectPace.h"
 #include "Kernel/WorldObject.h"
 #include "Terrain/SphereFrustum.h"
 #include "Particles/Sprites.h"
@@ -1192,8 +1193,11 @@ StageResult LoginScene::StepTheModelEffects(StepFrame& /*step*/)
                                                                   .sound = sound,
                                                                   .dynamicLighting = &DynamicLight().Lighting(),
                                                                   .faunaModels = &States().assets.fauna});
-    // 0x52d222..0x52d22d: 0x44dc40(0, 0, 0) clears the camera offset before the first effect.
-    CameraInputState().effectTarget = glm::vec3(0.0f);
+    const Kernel::StepTime& time = world.Time();
+    // 0x52d222..0x52d22d: 0x44dc40(0, 0, 0) clears the camera offset before the first effect, on the steps the effects
+    // take their own.
+    if (time.ReferenceStep()) // 0x52d220
+        CameraInputState().effectTarget = glm::vec3(0.0f);
     const LoginEffectModels models(m_worldModels, m_models);
     for (Effects::ModelEffect& effect : world.Map().effects.Effects())
     {
@@ -1202,10 +1206,15 @@ StageResult LoginScene::StepTheModelEffects(StepFrame& /*step*/)
         const Models::Skeleton* skeleton = models.SkeletonOf(Models::ModelId{static_cast<std::uint16_t>(effect.type)});
         // 0x5208a0 with its first rand() (0x5208c5) for all: the spells' (the meteor 0xc2/9) through
         // Effects/WizardModelEffects and the others (the dragon 0xb4) through Effects::StepGameModelEffect.
-        const auto stepped = Effects::IsWizardModelEffect(effect.type)
-                                 ? Effects::StepWizardModelEffect(effect, skeleton, cloth.random, wizard)
-                                 : Effects::StepGameModelEffect(effect, skeleton, world.Particles(), worldClock,
-                                                                cloth.random, world.Map().kalima.get(), services);
+        const auto stepped = Effects::StepAtTheWorldsPace(
+            effect, skeleton, time,
+            [&]
+            {
+                return Effects::IsWizardModelEffect(effect.type)
+                           ? Effects::StepWizardModelEffect(effect, skeleton, cloth.random, wizard)
+                           : Effects::StepGameModelEffect(effect, skeleton, world.Particles(), worldClock, cloth.random,
+                                                          world.Map().kalima.get(), services);
+            });
         if (!stepped.HasValue())
             return Core::Unexpected(stepped.Error() + ", en el login (0x634d18 → 0x52d220)");
     }

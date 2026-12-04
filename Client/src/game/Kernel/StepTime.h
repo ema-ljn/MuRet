@@ -46,6 +46,9 @@ public:
     // A factor applied once per original step: ^ 5/12 at 60.
     [[nodiscard]] float Decay(float perOriginalStep) const noexcept;
     [[nodiscard]] float FrameDecay(float perOriginalFrame) const noexcept;
+    // What one original step changed, from `before` to `after`, taken in one step: `after` at 25; at 60 its 5/12, so
+    // the steps up to the next 40 ms mark go on at the same rate.
+    [[nodiscard]] float Spread(float before, float after) const noexcept;
     // A share of the gap to a target closed once per original step (an alpha's 0.1, a slide's): the share itself at 25;
     // at 60 1 − (1 − share)^(5/12), so the remainder after the same time is the original's.
     [[nodiscard]] float Approach(float share) const noexcept;

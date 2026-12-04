@@ -255,6 +255,18 @@ TEST(StepTimeTest, AStepLastsItsShareOfASecond)
     EXPECT_NEAR(std::chrono::duration<double>(sixty.Length() * 60).count(), 1.0, 1e-6);
 }
 
+// A change one original step made is the step's own at 25, bit for bit, and its 5/12 at 60.
+TEST(StepTimeTest, ASpreadChangeIsWholeAtTheOriginalPaceAndFiveTwelfthsAtSixty)
+{
+    const StepTime original(StepRate::Original);
+    EXPECT_EQ(original.Spread(0.1f, 0.7f), 0.7f);
+    EXPECT_EQ(original.Spread(-3.3f, 1e7f), 1e7f);
+    const StepTime sixty(StepRate::Sixty);
+    EXPECT_FLOAT_EQ(sixty.Spread(10.0f, 22.0f), 15.0f);
+    EXPECT_FLOAT_EQ(sixty.Spread(10.0f, -2.0f), 5.0f);
+    EXPECT_EQ(sixty.Spread(4.0f, 4.0f), 4.0f);
+}
+
 TEST(StepTimeTest, TheDefaultIsTheOriginalRate)
 {
     const StepTime time;

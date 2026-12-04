@@ -17,6 +17,8 @@
 #include "Effects/GameModelEffects.h"
 #include "Kernel/JointRequest.h"
 #include "Effects/ModelEffects.h"
+#include "Effects/ModelEffectPace.h"
+#include "Kernel/StepTime.h"
 #include "Particles/ParticleOwner.h"
 
 #include "Session/CharacterStepHooks.h"
@@ -352,14 +354,21 @@ Core::Expected<void, std::string> StepTheModelEffects(GameFrame& frame)
     const std::function<double(float, float)> terrainHeight = TerrainHeightOf(frame);
     const Effects::ModelEffectStepServices services = ModelEffectServicesOf(frame, terrainHeight);
     const Effects::WizardEffectServices wizard = WizardServicesOf(frame);
-    // 0x52d220: resets 0x44dc40 before the first active one; the last followed projectile writes it again.
-    CameraInputState(frame).effectTarget = glm::vec3(0.0f);
+    const Kernel::StepTime& time = frame.context.world->Time();
+    // 0x52d220: resets 0x44dc40 before the first active one; the last followed projectile writes it again, on the
+    // steps the effects take their own.
+    if (time.ReferenceStep()) // 0x52d220
+        CameraInputState(frame).effectTarget = glm::vec3(0.0f);
     auto effects = frame.context.world->Map().effects.Effects();
     for (std::size_t slot = 0; slot < effects.size(); ++slot)
     {
-        if (!effects[slot].alive)
+        Effects::ModelEffect& effect = effects[slot];
+        if (!effect.alive)
             continue;
-        if (auto stepped = StepTheModelEffect(frame, effects[slot], slot, {services, wizard, terrainHeight});
+        const auto* skeleton = frame.worldModels.SkeletonOf(Models::ModelId{static_cast<std::uint16_t>(effect.type)});
+        if (auto stepped = Effects::StepAtTheWorldsPace(
+                effect, skeleton, time,
+                [&] { return StepTheModelEffect(frame, effect, slot, {services, wizard, terrainHeight}); });
             !stepped.HasValue())
             return stepped;
     }

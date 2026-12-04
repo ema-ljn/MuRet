@@ -1544,6 +1544,8 @@ game/Weather/LeafDrawing.h	17	game/Weather	game/Weather	high	the leaves' draw, o
 game/Particles/MissileFireParticleKernels.cpp	237	game/Particles	game/Particles	medium	particles, a module of their own below Effects (2026-11-21 review)
 game/Particles/MissileFireParticleKernels.h	42	game/Particles	game/Particles	medium	particles, a module of their own below Effects (2026-11-21 review)
 game/Effects/ModelEffects.cpp	1441	game/Effects	game/Effects	medium	model effects; uses Joints and Particles (2026-11-21 review)
+game/Effects/ModelEffectPace.cpp	95	game/Effects	game/Effects	high	a model effect's step at the world's pace: its own step on the 40 ms marks, what it changed spread over every step (ADR 0030)
+game/Effects/ModelEffectPace.h	53	game/Effects	game/Effects	high	a model effect's step at the world's pace: its own step on the 40 ms marks, what it changed spread over every step (ADR 0030)
 game/Effects/ModelEffects.h	472	game/Effects	game/Effects	medium	model effects; uses Joints and Particles (2026-11-21 review)
 game/MapScripts/Noria/NoriaObjectStep.cpp	65	game/MapScripts/Noria	game/MapScripts/Noria	medium	what that map does, like TrinityCore's per-zone scripts (2026-11-21 review)
 game/MapScripts/Noria/NoriaObjectStep.h	18	game/MapScripts/Noria	game/MapScripts/Noria	medium	what that map does, like TrinityCore's per-zone scripts (2026-11-21 review)

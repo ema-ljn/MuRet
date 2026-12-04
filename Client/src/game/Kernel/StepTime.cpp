@@ -116,6 +116,11 @@ double StepTime::Rate(double perOriginalStep) const noexcept
                                      static_cast<double>(StepShare.denominator);
 }
 
+float StepTime::Spread(float before, float after) const noexcept
+{
+    return AtTheOriginalRate() ? after : before + Scaled(after - before, StepShare);
+}
+
 float StepTime::FrameRate(float perOriginalFrame) const noexcept
 {
     return AtTheOriginalRate() ? perOriginalFrame : Scaled(perOriginalFrame, FrameShare);

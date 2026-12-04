@@ -215,3 +215,13 @@ address	file	function	what	class	test
 0x0	game/Scenes/LoginScene.cpp	LoginScene::CopyTheTailSprites	an intermediate draw replays the last frame's sprites	none	-
 0x4ec200	game/Actors/CharacterAnimation.cpp	StepCharacterAnimation	the body's keys per step, without the world	rate	-
 0x50ba30	game/Actors/CharacterAnimation.cpp	StepCharacterAttachments	the wings' and the pet's time per step	rate	CharacterMotionAnimationTest.AtSixtyTheWingsTakeTheirKeysInTheOriginalsTime
+0x60c3b6	game/Actors/Drawing/GameItemGlowEffects.cpp	Joint	the 0x614/14 and 0x613/4 joints of the wings on each original frame: at 60 every draw is one, so the beams show in every draw	none	GameSceneDrawTest.TheMagicGladiatorWingBeamsShowInEveryDraw
+0x52d220	game/Effects/ModelEffectPace.h	StepAtTheWorldsPace	an effect's own step (0x5208a0 and its tail 0x52cb98) on the 40 ms marks: its life, its rand() draws and what it creates keep their time	hidden-counter	SixtyFpsEffectsTest.AModelEffectLivesAndTravelsTheSame
+0x51fc80	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	what the own step moved, taken a step's share at a time up to the next mark	rate	SixtyFpsEffectsTest.AModelEffectLivesAndTravelsTheSame
+0x5208a0	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	what the own step turned, grew and faded, taken a step's share at a time	rate	-
+0x52cc04	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	the keys the own step's animation advanced, taken a step's share at a time	rate	-
+0x52d220	game/Scenes/GameSceneLogic.cpp	StepTheModelEffects	the camera's effect target, cleared on the steps the effects take their own, which write it again	hidden-counter	-
+0x63711e	game/Scenes/GameStepStages.cpp	StepTheModelEffects	the model effects, at the world's pace (ModelEffectPace's rows)	stage	SixtyFpsEffectsTest.AModelEffectLivesAndTravelsTheSame
+0x52d220	game/Scenes/LoginScene.cpp	LoginScene::StepTheModelEffects	the camera's effect target, cleared on the steps the effects take their own	hidden-counter	-
+0x634d18	game/Scenes/LoginScene.cpp	LoginScene::StepTheModelEffects	the login's model effects, at the world's pace (ModelEffectPace's rows)	stage	-
+0x52d220	game/FrontEnd/SelectionWorld.cpp	StepTheEffectTable	the selection's model effects, at the world's pace (ModelEffectPace's rows)	stage	-

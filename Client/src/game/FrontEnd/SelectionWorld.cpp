@@ -45,6 +45,7 @@
 #include "Kernel/JointRequest.h"
 #include "Terrain/GroundMarks.h"
 #include "Effects/ModelEffects.h"
+#include "Effects/ModelEffectPace.h"
 #include "Kernel/WorldObject.h"
 #include "Particles/Particles.h"
 #include "Particles/PortableParticleTrigonometry.h"
@@ -93,23 +94,19 @@ Core::Expected<void, std::string> StepTheEffectTable(Kernel::WorldState& world, 
     const Joints::EffectSpawner spawner;
     for (Effects::ModelEffect& effect : world.Map().effects.Effects())
     {
-        // 0x52a9ad: the full set's 0x5ac/3 reads its owner and creates joints, as in the game.
-        if (effect.type == Effects::IcarusFlareEffect && effect.subtype == Effects::FullSetFlareSubtype)
-        {
-            if (auto stepped = Effects::StepFullSetFlare(effect, world.DrawTail().joints, &spawner, random);
-                !stepped.HasValue())
-                return Core::Unexpected(stepped.Error() + ", en la selección (0x52d220)");
-            continue;
-        }
         const auto* skeleton = effect.type == Effects::EarthquakeBurstEffect
                                    ? nullptr
                                    : models.SkeletonOf(Models::ModelId{static_cast<std::uint16_t>(effect.type)});
-        if (auto stepped = Effects::StepGameModelEffect(effect, skeleton, world.Particles(), worldClock, random,
-                                                        world.Map().kalima.get(), services);
-            !stepped.HasValue())
+        const auto ownStep = [&]() -> Core::Expected<void, std::string>
         {
+            // 0x52a9ad: the full set's 0x5ac/3 reads its owner and creates joints, as in the game.
+            if (effect.type == Effects::IcarusFlareEffect && effect.subtype == Effects::FullSetFlareSubtype)
+                return Effects::StepFullSetFlare(effect, world.DrawTail().joints, &spawner, random);
+            return Effects::StepGameModelEffect(effect, skeleton, world.Particles(), worldClock, random,
+                                                world.Map().kalima.get(), services);
+        };
+        if (auto stepped = Effects::StepAtTheWorldsPace(effect, skeleton, world.Time(), ownStep); !stepped.HasValue())
             return Core::Unexpected(stepped.Error() + ", en la selección (0x52d220)");
-        }
     }
     return {};
 }

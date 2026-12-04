@@ -53,6 +53,7 @@ std::optional<std::size_t> CreateFaunaLightning(Effects::ModelEffects& effects, 
         effect.life = 80;
         effect.velocity = {0, -12, 0};
         effect.previousPosition = position;
+        effect.stepChange = {};
         return i;
     }
     return std::nullopt;

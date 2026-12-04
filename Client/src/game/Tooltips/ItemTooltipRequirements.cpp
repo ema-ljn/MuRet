@@ -31,7 +31,7 @@ using Tables::ItemGroup;
 using Frame = ItemTooltipFrame;
 using Own = Kernel::OwnCharacterRecord;
 
-bool InRange(std::int32_t type, std::int32_t first, std::int32_t last)
+bool InClosedRange(std::int32_t type, std::int32_t first, std::int32_t last)
 {
     return type >= first && type <= last;
 }
@@ -89,10 +89,10 @@ bool ShowsTheDurability(const Frame& frame, std::int32_t type)
 {
     const bool recorded = frame.record.Durability() != 0 || frame.record.StaffDurability() != 0;
     const bool weaponOrMisc = type < FirstWing || (type >= FirstMisc && type < PotionsStart);
-    const bool always = (recorded && weaponOrMisc) || InRange(type, FirstWing, LastWing);
+    const bool always = (recorded && weaponOrMisc) || InClosedRange(type, FirstWing, LastWing);
     if (!always && frame.item.durability == 0)
         return false;
-    if (InRange(type, FirstQuestOnly, LastQuestOnly))
+    if (InClosedRange(type, FirstQuestOnly, LastQuestOnly))
         return false;
     if (type == WarriorRing && (frame.level == 1 || frame.level == 2))
         return false;
@@ -108,7 +108,7 @@ bool ReadsTheMaximum(const Frame& frame, std::int32_t type)
 {
     const bool recorded = frame.record.Durability() != 0 || frame.record.StaffDurability() != 0;
     const bool weaponOrMisc = type < FirstWing || (type >= FirstMisc && type < PotionsStart);
-    return (recorded && weaponOrMisc) || InRange(type, FirstWing, LastWing);
+    return (recorded && weaponOrMisc) || InClosedRange(type, FirstWing, LastWing);
 }
 
 void WriteTheDurability(Frame& frame)
@@ -123,14 +123,14 @@ void WriteTheDurability(Frame& frame)
             lines.Line(TooltipWhite, RingText, durability);
         return;
     }
-    if (InRange(type, PotionsStart, LastPotion) || (type == LordSign && frame.level == LordSignLevel) ||
+    if (InClosedRange(type, PotionsStart, LastPotion) || (type == LordSign && frame.level == LordSignLevel) ||
         type == Bolts || type == Arrows)
         lines.Line(TooltipWhite, CountText, durability);
-    else if (InRange(type, FirstBox, SecondBox))
+    else if (InClosedRange(type, FirstBox, SecondBox))
         lines.Line(TooltipWhite, RatioText, durability, BoxFullCount);
     else if (type == ThirdBox)
         lines.Line(TooltipWhite, RatioText, durability, ThirdBoxFullCount);
-    else if (type == BlueBox || InRange(type, FirstMisc, LastPet))
+    else if (type == BlueBox || InClosedRange(type, FirstMisc, LastPet))
         lines.Line(TooltipWhite, LifeText, durability);
     else if (type == TransformationRing)
         lines.Line(TooltipWhite, RingText, durability);

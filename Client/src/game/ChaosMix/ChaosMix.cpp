@@ -130,7 +130,7 @@ std::int32_t Signed(std::uint16_t id)
     return static_cast<std::int16_t>(id);
 }
 
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
+bool InClosedRange(std::int32_t value, std::int32_t first, std::int32_t last)
 {
     return value >= first && value <= last;
 }
@@ -210,7 +210,7 @@ Core::Expected<void, std::string> CountTheRest(Tally& tally, ChaosMixState& mix,
     // 0x5fda31..0x5fda7b: with excellent (+0x1b & 0x3f) and level 4 or more.
     if ((item.flags1b & Kernel::ExcellentBits) == 0 || level < ExcellentFromLevel)
         return {};
-    if (InRange(type, FirstSpecialWings, LastSpecialWings))
+    if (InClosedRange(type, FirstSpecialWings, LastSpecialWings))
     {
         ++tally.excellentSpecial;
         return {};
@@ -414,14 +414,15 @@ Core::Expected<void, std::string> CountTheItem(Tally& tally, ChaosMixState& mix,
         ++tally.notExcellent;
     }
     // 0x5fd6b9..0x5fd722: levels 9 to 12 of what is below 0x1807 and of the 0x1a1e.
-    if ((type < Codes::OrbOfTwistingSlash || type == Item1a1e) && InRange(level, FirstCountedLevel, LastCountedLevel))
+    if ((type < Codes::OrbOfTwistingSlash || type == Item1a1e) &&
+        InClosedRange(level, FirstCountedLevel, LastCountedLevel))
     {
         ++tally.byLevel[static_cast<std::size_t>(level - FirstCountedLevel)];
         mix.mixLuck = 0;
         checksLuck = true;
         luckByLevel = true;
     }
-    if (InRange(type, FirstWings, LastFirstWings))
+    if (InClosedRange(type, FirstWings, LastFirstWings))
     {
         if (auto wings = CountTheWings(tally, mix, item, items, world); !wings.HasValue())
             return wings;

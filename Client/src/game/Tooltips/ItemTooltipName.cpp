@@ -140,7 +140,7 @@ constexpr std::size_t ExcellentText = Tables::Texts::ExcellentText;
 constexpr std::size_t NameBufferBytes = 0x40;
 using Kernel::ExcellentBits;
 
-bool InRange(std::int32_t type, std::uint16_t first, std::uint16_t last)
+bool InClosedRange(std::int32_t type, std::uint16_t first, std::uint16_t last)
 {
     return type >= first && type <= last;
 }
@@ -238,12 +238,12 @@ bool WriteASpecialName(Frame& frame, std::int32_t type, std::string_view record)
         frame.nameColor = TooltipGold;
         return true;
     }
-    if (InRange(type, FirstSiegePotion, LastSiegePotion))
+    if (InClosedRange(type, FirstSiegePotion, LastSiegePotion))
     {
         lines.Print("%s", record);
         return true;
     }
-    if (InRange(type, FirstBox, LastWhiteBox))
+    if (InClosedRange(type, FirstBox, LastWhiteBox))
     {
         frame.nameColor = TooltipWhite;
         lines.Print("%s", record);
@@ -259,7 +259,7 @@ bool WriteASpecialName(Frame& frame, std::int32_t type, std::string_view record)
             lines.Print("%s", record);
         return true;
     }
-    const bool plus = InRange(type, FirstHighWing, LastHighWing) || type == Cape ||
+    const bool plus = InClosedRange(type, FirstHighWing, LastHighWing) || type == Cape ||
                       std::ranges::find(PlusNamed, type) != PlusNamed.end();
     if (plus)
     {
@@ -323,7 +323,7 @@ Core::Expected<void, std::string> WriteTheNameLine(Frame& frame, std::string_vie
 {
     TooltipWriter& lines = frame.lines;
     const std::int32_t type = static_cast<std::int16_t>(frame.item.id);
-    if (InRange(type, FirstGoldQuest, LastGoldQuest))
+    if (InClosedRange(type, FirstGoldQuest, LastGoldQuest))
     {
         lines.Print("%s", record);
         frame.nameColor = TooltipGold;

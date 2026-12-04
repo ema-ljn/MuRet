@@ -236,7 +236,7 @@ std::optional<AnchorFactors> AnchorFactorsOf(std::int32_t type, std::uint32_t le
     default:
         break;
     }
-    if (type < FirstCodeOf(ItemGroup::Potions) || type >= FirstCodeOf(ItemGroup::Scrolls))
+    if (!IsCodeIn(ItemGroup::Potions, type))
         return AnchorFactors{F50, F60};
     return AnchorFactors{F50, F95};
 }

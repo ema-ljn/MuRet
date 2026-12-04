@@ -28,7 +28,7 @@ using Tables::ItemGroup;
 
 using Frame = ItemTooltipFrame;
 
-bool InRange(std::int32_t type, std::int32_t first, std::int32_t last)
+bool InClosedRange(std::int32_t type, std::int32_t first, std::int32_t last)
 {
     return type >= first && type <= last;
 }
@@ -202,7 +202,7 @@ void WriteTheOtherKinds(Frame& frame)
     TooltipWriter& lines = frame.lines;
     lines.At("0x5b4c0d");
     const std::int32_t type = static_cast<std::int16_t>(frame.item.id);
-    if (InRange(type, FirstQuest, LastQuest))
+    if (InClosedRange(type, FirstQuest, LastQuest))
     {
         lines.Line(TooltipWhite, QuestText);
         WriteTheLocks(lines);
@@ -311,7 +311,7 @@ void WriteTheDefenses(Frame& frame)
         lines.Line(TooltipWhite, AttackSpeedText, static_cast<std::int32_t>(speed));
     if (const std::uint8_t walk = frame.record.WalkSpeed(); walk != 0)
         lines.Line(TooltipWhite, WalkSpeedText, static_cast<std::int32_t>(walk));
-    if (InRange(type, FirstSiegePotion, LastSiegePotion))
+    if (InClosedRange(type, FirstSiegePotion, LastSiegePotion))
     {
         lines.PrintText(SiegePotionText);
         lines.Color(SiegePotionColors[static_cast<std::size_t>(type - FirstSiegePotion)]);

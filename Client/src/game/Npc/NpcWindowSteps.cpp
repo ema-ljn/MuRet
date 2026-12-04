@@ -173,7 +173,7 @@ std::int32_t Signed(std::uint16_t id)
     return static_cast<std::int16_t>(id);
 }
 
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
+bool InClosedRange(std::int32_t value, std::int32_t first, std::int32_t last)
 {
     return value >= first && value <= last;
 }
@@ -201,10 +201,11 @@ void CloseTheDialog(Ui::DialogState& dialogs)
 bool IsLeftOutOfTheRepair(std::uint16_t id)
 {
     const std::int32_t type = Signed(id);
-    return InRange(type, Codes::GuardianAngel, Codes::DarkRaven) || type == Codes::TransformationRing ||
+    return InClosedRange(type, Codes::GuardianAngel, Codes::DarkRaven) || type == Codes::TransformationRing ||
            type == Codes::Spirit || type == Codes::Bolt || type == Codes::Arrow ||
-           type >= FirstCodeOf(ItemGroup::Potions) || InRange(type, Codes::OrbOfTwistingSlash, Codes::OrbOfDeathStab) ||
-           InRange(type, Codes::BlueFeather, Codes::AbsoluteWeaponOfArchangel) || type == Codes::Rena ||
+           type >= FirstCodeOf(ItemGroup::Potions) ||
+           InClosedRange(type, Codes::OrbOfTwistingSlash, Codes::OrbOfDeathStab) ||
+           InClosedRange(type, Codes::BlueFeather, Codes::AbsoluteWeaponOfArchangel) || type == Codes::Rena ||
            type == Codes::WizardsRing || type == Codes::HornOfDoom;
 }
 
@@ -240,10 +241,10 @@ bool IsValuable(const Kernel::ItemState& item)
     const std::uint32_t kind = item.flags1c & 3u;
     // 0x402b30 gives 2 or more only with the Bless (0x181e) and Soul (0x181f) bundles.
     const bool bundle = type == Codes::JewelOfBlessPlus1 || type == Codes::JewelOfSoulPlus1;
-    return InRange(type, Codes::GuardianAngel, Codes::HornOfDinorant) || type == Codes::HornOfDoom ||
+    return InClosedRange(type, Codes::GuardianAngel, Codes::HornOfDinorant) || type == Codes::HornOfDoom ||
            type == Codes::JewelOfBless || type == Codes::JewelOfSoul || type == Codes::JewelOfLife ||
            type == Codes::JewelOfCreation || type == Codes::JewelOfGuardian || bundle ||
-           InRange(type, FirstCodeOf(ItemGroup::Wings), Codes::WingsOfDarkness) || type == Codes::DarkHorse ||
+           InClosedRange(type, FirstCodeOf(ItemGroup::Wings), Codes::WingsOfDarkness) || type == Codes::DarkHorse ||
            type == Codes::DarkRaven || type == Codes::CapeOfLord || kind == 1 || kind == 2 ||
            type == Codes::DivineSwordOfArchangel || type == Codes::DivineStaffOfArchangel ||
            type == Codes::DivineCrossbowOfArchangel || type == Codes::DivineScepterOfArchangel ||
@@ -257,7 +258,7 @@ bool IsUnsellable(const Kernel::ItemState& item)
 {
     const std::int32_t type = Signed(item.id);
     const std::int32_t level = LevelOf(item);
-    return InRange(type, Codes::ScrollOfTheEmperor, Codes::SoulShardOfWizard) || type == Codes::BoxOfLuck ||
+    return InClosedRange(type, Codes::ScrollOfTheEmperor, Codes::SoulShardOfWizard) || type == Codes::BoxOfLuck ||
            type == Codes::AbsoluteWeaponOfArchangel || (type == Codes::RemedyOfLove && level >= 1 && level <= 5);
 }
 

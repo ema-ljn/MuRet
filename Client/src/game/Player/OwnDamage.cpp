@@ -37,7 +37,7 @@ std::int32_t TypeOf(const Kernel::ItemState& item)
     return static_cast<std::int16_t>(item.id);
 }
 
-bool InRange(std::int32_t type, std::int32_t first, std::int32_t last)
+bool InClosedRange(std::int32_t type, std::int32_t first, std::int32_t last)
 {
     return type >= first && type <= last;
 }
@@ -116,7 +116,8 @@ OwnAttackDamage AttackDamageOf(const Kernel::OwnCharacterRecord& own, Kernel::Ch
     }
     if (heroClass == Kernel::CharacterClass::DarkKnight || heroClass == Kernel::CharacterClass::MagicGladiator)
     {
-        if (InRange(left, 0, LastCodeOf(ItemGroup::Staffs)) && InRange(right, 0, LastCodeOf(ItemGroup::Staffs)))
+        if (InClosedRange(left, 0, LastCodeOf(ItemGroup::Staffs)) &&
+            InClosedRange(right, 0, LastCodeOf(ItemGroup::Staffs)))
         {
             damage.highlighted = true;
             damage.min = FiftyFivePercent(own.word50) + FiftyFivePercent(own.word54);

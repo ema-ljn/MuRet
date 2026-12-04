@@ -78,15 +78,15 @@ constexpr std::int32_t EventTicket1a1d = Codes::ArmorOfGuardman;
 constexpr std::int32_t EventTicket1c13 = Codes::DevilsInvitation;
 constexpr std::int32_t EventTicket1a12 = Codes::InvisibilityCloak;
 
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
+bool InClosedRange(std::int32_t value, std::int32_t first, std::int32_t last)
 {
     return value >= first && value <= last;
 }
 
 bool IsSkillItem(std::int32_t type)
 {
-    return InRange(type, FirstBook, LastBook) || InRange(type, FirstOrb, LastFirstOrbs) ||
-           InRange(type, FirstLaterOrb, LastOrb);
+    return InClosedRange(type, FirstBook, LastBook) || InClosedRange(type, FirstOrb, LastFirstOrbs) ||
+           InClosedRange(type, FirstLaterOrb, LastOrb);
 }
 
 // 0x632e30 with no sprintf.

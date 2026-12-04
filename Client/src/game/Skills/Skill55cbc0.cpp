@@ -28,7 +28,7 @@ namespace Client::Skills
 {
 namespace
 {
-using Tables::FirstModelOf;
+using Tables::IsModelIn;
 using Tables::ItemGroup;
 
 constexpr float CellReciprocal = std::bit_cast<float>(std::uint32_t{0x3c23d70a}); // [0x6b86c0], 0.01
@@ -111,7 +111,7 @@ Core::Expected<void, std::string> UseTheSkillOnItsTarget(Kernel::ActorState& use
     {
         // 0x55ccb1..0x55cccc: the signed WORD CMP.
         const auto right = static_cast<std::int16_t>(world.Hero().hands[0].model);
-        if (right < FirstModelOf(ItemGroup::Staffs) || right >= FirstModelOf(ItemGroup::Shields))
+        if (!IsModelIn(ItemGroup::Staffs, right))
             return {};
     }
     // 0x55ccd2..0x55cd26: the target without checking the −1. With −1 the original reads the position of actor[−1],

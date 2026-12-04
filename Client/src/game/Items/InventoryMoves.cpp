@@ -261,7 +261,7 @@ constexpr Audio::SoundId FirstPotionSound{0x21};
 constexpr Audio::SoundId PotionSound{0x20};
 constexpr std::int32_t LastSoundedPotion = Codes::Ale;
 
-bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
+bool InClosedRange(std::int32_t value, std::int32_t first, std::int32_t last)
 {
     return value >= first && value <= last;
 }
@@ -402,8 +402,8 @@ Core::Expected<void, std::string> UpdateTheArrows(const InventoryMoveContext& co
     const std::int32_t left = HandAfterTheClose(context, record.equipment[LeftHandSlot].id, LeftHandOffset);
     if (IsBowCode(left) && right == EmptyHand)
         return EquipTheArrows(context, found.Value(), static_cast<std::uint8_t>(RightHandSlot), "0x561b99");
-    if (InRange(right, FirstCrossbow, LastCrossbow) ||
-        (InRange(right, FirstLateCrossbow, LastLateCrossbow) && left == EmptyHand))
+    if (InClosedRange(right, FirstCrossbow, LastCrossbow) ||
+        (InClosedRange(right, FirstLateCrossbow, LastLateCrossbow) && left == EmptyHand))
         return EquipTheArrows(context, found.Value(), static_cast<std::uint8_t>(LeftHandSlot), "0x561c23");
     return {};
 }
@@ -726,7 +726,7 @@ bool TheSlotTakesIt(Kernel::WorldState& world, Tables::ItemRecord record, std::s
                 ok = false;
         }
     }
-    if (!skipToTheRequirements && InRange(type, FirstPetForbidden, LastPetForbidden))
+    if (!skipToTheRequirements && InClosedRange(type, FirstPetForbidden, LastPetForbidden))
         ok = false;
     return ok;
 }
@@ -764,9 +764,9 @@ bool TheMapForbidsIt(Kernel::WorldState& world, std::uint8_t equipSlot)
     const std::int32_t type = Signed(cursor.id);
     // 0x5bf084..0x5bf185: the map, Crywolf and the mount.
     const Maps::MapId map = world.CurrentMap();
-    const bool horn = InRange(type, HornOfUnilia, DarkHorseHorn) || cursor.id == HornOfDoom;
+    const bool horn = InClosedRange(type, HornOfUnilia, DarkHorseHorn) || cursor.id == HornOfDoom;
     if (equipSlot == PetSlot && (map == AtlansMap || IsChaosCastle(map)) &&
-        InRange(type, HornOfUnilia, DarkHorseHorn - 1))
+        InClosedRange(type, HornOfUnilia, DarkHorseHorn - 1))
         return true;
     bool lookAtTheMount = false;
     if (equipSlot == PetSlot && map == IcarusMap)
@@ -1075,11 +1075,11 @@ bool ItemFitsInTheGrid(const ItemState& cursor, std::span<const ItemState> cells
     if (under.id != cursor.id)
         return false;
     const std::int32_t type = Signed(cursor.id);
-    if (InRange(type, FirstPotion, LastPotion))
+    if (InClosedRange(type, FirstPotion, LastPotion))
         return true;
     if ((cursor.id == Bolts || cursor.id == Arrows) && under.scalar1Low == cursor.scalar1Low)
         return true;
-    return cursor.id == StackedAlone || InRange(type, FirstStackedBox, LastStackedBox);
+    return cursor.id == StackedAlone || InClosedRange(type, FirstStackedBox, LastStackedBox);
 }
 
 Core::Expected<void, std::string> RemoveInventoryItem(const InventoryMoveContext& context, std::int32_t slot)
@@ -1295,7 +1295,8 @@ Core::Expected<void, std::string> PickUpFromTheEquipment(const InventoryMoveCont
             std::format("0x5c2dd5: el caller debe reparar el {:#x} del lugar {} antes de levantarlo", item.id, slot));
     world.Mouse().pendingClick = false;
     const std::int32_t type = Signed(item.id);
-    const auto isWingOrCape = [](std::int32_t id) { return InRange(id, FirstWing, LastWing) || id == CapeOfLord; };
+    const auto isWingOrCape = [](std::int32_t id)
+    { return InClosedRange(id, FirstWing, LastWing) || id == CapeOfLord; };
     if (world.CurrentMap() == IcarusMap)
     {
         // 0x5c2c90..0x5c2d0a: in Icarus, with only one thing that flies, that one is not taken off.
@@ -1307,7 +1308,7 @@ Core::Expected<void, std::string> PickUpFromTheEquipment(const InventoryMoveCont
         if (swimming <= 1 && (isWingOrCape(type) || item.id == HornOfDinorant || item.id == DarkHorseHorn))
             return {};
     }
-    else if (IsChaosCastle(world.CurrentMap()) && InRange(type, HornOfUnilia, DarkRaven))
+    else if (IsChaosCastle(world.CurrentMap()) && InClosedRange(type, HornOfUnilia, DarkRaven))
         return {};
     // 0x5c2d2b..0x5c2d5c: +0x3c stays as it was.
     TakeIntoTheCursor(context.world.Cursor(), item, static_cast<std::int32_t>(slot));
@@ -1740,7 +1741,7 @@ Core::Expected<bool, std::string> WithinTheInventory(const InventoryMoveContext&
     if (there.id == cursor.id)
     {
         const std::int32_t type = Signed(cursor.id);
-        if (InRange(type, FirstPotion, LastPotion))
+        if (InClosedRange(type, FirstPotion, LastPotion))
             moves = true;
         if ((cursor.id == Bolts || cursor.id == Arrows) && there.scalar1Low == cursor.scalar1Low)
             moves = true;
@@ -1797,7 +1798,7 @@ bool TheGridAllows(Kernel::WorldState& world, Kernel::CursorGrid grid, const Ite
 bool StaysOutOfTheTrade(const ItemState& cursor)
 {
     const std::int32_t type = Signed(cursor.id);
-    if (InRange(type, FirstUntradable, LastUntradable) || cursor.id == Untradable1a13 || cursor.id == WizardsRing)
+    if (InClosedRange(type, FirstUntradable, LastUntradable) || cursor.id == Untradable1a13 || cursor.id == WizardsRing)
         return true;
     return cursor.id == Untradable1c0b && (cursor.scalar1Low & UntradableLevelBits) == UntradableLevel;
 }
@@ -1862,7 +1863,7 @@ Core::Expected<bool, std::string> DropOnOtherGrid(const InventoryMoveContext& co
         return false;
     // 0x5cf3a5..0x5cf40b.
     const std::int32_t type = Signed(cursor.id);
-    if (InRange(type, FirstUnmovedTicket, LastUnmovedTicket) || cursor.id == FirstUnmovedOrb ||
+    if (InClosedRange(type, FirstUnmovedTicket, LastUnmovedTicket) || cursor.id == FirstUnmovedOrb ||
         cursor.id == SecondUnmovedOrb ||
         (cursor.id == UnmovedAtThirteen && (cursor.scalar1Low & LevelBits) == ThirteenBits))
         return true;
@@ -1998,10 +1999,10 @@ Core::Expected<void, std::string> DropOnTheGround(const InventoryMoveContext& co
     // 0x5df449..0x5df544: the pets, the jewels, the wings, Dark Horse, Dark Raven, Cape of Lord, +0x1c % 4 at 1 or 2,
     // the eight loose ones, a level over 4 below the wings and +0x1b & 0x3f.
     const std::uint32_t kind = cursor.flags1c % 4u;
-    const bool kept = InRange(type, GuardianAngel, HornOfDinorant) || cursor.id == JewelOfBless ||
+    const bool kept = InClosedRange(type, GuardianAngel, HornOfDinorant) || cursor.id == JewelOfBless ||
                       cursor.id == JewelOfSoul || cursor.id == JewelOfLife || cursor.id == JewelOfCreation ||
-                      InRange(type, FirstWing, LastWing) || cursor.id == DarkHorseHorn || cursor.id == DarkRaven ||
-                      cursor.id == CapeOfLord || kind == 1 || kind == 2 ||
+                      InClosedRange(type, FirstWing, LastWing) || cursor.id == DarkHorseHorn ||
+                      cursor.id == DarkRaven || cursor.id == CapeOfLord || kind == 1 || kind == 2 ||
                       std::ranges::find(KeptOnTheGround, cursor.id) != KeptOnTheGround.end() ||
                       (level > MaxDroppedLevel && type < FirstWing) || (cursor.flags1b & Kernel::ExcellentBits) != 0;
     if (kept)
@@ -2011,7 +2012,7 @@ Core::Expected<void, std::string> DropOnTheGround(const InventoryMoveContext& co
             return warned;
         return ReturnTheCursorItem(context);
     }
-    if (InRange(type, FirstStackedBox, LastBox))
+    if (InClosedRange(type, FirstStackedBox, LastBox))
     {
         if (auto warned = Message(context.services, BoxText, Ui::ErrorMessage, "0x5e0701 (0x5df556)");
             !warned.HasValue())

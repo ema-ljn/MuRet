@@ -46,7 +46,7 @@ struct SlotRange
     bool countsCells = false;
 };
 
-bool InRange(std::int32_t type, std::int32_t first, std::int32_t last)
+bool InClosedRange(std::int32_t type, std::int32_t first, std::int32_t last)
 {
     return type >= first && type <= last;
 }
@@ -60,16 +60,16 @@ Core::Expected<SlotRange, std::string> RangeOf(const Kernel::QuickSlots& slots, 
     const std::int32_t type = slots.types[static_cast<std::size_t>(slot)];
     // Slot 2 starts at 0x1c09: its 0x1c08 falls in the own range, which is the same.
     const std::int32_t ownFirst = slot == 2 ? Counted1c09 : Antidote;
-    if (InRange(type, ownFirst, Counted1c0a) || type == Counted1c14)
+    if (InClosedRange(type, ownFirst, Counted1c0a) || type == Counted1c14)
     {
         if (type == Counted1c14 && slots.levels[static_cast<std::size_t>(slot)] != 0)
             return Core::Unexpected(
                 std::format("{}({}): el 0x1c14 con nivel recorre hasta un local sin inicializar", function, slot));
         return SlotRange{.first = type, .last = type, .countsCells = type != Antidote};
     }
-    if (slot != 0 && InRange(type, HealingFirst, HealingLast))
+    if (slot != 0 && InClosedRange(type, HealingFirst, HealingLast))
         return SlotRange{.first = HealingFirst, .last = HealingLast};
-    if (slot != 1 && InRange(type, ManaFirst, ManaLast))
+    if (slot != 1 && InClosedRange(type, ManaFirst, ManaLast))
         return SlotRange{.first = ManaFirst, .last = ManaLast};
     if (type == ByLevel)
         return SlotRange{.first = type, .last = type};

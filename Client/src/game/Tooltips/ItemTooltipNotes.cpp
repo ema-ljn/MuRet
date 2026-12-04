@@ -31,7 +31,7 @@ using Tables::ItemGroup;
 
 using Frame = ItemTooltipFrame;
 
-bool InRange(std::int32_t type, std::int32_t first, std::int32_t last)
+bool InClosedRange(std::int32_t type, std::int32_t first, std::int32_t last)
 {
     return type >= first && type <= last;
 }
@@ -225,7 +225,7 @@ bool WriteTheWings(Frame& frame, std::int32_t type)
 {
     TooltipWriter& lines = frame.lines;
     const std::int32_t level = frame.level;
-    if (InRange(type, FirstWing, LastWing))
+    if (InClosedRange(type, FirstWing, LastWing))
     {
         const std::int32_t value = level * 2 + WingBase;
         lines.Line(TooltipWhite, AddDamageText, value);
@@ -233,7 +233,7 @@ bool WriteTheWings(Frame& frame, std::int32_t type)
         lines.Line(TooltipWhite, SpeedText);
         return true;
     }
-    if (InRange(type, FirstHighWing, LastHighWing))
+    if (InClosedRange(type, FirstHighWing, LastHighWing))
     {
         lines.Line(TooltipWhite, AddDamageText, level * 2 + HighWingDamageBase);
         lines.Line(TooltipWhite, AbsorbText, level * 2 + HighWingAbsorbBase);

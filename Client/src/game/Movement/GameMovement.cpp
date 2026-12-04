@@ -78,6 +78,9 @@ namespace
 {
 namespace Codes = Tables::ItemCodes;
 using Tables::FirstCodeOf;
+using Tables::IsBowCode;
+using Tables::IsCodeIn;
+using Tables::IsCrossbowOrLaterCode;
 using Tables::ItemGroup;
 
 constexpr std::uint32_t FrozenHeroFlag = 0x1000;
@@ -160,8 +163,8 @@ Core::Expected<void, std::string> CloseTheClickRecord(const HeroMovementContext&
     // the left (+0xbb4), the original moves that weapon to the cursor (0x59bdf6), dresses the hero (0x512a30) and sends
     // the C1 .. 24 that takes it to the right (0x59bf1c). With a weapon in the right it does none of that and goes on
     // with what is under the mouse (0x59cd23).
-    const bool weaponOnTheLeft = (left >= 0 && left < FirstCodeOf(ItemGroup::Spears)) ||
-                                 (left >= FirstCodeOf(ItemGroup::Staffs) && left < FirstCodeOf(ItemGroup::Shields));
+    const bool weaponOnTheLeft =
+        (left >= 0 && left < FirstCodeOf(ItemGroup::Spears)) || IsCodeIn(ItemGroup::Staffs, left);
     if (context.world.Cursor().count <= 0 && right == -1 && weaponOnTheLeft)
     {
         static const Items::InventoryServices NoServices{};
@@ -370,8 +373,7 @@ Core::Expected<void, std::string> SendTheElfCell(Kernel::ActorState& hero, const
         Kernel::BaseClassOf(hero.characterClass) != Kernel::CharacterClass::Elf)
         return {};
     const auto [right, left] = OwnHands(context);
-    const bool shoots = InHalfOpenRange(right, Codes::Crossbow, Codes::Arrow) ||
-                        InHalfOpenRange(right, Codes::SaintCrossbow, FirstCodeOf(ItemGroup::Staffs)) ||
+    const bool shoots = IsCrossbowOrLaterCode(right) ||
                         InHalfOpenRange(left, FirstCodeOf(ItemGroup::Bows), Codes::Bolt) || left == Codes::CelestialBow;
     if (!shoots)
         return {};
@@ -391,10 +393,7 @@ Core::Expected<void, std::string> SendTheElfCell(Kernel::ActorState& hero, const
 bool ShootsFromWhereItStands(const Kernel::ActorState& hero, const HeroMovementContext& context)
 {
     const auto [right, left] = OwnHands(context);
-    const bool shoots = InHalfOpenRange(right, Codes::Crossbow, Codes::Arrow) ||
-                        InHalfOpenRange(right, Codes::SaintCrossbow, FirstCodeOf(ItemGroup::Staffs)) ||
-                        InHalfOpenRange(left, FirstCodeOf(ItemGroup::Bows), Codes::Bolt) ||
-                        left == Codes::CelestialBow || left == Codes::ArrowViperBow || left == Codes::SylphWindBow;
+    const bool shoots = IsCrossbowOrLaterCode(right) || IsBowCode(left);
     constexpr std::uint16_t ShootingWord376 = 9;
     return shoots || hero.word376 == ShootingWord376;
 }

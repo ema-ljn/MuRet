@@ -60,6 +60,9 @@ namespace
 {
 namespace ItemModels = Tables::ItemModels;
 using Tables::FirstModelOf;
+using Tables::IsBowModel;
+using Tables::IsCrossbowModel;
+using Tables::IsModelIn;
 using Tables::ItemCode;
 using Tables::ItemGroup;
 using Tables::ModelOf;
@@ -241,8 +244,7 @@ Core::Expected<Actors::HangingPlacement, std::string> PlacementOf(const Kernel::
         return Actors::HangingPlacement{{110.0f, 180.0f, 90.0f}, {-10.0f, 5.0f, -10.0f}};
     if (model == ItemModels::ArrowViperBow)
         return Actors::HangingPlacement{{-60.0f, 0.0f, -80.0f}, {-5.0f, 20.0f, 0.0f}};
-    if ((model >= FirstModelOf(ItemGroup::Bows) && model < FirstModelOf(ItemGroup::Staffs)) ||
-        model == ItemModels::StaffOfDestruction)
+    if (IsModelIn(ItemGroup::Bows, model) || model == ItemModels::StaffOfDestruction)
         return Actors::HangingPlacement{{70.0f, 0.0f, 90.0f}, {-10.0f, 5.0f, 10.0f}};
     return Actors::HangingPlacement{{70.0f, 0.0f, 90.0f}, {-20.0f, 5.0f, 40.0f}};
 }
@@ -720,7 +722,7 @@ Core::Expected<Models::AnimationState, std::string> AnimateThePart(const Frame& 
     // many the model has: with one too many, it reads the heap after its array (Q-C1119). What it reads there only
     // moves the part's frame, and in a model of one action with one key 0x4eb860 poses that key with any frame: the
     // part stays as it was. With more keys the pose depends on that read, and it stops.
-    const bool still = placed && model >= FirstModelOf(ItemGroup::Bows) && model < FirstModelOf(ItemGroup::Staffs);
+    const bool still = placed && IsModelIn(ItemGroup::Bows, model);
     const bool moves =
         !still && (actor.flags78 & FrozenAnimationFlag) != FrozenAnimationFlag && !skeleton.actions.empty();
     const bool readsPastTheActions = moves && action >= skeleton.actions.size();
@@ -829,12 +831,9 @@ BackItem BackItemOf(const Kernel::ActorState& actor, bool back)
     const std::int32_t right = static_cast<std::int16_t>(actor.hands[0].model);
     if (back)
     {
-        if ((left >= FirstModelOf(ItemGroup::Bows) && left < Bolts) || left == ItemModels::CelestialBow ||
-            left == ItemModels::ArrowViperBow || left == ItemModels::SylphWindBow)
+        if (IsBowModel(left))
             return {true, 1};
-        if ((right >= ItemModels::Crossbow && right < Arrows) ||
-            (right >= ItemModels::SaintCrossbow && right < ItemModels::CelestialBow) ||
-            (right >= ItemModels::DivineCrossbowOfArchangel && right < FirstModelOf(ItemGroup::Staffs)))
+        if (IsCrossbowModel(right))
             return {true, 0};
         return {true, left == Bolts ? std::size_t{1} : std::size_t{0}};
     }
@@ -965,7 +964,7 @@ void SetTheHandPace(const Frame& frame, Kernel::ActorItemPart& part, std::int32_
         part.animation.action = 0;
         part.speed = F32(D(one) * D(15.0f));
     }
-    else if (model >= FirstModelOf(ItemGroup::Swords) && model < FirstModelOf(ItemGroup::Axes))
+    else if (IsModelIn(ItemGroup::Swords, model))
     {
         part.animation.action = 0;
         part.speed = one;
@@ -1420,16 +1419,15 @@ Result RaiseTheHandSpirals(Frame& frame)
     {
         const Kernel::ActorItemPart& hand = actor.hands[index];
         const auto model = static_cast<std::int16_t>(hand.model);
-        const bool skipped = index == 0 ? model == Arrows
-                                        : model == Bolts || (model >= FirstModelOf(ItemGroup::Shields) &&
-                                                             model < FirstModelOf(ItemGroup::Helms)); // 0x50e1c5
+        const bool skipped =
+            index == 0 ? model == Arrows : model == Bolts || IsModelIn(ItemGroup::Shields, model); // 0x50e1c5
         if (skipped)
             continue;
         if (hand.bone >= pass.body.size())
             return Core::Unexpected(std::format("{:#x}: el hueso {:#x} del cuerpo no existe", Calls[index].point,
                                                 static_cast<int>(hand.bone)));
         const glm::vec3 point = frame.BodyPoint(hand.bone, {});
-        if (model >= FirstModelOf(ItemGroup::Bows) && model < FirstModelOf(ItemGroup::Staffs)) // 0x50e146
+        if (IsModelIn(ItemGroup::Bows, model)) // 0x50e146
             key = 1;
         const Kernel::ModelEffectArguments spiral{.type = SpiralEffect,
                                                   .position = point,

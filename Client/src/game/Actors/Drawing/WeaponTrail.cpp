@@ -32,6 +32,7 @@ namespace
 {
 namespace ItemModels = Tables::ItemModels;
 using Tables::FirstModelOf;
+using Tables::IsModelIn;
 using Tables::ItemGroup;
 
 using Result = Core::Expected<void, std::string>;
@@ -67,15 +68,13 @@ Trail PlayerTrail(const Kernel::ActorState& actor, Trail trail)
                 : 2;
     else if (action == 0x3c)
         trail.type = model == ItemModels::CrystalSword ? 1 : 2;
-    else if (model >= FirstModelOf(ItemGroup::Swords) && model < FirstModelOf(ItemGroup::Axes) &&
-             ((action >= 0x23 && action <= 0x29) || action == AlwaysTrailed))
+    else if (IsModelIn(ItemGroup::Swords, model) && ((action >= 0x23 && action <= 0x29) || action == AlwaysTrailed))
         trail.type = model == ItemModels::DarkBreaker ? 6 : (action == 0x29 || action == AlwaysTrailed ? 1 : 0);
     else if ((model == ItemModels::Tomahawk ||
               (model >= ItemModels::BattleAxe && model < FirstModelOf(ItemGroup::Spears))) &&
              action >= 0x38 && action <= 0x3c)
         trail.type = 2;
-    else if (model >= FirstModelOf(ItemGroup::Spears) && model < FirstModelOf(ItemGroup::Bows) && action >= 0x2a &&
-             action <= 0x2d)
+    else if (IsModelIn(ItemGroup::Spears, model) && action >= 0x2a && action <= 0x2d)
     {
         trail.mode = model == ItemModels::DragonSpear ? 1 : 3;
         trail.type = model != ItemModels::DragonSpear && action == 0x2d ? 1 : 0;

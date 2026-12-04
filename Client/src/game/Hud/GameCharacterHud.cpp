@@ -47,7 +47,7 @@ namespace Client::Hud
 namespace
 {
 namespace Codes = Tables::ItemCodes;
-using Tables::FirstCodeOf;
+using Tables::IsCodeIn;
 using Tables::ItemGroup;
 
 using Kernel::BaseClassOf;
@@ -568,8 +568,8 @@ Core::Expected<void, std::string> DrawTheMagic(Window& window)
     const Kernel::ItemState& right = own.equipment[0];
     const std::int32_t type = TypeOf(right);
     std::string text;
-    if ((type >= FirstCodeOf(ItemGroup::Staffs) && type < FirstCodeOf(ItemGroup::Shields)) ||
-        type == Codes::RuneBlade || type == Codes::ExplosionBlade || type == Codes::DarkReignBlade)
+    if (IsCodeIn(ItemGroup::Staffs, type) || type == Codes::RuneBlade || type == Codes::ExplosionBlade ||
+        type == Codes::DarkReignBlade)
     {
         auto format = TextOf(context, MagicBonusText, "0x5f05f1");
         if (!format.HasValue())

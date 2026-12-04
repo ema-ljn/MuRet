@@ -47,9 +47,8 @@ namespace Client::Skills
 {
 namespace
 {
-namespace ItemModels = Tables::ItemModels;
-using Tables::FirstModelOf;
-using Tables::ItemGroup;
+using Tables::IsBowModel;
+using Tables::IsCrossbowOrLaterModel;
 
 constexpr std::uint8_t ShotSkill = Tables::PenetrationSkill;
 constexpr std::uint8_t Skill4c = 0x4c;
@@ -75,12 +74,7 @@ bool HoldsTheElfWeapon(const Kernel::ActorState& published)
 {
     const auto right = static_cast<std::int16_t>(published.hands[0].model);
     const auto left = static_cast<std::int16_t>(published.hands[1].model);
-    if (InRange(right, ItemModels::Crossbow, ItemModels::AquaGoldCrossbow))
-        return true;
-    if (InRange(left, FirstModelOf(ItemGroup::Bows), ItemModels::ChaosNatureBow) || left == ItemModels::CelestialBow ||
-        left == ItemModels::ArrowViperBow || left == ItemModels::SylphWindBow)
-        return true;
-    return InRange(right, ItemModels::SaintCrossbow, FirstModelOf(ItemGroup::Staffs) - 1);
+    return IsCrossbowOrLaterModel(right) || IsBowModel(left);
 }
 
 // 0x57e1c4..0x57e21e (the limit on the x87), 0x57f044..0x57f092 and 0x5809a2..0x5809e7 (the limit stored in a float,

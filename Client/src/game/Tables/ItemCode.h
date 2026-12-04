@@ -68,6 +68,17 @@ inline constexpr std::int16_t ItemCodesEnd = 0x2000;
     return ModelOf(FirstCodeOf(group));
 }
 
+// Half-open over the group, on a value the caller has already read signed or unsigned.
+[[nodiscard]] constexpr bool IsCodeIn(ItemGroup group, std::int32_t code) noexcept
+{
+    return code >= FirstCodeOf(group) && code < FirstCodeOf(group) + ItemModelsPerGroup;
+}
+
+[[nodiscard]] constexpr bool IsModelIn(ItemGroup group, std::int32_t model) noexcept
+{
+    return IsCodeIn(group, model - FirstItemModel);
+}
+
 // The items, by their Item.bmd names.
 namespace ItemCodes
 {
@@ -502,4 +513,39 @@ inline constexpr std::int16_t MagicRing00 = 0x2249;
 inline constexpr std::int16_t DarkLordSleeve = 0x224a;
 inline constexpr std::int16_t LifeStoneItem = 0x224c;
 } // namespace ItemModels
+
+// The bows the left hand shoots with: 0x800..0x806, 0x811, 0x814 and 0x815.
+[[nodiscard]] constexpr bool IsBowCode(std::int32_t code) noexcept
+{
+    return (code >= FirstCodeOf(ItemGroup::Bows) && code < ItemCodes::Bolt) || code == ItemCodes::CelestialBow ||
+           code == ItemCodes::ArrowViperBow || code == ItemCodes::SylphWindBow;
+}
+
+[[nodiscard]] constexpr bool IsBowModel(std::int32_t model) noexcept
+{
+    return IsBowCode(model - FirstItemModel);
+}
+
+// The crossbows the right hand shoots with: 0x808..0x80e, 0x810 and 0x812..0x9ff.
+[[nodiscard]] constexpr bool IsCrossbowCode(std::int32_t code) noexcept
+{
+    return (code >= ItemCodes::Crossbow && code < ItemCodes::Arrow) || code == ItemCodes::SaintCrossbow ||
+           (code >= ItemCodes::DivineCrossbowOfArchangel && IsCodeIn(ItemGroup::Bows, code));
+}
+
+[[nodiscard]] constexpr bool IsCrossbowModel(std::int32_t model) noexcept
+{
+    return IsCrossbowCode(model - FirstItemModel);
+}
+
+// The older checks' crossbows: the group from the Crossbow on but the Arrows, so 0x811 too.
+[[nodiscard]] constexpr bool IsCrossbowOrLaterCode(std::int32_t code) noexcept
+{
+    return code >= ItemCodes::Crossbow && code != ItemCodes::Arrow && IsCodeIn(ItemGroup::Bows, code);
+}
+
+[[nodiscard]] constexpr bool IsCrossbowOrLaterModel(std::int32_t model) noexcept
+{
+    return IsCrossbowOrLaterCode(model - FirstItemModel);
+}
 } // namespace Client::Tables

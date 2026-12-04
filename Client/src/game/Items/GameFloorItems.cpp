@@ -23,6 +23,7 @@ namespace
 {
 namespace ItemModels = Tables::ItemModels;
 using Tables::FirstModelOf;
+using Tables::IsModelIn;
 using Tables::ItemCode;
 using Tables::ItemGroup;
 using Tables::ModelOf;
@@ -41,12 +42,11 @@ bool SettleTheFirstTypes(Kernel::FloorItemState& item)
         item.angles.x = 90;
     else if (Between(type, FirstModelOf(ItemGroup::Maces), FirstModelOf(ItemGroup::Shields)))
         item.angles.y = 270;
-    else if (Between(type, FirstModelOf(ItemGroup::Shields), FirstModelOf(ItemGroup::Helms)))
+    else if (IsModelIn(ItemGroup::Shields, type))
         item.angles = {0, 270, 225};
     else if (Between(type, FirstModelOf(ItemGroup::Armors), FirstModelOf(ItemGroup::Boots)))
         item.angles.x = 270;
-    else if (Between(type, FirstModelOf(ItemGroup::Wings), FirstModelOf(ItemGroup::Helpers)) ||
-             type == ItemModels::MagicBox06 || type == ItemModels::MagicBox07)
+    else if (IsModelIn(ItemGroup::Wings, type) || type == ItemModels::MagicBox06 || type == ItemModels::MagicBox07)
         item.angles = {270, 0, 45};
     else if (Between(type, ModelOf(ItemCode(ItemGroup::Potions, 32)), ModelOf(ItemCode(ItemGroup::Potions, 35))))
     {

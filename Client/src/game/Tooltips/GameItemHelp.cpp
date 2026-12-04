@@ -40,6 +40,7 @@ namespace
 {
 namespace Codes = Tables::ItemCodes;
 using Tables::FirstCodeOf;
+using Tables::IsCodeIn;
 using Tables::ItemGroup;
 
 // 0x5b089c..0x5b0944: the arrows and the bolts close the help; the type ranges.
@@ -101,9 +102,9 @@ std::optional<ItemKind> KindOf(std::int32_t item, std::int32_t screenWidth)
 {
     if (item >= 0 && item < FirstCodeOf(ItemGroup::Staffs))
         return ItemKind{.kind = 1, .dividend = 0x870};
-    if (item >= FirstCodeOf(ItemGroup::Staffs) && item < FirstCodeOf(ItemGroup::Shields))
+    if (IsCodeIn(ItemGroup::Staffs, item))
         return ItemKind{.kind = 2, .dividend = 0x708};
-    if (item >= FirstCodeOf(ItemGroup::Shields) && item < FirstCodeOf(ItemGroup::Helms))
+    if (IsCodeIn(ItemGroup::Shields, item))
         return ItemKind{.kind = 3, .dividend = 0x708};
     if (item >= FirstCodeOf(ItemGroup::Helms) && item < FirstCodeOf(ItemGroup::Wings))
         return ItemKind{.kind = 4, .dividend = 0x708};

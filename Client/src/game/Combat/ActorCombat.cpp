@@ -55,6 +55,9 @@ namespace
 {
 namespace ItemModels = Tables::ItemModels;
 using Tables::FirstModelOf;
+using Tables::IsBowModel;
+using Tables::IsCrossbowModel;
+using Tables::IsModelIn;
 using Tables::ItemGroup;
 
 constexpr std::uint16_t Uniria = static_cast<std::uint16_t>(ItemModels::HornOfUnilia);
@@ -71,18 +74,6 @@ using Maps::LastChaosCastleMap;
 int Signed(std::uint16_t model)
 {
     return static_cast<std::int16_t>(model);
-}
-// Group 4 indices 0 to 6, 17, 20 and 21 (MuMain's bows).
-bool IsLeftGroup4(int model)
-{
-    return (model >= FirstModelOf(ItemGroup::Bows) && model < ItemModels::Bolt) || model == ItemModels::CelestialBow ||
-           model == ItemModels::ArrowViperBow || model == ItemModels::SylphWindBow;
-}
-// Group 4 indices 8 to 14, 16 and 18 onward (MuMain's crossbows).
-bool IsRightGroup4(int model)
-{
-    return (model >= ItemModels::Crossbow && model < ItemModels::Arrow) || model == ItemModels::SaintCrossbow ||
-           (model >= ItemModels::DivineCrossbowOfArchangel && model < FirstModelOf(ItemGroup::Staffs));
 }
 // Groups 0 to 2 (0x212..0x811).
 bool IsMelee(int model)
@@ -129,9 +120,9 @@ std::uint8_t FenrirAttack(int right, int left)
 {
     if (right >= FirstModelOf(ItemGroup::Spears) && right < ItemModels::DoublePoleaxe)
         return 0x5f;
-    if (IsLeftGroup4(left))
+    if (IsBowModel(left))
         return 0x61;
-    if (IsRightGroup4(right))
+    if (IsCrossbowModel(right))
         return 0x5e;
     if (right == NoModel)
         return left == NoModel ? 0x56 : 0x60;
@@ -145,9 +136,9 @@ Core::Expected<std::uint8_t, std::string> RideAttack(int right, int left, const 
         return std::uint8_t{0x34};
     if (right >= ItemModels::DoublePoleaxe && right < FirstModelOf(ItemGroup::Bows))
         return std::uint8_t{0x35};
-    if (IsLeftGroup4(left))
+    if (IsBowModel(left))
         return std::uint8_t{0x36};
-    if (IsRightGroup4(right))
+    if (IsCrossbowModel(right))
         return std::uint8_t{0x37};
     if (right == NoModel)
         return std::uint8_t{0x32};
@@ -184,7 +175,7 @@ Core::Expected<std::uint8_t, std::string> GroundAttack(const Kernel::ActorState&
     }
     if (IsMelee(left))
         return static_cast<std::uint8_t>((context.random.Next() & 1) + 0x25);
-    if (right >= FirstModelOf(ItemGroup::Staffs) && right < FirstModelOf(ItemGroup::Shields))
+    if (IsModelIn(ItemGroup::Staffs, right))
     {
         const auto marked = IsMarked(right, context);
         if (!marked.HasValue())
@@ -194,12 +185,12 @@ Core::Expected<std::uint8_t, std::string> GroundAttack(const Kernel::ActorState&
     }
     if (right == ItemModels::Spear || right == ItemModels::DragonLance)
         return std::uint8_t{0x2a};
-    if (right >= FirstModelOf(ItemGroup::Spears) && right < FirstModelOf(ItemGroup::Bows))
+    if (IsModelIn(ItemGroup::Spears, right))
         return static_cast<std::uint8_t>(count % 3 + 0x2b);
     const bool noWings = actor.wings.model == Kernel::NoItemModel;
-    if (IsLeftGroup4(left))
+    if (IsBowModel(left))
         return noWings ? std::uint8_t{0x2e} : std::uint8_t{0x30};
-    if (IsRightGroup4(right))
+    if (IsCrossbowModel(right))
         return noWings ? std::uint8_t{0x2f} : std::uint8_t{0x31};
     return std::uint8_t{0x22};
 }
@@ -390,9 +381,9 @@ void PlayerAttackSound(const Kernel::ActorState& actor, const ActorCombatContext
     const auto requestSound = [&actor, &context](Audio::SoundId id) { context.world.RequestSound(id, actor.position); };
     const int left = Signed(actor.hands[1].model);
     const int right = Signed(actor.hands[0].model);
-    if (IsLeftGroup4(left))
+    if (IsBowModel(left))
         requestSound(Audio::SoundId{0x55});
-    else if (IsRightGroup4(right))
+    else if (IsCrossbowModel(right))
         requestSound(Audio::SoundId{0x56});
     else if (right >= ItemModels::BlueWingCrossbow && right < ItemModels::Arrow)
         requestSound(Sound::MagicSound);

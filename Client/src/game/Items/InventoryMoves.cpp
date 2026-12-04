@@ -67,6 +67,9 @@ namespace
 namespace Codes = Tables::ItemCodes;
 namespace ItemModels = Tables::ItemModels;
 using Tables::FirstCodeOf;
+using Tables::IsBowCode;
+using Tables::IsCrossbowCode;
+using Tables::IsCrossbowOrLaterCode;
 using Tables::ItemGroup;
 using Tables::LastCodeOf;
 
@@ -203,9 +206,6 @@ constexpr std::size_t ArrowsText = 251;
 constexpr std::size_t EquippedArrowsText = 250;
 
 // 0x5579e0 and 0x561840: the left-hand bows shoot arrows and the right-hand crossbows shoot bolts. −1, no cell.
-constexpr std::int32_t FirstBowOfTheLeft = FirstCodeOf(ItemGroup::Bows);
-constexpr std::int32_t LastBowOfTheLeft = Codes::ChaosNatureBow;
-constexpr std::array<std::int32_t, 3> LateBowsOfTheLeft{Codes::CelestialBow, Codes::ArrowViperBow, Codes::SylphWindBow};
 constexpr std::int32_t FirstCrossbow = Codes::Crossbow;
 constexpr std::int32_t LastCrossbow = Codes::AquaGoldCrossbow;
 constexpr std::int32_t FirstLateCrossbow = Codes::SaintCrossbow;
@@ -301,17 +301,6 @@ Core::Expected<void, std::string> Message(const InventoryServices& services, std
     return {};
 }
 
-bool IsABowOfTheLeft(std::int32_t hand)
-{
-    return InRange(hand, FirstBowOfTheLeft, LastBowOfTheLeft) ||
-           std::ranges::find(LateBowsOfTheLeft, hand) != LateBowsOfTheLeft.end();
-}
-
-bool IsACrossbow(std::int32_t hand)
-{
-    return InRange(hand, FirstCrossbow, LastCrossbow) || InRange(hand, FirstLateCrossbow, LastLateCrossbow);
-}
-
 // 0x5579e0: the elf's arrow cell. With the own record open it reads the class and both hands and closes it (3848
 // rand() if left with no accesses); with another class, −1. It looks for the arrows (0x80f) with a bow on the left;
 // otherwise, the bolts (0x807) with a crossbow on the right. It walks the inventory grid from column 7 to 0 and, in
@@ -333,9 +322,9 @@ Core::Expected<std::int32_t, std::string> FindTheArrows(const InventoryMoveConte
         left = Signed(record.equipment[LeftHandSlot].id);
     }
     std::optional<std::uint16_t> wanted;
-    if (IsABowOfTheLeft(left))
+    if (IsBowCode(left))
         wanted = Arrows;
-    else if (IsACrossbow(right))
+    else if (IsCrossbowOrLaterCode(right))
         wanted = Bolts;
     const auto& cells = world.Inventory().cells;
     for (std::int32_t column = Columns - 1; column >= 0; --column)
@@ -419,7 +408,7 @@ Core::Expected<void, std::string> UpdateTheArrows(const InventoryMoveContext& co
     const Kernel::OwnCharacterRecord& record = world.OwnCharacter();
     const std::int32_t right = HandAfterTheClose(context, record.equipment[RightHandSlot].id, RightHandOffset);
     const std::int32_t left = HandAfterTheClose(context, record.equipment[LeftHandSlot].id, LeftHandOffset);
-    if (IsABowOfTheLeft(left) && right == EmptyHand)
+    if (IsBowCode(left) && right == EmptyHand)
         return EquipTheArrows(context, found.Value(), static_cast<std::uint8_t>(RightHandSlot), "0x561b99");
     if (InRange(right, FirstCrossbow, LastCrossbow) ||
         (InRange(right, FirstLateCrossbow, LastLateCrossbow) && left == EmptyHand))
@@ -1382,9 +1371,7 @@ Core::Expected<bool, std::string> CheckTheArrows(const InventoryMoveContext& con
         left = Signed(world.OwnCharacter().equipment[LeftHandSlot].id);
     }
     // 0x561d27..0x561d59: 0x811 is not a crossbow here (it is in 0x561840).
-    constexpr std::int32_t SecondBowOfTheLeft = Codes::CelestialBow;
-    const bool crossbow = InRange(right, FirstCrossbow, LastCrossbow) || right == FirstLateCrossbow ||
-                          InRange(right, SecondBowOfTheLeft + 1, LastLateCrossbow);
+    const bool crossbow = IsCrossbowCode(right);
     std::size_t ammunitionSlot = 0;
     std::int32_t ammunition = 0;
     std::uint16_t wanted = 0;
@@ -1394,7 +1381,7 @@ Core::Expected<bool, std::string> CheckTheArrows(const InventoryMoveContext& con
         ammunition = left;
         wanted = Bolts;
     }
-    else if (IsABowOfTheLeft(left))
+    else if (IsBowCode(left))
     {
         ammunitionSlot = RightHandSlot;
         ammunition = right;

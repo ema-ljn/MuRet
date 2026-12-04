@@ -50,8 +50,9 @@ namespace Client::Hero
 {
 namespace
 {
-namespace Codes = Tables::ItemCodes;
-using Tables::FirstCodeOf;
+using Tables::IsBowCode;
+using Tables::IsCodeIn;
+using Tables::IsCrossbowCode;
 using Tables::ItemGroup;
 
 constexpr std::uint8_t ArrivalAttack = 3;
@@ -98,13 +99,11 @@ float AttackRange(const Kernel::ActorState& hero, const HeroArrivalContext& cont
         right = std::bit_cast<std::int16_t>(world.OwnCharacter().equipment[0].id);
     }
     float range = 1.8f;
-    if (right >= FirstCodeOf(ItemGroup::Spears) && right < FirstCodeOf(ItemGroup::Bows))
+    if (IsCodeIn(ItemGroup::Spears, right))
         range = 2.2f;
-    if ((right >= Codes::Crossbow && right < Codes::Arrow) || right == Codes::SaintCrossbow ||
-        (right >= Codes::DivineCrossbowOfArchangel && right < FirstCodeOf(ItemGroup::Staffs)))
+    if (IsCrossbowCode(right))
         range = 6.0f;
-    if ((left >= FirstCodeOf(ItemGroup::Bows) && left < Codes::Bolt) || left == Codes::CelestialBow ||
-        left == Codes::ArrowViperBow || left == Codes::SylphWindBow)
+    if (IsBowCode(left))
         range = 6.0f;
     if (hero.word376 == 9)
         range = 7.0f;

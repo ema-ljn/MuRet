@@ -25,7 +25,9 @@ namespace Client::Player
 namespace
 {
 namespace Codes = Tables::ItemCodes;
-using Tables::FirstCodeOf;
+using Tables::IsBowCode;
+using Tables::IsCodeIn;
+using Tables::IsCrossbowCode;
 using Tables::ItemGroup;
 using Tables::LastCodeOf;
 
@@ -44,12 +46,9 @@ bool InRange(std::int32_t type, std::int32_t first, std::int32_t last)
 // left in its own, the right empty or from 0xa00 to 0xbff.
 bool UsesSecondPair(std::int32_t right, std::int32_t left)
 {
-    if (InRange(right, Codes::Crossbow, Codes::AquaGoldCrossbow) || right == Codes::SaintCrossbow ||
-        InRange(right, Codes::DivineCrossbowOfArchangel, LastCodeOf(ItemGroup::Bows)))
+    if (IsCrossbowCode(right))
         return false;
-    return InRange(left, FirstCodeOf(ItemGroup::Bows), Codes::ChaosNatureBow) || left == Codes::CelestialBow ||
-           left == Codes::ArrowViperBow || left == Codes::SylphWindBow || right == -1 ||
-           InRange(right, FirstCodeOf(ItemGroup::Staffs), LastCodeOf(ItemGroup::Staffs));
+    return IsBowCode(left) || right == -1 || IsCodeIn(ItemGroup::Staffs, right);
 }
 
 // An arrow's or a bolt's level, (+4 & 0x78) at 8 or more.
@@ -124,9 +123,8 @@ OwnAttackDamage AttackDamageOf(const Kernel::OwnCharacterRecord& own, Kernel::Ch
             damage.max = FiftyFivePercent(own.word52) + FiftyFivePercent(own.word56);
         }
     }
-    else if (heroClass == Kernel::CharacterClass::Elf &&
-             InRange(right, FirstCodeOf(ItemGroup::Bows), LastCodeOf(ItemGroup::Bows)) &&
-             InRange(left, FirstCodeOf(ItemGroup::Bows), LastCodeOf(ItemGroup::Bows)) &&
+    else if (heroClass == Kernel::CharacterClass::Elf && IsCodeIn(ItemGroup::Bows, right) &&
+             IsCodeIn(ItemGroup::Bows, left) &&
              ((left == Codes::Bolt && HasLevel(*leftItem)) || (right == Codes::Arrow && HasLevel(*rightItem))))
     {
         damage.highlighted = true;

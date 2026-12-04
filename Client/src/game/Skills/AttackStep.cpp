@@ -48,7 +48,7 @@ namespace Client::Skills
 namespace
 {
 namespace Codes = Tables::ItemCodes;
-using Tables::FirstCodeOf;
+using Tables::IsCodeIn;
 using Tables::ItemGroup;
 
 using Crt::CrtRandom;
@@ -207,8 +207,7 @@ void PlayTheStrikeSound(const Kernel::ActorState& actor, const Actors::Character
             left = &context.world.Cursor().item;
     }
     // 0x5052b5..0x505337: both from 0x800 to 0x9ff, 0x4b; otherwise 0x46; plus rand() & 3 (signed, 0x80000003).
-    const auto tiro = [](std::int32_t type)
-    { return type >= FirstCodeOf(ItemGroup::Bows) && type < FirstCodeOf(ItemGroup::Staffs); };
+    const auto tiro = [](std::int32_t type) { return IsCodeIn(ItemGroup::Bows, type); };
     const std::int32_t base = tiro(TypeOf(*right)) && tiro(TypeOf(*left)) ? 0x4b : 0x46;
     const auto sound = static_cast<std::int32_t>(context.random.Next() & 3) + base;
     // 0x505312/0x505337: the origin is o, even though the hands are the own record's.

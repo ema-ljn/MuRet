@@ -40,8 +40,8 @@ namespace Client::Actors
 namespace
 {
 namespace ItemModels = Tables::ItemModels;
-using Tables::FirstModelOf;
-using Tables::ItemGroup;
+using Tables::IsBowModel;
+using Tables::IsCrossbowModel;
 
 // What changes the action on the pet (+0x318) and in the left hand (+0x2d8).
 constexpr std::uint16_t Fenrir = static_cast<std::uint16_t>(ItemModels::HornOfDoom);
@@ -131,20 +131,6 @@ bool Contains(std::span<const int> models, int model)
     return std::ranges::find(models, model) != models.end();
 }
 
-// On the right, indices 8 to 14, 16 and from 18 on of group 4 (0x4f2d2f..0x4f2d51; MuMain's crossbows).
-bool IsRightGroup4(int model)
-{
-    return (model >= ItemModels::Crossbow && model < ItemModels::Arrow) || model == ItemModels::SaintCrossbow ||
-           (model >= ItemModels::DivineCrossbowOfArchangel && model < FirstModelOf(ItemGroup::Staffs));
-}
-
-// On the left, indices 0 to 6, 17, 20 and 21 of group 4 (0x4f2d05..0x4f2d2d; MuMain's bows).
-bool IsLeftGroup4(int model)
-{
-    return (model >= FirstModelOf(ItemGroup::Bows) && model < ItemModels::Bolt) || model == ItemModels::CelestialBow ||
-           model == ItemModels::ArrowViperBow || model == ItemModels::SylphWindBow;
-}
-
 bool IsFlyingMap(Maps::MapId map)
 {
     return map == AtlansMap || (map >= FirstKalimaMap && map <= LastKalimaMap) || map == SeventhKalimaMap;
@@ -206,11 +192,11 @@ Core::Expected<std::uint8_t, std::string> GroundStand(const Kernel::ActorState& 
     {
         return ByMark(right, items, MarkedGroup3Or5Stand);
     }
-    if (IsLeftGroup4(left))
+    if (IsBowModel(left)) // 0x4f2d05..0x4f2d2d
     {
         return LeftGroup4Stand;
     }
-    return IsRightGroup4(right) ? RightGroup4Stand : UnarmedFor(actor);
+    return IsCrossbowModel(right) ? RightGroup4Stand : UnarmedFor(actor); // 0x4f2d2f..0x4f2d51
 }
 
 // 0x4f228c..0x4f22f6: Fenrir outside the safe zone, by both hands.
@@ -298,7 +284,7 @@ Core::Expected<std::optional<std::uint8_t>, std::string> ChooseStand(Kernel::Act
     }
     if (flying.Value())
     {
-        return std::optional{IsRightGroup4(Signed(actor.hands[0].model)) ? FlyingRightGroup4Stand : FlyingStand};
+        return std::optional{IsCrossbowModel(Signed(actor.hands[0].model)) ? FlyingRightGroup4Stand : FlyingStand};
     }
     const auto ground = GroundStand(actor, context.map, context.items);
     if (!ground.HasValue())

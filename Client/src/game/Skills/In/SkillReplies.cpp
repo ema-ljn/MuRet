@@ -48,8 +48,8 @@ namespace Client::Skills::In
 namespace
 {
 namespace ItemModels = Tables::ItemModels;
-using Tables::FirstModelOf;
-using Tables::ItemGroup;
+using Tables::IsBowModel;
+using Tables::IsCrossbowModel;
 
 // 0x5110d0 with nobody holding the key.
 constexpr std::size_t NoActor = 400;
@@ -167,11 +167,9 @@ Core::Expected<void, std::string> ActByTheHands(Kernel::ActorState& actor, const
     const auto right = static_cast<std::int16_t>(actor.hands[0].model);
     const bool winged = Kernel::BaseClassOf(actor.characterClass) == Kernel::CharacterClass::Elf &&
                         actor.wings.model != Kernel::NoItemModel;
-    if ((left >= FirstModelOf(ItemGroup::Bows) && left < ItemModels::Bolt) || left == ItemModels::CelestialBow ||
-        left == ItemModels::ArrowViperBow || left == ItemModels::SylphWindBow)
+    if (IsBowModel(left))
         return Act(actor, winged ? actions.leftWinged : actions.left, resources);
-    if ((right >= ItemModels::Crossbow && right < ItemModels::Arrow) || right == ItemModels::SaintCrossbow ||
-        (right >= ItemModels::DivineCrossbowOfArchangel && right < FirstModelOf(ItemGroup::Staffs)))
+    if (IsCrossbowModel(right))
         return Act(actor, winged ? actions.rightWinged : actions.right, resources);
     return {};
 }

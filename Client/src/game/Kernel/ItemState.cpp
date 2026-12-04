@@ -17,6 +17,7 @@ namespace
 {
 namespace Codes = Tables::ItemCodes;
 using Tables::FirstCodeOf;
+using Tables::IsCodeIn;
 using Tables::ItemGroup;
 using Tables::LastCodeOf;
 
@@ -507,9 +508,8 @@ void LateWeaponOptions(ItemState& item, std::uint8_t b, const std::uint16_t& con
     {
         AppendTag(item, 0x5c);
     }
-    const bool alternate = InRange(id, FirstCodeOf(ItemGroup::Staffs), LastCodeOf(ItemGroup::Staffs)) ||
-                           item.id == Codes::PendantOfLightning || item.id == Codes::PendantOfIce ||
-                           item.id == Codes::PendantOfWater;
+    const bool alternate = IsCodeIn(ItemGroup::Staffs, id) || item.id == Codes::PendantOfLightning ||
+                           item.id == Codes::PendantOfIce || item.id == Codes::PendantOfWater;
     if ((b & ContextWordBit) != 0)
     {
         AppendOption(item, alternate ? 0x5f : 0x5d, contextWord / 20u);

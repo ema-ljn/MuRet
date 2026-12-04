@@ -33,6 +33,9 @@ namespace
 {
 namespace ItemModels = Tables::ItemModels;
 using Tables::FirstModelOf;
+using Tables::IsBowModel;
+using Tables::IsCrossbowModel;
+using Tables::IsModelIn;
 using Tables::ItemGroup;
 
 constexpr std::uint8_t RunThreshold = 40;
@@ -90,18 +93,6 @@ int Signed(std::uint16_t model)
     return static_cast<std::int16_t>(model);
 }
 
-bool RightBow(int model)
-{
-    return (model >= ItemModels::Crossbow && model < ItemModels::Arrow) || model == ItemModels::SaintCrossbow ||
-           (model >= ItemModels::DivineCrossbowOfArchangel && model < FirstModelOf(ItemGroup::Staffs));
-}
-
-bool LeftBow(int model)
-{
-    return (model >= FirstModelOf(ItemGroup::Bows) && model < ItemModels::Bolt) || model == ItemModels::CelestialBow ||
-           model == ItemModels::ArrowViperBow || model == ItemModels::SylphWindBow;
-}
-
 Core::Expected<bool, std::string> Marked(int model, const Tables::ItemTable* items)
 {
     if (items == nullptr)
@@ -152,7 +143,7 @@ Core::Expected<std::uint8_t, std::string> GroundAction(const Kernel::ActorState&
         return MarkedAction(right, context.stop.items, running,
                             static_cast<std::uint8_t>(special ? (running ? 0x8c : 0x8b) : (running ? 0x19 : 0x10)));
     }
-    if (right >= FirstModelOf(ItemGroup::Staffs) && right < FirstModelOf(ItemGroup::Shields))
+    if (IsModelIn(ItemGroup::Staffs, right))
     {
         return MarkedAction(right, context.stop.items, running, static_cast<std::uint8_t>(running ? 0x1a : 0x12));
     }
@@ -161,15 +152,15 @@ Core::Expected<std::uint8_t, std::string> GroundAction(const Kernel::ActorState&
     {
         return std::uint8_t{0x11};
     }
-    if (right >= FirstModelOf(ItemGroup::Spears) && right < FirstModelOf(ItemGroup::Bows))
+    if (IsModelIn(ItemGroup::Spears, right))
     {
         return static_cast<std::uint8_t>(running ? 0x1a : 0x12);
     }
-    if (LeftBow(left))
+    if (IsBowModel(left))
     {
         return static_cast<std::uint8_t>(running ? 0x1b : 0x13);
     }
-    return RightBow(right) ? static_cast<std::uint8_t>(running ? 0x1c : 0x14) : unarmed;
+    return IsCrossbowModel(right) ? static_cast<std::uint8_t>(running ? 0x1c : 0x14) : unarmed;
 }
 
 // The helpers 0x4e9f50/0x4e9da0 keep the bow and crossbow sentinels before looking at the class.
@@ -239,7 +230,7 @@ Core::Expected<std::optional<std::uint8_t>, std::string> ChooseAction(const Kern
     }
     if (actor.wings.model != Kernel::NoItemModel && !safe)
     {
-        return chosen(RightBow(Signed(actor.hands[0].model)) ? 0x1f : 0x1e);
+        return chosen(IsCrossbowModel(Signed(actor.hands[0].model)) ? 0x1f : 0x1e);
     }
     if (!safe && IsSwimmingMap(context.stop.map))
     {

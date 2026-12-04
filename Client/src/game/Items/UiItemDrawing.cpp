@@ -52,6 +52,8 @@ namespace Codes = Tables::ItemCodes;
 namespace ItemModels = Tables::ItemModels;
 using Tables::FirstCodeOf;
 using Tables::FirstModelOf;
+using Tables::IsCodeIn;
+using Tables::IsModelIn;
 using Tables::ItemCode;
 using Tables::ItemGroup;
 using Tables::ModelOf;
@@ -99,7 +101,7 @@ std::optional<AnchorFactors> AnchorFactorsOf(std::int32_t type, std::uint32_t le
         return AnchorFactors{F80, F85};
     if (type >= FirstCodeOf(ItemGroup::Axes) && type < FirstCodeOf(ItemGroup::Spears))
         return type == Codes::DivineScepterOfArchangel ? AnchorFactors{F60, F50} : AnchorFactors{F80, F70};
-    if (type >= FirstCodeOf(ItemGroup::Spears) && type < FirstCodeOf(ItemGroup::Bows))
+    if (IsCodeIn(ItemGroup::Spears, type))
         return AnchorFactors{F60, F65};
     if (type == Codes::CelestialBow)
         return AnchorFactors{F50, F50};
@@ -109,9 +111,9 @@ std::optional<AnchorFactors> AnchorFactorsOf(std::int32_t type, std::uint32_t le
         return AnchorFactors{F50, F55};
     if (type >= Codes::Crossbow && type < FirstCodeOf(ItemGroup::Staffs))
         return AnchorFactors{F70, F70};
-    if (type >= FirstCodeOf(ItemGroup::Staffs) && type < FirstCodeOf(ItemGroup::Shields))
+    if (IsCodeIn(ItemGroup::Staffs, type))
         return AnchorFactors{F60, F55};
-    if (type >= FirstCodeOf(ItemGroup::Shields) && type < FirstCodeOf(ItemGroup::Helms))
+    if (IsCodeIn(ItemGroup::Shields, type))
     {
         if (type == Codes::GrandSoulShield)
             return AnchorFactors{F50, F70};
@@ -119,9 +121,9 @@ std::optional<AnchorFactors> AnchorFactorsOf(std::int32_t type, std::uint32_t le
             return AnchorFactors{F50, F90};
         return AnchorFactors{F50, F60};
     }
-    if (type >= FirstCodeOf(ItemGroup::Helms) && type < FirstCodeOf(ItemGroup::Armors))
+    if (IsCodeIn(ItemGroup::Helms, type))
         return AnchorFactors{F50, F80};
-    if (type >= FirstCodeOf(ItemGroup::Armors) && type < FirstCodeOf(ItemGroup::Pants))
+    if (IsCodeIn(ItemGroup::Armors, type))
     {
         if (type == Codes::PadArmor || type == Codes::BoneArmor || type == Codes::ScaleArmor)
             return AnchorFactors{F50, F105};
@@ -186,7 +188,7 @@ std::optional<AnchorFactors> AnchorFactorsOf(std::int32_t type, std::uint32_t le
     default:
         break;
     }
-    if (type >= FirstCodeOf(ItemGroup::Helpers) && type < FirstCodeOf(ItemGroup::Potions))
+    if (IsCodeIn(ItemGroup::Helpers, type))
         return AnchorFactors{F50, F70};
     switch (type)
     {
@@ -345,7 +347,7 @@ Core::Expected<void, std::string> SetTheRecordAngles(std::int32_t model, const T
 bool SetTheJewelAngles(std::int32_t model, glm::vec3& position, glm::vec3& angles)
 {
     const auto set = [&angles](float x, float y, float z) { angles = glm::vec3(x, y, z); };
-    if (model >= FirstModelOf(ItemGroup::Shields) && model < FirstModelOf(ItemGroup::Helms))
+    if (IsModelIn(ItemGroup::Shields, model))
         set(270.0f, 270.0f, 0.0f);
     else if (model == ItemModels::HornOfDinorant || model == ItemModels::DarkHorse || model == ItemModels::Spirit)
         set(-90.0f, -90.0f, 0.0f);
@@ -452,9 +454,9 @@ float ScaleOf(std::int32_t model, std::int32_t& level, glm::vec3& position, glm:
             scale = Bits(0x3b7f9724u);
         else if (model < FirstModelOf(ItemGroup::Pants))
             scale = Bits(0x3b7f9724u);
-        else if (model >= FirstModelOf(ItemGroup::Gloves) && model < FirstModelOf(ItemGroup::Boots))
+        else if (IsModelIn(ItemGroup::Gloves, model))
             scale = Bits(0x3b79096cu);
-        else if (model >= FirstModelOf(ItemGroup::Pants) && model < FirstModelOf(ItemGroup::Gloves))
+        else if (IsModelIn(ItemGroup::Pants, model))
             scale = Bits(0x3b5844d0u);
         else if (model >= FirstModelOf(ItemGroup::Boots))
             scale = Bits(0x3b51b717u);
@@ -477,7 +479,7 @@ float ScaleOf(std::int32_t model, std::int32_t& level, glm::vec3& position, glm:
         return Bits(0x3ac49ba6u);
     if (model == ItemModels::JewelOfBlessPlus1 || model == ItemModels::JewelOfSoulPlus1)
         return Bits(0x3b83126fu);
-    if (model >= FirstModelOf(ItemGroup::Wings) && model < FirstModelOf(ItemGroup::Helpers))
+    if (IsModelIn(ItemGroup::Wings, model))
         return Bits(0x3b03126fu);
     if (model >= ModelOf(ItemCode(ItemGroup::Potions, 32)) && model <= ModelOf(ItemCode(ItemGroup::Potions, 34)))
     {
@@ -557,11 +559,11 @@ float ScaleOf(std::int32_t model, std::int32_t& level, glm::vec3& position, glm:
     default:
         break;
     }
-    if (model >= FirstModelOf(ItemGroup::Potions) && model < FirstModelOf(ItemGroup::Scrolls))
+    if (IsModelIn(ItemGroup::Potions, model))
         return Bits(0x3b656042u);
-    if (model >= FirstModelOf(ItemGroup::Spears) && model < FirstModelOf(ItemGroup::Bows))
+    if (IsModelIn(ItemGroup::Spears, model))
         return Bits(0x3aebedfau);
-    if (model >= FirstModelOf(ItemGroup::Staffs) && model < FirstModelOf(ItemGroup::Shields))
+    if (IsModelIn(ItemGroup::Staffs, model))
         return Bits(0x3b102de0u);
     switch (model)
     {

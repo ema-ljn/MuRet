@@ -176,7 +176,7 @@ int ItemLevel(std::uint16_t model, int level)
     if (model == 0x1a21 || model == 0x1a30 || model == 0x1a31 || model == 0x1e1f || model == 0x1e20 ||
         model == 0x1e22 || model == 0x1e28 || model == 0x1c15 || model == 0x1c1c || model == 0x1e2b ||
         model == 0x1e2c || model == 0x1e31 || model == 0x223a || model == 0x223b || model == 0x2243 ||
-        model == 0x2249 || model == 0x1e1e)
+        model == 0x2249 || model == Tables::ItemModels::Heart)
         return 8;
     if (model == 0x1e23 || model == 0x1e24 || model == 0x1e25)
         return level * 2;

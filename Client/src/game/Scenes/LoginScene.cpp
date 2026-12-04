@@ -10,7 +10,6 @@
 #include "Assets/FaunaModels.h"
 #include "WorldObjects/WorldObjectsState.h"
 
-#include "Kernel/LoopTiming.h"
 #include "Maps/MapId.h"
 #include "Music/Tracks.h"
 #include "Audio/Playback.h"
@@ -1608,7 +1607,8 @@ void LoginScene::OpenTheOptions()
 void LoginScene::StepTheWindow(Ui::NewUiWindow& window, Ui::NewUiTurn turn, const Input::InputState& input)
 {
     // The original passes each window the frame's milliseconds; MuRet, the step's (Q-C490).
-    constexpr double StepMs = std::chrono::duration<double, std::milli>(Kernel::LogicStep).count();
+    const double stepMs =
+        std::chrono::duration<double, std::milli>(CharacterWorld().Time().Length()).count(); // 0x65fc30
     if (&window == &m_notice)
     {
         if (const std::optional<Ui::NoticeId> closed = m_notice.Step(input, m_screen, turn))
@@ -1618,7 +1618,7 @@ void LoginScene::StepTheWindow(Ui::NewUiWindow& window, Ui::NewUiTurn turn, cons
     }
     else if (&window == &m_escape)
     {
-        if (const std::optional<FrontEnd::EscapeWindowEvent> event = m_escape.Step(input, m_screen, StepMs, turn))
+        if (const std::optional<FrontEnd::EscapeWindowEvent> event = m_escape.Step(input, m_screen, stepMs, turn))
         {
             OnEscapeEvent(*event);
         }
@@ -1626,7 +1626,7 @@ void LoginScene::StepTheWindow(Ui::NewUiWindow& window, Ui::NewUiTurn turn, cons
     else if (&window == &m_options)
     {
         if (const std::optional<FrontEnd::OptionsEvent> event =
-                m_options.Step(input, m_screen, StepMs,
+                m_options.Step(input, m_screen, stepMs,
                                Hud::OptionsSettingsOf(CharacterWorld(), CharacterWorld().States().chat), turn))
         {
             OnOptionsEvent(*event);
@@ -1656,7 +1656,7 @@ void LoginScene::StepTheWindow(Ui::NewUiWindow& window, Ui::NewUiTurn turn, cons
     }
     else if (&window == &m_credits)
     {
-        FollowTheCredits(m_credits.Step(input, m_screen, StepMs, turn));
+        FollowTheCredits(m_credits.Step(input, m_screen, stepMs, turn));
     }
 }
 

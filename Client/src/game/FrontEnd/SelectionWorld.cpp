@@ -38,6 +38,7 @@
 #include "Kernel/WorldMap.h"
 #include "WorldObjects/WorldObjectsDrawing.h"
 #include "Particles/SpriteDrawing.h"
+#include "Kernel/StepTime.h"
 #include "Kernel/WorldState.h"
 #include "Effects/CharacterEffectSteps.h"
 #include "Effects/GameModelEffects.h"
@@ -253,15 +254,20 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
                                                         .heroZ = world.Hero().position.z,
                                                         .cameraShake = nullptr,
                                                         .attributes = terrain.attributes.get()};
-    const WorldObjects::AfterObjectStep collapse = [&collapseContext](Kernel::WorldObject& object)
-    { return Events::CollapseTheObject(object, collapseContext); };
+    // The collapse and its count run on the 40 ms marks, as the game's (0x6061c0).
+    const bool referenceStep = world.Time().ReferenceStep(); // 0x6061c0
+    WorldObjects::AfterObjectStep collapse;
+    if (referenceStep)
+        collapse = [&collapseContext](Kernel::WorldObject& object)
+        { return Events::CollapseTheObject(object, collapseContext); };
     // Without a seen object (before the first draw that reaches 0x6046a0), 0x606560 steps none of them: what
     // remains is the collapse with the live ones and the count (0x606610).
     if (std::ranges::none_of(objects, [](const Kernel::WorldObject& object) { return object.alive && object.seen; }))
     {
         if (auto walked = WorldObjects::WalkTheObjectSectors(objects, {}, collapse); !walked.HasValue())
             return Core::Unexpected(walked.Error() + ", en la selección");
-        Events::CountDownTheObjectCollapse(world.ObjectCollapse());
+        if (referenceStep)
+            Events::CountDownTheObjectCollapse(world.ObjectCollapse());
         return {};
     }
     const auto map = static_cast<std::uint8_t>(world.CurrentMap());
@@ -270,13 +276,15 @@ Core::Expected<void, std::string> SelectionWorld::StepObjects(Kernel::WorldState
                                             .dynamicLighting = &dynamicLighting,
                                             .particles = &world.Particles(),
                                             .sound = [&world](Audio::SoundId id) { world.RequestSound(id); },
-                                            .modelState = &states.objects.modelState};
+                                            .modelState = &states.objects.modelState,
+                                            .time = &world.Time()};
     if (auto stepped = WorldObjects::StepGameWorldObjects(objects, map, m_models, random, globals, {}, collapse);
         !stepped.HasValue())
     {
         return Core::Unexpected(stepped.Error() + ", en la selección");
     }
-    Events::CountDownTheObjectCollapse(world.ObjectCollapse());
+    if (referenceStep)
+        Events::CountDownTheObjectCollapse(world.ObjectCollapse());
     return {};
 }
 

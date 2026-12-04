@@ -10,7 +10,6 @@
 #include "Ui/GameUiState.h"
 #include <span>
 
-#include "Kernel/LoopTiming.h"
 #include "Session/ModuleStates.h"
 #include "Session/ServerSession.h"
 #include "FrontEnd/LoginFlow.h"
@@ -85,6 +84,7 @@
 #include "Camera/TerrainPolygonFrame.h"
 #include "Assets/TextureSets.h"
 #include "Session/RuntimeStates.h"
+#include "Kernel/StepTime.h"
 #include "Kernel/WorldState.h"
 #include "Terrain/DynamicWorldLight.h"
 #include "Data/Terrain/TerrainLight.h"
@@ -302,6 +302,7 @@ Core::Expected<void, std::string> CharacterSelectScene::Enter()
     m_previewDrawFrames = {};
     m_previewCamera = FrontEnd::PreviewCamera();
     m_steps = 0;
+    m_mouseClock = {};
     m_charactersPrepared = false;
     CameraInputState().scene = Terrain::CullingScene::CharacterSelect;
     if (m_context.selection != nullptr)
@@ -906,7 +907,7 @@ StageResult CharacterSelectScene::StepTheScene(StepFrame& step)
 // 0x637cb2 → 0x6342c0 comes before the wind and the counter of 0x637cec/0x637f91.
 StageResult CharacterSelectScene::BlowTheClothWind(StepFrame& /*step*/)
 {
-    if (m_context.cloth != nullptr)
+    if (m_context.cloth != nullptr && Time().ReferenceStep()) // 0x637cec
         Models::StepTheClothWorld(*m_context.cloth);
     return FrameFlow::Next;
 }
@@ -988,6 +989,7 @@ StageResult CharacterSelectScene::LightTheTerrain(StepFrame& /*step*/)
 StageResult CharacterSelectScene::StepTheCharacters(StepFrame& step)
 {
     ++m_steps;
+    m_mouseClock += Time().Length(); // 0x640940
     SyncTheCharacters();
     if (!PrepareTheCharacters())
         return FrameFlow::EndHere;
@@ -1036,8 +1038,7 @@ StageResult CharacterSelectScene::EnterOrEscape(StepFrame& step)
 // click and does not look for who is below, so the outline stays on the last one.
 StageResult CharacterSelectScene::FollowTheMouse(StepFrame& step)
 {
-    const auto now = Kernel::LogicStep * static_cast<std::int64_t>(m_steps);
-    const bool doubleClick = m_doubleClick.Step(step.input, now);
+    const bool doubleClick = m_doubleClick.Step(step.input, m_mouseClock);
     if (m_ui.HasTheMouse())
         return FrameFlow::Next;
     m_hovered = UnderTheMouse(step.input);
@@ -1074,7 +1075,7 @@ StageResult CharacterSelectScene::StepThePresentation(StepFrame& step)
         // What ends returns to the standing one (0x4fcb10), which in the selection is 3: since 3 repeats, it is the
         // current one, and SetAction changes nothing.
         static_cast<void>(Actors::StepCharacterAnimation(character.animation, character.appearance, m_models,
-                                                         Models::AnimationScene::CharacterSelect));
+                                                         Models::AnimationScene::CharacterSelect, Time()));
     }
     return FrameFlow::EndHere;
 }
@@ -1153,7 +1154,7 @@ StageResult CharacterSelectScene::FollowTheAnimations(StepFrame& /*step*/)
     {
         const Kernel::ActorState& actor = m_context.world->Actors()[character.slot];
         character.animation.body = actor.animation;
-        Actors::StepCharacterAttachments(character.animation, Actors::AppearanceOfActor(actor), m_models);
+        Actors::StepCharacterAttachments(character.animation, Actors::AppearanceOfActor(actor), m_models, Time());
     }
     return FrameFlow::Next;
 }
@@ -1161,7 +1162,7 @@ StageResult CharacterSelectScene::FollowTheAnimations(StepFrame& /*step*/)
 void CharacterSelectScene::StepTheWindows(const Input::InputState& input)
 {
     // The original passes each window the frame's milliseconds; MuRet, the step's (Q-C490).
-    constexpr double StepMs = std::chrono::duration<double, std::milli>(Kernel::LogicStep).count();
+    const double stepMs = std::chrono::duration<double, std::milli>(Time().Length()).count(); // 0x65fc30
     m_ui.Step(
         input, m_screen,
         [&](Ui::NewUiWindow& window, Ui::NewUiTurn turn)
@@ -1173,7 +1174,7 @@ void CharacterSelectScene::StepTheWindows(const Input::InputState& input)
             else if (&window == &m_escape)
             {
                 if (const std::optional<FrontEnd::EscapeWindowEvent> event =
-                        m_escape.Step(input, m_screen, StepMs, turn))
+                        m_escape.Step(input, m_screen, stepMs, turn))
                 {
                     OnEscapeEvent(*event);
                 }
@@ -1181,7 +1182,7 @@ void CharacterSelectScene::StepTheWindows(const Input::InputState& input)
             else if (&window == &m_options)
             {
                 if (const std::optional<FrontEnd::OptionsEvent> event =
-                        m_options.Step(input, m_screen, StepMs, CurrentOptions(), turn))
+                        m_options.Step(input, m_screen, stepMs, CurrentOptions(), turn))
                 {
                     OnOptionsEvent(*event);
                 }
@@ -1487,6 +1488,7 @@ StageResult CharacterSelectScene::PlaceTheCamera(DrawFrame& draw)
     draw.world = FrontEnd::WorldOf(Kernel::SceneId::CharacterSelect);
     draw.map = draw.world ? draw.world->map : 0;
     cameraInput.map = draw.map;
+    cameraInput.time = &Time();
     draw.camera = StepTheCameraAndTheTrapezoid(cameraInput, draw.canvas.frameClock);
     if (m_failure)
         return Core::Unexpected(*m_failure);
@@ -1750,6 +1752,7 @@ Actors::Drawing::DrawnCharacter CharacterSelectScene::DrawnCharacterOf(const Dra
     drawn.outlined = m_hovered == character.slot;
     drawn.cloth = &character.cloth;
     drawn.clothWorld = m_context.cloth;
+    drawn.time = &Time();
     drawn.map = draw.map;
     drawn.pace = OriginalFramePaceOf(m_context);
     HookThePoses(drawn, draw.poseCarry, actor);
@@ -1992,6 +1995,11 @@ void CharacterSelectScene::DrawTheBalloons(Render::Frame::SceneCanvas& canvas, c
     {
         m_failure = drawn.Error();
     }
+}
+
+const Kernel::StepTime& CharacterSelectScene::Time() const
+{
+    return m_context.world != nullptr ? m_context.world->Time() : Kernel::OriginalStepTime();
 }
 
 bool CharacterSelectScene::HasTheWorld() const

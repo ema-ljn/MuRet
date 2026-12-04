@@ -193,6 +193,11 @@ FrameSubsteps StepTime::EvenFrameSteps(int perOriginalFrame) const noexcept
             static_cast<float>(static_cast<double>(share) / static_cast<double>(FrameShare.denominator * count))};
 }
 
+Core::Duration StepTime::Length() const noexcept
+{
+    return StepLength(m_rate);
+}
+
 std::size_t StepTime::TailPoints(std::size_t originalPoints) const noexcept
 {
     if (AtTheOriginalRate())

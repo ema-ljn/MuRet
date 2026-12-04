@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <bit>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -243,6 +244,15 @@ TEST(StepTimeTest, TailsSpanTheSameTime)
     EXPECT_EQ(time.TailPoints(20), std::size_t{48});
     EXPECT_EQ(time.TailPoints(1), std::size_t{3});
     EXPECT_EQ(time.TailPoints(0), std::size_t{0});
+}
+
+// What the original advances by a clock in each step (a window's countdown): its 40 ms, or 1/60 s; a second's steps
+// add up to a second.
+TEST(StepTimeTest, AStepLastsItsShareOfASecond)
+{
+    EXPECT_EQ(StepTime(StepRate::Original).Length(), Client::Kernel::LogicStep);
+    const StepTime sixty(StepRate::Sixty);
+    EXPECT_NEAR(std::chrono::duration<double>(sixty.Length() * 60).count(), 1.0, 1e-6);
 }
 
 TEST(StepTimeTest, TheDefaultIsTheOriginalRate)

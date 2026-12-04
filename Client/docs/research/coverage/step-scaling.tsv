@@ -183,3 +183,35 @@ address	file	function	what	class	test
 0x634d0e	game/Scenes/LoginScene.cpp	LoginScene::StepTheEmbers	the embers (0x530490) with the world's time; their amounts are Leaves.cpp's rows	stage	-
 0x634d13	game/Scenes/LoginScene.cpp	LoginScene::StepTheCharacters	the characters (0x508f00) on the world, whose time CharacterStep.cpp's rows read	stage	-
 0x633920	game/Scenes/LoginScene.cpp	LoginScene::AdvanceTheRoutes	the routes' count, which the logo's light reads, on the 40 ms marks	hidden-counter	LoginSceneModelsTest.AtSixtyTheWindAndTheRoutesCountTheOriginalSteps
+0x63778c	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheScene	the scene's step (0x6342c0) with the new UI before it	stage	-
+0x637cec	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::BlowTheClothWind	the cloth's wind and the logic step count on the 40 ms marks	hidden-counter	CharacterSelectSceneTest.AtSixtyTheClothWindCountsTheOriginalSteps
+0x63778c	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheNewUi	the new UI's windows (0x65fc30), with the step's milliseconds	stage	CharacterSelectSceneTest.AtSixtyTheExitCountdownLastsFiveSeconds
+0x65fc30	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheWindows	the milliseconds each window adds per step: the Esc window's countdown (0x647d40), the options' sliders	rate	CharacterSelectSceneTest.AtSixtyTheExitCountdownLastsFiveSeconds
+0x0	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::NoticeTheSessionFailure	the session's failure notice, once	none	-
+0x6342e5	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::EnterWithTheList	world 54 and the bar, once the list arrives	none	-
+0x6342ea	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::LightTheTerrain	the light's copy and the waves, by the clock	none	-
+0x6342ef	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheCharacters	the characters' stages, with the double click's clock	stage	-
+0x640940	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheCharacters	the double click's clock per step	rate	CharacterSelectSceneTest.AtSixtyADoubleClickKeepsItsHalfSecond
+0x0	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::TakeTheReplies	the F3 replies and the bar's buttons	none	-
+0x634341	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::EnterOrEscape	Enter or Esc, once per press	none	-
+0x6344d3	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::FollowTheMouse	the choice under the mouse; its double click reads the clock StepTheCharacters advances	none	-
+0x0	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepThePresentation	without the world, the characters' animation with the original's time; CharacterAnimation.cpp's rows	stage	-
+0x6342ef	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheObjects	the 54's objects (0x606560) with the world's time; their amounts are WorldObjects.cpp's rows	stage	CharacterSelectSceneTest.AtSixtyTheObjectsAnimateAsFarEachSecond
+0x6342f4	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheHelpers	the helpers (0x445230) on the world, whose time HelperTable.cpp's rows read	stage	-
+0x6342f9	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheListCharacters	the characters (0x508f00) on the world, whose time CharacterStep.cpp's rows read	stage	-
+0x634303	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheNewFace	the NewFace (0x508ea0), as the characters	stage	-
+0x63430b	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheEffects	the model effects (0x52d220) and the joints (0x53c670), the game's	stage	-
+0x634315	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheParticles	the particles (0x5446e0), the game's	stage	-
+0x0	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::FollowTheAnimations	the wings and the pet by the step's length; CharacterAnimation.cpp's rows	stage	-
+0x6346ca	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::StepTheCameraAndTheTrapezoid	the camera (0x635ae0) with the world's time and the trapezoid (0x5fbb00), once per drawn frame; the camera's amounts are GameCamera.cpp's rows	stage	CharacterSelectSceneTest.AtSixtyTheCameraZoomsOutInTheOriginalsTime
+0x0	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::DrawTheMessages	an intermediate draw draws a copy of the HUD	none	-
+0x63e637	game/Scenes/CharacterSelectScene.cpp	CharacterSelectScene::DrawTheCreateWindow	the preview's camera and pose, rebuilt each drawn frame	none	-
+0x6061c0	game/FrontEnd/SelectionWorld.cpp	SelectionWorld::StepObjects	the collapse and its count on the 40 ms marks, as the game's	hidden-counter	-
+0x0	game/FrontEnd/SelectionWorld.cpp	SelectionWorld::BeginFrame	an intermediate draw projects on copies	none	-
+0x53c6a0	game/FrontEnd/SelectionWorld.cpp	SelectionWorld::DrawAfterCharacters	the joints' and the model effects' draws, whose drawn-frame work is Joints' and Effects' rows	stage	-
+0x63778c	game/Scenes/LoginScene.cpp	LoginScene::StepTheNewUi	the new UI's windows (0x65fc30), with the step's milliseconds	stage	LoginSceneSessionTest.AtSixtyTheExitCountdownLastsFiveSeconds
+0x65fc30	game/Scenes/LoginScene.cpp	LoginScene::StepTheWindow	the milliseconds each window adds per step: the Esc window's countdown (0x647d40), the options' sliders, the credits	rate	LoginSceneSessionTest.AtSixtyTheExitCountdownLastsFiveSeconds
+0x50ba30	game/Scenes/LoginScene.cpp	LoginScene::DrawTheCharacter	the character's items on the drawn frames, whose amounts are ItemDrawing.cpp's and GameItemGlowEffects.cpp's rows	stage	-
+0x0	game/Scenes/LoginScene.cpp	LoginScene::CopyTheTailSprites	an intermediate draw replays the last frame's sprites	none	-
+0x4ec200	game/Actors/CharacterAnimation.cpp	StepCharacterAnimation	the body's keys per step, without the world	rate	-
+0x50ba30	game/Actors/CharacterAnimation.cpp	StepCharacterAttachments	the wings' and the pet's time per step	rate	CharacterMotionAnimationTest.AtSixtyTheWingsTakeTheirKeysInTheOriginalsTime

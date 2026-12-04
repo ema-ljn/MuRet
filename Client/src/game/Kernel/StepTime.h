@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/IClock.h"
 #include "GameApi.h"
 #include "Kernel/LoopTiming.h"
 
@@ -66,6 +67,9 @@ public:
     // count on every step, each shortened so they simulate 16/45 of a frame (two of 8/9 for five). The motion stays
     // even and 3 s simulate the original's 64 frames.
     [[nodiscard]] FrameSubsteps EvenFrameSteps(int perOriginalFrame) const noexcept;
+    // The wall time a step stands for, for what the original advances by a clock in each step (a window's countdown):
+    // its 40 ms, or 1/60 s.
+    [[nodiscard]] Core::Duration Length() const noexcept;
     // A tail of `originalPoints`, one per step, spans the same time with × 12/5 of them, rounded up.
     [[nodiscard]] std::size_t TailPoints(std::size_t originalPoints) const noexcept;
 

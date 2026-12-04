@@ -21,6 +21,10 @@ namespace Client::Actors::In
 {
 namespace
 {
+namespace ItemModels = Tables::ItemModels;
+using Tables::FirstCodeOf;
+using Tables::ItemGroup;
+
 std::uint8_t ByteOf(std::span<const std::byte> bytes, std::size_t index)
 {
     return std::to_integer<std::uint8_t>(bytes[index]);
@@ -91,8 +95,8 @@ Core::Expected<void, std::string> ShowThePet(Kernel::WorldState& world, std::siz
                                              const IViewportHooks& hooks)
 {
     Kernel::ActorState& actor = world.Actors()[index];
-    constexpr std::uint16_t Dinorant = 0x1c15;
-    constexpr std::uint16_t GuardianAngelHelper = 0x1c12;
+    constexpr std::uint16_t Dinorant = static_cast<std::uint16_t>(ItemModels::HornOfDinorant);
+    constexpr std::uint16_t GuardianAngelHelper = static_cast<std::uint16_t>(ItemModels::GuardianAngel);
     constexpr std::uint16_t UniriaHelper = 0xc6;
     constexpr std::uint16_t DinorantHelper = 0x110;
     if (item.type == Protocol::Items::NoInventoryItem)
@@ -105,7 +109,7 @@ Core::Expected<void, std::string> ShowThePet(Kernel::WorldState& world, std::siz
     actor.pet.model = ModelOf(item.type);
     actor.previousHad1c15 = actor.pet.model == Dinorant;
     actor.pet.level = 0;
-    constexpr std::uint16_t FirstPet = 0x1a00;
+    constexpr std::uint16_t FirstPet = static_cast<std::uint16_t>(FirstCodeOf(ItemGroup::Helpers));
     std::uint16_t helper = 0;
     switch (item.type - FirstPet)
     {

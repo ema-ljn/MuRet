@@ -26,6 +26,8 @@ namespace Client::Actors
 {
 namespace
 {
+namespace ItemModels = Tables::ItemModels;
+
 // The slots of the own record it reads, 0x48 apart from the type at +0xb6c. It reads nothing from 9 to 11.
 constexpr std::size_t RightHandSlot = 0;
 constexpr std::size_t LeftHandSlot = 1;
@@ -47,7 +49,7 @@ using Tables::FirstBusyAction;
 using Tables::LastBusyAction;
 
 // The pet 0x511290 looks at in the previous word318.
-constexpr std::uint16_t HeightOffsetPet = 0x1c15;
+constexpr std::uint16_t HeightOffsetPet = static_cast<std::uint16_t>(ItemModels::HornOfDinorant);
 
 // The weapons 0x4053f0 sets on maps 18 to 23 by +0x1d4 & 7 (0x40540c..0x405472), with their
 // Item.bmd names: 0 16 (Sword of Destruction) in both hands of classes 1, 3 and 4, 4 19

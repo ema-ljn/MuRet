@@ -39,11 +39,15 @@ namespace Client::Actors
 {
 namespace
 {
+namespace ItemModels = Tables::ItemModels;
+using Tables::FirstModelOf;
+using Tables::ItemGroup;
+
 // What changes the action on the pet (+0x318) and in the left hand (+0x2d8).
-constexpr std::uint16_t Fenrir = 0x1c37;
-constexpr std::uint16_t DarkHorse = 0x1c16;
-constexpr std::array<std::uint16_t, 2> RidingPets = {0x1c14, 0x1c15};
-constexpr std::uint16_t Raven = 0x1c17;
+constexpr std::uint16_t Fenrir = static_cast<std::uint16_t>(ItemModels::HornOfDoom);
+constexpr std::uint16_t DarkHorse = static_cast<std::uint16_t>(ItemModels::DarkHorse);
+constexpr std::array<std::uint16_t, 2> RidingPets = {ItemModels::HornOfUnilia, ItemModels::HornOfDinorant};
+constexpr std::uint16_t Raven = static_cast<std::uint16_t>(ItemModels::DarkRaven);
 constexpr std::uint16_t WallCheckedModel = 0x172;
 
 // The standing actions (P-C14 c). The names say what picks them in 0x4f2250, not how they look.
@@ -88,9 +92,10 @@ constexpr Maps::MapId FirstArmedSafeMap = Maps::FirstBloodCastleMap;
 constexpr Maps::MapId LastArmedSafeMap = Maps::LastChaosCastleMap;
 
 // Those of groups 0 to 2 that, with the mark, go to 0x8a.
-constexpr std::array<int, 3> SpecialMarkedModels = {0x227, 0x229, 0x231};
+constexpr std::array<int, 3> SpecialMarkedModels = {ItemModels::DarkReignBlade, ItemModels::ExplosionBlade,
+                                                    ItemModels::RuneBlade};
 // 0x813 and 0x814, of group 3, go to 5 before the rest of the group.
-constexpr std::array<int, 2> Model813Pair = {0x813, 0x814};
+constexpr std::array<int, 2> Model813Pair = {ItemModels::Spear, ItemModels::DragonLance};
 
 // 0x41ed10 with Fenrir: 0x279 plus rand() & 1, with rand() % 3 at 0 first (0x4f3704..0x4f372c).
 constexpr std::int32_t FenrirSoundBase = 0x279;
@@ -129,13 +134,15 @@ bool Contains(std::span<const int> models, int model)
 // On the right, indices 8 to 14, 16 and from 18 on of group 4 (0x4f2d2f..0x4f2d51; MuMain's crossbows).
 bool IsRightGroup4(int model)
 {
-    return (model >= 0xa1a && model < 0xa21) || model == 0xa22 || (model >= 0xa24 && model < 0xc12);
+    return (model >= ItemModels::Crossbow && model < ItemModels::Arrow) || model == ItemModels::SaintCrossbow ||
+           (model >= ItemModels::DivineCrossbowOfArchangel && model < FirstModelOf(ItemGroup::Staffs));
 }
 
 // On the left, indices 0 to 6, 17, 20 and 21 of group 4 (0x4f2d05..0x4f2d2d; MuMain's bows).
 bool IsLeftGroup4(int model)
 {
-    return (model >= 0xa12 && model < 0xa19) || model == 0xa23 || model == 0xa26 || model == 0xa27;
+    return (model >= FirstModelOf(ItemGroup::Bows) && model < ItemModels::Bolt) || model == ItemModels::CelestialBow ||
+           model == ItemModels::ArrowViperBow || model == ItemModels::SylphWindBow;
 }
 
 bool IsFlyingMap(Maps::MapId map)

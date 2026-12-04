@@ -31,20 +31,24 @@ namespace Client::Actors
 {
 namespace
 {
+namespace ItemModels = Tables::ItemModels;
+using Tables::FirstModelOf;
+using Tables::ItemGroup;
+
 constexpr std::uint8_t RunThreshold = 40;
-constexpr std::uint16_t Fenrir = 0x1c37;
-constexpr std::uint16_t DarkHorse = 0x1c16;
-constexpr std::uint16_t Raven = 0x1c17;
-constexpr std::uint16_t FlyingMount = 0x1c15;
-constexpr std::uint16_t GroundMount = 0x1c14;
+constexpr std::uint16_t Fenrir = static_cast<std::uint16_t>(ItemModels::HornOfDoom);
+constexpr std::uint16_t DarkHorse = static_cast<std::uint16_t>(ItemModels::DarkHorse);
+constexpr std::uint16_t Raven = static_cast<std::uint16_t>(ItemModels::DarkRaven);
+constexpr std::uint16_t FlyingMount = static_cast<std::uint16_t>(ItemModels::HornOfDinorant);
+constexpr std::uint16_t GroundMount = static_cast<std::uint16_t>(ItemModels::HornOfUnilia);
 constexpr std::uint32_t SlowFlag = 2;
 constexpr Kernel::CharacterClass FirstRunningClass = Kernel::CharacterClass::MagicGladiator;
 constexpr Kernel::CharacterClass SecondRunningClass = Kernel::CharacterClass::DarkLord;
 constexpr std::uint8_t RunningPartLevel = 5;
 constexpr std::size_t Gloves = 3;
 constexpr std::size_t Boots = 4;
-constexpr std::uint16_t BowSentinel = 0xa19;
-constexpr std::uint16_t CrossbowSentinel = 0xa21;
+constexpr std::uint16_t BowSentinel = static_cast<std::uint16_t>(ItemModels::Bolt);
+constexpr std::uint16_t CrossbowSentinel = static_cast<std::uint16_t>(ItemModels::Arrow);
 constexpr std::int32_t FastFenrirCounter = 20;
 
 bool IsSwimmingMap(Maps::MapId map)
@@ -88,12 +92,14 @@ int Signed(std::uint16_t model)
 
 bool RightBow(int model)
 {
-    return (model >= 0xa1a && model < 0xa21) || model == 0xa22 || (model >= 0xa24 && model < 0xc12);
+    return (model >= ItemModels::Crossbow && model < ItemModels::Arrow) || model == ItemModels::SaintCrossbow ||
+           (model >= ItemModels::DivineCrossbowOfArchangel && model < FirstModelOf(ItemGroup::Staffs));
 }
 
 bool LeftBow(int model)
 {
-    return (model >= 0xa12 && model < 0xa19) || model == 0xa23 || model == 0xa26 || model == 0xa27;
+    return (model >= FirstModelOf(ItemGroup::Bows) && model < ItemModels::Bolt) || model == ItemModels::CelestialBow ||
+           model == ItemModels::ArrowViperBow || model == ItemModels::SylphWindBow;
 }
 
 Core::Expected<bool, std::string> Marked(int model, const Tables::ItemTable* items)
@@ -134,27 +140,28 @@ Core::Expected<std::uint8_t, std::string> GroundAction(const Kernel::ActorState&
     {
         return unarmed;
     }
-    if (right >= 0x212 && right < 0x812)
+    if (right >= FirstModelOf(ItemGroup::Swords) && right < FirstModelOf(ItemGroup::Spears))
     {
         // 0x4f3c7c: two weapons of these groups while running avoid reading Item.bmd.
-        if (running && left >= 0x212 && left < 0x812)
+        if (running && left >= FirstModelOf(ItemGroup::Swords) && left < FirstModelOf(ItemGroup::Spears))
         {
             return std::uint8_t{0x18};
         }
-        const bool special = right == 0x227 || right == 0x229 || right == 0x231;
+        const bool special = right == ItemModels::DarkReignBlade || right == ItemModels::ExplosionBlade ||
+                             right == ItemModels::RuneBlade;
         return MarkedAction(right, context.stop.items, running,
                             static_cast<std::uint8_t>(special ? (running ? 0x8c : 0x8b) : (running ? 0x19 : 0x10)));
     }
-    if (right >= 0xc12 && right < 0xe12)
+    if (right >= FirstModelOf(ItemGroup::Staffs) && right < FirstModelOf(ItemGroup::Shields))
     {
         return MarkedAction(right, context.stop.items, running, static_cast<std::uint8_t>(running ? 0x1a : 0x12));
     }
     // 0x4f3bca/0x4f3bd4: the second literal is 0xa14, not 0x814.
-    if (!running && (right == 0x813 || right == 0xa14))
+    if (!running && (right == ItemModels::Spear || right == ItemModels::ElvenBow))
     {
         return std::uint8_t{0x11};
     }
-    if (right >= 0x812 && right < 0xa12)
+    if (right >= FirstModelOf(ItemGroup::Spears) && right < FirstModelOf(ItemGroup::Bows))
     {
         return static_cast<std::uint8_t>(running ? 0x1a : 0x12);
     }

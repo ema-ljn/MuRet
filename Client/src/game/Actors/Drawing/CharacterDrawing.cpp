@@ -53,6 +53,8 @@ namespace Client::Actors::Drawing
 {
 namespace
 {
+namespace ItemModels = Tables::ItemModels;
+
 using Math::BoneTransform;
 using Models::ObjectState;
 
@@ -63,7 +65,7 @@ constexpr Render::ModelDrawState OutlineState{std::nullopt, Render::ModelBlend::
 constexpr Render::ModelDrawState ShadowState{std::nullopt, Render::ModelBlend::Shadow, true};
 constexpr Render::Color ShadowColor{0.0f, 0.0f, 0.0f, 1.0f};
 // With these pets, 0x50ba30 does not draw the shadow (the ridden ones).
-constexpr std::array<std::uint16_t, 2> PetsWithoutShadow{0x1c14, 0x1c15};
+constexpr std::array<std::uint16_t, 2> PetsWithoutShadow{ItemModels::HornOfUnilia, ItemModels::HornOfDinorant};
 
 Render::TextureSlot PassSlot(Models::ShinePass pass)
 {
@@ -592,9 +594,9 @@ std::optional<Render::TextureSlot> MeshSlotOf(Render::TextureSlot assigned, std:
 std::size_t HangingRandomCount(std::uint16_t model)
 {
     constexpr std::uint16_t Sword15 = 0x220;
-    constexpr std::uint16_t Staff08 = 0xc19;
-    constexpr std::uint16_t Staff06 = 0xc17;
-    constexpr std::uint16_t Shield15 = 0xe20;
+    constexpr std::uint16_t Staff08 = static_cast<std::uint16_t>(ItemModels::ChaosLightningStaff);
+    constexpr std::uint16_t Staff06 = static_cast<std::uint16_t>(ItemModels::LegendaryStaff);
+    constexpr std::uint16_t Shield15 = static_cast<std::uint16_t>(ItemModels::LegendaryShield);
     if (model == Sword15 || model == Staff08)
         return 1;
     if (model == Staff06 || model == Shield15)

@@ -2,6 +2,8 @@
 
 #include "Crt/CrtRandom.h"
 #include "Math/FloatConstants.h"
+#include "Kernel/LoopTiming.h"
+#include "Kernel/StepTime.h"
 #include "Math/X87.h"
 #include "Math/OriginalRotation.h"
 #include "Terrain/TerrainHeight.h"
@@ -71,11 +73,48 @@ void Born(Leaf& leaf, const EmberWorld& world, Crt::CrtRandom& random, bool embe
         leaf.light = {1.0f, 0.0f, 0.0f};
 }
 
+// ADR 0030: 0x5303a0 at 60, with the original's rand() per step: each push, move and fade by the step's share.
+void FallAtTheRate(Leaf& leaf, const EmberWorld& world, Crt::CrtRandom& random, const Kernel::StepTime& time)
+{
+    const double ground = Terrain::TerrainHeightAt(*world.heights, *world.attributes, leaf.position.x, leaf.position.y,
+                                                   world.fixedHeight);
+    const auto z = static_cast<double>(leaf.position.z);
+    if (ground < z || std::isnan(ground) || std::isnan(z))
+    {
+        for (glm::vec3::length_type axis = 0; axis < 3; ++axis)
+        {
+            const float push =
+                time.Rate(static_cast<float>(static_cast<double>(Around(random, 16, -8)) * Tenth)); // 0x530421
+            leaf.velocity[axis] = F32(static_cast<double>(push) + leaf.velocity[axis]);
+        }
+        for (glm::vec3::length_type axis = 0; axis < 3; ++axis)
+        {
+            const float moved = time.Rate(leaf.velocity[axis]); // 0x530476
+            leaf.position[axis] = F32(static_cast<double>(leaf.position[axis]) + moved);
+        }
+        return;
+    }
+    leaf.position.z = F32(ground);
+    const auto fade = static_cast<double>(time.Rate(static_cast<float>(Fade))); // 0x5303c7
+    const double red = static_cast<double>(leaf.light.x) - fade;
+    leaf.light.x = F32(red);
+    leaf.light.y = F32(static_cast<double>(leaf.light.y) - fade);
+    leaf.light.z = F32(static_cast<double>(leaf.light.z) - fade);
+    if (!(red > 0.0))
+        leaf.alive = false;
+}
+
 // 0x5303a0: with the terrain below (or a NaN), in the air: each velocity component adds (rand() % 16 − 8) · 0.1 and the
 // position, the velocity (the z, with z's before storing it in float). Otherwise, it stays on the ground and fades by
 // 0.05; with the red at 0 or less, it dies.
 void Fall(Leaf& leaf, const EmberWorld& world, Crt::CrtRandom& random)
 {
+    const Kernel::StepTime& time = world.time != nullptr ? *world.time : Kernel::OriginalStepTime();
+    if (time.StepsPerSecond() != Kernel::StepRate::Original)
+    {
+        FallAtTheRate(leaf, world, random, time);
+        return;
+    }
     const double ground = Terrain::TerrainHeightAt(*world.heights, *world.attributes, leaf.position.x, leaf.position.y,
                                                    world.fixedHeight);
     const auto z = static_cast<double>(leaf.position.z);

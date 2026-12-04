@@ -601,6 +601,17 @@ std::size_t HangingRandomCount(std::uint16_t model)
     return 0;
 }
 
+float ItemObjectScale(std::int16_t model)
+{
+    if (model == 0x1a15 || model == 0x1e27)
+        return 0.5f;
+    if (model == 0x1e13)
+        return 1;
+    if ((model >= 0x812 && model < 0xe12) || model == 0x2012)
+        return 0.7f;
+    return 0.8f;
+}
+
 namespace
 {
 // PoseCharacterBody into `body`, which keeps its capacity: empty without the skeleton or if the pose fails.

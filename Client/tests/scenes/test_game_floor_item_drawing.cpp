@@ -343,6 +343,27 @@ TEST(GameFloorItemDrawingTest, HelpersOverrideThePackedItemLevelBeforeChoosingTh
     }
 }
 
+// 0x60b5ea: the Heart (14:12, model 0x1e1e) glows at level 8 whatever its level; levels 0 and 2 are 0x223a and 0x223b
+// first (0x60cf9f), which glow at 8 too.
+TEST(GameFloorItemDrawingTest, AHeartGlowsAtLevelEightWhateverItsLevel)
+{
+    FloorModels models;
+    Client::Render::ModelBatch batch;
+    Client::Terrain::SphereFrustum frustum;
+    for (int level = 0; level < 16; ++level)
+    {
+        SCOPED_TRACE(level);
+        auto item = Item(0x1e1e);
+        item.value = level << 3;
+        const auto before = batch.Vertices().size();
+        Client::Items::FloorItemDrawContext context{.batch = batch, .models = models, .frustum = frustum};
+        context.project = Project;
+        const auto result = Client::Scenes::DrawFloorItems(std::span(&item, 1), context);
+        ASSERT_TRUE(result.HasValue()) << result.Error();
+        EXPECT_EQ(batch.Vertices().size() - before, 6u);
+    }
+}
+
 TEST(GameFloorItemDrawingTest, DisabledGlowDetailSuppressesTheExcellentOptionPass)
 {
     FloorModels models;

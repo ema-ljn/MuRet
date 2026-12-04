@@ -306,6 +306,33 @@ TEST(FloorItemsSceneTest, TheCreateFillsEachEntryInEveryMap)
     }
 }
 
+// 0x607b60 gives the floor item the scale of its model: 0.7 from 0x812 to 0xe11, 0.8 for the rest, and the four
+// exceptions of 0x607f14..0x607f52 (12:3, 14:1, 14:21 and 15:0).
+TEST(FloorItemsSceneTest, TheCreatedItemTakesTheScaleOfItsModel)
+{
+    struct Case
+    {
+        std::uint16_t type = 0;
+        float scale = 0.0f;
+    };
+    const std::array<Case, 7> cases{Case{Sword, 0.8f},  Case{0x0a00, 0.7f}, Case{0x0c00, 0.8f}, Case{0x1803, 0.5f},
+                                    Case{0x1c01, 1.0f}, Case{0x1c15, 0.5f}, Case{0x1e00, 0.7f}};
+    auto stage = StageIn(0);
+    FloorItemsCreate create;
+    for (std::size_t index = 0; index < cases.size(); ++index)
+        create.items.push_back(FloorItemEntry{
+            .key = static_cast<std::uint16_t>(10 + index), .x = 1, .y = 2, .item = ItemBytes(cases[index].type)});
+    const auto created = Client::Items::In::ApplyFloorItemsCreate(create, stage->Resources());
+    ASSERT_TRUE(created.HasValue()) << created.Error();
+    for (std::size_t index = 0; index < cases.size(); ++index)
+    {
+        SCOPED_TRACE(cases[index].type);
+        const FloorItemState& item = stage->Item(10 + index);
+        EXPECT_EQ(item.type, static_cast<std::int16_t>(cases[index].type + FirstModel));
+        EXPECT_EQ(item.scale, cases[index].scale);
+    }
+}
+
 // 0x608614..0x608722: the silver medal (the 0x1c0b of level 5, model 0x2242) and the gold one (level 6, 0x2243) just
 // dropped create the crack 0x100 (0x6086ce) and the 0xfe (0x6086f1) with 0x518cf0: 3 above the terrain at the
 // requested position, angles at 0, light 1, subtype 0, the medal as owner and size 0x37 (life 35, scale 0.55f), with no

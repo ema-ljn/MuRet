@@ -48,11 +48,12 @@ void AdvanceDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton
 // A 0x444010 step with 0xbf, without what makes effects. On the rider's safe cell (0x4440b8..0x4440f8) alpha goes back
 // to 0 and the horse advances with the speed it had, ignoring the rider's action.
 GAME_API void StepDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton, std::uint8_t riderAction,
-                            bool riderInSafeCell);
+                            bool riderInSafeCell, const Kernel::StepTime& time = Kernel::OriginalStepTime());
 
 // The login step (scene 2): world 56 has no cell with attribute bit 0 (06, "El caballo oscuro"), so the rider's cell
 // never hides it.
-GAME_API void StepDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton, std::uint8_t riderAction);
+GAME_API void StepDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton, std::uint8_t riderAction,
+                            const Kernel::StepTime& time = Kernel::OriginalStepTime());
 
 // The horse drawn between two steps (`stepAlpha` of one step more), at `place` (the rider's place and angles in the
 // login, its own in the game) with 0x445260's scale: white, with per-vertex light and its alpha (DrawDarkHorse).

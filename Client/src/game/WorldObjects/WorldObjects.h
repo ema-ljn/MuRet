@@ -129,7 +129,8 @@ CreateWorldObjects(std::span<const Data::Terrain::TerrainObject> records, std::u
 // animation at its speed (0x4ec200, with `skeleton`'s action, if it has one) and the map cases: on the 0x37, markers
 // 0x54, 0x55, 0x57 and 0x59 hide, whirlpool 0x56 turns −0.6° (alpha 0.2, light (1, 0, 0) and every mesh through the
 // blendMesh) and the 0x5a −0.23° (alpha 1 and white light, also through the blendMesh).
-GAME_API void StepWorldObject(Kernel::WorldObject& object, std::uint8_t map, const Models::Skeleton* skeleton);
+GAME_API void StepWorldObject(Kernel::WorldObject& object, std::uint8_t map, const Models::Skeleton* skeleton,
+                              const Kernel::StepTime& time);
 
 // 0x604ab0 with an object seen in the game, on maps 0 to 4, 6 to 17, 30, 31, 33 and 34 (*static*, 06 § Los objetos del
 // juego; those of the 1, the 4 and the 6, MapScripts/Dungeon/DungeonObjectStep.h; those of the 7,

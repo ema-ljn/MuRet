@@ -476,7 +476,7 @@ TEST(WorldObjectsTest, AnObjectFadedOutDoesNotStep)
     whirlpool.alpha = 0.005f;
     whirlpool.targetAlpha = 0.0f;
     const float yaw = whirlpool.transform.angles.z;
-    Client::WorldObjects::StepWorldObject(whirlpool, Login, nullptr);
+    Client::WorldObjects::StepWorldObject(whirlpool, Login, nullptr, Client::Kernel::OriginalStepTime());
     EXPECT_LT(whirlpool.alpha, 0.01f);
     EXPECT_EQ(whirlpool.transform.angles.z, yaw) << "el giro del caso 0x56 no corre";
     EXPECT_EQ(whirlpool.state.blendMesh, Client::Models::NoBlendMesh);
@@ -649,7 +649,7 @@ TEST(WorldObjectsTest, TheCheckedStepKnowsTheReferenceMapsAndTheLogin)
     ASSERT_TRUE(Client::WorldObjects::StepWorldObjectChecked(whirlpool, Login, nullptr, random,
                                                              Client::Kernel::ObjectStepGlobals{})
                     .HasValue());
-    Client::WorldObjects::StepWorldObject(login, Login, nullptr);
+    Client::WorldObjects::StepWorldObject(login, Login, nullptr, Client::Kernel::OriginalStepTime());
     EXPECT_EQ(whirlpool.transform.angles.z, login.transform.angles.z);
     EXPECT_EQ(whirlpool.alpha, login.alpha);
     EXPECT_EQ(whirlpool.state.blendMesh, login.state.blendMesh);
@@ -823,6 +823,26 @@ TEST(WorldObjectsTest, AtSixtyAWhirlpoolTurnsAsFarInTheSameTime)
     const float original = SteppedFor(whirlpool, Login, StepRate::Original, 25).transform.angles.z;
     EXPECT_NE(original, whirlpool.transform.angles.z);
     EXPECT_NEAR(SteppedFor(whirlpool, Login, StepRate::Sixty, 25).transform.angles.z, original, 1e-3f);
+}
+
+// The login's objects (0x606560 from 0x634d04) step with the scene's time: the whirlpool turns as far in a second.
+TEST(WorldObjectsTest, AtSixtyTheLoginsWhirlpoolTurnsAsFarInTheSameTime)
+{
+    const WorldObject whirlpool = Created(0x56, 100.0f, 100.0f).front();
+    const auto turned = [&whirlpool](StepRate rate)
+    {
+        WorldObject object = whirlpool;
+        StepTime time(rate);
+        for (int step = 0; step < static_cast<int>(rate); ++step)
+        {
+            time.Advance();
+            Client::WorldObjects::StepWorldObject(object, Login, nullptr, time);
+        }
+        return object.transform.angles.z;
+    };
+    const float original = turned(StepRate::Original);
+    EXPECT_NE(original, whirlpool.transform.angles.z);
+    EXPECT_NEAR(turned(StepRate::Sixty), original, 1e-3f);
 }
 
 TEST(WorldObjectsTest, AtSixtyADoorClosesInTheOriginalsTime)

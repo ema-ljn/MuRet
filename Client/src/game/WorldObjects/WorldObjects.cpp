@@ -751,9 +751,9 @@ Core::Expected<void, std::string> StepTheWaterspoutFrame(Kernel::WorldObject& ob
                                         x, z));
 }
 
-void StepWorldObject(Kernel::WorldObject& object, std::uint8_t map, const Models::Skeleton* skeleton)
+void StepWorldObject(Kernel::WorldObject& object, std::uint8_t map, const Models::Skeleton* skeleton,
+                     const Kernel::StepTime& time)
 {
-    const Kernel::StepTime& time = Kernel::OriginalStepTime();
     if (AdvanceTheObject(object, skeleton, object.speed, time) && map == LoginMap)
     {
         ApplyLoginStepCases(object, time);

@@ -166,3 +166,20 @@ address	file	function	what	class	test
 0x637138	game/Scenes/GameStepStages.cpp	StepTheCameraTour	the camera tour (0x403590): its script's waits read the real clock; the camera's leg and the script characters' turn and walk are rows of their own	stage	-
 0x403533	game/Events/Crywolf/CameraTour.cpp	MoveTheCamera	the camera's travel along its leg per step (the leg's speed, 300 or 40); the walk of the script characters (0x403866) takes the world's time	rate	CameraTourTest.AtSixtyTheCameraGoesAsFarEachSecond
 0x403889	game/Events/Crywolf/CameraTour.cpp	Walk	a script character's 3-degree turn toward its cell per step (0x403894 the other way)	rate	CameraTourTest.AtSixtyTheScriptActorsTurnAndWalkAsFarEachSecond
+0x0	game/Scenes/LoginScene.cpp	LoginScene::FollowTheConnection	the music request on entering	none	-
+0x63778c	game/Scenes/LoginScene.cpp	LoginScene::StepTheScene	the scene's step (0x634c60) with the new UI before it	stage	-
+0x637cec	game/Scenes/LoginScene.cpp	LoginScene::BlowTheClothWind	the wind's walk and the logic step count on the 40 ms marks	hidden-counter	LoginSceneModelsTest.AtSixtyTheWindAndTheRoutesCountTheOriginalSteps
+0x0	game/Scenes/LoginScene.cpp	LoginScene::FollowTheSession	what changed with the session's Poll	none	-
+0x634cca	game/Scenes/LoginScene.cpp	LoginScene::StepTheWorld	the world's step: the gesture, the light, the objects, the horse, the embers, the characters, the effects, the particles and the routes	stage	-
+0x634d2c	game/Scenes/LoginScene.cpp	LoginScene::OpenTheEscapeWindowOnEsc	Esc opens the window once per press	none	-
+0x0	game/Scenes/LoginScene.cpp	LoginScene::FollowTheSessionAgain	what changed with what the scene asked of the session	none	-
+0x634cca	game/Scenes/LoginScene.cpp	LoginScene::TakeTheGesture	the gesture's rand() % 6 in its 100 ms window, rolled on the 40 ms marks so a window rolls as often	hidden-counter	LoginSceneModelsTest.AtSixtyTheGestureAndTheBreathRollOnlyOnTheOriginalSteps
+0x634cf0	game/Scenes/LoginScene.cpp	LoginScene::StopForTheCredits	the credits stop the world step	none	-
+0x634cff	game/Scenes/LoginScene.cpp	LoginScene::LightTheTerrain	the dynamic light is copied fresh on every step and the waves read the real clock	none	-
+0x634d04	game/Scenes/LoginScene.cpp	LoginScene::StepTheObjects	the objects (0x606560) with the world's time; their amounts are WorldObjects.cpp's rows	stage	WorldObjectsTest.AtSixtyTheLoginsWhirlpoolTurnsAsFarInTheSameTime
+0x604cb2	game/Scenes/LoginScene.cpp	LoginScene::StepTheLogo	the logo's animation per step (0x604ab0's advance)	rate	-
+0x634d09	game/Scenes/LoginScene.cpp	LoginScene::StepTheHorse	the horse's fade (0x4e9a12) and advance (0x445039) with the world's time	stage	LoginSceneModelsTest.AtSixtyTheHorseFadesInAsFarEachSecond
+0x44416b	game/Scenes/LoginScene.cpp	LoginScene::BreatheTheHorse	the horse's breath, rand() % 3 per step, on the 40 ms marks as the game's horse effects	hidden-counter	LoginSceneModelsTest.AtSixtyTheGestureAndTheBreathRollOnlyOnTheOriginalSteps
+0x634d0e	game/Scenes/LoginScene.cpp	LoginScene::StepTheEmbers	the embers (0x530490) with the world's time; their amounts are Leaves.cpp's rows	stage	-
+0x634d13	game/Scenes/LoginScene.cpp	LoginScene::StepTheCharacters	the characters (0x508f00) on the world, whose time CharacterStep.cpp's rows read	stage	-
+0x633920	game/Scenes/LoginScene.cpp	LoginScene::AdvanceTheRoutes	the routes' count, which the logo's light reads, on the 40 ms marks	hidden-counter	LoginSceneModelsTest.AtSixtyTheWindAndTheRoutesCountTheOriginalSteps

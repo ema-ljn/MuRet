@@ -80,9 +80,9 @@ void AdvanceDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton
 }
 
 void StepDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton, std::uint8_t riderAction,
-                   bool riderInSafeCell)
+                   bool riderInSafeCell, const Kernel::StepTime& time)
 {
-    FadeInDarkHorse(horse);
+    FadeInDarkHorse(horse, time);
     if (riderInSafeCell)
     {
         // 0x4440f2..0x4440f8: alpha to 0, then straight to the advance, without touching the action or +0xd8.
@@ -92,12 +92,13 @@ void StepDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton, s
     {
         TakeTheRidersGait(horse, skeleton, riderAction);
     }
-    AdvanceDarkHorse(horse, skeleton);
+    AdvanceDarkHorse(horse, skeleton, Models::AnimationScene::Other, time);
 }
 
-void StepDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton, std::uint8_t riderAction)
+void StepDarkHorse(Kernel::DarkHorse& horse, const Models::Skeleton& skeleton, std::uint8_t riderAction,
+                   const Kernel::StepTime& time)
 {
-    StepDarkHorse(horse, skeleton, riderAction, false);
+    StepDarkHorse(horse, skeleton, riderAction, false, time);
 }
 
 Actors::Drawing::DrawnObject DrawnDarkHorse(const Kernel::DarkHorse& horse, const Models::Skeleton* skeleton,

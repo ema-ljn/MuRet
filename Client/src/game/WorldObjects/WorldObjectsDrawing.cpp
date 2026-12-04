@@ -422,7 +422,7 @@ Core::Expected<void, std::string> StepGameWorldObjects(std::span<Kernel::WorldOb
 }
 
 void StepWorldObjects(std::span<Kernel::WorldObject> objects, std::uint8_t map, const Models::IModelLibrary& models,
-                      const SpecialObjectStep& special)
+                      const Kernel::StepTime& time, const SpecialObjectStep& special)
 {
     for (const std::size_t index : WorldObjects::DrawOrder(objects))
     {
@@ -431,8 +431,8 @@ void StepWorldObjects(std::span<Kernel::WorldObject> objects, std::uint8_t map, 
         {
             continue;
         }
-        WorldObjects::StepWorldObject(object, map,
-                                      models.SkeletonOf(Models::ModelId{static_cast<std::uint16_t>(object.type)}));
+        WorldObjects::StepWorldObject(
+            object, map, models.SkeletonOf(Models::ModelId{static_cast<std::uint16_t>(object.type)}), time);
     }
 }
 

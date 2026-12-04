@@ -8,6 +8,7 @@
 #include "Crt/CrtRandom.h"
 #include "Maps/MapId.h"
 #include "Tables/ItemSetTables.h"
+#include "Tables/ItemCode.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
 #include "Tables/TextTable.h"
@@ -26,6 +27,8 @@
 #include "Session/RuntimeStates.h"
 #include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
+#include "Kernel/ObjectCollapse.h"
+#include "Actors/Drawing/GameItemRenderState.h"
 #include "Ui/ZenText.h"
 #include "Ui/GameUiState.h"
 #include "Ui/Widget.h"
@@ -744,12 +747,11 @@ TEST_F(ItemTooltipsTest, TheChaosCastleArmorOpensTheOwnRecordForTheLevel)
 }
 
 // 0x5b3824..0x5b3852: the level 2 ticket (0x1c0c), sprintf(line, "%s" (0x6c99e4), 0x6c9350 + D+0x1a · 100): the prize
-// by the item's durability, not by Item.bmd+0x2d like 0x5b1c70. 7 is "뮤 머그컵", with its EUC-KR bytes. From 10 it
-// reads the .data that follows the ten prizes, which MuRet does not have: it cuts.
+// by the item's durability, not by Item.bmd+0x2d like 0x5b1c70. 7 is "뮤 머그컵", with its EUC-KR bytes.
 TEST_F(ItemTooltipsTest, TheTicketOfLevelTwoNamesThePrizeOfItsDurability)
 {
     ItemState ticket;
-    ticket.id = 0x1c0c;
+    ticket.id = static_cast<std::uint16_t>(Client::Tables::ItemCodes::Heart);
     ticket.scalar1Low = 2u << 3u;
     ticket.durability = 7;
 
@@ -757,11 +759,30 @@ TEST_F(ItemTooltipsTest, TheTicketOfLevelTwoNamesThePrizeOfItsDurability)
 
     ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
     EXPECT_EQ(Lines().text[1], "\xb9\xc2 \xb8\xd3\xb1\xd7\xc4\xc5");
+}
 
-    ticket.durability = 10;
-    const auto outside = Draw(ticket);
-    ASSERT_FALSE(outside.HasValue());
-    EXPECT_NE(outside.Error().find("0x5b3835"), std::string::npos) << outside.Error();
+// From 10 the durability reads the .data that follows the ten prizes: 12 is the format "%3d%%" of 0x6c9800, printed as
+// it is, and 27 the bytes of the world's collapse counter (0x6c9ddc), its delay and the items' pulse.
+TEST_F(ItemTooltipsTest, TheTicketPastTheTenPrizesPrintsTheDataThatFollows)
+{
+    ItemState ticket;
+    ticket.id = static_cast<std::uint16_t>(Client::Tables::ItemCodes::Heart);
+    ticket.scalar1Low = 2u << 3u;
+    ticket.durability = 12;
+
+    const auto format = Draw(ticket);
+
+    ASSERT_TRUE(format.HasValue()) << format.Error();
+    EXPECT_EQ(Lines().text[1], "%3d%%");
+
+    world.ObjectCollapse().counter = -1;
+    world.ObjectCollapse().delay = -1.1f;
+    world.ItemRender().specialPulse = {0.51f, 0.01f};
+    ticket.durability = 27;
+    const auto globals = Draw(ticket);
+
+    ASSERT_TRUE(globals.HasValue()) << globals.Error();
+    EXPECT_EQ(Lines().text[1], "\xff\xff\xff\xff\xcd\xcc\x8c\xbf\x5c\x8f\x02\x3f\x0a\xd7\x23\x3c");
 }
 
 // 0x5b41d0..0x5b421a: the title of the transformation ring (0x1a0a): the level's monster in 0x6c9338 and the first

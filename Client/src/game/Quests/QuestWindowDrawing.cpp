@@ -14,6 +14,7 @@
 #include "Ui/GameHudContext.h"
 #include "Ui/GameWindowDrawing.h"
 #include "Items/ItemNames.h"
+#include "Items/EventTicketTexts.h"
 #include "Monsters/NpcNames.h"
 #include "Quests/QuestState.h"
 #include "Quests/Quests.h"
@@ -33,6 +34,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -184,8 +186,8 @@ Core::Expected<std::string, std::string> QuestItemNameOf(const Ui::GameHudContex
                                                          std::int32_t level)
 {
     constexpr std::int32_t FirstQuestItem = Tables::ItemCodes::ScrollOfTheEmperor;
-    constexpr std::int32_t SecondQuestItem = 0x1c18;
-    constexpr std::int32_t LastType = 0xffff;
+    constexpr std::int32_t SecondQuestItem = Tables::ItemCodes::BrokenSword;
+    constexpr std::int32_t LastType = std::numeric_limits<std::uint16_t>::max();
     if (type < 0 || type > LastType)
         return Core::Unexpected(std::format("0x5b1c76: el tipo {:#x} lee fuera de Item.bmd", type));
     const auto item = static_cast<std::uint16_t>(type);
@@ -197,7 +199,8 @@ Core::Expected<std::string, std::string> QuestItemNameOf(const Ui::GameHudContex
                                             "lo lee de la pila sin iniciar (Q-C874)",
                                             where, level, type));
     }
-    return Items::ItemNameOf(context.items, context.texts, names, item, level);
+    return Items::ItemNameOf(context.items, context.texts, names, item, level,
+                             Items::EventTicketGlobalsOf(context.world));
 }
 
 // 0x41b810(state, withNames): the items the class is asked for in the current quest, from y = 235 (or 240 with the

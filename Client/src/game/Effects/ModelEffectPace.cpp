@@ -1,6 +1,7 @@
 #include "Effects/ModelEffectPace.h"
 
 #include "Effects/ModelEffects.h"
+#include "Kernel/StepChange.h"
 #include "Kernel/StepTime.h"
 #include "Models/Animation.h"
 #include "Models/Skeleton.h"
@@ -9,29 +10,6 @@
 
 namespace Client::Effects
 {
-namespace
-{
-constexpr float HalfTurn = 180.0f;
-constexpr float FullTurn = 360.0f;
-
-// The shorter way from one angle to another, in degrees: a spin that wrapped past 360 keeps turning the same way.
-float TurnBetween(float before, float after)
-{
-    const float turn = after - before;
-    if (turn > HalfTurn)
-        return turn - FullTurn;
-    if (turn < -HalfTurn)
-        return turn + FullTurn;
-    return turn;
-}
-
-// A scale or an alpha that goes on fading stops at 0.
-float GoOn(float value, float change)
-{
-    const float next = value + change;
-    return (value >= 0.0f) == (next >= 0.0f) ? next : 0.0f;
-}
-} // namespace
 
 ModelEffectBefore BeforeTheOwnStep(const ModelEffect& effect)
 {
@@ -52,7 +30,7 @@ void SpreadTheOwnStep(ModelEffect& effect, const ModelEffectBefore& before, cons
     {
         change.motion[axis] = position[axis] - before.position[axis];
         position[axis] = time.Spread(before.position[axis], position[axis]); // 0x51fc80
-        change.turn[axis] = TurnBetween(before.angles[axis], angles[axis]);
+        change.turn[axis] = Kernel::TurnBetween(before.angles[axis], angles[axis]);
         angles[axis] = time.Spread(angles[axis] - change.turn[axis], angles[axis]); // 0x5208a0
     }
     change.growth = effect.transform.scale - before.scale;
@@ -79,8 +57,8 @@ void GoOnWithTheOwnStep(ModelEffect& effect, const Models::Skeleton* skeleton, c
         position[axis] += time.Rate(change.motion[axis]);              // 0x51fc80
         effect.transform.angles[axis] += time.Rate(change.turn[axis]); // 0x5208a0
     }
-    effect.transform.scale = GoOn(effect.transform.scale, time.Rate(change.growth)); // 0x5208a0
-    effect.alpha = GoOn(effect.alpha, time.Rate(change.fade));                       // 0x5208a0
+    effect.transform.scale = Kernel::GoOnToZero(effect.transform.scale, time.Rate(change.growth)); // 0x5208a0
+    effect.alpha = Kernel::GoOnToZero(effect.alpha, time.Rate(change.fade));                       // 0x5208a0
     Models::AnimationState& animation = effect.animation;
     if (change.keys <= 0.0f || skeleton == nullptr || animation.action == EndedEffectAction ||
         animation.action >= skeleton->actions.size())

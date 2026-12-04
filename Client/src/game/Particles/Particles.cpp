@@ -1164,6 +1164,7 @@ void Initialize(Particle& particle, std::int32_t type, const glm::vec3& position
 {
     particle.subtype = subtype;
     particle.alive = true;
+    particle.stepChange = {};
     particle.type = type;
     particle.texture = type;
     for (int axis = 0; axis < 3; ++axis)

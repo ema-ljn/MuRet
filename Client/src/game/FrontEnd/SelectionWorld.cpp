@@ -46,6 +46,8 @@
 #include "Terrain/GroundMarks.h"
 #include "Effects/ModelEffects.h"
 #include "Effects/ModelEffectPace.h"
+#include "Joints/JointPace.h"
+#include "Particles/ParticlePace.h"
 #include "Kernel/WorldObject.h"
 #include "Particles/Particles.h"
 #include "Particles/PortableParticleTrigonometry.h"
@@ -325,10 +327,16 @@ Core::Expected<void, std::string> SelectionWorld::StepEffects(Kernel::WorldState
     const auto actors = world.Actors();
     const std::size_t heroSlot = world.HeroIndex();
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
-    if (auto stepped = Joints::StepJoints(
-            world.DrawTail().joints, cloth.random, &cloth, &world.Particles(), worldClock, &m_sprites, &dynamicLighting,
-            [&world](Audio::SoundId id) { world.RequestSound(id); }, height, actors, {}, &world.Map().effects, hero,
-            &world);
+    if (auto stepped = Joints::StepJointsAtTheWorldsPace(world.DrawTail().joints, world.Time(),
+                                                         [&]
+                                                         {
+                                                             return Joints::StepJoints(
+                                                                 world.DrawTail().joints, cloth.random, &cloth,
+                                                                 &world.Particles(), worldClock, &m_sprites,
+                                                                 &dynamicLighting, [&world](Audio::SoundId id)
+                                                                 { world.RequestSound(id); }, height, actors, {},
+                                                                 &world.Map().effects, hero, &world);
+                                                         });
         !stepped.HasValue())
     {
         return Core::Unexpected(stepped.Error() + ", en la selección (0x53c670)");
@@ -343,12 +351,18 @@ Core::Expected<void, std::string> SelectionWorld::StepParticles(Kernel::WorldSta
 {
     const auto actors = world.Actors();
     Particles::PortableParticleTrigonometry trigonometry;
-    const auto stepped = Particles::StepParticlesChecked(
-        world.Particles(), random, std::cref(worldClock), &world.CurrentMap(), trigonometry, height,
-        Effects::ParticleOwnersAmong(world.Map().objects), Effects::ParticleActorActionsAmong(actors),
-        Effects::ParticleTextureHeightsOf(m_models), dynamicLighting,
-        Effects::ParticleActorHandsAmong(actors, world.HeroIndex()), Effects::ParticleOwnerBonesOf(world),
-        [&world](Audio::SoundId id) { world.RequestSound(id); }, Effects::ParticleOwnerStatesOf(world), &m_sprites);
+    const auto stepped = Particles::StepParticlesAtTheWorldsPace(
+        world.Particles().All(), world.Time(),
+        [&]
+        {
+            return Particles::StepParticlesChecked(
+                world.Particles(), random, std::cref(worldClock), &world.CurrentMap(), trigonometry, height,
+                Effects::ParticleOwnersAmong(world.Map().objects), Effects::ParticleActorActionsAmong(actors),
+                Effects::ParticleTextureHeightsOf(m_models), dynamicLighting,
+                Effects::ParticleActorHandsAmong(actors, world.HeroIndex()), Effects::ParticleOwnerBonesOf(world),
+                [&world](Audio::SoundId id) { world.RequestSound(id); }, Effects::ParticleOwnerStatesOf(world),
+                &m_sprites);
+        });
     if (!stepped.HasValue())
         return Core::Unexpected(std::format("0x634315 → 0x5446e0: el paso de las partículas falla con error {}",
                                             static_cast<unsigned>(stepped.Error())));

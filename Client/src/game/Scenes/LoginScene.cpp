@@ -120,6 +120,8 @@
 #include "Effects/GameModelEffects.h"
 #include "Effects/ModelEffects.h"
 #include "Effects/ModelEffectPace.h"
+#include "Joints/JointPace.h"
+#include "Particles/ParticlePace.h"
 #include "Kernel/WorldObject.h"
 #include "Terrain/SphereFrustum.h"
 #include "Particles/Sprites.h"
@@ -1232,10 +1234,15 @@ StageResult LoginScene::StepTheJoints(StepFrame& /*step*/)
     const auto actors = world.Actors();
     const std::size_t heroSlot = world.HeroIndex();
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
-    const auto stepped = Joints::StepJoints(
-        world.DrawTail().joints, cloth.random, &cloth, &world.Particles(), WorldClock(), &m_sprites,
-        &DynamicLight().Lighting(), [&world](Audio::SoundId id) { world.RequestSound(id); }, TerrainHeight(), actors,
-        {}, &world.Map().effects, hero, &world);
+    const auto stepped = Joints::StepJointsAtTheWorldsPace(
+        world.DrawTail().joints, world.Time(),
+        [&]
+        {
+            return Joints::StepJoints(
+                world.DrawTail().joints, cloth.random, &cloth, &world.Particles(), WorldClock(), &m_sprites,
+                &DynamicLight().Lighting(), [&world](Audio::SoundId id) { world.RequestSound(id); }, TerrainHeight(),
+                actors, {}, &world.Map().effects, hero, &world);
+        });
     if (!stepped.HasValue())
         return Core::Unexpected(stepped.Error() + ", en el login (0x634d1d → 0x53c670)");
     return FrameFlow::Next;
@@ -1249,12 +1256,18 @@ StageResult LoginScene::StepTheParticles(StepFrame& /*step*/)
     Kernel::WorldState& world = CharacterWorld();
     const float worldClock = WorldClock();
     Particles::PortableParticleTrigonometry trigonometry;
-    const auto stepped = Particles::StepParticlesChecked(
-        world.Particles(), m_context.cloth->random, std::cref(worldClock), &world.CurrentMap(), trigonometry,
-        TerrainHeight(), Effects::ParticleOwnersAmong(m_objects), Effects::ParticleActorActionsAmong(world.Actors()),
-        Effects::ParticleTextureHeightsOf(m_models), &DynamicLight().Lighting(),
-        Effects::ParticleActorHandsAmong(world.Actors(), world.HeroIndex()), Effects::ParticleOwnerBonesOf(world),
-        [&world](Audio::SoundId id) { world.RequestSound(id); }, Effects::ParticleOwnerStatesOf(world), &m_sprites);
+    const auto stepped = Particles::StepParticlesAtTheWorldsPace(
+        world.Particles().All(), world.Time(),
+        [&]
+        {
+            return Particles::StepParticlesChecked(
+                world.Particles(), m_context.cloth->random, std::cref(worldClock), &world.CurrentMap(), trigonometry,
+                TerrainHeight(), Effects::ParticleOwnersAmong(m_objects),
+                Effects::ParticleActorActionsAmong(world.Actors()), Effects::ParticleTextureHeightsOf(m_models),
+                &DynamicLight().Lighting(), Effects::ParticleActorHandsAmong(world.Actors(), world.HeroIndex()),
+                Effects::ParticleOwnerBonesOf(world), [&world](Audio::SoundId id) { world.RequestSound(id); },
+                Effects::ParticleOwnerStatesOf(world), &m_sprites);
+        });
     if (!stepped.HasValue())
         return Core::Unexpected(std::format("0x634d22 → 0x5446e0: el paso de las partículas del login falla con el "
                                             "error {}",

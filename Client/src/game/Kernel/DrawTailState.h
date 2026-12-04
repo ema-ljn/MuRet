@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Kernel/JointRequest.h"
+#include "Kernel/StepChange.h"
 #include "Models/ObjectState.h"
 #include "Models/Pose.h"
 #include "Models/RayPicking.h"
@@ -92,6 +93,8 @@ struct JointState
     // +0xa0c: the character slot that 0x10f/4 and /9 look at in their step (0x535d4f). Only the creation of those two
     // with a target ≠ −1 writes it (0x53098d); otherwise, the previous use's stays (the BSS starts at 0).
     std::int32_t target = 0;
+    // MuRet's own (ADR 0030): what the joint's last original step changed, for the 60 FPS steps up to the next mark.
+    StepChange stepChange{};
 };
 
 inline constexpr std::size_t RibbonPointCount = 30;

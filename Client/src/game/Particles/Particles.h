@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "GameApi.h"
+#include "Kernel/StepChange.h"
 #include "Maps/MapId.h"
 #include "Particles/ParticleOwner.h"
 #include "Audio/SoundId.h"
@@ -215,6 +216,8 @@ struct Particle
     glm::vec3 start{};           // +0x6c
     // In the Kalima families this identity is the owner; the DWORD `owner` above only keeps the legacy API.
     ParticleOwner typedOwner{};
+    // MuRet's own (ADR 0030): what the particle's last original step changed, for the 60 FPS steps up to the next mark.
+    Kernel::StepChange stepChange{};
 };
 
 // 0x7609bb8 (x, y), between −1.7 and 1.7, and its change per step, 0x7609bc4, between −0.6 and 0.6.

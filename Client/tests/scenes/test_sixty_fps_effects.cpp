@@ -1,7 +1,11 @@
 #include "test_sixty_fps_support.h"
 
 #include "Effects/ModelEffects.h"
+#include "Joints/FaunaJointCreation.h"
+#include "Kernel/DrawTailState.h"
+#include "Kernel/JointRequest.h"
 #include "Kernel/LoopTiming.h"
+#include "Particles/Particles.h"
 
 #include <gtest/gtest.h>
 
@@ -9,8 +13,10 @@
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -23,7 +29,6 @@ using Client::Tests::SixtyFps::Instant;
 using Client::Tests::SixtyFps::OriginalStep;
 using Client::Tests::SixtyFps::PaceRun;
 using Client::Tests::SixtyFps::SharedInstant;
-using namespace std::chrono_literals;
 
 // Lorencia's free floor outside the safe zone (GameT16MapWalk).
 constexpr std::uint8_t FieldX = 70;
@@ -34,85 +39,217 @@ constexpr std::int16_t Piercing = 0x115;
 // ADR 0030: between two 40 ms marks the 60 FPS steps go on at the last step's speed, so a path that speeds up or slows
 // down ends a few hundredths of its length away from the original's.
 constexpr float TravelTolerance = 0.05f;
+// What a thing lives at most here.
+constexpr Instant Lifetime = std::chrono::seconds{6};
+// The kill beam starts away from the hero and turns back to it (test_kill_beam_joints).
+constexpr glm::vec3 KillBeamStart{300.0f, 0.0f, 0.0f};
+constexpr float KillBeamWidth = 20.0f;
+// The spark goes a tenth of the way to its center each step.
+constexpr glm::vec3 SparkReach{300.0f, 0.0f, 0.0f};
 
-struct EffectLife
+// What a test sees of a living thing in one step.
+struct Seen
 {
-    std::optional<Instant> death;
-    // Its position at each instant both paces share while it lives.
-    std::vector<glm::vec3> shared;
-    // Its longest step, where it was last seen alive and how far that is from where it was made.
-    float topStep = 0.0f;
-    glm::vec3 last{};
-    float travel = 0.0f;
-    // The steps from its first move to its last, and the ones of them it moved in.
-    int movingSpan = 0;
-    int moves = 0;
+    glm::vec3 position{};
+    glm::vec3 light{};
+    std::int32_t tail = 0;
 };
 
-EffectLife PiercingAt(StepRate rate)
+// One counter of the steps from a thing's first change to its last, and of the ones of them it changed in.
+struct Changes
+{
+    int span = 0;
+    int count = 0;
+    std::optional<int> first;
+
+    void Add(int step, bool changed)
+    {
+        if (!changed)
+            return;
+        first = first.value_or(step);
+        span = step - *first + 1;
+        ++count;
+    }
+};
+
+struct Life
+{
+    std::optional<Instant> death;
+    // What it was at each instant both paces share while it lives.
+    std::vector<Seen> shared;
+    // Its longest step, where it was last seen alive and the length of its path there.
+    float topStep = 0.0f;
+    glm::vec3 last{};
+    float path = 0.0f;
+    Changes moves;
+    Changes fades;
+};
+
+using Create = std::function<std::optional<std::size_t>(PaceRun&)>;
+using Read = std::function<std::optional<Seen>(PaceRun&, std::size_t)>;
+
+// Makes one thing in the T16 world at `rate` and follows it until it dies.
+Life Follow(StepRate rate, const Create& create, const Read& read)
 {
     const auto run = std::make_unique<PaceRun>(rate);
     run->Enter(Lorencia, FieldX, FieldY);
     if (::testing::Test::HasFatalFailure())
         return {};
-    auto& effects = run->World().Map().effects;
-    const auto slot = effects.CreatePiercingEffect({.type = Piercing, .position = run->Hero().position});
+    const auto slot = create(*run);
     EXPECT_TRUE(slot.has_value());
     if (!slot.has_value())
         return {};
-    EffectLife life;
-    const glm::vec3 made = effects.Effects()[*slot].transform.position;
-    glm::vec3 last = made;
+    Life life;
+    Seen last = read(*run, *slot).value_or(Seen{});
     int step = 0;
-    std::optional<int> firstMove;
     life.death = run->RunUntil(
-        [&run, &effects, &life, &last, &step, &firstMove, made, slot]()
+        [&]()
         {
             ++step;
-            const auto& effect = effects.Effects()[*slot];
-            if (!effect.alive)
+            const std::optional<Seen> seen = read(*run, *slot);
+            if (!seen.has_value())
                 return true;
             if (run->Now() % SharedInstant == Instant{})
-                life.shared.push_back(effect.transform.position);
-            if (effect.transform.position != last)
-            {
-                firstMove = firstMove.value_or(step);
-                life.movingSpan = step - *firstMove + 1;
-                ++life.moves;
-            }
-            life.topStep = std::max(life.topStep, glm::distance(effect.transform.position, last));
-            last = effect.transform.position;
-            life.last = last;
-            life.travel = glm::distance(last, made);
+                life.shared.push_back(*seen);
+            const float stepLength = glm::distance(seen->position, last.position);
+            life.moves.Add(step, seen->position != last.position);
+            life.fades.Add(step, seen->light != last.light);
+            life.topStep = std::max(life.topStep, stepLength);
+            life.path += stepLength;
+            last = *seen;
+            life.last = seen->position;
             return false;
         },
-        3s);
+        Lifetime);
     return life;
 }
 
-TEST(SixtyFpsEffectsTest, AModelEffectLivesAndTravelsTheSame)
+// The original jumps once every 40 ms and the 60 FPS path goes on between the jumps with the last jump's speed: at a
+// shared instant they are at most one of the original's steps apart, and as its speed or heading changes the path ends
+// a few hundredths of its length off. Both die within one original step.
+void ExpectTheSameLife(const Life& original, const Life& sixty)
 {
-    const EffectLife original = PiercingAt(StepRate::Original);
-    const EffectLife sixty = PiercingAt(StepRate::Sixty);
     ASSERT_TRUE(original.death.has_value());
     ASSERT_TRUE(sixty.death.has_value());
     EXPECT_LE(*sixty.death, *original.death + OriginalStep);
     EXPECT_GE(*sixty.death, *original.death - OriginalStep);
     ASSERT_FALSE(original.shared.empty());
     ASSERT_EQ(sixty.shared.size(), original.shared.size());
-    // The original jumps once every 40 ms and the 60 FPS path goes on between the jumps with the last jump's speed: at
-    // a shared instant they are at most one of the original's steps apart, and as its speed changes the path ends a
-    // few hundredths of the way off.
     for (std::size_t sample = 0; sample < original.shared.size(); ++sample)
-        EXPECT_LE(glm::distance(sixty.shared[sample], original.shared[sample]), original.topStep) << sample;
-    EXPECT_LE(glm::distance(sixty.last, original.last), original.travel * TravelTolerance);
+        EXPECT_LE(glm::distance(sixty.shared[sample].position, original.shared[sample].position), original.topStep)
+            << sample;
+    EXPECT_LE(glm::distance(sixty.last, original.last), original.path * TravelTolerance);
+}
+
+std::optional<std::size_t> CreatePiercing(PaceRun& run)
+{
+    return run.World().Map().effects.CreatePiercingEffect({.type = Piercing, .position = run.Hero().position});
+}
+
+std::optional<Seen> ReadEffect(PaceRun& run, std::size_t slot)
+{
+    const Client::Effects::ModelEffect& effect = run.World().Map().effects.Effects()[slot];
+    if (!effect.alive)
+        return std::nullopt;
+    return Seen{.position = effect.transform.position, .light = effect.light};
+}
+
+// 0x505169: the killer's 618/0, owned by the hero, which turns away from it and comes back.
+std::optional<std::size_t> CreateKillBeam(PaceRun& run)
+{
+    glm::vec3 from = run.Hero().position + KillBeamStart;
+    glm::vec3 to = from;
+    glm::vec3 angles{};
+    const Client::Kernel::JointRequest request{.type = Client::Joints::KillBeamJoint,
+                                               .firstPosition = from,
+                                               .secondPosition = to,
+                                               .angles = angles,
+                                               .subtype = 0,
+                                               .ownerContext = &run.Hero(),
+                                               .scale = KillBeamWidth,
+                                               .key = -1,
+                                               .skill = 0,
+                                               .skillSerial = 0,
+                                               .target = -1};
+    const auto created = Client::Joints::CreateFaunaJoint(run.World().DrawTail().joints, request, run.Random());
+    EXPECT_TRUE(created.HasValue()) << created.Error();
+    return created.HasValue() ? created.Value() : std::nullopt;
+}
+
+std::optional<Seen> ReadJoint(PaceRun& run, std::size_t slot)
+{
+    const Client::Kernel::JointState& joint = run.World().DrawTail().joints[slot];
+    if (!joint.alive)
+        return std::nullopt;
+    return Seen{.position = joint.position, .light = joint.light, .tail = joint.count};
+}
+
+// 0x54061d: the piercing spark 5c6/2 with no owner bone left, which lives its last five steps toward its center.
+std::optional<std::size_t> CreateSpark(PaceRun& run)
+{
+    const glm::vec3 from = run.Hero().position;
+    return run.World().Particles().CreatePiercingSpark(from, 1.0f, {}, from + SparkReach);
+}
+
+std::optional<Seen> ReadParticle(PaceRun& run, std::size_t slot)
+{
+    const Client::Particles::Particle& particle = run.World().Particles().All()[slot];
+    if (!particle.alive)
+        return std::nullopt;
+    return Seen{.position = particle.position, .light = particle.light};
+}
+
+TEST(SixtyFpsEffectsTest, AModelEffectLivesAndTravelsTheSame)
+{
+    const Life original = Follow(StepRate::Original, &CreatePiercing, &ReadEffect);
+    const Life sixty = Follow(StepRate::Sixty, &CreatePiercing, &ReadEffect);
+    ExpectTheSameLife(original, sixty);
 }
 
 // At 25 it jumps once every 40 ms; at 60 it goes on in every step between the jumps.
 TEST(SixtyFpsEffectsTest, AModelEffectMovesInEveryStep)
 {
-    const EffectLife sixty = PiercingAt(StepRate::Sixty);
-    ASSERT_GT(sixty.moves, 1);
-    EXPECT_EQ(sixty.moves, sixty.movingSpan);
+    const Life sixty = Follow(StepRate::Sixty, &CreatePiercing, &ReadEffect);
+    ASSERT_GT(sixty.moves.count, 1);
+    EXPECT_EQ(sixty.moves.count, sixty.moves.span);
+}
+
+// The joint's own step, with its tail's new point, runs on the 40 ms marks: its tail spans the same time.
+TEST(SixtyFpsEffectsTest, AJointLivesTravelsAndKeepsItsTailTheSame)
+{
+    const Life original = Follow(StepRate::Original, &CreateKillBeam, &ReadJoint);
+    const Life sixty = Follow(StepRate::Sixty, &CreateKillBeam, &ReadJoint);
+    ExpectTheSameLife(original, sixty);
+    ASSERT_EQ(sixty.shared.size(), original.shared.size());
+    for (std::size_t sample = 0; sample < original.shared.size(); ++sample)
+        EXPECT_EQ(sixty.shared[sample].tail, original.shared[sample].tail) << sample;
+}
+
+TEST(SixtyFpsEffectsTest, AJointMovesInEveryStep)
+{
+    const Life sixty = Follow(StepRate::Sixty, &CreateKillBeam, &ReadJoint);
+    ASSERT_GT(sixty.moves.count, 1);
+    EXPECT_EQ(sixty.moves.count, sixty.moves.span);
+}
+
+TEST(SixtyFpsEffectsTest, AParticleLivesAndTravelsTheSame)
+{
+    const Life original = Follow(StepRate::Original, &CreateSpark, &ReadParticle);
+    const Life sixty = Follow(StepRate::Sixty, &CreateSpark, &ReadParticle);
+    ASSERT_TRUE(original.death.has_value());
+    ASSERT_TRUE(sixty.death.has_value());
+    EXPECT_LE(*sixty.death, *original.death + OriginalStep);
+    EXPECT_GE(*sixty.death, *original.death - OriginalStep);
+    EXPECT_LE(glm::distance(sixty.last, original.last), original.topStep);
+}
+
+// Its light fades and its position moves in every step at 60.
+TEST(SixtyFpsEffectsTest, AParticleMovesAndFadesInEveryStep)
+{
+    const Life sixty = Follow(StepRate::Sixty, &CreateSpark, &ReadParticle);
+    ASSERT_GT(sixty.moves.count, 1);
+    EXPECT_EQ(sixty.moves.count, sixty.moves.span);
+    ASSERT_GT(sixty.fades.count, 1);
+    EXPECT_EQ(sixty.fades.count, sixty.fades.span);
 }
 } // namespace

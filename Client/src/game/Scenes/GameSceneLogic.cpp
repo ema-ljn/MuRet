@@ -18,6 +18,8 @@
 #include "Kernel/JointRequest.h"
 #include "Effects/ModelEffects.h"
 #include "Effects/ModelEffectPace.h"
+#include "Joints/JointPace.h"
+#include "Particles/ParticlePace.h"
 #include "Kernel/StepTime.h"
 #include "Particles/ParticleOwner.h"
 
@@ -408,24 +410,34 @@ Core::Expected<void, std::string> StepTheJoints(GameFrame& frame)
                                                       .neighbours = Terrain::TerrainAttributeNeighboursOf(terrain),
                                                       .skillHits = [&frame](const Actors::SkillHitsRequest& request)
                                                       { return HitTheTargetsAround(frame, request); }};
-    return Joints::StepJoints(
-        frame.context.world->DrawTail().joints, frame.context.cloth->random, frame.context.cloth,
-        &frame.context.world->Particles(), frame.worldClock, &frame.sprites, &DynamicLight(frame).Lighting(),
-        [&](Audio::SoundId sound) { frame.context.world->RequestSound(sound); }, terrainHeight, actors, arrowHit,
-        &frame.context.world->Map().effects, hero, frame.context.world, &volley, frame.models);
+    return Joints::StepJointsAtTheWorldsPace(
+        frame.context.world->DrawTail().joints, frame.context.world->Time(),
+        [&]
+        {
+            return Joints::StepJoints(
+                frame.context.world->DrawTail().joints, frame.context.cloth->random, frame.context.cloth,
+                &frame.context.world->Particles(), frame.worldClock, &frame.sprites, &DynamicLight(frame).Lighting(),
+                [&](Audio::SoundId sound) { frame.context.world->RequestSound(sound); }, terrainHeight, actors,
+                arrowHit, &frame.context.world->Map().effects, hero, frame.context.world, &volley, frame.models);
+        });
 }
 
 Core::Expected<void, std::string> StepTheParticles(GameFrame& frame)
 {
     Kernel::WorldState& world = *frame.context.world;
-    return Effects::StepGameParticles(
-        world.Particles(), frame.context.cloth->random, frame.context.world->CurrentMap(), TerrainHeightOf(frame),
-        frame.worldClock, Effects::ParticleOwnersAmong(world.Map().objects),
-        Effects::ParticleActorActionsAmong(world.Actors()), Effects::ParticleTextureHeightsOf(frame.worldModels),
-        &DynamicLight(frame).Lighting(),
-        Effects::ParticleActorHandsAmong(world.Actors(), frame.context.world->HeroIndex()),
-        Effects::ParticleOwnerBonesOf(world), [&](Audio::SoundId sound) { frame.context.world->RequestSound(sound); },
-        Effects::ParticleOwnerStatesOf(world), &frame.sprites);
+    return Particles::StepParticlesAtTheWorldsPace(
+        world.Particles().All(), world.Time(),
+        [&]
+        {
+            return Effects::StepGameParticles(
+                world.Particles(), frame.context.cloth->random, world.CurrentMap(), TerrainHeightOf(frame),
+                frame.worldClock, Effects::ParticleOwnersAmong(world.Map().objects),
+                Effects::ParticleActorActionsAmong(world.Actors()),
+                Effects::ParticleTextureHeightsOf(frame.worldModels), &DynamicLight(frame).Lighting(),
+                Effects::ParticleActorHandsAmong(world.Actors(), world.HeroIndex()),
+                Effects::ParticleOwnerBonesOf(world), [&](Audio::SoundId sound) { world.RequestSound(sound); },
+                Effects::ParticleOwnerStatesOf(world), &frame.sprites);
+        });
 }
 
 Core::Expected<void, std::string> StepTheCameraTour(GameFrame& frame)

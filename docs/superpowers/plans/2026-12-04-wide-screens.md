@@ -34,6 +34,9 @@ today and § The design before any task.
 - Emanuel's choice (2026-12-04 19:23Z): option 1, the same world without black squares; the edge strips show the
   ground and the client's objects, and monsters only where the server sends them. The original's zoom and "more
   world" wait for a server change (spec § The server).
+- Emanuel's choices on the bar (2026-12-04 20:16Z and 20:18Z): the bottom bar whole and centered, the world drawn
+  beside it down to the screen's bottom (no black), the `Menu04` dragons only when the bar fills the screen's width.
+  No band split, no filler, no new image; never stretch or cut the life and mana orbs (`0x5a9840`, x 97 and 489).
 - Aspects past 21:9 and any server change are out of scope.
 
 ## Review Focus
@@ -44,8 +47,9 @@ today and § The design before any task.
 2. The window ends up another size than asked (fullscreen's closest mode, a display scale): the layout follows the
    pixel size the frame target reads each frame, never the config. Test: `WindowPlan.BorderlessIgnoresConfigSize`
    (Task 3); the log line of Task 3 names the size and the layout.
-3. Two windows open at 21:9: the world viewport stays positive and the culling no narrower than 260. Test:
-   `ScreenLayout.WorldViewportTwoWindowsAt21x9` (Task 5) and `CullingWidth.TwoWindowsAt21x9` (Task 2).
+3. Two windows open at 21:9: in Anchored the world still fills the screen under them and the culling is the full
+   width's (1,138); in M1, before the anchored viewport, no narrower than 260. Test:
+   `ScreenLayout.WorldViewportIgnoresWindowsInAnchored` (Task 5) and `CullingWidth.TwoWindowsAt21x9` (Task 2).
 4. A click on a right-anchored window must not reach the world behind it. Test:
    `GameMouse.RightWindowTakesTheClickAt16x9` (Task 6).
 5. A monitor mode below 640 × 480, or an odd one like 720 × 400, is refused with the list of valid sizes. Test:
@@ -244,36 +248,46 @@ TEST(TextCanvas, DrawUsesTheActiveCanvas)              // fake ITextDrawer recor
 - [ ] **Step 4: Run** the tests and the 2D goldens (`ctest -R "sprite|golden|ui"`): PASS.
 - [ ] **Step 5: Commit** `feat(render): draw the 2D through the active canvas`.
 
-### Task 5: the world viewport in pixels
+### Task 5: the world viewport to the screen's bottom
 
 **Files:**
-- Modify: `Client/src/engine/Render/ScreenLayout.*` (two functions), `Client/src/engine/Render/Pass3D.h` and `.cpp`
-  (overload), `Client/src/game/Scenes/GameDrawStages.cpp` (`CutTheTrapezoid`, `DrawTheWorld`),
-  `Client/src/game/Scenes/GameScene.*` (picking's pass)
-- Test: `Client/tests/render/test_screen_layout.cpp`, `Client/tests/render/test_golden_pass_3d_trace.cpp` (unchanged)
+- Modify: `Client/src/engine/Render/ScreenLayout.*` (three functions), `Client/src/engine/Render/Pass3D.h` and `.cpp`
+  (overload and the extended projection), `Client/src/game/Scenes/GameDrawStages.cpp` (`CutTheTrapezoid`,
+  `DrawTheWorld`), `Client/src/game/Scenes/GameScene.*` (picking's pass)
+- Test: `Client/tests/render/test_screen_layout.cpp`, `Client/tests/render/test_extended_projection.cpp`,
+  `Client/tests/render/test_golden_pass_3d_trace.cpp` (unchanged), `Client/tests/world/test_wide_screen_coverage.cpp`
 
 **Interfaces:**
 - Produces: `glm::ivec4 ScreenLayout::WorldViewport(const ViewportRect& rect) const` (Original: today's scaled
-  rectangle with `0x620d10`'s GL y; Anchored, every value floored: left `rect.x · s`, right `rightOffset + (rect.x +
-  rect.width) · s`, top `offsetY + rect.y · s`, height `rect.height · s`, GL y `H − top − height`, as `0x620d10`);
-  `glm::ivec4 ScreenLayout::PanelViewport(Canvas canvas, const ViewportRect& rect) const` (the rectangle through that
-  canvas); `Pass3D MakePass3D(Core::PixelSize screen, const glm::ivec4& viewport, const Camera3D& camera)` (the old
-  overload forwards).
+  rectangle with `0x620d10`'s GL y, narrowed by the windows as today; Anchored: left 0, width `W`, top `offsetY +
+  rect.y · s` floored, down to the screen's bottom, GL y 0: the windows do not narrow it);
+  `std::int32_t ScreenLayout::WorldExtensionBelow(const ViewportRect& rect) const` (Original 0; Anchored `H − top −
+  floor(rect.height · s)`); `glm::ivec4 ScreenLayout::PanelViewport(Canvas canvas, const ViewportRect& rect) const`
+  (the rectangle through that canvas); `glm::mat4 Render::ExtendedPerspective(float fovY, float aspect, float near,
+  float far, float originalHeight, float extraBelow)` (the off-center frustum of spec § 2; `extraBelow` 0 is
+  `gluPerspective`); `Pass3D MakePass3D(Core::PixelSize screen, const glm::ivec4& viewport, std::int32_t
+  extraBelow, const Camera3D& camera)` (the old overload forwards with 0). The culling of Task 2 gets the original
+  part (`viewport` with its height minus `extraBelow`).
 
 - [ ] **Step 1: Write the failing tests:**
 
 ```cpp
-TEST(ScreenLayout, WorldViewportOriginalMatchesMakePass3D) // five sizes x w {640,450,260}: equal to today's viewport
-TEST(ScreenLayout, WorldViewport16x9)                      // 1920x1080: w 640 {0,108,1920,972}; 450 {0,108,1492,972}
-TEST(ScreenLayout, WorldViewportTwoWindowsAt21x9)          // 2560x1080, w 260: {0,108,1705,972}, width > 0
-TEST(ScreenLayout, SceneViewportUsesTheFullWidth)          // 1920x1080, {0,25,640,430}: {0,57,1920,967}
+TEST(ScreenLayout, WorldViewportOriginalMatchesMakePass3D)   // five sizes x w {640,450,260}: equal to today's viewport
+TEST(ScreenLayout, WorldViewport16x9)                        // 1920x1080, w 640: {0,0,1920,1080}, extension 108
+TEST(ScreenLayout, WorldViewportIgnoresWindowsInAnchored)    // 2560x1080, w 260: {0,0,2560,1080}, extension 108
+TEST(ScreenLayout, SceneViewportUsesTheFullWidth)            // 1920x1080, {0,25,640,430}: {0,57,1920,967}, no extension
+TEST(ExtendedProjection, WithoutExtensionIsGluPerspective)   // extraBelow 0: equal to glm::perspective, element-wise
+TEST(ExtendedProjection, TheTopRowsKeepTheirPicture)         // a point on row 500 of 972 lands on row 500 of 1080
+TEST(WideScreenCoverage, TheExtensionRowsAreInsideAt16x9And21x9) // Task 2's test over the 108 added rows: all inside
 ```
 
 - [ ] **Step 2: Run to verify they fail.**
-- [ ] **Step 3: Implement** and switch `CutTheTrapezoid` (Task 2's viewport), `DrawTheWorld` and the picking pass to
-  `MakePass3D(screen, canvas.layout.WorldViewport(rect), camera)`.
+- [ ] **Step 3: Implement** and switch `CutTheTrapezoid` (the original part to Task 2's function), `DrawTheWorld` and
+  the picking pass to `MakePass3D(screen, layout.WorldViewport(rect), layout.WorldExtensionBelow(rect), camera)`.
+  If the coverage test finds added rows outside, widen only the near half width of the culling (name the factor and
+  say why in the PR), never the far.
 - [ ] **Step 4: Run** the tests and `test_golden_pass_3d_trace`, `test_golden_terrain_trace`: PASS.
-- [ ] **Step 5: Commit** `feat(scenes): size the world pass from the layout`.
+- [ ] **Step 5: Commit** `feat(scenes): draw the world to the screen's bottom on anchored screens`.
 
 ### Task 6: the mouse reads each piece through its canvas
 
@@ -287,7 +301,8 @@ TEST(ScreenLayout, SceneViewportUsesTheFullWidth)          // 1920x1080, {0,25,6
 - Produces: `Ui::Point MouseInReferenceUnits(const Input::InputState&, const Render::ScreenLayout&, Render::Canvas,
   std::int32_t worldWidth = Render::ReferenceWidth)` (Original: today's integer `ReferenceFromPixelsX/Y`) and
   `bool MouseOverTheWorld(const Input::InputState&, const Render::ScreenLayout&, std::int32_t worldWidth)` (inside the
-  world viewport's pixels).
+  world viewport's pixels and over none of the 2D that covers it: the windows right of the world width's edge on the
+  right canvas, and the bar's 48 rows, and its dragons when drawn, on the center canvas).
 
 - [ ] **Step 1: Write the failing tests:**
 
@@ -296,6 +311,8 @@ TEST(GameMouse, OriginalIsTheIntegerDivision)        // 1024x768, pixel (513, 38
 TEST(GameMouse, RightCanvasAt16x9)                   // 1920x1080, pixel (1900, 540) on Right -> (631, 240)
 TEST(GameMouse, RightWindowTakesTheClickAt16x9)      // w 450, pixel (1600, 540): MouseOverTheWorld false
 TEST(GameMouse, WorldStillClickableLeftOfTheWindow)  // w 450, pixel (1400, 540): MouseOverTheWorld true
+TEST(GameMouse, WorldBesideTheBarIsClickable)        // 1920x1080, pixel (100, 1050): MouseOverTheWorld true
+TEST(GameMouse, TheBarTakesTheClick)                 // 1920x1080, pixel (960, 1050): MouseOverTheWorld false
 ```
 
 - [ ] **Step 2: Run to verify they fail.**
@@ -325,26 +342,27 @@ TEST(GameMouse, WorldStillClickableLeftOfTheWindow)  // w 450, pixel (1400, 540)
   `DrawClippedAtLeft`, `DrawColumnsAtPixels`, and `ScaledQuad(`.
 - [ ] **Step 2: Implement the check** and run it on `Client/src/game`: it lists every unlisted site.
 - [ ] **Step 3: Fill the table** by the spec's rule (§ The design 3): right for the windows over the world and what
-  `0x5bb8d0` places on its right edge; center for dialogs and notices; the bottom bar by band (Step 5b); world for
+  `0x5bb8d0` places on its right edge; center for dialogs, notices and the bottom bar (Step 5b); world for
   what `0x5bb8d0` centers in the world (guild scores, event timers); left for the chat and the messages; stretch for
   full-screen fills; projected for names, balloons, damage numbers and the cursor. An ambiguous site: draw it at 16:9 and 21:9 and
   decide; note why in the row.
 - [ ] **Step 4: Write the C++ test** `test_game_2d_canvases.cpp`: with the game scene's fakes at 1,920 × 1,080, the
-  inventory's first quad starts at `x ≥ 480`, the chat's at `x < 240`; the bar's left band spans `[0, 279]`, its
-  center band `[519, 1398.75]`, its right band `[1638.75, 1920]` and the two fillers `[279, 519]` and
-  `[1398.75, 1638.75]`; the potion slot Q reads the mouse on the center canvas. At 1,024 × 768 the same frame's
-  sprite vertices equal today's, bitwise (one quad per texture, as `0x5a9290`).
+  inventory's first quad starts at `x ≥ 480`, the chat's at `x < 240`; the bar's three quads (`0xe6`, `0xe7`, `0xe8`)
+  span `[240, 1680]`, the orbs sit at `240 + 97 · 2.25` and `240 + 489 · 2.25`, no `0xe9` quad is drawn, and the
+  potion slot Q reads the mouse on the center canvas. At 1,152 × 864 (4:3, Anchored) the two `0xe9` quads are drawn;
+  with `BarDragons = hidden` at 1,024 × 768 they are not, and with `auto` the same frame's sprite vertices equal
+  today's, bitwise (one quad per texture, as `0x5a9290`).
 - [ ] **Step 5: Apply** a `CanvasScope` per row, in the function the row names; pass the same canvas to Task 6's mouse
   call in the same piece. A 3D model drawn inside a 2D piece (the items in the windows) takes its viewport from
   `PanelViewport(canvas, rect)`.
-- [ ] **Step 5b: Split the bottom bar** (`Client/src/game/Hud/GameHud.cpp` `DrawTheBottomBar`, new
-  `Client/src/game/Hud/BottomBarBands.h`): `struct BarBand { float first; float last; Render::Canvas canvas; };`,
-  `inline constexpr std::array<BarBand, 3> BottomBarBands{{{0, 124, Left}, {124, 515, Center}, {515, 640, Right}}};`,
-  `struct BarFiller { float stripFirst; float stripLast; std::size_t after; };` with `{117, 131, 0}` and
-  `{508, 522, 1}`, and `Render::Canvas BarCanvasAt(float referenceX)`. In Anchored, each band draws the parts of
-  slots `0xe6`, `0xe7`, `0xe8` and `0xe9` inside it (u clipped), each filler stretches its strip from the end of
-  band `after` to the start of the next; the experience, the potions, the buttons and their mouse tests take
-  `BarCanvasAt` of their x. In Original, the five quads of today.
+- [ ] **Step 5b: The bar and its dragons** (`Client/src/game/Hud/GameHud.cpp` `DrawTheBottomBar`, `App/Config.h`
+  and `.cpp`, `Client/src/game/FrontEnd/OptionsWindow.cpp`, `Client/src/game/Hud/OptionsSettings.{h,cpp}`): the bar's
+  row in the table is `center`, and so is every piece drawn on it. `enum class BarDragons : std::uint8_t { Auto,
+  Shown, Hidden };` read from `[Video] BarDragons = auto | shown | hidden` (default `auto`), and `bool
+  Hud::BarDragonsShown(const Render::ScreenLayout&, BarDragons)`: `Auto` is true in Original and in Anchored when
+  `Transform(Canvas::Center).offsetX == 0`. `DrawTheBottomBar` skips the two `0xe9` quads when it is false. The
+  Options window gets one row under the `60 FPS (experimental)` checkbox that cycles the three values and saves them;
+  its label needs no `Text.bmd` line, as that checkbox's (`OptionsWindowTest.TheDragonsRowCyclesAndSaves`).
 - [ ] **Step 6: Run** `python3 -I Client/tools/architecture/check_canvas_sites.py --src Client/src --table
   Client/tools/architecture/canvas-sites.tsv` (0 findings), the Python test and `ctest -R "scenes|hud|ui|golden"`.
 - [ ] **Step 7: Commit** per area if the diff is large (HUD, windows, world-projected), one PR.
@@ -379,7 +397,10 @@ TEST(FontSet, OriginalLayoutUsesTheRealWidth)     // layout {1600,1200}: FontSte
 - [ ] **Step 2: Run to verify they fail.**
 - [ ] **Step 3: Implement** and switch the six callers and the text cache to the layout overloads;
   `grep -rn "screen.width\|Screen().width" Client/src/game` and route every other reader of the real width
-  (`0x448580`, `0x448fa0`, `0x5b0550`, `0x4b9b80`) through `TextWidth()`, listing them in the PR.
+  (`0x448580`, `0x448fa0`, `0x5b0550`, `0x4b9b80`) through `TextWidth()`, listing them in the PR. The /move window and
+  the item help already lay out with `Render::DesignWidthFor` and `Render::AtPixelSizeOf` (the fix for widths past
+  the four, Q-C1842): in Anchored they take `TextWidth()` with the pixel-size width capped at 1,280, since past it the
+  text grows with `s` and the window keeps 1,280's reference size.
 - [ ] **Step 4: Run** `ctest -R "font|text|golden"`: PASS.
 - [ ] **Step 5: Commit** `feat(text): size text by the 4:3 width of the anchored scale`.
 

@@ -134,6 +134,13 @@ mas datos asi podemos usar otras alternativas".
 
 Decided by Emanuel on 2026-11-25: anchors, not a centered 4:3 block, not the original's stretch.
 
+The bottom bar, after renders of four layouts and two splits (2026-12-04): split in three bands like MuMain's HUD,
+the gaps need a filler; stretching flat strips of the bar cut through the life orb (`0x5a9840` draws the orbs over
+the bar at x 97 and 489: "esa gema ES LA VIDA", 20:01Z), two halves with the experience tube tiled between them left
+a long black band, and cutting at the orbs' claws left visible seams. **Chosen (20:16Z, on the render of the anchored
+layout):** the bar whole and centered, the world drawn beside it down to the screen's bottom instead of black, and the
+dragons hidden when they would look cut (20:18Z, card: "cuando la barra no llena el ancho").
+
 ### The display modes
 
 MuMain's three (window, borderless, fullscreen) through SDL3, chosen at start. Considered: a window only (today), which
@@ -159,14 +166,22 @@ the follow-up.
 
 ### 2. The 3D in the anchored layout
 
-- **The world viewport in pixels** comes from the layout: full width minus the open windows, which stand on the right
-  canvas: `W − (640 − w) · s` for the world width `w` of `0x5bb8d0` (640, 450, 260); its height `432 · s`. The login and
-  the selection: the full width and their rows times `s`.
-- **The projection does not change:** `gluPerspective(35°, vw / vh, 20, far · 1.4)` on that viewport.
-- **The culling width** is `max(w, round(432 · vw / vh))`, where 432 is the world pass's reference height (the login
-  and the selection use theirs, 430). It goes where `0x5bb8d0`'s width goes today: `TerrainPolygonInput::worldWidth` and
-  the `widthFactor` of `TerrainRangeOf` and `SphereFrustumOf`. At 4:3 it rounds to the original width; at 16:9 it is
-  853 (k = 1.33), at 21:9 1,138 (k = 1.78).
+- **The world viewport in pixels** fills the screen: the full width, under the open windows (they cover it from the
+  right canvas instead of narrowing it, our call: the render he chose shows the map under the inventory too), and from
+  the top of the 432 rows (`offsetY`) down to the screen's bottom, under the bar, so the world shows beside the
+  centered bar (his choice, 20:16Z). `0x5bb8d0`'s width `w` (640, 450, 260) still says where the windows start and
+  what is centered in the world's free area (§ 3). The login and the selection: the full width and their rows times
+  `s`, as before.
+- **The projection** keeps the original's view on the top `432 · s` rows: `gluPerspective(35°, vw / (432 s), 20,
+  far · 1.4)` there, extended down by `e = H − offsetY − 432 s` rows with an off-center frustum: `top = n · tan 17.5°`,
+  `bottom = −top · (1 + 2e / (432 s))`, `right = −left = top · vw / (432 s)`. The upper part is the same picture; below
+  it, more ground near the camera (at 16:9, 48 reference rows). Picking casts through the same matrix.
+- **The culling width** is the original part's width in reference units, `max(w, lround(432 · vw / (432 s)))`, where
+  432 is the world pass's reference height (the login and the selection use theirs, 430). It goes where `0x5bb8d0`'s
+  width goes today: `TerrainPolygonInput::worldWidth` and the `widthFactor` of `TerrainRangeOf` and `SphereFrustumOf`.
+  At 4:3 it rounds to the original width; at 16:9 it is 853 (k = 1.33), at 21:9 1,138 (k = 1.78). The ground the
+  extension adds lies nearer the camera; the renders of Lorencia show it inside the widened trapezoid, and the
+  coverage test includes those rows.
 - **Picking** already casts through the pixel viewport (`Pass3D::RayThrough`). The far plane does not change.
 
 ### 3. The 2D in the anchored layout
@@ -174,12 +189,12 @@ the follow-up.
 - Every 2D draw site gets a canvas. The rule, settled per site by a sweep that lists each site with its canvas in a
   table, and a check that keeps the table complete (as the 60 FPS audit does):
   - **right:** the windows that open over the world (inventory, character, shops, trade, warehouse, party list, the
-    NPC windows), what `0x5bb8d0`'s width places on the world's right edge and the bottom bar's right band;
-  - **center:** the bottom bar's center band, the login and selection 2D, dialogs and notices placed at the screen's
-    middle,
+    NPC windows) and what `0x5bb8d0`'s width places on the world's right edge;
+  - **center:** the bottom bar and what is drawn on it, the login and selection 2D, dialogs and notices placed at the
+    screen's middle,
     what `0x5bb8d0`'s width centers in the world (guild scores, event timers), measured from the world viewport's
     center;
-  - **left:** the chat, the message area and the bottom bar's left band;
+  - **left:** the chat and the message area;
   - **stretch:** full-screen fills and darkening, and what is projected from the world (names, balloons, damage
     numbers) for its **position**, with its size at `s`, as MuMain's `ScopedScreenStretch`.
 - **3D inside the 2D** (item models in windows, the create preview's `PreviewViewport`) takes its viewport from its
@@ -188,20 +203,19 @@ the follow-up.
   steps up to 1,280 (12, 13, 14, 15), and past it the height grows in proportion, `15 · 640 s / 1280`, so text keeps
   its size inside its panel at 1440p and 4K (the fonts are TrueType, any height renders). The credits' font, which
   matches exact widths (800, 1,024, 1,280), takes the largest of those not above `640 · s` (10 below 800, as at any
-  other width in the original) and grows the same way past 1,280. The code that switches on the real width reads the
-  same `640 · s`.
+  other width in the original) and grows the same way past 1,280. The code that switches on the real width (the /move
+  window, the item help) lays out for `Render::DesignWidthFor(640 · s)` at that width's pixel size
+  (`Render::AtPixelSizeOf`, from the fix for widths past the four, Q-C1842) with the width capped at 1,280: past it the
+  text grows with `s`, so the window keeps 1,280's reference size and grows with it.
 - **The 800 × 600 screens** (loading, world loading, credits) are drawn on the center canvas, with black at the sides.
-- **The bottom bar in three bands**, like MuMain's split HUD (Emanuel's choice, 2026-12-04 19:40Z, after mockups of
-  four layouts: stretched, a centered 4:3 block, anchored with the bar centered, anchored with the bar in three
-  parts): left (reference x 0 to 124, with `Menu04`'s left dragon) on the left canvas; center (124 to 515: the potions,
-  the experience and the three buttons) on the center canvas; right (515 to 640, with the right dragon and the last
-  buttons) on the right canvas. Each band draws the parts of `Menu01_new`, `Menu02` and `Menu03_new` (`0x5a9290`)
-  inside it, their u clipped to it. The two gaps take a flat strip of the same bar stretched to fit (columns 117 to
-  131 and 508 to 522, whose pixels do not change along x), so there is no new image and nothing repeats: he disliked
-  the repeated plates of the first mockup. Everything drawn on the bar (experience, potions, buttons) and its mouse
-  test take their band's canvas. With the centered bar, the right dragon covered the right-anchored inventory's
-  close button; the bands put it back where it is at 4:3. A drawn filler piece (a new image in MuRet's own Data
-  folder) stays possible if he prefers it.
+- **The bottom bar stays whole and centered** on the center canvas, with everything drawn on it (orbs, experience,
+  potions, buttons) and their mouse tests; beside it the world shows (§ 2), no black, no filler, no new image.
+- **The dragons** (`Menu04`, slot `0xe9`, the two quads at x 0 and 532 of `0x5a9290`) are drawn only when the bar fills
+  the screen's width: always in Original, and in Anchored when the center canvas's offset is 0 (4:3 and narrower). On
+  a wider screen their bodies end where the bar ends and look cut, so they are hidden (his choice, 20:18Z); that also
+  keeps the right one off the right-anchored inventory's close button. `[Video] BarDragons = auto | shown | hidden`
+  (default `auto`, the rule) and a row in the Options window force them either way (our call: he first asked for an
+  option to remove them, then for the automatic rule).
 
 ### 4. Display modes
 
@@ -233,7 +247,9 @@ To fill option 1's strips, the GameServer would need a wider box than ±15 cells
   equals `ReferenceScreen`'s. The goldens (`GoldenTerrainTrace`, `GoldenPass3DTrace` and the rest) stay green.
 - **Coverage:** at 16:10, 16:9 and 21:9 with Lorencia's camera on flat ground, every screen point's ground hit passes
   the widened trapezoid at the cell test (`PolygonContains`), as this design's measurement does.
-- **Layout:** each canvas's offsets per aspect, draw and mouse round trips, the world viewport with 0, 1 and 2 windows.
+- **Layout:** each canvas's offsets per aspect, draw and mouse round trips, the world viewport with 0, 1 and 2 windows
+  (always the full screen in Anchored), the extended projection (its top rows equal `gluPerspective`'s), the dragons
+  shown at 4:3 and hidden at 16:9.
 - **Display modes:** parsing of the config and the command line; the SDL calls are syntax-checked in the container,
   and CI and Emanuel's monitor have the final word.
 
@@ -243,7 +259,7 @@ To fill option 1's strips, the GameServer would need a wider box than ±15 cells
 | --- | --- | --- |
 | M1 | `ScreenLayout` core and the culling width from the world pass's real viewport | the black squares go; the UI is still stretched on wide screens |
 | M2 | display modes and `--resolution` | lets him try borderless at his desktop's size |
-| M3 | the anchored 2D of the game scene: canvases, the world viewport in pixels, the sweep and its check, HUD, windows, world-relative pieces, mouse, text | the largest part |
+| M3 | the anchored 2D of the game scene: canvases, the world viewport to the screen's bottom, the sweep and its check, HUD, the centered bar and its dragons, windows, world-relative pieces, mouse, text | the largest part |
 | M4 | the anchored front end: login, selection, loading and credits (800 × 600), cursor, notices | |
 
 ## Left to the builder

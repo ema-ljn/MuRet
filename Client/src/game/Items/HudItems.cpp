@@ -3,7 +3,7 @@
 
 #include "Core/Expected.h"
 #include "Kernel/CharacterClass.h"
-#include "Tables/ItemTable.h"
+#include "Tables/ItemRecord.h"
 #include "Tables/TextTable.h"
 #include "Kernel/OwnInventory.h"
 #include "Kernel/ItemState.h"
@@ -180,15 +180,11 @@ std::int32_t CountTheAmmo(std::uint8_t characterClass, std::uint16_t rightHandTy
     return count;
 }
 
-std::uint16_t MaxDurability(const Kernel::ItemState& item, std::span<const std::byte, Tables::ItemRecordSize> record,
-                            int level)
+std::uint16_t MaxDurability(const Kernel::ItemState& item, Tables::ItemRecord record, int level)
 {
-    constexpr std::size_t DurabilityAt = 0x2d;
-    constexpr std::size_t StaffDurabilityAt = 0x2e;
     const auto type = static_cast<std::int16_t>(item.id);
     const bool staff = type >= 0xa00 && type < 0xc00;
-    auto durability =
-        static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(record[staff ? StaffDurabilityAt : DurabilityAt]));
+    auto durability = std::uint16_t{staff ? record.StaffDurability() : record.Durability()};
     for (int step = 0; step < level; ++step)
     {
         if (step >= 12)
@@ -215,8 +211,8 @@ std::uint16_t MaxDurability(const Kernel::ItemState& item, std::span<const std::
     return durability;
 }
 
-std::string ItemRecordName(std::span<const std::byte, Tables::ItemRecordSize> record)
+std::string ItemRecordName(Tables::ItemRecord record)
 {
-    return Tables::RecordName(record);
+    return Tables::RecordName(record.Bytes());
 }
 } // namespace Client::Items

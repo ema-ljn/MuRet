@@ -1,5 +1,6 @@
 #include "Kernel/ItemState.h"
 
+#include "Tables/ItemRecord.h"
 #include "Tables/ItemTable.h"
 
 #include <algorithm>
@@ -15,24 +16,12 @@ namespace Client::Kernel
 {
 namespace
 {
-using Metadata = std::span<const std::byte, Tables::ItemRecordSize>;
-
 // The offsets and literals of these phases are 0x54bf40's (CL7.L3); their contract is not in the research yet (P-C36
 // of 08).
 constexpr std::uint32_t LowLevelMaximum = 9;
 constexpr std::uint32_t FirstTableLevel = 10;
 constexpr std::array<std::uint32_t, 4> LevelBonuses{4, 9, 15, 22};
 constexpr std::array<std::uint16_t, 7> Item180bRequirements{30, 60, 90, 130, 170, 210, 300};
-
-std::uint32_t Byte(Metadata metadata, std::size_t offset)
-{
-    return std::to_integer<std::uint32_t>(metadata[offset]);
-}
-
-std::uint32_t Word(Metadata metadata, std::size_t offset)
-{
-    return Byte(metadata, offset) | (Byte(metadata, offset + 1) << 8);
-}
 
 std::int32_t SignedId(std::uint16_t word)
 {
@@ -75,7 +64,7 @@ void AddByte(std::uint8_t& destination, std::uint32_t amount)
 
 struct Calculation
 {
-    Metadata metadata;
+    Tables::ItemRecord record;
     std::uint32_t level;
     std::uint32_t lowLevel;
     std::uint32_t levelBonus;
@@ -85,7 +74,7 @@ struct Calculation
     std::uint32_t specialBonus;
 };
 
-Calculation Prepare(const ItemState& item, Metadata metadata, ItemInitializationScalars scalars)
+Calculation Prepare(const ItemState& item, Tables::ItemRecord record, ItemInitializationScalars scalars)
 {
     const auto a = static_cast<std::uint8_t>(scalars.b1);
     const auto b = static_cast<std::uint8_t>(scalars.b3);
@@ -106,20 +95,20 @@ Calculation Prepare(const ItemState& item, Metadata metadata, ItemInitialization
                                     ? LevelBonuses[level - FirstTableLevel]
                                     : 0;
     const std::uint32_t special = id == 0x406 ? 15u : id == 0x806 ? 30u : id == 0xa07 ? 25u : 0u;
-    return {metadata, level, std::min(level, LowLevelMaximum), bonus, q, p, Word(metadata, 0x20) + 30, special};
+    return {record, level, std::min(level, LowLevelMaximum), bonus, q, p, record.Level() + 30u, special};
 }
 
-void CopyMetadata(ItemState& item, Metadata metadata)
+void CopyRecord(ItemState& item, Tables::ItemRecord record)
 {
-    item.byte0a = static_cast<std::uint8_t>(Byte(metadata, 0x1e));
-    item.byte17 = static_cast<std::uint8_t>(Byte(metadata, 0x2b));
-    item.word0c = static_cast<std::uint16_t>(Byte(metadata, 0x26));
-    item.word0e = static_cast<std::uint16_t>(Byte(metadata, 0x27));
-    item.byte10 = static_cast<std::uint8_t>(Byte(metadata, 0x28));
-    item.word12 = static_cast<std::uint16_t>(Byte(metadata, 0x29));
-    item.word14 = static_cast<std::uint16_t>(Byte(metadata, 0x2a));
-    item.word18 = static_cast<std::uint16_t>(Byte(metadata, 0x2c));
-    item.byte16 = static_cast<std::uint8_t>(Byte(metadata, 0x2f));
+    item.twoHanded = record.TwoHanded();
+    item.attackSpeed = record.AttackSpeed();
+    item.damageMin = record.DamageMin();
+    item.damageMax = record.DamageMax();
+    item.defenseRate = record.DefenseRate();
+    item.defense = record.Defense();
+    item.magicDefense = record.MagicDefense();
+    item.walkSpeed = record.WalkSpeed();
+    item.magicPower = record.MagicPower();
 }
 
 std::uint32_t FirstBonus(const Calculation& calculation, std::uint32_t base)
@@ -128,19 +117,19 @@ std::uint32_t FirstBonus(const Calculation& calculation, std::uint32_t base)
     {
         return calculation.specialBonus;
     }
-    return 25 * base / Word(calculation.metadata, 0x20) + 5;
+    return 25 * base / calculation.record.Level() + 5;
 }
 
-void AdjustFirstWord(std::uint16_t& destination, std::size_t field, const Calculation& calculation)
+void AdjustFirstWord(std::uint16_t& destination, std::uint8_t field, const Calculation& calculation)
 {
-    if (Byte(calculation.metadata, field) == 0)
+    if (field == 0)
     {
         return;
     }
-    if (calculation.q != 0 && Word(calculation.metadata, 0x20) != 0)
+    if (calculation.q != 0 && calculation.record.Level() != 0)
     {
         // Even D+e takes T+26 in this quotient, not T+27.
-        AddWord(destination, FirstBonus(calculation, Byte(calculation.metadata, 0x26)));
+        AddWord(destination, FirstBonus(calculation, calculation.record.DamageMin()));
     }
     if (calculation.p)
     {
@@ -151,88 +140,88 @@ void AdjustFirstWord(std::uint16_t& destination, std::size_t field, const Calcul
 
 void AdjustByte16(ItemState& item, const Calculation& calculation)
 {
-    if (Byte(calculation.metadata, 0x2f) == 0)
+    if (calculation.record.MagicPower() == 0)
     {
         return;
     }
-    if (calculation.q != 0 && Word(calculation.metadata, 0x20) != 0)
+    if (calculation.q != 0 && calculation.record.Level() != 0)
     {
-        AddByte(item.byte16, FirstBonus(calculation, Byte(calculation.metadata, 0x2f)));
+        AddByte(item.magicPower, FirstBonus(calculation, calculation.record.MagicPower()));
     }
     if (calculation.p)
     {
-        AddByte(item.byte16, calculation.initialDenominatorPlus30 / 60 + 2);
+        AddByte(item.magicPower, calculation.initialDenominatorPlus30 / 60 + 2);
     }
-    AddByte(item.byte16, 3 * calculation.lowLevel + calculation.levelBonus);
-    item.byte16 = static_cast<std::uint8_t>(item.byte16 >> 1);
+    AddByte(item.magicPower, 3 * calculation.lowLevel + calculation.levelBonus);
+    item.magicPower = static_cast<std::uint8_t>(item.magicPower >> 1);
     if (!InRange(SignedId(item), 0x408, 0x40e))
     {
-        AddByte(item.byte16, 2 * calculation.level);
+        AddByte(item.magicPower, 2 * calculation.level);
     }
 }
 
 void AdjustByte10(ItemState& item, const Calculation& calculation)
 {
-    if (Byte(calculation.metadata, 0x28) == 0)
+    if (calculation.record.DefenseRate() == 0)
     {
         return;
     }
-    const std::uint32_t denominator = Word(calculation.metadata, 0x20);
+    const std::uint32_t denominator = calculation.record.Level();
     if (calculation.q != 0 && denominator != 0)
     {
-        AddByte(item.byte10, 25 * Byte(calculation.metadata, 0x28) / denominator + 5);
+        AddByte(item.defenseRate, 25u * calculation.record.DefenseRate() / denominator + 5);
     }
-    AddByte(item.byte10, 3 * calculation.lowLevel + calculation.levelBonus);
+    AddByte(item.defenseRate, 3 * calculation.lowLevel + calculation.levelBonus);
 }
 
 void AdjustWord12(ItemState& item, const Calculation& calculation)
 {
-    if (Byte(calculation.metadata, 0x29) == 0)
+    if (calculation.record.Defense() == 0)
     {
         return;
     }
     if (InRange(SignedId(item), 0xc00, 0xdff))
     {
-        AddWord(item.word12, calculation.level);
+        AddWord(item.defense, calculation.level);
         if (calculation.p)
         {
-            AddWord(item.word12, 20u * item.word12 / calculation.initialDenominatorPlus30 + 2);
+            AddWord(item.defense, 20u * item.defense / calculation.initialDenominatorPlus30 + 2);
         }
         return;
     }
-    const std::uint32_t denominator = Word(calculation.metadata, 0x20);
+    const std::uint32_t denominator = calculation.record.Level();
     if (calculation.q != 0 && denominator != 0)
     {
-        AddWord(item.word12, denominator / 5 + 12 * Byte(calculation.metadata, 0x29) / denominator + 4);
+        AddWord(item.defense, denominator / 5 + 12u * calculation.record.Defense() / denominator + 4);
     }
     if (calculation.p)
     {
-        AddWord(item.word12, 3u * item.word12 / calculation.initialDenominatorPlus30 +
+        AddWord(item.defense, 3u * item.defense / calculation.initialDenominatorPlus30 +
                                  calculation.initialDenominatorPlus30 / 30 + 2);
     }
     const std::int32_t id = SignedId(item);
     const std::uint32_t multiplier = InRange(id, 0x1803, 0x1806) || id == 0x1a1e ? 2u : 3u;
-    AddWord(item.word12, multiplier * calculation.lowLevel + calculation.levelBonus);
+    AddWord(item.defense, multiplier * calculation.lowLevel + calculation.levelBonus);
 }
 
 void AdjustStatistics(ItemState& item, const Calculation& calculation)
 {
-    AdjustFirstWord(item.word0c, 0x26, calculation);
-    AdjustFirstWord(item.word0e, 0x27, calculation);
+    AdjustFirstWord(item.damageMin, calculation.record.DamageMin(), calculation);
+    AdjustFirstWord(item.damageMax, calculation.record.DamageMax(), calculation);
     AdjustByte16(item, calculation);
     AdjustByte10(item, calculation);
     AdjustWord12(item, calculation);
-    if (Byte(calculation.metadata, 0x2a) != 0)
+    if (calculation.record.MagicDefense() != 0)
     {
-        AddWord(item.word14, 3 * calculation.lowLevel + calculation.levelBonus);
+        AddWord(item.magicDefense, 3 * calculation.lowLevel + calculation.levelBonus);
     }
 }
 
 void InitializeWord28(ItemState& item, const Calculation& calculation)
 {
-    const std::uint32_t raw = Word(calculation.metadata, 0x3a);
+    const std::uint32_t raw = calculation.record.RequiredLevel();
     const std::int32_t id = SignedId(item);
-    item.word28 = 0;
+    item.requiredLevel = 0;
     if (raw == 0)
     {
         return;
@@ -240,13 +229,13 @@ void InitializeWord28(ItemState& item, const Calculation& calculation)
     // The original's precedence keeps 1807, 1a00 and 1a25 from reaching the next adjustment.
     if (InRange(id, 0, 0x17ff) || id == 0x1a25 || InRange(id, 0x1807, 0x1a00))
     {
-        item.word28 = static_cast<std::uint16_t>(raw);
+        item.requiredLevel = static_cast<std::uint16_t>(raw);
         return;
     }
     if (InRange(id, 0x1800, 0x1807) || id >= 0x1a00)
     {
         const std::uint32_t multiplier = InRange(id, 0x1803, 0x1806) ? 5u : 4u;
-        item.word28 = static_cast<std::uint16_t>(raw + multiplier * calculation.level);
+        item.requiredLevel = static_cast<std::uint16_t>(raw + multiplier * calculation.level);
     }
 }
 
@@ -264,7 +253,7 @@ std::uint16_t Requirement(std::uint32_t base, std::uint32_t value, std::uint32_t
 
 void InitializeRequirements(ItemState& item, const Calculation& calculation)
 {
-    std::uint32_t base = Word(calculation.metadata, 0x20);
+    std::uint32_t base = calculation.record.Level();
     // 0x54bf40/c47f..c495: Prepare forces Q=1 when P is true, so P uses +25. The original +30 branch stays, though no
     // valid arguments reach it.
     if (calculation.q != 0)
@@ -276,11 +265,11 @@ void InitializeRequirements(ItemState& item, const Calculation& calculation)
         base += 30;
     }
     base += 3 * calculation.level;
-    item.word1e = Requirement(base, Word(calculation.metadata, 0x30), 3);
-    item.word20 = Requirement(base, Word(calculation.metadata, 0x32), 3);
-    item.word24 = Requirement(base, Word(calculation.metadata, 0x36), 3);
-    item.word22 = Requirement(base, Word(calculation.metadata, 0x34), 4);
-    item.word26 = Requirement(base, Word(calculation.metadata, 0x38), 3);
+    item.requiredStrength = Requirement(base, calculation.record.RequiredStrength(), 3);
+    item.requiredAgility = Requirement(base, calculation.record.RequiredAgility(), 3);
+    item.requiredVitality = Requirement(base, calculation.record.RequiredVitality(), 3);
+    item.requiredEnergy = Requirement(base, calculation.record.RequiredEnergy(), 4);
+    item.requiredLeadership = Requirement(base, calculation.record.RequiredLeadership(), 3);
 }
 
 bool ExcludesWord28Bonus(std::int32_t id)
@@ -297,21 +286,21 @@ void ApplyOverrides(ItemState& item, const Calculation& calculation, std::uint32
 {
     if (item.id == 0x180b)
     {
-        item.word22 = calculation.level < Item180bRequirements.size() ? Item180bRequirements[calculation.level]
+        item.requiredEnergy = calculation.level < Item180bRequirements.size() ? Item180bRequirements[calculation.level]
                                                                       : static_cast<std::uint16_t>(b3);
     }
-    const std::uint32_t raw = Word(calculation.metadata, 0x38);
+    const std::uint32_t raw = calculation.record.RequiredLeadership();
     if (raw != 0)
     {
-        item.word26 = static_cast<std::uint16_t>(item.id == 0x1c17 ? 15 * raw + 185 : raw);
+        item.requiredLeadership = static_cast<std::uint16_t>(item.id == 0x1c17 ? 15 * raw + 185 : raw);
     }
     if (item.id == 0x1a0a)
     {
-        item.word28 = calculation.level <= 2 ? 20 : 50;
+        item.requiredLevel = calculation.level <= 2 ? 20 : 50;
     }
-    if (calculation.q != 0 && item.word28 != 0 && !ExcludesWord28Bonus(SignedId(item)))
+    if (calculation.q != 0 && item.requiredLevel != 0 && !ExcludesWord28Bonus(SignedId(item)))
     {
-        AddWord(item.word28, 20);
+        AddWord(item.requiredLevel, 20);
     }
 }
 
@@ -363,11 +352,11 @@ void InitialOptions(ItemState& item, const Calculation& calculation, std::uint8_
     }
 }
 
-void ScalarOptions(ItemState& item, Metadata metadata, std::uint8_t a)
+void ScalarOptions(ItemState& item, Tables::ItemRecord record, std::uint8_t a)
 {
-    if ((a & 0x80u) != 0 && Byte(metadata, 0x23) != 0)
+    if ((a & 0x80u) != 0 && record.Skill() != 0)
     {
-        AppendTag(item, static_cast<std::uint8_t>(Byte(metadata, 0x23)));
+        AppendTag(item, record.Skill());
     }
     if ((a & 4u) == 0)
     {
@@ -443,7 +432,7 @@ void MagnitudeOptions(ItemState& item, std::uint8_t a, std::uint8_t b)
         }
         const std::uint8_t tag = id < 0xa00 ? 0x50 : id < 0xc00 ? 0x51 : id < 0xe00 ? 0x52 : 0x53;
         AppendOption(item, tag, (tag == 0x52 ? 5u : 4u) * magnitude);
-        AddWord(item.word1e, 5 * magnitude);
+        AddWord(item.requiredStrength, 5 * magnitude);
         return;
     }
     if (InRange(id, 0x1a08, 0x1bff) && id != 0x1a1e)
@@ -528,7 +517,7 @@ void FinalOptions(ItemState& item, std::uint32_t level)
     AppendOption(item, 0x61, 10);
 }
 
-std::uint8_t Classify(const ItemState& item, std::uint32_t level)
+std::uint8_t PartOf(const ItemState& item, std::uint32_t level)
 {
     const std::int32_t id = SignedId(item);
     if (InRange(id, 0x800, 0x807) || id == 0x811 || id == 0x1a05)
@@ -576,22 +565,22 @@ std::uint8_t ItemState::OptionValue(std::uint8_t index) const
     return optionBytes[ItemOptionValueOffset + index];
 }
 
-void InitializeItemState(ItemState& item, std::span<const std::byte, Tables::ItemRecordSize> metadata,
+void InitializeItemState(ItemState& item, Tables::ItemRecord record,
                          ItemInitializationScalars scalars, const std::uint16_t& contextWord,
                          const Item4225d0& apply4225d0)
 {
     const auto a = static_cast<std::uint8_t>(scalars.b1);
     const auto b = static_cast<std::uint8_t>(scalars.b3);
-    item.scalar1Low = a; // 0x54bf40's first store, before it reads the metadata.
-    const Calculation calculation = Prepare(item, metadata, scalars);
-    CopyMetadata(item, metadata);
+    item.scalar1Low = a; // 0x54bf40's first store, before it reads the record.
+    const Calculation calculation = Prepare(item, record, scalars);
+    CopyRecord(item, record);
     AdjustStatistics(item, calculation);
     InitializeWord28(item, calculation);
     InitializeRequirements(item, calculation);
     ApplyOverrides(item, calculation, scalars.b3);
     item.optionCount = 0;
     InitialOptions(item, calculation, static_cast<std::uint8_t>(b & 0x3fu));
-    ScalarOptions(item, metadata, a);
+    ScalarOptions(item, record, a);
     MagnitudeOptions(item, a, b);
     if (item.id == 0x1a04)
     {
@@ -600,7 +589,7 @@ void InitializeItemState(ItemState& item, std::span<const std::byte, Tables::Ite
     LateArmorOptions(item, b);
     LateWeaponOptions(item, b, contextWord);
     FinalOptions(item, calculation.level);
-    item.itemClass = Classify(item, calculation.level);
+    item.part = PartOf(item, calculation.level);
 }
 
 bool ReadsTheContextWord(std::uint16_t id, std::uint32_t b3)

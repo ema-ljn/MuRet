@@ -1,5 +1,6 @@
 #include "Kernel/ItemState.h"
 
+#include "Tables/ItemRecord.h"
 #include "Tables/ItemTable.h"
 #include "Tables/GameData.h"
 #include "support/GoldenDir.h"
@@ -19,13 +20,14 @@ namespace
 {
 using Client::Kernel::InitializeItemState;
 using Client::Kernel::ItemState;
+using Client::Tables::ItemRecord;
 using Metadata = std::array<std::byte, Client::Tables::ItemRecordSize>;
 
 void Initialize(ItemState& item, const Metadata& metadata, std::uint32_t b1 = 0, std::uint32_t b3 = 0,
                 std::uint32_t b4 = 0)
 {
     const std::uint16_t contextWord = 1000;
-    InitializeItemState(item, metadata, {b1, b3, b4}, contextWord, {});
+    InitializeItemState(item, ItemRecord(metadata), {b1, b3, b4}, contextWord, {});
 }
 
 // Catches an undue full initialization, erased previous values and missed stores.
@@ -52,21 +54,21 @@ TEST(ItemStateTest, CopiesMetadataAndPreservesUntouchedFields)
     metadata[0x2f] = std::byte{17};
     Initialize(item, metadata);
     EXPECT_EQ(item.scalar1Low, 0u);
-    EXPECT_EQ(item.byte0a, 9);
-    EXPECT_EQ(item.byte17, 10);
-    EXPECT_EQ(item.word0c, 11);
-    EXPECT_EQ(item.word0e, 12);
-    EXPECT_EQ(item.byte10, 13);
-    EXPECT_EQ(item.word12, 14);
-    EXPECT_EQ(item.word14, 15);
-    EXPECT_EQ(item.word18, 16);
-    EXPECT_EQ(item.byte16, 8);
-    EXPECT_EQ(item.word1e, 0);
-    EXPECT_EQ(item.word20, 0);
-    EXPECT_EQ(item.word22, 0);
-    EXPECT_EQ(item.word24, 0);
-    EXPECT_EQ(item.word26, 0);
-    EXPECT_EQ(item.word28, 0);
+    EXPECT_EQ(item.twoHanded, 9);
+    EXPECT_EQ(item.attackSpeed, 10);
+    EXPECT_EQ(item.damageMin, 11);
+    EXPECT_EQ(item.damageMax, 12);
+    EXPECT_EQ(item.defenseRate, 13);
+    EXPECT_EQ(item.defense, 14);
+    EXPECT_EQ(item.magicDefense, 15);
+    EXPECT_EQ(item.walkSpeed, 16);
+    EXPECT_EQ(item.magicPower, 8);
+    EXPECT_EQ(item.requiredStrength, 0);
+    EXPECT_EQ(item.requiredAgility, 0);
+    EXPECT_EQ(item.requiredEnergy, 0);
+    EXPECT_EQ(item.requiredVitality, 0);
+    EXPECT_EQ(item.requiredLeadership, 0);
+    EXPECT_EQ(item.requiredLevel, 0);
     EXPECT_EQ(item.optionCount, 0);
     EXPECT_EQ(item.optionBytes[0], 0xa5);
     EXPECT_EQ(item.OptionValue(0), 0xa5);
@@ -89,7 +91,7 @@ TEST(ItemStateTest, CoversAllLevelThresholdsWithIndependentLiterals)
         SCOPED_TRACE(level);
         ItemState item;
         Initialize(item, metadata, level << 3);
-        EXPECT_EQ(item.word0c, Expected[level]);
+        EXPECT_EQ(item.damageMin, Expected[level]);
     }
 }
 
@@ -104,7 +106,7 @@ TEST(ItemStateTest, RetainsFullThirdScalarForThe180bOverride)
         ItemState item;
         item.id = 0x180b;
         Initialize(item, metadata, 0xdead0000 | (level << 3), 0x1234abcd, 0xaabb0000);
-        EXPECT_EQ(item.word22, Expected[level]);
+        EXPECT_EQ(item.requiredEnergy, Expected[level]);
     }
 }
 
@@ -131,7 +133,7 @@ TEST(ItemStateTest, NinthTagOverwritesTheFirstValueAndKeepsTagOnlyValues)
     EXPECT_EQ(item.OptionValue(6), 7);
     EXPECT_EQ(item.OptionValue(7), 0xa5);
     EXPECT_EQ(item.OptionValue(8), 0xa5);
-    EXPECT_EQ(item.word1e, 5);
+    EXPECT_EQ(item.requiredStrength, 5);
 }
 
 TEST(ItemStateTest, NinthArmorTagOverwritesValueZeroWithoutClearingTheOtherTagOnlyValues)
@@ -151,7 +153,7 @@ TEST(ItemStateTest, NinthArmorTagOverwritesValueZeroWithoutClearingTheOtherTagOn
         EXPECT_EQ(item.OptionTag(index), Tags[index]);
         EXPECT_EQ(item.OptionValue(index), Values[index]);
     }
-    EXPECT_EQ(item.word1e, 5);
+    EXPECT_EQ(item.requiredStrength, 5);
 }
 
 TEST(ItemStateTest, AppliesSpecialOptionFamiliesInOrder)
@@ -204,7 +206,7 @@ TEST(ItemStateTest, ClassifiesSignedIdsWithPriorityAndLevelExceptions)
         ItemState item;
         item.id = entry.id;
         Initialize(item, Metadata{}, static_cast<std::uint32_t>(entry.level) << 3);
-        EXPECT_EQ(item.itemClass, entry.expected);
+        EXPECT_EQ(item.part, entry.expected);
     }
 }
 // Catches missing P/Q bonuses, T27 used instead of T26 and requirements before the right scale.
@@ -225,30 +227,30 @@ TEST(ItemStateTest, CalculatesAllMetadataFieldsAndSeparateArmorFormula)
     ItemState item;
     item.id = 1;
     Initialize(item, metadata, 10 << 3, 1, 1);
-    EXPECT_EQ(item.word0c, 69);
-    EXPECT_EQ(item.word0e, 79);
-    EXPECT_EQ(item.byte10, 98);
-    EXPECT_EQ(item.byte16, 65);
-    EXPECT_EQ(item.word12, 130);
-    EXPECT_EQ(item.word14, 101);
-    EXPECT_EQ(item.word1e, 485);
-    EXPECT_EQ(item.word20, 485);
-    EXPECT_EQ(item.word22, 640);
-    EXPECT_EQ(item.word24, 485);
-    EXPECT_EQ(item.word26, 100);
-    EXPECT_EQ(item.word28, 120);
+    EXPECT_EQ(item.damageMin, 69);
+    EXPECT_EQ(item.damageMax, 79);
+    EXPECT_EQ(item.defenseRate, 98);
+    EXPECT_EQ(item.magicPower, 65);
+    EXPECT_EQ(item.defense, 130);
+    EXPECT_EQ(item.magicDefense, 101);
+    EXPECT_EQ(item.requiredStrength, 485);
+    EXPECT_EQ(item.requiredAgility, 485);
+    EXPECT_EQ(item.requiredEnergy, 640);
+    EXPECT_EQ(item.requiredVitality, 485);
+    EXPECT_EQ(item.requiredLeadership, 100);
+    EXPECT_EQ(item.requiredLevel, 120);
     item.id = 0xc00;
     Initialize(item, metadata, 10 << 3, 1, 1);
-    EXPECT_EQ(item.word12, 82);
+    EXPECT_EQ(item.defense, 82);
     item.id = 0x406;
     Initialize(item, metadata, 10 << 3, 1, 1);
-    EXPECT_EQ(item.word0c, 74);
+    EXPECT_EQ(item.damageMin, 74);
     item.id = 0x806;
     Initialize(item, metadata, 10 << 3, 1, 1);
-    EXPECT_EQ(item.word0c, 89);
+    EXPECT_EQ(item.damageMin, 89);
     item.id = 0xa07;
     Initialize(item, metadata, 10 << 3, 1, 1);
-    EXPECT_EQ(item.word0c, 84);
+    EXPECT_EQ(item.damageMin, 84);
 }
 
 // Expected values from the ASM contract of 0x54bf40 c338..c433: 2*min(L,9)+h for these families.
@@ -269,7 +271,7 @@ TEST(ItemStateTest, UsesTheTwofoldWord12LevelAdjustmentOnlyForTheSpecialFamilies
         ItemState item;
         item.id = entry.id;
         Initialize(item, metadata, 10 << 3);
-        EXPECT_EQ(item.word12, entry.expected);
+        EXPECT_EQ(item.defense, entry.expected);
     }
 }
 
@@ -283,14 +285,14 @@ TEST(ItemStateTest, LowTwoB4BitsOfThreeNeitherEnablePNorRestoreSuppressedQ)
     ItemState item;
     item.id = 0x1803;
     Initialize(item, metadata, 0, 1, 0xffff0003);
-    EXPECT_EQ(item.word0c, 20);
-    EXPECT_EQ(item.word12, 60);
-    EXPECT_EQ(item.word1e, 320);
+    EXPECT_EQ(item.damageMin, 20);
+    EXPECT_EQ(item.defense, 60);
+    EXPECT_EQ(item.requiredStrength, 320);
     item.id = 1;
     Initialize(item, metadata, 0, 1, 0xffff0003);
-    EXPECT_EQ(item.word0c, 30);
-    EXPECT_EQ(item.word12, 91);
-    EXPECT_EQ(item.word1e, 395);
+    EXPECT_EQ(item.damageMin, 30);
+    EXPECT_EQ(item.defense, 91);
+    EXPECT_EQ(item.requiredStrength, 395);
 }
 
 TEST(ItemStateTest, WrapsByte10WithAndWithoutTheQBonus)
@@ -300,10 +302,10 @@ TEST(ItemStateTest, WrapsByte10WithAndWithoutTheQBonus)
     metadata[0x28] = std::byte{255};
     ItemState item;
     Initialize(item, metadata, 13 << 3);
-    EXPECT_EQ(item.byte10, 48);
+    EXPECT_EQ(item.defenseRate, 48);
     Initialize(item, metadata, 13 << 3, 1);
     // 255 + (25*255/1+5) +27+22 = 6684, whose low8 is 28.
-    EXPECT_EQ(item.byte10, 28);
+    EXPECT_EQ(item.defenseRate, 28);
 }
 
 TEST(ItemStateTest, AppliesTheSpecialBonusToWord0eAndByte16OnlyWithANonzeroDenominator)
@@ -317,12 +319,12 @@ TEST(ItemStateTest, AppliesTheSpecialBonusToWord0eAndByte16OnlyWithANonzeroDenom
     item.id = 0x806;
     Initialize(item, metadata, 10 << 3, 1, 1);
     // k=30 tells both fields apart from the ordinary formula (79/65).
-    EXPECT_EQ(item.word0e, 99);
-    EXPECT_EQ(item.byte16, 72);
+    EXPECT_EQ(item.damageMax, 99);
+    EXPECT_EQ(item.magicPower, 72);
     metadata[0x20] = std::byte{0};
     Initialize(item, metadata, 10 << 3, 1, 1);
-    EXPECT_EQ(item.word0e, 66);
-    EXPECT_EQ(item.byte16, 56);
+    EXPECT_EQ(item.damageMax, 66);
+    EXPECT_EQ(item.magicPower, 56);
 }
 
 TEST(ItemStateTest, KeepsTheDenominatorAndItsPlusThirtyWiderThanAWord)
@@ -336,10 +338,10 @@ TEST(ItemStateTest, KeepsTheDenominatorAndItsPlusThirtyWiderThanAWord)
     metadata[0x30] = std::byte{100};
     ItemState item;
     Initialize(item, metadata, 0, 0, 1);
-    EXPECT_EQ(item.word0c, 1650);
-    EXPECT_EQ(item.word12, 15299);
-    EXPECT_EQ(item.byte16, 38);
-    EXPECT_EQ(item.word1e, 92);
+    EXPECT_EQ(item.damageMin, 1650);
+    EXPECT_EQ(item.defense, 15299);
+    EXPECT_EQ(item.magicPower, 38);
+    EXPECT_EQ(item.requiredStrength, 92);
 }
 
 TEST(ItemStateTest, WrapsByteBeforeItsLogicalShift)
@@ -349,10 +351,10 @@ TEST(ItemStateTest, WrapsByteBeforeItsLogicalShift)
     metadata[0x2f] = std::byte{255};
     ItemState item;
     Initialize(item, metadata, 13 << 3, 1);
-    EXPECT_EQ(item.byte16, 40);
+    EXPECT_EQ(item.magicPower, 40);
     item.id = 0x408;
     Initialize(item, metadata, 13 << 3, 1);
-    EXPECT_EQ(item.byte16, 14);
+    EXPECT_EQ(item.magicPower, 14);
 }
 
 TEST(ItemStateTest, WrapsProductsTo32BitsBeforeSignedDivisionTruncatingTowardZero)
@@ -368,14 +370,14 @@ TEST(ItemStateTest, WrapsProductsTo32BitsBeforeSignedDivisionTruncatingTowardZer
     ItemState item;
     Initialize(item, metadata, 15 << 3, 1);
     // low32(40070*65535*3)=3582995054 => -711972242 /100=-7119722.
-    EXPECT_EQ(item.word1e, 23722);
-    EXPECT_EQ(item.word20, 23722);
-    EXPECT_EQ(item.word22, 3660);
-    EXPECT_EQ(item.word24, 23722);
-    EXPECT_EQ(item.word26, 65535); // raw overwrite after the requirement
+    EXPECT_EQ(item.requiredStrength, 23722);
+    EXPECT_EQ(item.requiredAgility, 23722);
+    EXPECT_EQ(item.requiredEnergy, 3660);
+    EXPECT_EQ(item.requiredVitality, 23722);
+    EXPECT_EQ(item.requiredLeadership, 65535); // raw overwrite after the requirement
     item.id = 0x1c17;
     Initialize(item, metadata, 15 << 3, 1);
-    EXPECT_EQ(item.word26, 170);
+    EXPECT_EQ(item.requiredLeadership, 170);
 }
 
 TEST(ItemStateTest, PreservesOverridePriorityAndTheBonusExclusions)
@@ -400,7 +402,7 @@ TEST(ItemStateTest, PreservesOverridePriorityAndTheBonusExclusions)
         ItemState item;
         item.id = entry.id;
         Initialize(item, metadata, 2 << 3, 1);
-        EXPECT_EQ(item.word28, entry.expected);
+        EXPECT_EQ(item.requiredLevel, entry.expected);
     }
 }
 
@@ -416,9 +418,9 @@ TEST(ItemStateTest, SuppressesQForExceptionalIdsButRestoresItWithLowTwoBitsOfB4)
         ItemState item;
         item.id = id;
         Initialize(item, metadata, 0, 1);
-        EXPECT_EQ(item.word0c, 20);
+        EXPECT_EQ(item.damageMin, 20);
         Initialize(item, metadata, 0xdead0000, 0xabcd0001, 0xbeef0005);
-        EXPECT_EQ(item.word0c, 38);
+        EXPECT_EQ(item.damageMin, 38);
         EXPECT_EQ(item.scalar1Low, 0u);
     }
 }
@@ -446,7 +448,7 @@ TEST(ItemStateTest, RoutesTheOptionMagnitudeAcrossEveryIdFamily)
         ASSERT_EQ(item.optionCount, 1);
         EXPECT_EQ(item.OptionTag(0), entry.tag);
         EXPECT_EQ(item.OptionValue(0), entry.value);
-        EXPECT_EQ(item.word1e, entry.requirement);
+        EXPECT_EQ(item.requiredStrength, entry.requirement);
     }
 }
 
@@ -462,7 +464,7 @@ TEST(ItemStateTest, AddsTheThree1a03OptionsAndTheLate1a14Options)
     EXPECT_EQ(item.OptionValue(0), 5);
     EXPECT_EQ(item.OptionValue(1), 50);
     EXPECT_EQ(item.OptionValue(2), 5);
-    EXPECT_EQ(item.word1e, 0);
+    EXPECT_EQ(item.requiredStrength, 0);
     item.id = 0x1a14;
     Initialize(item, Metadata{}, 3 << 3);
     ASSERT_EQ(item.optionCount, 3);
@@ -499,9 +501,9 @@ TEST(ItemStateTest, HandlesZeroDenominatorAndForcesPFromEitherSpecialB4Value)
     {
         ItemState item;
         Initialize(item, metadata, 10 << 3, 0, b4);
-        EXPECT_EQ(item.word0c, 291);
-        EXPECT_EQ(item.word12, 314);
-        EXPECT_EQ(item.byte16, 33);
+        EXPECT_EQ(item.damageMin, 291);
+        EXPECT_EQ(item.defense, 314);
+        EXPECT_EQ(item.magicPower, 33);
     }
 }
 
@@ -513,10 +515,10 @@ TEST(ItemStateTest, Excludes807And80fFromTag54AndMagnitude)
         ItemState item;
         item.id = id;
         item.optionCount = 2;
-        item.word1e = 99;
+        item.requiredStrength = 99;
         Initialize(item, metadata, 7, 0x40);
         EXPECT_EQ(item.optionCount, 0);
-        EXPECT_EQ(item.word1e, 0);
+        EXPECT_EQ(item.requiredStrength, 0);
     }
 }
 
@@ -563,20 +565,20 @@ TEST(ItemStateTest, Calls4225d0OnTheSameDestinationBeforeClassification)
     metadata[0x23] = std::byte{0x70};
     ItemState item;
     item.id = 0x1a04;
-    item.itemClass = 0xa5;
+    item.part = 0xa5;
     item.optionBytes.fill(0x79);
     const std::uint16_t contextWord = 0;
     unsigned calls = 0;
-    InitializeItemState(item, metadata, {0x87, 0x3f, 0}, contextWord,
+    InitializeItemState(item, ItemRecord(metadata), {0x87, 0x3f, 0}, contextWord,
                         [&](ItemState& destination)
                         {
                             ++calls;
                             EXPECT_EQ(&destination, &item);
                             EXPECT_EQ(destination.scalar1Low, 0x87u);
-                            EXPECT_EQ(destination.itemClass, 0xa5);
+                            EXPECT_EQ(destination.part, 0xa5);
                             EXPECT_EQ(destination.optionCount, 1);
                             EXPECT_EQ(destination.OptionTag(0), 0x70);
-                            EXPECT_EQ(destination.word1e, 0);
+                            EXPECT_EQ(destination.requiredStrength, 0);
                             destination.optionBytes[9] = 42;
                             destination.optionBytes[1] = 0x96;
                             destination.optionCount = 2;
@@ -585,9 +587,9 @@ TEST(ItemStateTest, Calls4225d0OnTheSameDestinationBeforeClassification)
     ASSERT_EQ(item.optionCount, 2);
     EXPECT_EQ(item.OptionTag(1), 0x96);
     EXPECT_EQ(item.OptionValue(1), 42);
-    EXPECT_EQ(item.itemClass, 8);
+    EXPECT_EQ(item.part, 8);
     item.id = 1;
-    InitializeItemState(item, metadata, {}, contextWord, [&](ItemState&) { ++calls; });
+    InitializeItemState(item, ItemRecord(metadata), {}, contextWord, [&](ItemState&) { ++calls; });
     EXPECT_EQ(calls, 1u);
 }
 
@@ -597,7 +599,7 @@ TEST(ItemStateTest, AnAbsentRequired4225d0CannotSilentlySucceed)
     item.id = 0x1a04;
     const Metadata metadata{};
     const std::uint16_t contextWord = 0;
-    EXPECT_THROW(InitializeItemState(item, metadata, {}, contextWord, {}), std::bad_function_call);
+    EXPECT_THROW(InitializeItemState(item, ItemRecord(metadata), {}, contextWord, {}), std::bad_function_call);
 }
 
 TEST(ItemStateTest, PreservesNinthTagAliasingInThe1a1eFamily)
@@ -653,7 +655,7 @@ TEST(ItemStateTest, Applies1a0aLevelOverrideBeforeTheQBonus)
         ItemState item;
         item.id = 0x1a0a;
         Initialize(item, Metadata{}, entry.level << 3, entry.q);
-        EXPECT_EQ(item.word28, entry.expected);
+        EXPECT_EQ(item.requiredLevel, entry.expected);
     }
 }
 
@@ -662,7 +664,7 @@ TEST(ItemStateTest, TruncatesTheContextQuotientToAByte)
     ItemState item;
     item.id = 1;
     const std::uint16_t contextWord = 65535;
-    InitializeItemState(item, Metadata{}, {0, 0x10, 0}, contextWord, {});
+    InitializeItemState(item, ItemRecord(Metadata{}), {0, 0x10, 0}, contextWord, {});
     ASSERT_EQ(item.optionCount, 1);
     EXPECT_EQ(item.OptionTag(0), 0x5d);
     EXPECT_EQ(item.OptionValue(0), 204);
@@ -679,17 +681,17 @@ TEST(ItemStateTest, ReadsTheContextWordLateIncludingWhenItAliasesTheDestinationW
     ItemState separate;
     separate.id = 1;
     const std::uint16_t contextWord = 1000;
-    InitializeItemState(separate, metadata, {0, 0x10, 0}, contextWord, {});
+    InitializeItemState(separate, ItemRecord(metadata), {0, 0x10, 0}, contextWord, {});
     EXPECT_EQ(contextWord, 1000);
-    EXPECT_EQ(separate.word0e, 90);
+    EXPECT_EQ(separate.damageMax, 90);
     ASSERT_EQ(separate.optionCount, 1);
     EXPECT_EQ(separate.OptionTag(0), 0x5d);
     EXPECT_EQ(separate.OptionValue(0), 50);
     ItemState aliased;
     aliased.id = 1;
-    aliased.word0e = 1000;
-    InitializeItemState(aliased, metadata, {0, 0x10, 0}, aliased.word0e, {});
-    EXPECT_EQ(aliased.word0e, 90);
+    aliased.damageMax = 1000;
+    InitializeItemState(aliased, ItemRecord(metadata), {0, 0x10, 0}, aliased.damageMax, {});
+    EXPECT_EQ(aliased.damageMax, 90);
     ASSERT_EQ(aliased.optionCount, 1);
     EXPECT_EQ(aliased.OptionTag(0), 0x5d);
     EXPECT_EQ(aliased.OptionValue(0), 4);
@@ -723,7 +725,7 @@ TEST(ItemStateTest, PForcesQBeforeRequirementBaseSelection)
     metadata[0x30] = std::byte{100};
     ItemState item;
     Initialize(item, metadata, 0, 0, 1);
-    EXPECT_EQ(item.word1e, 395);
+    EXPECT_EQ(item.requiredStrength, 395);
 }
 
 TEST(ItemStateDeathTest, InvalidTagIndicesStopWithADiagnosticInEveryBuild)
@@ -778,13 +780,13 @@ TEST_F(GoldenItemState, UsesTheItemTableOwnedByGameData)
         SCOPED_TRACE(entry.id);
         ItemState item;
         item.id = entry.id;
-        const auto metadata = data.Value().items->table.Record(item.id);
-        ASSERT_TRUE(metadata.has_value());
-        InitializeItemState(item, *metadata, {}, contextWord, {});
-        EXPECT_EQ(item.word0c, entry.field0c);
-        EXPECT_EQ(item.word0e, entry.field0e);
-        EXPECT_EQ(item.word1e, entry.requirement1e);
-        EXPECT_EQ(item.word20, entry.requirement20);
+        const auto record = Client::Tables::ItemRecordAt(data.Value().items->table, item.id);
+        ASSERT_TRUE(record.has_value());
+        InitializeItemState(item, *record, {}, contextWord, {});
+        EXPECT_EQ(item.damageMin, entry.field0c);
+        EXPECT_EQ(item.damageMax, entry.field0e);
+        EXPECT_EQ(item.requiredStrength, entry.requirement1e);
+        EXPECT_EQ(item.requiredAgility, entry.requirement20);
     }
 }
 } // namespace

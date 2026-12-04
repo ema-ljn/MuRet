@@ -19,7 +19,7 @@
 #include "Models/ObjectState.h"
 #include "Math/OriginalRetainedMath.h"
 #include "Math/OriginalRotation.h"
-#include "Models/PassColors.h"
+#include "Actors/Drawing/ModelPassColors.h"
 #include "Models/Pose.h"
 #include "Models/Skeleton.h"
 #include "Models/Skinning.h"
@@ -579,7 +579,7 @@ Result DrawTheFlareOf0x46(MonsterFrame& frame)
 
 // 0x60b130(model, object, type, +0x174, flags, factor, texture) with a monster's model. Without 0x10 and with a type
 // that is not one of the items of 0x60b1dd..0x60b2cf, 0x608e00(type, +0x174, factor, +0x48, flags >> 8 & 1) leaves in
-// the model's color k = +0x174 · factor (on the x87) times the type's color: the one of Models::ShineColorOf, except
+// the model's color k = +0x174 · factor (on the x87) times the type's color: the one of ShineColorOf, except
 // 0x16d with 0x100, which goes through case 8 of 0x60936c, (0.8k, 0.8k, k). The 0x188 (0x60b15e..0x60b1bb) skips
 // 0x608e00 and takes (0.2, 0.2, 0.8), or (1, 0.1, 0.1) with 0x100, without the alpha or the factor. Then
 // RenderBody(flags, +0x174, +0x64, +0x68, +0x6c, +0x70, −1, texture), which does not look at 0x100.
@@ -615,7 +615,7 @@ Result DrawTheShinePass(MonsterFrame& frame, MonsterBodyModel& model, std::uint3
         const Render::Color base =
             (flags & SecondColor) != 0 && actor.type == Gorgon
                 ? Render::Color{std::bit_cast<float>(0x3f4ccccdu), std::bit_cast<float>(0x3f4ccccdu), 1.0f, 1.0f}
-                : Models::ShineColorOf(actor.type);
+                : Actors::Drawing::ShineColorOf(actor.type);
         model.object.color = {F32(k * D(base.red)), F32(k * D(base.green)), F32(k * D(base.blue))};
     }
     BodyPassArgs args = ActorPassArgs(actor);

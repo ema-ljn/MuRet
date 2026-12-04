@@ -10,7 +10,7 @@
 #include "Math/X87.h"
 #include "Math/OriginalRetainedMath.h"
 #include "Math/OriginalRotation.h"
-#include "Models/PassColors.h"
+#include "Actors/Drawing/ModelPassColors.h"
 #include "Render/SpriteVertex.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/ActorSpirit.h"
@@ -539,7 +539,7 @@ Result Counter(const Tail& tail)
 // fstp; those the case sets to 0, a literal 0.
 glm::vec3 FullSetColor(std::uint16_t boots, float alpha)
 {
-    const Render::Color shine = Models::ShineColorOf(boots);
+    const Render::Color shine = ShineColorOf(boots);
     const double k = D(alpha) * D(FullSetShineFactor);
     const auto times = [k](float component) { return component == 0.0f ? 0.0f : F32(k * D(component)); };
     return {times(shine.red), times(shine.green), times(shine.blue)};

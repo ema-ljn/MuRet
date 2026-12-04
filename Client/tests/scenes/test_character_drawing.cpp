@@ -12,6 +12,7 @@
 #include "Render/ModelBatch.h"
 #include "Render/ModelVertex.h"
 #include "Math/HalfLifeMath.h"
+#include "Actors/Drawing/ModelPassColors.h"
 #include "Models/PassColors.h"
 #include "Models/Pose.h"
 #include "Math/RoundedMath.h"
@@ -540,7 +541,7 @@ TEST(CharacterDrawingTest, AThirteenPartGlowsWithItsLightAndItsColor)
 
     const auto vertices = batch.Vertices();
     ASSERT_EQ(vertices.size(), 4u * 3u);
-    const Client::Render::Color item = Client::Models::ShineColorOf(part);
+    const Client::Render::Color item = Client::Actors::Drawing::ShineColorOf(part);
     ExpectColor(vertices[0], 0.4f * 0.9f, 0.4f * 0.9f, 0.4f * 0.9f);
     ExpectColor(vertices[3], 0.4f * 0.9f, 0.4f * 0.9f, 0.4f * 0.9f);
     ExpectColor(vertices[6], item.red, item.green, item.blue);
@@ -1399,7 +1400,7 @@ TEST(CharacterDrawingTest, TheSetPassFadesMeshByMesh)
     const ModelBatch batch = DrawnSet(2);
     const float alpha = RoundedSin(0.25f) * 0.5f + 0.4f;
     const Client::Render::Color set =
-        Client::Models::SetColorOf(Client::Kernel::ClassAppearance(0, 0).bodyParts[1].model);
+        Client::Actors::Drawing::SetColorOf(Client::Kernel::ClassAppearance(0, 0).bodyParts[1].model);
 
     const auto vertices = batch.Vertices();
     ASSERT_EQ(vertices.size(), 4u * 3u);
@@ -1415,7 +1416,7 @@ TEST(CharacterDrawingTest, AMeshWithoutShineDoesNotFadeTheSetPass)
     const ModelBatch batch = DrawnSet(3, "part_N.jpg");
     const float alpha = RoundedSin(0.25f) * 0.5f + 0.4f;
     const Client::Render::Color set =
-        Client::Models::SetColorOf(Client::Kernel::ClassAppearance(0, 0).bodyParts[1].model);
+        Client::Actors::Drawing::SetColorOf(Client::Kernel::ClassAppearance(0, 0).bodyParts[1].model);
 
     const auto vertices = batch.Vertices();
     ASSERT_EQ(vertices.size(), 5u * 3u);

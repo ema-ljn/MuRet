@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Audio/SoundId.h"
+#include "Kernel/StepTime.h"
 #include "Models/ObjectState.h"
 #include "Models/Pose.h"
 #include "Models/RayPicking.h"
@@ -174,5 +175,12 @@ struct ObjectStepGlobals
     const bool* siegeActive = nullptr;
     // 0x7239e4: the flags of the 216 for the visibility of marker 42 during the war.
     const std::uint32_t* siegeCrownFlags = nullptr;
+    // The world's time base; the original's until one is lent.
+    const StepTime* time = nullptr;
 };
+
+[[nodiscard]] inline const StepTime& TimeOf(const ObjectStepGlobals& globals) noexcept
+{
+    return globals.time != nullptr ? *globals.time : OriginalStepTime();
+}
 } // namespace Client::Kernel

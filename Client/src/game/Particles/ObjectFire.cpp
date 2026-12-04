@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/StepTime.h"
 #include "Kernel/WorldObject.h"
 #include "Math/FloatConstants.h"
 #include "Math/OriginalRotation.h"
@@ -80,10 +81,11 @@ Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const g
         const int jitter = (random.Next() & JitterMask) - JitterCenter;
         position[axis] = static_cast<float>(static_cast<double>(jitter) + position[axis]);
     }
+    const Kernel::StepTime& time = Kernel::TimeOf(globals);
     if (fireClass == 0)
     {
         const glm::vec3 light = WarmLight(random.Next() % 6 + 6, WarmGreen, FireBlue);
-        if ((random.Next() & 1) == 0)
+        if (time.Chance(2, random.Next())) // 0x52f4e4
         {
             const int subtype = random.Next() & 3;
             const auto emitted = EmitParticle(globals, position, angles, light, FireParticle, subtype, random);
@@ -94,7 +96,7 @@ Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const g
         }
         return Terrain::AddDynamicLight(globals.dynamicLighting, position, light, FireRadius, "0x52f534");
     }
-    if ((fireClass == 1 || fireClass == 2) && (random.Next() & 1) == 0)
+    if ((fireClass == 1 || fireClass == 2) && time.Chance(2, random.Next())) // 0x52f434, 0x52f473
     {
         return EmitParticle(globals, position, angles, objectLight, BreathParticle,
                             fireClass == 1 ? 0 : WorldSmokeSubtype, random);

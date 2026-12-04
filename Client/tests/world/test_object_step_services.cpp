@@ -1,5 +1,7 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainGrid.h"
+#include "Kernel/LoopTiming.h"
+#include "Kernel/StepTime.h"
 #include "Kernel/WorldObject.h"
 #include "Particles/Particles.h"
 #include "Terrain/TerrainLighting.h"
@@ -22,6 +24,8 @@ namespace
 {
 using Client::Crt::CrtRandom;
 using Client::Kernel::ObjectStepGlobals;
+using Client::Kernel::StepRate;
+using Client::Kernel::StepTime;
 using Client::Kernel::WorldObject;
 using Client::Particles::Particles;
 using Client::Terrain::TerrainLighting;
@@ -415,5 +419,36 @@ TEST(ObjectStepServicesTest, UnorderedDoorComparisonsKeepTheirNativeBranches)
     hinged.copiedAngles.z = std::numeric_limits<float>::quiet_NaN();
     ASSERT_TRUE(StepWorldObjectChecked(hinged, 2, nullptr, random, globals).HasValue());
     EXPECT_EQ(hinged.transform.angles.z, 250.0f);
+}
+// ADR 0030: at 60 steps a second a fire throws as many particles a second as the original's.
+TEST(ObjectStepServicesTest, AtSixtyAFireThrowsAsManyParticlesASecond)
+{
+    const auto thrown = [](StepRate rate)
+    {
+        auto lighting = std::make_unique<TerrainLighting>();
+        auto particles = std::make_unique<Particles>();
+        StepTime time(rate);
+        ObjectStepGlobals globals;
+        globals.dynamicLighting = lighting.get();
+        globals.particles = particles.get();
+        globals.time = &time;
+        auto object = Object(0x32);
+        CrtRandom random(7);
+        int count = 0;
+        for (int step = 0; step < 20 * static_cast<int>(rate); ++step)
+        {
+            time.Advance();
+            EXPECT_TRUE(StepWorldObjectChecked(object, 0, nullptr, random, globals).HasValue());
+            for (auto& particle : particles->All())
+            {
+                count += particle.alive ? 1 : 0;
+                particle.alive = false;
+            }
+        }
+        return count;
+    };
+    const int original = thrown(StepRate::Original);
+    EXPECT_GT(original, 200);
+    EXPECT_NEAR(thrown(StepRate::Sixty), original, original / 8);
 }
 } // namespace

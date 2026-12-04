@@ -5,6 +5,8 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Terrain/TerrainObjects.h"
 #include "Models/ObjectState.h"
+#include "Kernel/LoopTiming.h"
+#include "Kernel/StepTime.h"
 #include "Kernel/WorldObject.h"
 
 #include <glm/ext/vector_float3.hpp>
@@ -776,5 +778,74 @@ TEST(WorldObjectsTest, TheLanternGlowIsOrange)
               (std::array<std::uint32_t, 3>{0x3F7D70A3u, 0x3EFD70A3u, 0x3E4AC083u}));
     EXPECT_EQ(bits(Client::WorldObjects::StreetLightGlowLight(13)),
               (std::array<std::uint32_t, 3>{0x3F547AE1u, 0x3ED47AE1u, 0x3E29FBE7u}));
+}
+// ADR 0030: at 60 steps a second an object fades, turns and closes in the original's wall time, and a flicker rolls
+// as often per second.
+using Client::Kernel::StepRate;
+using Client::Kernel::StepTime;
+
+// `object` after `originalSteps` of the original's 40 ms at `rate`.
+WorldObject SteppedFor(WorldObject object, std::uint8_t map, StepRate rate, int originalSteps,
+                       Client::Crt::CrtRandom& random, Client::Kernel::ObjectStepGlobals globals = {})
+{
+    StepTime time(rate);
+    globals.time = &time;
+    const int steps = originalSteps * static_cast<int>(rate) / static_cast<int>(StepRate::Original);
+    for (int step = 0; step < steps; ++step)
+    {
+        time.Advance();
+        const auto stepped = Client::WorldObjects::StepWorldObjectChecked(object, map, nullptr, random, globals);
+        EXPECT_TRUE(stepped.HasValue()) << stepped.Error();
+    }
+    return object;
+}
+
+WorldObject SteppedFor(const WorldObject& object, std::uint8_t map, StepRate rate, int originalSteps,
+                       const Client::Kernel::ObjectStepGlobals& globals = {})
+{
+    Client::Crt::CrtRandom random(7);
+    return SteppedFor(object, map, rate, originalSteps, random, globals);
+}
+
+TEST(WorldObjectsTest, AtSixtyAnObjectFadesInTheOriginalsTime)
+{
+    WorldObject wall = Created(1, 100.0f, 100.0f, Lorencia).front();
+    wall.alpha = 0.5f;
+    wall.targetAlpha = 1.0f;
+    const float original = SteppedFor(wall, Lorencia, StepRate::Original, 5).alpha;
+    EXPECT_NEAR(SteppedFor(wall, Lorencia, StepRate::Sixty, 5).alpha, original, 1e-4f);
+    EXPECT_GT(original, 0.7f);
+}
+
+TEST(WorldObjectsTest, AtSixtyAWhirlpoolTurnsAsFarInTheSameTime)
+{
+    const WorldObject whirlpool = Created(0x56, 100.0f, 100.0f).front();
+    const float original = SteppedFor(whirlpool, Login, StepRate::Original, 25).transform.angles.z;
+    EXPECT_NE(original, whirlpool.transform.angles.z);
+    EXPECT_NEAR(SteppedFor(whirlpool, Login, StepRate::Sixty, 25).transform.angles.z, original, 1e-3f);
+}
+
+TEST(WorldObjectsTest, AtSixtyADoorClosesInTheOriginalsTime)
+{
+    WorldObject door = Created(0x14, 5000.0f, 5000.0f, Devias).front();
+    door.copiedAngles.z = 0.0f;
+    door.transform.angles.z = 60.0f;
+    door.transform.position.x = door.copiedPosition.x + 100.0f;
+    const glm::vec3 hero(0.0f);
+    const Client::Kernel::ObjectStepGlobals globals{.heroPosition = &hero};
+    const WorldObject original = SteppedFor(door, Devias, StepRate::Original, 5, globals);
+    const WorldObject sixty = SteppedFor(door, Devias, StepRate::Sixty, 5, globals);
+    EXPECT_EQ(original.transform.angles.z, 10.0f);
+    EXPECT_NEAR(sixty.transform.angles.z, original.transform.angles.z, 1e-3f);
+    EXPECT_NEAR(sixty.transform.position.x, original.transform.position.x, 0.05f);
+    EXPECT_GT(original.transform.position.x - door.copiedPosition.x, 30.0f);
+}
+
+TEST(WorldObjectsTest, AtSixtyAWindowFlickersOnceAnOriginalStep)
+{
+    const WorldObject window = Created(0x75, 100.0f, 100.0f, Lorencia).front();
+    Client::Crt::CrtRandom random(7);
+    static_cast<void>(SteppedFor(window, Lorencia, StepRate::Sixty, 25, random));
+    EXPECT_EQ(random.State(), SevenAfter(25).State());
 }
 } // namespace

@@ -254,8 +254,10 @@ Core::Expected<void, std::string>
 CharacterStepHooks::EmitTheFallingBallFire(const Kernel::ActorState& actor,
                                            const Actors::CharacterStepContext& context) const
 {
-    const Kernel::ObjectStepGlobals globals{
-        .worldClock = context.worldClock, .dynamicLighting = context.dynamicLighting, .particles = context.particles};
+    const Kernel::ObjectStepGlobals globals{.worldClock = context.worldClock,
+                                            .dynamicLighting = context.dynamicLighting,
+                                            .particles = context.particles,
+                                            .time = &context.world.Time()};
     return Particles::EmitObjectFire(0, actor.angles, actor.position, actor.light, glm::vec3(0.0f), context.random,
                                      globals);
 }

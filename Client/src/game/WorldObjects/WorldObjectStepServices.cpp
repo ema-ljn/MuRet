@@ -2,6 +2,7 @@
 
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/StepTime.h"
 #include "Kernel/WorldObject.h"
 #include "Math/FloatConstants.h"
 #include "Math/OriginalAngles.h"
@@ -139,13 +140,16 @@ Core::Expected<void, std::string> StepDeviasObjectDoor(Kernel::WorldObject& obje
         globals.sound(Audio::SoundId{sliding ? SlidingDoorSound : HingedDoorSound});
         return {};
     }
+    const Kernel::StepTime& time = Kernel::TimeOf(globals);
+    const float turn = time.Rate(DoorTurn); // 0x605247
     object.transform.angles.z =
-        static_cast<float>(Math::TurnAngle(object.transform.angles.z, object.copiedAngles.z, DoorTurn));
+        static_cast<float>(Math::TurnAngle(object.transform.angles.z, object.copiedAngles.z, turn));
+    const auto share = static_cast<double>(time.Approach(DoorApproach)); // 0x60525e
     for (int axis = 0; axis < 2; ++axis)
     {
         const double current = object.transform.position[axis];
-        object.transform.position[axis] = static_cast<float>(
-            (static_cast<double>(object.copiedPosition[axis]) - current) * static_cast<double>(DoorApproach) + current);
+        object.transform.position[axis] =
+            static_cast<float>((static_cast<double>(object.copiedPosition[axis]) - current) * share + current);
     }
     return {};
 }
@@ -169,7 +173,8 @@ Core::Expected<void, std::string> StepAidaObject(Kernel::WorldObject& object, Cr
     {
     case 0x19:
     case 0x1c:
-        object.state.uv.y = static_cast<float>(static_cast<double>(object.state.uv.y) - Scroll);
+        object.state.uv.y = static_cast<float>(static_cast<double>(object.state.uv.y) -
+                                               Kernel::TimeOf(globals).Rate(Scroll)); // 0x425129
         break;
     case 0x1e:
     case 0x47:
@@ -237,7 +242,7 @@ Core::Expected<void, std::string> StepTrialsButterfly(Kernel::WorldObject& objec
     if (!time.HasValue())
         return Core::Unexpected(time.Error());
     // 0x43fffd: the and leaves a non-negative value, and the following jl never jumps.
-    if ((time.Value() & TimeMask) < ButterflyWindow)
+    if ((time.Value() & TimeMask) < ButterflyWindow && Kernel::TimeOf(globals).ReferenceStep()) // 0x43fffd
     {
         if (globals.effects == nullptr)
             return Core::Unexpected(std::string("0x440044: falta la tabla de efectos de modelo para la mariposa 0xae"));
@@ -262,7 +267,8 @@ Core::Expected<void, std::string> SwayTheTrialsObject(Kernel::WorldObject& objec
     const auto sway = Math::Detail::SineProductPC53(argument, SwayHeight);
     if (!sway)
         return Core::Unexpected(std::string("0x4400e0: el vaivén del 0x1b del 31 no cabe en el perfil PC53"));
-    object.transform.position.z = static_cast<float>(*sway + static_cast<double>(object.transform.position.z));
+    const double rise = Kernel::TimeOf(globals).Rate(*sway); // 0x4400e8
+    object.transform.position.z = static_cast<float>(rise + static_cast<double>(object.transform.position.z));
     return {};
 }
 

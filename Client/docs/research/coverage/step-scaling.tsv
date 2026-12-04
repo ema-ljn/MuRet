@@ -135,3 +135,28 @@ address	file	function	what	class	test
 0x530421	game/Weather/Leaves.cpp	Fall	a falling leaf's push per step	rate	-
 0x530476	game/Weather/Leaves.cpp	Fall	a falling leaf's fall per step	rate	-
 0x5303c7	game/Weather/Leaves.cpp	Fall	a fallen leaf's fade per step	rate	-
+0x63706a	game/Scenes/GameStepStages.cpp	StepTheObjects	the world's objects (0x606560) with the preludes of 0x6061c0	stage	-
+0x6061c0	game/Scenes/GameObjectStep.cpp	RunTheObjectPreludes	the preludes (Kalima, Chaos Castle, Icarus, Blood Castle, Castle Siege), their selections and the collapse with its count run on the 40 ms marks	hidden-counter	-
+0x604cb2	game/WorldObjects/WorldObjects.cpp	AdvanceTheObject	an object's animation per step	rate	WorldObjectsTest.AtSixtyAnObjectFadesInTheOriginalsTime
+0x605a2b	game/WorldObjects/WorldObjects.cpp	ApplyLoginStepCases	the red whirlpool's turn per step	rate	WorldObjectsTest.AtSixtyAWhirlpoolTurnsAsFarInTheSameTime
+0x6059f4	game/WorldObjects/WorldObjects.cpp	ApplyLoginStepCases	the dark whirlpool's turn per step	rate	WorldObjectsTest.AtSixtyAWhirlpoolTurnsAsFarInTheSameTime
+0x604db9	game/WorldObjects/WorldObjects.cpp	StepLorenciaCases	the windows' stored flicker rolls on the 40 ms marks	hidden-counter	WorldObjectsTest.AtSixtyAWindowFlickersOnceAnOriginalStep
+0x604f36	game/WorldObjects/WorldObjects.cpp	StepLorenciaCases	Bonfire01's stored light rolls on the 40 ms marks	hidden-counter	-
+0x60508f	game/WorldObjects/WorldObjects.cpp	StepDeviasCases	the 0x4e's stored flicker rolls on the 40 ms marks	hidden-counter	-
+0x605247	game/WorldObjects/WorldObjectStepServices.cpp	StepDeviasObjectDoor	a closing door's turn per step	rate	WorldObjectsTest.AtSixtyADoorClosesInTheOriginalsTime
+0x60525e	game/WorldObjects/WorldObjectStepServices.cpp	StepDeviasObjectDoor	a closing door's share of the way back per step	decay	WorldObjectsTest.AtSixtyADoorClosesInTheOriginalsTime
+0x425129	game/WorldObjects/WorldObjectStepServices.cpp	StepAidaObject	the Aida water's V scroll per step	rate	-
+0x43fffd	game/WorldObjects/WorldObjectStepServices.cpp	StepTrialsButterfly	the butterflies' 10 ms window is looked at on the 40 ms marks	hidden-counter	-
+0x4400e8	game/WorldObjects/WorldObjectStepServices.cpp	SwayTheTrialsObject	the 0x1b's sway added per step	rate	-
+0x52f4e4	game/Particles/ObjectFire.cpp	EmitObjectFire	a class 0 fire's particle, one step in two	chance	ObjectStepServicesTest.AtSixtyAFireThrowsAsManyParticlesASecond
+0x52f434	game/Particles/ObjectFire.cpp	EmitObjectFire	a class 1 or 2 fire's breath or smoke, one step in two	chance	-
+0x604aee	game/Events/EventMapObjectStep.cpp	StepDevilSquarePrelude	Devil Square's flash, one step in 100 inside its window	chance	-
+0x60556e	game/MapScripts/Atlans/AtlansObjectStep.cpp	StepBubbles	the bubbles' phase and their emission on the 40 ms marks	hidden-counter	-
+0x604fb4	game/MapScripts/Dungeon/DungeonObjectStep.cpp	StepDungeonObject	the 0x34's falling stone, one step in three	chance	-
+0x605476	game/MapScripts/Dungeon/DungeonObjectStep.cpp	StepLostTowerObject	the 0x18's flame jet, one step in 64	chance	-
+0x52f60e	game/MapScripts/Dungeon/DungeonObjectStep.cpp	KickObject	a kicked object's velocity and spin slow per step	decay	DungeonObjectsTest.AtSixtyAKickedObjectSlowsInTheOriginalsTime
+0x52f671	game/MapScripts/Dungeon/DungeonObjectStep.cpp	KickObject	a kicked object's slide in x per step	rate	DungeonObjectsTest.AtSixtyAKickedObjectSlowsInTheOriginalsTime
+0x52f67a	game/MapScripts/Dungeon/DungeonObjectStep.cpp	KickObject	a kicked object's slide in y per step	rate	-
+0x52f683	game/MapScripts/Dungeon/DungeonObjectStep.cpp	KickObject	a kicked object's slide in z per step	rate	-
+0x52f68c	game/MapScripts/Dungeon/DungeonObjectStep.cpp	KickObject	a kicked object's spin per step	rate	DungeonObjectsTest.AtSixtyAKickedObjectSlowsInTheOriginalsTime
+0x60536e	game/MapScripts/Noria/NoriaObjectStep.cpp	StepNoriaObject	the 0x142's spark on the 40 ms marks	hidden-counter	-

@@ -1,5 +1,6 @@
 #include "Effects/GameModelEffectDrawing.h"
 
+#include "Tables/ItemCode.h"
 #include "Kernel/ObjectPass.h"
 #include "Maps/MapId.h"
 #include "Math/X87.h"
@@ -52,6 +53,8 @@ namespace Client::Effects
 {
 namespace
 {
+namespace ItemModels = Tables::ItemModels;
+
 using Kernel::TailDrawing::Blend;
 using Kernel::TailDrawing::Quad;
 using Math::F32;
@@ -251,11 +254,11 @@ Core::Expected<void, std::string> InitializeEffectItem(Effects::ModelEffect& eff
 {
     InitializeEffectItemPrefix(effect);
     Models::ObjectRandoms randoms{};
-    const int count = effect.type == 0xe20 || effect.type == 0xc17   ? 2
-                      : effect.type == 0x220 || effect.type == 0xc19 ? 1
-                                                                     : 0;
+    const int count = effect.type == ItemModels::LegendaryShield || effect.type == ItemModels::LegendaryStaff       ? 2
+                      : effect.type == ItemModels::LightningSword || effect.type == ItemModels::ChaosLightningStaff ? 1
+                                                                                                                    : 0;
     if (count != 0)
-        effect.objectState.blendMesh = effect.type == 0xc17 ? 2 : 1;
+        effect.objectState.blendMesh = effect.type == ItemModels::LegendaryStaff ? 2 : 1;
     if (count != 0 && (resources == nullptr || resources->random == nullptr))
         return Core::Unexpected(std::string("0x607b60: falta el CRT del estado del efecto con ítem"));
     for (int index = 0; index < count; ++index)
@@ -336,7 +339,7 @@ Core::Expected<void, std::string> DrawItemModelEffect(const EffectDrawPass& pass
     const auto originalAngles = effect.transform.angles;
     const float originalAlpha = effect.alpha;
     const float originalTurnDirection = effect.turnDirection;
-    const auto model = static_cast<std::uint16_t>(static_cast<std::int32_t>(*effect.itemType) + 0x212);
+    const auto model = static_cast<std::uint16_t>(static_cast<std::int32_t>(*effect.itemType) + Tables::FirstItemModel);
     if (spinning)
         SpinTheItem(effect);
     effect.type = std::bit_cast<std::int16_t>(model);

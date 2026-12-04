@@ -1,5 +1,6 @@
 #include "Monsters/Drawing/MonsterDrawing.h"
 
+#include "Tables/ItemCode.h"
 #include "Monsters/MonstersState.h"
 #include "Monsters/ModelBody.h"
 #include "Actors/Drawing/CharacterDrawHooks.h"
@@ -75,6 +76,11 @@ namespace Client::Monsters::Drawing
 {
 namespace
 {
+namespace ItemModels = Tables::ItemModels;
+using Tables::ItemCode;
+using Tables::ItemGroup;
+using Tables::ModelOf;
+
 using Math::BoneTransform;
 using Result = Core::Expected<void, std::string>;
 
@@ -585,8 +591,15 @@ Result DrawTheShinePass(MonsterFrame& frame, MonsterBodyModel& model, std::uint3
     constexpr std::uint32_t SecondColor = 0x100;
     const auto special = [](std::uint16_t type)
     {
-        constexpr std::array<std::uint16_t, 8> Items{0x619, 0xc17, 0x226, 0x227, 0x231, 0x81c, 0xe22, 0x61a};
-        return OneOf(type, Items) || Within(type, 0x61a, 0x61f);
+        constexpr std::array<std::uint16_t, 8> Items{ModelOf(ItemCode(ItemGroup::Maces, 7)),
+                                                     ItemModels::LegendaryStaff,
+                                                     ItemModels::KnightBlade,
+                                                     ItemModels::DarkReignBlade,
+                                                     ItemModels::RuneBlade,
+                                                     ItemModels::DragonSpear,
+                                                     ItemModels::ElementalShield,
+                                                     ItemModels::BattleScepter};
+        return OneOf(type, Items) || Within(type, ItemModels::BattleScepter, ItemModels::DivineScepterOfArchangel);
     };
     if ((flags & Lit) != 0 || special(actor.type))
         return Cut("0x60b130", "el pase de brillo con el 0x10 o con un modelo de ítem", actor.type);
@@ -983,7 +996,8 @@ Result HangTheStatueWeapon(MonsterFrame& frame)
 {
     Kernel::ActorState& actor = frame.actor;
     const float scale = actor.scale;
-    constexpr std::array<std::uint16_t, 3> Weapons{0xc1c, 0x225, 0xa24};
+    constexpr std::array<std::uint16_t, 3> Weapons{
+        ItemModels::DivineStaffOfArchangel, ItemModels::DivineSwordOfArchangel, ItemModels::DivineCrossbowOfArchangel};
     ArmTheWingsSlot(actor, Weapons[static_cast<std::size_t>(actor.word376 - 0x84)], 1);
     actor.scale = actor.word376 == 0x86 ? std::bit_cast<float>(0x3f666666u) : std::bit_cast<float>(0x3f333333u);
     auto hung = Actors::Drawing::HangFromTheWingsSlot(actor, HangingPassOf(frame, frame.fauna), {}, true, scale);

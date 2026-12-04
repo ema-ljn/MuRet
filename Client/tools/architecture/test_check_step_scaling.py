@@ -40,6 +40,13 @@ class StagesTest(unittest.TestCase):
         self.assertEqual([(stage.name, stage.address, stage.function) for stage in found],
                          [('camera shake', 0x636dc2, 'CalmTheCameraShake'), ('objects', 0x63706a, 'StepTheObjects')])
 
+    def test_a_stage_wrapped_twice_gives_the_innermost_function(self):
+        text = ('constexpr std::array<FrameStage<GameFrame>, 1> WorldStepStages{{\n'
+                '    {"joints", 0x637123, &OnTheReferenceSteps<&Stage<&StepTheJoints>>},\n'
+                '}};\n')
+        found = check_step_scaling.stages(text, 'game/Scenes/GameStepStages.cpp')
+        self.assertEqual([(stage.name, stage.function) for stage in found], [('joints', 'StepTheJoints')])
+
     def test_a_draw_table_has_no_step_stages(self):
         self.assertEqual(check_step_scaling.stages(STEP_TABLE, 'game/Scenes/GameDrawStages.cpp'), [])
 
@@ -86,6 +93,13 @@ class CallsTest(unittest.TestCase):
                 '    if (!pass.time->ReferenceStep())\n        return;\n}\n')
         self.assertEqual([(call.line, call.address) for call in check_step_scaling.calls(text, 'A.cpp')],
                          [(3, '0x5099a2'), (4, None)])
+
+    def test_a_call_on_a_function_that_returns_the_time_counts(self):
+        text = ('void F(const Context& context)\n{\n'
+                '    actor.dyingTime = Sum(actor.dyingTime, TimeOf(context).Rate(step)); // 0x4fba5f\n'
+                '    if (context.world.Time().ReferenceStep()) // 0x4fd77b\n        return;\n}\n')
+        self.assertEqual([(call.line, call.address) for call in check_step_scaling.calls(text, 'A.cpp')],
+                         [(3, '0x4fba5f'), (4, '0x4fd77b')])
 
 
 class CheckStepScalingTest(unittest.TestCase):

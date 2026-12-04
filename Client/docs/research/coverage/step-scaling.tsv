@@ -1,8 +1,28 @@
 address	file	function	what	class	test
+0x4fb30d	game/Actors/ActorDying.cpp	FlyFromTheCastle	the Chaos Castle death flight's lift per step	rate	-
+0x4fb322	game/Actors/ActorDying.cpp	FlyFromTheCastle	the Chaos Castle death flight's height per step	rate	-
+0x4fb334	game/Actors/ActorDying.cpp	FlyFromTheCastle	the Chaos Castle death flight's turn per step	rate	-
+0x4fb343	game/Actors/ActorDying.cpp	FlyFromTheCastle	the Chaos Castle death flight's spin per step	rate	-
+0x51fd62	game/Actors/ActorDying.cpp	FlyFromThePush	a pushed death's flight, x per step	rate	-
+0x51fd6e	game/Actors/ActorDying.cpp	FlyFromThePush	a pushed death's flight, y per step	rate	-
+0x51fd77	game/Actors/ActorDying.cpp	FlyFromThePush	a pushed death's flight, z per step	rate	-
+0x4fbad0	game/Actors/ActorDying.cpp	FadeTheDying	the dying body's sink per step	rate	CharacterStepTest.AtSixtyADyingCharacterFadesAndSinksOnEveryStep
+0x4fbb8b	game/Actors/ActorDying.cpp	StepTheChaosCastleDeath	the Chaos Castle death's bursts, once per 40 ms	hidden-counter	-
+0x4fbc3f	game/Actors/ActorDying.cpp	StepThePushedDeath	a pushed death's lift per step	rate	-
+0x4fbc51	game/Actors/ActorDying.cpp	StepThePushedDeath	a pushed death's gravity per step	rate	-
+0x4fbc84	game/Actors/ActorDying.cpp	StepThePushedDeath	a pushed death's sparks, once per 40 ms	hidden-counter	-
+0x4fba5f	game/Actors/ActorDying.cpp	StepActorDying	the dying time per step	rate	CharacterStepTest.AtSixtyADyingCharacterFadesAndSinksOnEveryStep
+0x4fbd52	game/Actors/ActorDying.cpp	StepActorDying	the underwater bubbles of a death, once per 40 ms	hidden-counter	-
 0x4f37c0	game/Actors/ActorWalk.cpp	UpdateRun	the run counter (+0x1e4) counts the 40 ms steps before running	hidden-counter	SixtyFpsMotionTest.AWalkArrivesAtTheSameInstant
-0x4f9580	game/Actors/CharacterAnimation.cpp	DrawnBody	the body drawn ahead of its last reference step by the phase, at that step's keys	rate	CharacterMotionAnimationTest.AtSixtyTheBodyIsDrawnAheadByThePhase
 0x508a80	game/Actors/CharacterPosition.cpp	TryUpdateCharacterPosition	the walk's distance and its bob's phase per step	rate	SixtyFpsMotionTest.AWalkArrivesAtTheSameInstant
-0x4fd5f0	game/Actors/CharacterStep.cpp	StepTheBody	the body's step (keys, ends, counters, the attacks it starts) on the 40 ms marks	hidden-counter	SixtyFpsMotionTest.TheAttackPacketsLeaveAtTheSameInstants
+0x4fd77b	game/Actors/CharacterStep.cpp	StepTheBody	the rest of the body's step after the keys (DieAgain, the rand() % 6, the emitters, the flare, the attack counter, the removal) on the 40 ms marks	hidden-counter	SixtyFpsMotionTest.AnAttackTakesTheOriginalsTimeToWithinAStep
+0x4f9774	game/Actors/CharacterStep.cpp	AdvanceTheBody	the body's animation keys per step	rate	SixtyFpsMotionTest.AnAttackTakesTheOriginalsTimeToWithinAStep
+0x4fb898	game/Actors/CharacterStep.cpp	SlideShare	the share of the way a slide closes per step	decay	CharacterStepTest.AtSixtyADfSlideMovesOnEveryStep
+0x4fb43b	game/Actors/CharacterStep.cpp	SlideInTheChaosCastle	the Chaos Castle slide's count (+0x399) on the 40 ms marks	hidden-counter	-
+0x4fb8ec	game/Actors/CharacterStep.cpp	SlideToTheTarget	the slide's count (+0x399) on the 40 ms marks	hidden-counter	CharacterStepTest.AtSixtyADfSlideMovesOnEveryStep
+0x4fd6fe	game/Actors/CharacterStep.cpp	StepBeforeTheDying	the hero's own timers on the 40 ms marks	hidden-counter	-
+0x4fb3a5	game/Actors/CharacterStep.cpp	StepBeforeTheDying	the spin of skills 8 and 9 per step	rate	CharacterStepTest.AtSixtyTheSpinTurnsOnEveryStep
+0x4fb3ae	game/Actors/CharacterStep.cpp	StepBeforeTheDying	the spin's count (+0x398) on the 40 ms marks	hidden-counter	CharacterStepTest.AtSixtyTheSpinTurnsOnEveryStep
 0x50c328	game/Actors/Drawing/CharacterCloth.cpp	CharacterCloth::FrameTheMonsterCloth	the monster grid cloth's 5 substeps per drawn frame	rate	-
 0x50db0c	game/Actors/Drawing/CharacterCloth.cpp	CharacterCloth::Advance	the character cloth's 5 substeps per drawn frame	rate	CharacterClothTest.AtSixtyTheDrawsShareTheFrameSteps
 0x5099a2	game/Actors/Drawing/GameHanging.cpp	AnimateThePart	a hanging part's keys per drawn frame (pets, wings)	rate	SixtyFpsMotionTest.APetAdvancesTheSameKeysPerSecond
@@ -12,5 +32,15 @@ address	file	function	what	class	test
 0x4ea270	game/Actors/MovePath.cpp	UpdateHeading	the turn closes half the angle per step	decay	SixtyFpsMotionTest.AWalkArrivesAtTheSameInstant
 0x636008	game/Camera/GameCamera.cpp	AdvanceZoom	the zoom's 10 per drawn frame, up to 210 and down to 0	rate	GameCameraTest.AtSixtyTheZoomAndTheDistanceTakeTheOriginalsTime
 0x636241	game/Camera/GameCamera.cpp	DistanceShare	a third of the gap to the target distance per drawn frame	decay	GameCameraTest.AtSixtyTheZoomAndTheDistanceTakeTheOriginalsTime
-0x59adf0	game/Movement/GameMovement.cpp	StepHeroMovement	the hero's decisions on the 40 ms marks; between them it only walks	hidden-counter	SixtyFpsMotionTest.TheAttackPacketsLeaveAtTheSameInstants
+0x4e9a12	game/Effects/ObjectAlpha.cpp	StepObjectAlpha	the alpha's share of the gap to its target per step (mode 0)	decay	ObjectAlphaTest.AtSixtyTheFadeTakesTheOriginalsTime
+0x4e99a9	game/Effects/ObjectAlpha.cpp	StepObjectAlpha	the alpha's 0.05 per step (the other modes)	rate	ObjectAlphaTest.AtSixtyTheFadeTakesTheOriginalsTime
+0x4fb91f	game/Monsters/MonsterStepCases.cpp	StepTheFallingBall	the 0xf1 ball's fall per step	rate	MonsterStepCasesTest.AtSixtyTheFallingBallFallsAndSpinsAsFarInTheSameTime
+0x4fb936	game/Monsters/MonsterStepCases.cpp	StepTheFallingBall	the 0xf1 ball's gravity per step	rate	MonsterStepCasesTest.AtSixtyTheFallingBallFallsAndSpinsAsFarInTheSameTime
+0x4fb976	game/Monsters/MonsterStepCases.cpp	StepTheFallingBall	the 0xf1 ball's spin, x per step	rate	MonsterStepCasesTest.AtSixtyTheFallingBallFallsAndSpinsAsFarInTheSameTime
+0x4fb982	game/Monsters/MonsterStepCases.cpp	StepTheFallingBall	the 0xf1 ball's spin, y per step	rate	MonsterStepCasesTest.AtSixtyTheFallingBallFallsAndSpinsAsFarInTheSameTime
+0x4fb991	game/Monsters/MonsterStepCases.cpp	StepTheFallingBall	the 0xf1 ball's spin, z per step	rate	MonsterStepCasesTest.AtSixtyTheFallingBallFallsAndSpinsAsFarInTheSameTime
+0x4fb99d	game/Monsters/MonsterStepCases.cpp	StepTheFallingBall	the 0xf1 ball's spin damping per step	decay	MonsterStepCasesTest.AtSixtyTheFallingBallFallsAndSpinsAsFarInTheSameTime
+0x4fc7a4	game/Monsters/NpcChatter.cpp	SayTheNpcLine	an NPC's line, one in two per step	chance	-
+0x59e248	game/Movement/GameMovement.cpp	ProcessInput	the click repeat count (MouseUpdateTime) on the 40 ms marks	hidden-counter	-
+0x59af0a	game/Movement/GameMovement.cpp	StepTheCounter	the warp wait on the 40 ms marks	hidden-counter	-
 0x636dce	game/Scenes/GameStepStages.cpp	CalmTheCameraShake	the camera shake's 0.2 per step	decay	SixtyFpsMotionTest.TheCameraShakeCalmsInTheSameTime

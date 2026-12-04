@@ -4,7 +4,7 @@ At 60 steps a second, what the original advances once per 40 ms step or once per
 class through Kernel::StepTime. The audit lists each place, one row per amount, with the columns address, file (from
 Client/src), function, what, class and test. The classes:
 
-    rate             an amount added per step or per drawn frame: Rate, FrameRate, FrameSteps, Phase
+    rate             an amount added per step or per drawn frame: Rate, FrameRate, FrameSteps
     decay            a factor applied per step or per drawn frame: Decay, FrameDecay
     chance           a rand() roll per step: Chance
     hidden-counter   something that runs on the original's 40 ms or 46.875 ms marks: ReferenceStep, ReferenceFrame
@@ -42,13 +42,13 @@ CALLING_CLASSES = ('rate', 'decay', 'chance', 'hidden-counter', 'visible-counter
 CLASSES = CALLING_CLASSES + ('stage', 'none')
 TIME_BASE = re.compile(r'(?:^|/)Kernel/StepTime\.(?:h|cpp)$')
 TABLE = re.compile(r'std::array<FrameStage<(\w+)>,\s*\d+>\s*\w+\s*\{\{(.*?)\}\};', re.DOTALL)
-STAGE = re.compile(r'\{\s*"([^"]*)"\s*,\s*(0x[0-9A-Fa-f]+|\d+)\s*,\s*&(?:\w+<&)?((?:\w+::)*\w+)>?\s*\}')
+STAGE = re.compile(r'\{\s*"([^"]*)"\s*,\s*(0x[0-9A-Fa-f]+|\d+)\s*,\s*&(?:\w+<&)*((?:\w+::)*\w+)>*\s*\}')
 FLAG = re.compile(r'\boriginalFrame\b')
 SETS_THE_FLAG = re.compile(r'\boriginalFrame\s*=(?!=)')
 FRAME_COUNT = re.compile(r'\b(?:frames|originalFrames)\s*(?:==|!=|>=?|<=?)\s*0\b')
 CONDITION = re.compile(r'\bif\s*\(|\?|&&|\|\||![\s\w.>-]*\boriginalFrame\b')
-CALL = re.compile(r'(?:\b\w*[tT]ime\b|\bTime\(\))\s*(?:\.|->)\s*(?:Rate|FrameRate|Decay|FrameDecay|Chance|ReferenceStep'
-                  r'|ReferenceFrame|FrameSteps|Phase|TailPoints)\s*\(')
+CALL = re.compile(r'(?:\b\w*[tT]ime\b|\b\w*Time\w*\([^()]*\))\s*(?:\.|->)\s*(?:Rate|FrameRate|Decay|FrameDecay|Chance'
+                  r'|ReferenceStep|ReferenceFrame|FrameSteps|TailPoints)\s*\(')
 CITATION = re.compile(r'//.*?\b(0x[0-9a-f]+)\b')
 
 

@@ -321,7 +321,7 @@ std::int32_t MissingQuestItems(const Kernel::OwnInventory& inventory, std::int32
         if (static_cast<std::int32_t>(static_cast<std::int16_t>(item.id)) != type ||
             static_cast<std::int32_t>(item.occupied) <= 0)
             continue;
-        if (level != AnyLevel && static_cast<std::int32_t>((item.scalar1Low >> 3) & 0xfu) != level)
+        if (level != AnyLevel && LevelOf(item) != level)
             continue;
         ++found;
         if (count <= found)

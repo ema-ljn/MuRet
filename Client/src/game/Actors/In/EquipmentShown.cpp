@@ -151,11 +151,10 @@ Core::Expected<void, std::string> ApplyEquipmentShown(const Protocol::Actors::Eq
     // 0x4c83b4..0x4c83dc: pkt[6] (byte 1), pkt[8] (byte 3) and pkt[9] (byte 4).
     constexpr std::uint8_t LevelMask = 0xf;
     constexpr int SlotShift = 4;
-    constexpr std::uint8_t ExcellentMask = 0x3f;
     const std::uint8_t placeAndLevel = ByteOf(bytes, 1);
     const ShownItem item{.type = Protocol::Items::InventoryItemType(shown.item),
                          .level = ShownLevelOf(placeAndLevel & LevelMask),
-                         .excellent = static_cast<std::uint8_t>(ByteOf(bytes, 3) & ExcellentMask),
+                         .excellent = static_cast<std::uint8_t>(ByteOf(bytes, 3) & Kernel::ExcellentBits),
                          .ancient = ByteOf(bytes, 4)};
     const auto place = static_cast<std::uint8_t>(placeAndLevel >> SlotShift);
     constexpr std::uint8_t FirstBodyPlace = 2;

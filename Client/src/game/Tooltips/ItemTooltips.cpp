@@ -49,9 +49,6 @@ using Tables::ItemGroup;
 
 // 0x5b2aae
 constexpr std::uint16_t NoItem = 0xffff;
-// 0x5b2b3b..0x5b2b54: the level, (D+4 >> 3) & 0xf.
-constexpr std::uint32_t LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
 
 // 0x5b2b57..0x5b2cad: the name's color.
 constexpr std::array<std::uint16_t, 4> GoldJewels{Codes::JewelOfBless, Codes::JewelOfSoul, Codes::JewelOfChaos,
@@ -64,7 +61,7 @@ constexpr std::array<std::uint16_t, 4> PurpleItems{Codes::DivineStaffOfArchangel
 constexpr std::array<std::uint16_t, 5> GoldQuestItems{Codes::DevilsEye, Codes::DevilsKey, Codes::DevilsInvitation,
                                                       Codes::ScrollOfArchangel, Codes::BloodBone};
 constexpr std::uint8_t SetKindMask = 3;
-constexpr std::uint8_t ExcellentBits = 0x3f;
+using Kernel::ExcellentBits;
 constexpr std::int32_t GoldLevel = 7;
 constexpr std::uint16_t FirstLateWing = static_cast<std::uint16_t>(Codes::WingsOfSpirit);
 constexpr std::uint16_t LastLateWing = static_cast<std::uint16_t>(Codes::WingsOfDarkness);
@@ -302,7 +299,7 @@ Core::Expected<void, std::string> DrawTheItemTooltip(const ItemTooltipContext& c
     TooltipWriter lines(tooltip, hud.texts);
     lines.At("0x5b2b22");
     lines.NewLine();
-    const auto level = static_cast<std::int32_t>((item.scalar1Low >> LevelShift) & LevelMask);
+    const std::int32_t level = LevelOf(item); // 0x5b2b3b..0x5b2b54
     const std::int32_t nameColor = NameColorOf(item, level);
     if (auto priced = WriteTheShopPrice(hud, lines, item, level, nameColor, context.grid); !priced.HasValue())
         return priced;
@@ -364,7 +361,7 @@ Core::Expected<void, std::string> DrawTheRepairTooltip(const ItemTooltipContext&
     tooltip.next = 0;
     tooltip.halves = 0;
     tooltip.ClearTexts();
-    const auto level = static_cast<std::int32_t>((item.scalar1Low >> LevelShift) & LevelMask);
+    const std::int32_t level = LevelOf(item);
     const std::int32_t color = RepairNameColorOf(item, level);
     TooltipWriter lines(tooltip, hud.texts);
     lines.At("0x5b8327");

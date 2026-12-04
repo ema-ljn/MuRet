@@ -127,7 +127,7 @@ constexpr std::int16_t FirstLateWing = Codes::CapeOfLord;
 constexpr std::int16_t ThirdJewel = Codes::JewelOfChaos;
 constexpr std::uint32_t LevelMask = 0x78;
 constexpr std::uint32_t HighestPlainLevel = 0x20;
-constexpr std::uint8_t ExcellentMask = 0x3f;
+using Kernel::ExcellentBits;
 
 std::int16_t SignedType(const ItemState& item)
 {
@@ -301,7 +301,7 @@ bool IsNotWorthACopy(const ItemState& item)
     const auto level = static_cast<std::int8_t>(item.scalar1Low & LevelMask);
     if (level > static_cast<std::int8_t>(HighestPlainLevel) && type < FirstWing)
         return false;
-    return (item.flags1b & ExcellentMask) == 0;
+    return (item.flags1b & ExcellentBits) == 0;
 }
 
 // 0x5bc5e0(slot, 0x78a5a20): the other's item into copy 0x77f3dc8. What is not worth a copy, 0. Otherwise, against each

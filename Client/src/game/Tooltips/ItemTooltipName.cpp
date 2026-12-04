@@ -138,7 +138,7 @@ constexpr std::size_t SoulText = Tables::Texts::JewelOfSoulText;
 // The generic one: 620 in front with some excellent option; [EBP−0x6c] is 64 bytes.
 constexpr std::size_t ExcellentText = Tables::Texts::ExcellentText;
 constexpr std::size_t NameBufferBytes = 0x40;
-constexpr std::uint8_t ExcellentBits = 0x3f;
+using Kernel::ExcellentBits;
 
 bool InRange(std::int32_t type, std::uint16_t first, std::uint16_t last)
 {

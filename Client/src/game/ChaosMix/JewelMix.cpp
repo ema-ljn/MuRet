@@ -118,9 +118,6 @@ constexpr float UnmixOkLeft = 234.5f;
 constexpr float UnmixOkRight = 314.5f;
 constexpr float UnmixCancelLeft = 324.5f;
 constexpr float UnmixCancelRight = 404.5f;
-// 0x402a20: the bundle's level, (+4 >> 3) & 0xf.
-constexpr std::uint32_t LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
 constexpr std::int32_t ResultTop = 170;
 constexpr std::int32_t ResultBottom = 195;
 
@@ -323,8 +320,7 @@ void FillTheBundles(const Kernel::WorldState& world, ChaosMix::JewelMixState& je
         const std::uint16_t id = cells[cell].id;
         if ((id != BlessBundle || jewels.kind != BlessKind) && (id != SoulBundle || jewels.kind != SoulKind))
             continue;
-        AddTheBundle(jewels.bundles, static_cast<std::int32_t>(cell),
-                     static_cast<std::uint8_t>((cells[cell].scalar1Low >> LevelShift) & LevelMask));
+        AddTheBundle(jewels.bundles, static_cast<std::int32_t>(cell), LevelOf(cells[cell])); // 0x402a20
     }
 }
 

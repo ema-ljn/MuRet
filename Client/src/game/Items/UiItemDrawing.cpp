@@ -698,7 +698,7 @@ Core::Expected<UiItemPlacement, std::string> PlaceUiItem(const UiItemCall& call,
     std::int32_t model = call.model;
     placement.level = call.level;
     // 0x5e073c: sar and and, of the incoming level.
-    const std::int32_t step = (call.level >> 3) & 0xf;
+    const std::int32_t step = Kernel::LevelOf(call.level);
     // 0x5e072f..0x5e075d: the point minus the camera (fsub and fstp), and 0x5fc790: the camera plus 0.07 (always) or
     // 0.1 of that, on the x87 with the fstp.
     const float toCamera = always ? Bits(0x3d8f5c29u) : Bits(0x3dcccccdu);
@@ -812,7 +812,7 @@ Core::Expected<void, std::string> DrawUiItemModel(UiItemResources& resources, Cr
     // 0x5e13de and 0x5e1443: the local object, which 0x60b3d0 gives as owner to the 0x1a18's joints (Q-C1821).
     context.ownerContext = UiItemLocalObject();
     // 0x60b3d0 unpacks the level.
-    const auto level = static_cast<std::uint8_t>((placement.level >> 3) & 15);
+    const std::uint8_t level = Kernel::LevelOf(placement.level);
     return Actors::Drawing::DrawItemFromMeshes(resources.batch, resources.models, object, resources.frameClock,
                                                resources.poseCarry.meshes, level, excellent, set, context);
 }
@@ -856,7 +856,7 @@ void SpendUiItemRandoms(Ui::GameHudContext& context, std::int32_t model, std::ui
     constexpr std::int32_t SecondShieldWithUv = ItemModels::ElementalShield;
     if (model == ShieldWithUv || model == SecondShieldWithUv)
         context.random.Discard(2);
-    const bool showsExcellent = (excellent & 0x3fu) != 0 &&
+    const bool showsExcellent = (excellent & Kernel::ExcellentBits) != 0 &&
                                 (model < FirstModelOf(ItemGroup::Wings) || model > ItemModels::WingsOfDarkness) &&
                                 model != ItemModels::CapeOfLord;
     if (showsExcellent || context.projecting)

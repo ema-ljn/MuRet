@@ -89,7 +89,7 @@ constexpr std::size_t FruitText = 379;
 constexpr std::size_t FruitAddedText = Tables::Texts::CreateText;
 constexpr std::size_t FruitRemovedText = Tables::Texts::DecreaseText;
 
-std::int32_t LevelOf(std::int32_t value)
+std::int32_t UnmaskedLevelOf(std::int32_t value)
 {
     return value >> 3;
 }
@@ -108,7 +108,7 @@ bool IsAJewel(std::int32_t type, bool pickingUp)
 std::int16_t ModelOf(std::int32_t type, std::int32_t& value)
 {
     const auto model = static_cast<std::int16_t>(type + ItemModelBase);
-    const std::int32_t level = LevelOf(value);
+    const std::int32_t level = UnmaskedLevelOf(value);
     switch (type)
     {
     case Codes::BoxOfLuck:
@@ -224,7 +224,7 @@ Core::Expected<void, std::string> PickUpMessage(const Protocol::Items::PickUpRes
     }
     // 0x4d0fdd..0x4d1049: the picked one's name by its type and level, alive or not.
     const auto name = ItemNameOf(resources.items, resources.texts, &Kernel::TablesOf(resources).npcNames,
-                                 static_cast<std::uint16_t>(chosen.itemType), (chosen.value >> 3) & 15);
+                                 static_cast<std::uint16_t>(chosen.itemType), Kernel::LevelOf(chosen.value));
     if (!name.HasValue())
         return Core::Unexpected(std::format("0x4d1019: {}", name.Error()));
     return SystemLine(resources, Crt::Sprintf("%s %s", std::string_view(name.Value()), picked.Value()), "0x4d1049");

@@ -43,8 +43,6 @@ using Kernel::ItemState;
 
 constexpr auto Columns = static_cast<std::int32_t>(Kernel::InventoryColumns);
 constexpr std::int32_t FirstGridSlot = 12;
-constexpr int LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
 
 // 0x5c7bc6..0x5c7c0a: the books and the orbs, in signed comparisons of AX. 0x1810..0x1813, 0x1814 and 0x1815..0x1818
 // are three tests in a row: together, 0x1810..0x1818. The 0x180f is not included.
@@ -295,7 +293,7 @@ Core::Expected<void, std::string> UseTheLaterGridItem(const InventoryMoveContext
         return UseTheFruit(context, hovered, cell);
     if (hovered.id == Item1a0b)
     {
-        const std::uint32_t level = (hovered.scalar1Low >> LevelShift) & LevelMask;
+        const std::uint32_t level = LevelOf(hovered);
         if (level > 1)
             return {};
         if (level == 1 && world.Hero().guildStatus == GuildMaster)

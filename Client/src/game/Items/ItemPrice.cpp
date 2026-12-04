@@ -35,8 +35,6 @@ constexpr std::size_t OptionsAt = 0x2b;
 
 // 0x54d1b2..0x54d1d3: the group (the type / 512, signed) and the level ((D+4 >> 3) & 0xf).
 constexpr std::int32_t GroupSize = 512;
-constexpr std::uint32_t LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
 constexpr std::int32_t WingGroup = 12;
 constexpr std::int32_t HelperGroup = 13;
 constexpr std::int32_t ScrollGroup = 15;
@@ -297,11 +295,6 @@ Core::Expected<double, std::string> TimesInX87(std::int64_t price, double factor
 std::int64_t Ftol64(double value)
 {
     return static_cast<std::int64_t>(value);
-}
-
-std::int32_t LevelOf(const Kernel::ItemState& item)
-{
-    return static_cast<std::int32_t>((item.scalar1Low >> LevelShift) & LevelMask);
 }
 
 // 0x54d1d6..0x54d20b.

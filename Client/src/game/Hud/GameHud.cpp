@@ -818,8 +818,7 @@ Core::Expected<void, std::string> DrawTheDurability(Frame& frame, std::int32_t t
             auto record = ItemRecordOf(frame, type, "0x5aaf2a");
             if (!record.HasValue())
                 return Core::Unexpected(record.Error());
-            std::uint16_t maximum =
-                Items::MaxDurability(item, record.Value(), static_cast<int>((item.scalar1Low >> 3) & 0xfu));
+            std::uint16_t maximum = Items::MaxDurability(item, record.Value(), LevelOf(item));
             if (item.id == Codes::TransformationRing)
                 maximum = 200;
             const std::uint8_t durability = item.durability;

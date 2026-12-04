@@ -45,8 +45,6 @@ constexpr std::uint16_t Fruit = static_cast<std::uint16_t>(Codes::Fruit);
 constexpr std::array<std::int64_t, 5> FruitNameTexts{168, 169, 167, 166, 1900};
 // 0x6336d4: the text the 0xa8 puts after the name.
 constexpr std::int64_t LuckText = 1901;
-constexpr std::uint32_t LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
 // 0x63344c..0x633564: the 0xa3's jewel mix texts: the jewel (bless or soul), the question when combining and when
 // splitting, and the price of each.
 constexpr std::int64_t BlessJewelText = static_cast<std::int64_t>(Tables::Texts::JewelOfBlessText);
@@ -164,8 +162,7 @@ Core::Expected<void, std::string> WriteTheItemName(DialogBoxState& box, const Ta
                                                    const Kernel::ItemState& item)
 {
     std::string name;
-    if (const std::uint32_t level = (item.scalar1Low >> LevelShift) & LevelMask;
-        item.id == Fruit && level < FruitNameTexts.size())
+    if (const std::uint32_t level = LevelOf(item); item.id == Fruit && level < FruitNameTexts.size())
     {
         auto read = TextOf(texts, FruitNameTexts[level], "0x633670");
         if (!read.HasValue())

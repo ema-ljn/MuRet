@@ -99,8 +99,6 @@ using Tables::LastEmoteAction;
 constexpr std::size_t FirstBodySlot = 2;
 constexpr std::size_t WingsSlot = 7;
 constexpr std::size_t PetSlot = 8;
-constexpr int LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
 // 0x495a20: the actions it goes through. 0x6c7b08, with the helper ridden (0xc6, 0x110, 0xbf and 0x14a..0x14c), and
 // 0x6c7b14, the gestures. With a negative index it adds 300 (0x12c) or 2400 (0x960) before the remainder.
 constexpr std::array<std::int32_t, 3> RidingActions{0x7a, 0x7c, 0x78};
@@ -218,11 +216,6 @@ Core::Expected<void, std::string> ApplyTheClassParts(Kernel::ActorState& actor,
 bool SamePart(const Kernel::ActorItemPart& part, const Kernel::ActorItemPart& other)
 {
     return part.model == other.model && part.level == other.level && part.flags1b == other.flags1b;
-}
-
-std::uint8_t LevelOf(const Kernel::ItemState& item)
-{
-    return static_cast<std::uint8_t>((item.scalar1Low >> LevelShift) & LevelMask);
 }
 
 // 0x496470(part, item, the class's): without an item (0xffff), the signed model equal to `empty`; otherwise, to the

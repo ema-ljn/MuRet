@@ -496,7 +496,7 @@ void DrawTheGridCounts(Render::SpriteBatch& sprites, float x, float y, std::span
                 if (type != Codes::JewelOfBlessPlus1 && type != Codes::JewelOfSoulPlus1)
                     continue;
                 sprites.SetColor(NumberColor);
-                const auto steps = static_cast<std::int32_t>((item.scalar1Low >> 3u) & 0xfu);
+                const std::int32_t steps = LevelOf(item);
                 Ui::DrawNumber(sprites, F32(static_cast<double>(left) + 14.0), top, (steps * 5 + 5) * 2, 7.0f, 8.0f);
                 continue;
             }

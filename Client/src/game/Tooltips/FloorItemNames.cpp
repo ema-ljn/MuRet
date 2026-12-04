@@ -73,14 +73,12 @@ constexpr std::int32_t ModelBase = Tables::FirstItemModel;
 constexpr std::int32_t NameRise = 15;
 // The entry's +8: the level (>> 3, & 0xf), the skill (0x80), the luck (4) and the option (3). +0x1f: the excellent
 // options (0x3f) and one more (0x40).
-constexpr std::int32_t LevelShift = 3;
-constexpr std::int32_t LevelMask = 0xf;
 constexpr std::int32_t SkillBit = 0x80;
 constexpr std::int32_t LuckBit = 4;
 constexpr std::int32_t OptionBits = 3;
 constexpr std::int32_t PlusLevelBits = 0x78;
 constexpr std::int32_t OptionColorBits = 0x87;
-constexpr std::uint8_t ExcellentBits = 0x3f;
+using Kernel::ExcellentBits;
 constexpr std::uint8_t ExcellentOptionBit = 0x40;
 // 0x5bb4bb, 0x5bb4e7 and 0x5bb4fd.
 constexpr std::int32_t GoldLevel = 7;
@@ -459,7 +457,7 @@ Core::Expected<void, std::string> DrawTheFloorItemName(Ui::GameHudContext& conte
     Kernel::HudState& hud = context.hud;
     hud.dcFont = FontKind::Normal;
     hud.textColors = StartColors;
-    const NameFrame frame{.context = context, .item = item, .level = (item.value >> LevelShift) & LevelMask};
+    const NameFrame frame{.context = context, .item = item, .level = Kernel::LevelOf(item.value)};
     const Name name = ComposeTheName(frame);
     if (!name.HasValue())
         return Core::Unexpected(name.Error());

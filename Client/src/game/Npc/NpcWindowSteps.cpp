@@ -141,8 +141,6 @@ constexpr std::int32_t PendingMoney = -1;
 constexpr std::int32_t WithdrawType = 1;
 constexpr std::uint8_t DepositType = 0;
 // 0x5b17f2..0x5b1856 and 0x5ded19..0x5dee79: the types, signed.
-constexpr std::uint32_t LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
 constexpr std::int32_t LastCheapLevel = 4;
 
 // 0x5e74f0: the body uses the fixed margin; the buttons read the corner held from 0x78a5a14/10.
@@ -178,11 +176,6 @@ std::int32_t Signed(std::uint16_t id)
 bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
 {
     return value >= first && value <= last;
-}
-
-std::int32_t LevelOf(const Kernel::ItemState& item)
-{
-    return static_cast<std::int32_t>((item.scalar1Low >> LevelShift) & LevelMask);
 }
 
 const Items::InventoryServices& ServicesOf(const Ui::GameUiContext& context)
@@ -255,7 +248,8 @@ bool IsValuable(const Kernel::ItemState& item)
            type == Codes::DivineSwordOfArchangel || type == Codes::DivineStaffOfArchangel ||
            type == Codes::DivineCrossbowOfArchangel || type == Codes::DivineScepterOfArchangel ||
            type == Codes::JewelOfChaos || type == Codes::BlueFeather || type == Codes::Fruit ||
-           (level > LastCheapLevel && type < FirstCodeOf(ItemGroup::Wings)) || (item.flags1b & 0x3f) != 0;
+           (level > LastCheapLevel && type < FirstCodeOf(ItemGroup::Wings)) ||
+           (item.flags1b & Kernel::ExcellentBits) != 0;
 }
 
 // 0x5dee43..0x5dee79: what the shop does not buy.

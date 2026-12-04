@@ -12,6 +12,7 @@
 #include "Actors/Drawing/PosePublishing.h"
 #include "Kernel/PoseBuffer.h"
 #include "Kernel/DrawTailState.h"
+#include "Kernel/ItemState.h"
 #include "Items/FloorItemDrawContext.h"
 #include "Actors/Drawing/GameItemSpecialDrawing.h"
 #include "Terrain/SphereFrustum.h"
@@ -46,7 +47,7 @@ constexpr float VisibleAlpha = 0.01f;
 using Math::F32;
 std::uint8_t Level(const Kernel::FloorItemState& item)
 {
-    return static_cast<std::uint8_t>((item.value >> 3) & 15);
+    return Kernel::LevelOf(item.value);
 }
 std::uint16_t Model(const Kernel::FloorItemState& item)
 {

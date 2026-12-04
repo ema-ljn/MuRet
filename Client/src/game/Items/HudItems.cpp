@@ -84,11 +84,6 @@ Core::Expected<SlotRange, std::string> RangeOf(const Kernel::QuickSlots& slots, 
     }
 }
 
-std::int32_t LevelOf(const Kernel::ItemState& item)
-{
-    return static_cast<std::int32_t>((item.scalar1Low >> 3) & 0xfu);
-}
-
 // 0x5582fd..0x558350 and 0x558650..0x5586a3: the type signed, +0x3c greater than 0 and the slot's level in the ones
 // that ask for it.
 bool Matches(const Kernel::ItemState& item, std::int32_t type, std::int32_t level)
@@ -213,7 +208,7 @@ std::uint16_t MaxDurability(const Kernel::ItemState& item, Tables::ItemRecord re
     const unsigned ancient = item.flags1c & 3u;
     if (ancient == 1 || ancient == 2)
         return static_cast<std::uint16_t>(durability + AncientBonus);
-    const bool excellent = (item.flags1b & 0x3fu) != 0;
+    const bool excellent = (item.flags1b & Kernel::ExcellentBits) != 0;
     const bool excluded = (type >= Codes::WingsOfSpirit && type <= Codes::WingsOfDarkness) ||
                           type == Codes::DivineSwordOfArchangel || type == Codes::DivineCrossbowOfArchangel ||
                           type == Codes::DivineStaffOfArchangel || type == Codes::CapeOfLord ||

@@ -434,7 +434,7 @@ std::int32_t CountInventoryItems(const Kernel::OwnInventory& inventory, std::int
             continue;
         if (type != AnyItem && static_cast<std::int32_t>(item.occupied) <= 0)
             continue;
-        if (level == AnyItem || static_cast<std::int32_t>((item.scalar1Low >> 3) & 0xfu) == level)
+        if (level == AnyItem || LevelOf(item) == level)
             ++count;
     }
     return count;
@@ -451,7 +451,7 @@ std::int32_t FindInventoryItem(const Kernel::OwnInventory& inventory, std::uint1
             const Kernel::ItemState& item = inventory.cells[static_cast<std::size_t>(index)];
             if (item.id != type || static_cast<std::int32_t>(item.occupied) <= 0)
                 continue;
-            if (level == -1 || static_cast<std::int32_t>((item.scalar1Low >> 3) & 0xfu) == level)
+            if (level == -1 || LevelOf(item) == level)
                 return index;
         }
     }

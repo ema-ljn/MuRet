@@ -104,8 +104,6 @@ constexpr std::int16_t PetSpirit = Codes::Spirit;
 // 0x44ae73..0x44ae84: the spirit's level.
 constexpr std::int32_t HorseSpiritLevel = 0;
 constexpr std::int32_t RavenSpiritLevel = 1;
-constexpr std::int32_t LevelShift = 3;
-constexpr std::int32_t LevelMask = 0xf;
 // 0x44aeb1..0x44af00: the two mixes.
 constexpr std::uint8_t HorseMix = 1;
 constexpr std::uint8_t RavenMix = 2;
@@ -168,7 +166,7 @@ Core::Expected<std::optional<Items::RepairPrice>, std::string> PriceThePet(const
     const auto record = Tables::ItemRecordAt(*context.items, item.id);
     if (!record)
         return Core::Unexpected(std::format("0x44b31f: el tipo {:#x} lee fuera de Item.bmd", item.id));
-    const std::int32_t level = static_cast<std::int32_t>((item.scalar1Low >> LevelShift) & LevelMask);
+    const std::int32_t level = LevelOf(item);
     const std::uint16_t maximum = Items::MaxDurability(item, *record, level);
     if (item.durability >= maximum)
         return std::optional<Items::RepairPrice>{};
@@ -243,7 +241,7 @@ void ScanTheTrainerBox(Kernel::WorldState& world, Crt::CrtRandom& random)
         else if (type == PetSpirit)
         {
             // 0x44ae73: SAR of the dword at +4.
-            const std::int32_t level = (static_cast<std::int32_t>(cell.scalar1Low) >> LevelShift) & LevelMask;
+            const std::int32_t level = LevelOf(cell);
             horse += level == HorseSpiritLevel ? 1 : 0;
             raven += level == RavenSpiritLevel ? 1 : 0;
         }

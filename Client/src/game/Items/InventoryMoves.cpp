@@ -140,8 +140,6 @@ constexpr std::uint8_t FenrirSecondKind = 2;
 // +4 & ~7 at 0x18: the ring's level 3; (+4 >> 3) & 0xf, the level.
 constexpr std::uint32_t LevelBitsMask = ~std::uint32_t{7};
 constexpr std::uint32_t LevelThreeBits = 0x18;
-constexpr int LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
 // The hero's +0x360: 1 to 3 leave slot 10's ring unchecked; 0x5be65c and 0x5bcaa7 set it to 4.
 constexpr std::uint8_t FirstRingLayer = 1;
 constexpr std::uint8_t LastRingLayer = 3;
@@ -223,7 +221,6 @@ constexpr std::array<std::uint16_t, 8> KeptOnTheGround{Codes::DivineSwordOfArcha
                                                        Codes::Fruit,
                                                        Codes::AbsoluteWeaponOfArchangel};
 constexpr std::uint32_t MaxDroppedLevel = 4;
-constexpr std::uint8_t DroppedFlagsMask = 0x3f;
 constexpr std::uint16_t LastBox = static_cast<std::uint16_t>(Codes::HornOfDoom);
 // 0x402b30: the item's jewel, 2 and 3 for the Bless and Soul bundles (+1); 0x5df574 sends them with JGE to 0x5e06b6,
 // like the Jewel of Guardian (0x5df57c).
@@ -272,11 +269,6 @@ bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
 std::int32_t Signed(std::uint16_t type)
 {
     return std::bit_cast<std::int16_t>(type);
-}
-
-std::uint32_t LevelOf(const ItemState& item)
-{
-    return (item.scalar1Low >> LevelShift) & LevelMask;
 }
 
 // The Item.bmd record (*[0x7758550] + type · 0x54).
@@ -2011,7 +2003,7 @@ Core::Expected<void, std::string> DropOnTheGround(const InventoryMoveContext& co
                       InRange(type, FirstWing, LastWing) || cursor.id == DarkHorseHorn || cursor.id == DarkRaven ||
                       cursor.id == CapeOfLord || kind == 1 || kind == 2 ||
                       std::ranges::find(KeptOnTheGround, cursor.id) != KeptOnTheGround.end() ||
-                      (level > MaxDroppedLevel && type < FirstWing) || (cursor.flags1b & DroppedFlagsMask) != 0;
+                      (level > MaxDroppedLevel && type < FirstWing) || (cursor.flags1b & Kernel::ExcellentBits) != 0;
     if (kept)
     {
         if (auto warned = Message(context.services, KeptText, Ui::ErrorMessage, "0x5e0701 (0x5e06f5)");

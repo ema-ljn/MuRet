@@ -135,12 +135,6 @@ bool InRange(std::int32_t value, std::int32_t first, std::int32_t last)
     return value >= first && value <= last;
 }
 
-std::int32_t LevelOf(const Kernel::ItemState& item)
-{
-    // 0x5fd612..0x5fd61b: SAR and AND 0xf.
-    return static_cast<std::int32_t>((item.scalar1Low >> 3u) & 0xfu);
-}
-
 // D+0x2b + offset: the options from +0x2b and their values from +0x33. MuRet has up to +0x3b.
 Core::Expected<std::uint8_t, std::string> OptionByte(const Kernel::ItemState& item, std::size_t offset,
                                                      std::string_view address)
@@ -214,7 +208,7 @@ Core::Expected<void, std::string> CountTheRest(Tally& tally, ChaosMixState& mix,
     if (!found)
         ++tally.others;
     // 0x5fda31..0x5fda7b: with excellent (+0x1b & 0x3f) and level 4 or more.
-    if ((item.flags1b & 0x3fu) == 0 || level < ExcellentFromLevel)
+    if ((item.flags1b & Kernel::ExcellentBits) == 0 || level < ExcellentFromLevel)
         return {};
     if (InRange(type, FirstSpecialWings, LastSpecialWings))
     {
@@ -314,7 +308,7 @@ bool CountByType(Tally& tally, const Kernel::ItemState& item, std::int32_t level
         ++tally.item1a24;
         return true;
     case Fenrir:
-        if ((item.flags1b & 0x3fu) == 0)
+        if ((item.flags1b & Kernel::ExcellentBits) == 0)
             ++tally.plainFenrir;
         return true;
     case Eye:
@@ -402,7 +396,7 @@ Core::Expected<void, std::string> CountTheItem(Tally& tally, ChaosMixState& mix,
     ++tally.total;
     if (auto widened = WidenTheMix(mix, item, items); !widened.HasValue())
         return widened;
-    const std::int32_t level = LevelOf(item);
+    const std::int32_t level = LevelOf(item); // 0x5fd612..0x5fd61b
     const std::int32_t type = Signed(item.id);
     // [EBP − 8], [EBP − 0x10] and [EBP − 0xb8]: whether it checks luck, whether it also writes it in 0x7d2dc9c by the
     // level and where it writes it (0x7d2dc9c, or the wings' local variable).
@@ -414,7 +408,7 @@ Core::Expected<void, std::string> CountTheItem(Tally& tally, ChaosMixState& mix,
         if (auto excellent = CountTheExcellent(tally, mix, item, items, world); !excellent.HasValue())
             return excellent;
     }
-    else if (type != Chaos && type != Life && (type != Fenrir || (item.flags1b & 0x3fu) != 0))
+    else if (type != Chaos && type != Life && (type != Fenrir || (item.flags1b & Kernel::ExcellentBits) != 0))
     {
         // 0x5fd6e5..0x5fd700.
         ++tally.notExcellent;

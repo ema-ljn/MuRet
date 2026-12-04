@@ -84,9 +84,9 @@ Calculation Prepare(const ItemState& item, Tables::ItemRecord record, ItemInitia
     const auto a = static_cast<std::uint8_t>(scalars.b1);
     const auto b = static_cast<std::uint8_t>(scalars.b3);
     const auto c = static_cast<std::uint8_t>(scalars.b4 & 3u);
-    const std::uint32_t level = (a >> 3) & 15u;
+    const std::uint32_t level = LevelOf(a);
     const std::int32_t id = SignedId(item);
-    std::uint32_t q = b & 0x3fu;
+    std::uint32_t q = b & ExcellentBits;
     if (InRange(id, Codes::WingsOfSpirit, Codes::WingsOfDarkness) || id == Codes::DivineSwordOfArchangel ||
         id == Codes::DivineCrossbowOfArchangel || id == Codes::DivineStaffOfArchangel ||
         id == Codes::DivineScepterOfArchangel || id == Codes::CapeOfLord)
@@ -611,7 +611,7 @@ void InitializeItemState(ItemState& item, Tables::ItemRecord record, ItemInitial
     InitializeRequirements(item, calculation);
     ApplyOverrides(item, calculation, scalars.b3);
     item.optionCount = 0;
-    InitialOptions(item, calculation, static_cast<std::uint8_t>(b & 0x3fu));
+    InitialOptions(item, calculation, static_cast<std::uint8_t>(b & ExcellentBits));
     ScalarOptions(item, record, a);
     MagnitudeOptions(item, a, b);
     if (item.id == Codes::DarkHorse)

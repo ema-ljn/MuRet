@@ -449,8 +449,6 @@ constexpr std::uint8_t NoWarningAnswer = 0xff;
 // 0x5c4b04..0x5c4b22: Ctrl with Q, W or E puts the item under the mouse in that quick slot, with its level.
 constexpr std::array<char, 3> CtrlQuickSlotLetters{'Q', 'W', 'E'};
 constexpr GameKey CtrlKey{Key::Ctrl, 0x11};
-constexpr std::uint32_t LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
 // 0x5e58f0..0x5e58fe: the personal shops' 8 × 4 grid (0x78ab0b8), from (x + 15, y + 0x6e).
 constexpr std::int32_t ShopGridLeft = 15;
 constexpr std::int32_t ShopGridTop = 0x6e;
@@ -898,8 +896,7 @@ void SetTheQuickSlotByCtrl(const Ui::GameUiContext& context, const Kernel::ItemS
         if (!KeyEdge(context.world.GameUi(), context.input, Letter(CtrlQuickSlotLetters[slot])))
             continue;
         context.world.Hud().quickSlots.types[slot] = static_cast<std::int16_t>(hovered.id);
-        context.world.Hud().quickSlots.levels[slot] =
-            static_cast<std::int32_t>((hovered.scalar1Low >> LevelShift) & LevelMask);
+        context.world.Hud().quickSlots.levels[slot] = LevelOf(hovered);
         return;
     }
 }

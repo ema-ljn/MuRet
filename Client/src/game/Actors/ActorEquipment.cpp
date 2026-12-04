@@ -35,10 +35,6 @@ constexpr std::size_t FirstBodySlot = 2;
 constexpr std::size_t WingsSlot = 7;
 constexpr std::size_t PetSlot = 8;
 
-// The level of a part: (B1 >> 3) & 0xf of the item (0x512b4c..0x512b52).
-constexpr int LevelShift = 3;
-constexpr std::uint32_t LevelMask = 0xf;
-
 // With these, 0x512a30 does not call 0x4f2250 (0x512ba1..0x512bcd): maps 18 to 23, actions 0xc5 to
 // 0xcc and those from 0x22 to 0x97.
 constexpr Maps::MapId FirstNoStopMap = Maps::FirstChaosCastleMap;
@@ -73,11 +69,6 @@ std::uint16_t ModelOf(const Kernel::ItemState& item, std::uint16_t empty)
     return static_cast<std::uint16_t>(item.id + Tables::FirstItemModel);
 }
 
-std::uint8_t LevelOf(const Kernel::ItemState& item)
-{
-    return static_cast<std::uint8_t>((item.scalar1Low >> LevelShift) & LevelMask);
-}
-
 // 0x512abf..0x512b9b: the hands with their +0x1b byte; the wings and the pet, without bytes.
 void ProjectCarried(Kernel::ActorState& actor, const Kernel::OwnCharacterRecord& own)
 {
@@ -87,7 +78,7 @@ void ProjectCarried(Kernel::ActorState& actor, const Kernel::OwnCharacterRecord&
         const Kernel::ItemState& item = own.equipment[RightHandSlot + side];
         Kernel::ActorItemPart& hand = actor.hands[side];
         hand.model = ModelOf(item, Kernel::NoItemModel);
-        hand.level = LevelOf(item);
+        hand.level = LevelOf(item); // 0x512b4c..0x512b52
         hand.flags1b = item.flags1b;
     }
     actor.wings.model = ModelOf(own.equipment[WingsSlot], Kernel::NoItemModel);

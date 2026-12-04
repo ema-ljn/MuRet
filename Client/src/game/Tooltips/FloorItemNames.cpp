@@ -12,6 +12,7 @@
 #include "Render/Text/IGlyphRasterizer.h"
 #include "Render/Text/TextStyle.h"
 #include "Kernel/DrawTailState.h"
+#include "Kernel/ItemState.h"
 #include "Tables/TablesState.h"
 #include "Ui/GameHudContext.h"
 #include "Items/HudItems.h"

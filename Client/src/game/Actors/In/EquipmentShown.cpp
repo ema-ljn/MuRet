@@ -6,6 +6,7 @@
 #include "Core/Expected.h"
 #include "Kernel/ActorState.h"
 #include "Kernel/CharacterAppearance.h"
+#include "Kernel/ItemState.h"
 #include "Kernel/WorldState.h"
 #include "Protocol/Actors/Viewport.h"
 #include "Assets/ModelIds.h"

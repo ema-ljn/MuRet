@@ -255,7 +255,13 @@ Core::Expected<void, std::string> InitializeEffectItem(Effects::ModelEffect& eff
     const auto type = static_cast<std::int16_t>(effect.type);
     const bool draws = Actors::Drawing::ItemObjectRandomCount(type) != 0;
     if (draws && (resources == nullptr || resources->random == nullptr))
+    {
+        // The scale and the blend mesh are stored before the first rand().
+        const Actors::Drawing::ItemObject stored = Actors::Drawing::ItemObjectOf(type, clock, {});
+        effect.transform.scale = stored.scale;
+        effect.objectState.blendMesh = stored.state.blendMesh;
         return Core::Unexpected(std::string("0x607b60: falta el CRT del estado del efecto con ítem"));
+    }
     const Actors::Drawing::ItemObject object = draws ? Actors::Drawing::DrawItemObject(type, clock, *resources->random)
                                                      : Actors::Drawing::ItemObjectOf(type, clock, {});
     effect.transform.scale = object.scale;

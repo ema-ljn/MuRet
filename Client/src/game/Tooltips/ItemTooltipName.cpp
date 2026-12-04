@@ -13,7 +13,6 @@
 #include "Tables/TextIndex.h"
 #include "Tables/SkillId.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>

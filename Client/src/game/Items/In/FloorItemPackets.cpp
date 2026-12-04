@@ -12,6 +12,7 @@
 #include "Models/LogicalAccess.h"
 #include "Models/ObjectState.h"
 #include "Kernel/DrawTailState.h"
+#include "Kernel/ItemState.h"
 #include "Items/GameFloorItems.h"
 #include "Chat/GameMessages.h"
 #include "Items/InventoryMoves.h"

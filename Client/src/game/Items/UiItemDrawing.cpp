@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
+#include "Kernel/ItemState.h"
 #include "Kernel/PoseBuffer.h"
 #include "Tables/ItemRecord.h"
 #include "Tables/ItemTable.h"

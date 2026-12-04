@@ -138,13 +138,10 @@ std::int16_t ModelOf(std::int32_t type, std::int32_t& value)
         return level >= 1 && level <= 2 ? ItemModels::EventBloodCastle03 : model;
     case Codes::AbsoluteWeaponOfArchangel:
     {
-        constexpr std::array<std::int16_t, 3> ArchangelWeapons{ItemModels::DivineStaffOfArchangel,
-                                                               ItemModels::DivineSwordOfArchangel,
-                                                               ItemModels::DivineCrossbowOfArchangel};
         if (level < 0 || level > 2)
             return model;
         value = 0;
-        return ArchangelWeapons[static_cast<std::size_t>(level)];
+        return Tables::AbsoluteWeaponModels[static_cast<std::size_t>(level)];
     }
     case Codes::ScrollOfTheEmperor:
         return level == 1 ? ItemModels::QuestItem3rd00 : model;

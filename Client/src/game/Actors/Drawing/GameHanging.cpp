@@ -890,8 +890,6 @@ Result HangTheBack(Frame& frame, bool back, std::uint8_t& petExcellent)
 // 0 the excellent Helper02 then carries ([ebp-0x24], Q-C1331).
 Result HangTheEventWeapon(Frame& frame, bool back, std::uint8_t& petExcellent)
 {
-    constexpr std::array<std::int32_t, 3> EventWeapons{
-        ItemModels::DivineStaffOfArchangel, ItemModels::DivineSwordOfArchangel, ItemModels::DivineCrossbowOfArchangel};
     Kernel::ActorState& actor = frame.actor;
     petExcellent = 0;
     Kernel::ActorItemPart& wings = actor.wings;
@@ -899,8 +897,8 @@ Result HangTheEventWeapon(Frame& frame, bool back, std::uint8_t& petExcellent)
     wings.speed = WingKeysPerOriginalFrame(actor.animation.action);
     std::int32_t model = static_cast<std::int16_t>(actor.hands[BackItemOf(actor, back).hand].model);
     const auto weapon = static_cast<std::size_t>(actor.byte360);
-    if (weapon >= 1 && weapon <= EventWeapons.size())
-        model = EventWeapons[weapon - 1];
+    if (weapon >= 1 && weapon <= Tables::AbsoluteWeaponModels.size())
+        model = Tables::AbsoluteWeaponModels[weapon - 1];
     // Q-C1332: with the slot empty (−1, a GM without a weapon), 0x50934f takes entry −1 of [0x5769ad8] and writes in
     // the 0xe0 bytes before the model table.
     if (model < 0)

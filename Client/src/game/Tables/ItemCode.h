@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 // An item's identity: its group and index in Item.bmd, its code (group * 512 + index) and its model, the code plus
@@ -548,4 +549,20 @@ inline constexpr std::int16_t LifeStoneItem = 0x224c;
 {
     return IsCrossbowOrLaterCode(model - FirstItemModel);
 }
+
+// The Divine weapons of Archangel: the sword, the crossbow, the staff and the scepter.
+[[nodiscard]] constexpr bool IsArchangelWeaponCode(std::int32_t code) noexcept
+{
+    return code == ItemCodes::DivineSwordOfArchangel || code == ItemCodes::DivineCrossbowOfArchangel ||
+           code == ItemCodes::DivineStaffOfArchangel || code == ItemCodes::DivineScepterOfArchangel;
+}
+
+[[nodiscard]] constexpr bool IsArchangelWeaponModel(std::int32_t model) noexcept
+{
+    return IsArchangelWeaponCode(model - FirstItemModel);
+}
+
+// The Absolute Weapon of Archangel's three forms, by its level: the staff, the sword and the crossbow.
+inline constexpr std::array<std::int16_t, 3> AbsoluteWeaponModels{
+    ItemModels::DivineStaffOfArchangel, ItemModels::DivineSwordOfArchangel, ItemModels::DivineCrossbowOfArchangel};
 } // namespace Client::Tables

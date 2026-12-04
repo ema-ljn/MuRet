@@ -172,8 +172,7 @@ void Paint(const NameFrame& frame, Color color)
 Color GenericColor(const NameFrame& frame)
 {
     const std::int16_t model = frame.item.type;
-    if (model == ItemModels::DivineStaffOfArchangel || model == ItemModels::DivineSwordOfArchangel ||
-        model == ItemModels::DivineCrossbowOfArchangel || model == ItemModels::DivineScepterOfArchangel)
+    if (Tables::IsArchangelWeaponModel(model))
         return Archangel;
     if ((frame.item.excellent & ExcellentBits) != 0 &&
         (model < ItemModels::WingsOfSpirit || model > ItemModels::WingsOfDarkness) && model != ItemModels::CapeOfLord)

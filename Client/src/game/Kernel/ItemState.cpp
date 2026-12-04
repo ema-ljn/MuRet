@@ -87,9 +87,8 @@ Calculation Prepare(const ItemState& item, Tables::ItemRecord record, ItemInitia
     const std::uint32_t level = LevelOf(a);
     const std::int32_t id = SignedId(item);
     std::uint32_t q = b & ExcellentBits;
-    if (InClosedRange(id, Codes::WingsOfSpirit, Codes::WingsOfDarkness) || id == Codes::DivineSwordOfArchangel ||
-        id == Codes::DivineCrossbowOfArchangel || id == Codes::DivineStaffOfArchangel ||
-        id == Codes::DivineScepterOfArchangel || id == Codes::CapeOfLord)
+    if (InClosedRange(id, Codes::WingsOfSpirit, Codes::WingsOfDarkness) || Tables::IsArchangelWeaponCode(id) ||
+        id == Codes::CapeOfLord)
     {
         q = 0;
     }

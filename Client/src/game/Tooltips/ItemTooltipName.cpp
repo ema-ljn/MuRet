@@ -128,8 +128,6 @@ constexpr std::array<std::size_t, 2> BlueBoxTexts{1863, 1864};
 constexpr std::uint16_t FirstHighWing = static_cast<std::uint16_t>(Codes::WingsOfSpirit);
 constexpr std::uint16_t LastHighWing = static_cast<std::uint16_t>(Codes::WingsOfDarkness);
 constexpr std::uint16_t Cape = static_cast<std::uint16_t>(Codes::CapeOfLord);
-constexpr std::array<std::uint16_t, 4> PlusNamed{Codes::DivineSwordOfArchangel, Codes::DivineCrossbowOfArchangel,
-                                                 Codes::DivineStaffOfArchangel, Codes::DivineScepterOfArchangel};
 // The Bless and Soul bundles: "%s +%d" with 1806 or 1807 and the level + 1.
 constexpr std::uint16_t BlessBundle = static_cast<std::uint16_t>(Codes::JewelOfBlessPlus1);
 constexpr std::uint16_t SoulBundle = static_cast<std::uint16_t>(Codes::JewelOfSoulPlus1);
@@ -259,8 +257,8 @@ bool WriteASpecialName(Frame& frame, std::int32_t type, std::string_view record)
             lines.Print("%s", record);
         return true;
     }
-    const bool plus = InClosedRange(type, FirstHighWing, LastHighWing) || type == Cape ||
-                      std::ranges::find(PlusNamed, type) != PlusNamed.end();
+    const bool plus =
+        InClosedRange(type, FirstHighWing, LastHighWing) || type == Cape || Tables::IsArchangelWeaponCode(type);
     if (plus)
     {
         WritePlusName(lines, record, level);

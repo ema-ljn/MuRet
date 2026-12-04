@@ -627,13 +627,9 @@ std::optional<UiItemCall> UiItemCallOf(std::int32_t type, std::uint32_t level)
     case Codes::Rena:
         return call(step == 1 ? ItemModels::EventBloodCastle03 : ItemModels::Rena);
     case Codes::AbsoluteWeaponOfArchangel:
-        if (step == 0)
-            return UiItemCall{.model = ItemModels::DivineStaffOfArchangel, .level = NoLevel};
-        if (step == 1)
-            return UiItemCall{.model = ItemModels::DivineSwordOfArchangel, .level = NoLevel};
-        if (step == 2)
-            return UiItemCall{.model = ItemModels::DivineCrossbowOfArchangel, .level = NoLevel};
-        return std::nullopt;
+        if (step < 0 || step >= std::ssize(Tables::AbsoluteWeaponModels))
+            return std::nullopt;
+        return UiItemCall{.model = Tables::AbsoluteWeaponModels[static_cast<std::size_t>(step)], .level = NoLevel};
     case Codes::ScrollOfTheEmperor:
         if (step == 0)
             return call(ItemModels::ScrollOfTheEmperor);

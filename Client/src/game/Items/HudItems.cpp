@@ -210,9 +210,7 @@ std::uint16_t MaxDurability(const Kernel::ItemState& item, Tables::ItemRecord re
         return static_cast<std::uint16_t>(durability + AncientBonus);
     const bool excellent = (item.flags1b & Kernel::ExcellentBits) != 0;
     const bool excluded = (type >= Codes::WingsOfSpirit && type <= Codes::WingsOfDarkness) ||
-                          type == Codes::DivineSwordOfArchangel || type == Codes::DivineCrossbowOfArchangel ||
-                          type == Codes::DivineStaffOfArchangel || type == Codes::CapeOfLord ||
-                          type == Codes::DivineScepterOfArchangel;
+                          Tables::IsArchangelWeaponCode(type) || type == Codes::CapeOfLord;
     if (excellent && !excluded)
         return static_cast<std::uint16_t>(durability + ExcellentBonus);
     return durability;

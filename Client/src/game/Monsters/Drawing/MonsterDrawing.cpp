@@ -996,9 +996,8 @@ Result HangTheStatueWeapon(MonsterFrame& frame)
 {
     Kernel::ActorState& actor = frame.actor;
     const float scale = actor.scale;
-    constexpr std::array<std::uint16_t, 3> Weapons{
-        ItemModels::DivineStaffOfArchangel, ItemModels::DivineSwordOfArchangel, ItemModels::DivineCrossbowOfArchangel};
-    ArmTheWingsSlot(actor, Weapons[static_cast<std::size_t>(actor.word376 - 0x84)], 1);
+    const std::int16_t weapon = Tables::AbsoluteWeaponModels[static_cast<std::size_t>(actor.word376 - 0x84)];
+    ArmTheWingsSlot(actor, static_cast<std::uint16_t>(weapon), 1);
     actor.scale = actor.word376 == 0x86 ? std::bit_cast<float>(0x3f666666u) : std::bit_cast<float>(0x3f333333u);
     auto hung = Actors::Drawing::HangFromTheWingsSlot(actor, HangingPassOf(frame, frame.fauna), {}, true, scale);
     actor.scale = scale;

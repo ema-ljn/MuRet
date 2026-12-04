@@ -246,10 +246,8 @@ bool IsValuable(const Kernel::ItemState& item)
            type == Codes::JewelOfCreation || type == Codes::JewelOfGuardian || bundle ||
            InClosedRange(type, FirstCodeOf(ItemGroup::Wings), Codes::WingsOfDarkness) || type == Codes::DarkHorse ||
            type == Codes::DarkRaven || type == Codes::CapeOfLord || kind == 1 || kind == 2 ||
-           type == Codes::DivineSwordOfArchangel || type == Codes::DivineStaffOfArchangel ||
-           type == Codes::DivineCrossbowOfArchangel || type == Codes::DivineScepterOfArchangel ||
-           type == Codes::JewelOfChaos || type == Codes::BlueFeather || type == Codes::Fruit ||
-           (level > LastCheapLevel && type < FirstCodeOf(ItemGroup::Wings)) ||
+           Tables::IsArchangelWeaponCode(type) || type == Codes::JewelOfChaos || type == Codes::BlueFeather ||
+           type == Codes::Fruit || (level > LastCheapLevel && type < FirstCodeOf(ItemGroup::Wings)) ||
            (item.flags1b & Kernel::ExcellentBits) != 0;
 }
 

@@ -257,4 +257,30 @@ TEST(ItemCodeTest, TheCrossbowsAndTheLaterBowsOfTheOlderChecksAsModels)
     };
     EXPECT_EQ(DifferencesOverEveryId(&IsCrossbowOrLaterModel, closed), 0);
 }
+// The Divine weapons of Archangel, as Kernel/ItemState.cpp, Npc/NpcWindowSteps.cpp, Items/HudItems.cpp and the
+// tooltips list them.
+TEST(ItemCodeTest, TheFourDivineWeaponsOfArchangel)
+{
+    const auto listed = [](std::int32_t value)
+    {
+        return value == ItemCodes::DivineSwordOfArchangel || value == ItemCodes::DivineCrossbowOfArchangel ||
+               value == ItemCodes::DivineStaffOfArchangel || value == ItemCodes::DivineScepterOfArchangel;
+    };
+    EXPECT_EQ(DifferencesOverEveryId(&IsArchangelWeaponCode, listed), 0);
+    EXPECT_EQ(DifferencesOverEveryId(&IsArchangelWeaponModel,
+                                     [&listed](std::int32_t value) { return listed(value - FirstItemModel); }),
+              0);
+    EXPECT_TRUE(IsArchangelWeaponCode(0x13));
+    EXPECT_TRUE(IsArchangelWeaponModel(0x225));
+    EXPECT_FALSE(IsArchangelWeaponCode(0x225));
+}
+
+// 0x608423..0x6085b8 and the statue's and the event's hangings: the Absolute Weapon's three forms by its level.
+TEST(ItemCodeTest, TheAbsoluteWeaponsThreeForms)
+{
+    EXPECT_EQ(AbsoluteWeaponModels[0], ItemModels::DivineStaffOfArchangel);
+    EXPECT_EQ(AbsoluteWeaponModels[1], ItemModels::DivineSwordOfArchangel);
+    EXPECT_EQ(AbsoluteWeaponModels[2], ItemModels::DivineCrossbowOfArchangel);
+    EXPECT_EQ(AbsoluteWeaponModels.size(), 3u);
+}
 } // namespace

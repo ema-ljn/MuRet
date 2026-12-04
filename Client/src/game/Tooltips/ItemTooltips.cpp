@@ -56,8 +56,6 @@ constexpr std::array<std::uint16_t, 4> GoldJewels{Codes::JewelOfBless, Codes::Je
 // 0x402b30: 2 or more with the jewel bundles.
 constexpr std::array<std::uint16_t, 2> JewelBundles{Codes::JewelOfBlessPlus1, Codes::JewelOfSoulPlus1};
 constexpr std::array<std::uint16_t, 2> GoldOthers{Codes::JewelOfLife, Codes::JewelOfCreation};
-constexpr std::array<std::uint16_t, 4> PurpleItems{Codes::DivineStaffOfArchangel, Codes::DivineSwordOfArchangel,
-                                                   Codes::DivineCrossbowOfArchangel, Codes::DivineScepterOfArchangel};
 constexpr std::array<std::uint16_t, 5> GoldQuestItems{Codes::DevilsEye, Codes::DevilsKey, Codes::DevilsInvitation,
                                                       Codes::ScrollOfArchangel, Codes::BloodBone};
 constexpr std::uint8_t SetKindMask = 3;
@@ -106,7 +104,7 @@ std::int32_t NameColorOf(const Kernel::ItemState& item, std::int32_t level)
     std::int32_t color = plain;
     if (IsOneOf(id, GoldJewels) || IsOneOf(id, JewelBundles) || IsOneOf(id, GoldOthers))
         color = TooltipGold;
-    else if (IsOneOf(id, PurpleItems))
+    else if (Tables::IsArchangelWeaponCode(id))
         color = TooltipPurple;
     else if (IsOneOf(id, GoldQuestItems))
         color = TooltipGold;
@@ -201,7 +199,7 @@ std::int32_t RepairNameColorOf(const Kernel::ItemState& item, std::int32_t level
     std::int32_t color = plain;
     if (id == Codes::JewelOfBless || id == Codes::JewelOfSoul || id == Codes::JewelOfChaos || IsOneOf(id, JewelBundles))
         color = TooltipGold;
-    else if (IsOneOf(id, PurpleItems))
+    else if (Tables::IsArchangelWeaponCode(id))
         color = TooltipPurple;
     else if (id == Codes::DevilsEye || id == Codes::DevilsKey || id == Codes::DevilsInvitation)
         color = TooltipGold;

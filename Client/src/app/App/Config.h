@@ -120,4 +120,18 @@ Core::Expected<ClientConfig, std::string> Resolve(const std::filesystem::path& e
 // (ApplyVSyncPreferenceNow in Winmain.cpp). With VSync the swap already paces to the refresh, and a cap that does
 // not divide it (50 at 60 Hz) would draw in jerks.
 [[nodiscard]] int EffectiveMaxFps(int maxFps, Platform::VSyncMode vsync);
+
+// What a pace asks of the window and the loop when the Options switch it (ADR 0030).
+struct PaceVideo
+{
+    Platform::VSyncMode vsync = Platform::VSyncMode::On;
+    // Before EffectiveMaxFps.
+    int maxFps = 0;
+
+    friend bool operator==(const PaceVideo&, const PaceVideo&) = default;
+};
+
+// The original pace waits like the original: VSync off and no cap. 60 FPS takes the resolved config's VSync and cap,
+// or VSync on and no cap if the client started in the original pace, whose rules turned them off.
+[[nodiscard]] PaceVideo VideoOfThePace(const ClientConfig& config, Kernel::PacingMode pace);
 } // namespace Client::App

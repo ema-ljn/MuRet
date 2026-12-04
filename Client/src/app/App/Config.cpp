@@ -664,4 +664,17 @@ int EffectiveMaxFps(int maxFps, Platform::VSyncMode vsync)
 {
     return vsync == Platform::VSyncMode::Off ? maxFps : 0;
 }
+
+PaceVideo VideoOfThePace(const ClientConfig& config, Kernel::PacingMode pace)
+{
+    if (pace == Kernel::PacingMode::Original)
+    {
+        return PaceVideo{.vsync = Platform::VSyncMode::Off, .maxFps = 0};
+    }
+    if (config.pacing == Kernel::PacingMode::Original)
+    {
+        return PaceVideo{.vsync = Platform::VSyncMode::On, .maxFps = 0};
+    }
+    return PaceVideo{.vsync = config.vsync.value_or(Platform::VSyncMode::On), .maxFps = config.maxFps};
+}
 } // namespace Client::App

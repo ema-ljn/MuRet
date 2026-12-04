@@ -31,8 +31,10 @@ using Client::App::ConfigError;
 using Client::App::EffectiveMaxFps;
 using Client::App::HasServerHost;
 using Client::App::MaxWindowSize;
+using Client::App::PaceVideo;
 using Client::App::ParseConfig;
 using Client::App::Resolve;
+using Client::App::VideoOfThePace;
 using Client::FrontEnd::DefaultConnectPort;
 using Client::FrontEnd::MaxHostBytes;
 using Client::FrontEnd::ServerAddress;
@@ -884,5 +886,22 @@ TEST(ConfigTest, TheFpsCapIsOnlyForVSyncOff)
     EXPECT_EQ(EffectiveMaxFps(60, VSyncMode::On), 0);
     EXPECT_EQ(EffectiveMaxFps(60, VSyncMode::Adaptive), 0);
     EXPECT_EQ(EffectiveMaxFps(0, VSyncMode::Off), 0);
+}
+// ADR 0030: switching at run time, the original pace turns the VSync off with no cap, and 60 FPS goes back to the
+// config's VSync and cap, or to VSync on if the client started in the original pace.
+TEST(ConfigTest, EachPaceAsksForItsVSyncAndCap)
+{
+    ClientConfig smooth;
+    smooth.pacing = PacingMode::Smooth;
+    smooth.vsync = VSyncMode::Off;
+    smooth.maxFps = 120;
+    EXPECT_EQ(VideoOfThePace(smooth, PacingMode::Original), (PaceVideo{.vsync = VSyncMode::Off, .maxFps = 0}));
+    EXPECT_EQ(VideoOfThePace(smooth, PacingMode::Smooth), (PaceVideo{.vsync = VSyncMode::Off, .maxFps = 120}));
+
+    ClientConfig original;
+    original.pacing = PacingMode::Original;
+    original.vsync = VSyncMode::Off;
+    EXPECT_EQ(VideoOfThePace(original, PacingMode::Smooth), (PaceVideo{.vsync = VSyncMode::On, .maxFps = 0}));
+    EXPECT_EQ(VideoOfThePace(original, PacingMode::Original), (PaceVideo{.vsync = VSyncMode::Off, .maxFps = 0}));
 }
 } // namespace

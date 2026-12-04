@@ -59,6 +59,8 @@ public:
     [[nodiscard]] Core::PixelSize PixelSize() const;
     // So PumpEvents drops other windows' events.
     [[nodiscard]] SDL_WindowID Id() const;
+    // ApplySwapInterval again, when the Options switch the pace (ADR 0030); VSync() and VSyncError() say what stuck.
+    void SetVSync(VSyncMode mode);
     // What stuck after ApplySwapInterval.
     [[nodiscard]] VSyncMode VSync() const;
     // Why the request did not stick (the SDL_GetError()); empty if it did.

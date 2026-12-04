@@ -1,5 +1,8 @@
 #include "App/GameLoop.h"
 
+#include "App/FrameRateMeter.h"
+#include "App/FrameStats.h"
+#include "Core/Log.h"
 #include "Scenes/ILoopClient.h"
 #include "Kernel/LoopTiming.h"
 #include "Kernel/PacingMode.h"
@@ -7,15 +10,41 @@
 #include "Core/IClock.h"
 #include "Input/InputState.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
+#include <optional>
 
 namespace Client::App
 {
-GameLoop::GameLoop(Core::IClock& clock, Scenes::ILoopClient& client, Kernel::PacingMode mode, int maxFps)
-    : m_clock(clock), m_client(client), m_mode(mode),
-      m_minFrameTime(maxFps > 0 ? Core::Duration{std::chrono::seconds{1}} / maxFps : Core::Duration::zero())
+namespace
 {
+Core::Duration MinFrameTimeOf(int maxFps)
+{
+    return maxFps > 0 ? Core::Duration{std::chrono::seconds{1}} / maxFps : Core::Duration::zero();
+}
+
+double Milliseconds(Core::Duration duration)
+{
+    return std::chrono::duration<double, std::milli>(duration).count();
+}
+} // namespace
+
+GameLoop::GameLoop(Core::IClock& clock, Scenes::ILoopClient& client, Kernel::PacingMode mode, int maxFps,
+                   Core::Log* log)
+    : m_clock(clock), m_client(client), m_mode(mode), m_minFrameTime(MinFrameTimeOf(maxFps)), m_log(log)
+{
+}
+
+void GameLoop::SetMode(Kernel::PacingMode mode, int maxFps)
+{
+    // The measure starts over, as before the first frame: the time spent in one pace runs no steps in the other.
+    m_mode = mode;
+    m_minFrameTime = MinFrameTimeOf(maxFps);
+    m_fixedStep = FixedStep{};
+    m_pacer = Kernel::FaithfulPacer{};
+    m_lastNow.reset();
+    m_frameDeadline.reset();
 }
 
 int GameLoop::RunFrame(const Platform::WindowState& state, Input::InputState& input)
@@ -25,10 +54,18 @@ int GameLoop::RunFrame(const Platform::WindowState& state, Input::InputState& in
     // from one Now() to the next, after the Poll); in Faithful it stays before BeginFrame and outside the measurement,
     // like WinMain's message loop (Q-C44). Minimized, the original spins nonstop and here the Poll runs at about 25 Hz
     // (it sleeps until the next 40 ms step), plenty for a 20 s keepalive.
+    if (m_log != nullptr && !m_statsLine)
+    {
+        m_statsLine.emplace(m_clock.Now(), FrameStatsInterval);
+    }
     m_client.Poll();
     const int steps = m_mode == Kernel::PacingMode::Original ? RunFaithful(state, input) : RunDecoupled(state, input);
     ++m_stats.frames;
     m_stats.steps += static_cast<std::uint64_t>(steps);
+    if (m_statsLine)
+    {
+        LogTheFrameStats();
+    }
     return steps;
 }
 
@@ -82,7 +119,7 @@ int GameLoop::RunDecoupled(const Platform::WindowState& state, Input::InputState
     }
     else
     {
-        m_client.Render(m_lastAlpha);
+        Draw(m_lastAlpha);
         m_client.FinishTheLoop();
         if (m_minFrameTime > Core::Duration::zero())
         {
@@ -133,7 +170,7 @@ int GameLoop::RunFaithful(const Platform::WindowState& state, Input::InputState&
     m_lastAlpha = 0.0f;
     if (!state.minimized && !m_client.HoldsTheLastFrame())
     {
-        m_client.Render(m_lastAlpha);
+        Draw(m_lastAlpha);
     }
     // Without drawing too: without the wait the accumulator does not grow and no step ever runs again.
     m_pacer.EndFrame(m_clock);
@@ -144,6 +181,29 @@ int GameLoop::RunFaithful(const Platform::WindowState& state, Input::InputState&
     m_stats.accumulated = std::chrono::milliseconds{m_pacer.AccumulatedMs()};
     m_stats.lastMeasuredMs = m_pacer.LastMeasuredMs();
     return steps;
+}
+
+void GameLoop::Draw(float alpha)
+{
+    const Core::Duration start = m_clock.Now();
+    m_client.Render(alpha);
+    const Core::Duration time = std::max(m_clock.Now() - start, Core::Duration::zero());
+    ++m_stats.draws;
+    m_stats.drawTime += time;
+    m_worstDraw = std::max(m_worstDraw, time);
+}
+
+void GameLoop::LogTheFrameStats()
+{
+    const std::optional<FrameRates> rates = m_statsLine->Update(m_clock.Now(), m_stats);
+    if (!rates)
+    {
+        return;
+    }
+    m_log->Debug("frame stats: {:.1f} steps/s, {:.1f} draws/s, draw {:.2f} ms mean, {:.2f} ms worst",
+                 rates->stepsPerSecond, rates->drawsPerSecond, Milliseconds(rates->meanDraw),
+                 Milliseconds(m_worstDraw));
+    m_worstDraw = Core::Duration::zero();
 }
 
 void GameLoop::RunSteps(int steps, Input::InputState& input)

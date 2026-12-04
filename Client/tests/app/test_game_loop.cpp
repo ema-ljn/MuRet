@@ -876,4 +876,74 @@ TEST(GameLoopTest, FaithfulDoesNotMeasureThePoll)
         EXPECT_EQ(clock.Now(), 3s) << "polls de " << pollMs << " ms";
     }
 }
+// ADR 0030: switching the pace restarts the loop's measure. Ten seconds in one pace do not run as steps in the other.
+TEST(GameLoopTest, SwitchingThePaceRunsNoBurst)
+{
+    FakeClock clock;
+    RecordingClient client{clock};
+    GameLoop loop{clock, client, PacingMode::Smooth};
+    InputState input;
+    for (int frame = 0; frame < 625; ++frame)
+    {
+        loop.RunFrame(WindowState{}, input);
+        clock.Advance(16ms);
+    }
+    loop.SetMode(PacingMode::Original, 0);
+    EXPECT_LE(loop.RunFrame(WindowState{}, input), 1);
+    for (int frame = 0; frame < 200; ++frame)
+    {
+        loop.RunFrame(WindowState{}, input);
+    }
+    loop.SetMode(PacingMode::Smooth, 0);
+    EXPECT_EQ(loop.RunFrame(WindowState{}, input), 0);
+    clock.Advance(40ms);
+    EXPECT_EQ(loop.RunFrame(WindowState{}, input), 1);
+}
+
+// ADR 0030: one Debug line every 10 s with the steps and draws per second and the draw time, in both paces.
+TEST(GameLoopTest, TheFrameStatsLineCountsTheDraws)
+{
+    for (const PacingMode mode : {PacingMode::Smooth, PacingMode::Original})
+    {
+        FakeClock clock;
+        RecordingClient client{clock};
+        Client::Tests::RecordingSink sink;
+        Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
+        GameLoop loop{clock, client, mode, 0, &log};
+        InputState input;
+        const auto statsLines = [&sink]
+        {
+            return std::count_if(sink.lines.begin(), sink.lines.end(),
+                                 [](const std::string& line) { return line.find("frame stats") != std::string::npos; });
+        };
+        client.renderCost = 4ms;
+        std::uint64_t frames = 0;
+        while (clock.Now() < 9s)
+        {
+            client.renderCost = frames == 7 ? 9ms : 4ms;
+            loop.RunFrame(WindowState{}, input);
+            ++frames;
+            if (mode == PacingMode::Smooth)
+            {
+                clock.Advance(16ms);
+            }
+        }
+        EXPECT_EQ(statsLines(), 0);
+        EXPECT_EQ(loop.Stats().draws, frames);
+        while (statsLines() == 0 && clock.Now() < 12s)
+        {
+            loop.RunFrame(WindowState{}, input);
+            if (mode == PacingMode::Smooth)
+            {
+                clock.Advance(16ms);
+            }
+        }
+        ASSERT_EQ(statsLines(), 1);
+        const std::string& line = sink.lines.back();
+        EXPECT_NE(line.find("steps/s"), std::string::npos) << line;
+        EXPECT_NE(line.find("draws/s"), std::string::npos) << line;
+        EXPECT_NE(line.find("9.00 ms worst"), std::string::npos) << line;
+        EXPECT_EQ(sink.levels.back(), Client::Core::LogLevel::Debug);
+    }
+}
 } // namespace

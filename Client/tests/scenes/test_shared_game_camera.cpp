@@ -1,3 +1,4 @@
+#include "Kernel/PacingControl.h"
 #include "Kernel/PacingMode.h"
 #include "Core/IClock.h"
 #include "Core/ILogSink.h"
@@ -76,7 +77,7 @@ protected:
         return {.dataRoot = m_folder.Path(),
                 .textures = m_store,
                 .log = m_log,
-                .pacing = pacing,
+                .pacing = pacing == Client::Kernel::PacingMode::Original ? &m_originalPace : nullptr,
                 .camera = &m_camera,
                 .cameraInput = &m_cameraInput,
                 .states = &m_states};
@@ -119,6 +120,7 @@ protected:
     Client::FrontEnd::SingleModelLibrary m_models;
     Client::Tables::GameData m_data;
     GameCamera m_camera;
+    Client::Kernel::PacingControl m_originalPace{.mode = Client::Kernel::PacingMode::Original};
     GameCameraInput m_cameraInput;
 };
 

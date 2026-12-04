@@ -94,6 +94,11 @@ SDL_WindowID Window::Id() const
     return SDL_GetWindowID(m_window.get());
 }
 
+void Window::SetVSync(VSyncMode mode)
+{
+    m_vsync = ApplySwapInterval(mode);
+}
+
 VSyncMode Window::VSync() const
 {
     return m_vsync.mode;

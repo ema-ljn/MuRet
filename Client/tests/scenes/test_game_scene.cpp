@@ -3,6 +3,7 @@
 #include "Models/IModelLibrary.h"
 #include "Scenes/GameScene.h"
 
+#include "Kernel/PacingControl.h"
 #include "Kernel/PacingMode.h"
 #include "Audio/Playback.h"
 #include "Crt/CrtRandom.h"
@@ -1009,17 +1010,18 @@ protected:
     [[nodiscard]] GameScene Scene(const Client::Tables::TextTable* texts = nullptr,
                                   Client::Kernel::PacingMode pacing = Client::Kernel::PacingMode::Smooth)
     {
-        return GameScene(SceneContext{.dataRoot = m_dataRoot,
-                                      .textures = store,
-                                      .log = log,
-                                      .cloth = &cloth,
-                                      .pacing = pacing,
-                                      .camera = &camera,
-                                      .cameraInput = &cameraInput,
-                                      .world = &world,
-                                      .states = &states},
-                         nullptr, &playerModels, &data.items->table, &playerModels.TextureSlots(), &*data.gates,
-                         &*data.skills, texts);
+        return GameScene(
+            SceneContext{.dataRoot = m_dataRoot,
+                         .textures = store,
+                         .log = log,
+                         .cloth = &cloth,
+                         .pacing = pacing == Client::Kernel::PacingMode::Original ? &originalPace : nullptr,
+                         .camera = &camera,
+                         .cameraInput = &cameraInput,
+                         .world = &world,
+                         .states = &states},
+            nullptr, &playerModels, &data.items->table, &playerModels.TextureSlots(), &*data.gates, &*data.skills,
+            texts);
     }
 
     static constexpr std::size_t HeroSlot = 42;
@@ -1027,6 +1029,7 @@ protected:
     Client::Core::Log log{sink, Client::Core::LogLevel::Debug};
     FakeTextureStore store;
     ClothWorld cloth{.random = CrtRandom(Seed)};
+    Client::Kernel::PacingControl originalPace{.mode = Client::Kernel::PacingMode::Original};
     WorldState world;
     ModuleStates states;
     Client::Tests::WindowPanels windowPanels{world, cloth.random};

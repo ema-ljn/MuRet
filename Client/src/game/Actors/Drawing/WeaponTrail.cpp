@@ -67,14 +67,18 @@ Trail PlayerTrail(const Kernel::ActorState& actor, Trail trail)
                 : 2;
     else if (action == 0x3c)
         trail.type = model == ItemModels::CrystalSword ? 1 : 2;
-    else if (model >= 0x212 && model < 0x412 && ((action >= 0x23 && action <= 0x29) || action == AlwaysTrailed))
-        trail.type = model == 0x223 ? 6 : (action == 0x29 || action == AlwaysTrailed ? 1 : 0);
-    else if ((model == 0x415 || (model >= 0x417 && model < 0x812)) && action >= 0x38 && action <= 0x3c)
+    else if (model >= FirstModelOf(ItemGroup::Swords) && model < FirstModelOf(ItemGroup::Axes) &&
+             ((action >= 0x23 && action <= 0x29) || action == AlwaysTrailed))
+        trail.type = model == ItemModels::DarkBreaker ? 6 : (action == 0x29 || action == AlwaysTrailed ? 1 : 0);
+    else if ((model == ItemModels::Tomahawk ||
+              (model >= ItemModels::BattleAxe && model < FirstModelOf(ItemGroup::Spears))) &&
+             action >= 0x38 && action <= 0x3c)
         trail.type = 2;
-    else if (model >= 0x812 && model < 0xa12 && action >= 0x2a && action <= 0x2d)
+    else if (model >= FirstModelOf(ItemGroup::Spears) && model < FirstModelOf(ItemGroup::Bows) && action >= 0x2a &&
+             action <= 0x2d)
     {
         trail.mode = model == ItemModels::DragonSpear ? 1 : 3;
-        trail.type = model != 0x81c && action == 0x2d ? 1 : 0;
+        trail.type = model != ItemModels::DragonSpear && action == 0x2d ? 1 : 0;
     }
     else
         trail.mode = 0;

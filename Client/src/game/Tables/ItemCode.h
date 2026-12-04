@@ -92,6 +92,8 @@ inline constexpr std::int16_t BoneBlade = ItemCode(ItemGroup::Swords, 22);
 // Item.bmd spells it "Explotion Blade".
 inline constexpr std::int16_t ExplosionBlade = ItemCode(ItemGroup::Swords, 23);
 inline constexpr std::int16_t RuneBlade = ItemCode(ItemGroup::Swords, 31);
+inline constexpr std::int16_t Tomahawk = ItemCode(ItemGroup::Axes, 3);
+inline constexpr std::int16_t BattleAxe = ItemCode(ItemGroup::Axes, 5);
 inline constexpr std::int16_t Flaid = ItemCode(ItemGroup::Maces, 2);
 inline constexpr std::int16_t CrystalSword = ItemCode(ItemGroup::Maces, 5);
 inline constexpr std::int16_t ChaosDragonAxe = ItemCode(ItemGroup::Maces, 6);
@@ -308,6 +310,8 @@ inline constexpr std::int16_t DarkReignBlade = ModelOf(ItemCodes::DarkReignBlade
 inline constexpr std::int16_t BoneBlade = ModelOf(ItemCodes::BoneBlade);
 inline constexpr std::int16_t ExplosionBlade = ModelOf(ItemCodes::ExplosionBlade);
 inline constexpr std::int16_t RuneBlade = ModelOf(ItemCodes::RuneBlade);
+inline constexpr std::int16_t Tomahawk = ModelOf(ItemCodes::Tomahawk);
+inline constexpr std::int16_t BattleAxe = ModelOf(ItemCodes::BattleAxe);
 inline constexpr std::int16_t Flaid = ModelOf(ItemCodes::Flaid);
 inline constexpr std::int16_t CrystalSword = ModelOf(ItemCodes::CrystalSword);
 inline constexpr std::int16_t ChaosDragonAxe = ModelOf(ItemCodes::ChaosDragonAxe);

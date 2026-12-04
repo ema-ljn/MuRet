@@ -712,7 +712,8 @@ Core::Expected<Models::AnimationState, std::string> AnimateThePart(const Frame& 
     const Kernel::ActorState& actor = frame.actor;
     // 0x5093a3 and 0x50997e: the model's action is the part's, except 0x1a18 in the safe zone (with the part's model,
     // not the one that draws).
-    const std::uint8_t action = part.model == 0x1a18 && actor.safeZone != 0 ? 1 : part.animation.action;
+    const std::uint8_t action =
+        part.model == ItemModels::WingsOfDarkness && actor.safeZone != 0 ? 1 : part.animation.action;
     // 0x5099a2..0x5099ed: 0x4ec200 advances the animation except with the flag on a weapon from 0xa12 to 0xc11 or with
     // +0x78 & 0x1000, and without actions (+0x26) it does nothing. It reads the action of +0xa0 without looking at how
     // many the model has: with one too many, it reads the heap after its array (Q-C1119). What it reads there only

@@ -20,15 +20,20 @@ namespace Client::Items
 {
 namespace
 {
-constexpr std::int32_t HealingFirst = 0x1c00;
-constexpr std::int32_t HealingLast = 0x1c03;
-constexpr std::int32_t ManaFirst = 0x1c04;
-constexpr std::int32_t ManaLast = 0x1c06;
-constexpr std::int32_t ByLevel = 0x1c07;
-constexpr std::int32_t Antidote = 0x1c08;
-constexpr std::int32_t Counted1c09 = 0x1c09;
-constexpr std::int32_t Counted1c0a = 0x1c0a;
-constexpr std::int32_t Counted1c14 = 0x1c14;
+namespace Codes = Tables::ItemCodes;
+using Tables::FirstCodeOf;
+using Tables::ItemGroup;
+using Tables::LastCodeOf;
+
+constexpr std::int32_t HealingFirst = FirstCodeOf(ItemGroup::Potions);
+constexpr std::int32_t HealingLast = Codes::LargeHealingPotion;
+constexpr std::int32_t ManaFirst = Codes::SmallManaPotion;
+constexpr std::int32_t ManaLast = Codes::LargeManaPotion;
+constexpr std::int32_t ByLevel = Codes::SiegePotion;
+constexpr std::int32_t Antidote = Codes::Antidote;
+constexpr std::int32_t Counted1c09 = Codes::Ale;
+constexpr std::int32_t Counted1c0a = Codes::TownPortalScroll;
+constexpr std::int32_t Counted1c14 = Codes::RemedyOfLove;
 constexpr std::size_t GridSide = 8;
 
 // The types the slot walks, from `last` to `first`, and whether it counts cells (0x558490) instead of adding up.
@@ -158,16 +163,18 @@ CountQuickSlotItems(const Kernel::QuickSlots& slots,
 std::int32_t CountTheAmmo(std::uint8_t characterClass, std::uint16_t rightHandType, std::uint16_t leftHandType,
                           std::span<const Kernel::ItemState, Kernel::InventoryCellCount> cells)
 {
-    constexpr std::int32_t Arrows = 0x80f;
-    constexpr std::int32_t Bolts = 0x807;
+    constexpr std::int32_t Arrows = Codes::Arrow;
+    constexpr std::int32_t Bolts = Codes::Bolt;
     if (Kernel::BaseClassOf(characterClass) != Kernel::CharacterClass::Elf)
         return 0;
     const auto left = static_cast<std::int32_t>(static_cast<std::int16_t>(leftHandType));
     const auto right = static_cast<std::int32_t>(static_cast<std::int16_t>(rightHandType));
     std::optional<std::int32_t> ammo;
-    if (InRange(left, 0x800, 0x806) || left == 0x811 || left == 0x814 || left == 0x815)
+    if (InRange(left, FirstCodeOf(ItemGroup::Bows), Codes::ChaosNatureBow) || left == Codes::CelestialBow ||
+        left == Codes::ArrowViperBow || left == Codes::SylphWindBow)
         ammo = Arrows;
-    else if (InRange(right, 0x808, 0x80e) || InRange(right, 0x810, 0x9ff))
+    else if (InRange(right, Codes::Crossbow, Codes::AquaGoldCrossbow) ||
+             InRange(right, Codes::SaintCrossbow, LastCodeOf(ItemGroup::Bows)))
         ammo = Bolts;
     // Without either weapon, the searched type is the record's pointer (local_20): no cell has it.
     if (!ammo)
@@ -183,9 +190,6 @@ std::int32_t CountTheAmmo(std::uint8_t characterClass, std::uint16_t rightHandTy
 
 std::uint16_t MaxDurability(const Kernel::ItemState& item, Tables::ItemRecord record, int level)
 {
-    namespace Codes = Tables::ItemCodes;
-    using Tables::FirstCodeOf;
-    using Tables::ItemGroup;
     constexpr std::uint16_t AncientBonus = 0x14;
     constexpr std::uint16_t ExcellentBonus = 0xf;
     const auto type = static_cast<std::int16_t>(item.id);

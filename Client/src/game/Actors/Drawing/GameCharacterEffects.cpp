@@ -30,6 +30,7 @@
 #include "Kernel/WorldMap.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/ChaosCastleAlpha.h"
+#include "Kernel/StepTime.h"
 #include "Math/Ftol.h"
 #include "Kernel/JointRequest.h"
 #include "Particles/ParticleOwner.h"
@@ -189,6 +190,11 @@ constexpr std::uint16_t NoAttackTarget = 0xffff;
 using Math::D;
 using Math::F32;
 
+const Kernel::StepTime& TimeOf(const Kernel::WorldState* world)
+{
+    return world != nullptr ? world->Time() : Kernel::OriginalStepTime();
+}
+
 // The state of the tail of 0x50ba30 in a draw.
 struct Tail
 {
@@ -331,7 +337,7 @@ Result CreateTheGlow(Tail& tail)
 Result CreateThePartyBeams(Tail& tail)
 {
     const std::uint8_t action = tail.actor.animation.action;
-    const bool original = tail.pass.originalFrame;
+    const bool original = tail.pass.originalFrame && TimeOf(tail.pass.world).DrawnFrame(); // 0x50fa1c
     for (const Kernel::PartySlot& member : tail.pass.party)
     {
         if (!original || member.actorIndex < 0 || static_cast<std::size_t>(member.actorIndex) == tail.pass.slot)
@@ -420,7 +426,7 @@ Core::Expected<AfterTheActions, std::string> Actions(Tail& tail)
     // 0x50f96c..0x50f9c6: with the frame in [1.2, 1.6) (a NaN does not get in), 0x518cf0(0x621, the position, the
     // angles, the light, 2, the character, −1, 0, 0, 0, 0), the glow that follows its bone 33, and sound 0x1cc
     // (0x41ed10), whether it was created or not. Without rand().
-    const bool original = tail.pass.originalFrame;
+    const bool original = tail.pass.originalFrame && TimeOf(tail.pass.world).DrawnFrame(); // 0x50f96c
     if (original && !(frame < FirstWindowStart) && frame < FirstWindowEnd)
     {
         if (auto glow = CreateTheGlow(tail); !glow.HasValue())
@@ -516,7 +522,7 @@ Result Flags(Tail& tail)
 Result Counter(const Tail& tail)
 {
     Kernel::ActorState& actor = tail.actor;
-    if (actor.byte358 == 0)
+    if (actor.byte358 == 0 || !TimeOf(tail.pass.world).DrawnFrame()) // 0x50fdc3
         return {};
     if (actor.animation.action <= LastCounterAction && actor.counter35c >= CounterPeriod)
     {
@@ -616,7 +622,7 @@ Result GlowingBoots(Tail& tail, std::int16_t boots, std::int32_t level)
     default:
         break;
     }
-    if (!emits || !tail.pass.originalFrame)
+    if (!emits || !tail.pass.originalFrame || !TimeOf(tail.pass.world).DrawnFrame()) // 0x51008d
         return {};
     const std::array<glm::vec3, 3> offsets{{{0.0f, -side, BootsLow}, {0.0f, 0.0f, BootsHigh}, {0.0f, side, BootsLow}}};
     for (std::size_t i = 0; i < offsets.size(); ++i)
@@ -666,7 +672,7 @@ Result Sparkles(const Tail& tail, std::int32_t level)
     Kernel::ActorState& actor = tail.actor;
     const SavedLight light(actor, glm::vec3(1.0f));
     const std::int32_t steps = tail.pass.logicSteps;
-    const bool original = tail.pass.originalFrame;
+    const bool original = tail.pass.originalFrame && TimeOf(tail.pass.world).DrawnFrame(); // 0x5102c3
     switch (level)
     {
     case 10:
@@ -1102,7 +1108,7 @@ Core::Expected<void, std::string> DrawGameRaven(Kernel::ActorState& owner, const
     }
     // 0x5ffdff..0x5ffe3b: in maps 18 to 23, with the hero's +0x1a1, the alpha drops by 0.15f and stays stored.
     if (pass.originalFrame)
-        spirit.alpha = Kernel::ChaosCastlePoseAlpha(pass.map, pass.heroByte1a1, spirit.alpha);
+        spirit.alpha = Kernel::ChaosCastlePoseAlpha(pass.map, pass.heroByte1a1, spirit.alpha, TimeOf(pass.world));
     // If 0x602e90 posed the raven in this draw: its scratch (0x5786f9c) is the pose buffer's.
     bool ravenPosed = false;
     if (spirit.alpha >= DrawnAlpha)
@@ -1112,7 +1118,8 @@ Core::Expected<void, std::string> DrawGameRaven(Kernel::ActorState& owner, const
         ravenPosed = true;
     }
     // 0x41835a: 0x418920, in the original's frames.
-    if (pass.originalFrame && (spirit.state == FirstOrderState || spirit.state == SecondOrderState))
+    const bool drawnFrame = pass.originalFrame && TimeOf(pass.world).DrawnFrame(); // 0x41835a
+    if (drawnFrame && (spirit.state == FirstOrderState || spirit.state == SecondOrderState))
     {
         if (pass.random == nullptr)
             return Core::Unexpected(std::string("0x41835a: falta el rand() para el ataque del cuervo"));

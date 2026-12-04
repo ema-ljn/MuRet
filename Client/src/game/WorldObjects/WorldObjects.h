@@ -4,6 +4,7 @@
 #include "Core/Expected.h"
 #include "Data/Terrain/TerrainObjects.h"
 #include "GameApi.h"
+#include "Kernel/StepTime.h"
 #include "Kernel/WorldObject.h"
 #include "Maps/MapId.h"
 #include "Models/Skeleton.h"

@@ -2,6 +2,7 @@
 #include "Scenes/LoginScene.h"
 #include "Kernel/WorldState.h"
 
+#include "Core/Expected.h"
 #include "Core/ILogSink.h"
 #include "Core/Log.h"
 #include "Crt/CrtRandom.h"
@@ -1178,7 +1179,9 @@ TEST(LoginSceneModelsTest, AtSixtyTheHorseFadesInAsFarEachSecond)
     const FrameEvent models = login.tested.ModelsOfAFrame();
     ASSERT_LT(HorseCommand(models), models.modelCommands.size());
     const float alpha = models.modelVertices[models.modelCommands[HorseCommand(models)].firstVertex].color.alpha;
-    EXPECT_NEAR(alpha, 1.0f - std::pow(0.9f, 5.0f), 1e-4f);
+    // 12 steps at 60 are 200 ms, the original's 5 steps: each leaves 0.9 of the gap.
+    constexpr float Left = 0.9f * 0.9f * 0.9f * 0.9f * 0.9f;
+    EXPECT_NEAR(alpha, 1.0f - Left, 1e-4f);
     login.tested.scene->Leave();
 }
 

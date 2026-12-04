@@ -66,6 +66,11 @@ public:
     // Whether this step crossed a 40 ms, or a 46.875 ms, mark of game time: what a hidden counter counts. Always at 25.
     [[nodiscard]] bool ReferenceStep() const noexcept;
     [[nodiscard]] bool ReferenceFrame() const noexcept;
+    // Whether the steps since the last draw crossed a 46.875 ms mark: the draw stands for one of the original's drawn
+    // frames, for what the original emits, sounds or counts once per frame. Every draw is one at 25.
+    [[nodiscard]] bool DrawnFrame() const noexcept;
+    // Once after each draw.
+    void Drawn() noexcept;
     // Of `perOriginalFrame` equal steps done once per original drawn frame: all of them, whole, at 25; at 60 the same
     // count on every step, each shortened so they simulate 16/45 of a frame (two of 8/9 for five). The motion stays
     // even and 3 s simulate the original's 64 frames.
@@ -85,6 +90,7 @@ private:
     StepRate m_rate;
     // The steps since the time base started, from 1 after the first Advance, wrapping every ReferenceCycle.
     std::int64_t m_step = 0;
+    bool m_frameSinceTheDraw = false;
 };
 
 // The original's: one step of 40 ms whatever the pace, for what a packet advances once, and the world's before the app

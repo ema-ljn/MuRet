@@ -517,7 +517,9 @@ Core::Expected<void, std::string> SelectionWorld::DrawObjects(Kernel::WorldState
                                       .systemTime = [systemTime]() { return systemTime; },
                                       .scene = SelectionScene,
                                       .objectDrawCounter = &objects.drawCounter,
-                                      .crywolf = &world.Crywolf()};
+                                      .crywolf = &world.Crywolf(),
+                                      .time = &world.Time(),
+                                      .sampledSprites = &objects.sampledSprites};
     if (auto drawn = WorldObjects::DrawGameWorldObjects(frame.batch, m_models, FrameObjects(), frame.polygon,
                                                         &FrameLighting(), frame.frameClock, pass);
         !drawn.HasValue())
@@ -539,7 +541,7 @@ Core::Expected<void, std::string> SelectionWorld::DrawAfterCharacters(Kernel::Wo
     if (auto ribbons = Effects::DrawRibbons(frame.batch, tail.ribbons); !ribbons.HasValue())
         return ribbons;
     // 0x53c6a0(0)
-    const Joints::JointDrawResources joints{FrameRandom(), FrameSprites(), frame.frames > 0, clock};
+    const Joints::JointDrawResources joints{FrameRandom(), FrameSprites(), frame.frames > 0, clock, &world.Time()};
     if (auto drawn = Joints::DrawJoints(frame.batch, tail.joints, 0, joints); !drawn.HasValue())
         return drawn;
     // 0x52d620(0): the model effects; the scene 4 butterfly comes out with +0x58 = −2 (0x600328).
@@ -556,6 +558,7 @@ Core::Expected<void, std::string> SelectionWorld::DrawAfterCharacters(Kernel::Wo
     resources.sprites = &FrameSprites();
     resources.dynamicLighting = &FrameLighting();
     resources.random = &FrameRandom();
+    resources.time = &world.Time();
     const Terrain::SphereFrustum frustum = Terrain::SphereFrustumOf(frame.batch.Pass().view, camera);
     if (auto drawn = Effects::DrawGameModelEffects(frame.batch, m_models, FrameEffects().Effects(), frustum,
                                                    &FrameLighting(), frame.frameClock, 0, resources, 0);

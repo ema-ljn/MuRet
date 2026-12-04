@@ -202,6 +202,7 @@ private:
     {
         m_clock.Advance(m_start + at - m_clock.Now());
         Draw();
+        m_pacing.time.Drawn();
         // Only the last frame: a run of seconds would keep every vertex it drew.
         if (m_target.frames.size() > 1)
             m_target.frames.erase(m_target.frames.begin(), m_target.frames.end() - 1);

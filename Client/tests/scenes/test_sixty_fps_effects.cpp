@@ -243,6 +243,37 @@ TEST(SixtyFpsEffectsTest, AParticleLivesAndTravelsTheSame)
     EXPECT_LE(glm::distance(sixty.last, original.last), original.topStep);
 }
 
+// The drawn frames the map objects counted (0x6046be) in a second; the counter goes from 1 to 41 and starts again.
+std::int32_t MapObjectFramesInASecond(StepRate rate)
+{
+    constexpr std::int32_t CounterValues = 41;
+    const auto run = std::make_unique<PaceRun>(rate);
+    run->Enter(Lorencia, FieldX, FieldY);
+    if (::testing::Test::HasFatalFailure())
+        return -1;
+    const std::int32_t& counter = run->World().States().worldObjects.drawCounter;
+    std::int32_t last = counter;
+    std::int32_t frames = 0;
+    run->beforeEachStep = [&counter, &last, &frames]()
+    {
+        frames += (counter - last + CounterValues) % CounterValues;
+        last = counter;
+    };
+    run->RunFor(std::chrono::seconds{1});
+    return frames + ((counter - last + CounterValues) % CounterValues);
+}
+
+// What 0x602ed0 emits, sounds and draws from rand() for the map objects goes on the original's drawn frames, 21 or 22 a
+// second, at either pace; the draws between them show the last one's sprites.
+TEST(SixtyFpsEffectsTest, TheMapObjectsKeepTheOriginalsFramesPerSecond)
+{
+    const std::int32_t original = MapObjectFramesInASecond(StepRate::Original);
+    const std::int32_t sixty = MapObjectFramesInASecond(StepRate::Sixty);
+    EXPECT_GE(original, 21);
+    EXPECT_LE(original, 22);
+    EXPECT_NEAR(sixty, original, 1);
+}
+
 // Its light fades and its position moves in every step at 60.
 TEST(SixtyFpsEffectsTest, AParticleMovesAndFadesInEveryStep)
 {

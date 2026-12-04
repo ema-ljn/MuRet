@@ -167,6 +167,53 @@ TEST(StepTimeTest, NoStepNoReference)
     const StepTime time(StepRate::Sixty);
     EXPECT_FALSE(time.ReferenceStep());
     EXPECT_FALSE(time.ReferenceFrame());
+    EXPECT_FALSE(time.DrawnFrame());
+}
+
+// What the original does once per drawn frame (an emission, a sound, a count) goes on every draw at 25.
+TEST(StepTimeTest, EveryDrawIsADrawnFrameAtTheOriginalPace)
+{
+    StepTime time(StepRate::Original);
+    for (int draw = 0; draw < 4; ++draw)
+    {
+        EXPECT_TRUE(time.DrawnFrame()) << draw;
+        time.Drawn();
+    }
+}
+
+// At 60, a draw stands for a drawn frame when the steps since the last draw crossed a 46.875 ms mark: 16 in 45 draws
+// of one step each, and as many in 45 steps drawn every other step, since two marks are never two steps apart.
+TEST(StepTimeTest, ADrawIsADrawnFrameWhenItsStepsCrossedAMark)
+{
+    const auto drawnFrames = [](int stepsPerDraw)
+    {
+        StepTime time(StepRate::Sixty);
+        int frames = 0;
+        for (int step = 1; step <= 90; ++step)
+        {
+            time.Advance();
+            if (step % stepsPerDraw != 0)
+                continue;
+            frames += time.DrawnFrame() ? 1 : 0;
+            time.Drawn();
+        }
+        return frames;
+    };
+    EXPECT_EQ(drawnFrames(1), 32);
+    EXPECT_EQ(drawnFrames(2), 32);
+}
+
+TEST(StepTimeTest, AMarkWaitsForTheNextDraw)
+{
+    StepTime time(StepRate::Sixty);
+    for (int step = 0; step < 3; ++step)
+        time.Advance();
+    ASSERT_TRUE(time.ReferenceFrame());
+    time.Advance();
+    EXPECT_FALSE(time.ReferenceFrame());
+    EXPECT_TRUE(time.DrawnFrame());
+    time.Drawn();
+    EXPECT_FALSE(time.DrawnFrame());
 }
 
 TEST(StepTimeTest, ChancesFireAsOftenPerSecond)

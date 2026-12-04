@@ -4,6 +4,7 @@
 #include "Crt/CrtRandom.h"
 #include "Kernel/KalimaWater.h"
 #include "Kernel/ModelEffectArguments.h"
+#include "Kernel/StepTime.h"
 #include "Maps/MapId.h"
 #include "Math/FloatConstants.h"
 #include "Math/X87.h"
@@ -68,6 +69,11 @@ using Math::D;
 using Math::F32;
 
 // A 32-bit SUB, even at the edges of the signed integer.
+const Kernel::StepTime& TimeOf(const GroundEffectResources& resources)
+{
+    return resources.time != nullptr ? *resources.time : Kernel::OriginalStepTime();
+}
+
 std::int32_t Difference(std::int32_t left, std::int32_t right)
 {
     return std::bit_cast<std::int32_t>(std::bit_cast<std::uint32_t>(left) - std::bit_cast<std::uint32_t>(right));
@@ -218,11 +224,13 @@ Core::Expected<void, std::string> DrawFadingDecal(Render::ModelBatch& batch, Eff
     {
         return drawn;
     }
-    // 0x52dccf..0x52dcfe: the drawing happens before these four persistent writes.
-    effect.light.x = F32(D(effect.light.x) * D(LightDecay));
-    effect.light.y = F32(D(effect.light.y) * D(LightDecay));
-    effect.light.z = F32(D(effect.light.z) * D(LightDecay));
-    effect.transform.scale = F32(D(effect.transform.scale) + D(SmallGrowth));
+    // 0x52dccf..0x52dcfe: the drawing happens before these four persistent writes, once per drawn frame.
+    const Kernel::StepTime& time = TimeOf(resources);
+    const float decay = time.FrameDecay(LightDecay); // 0x52dccf
+    effect.light.x = F32(D(effect.light.x) * D(decay));
+    effect.light.y = F32(D(effect.light.y) * D(decay));
+    effect.light.z = F32(D(effect.light.z) * D(decay));
+    effect.transform.scale = F32(D(effect.transform.scale) + D(time.FrameRate(SmallGrowth))); // 0x52dcfe
     return {};
 }
 
@@ -243,7 +251,7 @@ Core::Expected<void, std::string> DrawGrowingDecal(Render::ModelBatch& batch, Ef
                                                    const GroundEffectResources& resources)
 {
     // 0x52dd7b..0x52dd98: the side changes before entering 0x5fb2f0.
-    effect.transform.scale = F32(D(effect.transform.scale) + D(Fifth));
+    effect.transform.scale = F32(D(effect.transform.scale) + D(TimeOf(resources).FrameRate(Fifth))); // 0x52dd7b
     const float light = F32(static_cast<double>(effect.life) * D(Tenth));
     return DrawDecal(batch, effect, resources, effect.type, effect.transform.scale, effect.transform.scale,
                      glm::vec3(light), -effect.transform.angles.z);
@@ -310,16 +318,19 @@ Core::Expected<void, std::string> DrawColoredDecal(Render::ModelBatch& batch, Ef
     if (effect.subtype == BindingChildSubtype)
     {
         // 0x52ded0..0x52df00: the owner's position (+0x108 → +0x10), read on each drawing, and the z angle 10 more.
-        constexpr double ChildTurn = 10.0; // 0x6b87a8
+        constexpr float ChildTurn = 10.0f; // 0x6b87a8
         const auto owner = resources.ownerPosition ? resources.ownerPosition(effect.ownerContext) : std::nullopt;
         if (!owner.has_value())
             return Core::Unexpected(std::string("0x52ded0: el 0x61e/7 lee la posición de un dueño que no es un "
                                                 "personaje"));
         effect.transform.position = *owner;
-        effect.transform.angles.z = F32(D(effect.transform.angles.z) + ChildTurn);
+        const float turn = TimeOf(resources).FrameRate(ChildTurn); // 0x52df00
+        effect.transform.angles.z = F32(D(effect.transform.angles.z) + D(turn));
     }
     if (effect.subtype == 5 || effect.subtype == BindingDecalSubtype || effect.subtype == SpawningDecalSubtype)
     {
+        if (!TimeOf(resources).DrawnFrame()) // 0x52e010
+            return {};
         if (effect.subtype == BindingDecalSubtype && effect.life % SpawnInterval == 0)
             SpawnColoredDecal(effect, resources, BindingChildSubtype);
         else if (effect.subtype == SpawningDecalSubtype && effect.life % 2 == 0)

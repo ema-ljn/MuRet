@@ -4,6 +4,7 @@
 #include "Kernel/StepChange.h"
 #include "Kernel/StepTime.h"
 #include "Models/Animation.h"
+#include "Models/Pose.h"
 #include "Models/Skeleton.h"
 
 #include <glm/ext/vector_float3.hpp>

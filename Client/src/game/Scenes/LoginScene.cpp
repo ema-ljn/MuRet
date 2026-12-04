@@ -2076,7 +2076,8 @@ void LoginScene::DrawTheCharacter(DrawFrame& draw, Kernel::ActorState& actor)
         .effects = world.Map().effects,
         .map = world.CurrentMap(),
         .originalFrame = originalFrame,
-        .glowDetail = world.GameUi().glowDetail};
+        .glowDetail = world.GameUi().glowDetail,
+        .time = &world.Time()};
     Actors::Drawing::DrawCharacter(canvas.models, m_models, draw.character, canvas.frameClock,
                                    Actors::Drawing::CharacterDrawPass::Shadow);
     Actors::Drawing::ItemSpecialDrawContext special;
@@ -2133,7 +2134,8 @@ StageResult LoginScene::DrawTheObjects(DrawFrame& draw)
                                          .particles = &CharacterWorld().Particles(),
                                          .posedBefore = posed,
                                          .scene = WorldObjects::ObjectScene::Login,
-                                         .frames = draw.nativeFrames,
+                                         .frames =
+                                             CharacterWorld().Time().DrawnFrame() ? draw.nativeFrames : 0, // 0x604a4d
                                          .lastRandoms = m_objectEffectRandoms,
                                          .onPose =
                                              [this, carry, &objects](const Actors::Drawing::DrawnObject& object)
@@ -2159,9 +2161,9 @@ StageResult LoginScene::DrawTheJoints(DrawFrame& draw)
     const float jointClock =
         static_cast<float>(std::chrono::duration<double, std::milli>(draw.canvas.frameClock).count());
     Crt::CrtRandom projectedJointRandom = CharacterRandomWorld().random;
-    const Joints::JointDrawResources jointResources{draw.nativeFrames > 0 ? CharacterRandomWorld().random
-                                                                          : projectedJointRandom,
-                                                    m_sprites, draw.nativeFrames > 0, jointClock};
+    const Joints::JointDrawResources jointResources{
+        draw.nativeFrames > 0 ? CharacterRandomWorld().random : projectedJointRandom, m_sprites, draw.nativeFrames > 0,
+        jointClock, &CharacterWorld().Time()};
     if (auto joints = Joints::DrawJoints(draw.canvas.models, CharacterWorld().DrawTail().joints, 0, jointResources);
         !joints.HasValue())
         m_failure = joints.Error();
@@ -2193,6 +2195,7 @@ StageResult LoginScene::DrawTheModelEffects(DrawFrame& draw)
         resources.posedMeshes = [&]() { return std::span<const Models::SkinnedMesh>(carry.meshes); };
         resources.dynamicLighting = &DynamicLight().Lighting();
         resources.originalFrame = draw.nativeFrames > 0;
+        resources.time = &CharacterWorld().Time();
         effects = Effects::DrawGameModelEffects(canvas.models, effectModels, table, frustum, lighting,
                                                 canvas.frameClock, draw.alpha, resources, 0);
     }
@@ -2347,7 +2350,8 @@ void LoginScene::DrawTheTail(Render::Frame::SceneCanvas& canvas, Kernel::ActorSt
                                                                .effects = items.effects,
                                                                .map = items.map,
                                                                .originalFrame = items.originalFrame,
-                                                               .glowDetail = items.glowDetail};
+                                                               .glowDetail = items.glowDetail,
+                                                               .time = items.time};
         Actors::Drawing::FillItemDrawContexts(special, itemContext, itemResources);
         Session::FillItemCreators(itemContext, itemResources);
         const Actors::Drawing::GameCharacterPass pass{.dynamicLighting = &DynamicLight().Lighting(),

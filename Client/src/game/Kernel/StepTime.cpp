@@ -102,6 +102,7 @@ bool Crossed(std::int64_t step, std::int64_t numerator, std::int64_t denominator
 void StepTime::Advance() noexcept
 {
     m_step = m_step % ReferenceCycle + 1;
+    m_frameSinceTheDraw = m_frameSinceTheDraw || Crossed(m_step, FrameShare.numerator, FrameShare.denominator);
 }
 
 float StepTime::Rate(float perOriginalStep) const noexcept
@@ -180,6 +181,16 @@ bool StepTime::ReferenceStep() const noexcept
 bool StepTime::ReferenceFrame() const noexcept
 {
     return AtTheOriginalRate() || Crossed(m_step, FrameShare.numerator, FrameShare.denominator);
+}
+
+bool StepTime::DrawnFrame() const noexcept
+{
+    return AtTheOriginalRate() || m_frameSinceTheDraw;
+}
+
+void StepTime::Drawn() noexcept
+{
+    m_frameSinceTheDraw = false;
 }
 
 FrameSubsteps StepTime::EvenFrameSteps(int perOriginalFrame) const noexcept

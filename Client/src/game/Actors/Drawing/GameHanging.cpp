@@ -60,6 +60,11 @@ namespace Client::Actors::Drawing
 namespace
 {
 namespace ItemModels = Tables::ItemModels;
+
+const Kernel::StepTime& TimeOf(const GameHangingPass& pass)
+{
+    return pass.time != nullptr ? *pass.time : Kernel::OriginalStepTime();
+}
 using Tables::FirstModelOf;
 using Tables::IsBowModel;
 using Tables::IsCrossbowModel;
@@ -736,8 +741,7 @@ Core::Expected<Models::AnimationState, std::string> AnimateThePart(const Frame& 
     animation.action = action;
     if (frame.pass.originalFrame && advances)
     {
-        const Kernel::StepTime& time = frame.pass.time != nullptr ? *frame.pass.time : Kernel::OriginalStepTime();
-        const float keys = time.FrameRate(part.speed); // 0x5099a2
+        const float keys = TimeOf(frame.pass).FrameRate(part.speed); // 0x5099a2
         static_cast<void>(
             Models::AdvanceAnimation(animation, skeleton.actions[action], keys, Models::AnimationScene::Other));
         part.animation.frame = animation.frame;
@@ -1298,8 +1302,7 @@ Result DrawMuSign(const Frame& frame, Kernel::GameMasterLayer& layer)
     // frames, it draws it as it was left.
     if (pass.originalFrame && layer.animation.action < skeleton->actions.size())
     {
-        const Kernel::StepTime& time = pass.time != nullptr ? *pass.time : Kernel::OriginalStepTime();
-        const float keys = time.FrameRate(MuSignSpeed); // 0x414555
+        const float keys = TimeOf(pass).FrameRate(MuSignSpeed); // 0x414555
         static_cast<void>(Models::AdvanceAnimation(layer.animation, skeleton->actions[layer.animation.action], keys,
                                                    Models::AnimationScene::Other));
     }
@@ -1313,7 +1316,7 @@ Result DrawMuSign(const Frame& frame, Kernel::GameMasterLayer& layer)
     // 0x5ffdff..0x5ffe3b: in maps 18 to 23, with the hero's +0x1a1, the alpha drops by 0.15f and stays stored (once per
     // original frame); below 0.01, 0x5ffdf0 returns without posing and 0x602e90 does not call 0x6002e0.
     if (pass.originalFrame)
-        layer.alpha = Kernel::ChaosCastlePoseAlpha(pass.map, pass.heroByte1a1, layer.alpha);
+        layer.alpha = Kernel::ChaosCastlePoseAlpha(pass.map, pass.heroByte1a1, layer.alpha, TimeOf(pass));
     if (!(layer.alpha >= DrawnLayerAlpha))
         return {};
     object.alpha = layer.alpha;
@@ -1523,8 +1526,8 @@ Core::Expected<void, std::string> DrawGameHanging(Kernel::ActorState& actor, con
     if (back)
         return {};
     // 0x50e06b..0x50e0ba: before the hands, except the back and +0x4000, an effect of a 0x20a every 30 steps.
-    if (player && pass.originalFrame && (actor.flags78 & 0x4800u) == 0x800u && actor.kind == 1 &&
-        pass.logicSteps % 30 == 0)
+    const bool drawnFrame = pass.originalFrame && TimeOf(pass).DrawnFrame(); // 0x50e06b
+    if (player && drawnFrame && (actor.flags78 & 0x4800u) == 0x800u && actor.kind == 1 && pass.logicSteps % 30 == 0)
     {
         if (auto raised = RaiseTheHandSpirals(frame); !raised.HasValue())
             return raised;

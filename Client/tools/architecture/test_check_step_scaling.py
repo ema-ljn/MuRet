@@ -121,6 +121,12 @@ class CallsTest(unittest.TestCase):
         self.assertEqual([(call.line, call.address) for call in check_step_scaling.calls(text, 'A.cpp')],
                          [(3, '0x51fc80')])
 
+    def test_a_drawn_frame_counts(self):
+        text = ('void F(const Kernel::WorldState& world)\n{\n'
+                '    if (!world.Time().DrawnFrame()) // 0x50fdc3\n        return;\n}\n')
+        self.assertEqual([(call.line, call.address) for call in check_step_scaling.calls(text, 'A.cpp')],
+                         [(3, '0x50fdc3')])
+
     def test_a_comparison_of_the_steps_per_second_asks_the_pace(self):
         text = ('void F(const Kernel::StepTime& time)\n{\n'
                 '    if (time.StepsPerSecond() == Kernel::StepRate::Original)\n        return;\n'

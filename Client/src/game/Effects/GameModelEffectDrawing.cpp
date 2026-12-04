@@ -11,6 +11,7 @@
 #include "Kernel/KalimaWater.h"
 #include "Kernel/WorldObject.h"
 #include "Kernel/ChaosCastleAlpha.h"
+#include "Kernel/StepTime.h"
 
 #include "Core/IClock.h"
 #include "Models/ObjectState.h"
@@ -559,7 +560,8 @@ Core::Expected<void, std::string> DrawPlainModelEffect(const EffectDrawPass& pas
     const ModelEffectDrawResources* resources = pass.resources;
     if (resources != nullptr && resources->originalFrame && resources->kalimaPass != nullptr)
         effect.alpha =
-            Kernel::ChaosCastlePoseAlpha(Maps::MapId{resources->kalimaPass->map}, resources->heroByte1a1, effect.alpha);
+            Kernel::ChaosCastlePoseAlpha(Maps::MapId{resources->kalimaPass->map}, resources->heroByte1a1, effect.alpha,
+                                         resources->time != nullptr ? *resources->time : Kernel::OriginalStepTime());
     constexpr float VisibleAlpha = 0.01f; // 0x6b88d4
     if (!(effect.alpha >= VisibleAlpha))
         return {};

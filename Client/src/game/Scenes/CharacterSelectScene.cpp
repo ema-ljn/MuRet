@@ -1816,7 +1816,8 @@ void CharacterSelectScene::DrawInTheWorld(DrawFrame& draw, const Character& char
                                                            .effects = m_world.FrameEffects(),
                                                            .map = m_context.world->CurrentMap(),
                                                            .originalFrame = draw.scanFrames > 0,
-                                                           .glowDetail = m_context.world->GameUi().glowDetail};
+                                                           .glowDetail = m_context.world->GameUi().glowDetail,
+                                                           .time = &Time()};
     Actors::Drawing::FillItemDrawContexts(special, itemContext, itemResources);
     Session::FillItemCreators(itemContext, itemResources);
     Actors::Drawing::DrawCharacter(canvas.models, m_models, drawn, canvas.frameClock,

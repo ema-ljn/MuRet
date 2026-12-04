@@ -1802,16 +1802,18 @@ Core::Expected<void, std::string> DrawTheDuelSlidesClockAndLog(Frame& frame)
     // 16. 0x413ca0.
     CastleSiege::DrawTheBattleClock(context, states.castle);
     // 17. [[0x576350c]] + 0x14: the chat log (0x479080).
-    Chat::DrawTheChatLog(
-        states.chat.log, hud.chatFrame, world.GameUi().chatModes,
-        Chat::ChatLogDrawContext{
-            .sprites = context.sprites, .text = context.text, .dcFont = hud.dcFont, .textColors = hud.textColors},
-        Chat::ChatLogDrawView{.mouseX = context.mouse.x,
-                              .mouseY = context.mouse.y,
-                              .leftDown = context.leftDown,
-                              .chatOpen = world.GameUi().chatOpen,
-                              .crywolfStage = world.Crywolf().stage,
-                              .texts = context.texts});
+    Chat::DrawTheChatLog(states.chat.log, hud.chatFrame, world.GameUi().chatModes,
+                         Chat::ChatLogDrawContext{.sprites = context.sprites,
+                                                  .text = context.text,
+                                                  .dcFont = hud.dcFont,
+                                                  .textColors = hud.textColors,
+                                                  .time = &world.Time()},
+                         Chat::ChatLogDrawView{.mouseX = context.mouse.x,
+                                               .mouseY = context.mouse.y,
+                                               .leftDown = context.leftDown,
+                                               .chatOpen = world.GameUi().chatOpen,
+                                               .crywolfStage = world.Crywolf().stage,
+                                               .texts = context.texts});
     return {};
 }
 } // namespace

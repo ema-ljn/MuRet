@@ -971,7 +971,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
     if (hero.dying != 0 || (hero.flags78 & FrozenHeroFlag) != 0)
         return {};
     // ADR 0030: at 60 the hero decides on the reference steps, as on the original's 40 ms; between them it only walks.
-    if (!context.world.Time().ReferenceStep())
+    if (!context.world.Time().ReferenceStep()) // 0x59adf0
         return WalkBetweenTheReferenceSteps(hero, context);
     if (StepTheCounter(context.movement, context.random) > Movement::WaitDrawThreshold)
         return {};

@@ -899,7 +899,7 @@ Core::Expected<void, std::string> StepTheBody(Kernel::ActorState& actor, std::si
 {
     // ADR 0030: at 60 the body's step keeps the original's 40 ms, so its keys, ends, counters and attacks fall on the
     // original's instants; between its steps the draw poses the body ahead (DrawnBody).
-    if (!context.world.Time().ReferenceStep())
+    if (!context.world.Time().ReferenceStep()) // 0x4fd5f0
         return {};
     if (auto stepped = StepBeforeTheDying(actor, slot, hero, context); !stepped.HasValue())
         return stepped;

@@ -81,7 +81,7 @@ Models::AnimationState BodyBetweenSteps(const CharacterAnimation& animation, con
 Models::AnimationState DrawnBody(const Kernel::ActorState& actor, const Models::Skeleton& skeleton,
                                  const Kernel::StepTime& time)
 {
-    const float phase = time.Phase();
+    const float phase = time.Phase(); // 0x4f9580
     if (!(phase > 0.0f) || actor.bodyKeysPerStep == 0.0f || actor.bodyKeysAction >= skeleton.actions.size())
     {
         return actor.animation;

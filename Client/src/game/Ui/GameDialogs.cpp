@@ -1,5 +1,6 @@
 #include "Ui/GameDialogs.h"
 
+#include "Tables/ItemCode.h"
 #include "Core/Expected.h"
 #include "Tables/DialogTable.h"
 #include "Tables/TextTable.h"
@@ -26,6 +27,8 @@ namespace Client::Ui
 {
 namespace
 {
+namespace Codes = Tables::ItemCodes;
+
 // 0x632e30
 constexpr DialogButton MessageBoxButton{.state = 1, .x = 0x47, .y = 0x8c, .width = 0x46, .height = 0x15};
 // 0x63374f..0x633779: 0x633300's two; the second starts at 3.
@@ -38,7 +41,7 @@ constexpr DialogButton LuckFirstButton{.state = 1, .x = 0x16, .y = 0x5c, .width 
 constexpr DialogButton LuckSecondButton{.state = 3, .x = 0x52, .y = 0x5c, .width = 0x31, .height = 0x10};
 constexpr DialogButton LuckThirdButton{.state = 5, .x = 0x8e, .y = 0x5c, .width = 0x31, .height = 0x10};
 // 0x63364e..0x6336b8: the fruit and, by its level 0 to 4 (the table at 0x633888), its name texts.
-constexpr std::uint16_t Fruit = 0x1a0f;
+constexpr std::uint16_t Fruit = static_cast<std::uint16_t>(Codes::Fruit);
 constexpr std::array<std::int64_t, 5> FruitNameTexts{168, 169, 167, 166, 1900};
 // 0x6336d4: the text the 0xa8 puts after the name.
 constexpr std::int64_t LuckText = 1901;

@@ -1,5 +1,6 @@
 #include "Player/OwnDamage.h"
 
+#include "Tables/ItemCode.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
 #include "Kernel/CharacterClass.h"
@@ -23,6 +24,11 @@ namespace Client::Player
 {
 namespace
 {
+namespace Codes = Tables::ItemCodes;
+using Tables::FirstCodeOf;
+using Tables::ItemGroup;
+using Tables::LastCodeOf;
+
 // An item's type as the original reads it: a signed short.
 std::int32_t TypeOf(const Kernel::ItemState& item)
 {
@@ -38,10 +44,12 @@ bool InRange(std::int32_t type, std::int32_t first, std::int32_t last)
 // left in its own, the right empty or from 0xa00 to 0xbff.
 bool UsesSecondPair(std::int32_t right, std::int32_t left)
 {
-    if (InRange(right, 0x808, 0x80e) || right == 0x810 || InRange(right, 0x812, 0x9ff))
+    if (InRange(right, Codes::Crossbow, Codes::AquaGoldCrossbow) || right == Codes::SaintCrossbow ||
+        InRange(right, Codes::DivineCrossbowOfArchangel, LastCodeOf(ItemGroup::Bows)))
         return false;
-    return InRange(left, 0x800, 0x806) || left == 0x811 || left == 0x814 || left == 0x815 || right == -1 ||
-           InRange(right, 0xa00, 0xbff);
+    return InRange(left, FirstCodeOf(ItemGroup::Bows), Codes::ChaosNatureBow) || left == Codes::CelestialBow ||
+           left == Codes::ArrowViperBow || left == Codes::SylphWindBow || right == -1 ||
+           InRange(right, FirstCodeOf(ItemGroup::Staffs), LastCodeOf(ItemGroup::Staffs));
 }
 
 // An arrow's or a bolt's level, (+4 & 0x78) at 8 or more.
@@ -109,15 +117,17 @@ OwnAttackDamage AttackDamageOf(const Kernel::OwnCharacterRecord& own, Kernel::Ch
     }
     if (heroClass == Kernel::CharacterClass::DarkKnight || heroClass == Kernel::CharacterClass::MagicGladiator)
     {
-        if (InRange(left, 0, 0xbff) && InRange(right, 0, 0xbff))
+        if (InRange(left, 0, LastCodeOf(ItemGroup::Staffs)) && InRange(right, 0, LastCodeOf(ItemGroup::Staffs)))
         {
             damage.highlighted = true;
             damage.min = FiftyFivePercent(own.word50) + FiftyFivePercent(own.word54);
             damage.max = FiftyFivePercent(own.word52) + FiftyFivePercent(own.word56);
         }
     }
-    else if (heroClass == Kernel::CharacterClass::Elf && InRange(right, 0x800, 0x9ff) && InRange(left, 0x800, 0x9ff) &&
-             ((left == 0x807 && HasLevel(*leftItem)) || (right == 0x80f && HasLevel(*rightItem))))
+    else if (heroClass == Kernel::CharacterClass::Elf &&
+             InRange(right, FirstCodeOf(ItemGroup::Bows), LastCodeOf(ItemGroup::Bows)) &&
+             InRange(left, FirstCodeOf(ItemGroup::Bows), LastCodeOf(ItemGroup::Bows)) &&
+             ((left == Codes::Bolt && HasLevel(*leftItem)) || (right == Codes::Arrow && HasLevel(*rightItem))))
     {
         damage.highlighted = true;
     }

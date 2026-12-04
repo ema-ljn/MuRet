@@ -26,6 +26,10 @@ namespace Client::Skills
 {
 namespace
 {
+namespace ItemModels = Tables::ItemModels;
+using Tables::FirstModelOf;
+using Tables::ItemGroup;
+
 constexpr std::uint16_t UniriaModel = static_cast<std::uint16_t>(Tables::ItemModels::HornOfUnilia);
 constexpr std::uint16_t DinorantModel = static_cast<std::uint16_t>(Tables::ItemModels::HornOfDinorant);
 
@@ -38,14 +42,16 @@ bool InHalfOpenRange(std::int32_t value, std::int32_t first, std::int32_t end)
 bool BowInTheLeft(const Kernel::ActorState& actor)
 {
     const auto left = static_cast<std::int16_t>(actor.hands[1].model);
-    return InHalfOpenRange(left, 0xa12, 0xa19) || left == 0xa23 || left == 0xa26 || left == 0xa27;
+    return InHalfOpenRange(left, FirstModelOf(ItemGroup::Bows), ItemModels::Bolt) || left == ItemModels::CelestialBow ||
+           left == ItemModels::ArrowViperBow || left == ItemModels::SylphWindBow;
 }
 
 // 0x4f493a..0x4f4967: a crossbow in the right hand (+0x2b8): 0xa1a to 0xa20, 0xa22 or 0xa24 to 0xc11.
 bool CrossbowInTheRight(const Kernel::ActorState& actor)
 {
     const auto right = static_cast<std::int16_t>(actor.hands[0].model);
-    return InHalfOpenRange(right, 0xa1a, 0xa21) || right == 0xa22 || InHalfOpenRange(right, 0xa24, 0xc12);
+    return InHalfOpenRange(right, ItemModels::Crossbow, ItemModels::Arrow) || right == ItemModels::SaintCrossbow ||
+           InHalfOpenRange(right, ItemModels::DivineCrossbowOfArchangel, FirstModelOf(ItemGroup::Staffs));
 }
 
 // 0x4f48e0(character): on a player, the speeds (0x4f3f80) and the shooting action by hands. Riding Uniria or Dinorant

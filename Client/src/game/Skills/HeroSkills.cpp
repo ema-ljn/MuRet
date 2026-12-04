@@ -1,4 +1,5 @@
 #include "Skills/HeroSkills.h"
+#include "Tables/ItemCode.h"
 #include "Skills/Skill57ce80.h"
 
 #include "Skills/HeroSkillSupport.h"
@@ -41,6 +42,10 @@ namespace Client::Skills
 {
 namespace
 {
+namespace ItemModels = Tables::ItemModels;
+using Tables::FirstModelOf;
+using Tables::ItemGroup;
+
 constexpr std::uint32_t FrozenHeroFlag = 0x1000;
 constexpr std::uint32_t HiddenHeroFlag = 0x4000;
 constexpr std::uint32_t PartySkillFlag = 0x200;
@@ -142,7 +147,8 @@ ActionGate GateOfTheAction(const Kernel::ActorState& hero)
 bool Mounted(const Kernel::ActorState& hero)
 {
     const std::uint16_t model = hero.pet.model;
-    return model == 0x1c14 || model == 0x1c15 || model == 0x1c16 || model == 0x1c37;
+    return model == ItemModels::HornOfUnilia || model == ItemModels::HornOfDinorant || model == ItemModels::DarkHorse ||
+           model == ItemModels::HornOfDoom;
 }
 
 Models::LogicalAccess OwnAccess(const HeroSkillContext& context)
@@ -262,14 +268,16 @@ Core::Expected<bool, std::string> UseTheWeaponSkill(Kernel::ActorState& hero, co
         special = true;
         break;
     case 0x2b:
-        if (hero.type != PlayerType || right == -1 || InRange(right, 0xc12, 0xe11))
+        if (hero.type != PlayerType || right == -1 ||
+            InRange(right, FirstModelOf(ItemGroup::Staffs), FirstModelOf(ItemGroup::Shields) - 1))
             return false;
         special = true;
         break;
     case 0x2f:
         if (Mounted(published))
         {
-            if (hero.type != PlayerType || right == -1 || right < 0x812 || right >= 0xa12)
+            if (hero.type != PlayerType || right == -1 || right < FirstModelOf(ItemGroup::Spears) ||
+                right >= FirstModelOf(ItemGroup::Bows))
                 return false;
             special = true;
         }

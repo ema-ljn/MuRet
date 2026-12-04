@@ -325,16 +325,26 @@ TEST(GameMouse, WorldStillClickableLeftOfTheWindow)  // w 450, pixel (1400, 540)
   `DrawClippedAtLeft`, `DrawColumnsAtPixels`, and `ScaledQuad(`.
 - [ ] **Step 2: Implement the check** and run it on `Client/src/game`: it lists every unlisted site.
 - [ ] **Step 3: Fill the table** by the spec's rule (§ The design 3): right for the windows over the world and what
-  `0x5bb8d0` places on its right edge; center for the bottom bar, dialogs, notices; world for what `0x5bb8d0` centers
-  in the world (guild scores, event timers); left for the chat and the messages; stretch for full-screen fills;
-  projected for names, balloons, damage numbers and the cursor. An ambiguous site: draw it at 16:9 and 21:9 and
+  `0x5bb8d0` places on its right edge; center for dialogs and notices; the bottom bar by band (Step 5b); world for
+  what `0x5bb8d0` centers in the world (guild scores, event timers); left for the chat and the messages; stretch for
+  full-screen fills; projected for names, balloons, damage numbers and the cursor. An ambiguous site: draw it at 16:9 and 21:9 and
   decide; note why in the row.
 - [ ] **Step 4: Write the C++ test** `test_game_2d_canvases.cpp`: with the game scene's fakes at 1,920 × 1,080, the
-  inventory's first quad starts at `x ≥ 480`, the bottom bar's first quad at `x = 240`, the chat's at `x < 240`; at
-  1,024 × 768 the same frame's sprite vertices equal today's, bitwise.
+  inventory's first quad starts at `x ≥ 480`, the chat's at `x < 240`; the bar's left band spans `[0, 279]`, its
+  center band `[519, 1398.75]`, its right band `[1638.75, 1920]` and the two fillers `[279, 519]` and
+  `[1398.75, 1638.75]`; the potion slot Q reads the mouse on the center canvas. At 1,024 × 768 the same frame's
+  sprite vertices equal today's, bitwise (one quad per texture, as `0x5a9290`).
 - [ ] **Step 5: Apply** a `CanvasScope` per row, in the function the row names; pass the same canvas to Task 6's mouse
   call in the same piece. A 3D model drawn inside a 2D piece (the items in the windows) takes its viewport from
   `PanelViewport(canvas, rect)`.
+- [ ] **Step 5b: Split the bottom bar** (`Client/src/game/Hud/GameHud.cpp` `DrawTheBottomBar`, new
+  `Client/src/game/Hud/BottomBarBands.h`): `struct BarBand { float first; float last; Render::Canvas canvas; };`,
+  `inline constexpr std::array<BarBand, 3> BottomBarBands{{{0, 124, Left}, {124, 515, Center}, {515, 640, Right}}};`,
+  `struct BarFiller { float stripFirst; float stripLast; std::size_t after; };` with `{117, 131, 0}` and
+  `{508, 522, 1}`, and `Render::Canvas BarCanvasAt(float referenceX)`. In Anchored, each band draws the parts of
+  slots `0xe6`, `0xe7`, `0xe8` and `0xe9` inside it (u clipped), each filler stretches its strip from the end of
+  band `after` to the start of the next; the experience, the potions, the buttons and their mouse tests take
+  `BarCanvasAt` of their x. In Original, the five quads of today.
 - [ ] **Step 6: Run** `python3 -I Client/tools/architecture/check_canvas_sites.py --src Client/src --table
   Client/tools/architecture/canvas-sites.tsv` (0 findings), the Python test and `ctest -R "scenes|hud|ui|golden"`.
 - [ ] **Step 7: Commit** per area if the diff is large (HUD, windows, world-projected), one PR.

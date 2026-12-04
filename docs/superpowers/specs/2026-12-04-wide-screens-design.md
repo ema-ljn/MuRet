@@ -174,11 +174,12 @@ the follow-up.
 - Every 2D draw site gets a canvas. The rule, settled per site by a sweep that lists each site with its canvas in a
   table, and a check that keeps the table complete (as the 60 FPS audit does):
   - **right:** the windows that open over the world (inventory, character, shops, trade, warehouse, party list, the
-    NPC windows) and what `0x5bb8d0`'s width places on the world's right edge;
-  - **center:** the bottom HUD bar, the login and selection 2D, dialogs and notices placed at the screen's middle,
+    NPC windows), what `0x5bb8d0`'s width places on the world's right edge and the bottom bar's right band;
+  - **center:** the bottom bar's center band, the login and selection 2D, dialogs and notices placed at the screen's
+    middle,
     what `0x5bb8d0`'s width centers in the world (guild scores, event timers), measured from the world viewport's
     center;
-  - **left:** the chat and the message area;
+  - **left:** the chat, the message area and the bottom bar's left band;
   - **stretch:** full-screen fills and darkening, and what is projected from the world (names, balloons, damage
     numbers) for its **position**, with its size at `s`, as MuMain's `ScopedScreenStretch`.
 - **3D inside the 2D** (item models in windows, the create preview's `PreviewViewport`) takes its viewport from its
@@ -190,8 +191,17 @@ the follow-up.
   other width in the original) and grows the same way past 1,280. The code that switches on the real width reads the
   same `640 · s`.
 - **The 800 × 600 screens** (loading, world loading, credits) are drawn on the center canvas, with black at the sides.
-- **The bottom band's sides** at 16:9 (240 pixels each side at 1,920 × 1,080) stay dark; MuMain's three bands are a
-  possible later step.
+- **The bottom bar in three bands**, like MuMain's split HUD (Emanuel's choice, 2026-12-04 19:40Z, after mockups of
+  four layouts: stretched, a centered 4:3 block, anchored with the bar centered, anchored with the bar in three
+  parts): left (reference x 0 to 124, with `Menu04`'s left dragon) on the left canvas; center (124 to 515: the potions,
+  the experience and the three buttons) on the center canvas; right (515 to 640, with the right dragon and the last
+  buttons) on the right canvas. Each band draws the parts of `Menu01_new`, `Menu02` and `Menu03_new` (`0x5a9290`)
+  inside it, their u clipped to it. The two gaps take a flat strip of the same bar stretched to fit (columns 117 to
+  131 and 508 to 522, whose pixels do not change along x), so there is no new image and nothing repeats: he disliked
+  the repeated plates of the first mockup. Everything drawn on the bar (experience, potions, buttons) and its mouse
+  test take their band's canvas. With the centered bar, the right dragon covered the right-anchored inventory's
+  close button; the bands put it back where it is at 4:3. A drawn filler piece (a new image in MuRet's own Data
+  folder) stays possible if he prefers it.
 
 ### 4. Display modes
 

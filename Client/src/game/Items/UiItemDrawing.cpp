@@ -1,5 +1,6 @@
 #include "Items/UiItemDrawing.h"
 
+#include "Actors/Drawing/ItemObject.h"
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"

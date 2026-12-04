@@ -1,5 +1,6 @@
 #include "Actors/Drawing/GameHanging.h"
 
+#include "Actors/Drawing/ItemObject.h"
 #include "Tables/ItemCode.h"
 #include "Core/Expected.h"
 #include "Crt/CrtRandom.h"
@@ -775,7 +776,8 @@ Result HangItem(const Frame& frame, const glm::vec3& offset, Kernel::ActorItemPa
         return {};
     const auto type = static_cast<std::uint16_t>(model);
     // 0x5093bb: 0x607b60 builds the object with the item's type.
-    const Models::ObjectState state = DrawItemObject(static_cast<std::int16_t>(model), pass.frameClock, pass.random).state;
+    const Models::ObjectState state =
+        DrawItemObject(static_cast<std::int16_t>(model), pass.frameClock, pass.random).state;
     const auto place = PlaceTheItem(frame, offset, part, model, placed);
     if (!place.HasValue())
         return Core::Unexpected(place.Error());

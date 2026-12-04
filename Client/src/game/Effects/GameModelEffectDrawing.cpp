@@ -1,5 +1,6 @@
 #include "Effects/GameModelEffectDrawing.h"
 
+#include "Actors/Drawing/ItemObject.h"
 #include "Tables/ItemCode.h"
 #include "Kernel/ObjectPass.h"
 #include "Maps/MapId.h"
@@ -15,7 +16,6 @@
 #include "Models/ObjectState.h"
 
 #include "Core/Expected.h"
-#include "Crt/CrtRandom.h"
 #include "Data/Models/Model.h"
 #include "Effects/CastleWeaponBodies.h"
 #include "Tables/PlayerModels.h"
@@ -256,9 +256,8 @@ Core::Expected<void, std::string> InitializeEffectItem(Effects::ModelEffect& eff
     const bool draws = Actors::Drawing::ItemObjectRandomCount(type) != 0;
     if (draws && (resources == nullptr || resources->random == nullptr))
         return Core::Unexpected(std::string("0x607b60: falta el CRT del estado del efecto con ítem"));
-    const Actors::Drawing::ItemObject object =
-        draws ? Actors::Drawing::DrawItemObject(type, clock, *resources->random)
-              : Actors::Drawing::ItemObjectOf(type, clock, {});
+    const Actors::Drawing::ItemObject object = draws ? Actors::Drawing::DrawItemObject(type, clock, *resources->random)
+                                                     : Actors::Drawing::ItemObjectOf(type, clock, {});
     effect.transform.scale = object.scale;
     effect.objectState = object.state;
     return {};

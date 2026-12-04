@@ -1,5 +1,6 @@
 #include "Actors/Drawing/ItemObject.h"
 
+#include "Core/IClock.h"
 #include "Crt/CrtRandom.h"
 #include "Models/ObjectState.h"
 #include "Tables/ItemCode.h"

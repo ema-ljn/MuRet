@@ -1,5 +1,6 @@
 #include "Items/In/FloorItemPackets.h"
 
+#include "Actors/Drawing/ItemObject.h"
 #include "Core/Expected.h"
 #include "Core/PixelSize.h"
 #include "Crt/CrtRandom.h"
@@ -7,9 +8,9 @@
 #include "Protocol/Items/FloorItems.h"
 #include "Protocol/Items/Inventory.h"
 #include "Protocol/Items/InventoryList.h"
+#include "Models/Cloth.h"
 #include "Models/LogicalAccess.h"
 #include "Models/ObjectState.h"
-#include "Actors/Drawing/CharacterDrawing.h"
 #include "Kernel/DrawTailState.h"
 #include "Items/GameFloorItems.h"
 #include "Chat/GameMessages.h"
@@ -173,7 +174,8 @@ void InitializeTheObject(Kernel::FloorItemState& item, const FloorItemCreation& 
     item.animation = {};
     item.dropSpeed = 0.0f;
     item.alpha = 1.0f;
-    const Actors::Drawing::ItemObject object = Actors::Drawing::DrawItemObject(item.type, creation.clock, creation.random);
+    const Actors::Drawing::ItemObject object =
+        Actors::Drawing::DrawItemObject(item.type, creation.clock, creation.random);
     item.scale = object.scale;
     item.objectState = object.state;
 }

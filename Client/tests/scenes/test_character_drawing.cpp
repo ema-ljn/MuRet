@@ -7,7 +7,6 @@
 #include "Crt/CrtRandom.h"
 #include "Data/Models/Model.h"
 #include "Maps/MapId.h"
-#include "Tables/ItemCode.h"
 #include "Tables/PlayerModels.h"
 #include "Kernel/CharacterAppearance.h"
 #include "Render/ModelBatch.h"

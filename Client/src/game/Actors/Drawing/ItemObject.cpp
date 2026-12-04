@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <ratio>
 
 namespace Client::Actors::Drawing
@@ -86,8 +87,9 @@ float ScaleOf(std::int16_t model)
     return ItemScale;
 }
 
-// The usual object and, per type, what changes.
-Models::ObjectState StateOf(std::int16_t model, Core::Duration clock, Models::ObjectRandoms randoms)
+// The types whose mesh 1 or 2 blends.
+std::optional<Models::ObjectState> BlendingMeshState(std::int16_t model, Core::Duration clock,
+                                                     Models::ObjectRandoms randoms)
 {
     Models::ObjectState state;
     switch (model)
@@ -135,6 +137,18 @@ Models::ObjectState StateOf(std::int16_t model, Core::Duration clock, Models::Ob
         state.blendMesh = 2;
         state.light = FastPulse(clock);
         break;
+    default:
+        return std::nullopt;
+    }
+    return state;
+}
+
+// The types whose every mesh or mesh 0 blends, that hide a mesh, scroll or only pulse.
+Models::ObjectState OtherState(std::int16_t model, Core::Duration clock)
+{
+    Models::ObjectState state;
+    switch (model)
+    {
     case ItemModels::ChaosNatureBow:
     case ItemModels::BlueWingCrossbow:
     case ItemModels::AquaGoldCrossbow:
@@ -176,6 +190,14 @@ Models::ObjectState StateOf(std::int16_t model, Core::Duration clock, Models::Ob
         break;
     }
     return state;
+}
+
+// The usual object and, per type, what changes.
+Models::ObjectState StateOf(std::int16_t model, Core::Duration clock, Models::ObjectRandoms randoms)
+{
+    if (const std::optional<Models::ObjectState> blending = BlendingMeshState(model, clock, randoms))
+        return *blending;
+    return OtherState(model, clock);
 }
 } // namespace
 

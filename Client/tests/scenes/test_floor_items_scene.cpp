@@ -22,7 +22,7 @@
 #include "Render/Text/TextStyle.h"
 #include "Render/PackedColor.h"
 #include "Kernel/ActorState.h"
-#include "Actors/Drawing/CharacterDrawing.h"
+#include "Actors/Drawing/ItemObject.h"
 #include "Items/FloorItemActions.h"
 #include "Tables/TablesState.h"
 #include "Tooltips/FloorItemNames.h"

@@ -1,7 +1,5 @@
 #pragma once
 
-#include "EngineApi.h"
-
 #include <glm/ext/vector_float2.hpp>
 
 #include <array>

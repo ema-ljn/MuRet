@@ -19,7 +19,6 @@
 
 #include <glm/ext/vector_float3.hpp>
 
-#include <array>
 #include <bit>
 #include <cmath>
 #include <cstddef>

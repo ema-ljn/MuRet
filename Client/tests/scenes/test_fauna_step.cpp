@@ -91,8 +91,9 @@ protected:
             time.Advance();
             static_cast<void>(RunFaunaBirdHandler(context, Client::Fauna::BirdHandler::CommonMotion, bird, 0));
         }
-        return std::hypot(static_cast<double>(bird.position.x) - m_hero.x,
-                          static_cast<double>(bird.position.y) - m_hero.y);
+        const double dx = static_cast<double>(bird.position.x) - m_hero.x;
+        const double dy = static_cast<double>(bird.position.y) - m_hero.y;
+        return std::sqrt(dx * dx + dy * dy);
     }
     // A bird whose flock lies at 45 degrees, after the steps given; its heading.
     float TurnedFor(Client::Kernel::StepTime time, int steps)

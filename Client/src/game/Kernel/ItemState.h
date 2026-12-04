@@ -7,7 +7,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <span>
 
 // The item state of 0x54bf40 and the earlier fields of 0x5bc740. Neither a C layout nor a wire decoder.
 namespace Client::Kernel
@@ -20,18 +19,18 @@ inline constexpr std::size_t ItemOptionStorageSize = ItemOptionValueOffset + Max
 struct GAME_API ItemState
 {
     std::uint16_t id = 0;
-    std::uint32_t scalar1Low = 0; // D+4: zero-extended copy of B1's low 8 bits
-    std::uint8_t part = 0;           // +0x08
-    std::uint8_t twoHanded = 0;      // +0x0a
-    std::uint16_t damageMin = 0;     // +0x0c
-    std::uint16_t damageMax = 0;     // +0x0e
-    std::uint8_t defenseRate = 0;    // +0x10
-    std::uint16_t defense = 0;       // +0x12
-    std::uint16_t magicDefense = 0;  // +0x14
-    std::uint8_t magicPower = 0;     // +0x16
-    std::uint8_t attackSpeed = 0;    // +0x17
-    std::uint16_t walkSpeed = 0;     // +0x18
-    std::uint8_t durability = 0; // D+1a, set by 0x5bc740, not by 0x54bf40
+    std::uint32_t scalar1Low = 0;   // D+4: zero-extended copy of B1's low 8 bits
+    std::uint8_t part = 0;          // +0x08
+    std::uint8_t twoHanded = 0;     // +0x0a
+    std::uint16_t damageMin = 0;    // +0x0c
+    std::uint16_t damageMax = 0;    // +0x0e
+    std::uint8_t defenseRate = 0;   // +0x10
+    std::uint16_t defense = 0;      // +0x12
+    std::uint16_t magicDefense = 0; // +0x14
+    std::uint8_t magicPower = 0;    // +0x16
+    std::uint8_t attackSpeed = 0;   // +0x17
+    std::uint16_t walkSpeed = 0;    // +0x18
+    std::uint8_t durability = 0;    // D+1a, set by 0x5bc740, not by 0x54bf40
     std::uint8_t flags1b = 0;
     std::uint8_t flags1c = 0;
     std::uint16_t requiredStrength = 0;   // +0x1e
@@ -76,8 +75,7 @@ using Item4225d0 = std::function<void(ItemState&)>;
 // F3 10, el inventario"). An empty function on that branch breaks the precondition and throws; it is not a silent
 // success.
 GAME_API void InitializeItemState(ItemState& item, Tables::ItemRecord record, ItemInitializationScalars scalars,
-                                  const std::uint16_t& contextWord,
-                                  const Item4225d0& apply4225d0);
+                                  const std::uint16_t& contextWord, const Item4225d0& apply4225d0);
 
 // Whether InitializeItemState reads contextWord with this ID and this B3: the weapons' late family (0 to 0xbff, 0x1a0c,
 // 0x1a0d and 0x1a19 to 0x1a1c, signed) with bit 0x10 of B3's low byte. In the original it is the own record's level,

@@ -1,5 +1,6 @@
 #include "Items/HudItems.h"
 
+#include "Tables/ItemCode.h"
 #include "Tables/ItemRecord.h"
 #include "Tables/ItemTable.h"
 #include "Kernel/OwnInventory.h"
@@ -29,6 +30,8 @@ using Client::Kernel::InventoryCellCount;
 using Client::Kernel::ItemState;
 using Client::Kernel::QuickSlots;
 using Client::Tables::ItemRecord;
+namespace Codes = Client::Tables::ItemCodes;
+namespace Layout = Client::Tables::ItemRecordLayout;
 
 using Cells = std::array<ItemState, InventoryCellCount>;
 using Record = std::array<std::byte, Client::Tables::ItemRecordSize>;
@@ -205,15 +208,15 @@ TEST(HudItemsTest, TheAmmoIsTheElfsArrowsOrBolts)
 TEST(HudItemsTest, TheMaxDurabilityGrowsWithTheLevelAndTheOptions)
 {
     Record record{};
-    record[0x2d] = std::byte{20};
-    record[0x2e] = std::byte{30};
+    record[Layout::Durability] = std::byte{20};
+    record[Layout::StaffDurability] = std::byte{30};
     ItemState item;
     item.id = 0;
     EXPECT_EQ(MaxDurability(item, ItemRecord(record), 0), 20);
     EXPECT_EQ(MaxDurability(item, ItemRecord(record), 4), 24);
     EXPECT_EQ(MaxDurability(item, ItemRecord(record), 9), 34);
     EXPECT_EQ(MaxDurability(item, ItemRecord(record), 13), 20 + 4 + 10 + 3 + 4 + 5 + 6);
-    item.id = 0xa00;
+    item.id = static_cast<std::uint16_t>(Client::Tables::FirstCodeOf(Client::Tables::ItemGroup::Staffs));
     EXPECT_EQ(MaxDurability(item, ItemRecord(record), 0), 30);
 
     item.id = 0;
@@ -224,11 +227,15 @@ TEST(HudItemsTest, TheMaxDurabilityGrowsWithTheLevelAndTheOptions)
     item.flags1c = 3;
     EXPECT_EQ(MaxDurability(item, ItemRecord(record), 0), 35);
     item.flags1c = 0;
-    constexpr std::array<std::uint16_t, 7> Excluded{0x13, 0x812, 0xa0a, 0x1a1e, 0x40d, 0x1803, 0x1806};
-    for (const std::uint16_t excluded : Excluded)
+    constexpr std::array<std::int16_t, 7> Excluded{Codes::DivineSwordOfArchangel,   Codes::DivineCrossbowOfArchangel,
+                                                   Codes::DivineStaffOfArchangel,   Codes::CapeOfLord,
+                                                   Codes::DivineScepterOfArchangel, Codes::WingsOfSpirit,
+                                                   Codes::WingsOfDarkness};
+    for (const std::int16_t excluded : Excluded)
     {
-        item.id = excluded;
-        EXPECT_EQ(MaxDurability(item, ItemRecord(record), 0), excluded == 0xa0a ? 30 : 20) << excluded;
+        item.id = static_cast<std::uint16_t>(excluded);
+        EXPECT_EQ(MaxDurability(item, ItemRecord(record), 0), excluded == Codes::DivineStaffOfArchangel ? 30 : 20)
+            << excluded;
     }
 }
 

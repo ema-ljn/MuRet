@@ -6,6 +6,7 @@
 #include "Kernel/QueuedHealthBar.h"
 #include "Maps/MapId.h"
 #include "Session/SessionContexts.h"
+#include "Tables/ItemCode.h"
 #include "Tables/ItemRecord.h"
 #include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
@@ -604,7 +605,8 @@ TEST_F(GameHudTest, TheLorenciaFrameDrawsTheQuadsOfTheTrace)
     EXPECT_EQ(sound, Client::Audio::SoundId{0x22});
     // The only text is the helper's name, which ends at x = 575 + 50.
     ASSERT_EQ(text.texts.size(), 1u);
-    const auto record = Client::Tables::ItemRecordAt(data.items->table, 0x1a00);
+    const auto record = Client::Tables::ItemRecordAt(
+        data.items->table, static_cast<std::size_t>(Client::Tables::FirstCodeOf(Client::Tables::ItemGroup::Helpers)));
     ASSERT_TRUE(record.has_value());
     EXPECT_EQ(text.texts[0].text, Client::Items::ItemRecordName(*record));
     EXPECT_EQ(text.texts[0].y, 4);

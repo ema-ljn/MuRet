@@ -66,7 +66,6 @@ namespace
 {
 using Kernel::ItemState;
 
-
 // 0x5bd75c.
 constexpr std::int32_t NoSlot = 0xff;
 constexpr auto Columns = static_cast<std::int32_t>(Kernel::InventoryColumns);
@@ -743,8 +742,9 @@ bool MeetsTheRequirements(Kernel::WorldState& world, std::uint8_t equipSlot)
     const ItemState& cursor = world.Cursor().item;
     // 0x5bef8a..0x5bf00f: the requirements against the own record, in words that wrap around.
     const auto sum = [](std::uint16_t a, std::uint16_t b) { return static_cast<std::uint16_t>(a + b); };
-    if (cursor.requiredStrength > sum(own.word2a, own.strength) || cursor.requiredAgility > sum(own.word2c, own.agility) ||
-        cursor.requiredEnergy > sum(own.word30, own.energy) || cursor.requiredVitality > sum(own.word2e, own.vitality) ||
+    if (cursor.requiredStrength > sum(own.word2a, own.strength) ||
+        cursor.requiredAgility > sum(own.word2c, own.agility) || cursor.requiredEnergy > sum(own.word30, own.energy) ||
+        cursor.requiredVitality > sum(own.word2e, own.vitality) ||
         cursor.requiredLeadership > sum(own.word36, own.leadership) || cursor.requiredLevel > own.level)
         return false;
     // 0x5bf013..0x5bf04a: 0x4221a0 copies the 20 bytes at 0x725a44 − type · 20 with any type, and only 0x1a5 looks at
@@ -1412,8 +1412,8 @@ void HoverTheEquipment(const InventoryMoveContext& context, std::size_t slot, st
     const auto strength = static_cast<std::uint16_t>(own.word2a + own.strength);
     const auto agility = static_cast<std::uint16_t>(own.word2c + own.agility);
     const auto energy = static_cast<std::uint16_t>(own.word30 + own.energy);
-    const bool missing =
-        item.requiredLeadership > strength || item.requiredAgility > agility || item.requiredEnergy > energy || item.requiredStrength > strength;
+    const bool missing = item.requiredLeadership > strength || item.requiredAgility > agility ||
+                         item.requiredEnergy > energy || item.requiredStrength > strength;
     item.warning = missing ? RefusedMark : FitsMark;
     world.GameUi().hoveredItem = Ui::HoveredItem{.place = Ui::HoveredItem::Place::Equipment, .index = slot};
     world.GameUi().field78aba27 = 0;

@@ -4,7 +4,6 @@
 #include "Core/PixelSize.h"
 #include "Kernel/HudState.h"
 #include "Tables/ItemRecord.h"
-#include "Tables/ItemTable.h"
 #include "Render/PackedColor.h"
 #include "Render/ReferenceScreen.h"
 #include "Render/SpriteBatch.h"

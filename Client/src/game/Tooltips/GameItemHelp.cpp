@@ -4,7 +4,6 @@
 #include "Core/PixelSize.h"
 #include "Tables/ItemSetTables.h"
 #include "Tables/ItemRecord.h"
-#include "Tables/ItemTable.h"
 #include "Tables/TextTable.h"
 #include "Math/X87.h"
 #include "Render/ReferenceScreen.h"

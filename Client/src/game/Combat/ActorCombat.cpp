@@ -6,7 +6,6 @@
 #include "Tables/ItemCode.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/ItemRecord.h"
-#include "Tables/ItemTable.h"
 #include "Tables/MonsterSkillTable.h"
 #include "Maps/MapId.h"
 #include "Models/Animation.h"

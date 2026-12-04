@@ -61,9 +61,7 @@ enum class ItemClassColumn : std::uint8_t
 class ItemRecord
 {
 public:
-    explicit ItemRecord(std::span<const std::byte, ItemRecordSize> bytes) noexcept : m_bytes(bytes)
-    {
-    }
+    explicit ItemRecord(std::span<const std::byte, ItemRecordSize> bytes) noexcept : m_bytes(bytes) {}
 
     // The whole record: the name is read up to its first '\0', which may lie past its 30 bytes (the original's "%s").
     [[nodiscard]] std::span<const std::byte, ItemRecordSize> Bytes() const noexcept

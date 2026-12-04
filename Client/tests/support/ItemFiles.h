@@ -65,7 +65,8 @@ inline Tables::ItemTable ItemTableOf(const std::vector<ItemShape>& shapes, const
 }
 
 // A synthetic Item.bmd whose record `type` is `plain` and every other record 0, already loaded.
-inline Tables::ItemTable ItemTableWithRecord(std::size_t type, const std::array<std::byte, Tables::ItemRecordSize>& plain)
+inline Tables::ItemTable ItemTableWithRecord(std::size_t type,
+                                             const std::array<std::byte, Tables::ItemRecordSize>& plain)
 {
     std::vector<std::byte> records(Tables::ItemTableSize);
     std::copy(plain.begin(), plain.end(), records.begin() + static_cast<std::ptrdiff_t>(type * Tables::ItemRecordSize));

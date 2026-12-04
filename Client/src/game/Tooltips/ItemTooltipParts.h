@@ -4,10 +4,8 @@
 #include "Tables/ItemRecord.h"
 #include "Kernel/ItemState.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 

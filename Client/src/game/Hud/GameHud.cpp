@@ -12,7 +12,6 @@
 #include "Hud/ModuleStates.h"
 #include "Kernel/QueuedHealthBar.h"
 #include "Tables/ItemRecord.h"
-#include "Tables/ItemTable.h"
 #include "Tables/SkillTable.h"
 #include "Tables/TextTable.h"
 #include "Models/LogicalAccess.h"

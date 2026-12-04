@@ -322,7 +322,7 @@ Core::Expected<void, std::string> SetTheRecordAngles(std::int32_t model, const T
                                                      glm::vec3& angles)
 {
     // 0x5e09bd: the byte +0x1e of the type's Item.bmd record (two hands): 15 at 0, 25 otherwise.
-    const auto type = static_cast<std::size_t>(model - 0x212);
+    const auto type = static_cast<std::size_t>(model - Tables::FirstItemModel);
     if (items == nullptr)
         return Core::Unexpected(std::string("0x5e09bd: sin Item.bmd"));
     const auto record = Tables::ItemRecordAt(*items, type);
@@ -860,8 +860,7 @@ Core::Expected<UiItemBox, std::string> ItemSizeOf(const Ui::GameHudContext& cont
 {
     if (context.items == nullptr)
         return Core::Unexpected(std::format("{}: sin Item.bmd", where));
-    const auto record =
-        type < 0 ? std::nullopt : Tables::ItemRecordAt(*context.items, static_cast<std::size_t>(type));
+    const auto record = type < 0 ? std::nullopt : Tables::ItemRecordAt(*context.items, static_cast<std::size_t>(type));
     if (!record)
         return Core::Unexpected(std::format("{}: Item.bmd no tiene el tipo {:#x}", where, type));
     constexpr auto CellPixels = static_cast<float>(Ui::ItemCellPixels);

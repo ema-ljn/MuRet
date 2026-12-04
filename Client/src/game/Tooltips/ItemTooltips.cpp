@@ -5,7 +5,6 @@
 #include "Items/ItemsState.h"
 #include "Kernel/PetStats.h"
 #include "Tables/ItemRecord.h"
-#include "Tables/ItemTable.h"
 #include "Render/ReferenceScreen.h"
 #include "Render/SpriteBatch.h"
 #include "Render/Text/IGlyphRasterizer.h"

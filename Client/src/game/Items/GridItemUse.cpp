@@ -4,7 +4,6 @@
 #include "Items/ItemsState.h"
 #include "Kernel/CharacterClass.h"
 #include "Tables/ItemRecord.h"
-#include "Tables/ItemTable.h"
 #include "Models/LogicalAccess.h"
 #include "Protocol/Events/Events.h"
 #include "Items/InventoryMoves.h"

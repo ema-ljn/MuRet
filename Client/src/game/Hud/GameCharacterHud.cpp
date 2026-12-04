@@ -2,7 +2,6 @@
 
 #include "Core/Expected.h"
 #include "Tables/ItemRecord.h"
-#include "Tables/ItemTable.h"
 #include "Math/X87.h"
 #include "Models/LogicalAccess.h"
 #include "Math/RoundedMath.h"
@@ -519,9 +518,8 @@ Core::Expected<std::int32_t, std::string> TheStaffBonus(const Ui::GameHudContext
     if (!record)
         return Core::Unexpected(std::format("0x5f05a2: Item.bmd no tiene el tipo {}", type));
     const float share = F32(static_cast<double>(right.magicPower) * static_cast<double>(0.01f));
-    const float factor =
-        Player::ItemDurabilityFactor(right.durability, record->StaffDurability(), right.scalar1Low, right.flags1b,
-                                     right.flags1c);
+    const float factor = Player::ItemDurabilityFactor(right.durability, record->StaffDurability(), right.scalar1Low,
+                                                      right.flags1b, right.flags1c);
     // 0x5f05d1..0x5f05dd: (f − r · f) · max, on the x87.
     return Truncate((static_cast<double>(share) - static_cast<double>(factor) * static_cast<double>(share)) *
                     static_cast<double>(maxBefore));

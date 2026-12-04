@@ -145,7 +145,8 @@ bool RepeatsItsPair(std::size_t slot, const Kernel::ItemState& item, const Paire
 // unsigned.
 bool MeetsRequirements(const Kernel::ItemState& item, const OwnStatCopies& copies)
 {
-    return item.requiredAgility <= copies.agility && item.requiredEnergy <= copies.energy && item.requiredStrength <= copies.strength;
+    return item.requiredAgility <= copies.agility && item.requiredEnergy <= copies.energy &&
+           item.requiredStrength <= copies.strength;
 }
 
 // 0x40d0d0..0x40d14d.

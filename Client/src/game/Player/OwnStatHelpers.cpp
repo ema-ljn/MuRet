@@ -1079,7 +1079,8 @@ void UpdateOwnWord64(Kernel::OwnCharacterRecord& own)
 void UpdateOwnWord66(Kernel::OwnCharacterRecord& own)
 {
     // 0x54e6d0: D+0x18, or 0 with type −1.
-    const auto word18Of = [](const ItemState& item) { return item.id == EmptyItem ? std::uint16_t{0} : item.walkSpeed; };
+    const auto word18Of = [](const ItemState& item)
+    { return item.id == EmptyItem ? std::uint16_t{0} : item.walkSpeed; };
     const ItemState& boots = own.equipment[BootsSlot];
     if (boots.durability != 0)
     {

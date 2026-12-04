@@ -7,7 +7,6 @@
 #include "Kernel/PetStats.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/ItemRecord.h"
-#include "Tables/ItemTable.h"
 #include "Maps/MapId.h"
 #include "Protocol/Items/InventoryList.h"
 #include "Models/Cloth.h"
@@ -46,7 +45,6 @@ namespace Client::Items
 namespace
 {
 using Kernel::ItemState;
-
 
 // 0x5bc8a0..0x5bc8ad and 0x420d1a..0x420d22: on maps 18 to 23 it creates no pets or raven.
 using Maps::IsChaosCastle;
@@ -95,9 +93,8 @@ std::uint32_t Byte(InventoryItemBytes bytes, std::size_t index)
 }
 
 // The Item.bmd record (*[0x7758550] + type · 0x54), whose width and height 0x5bcc38 and 0x5bcc4f read.
-Core::Expected<Tables::ItemRecord, std::string> ItemRecordOf(std::uint16_t type,
-                                                             const Kernel::WorldEntryResources& resources,
-                                                             std::string_view where)
+Core::Expected<Tables::ItemRecord, std::string>
+ItemRecordOf(std::uint16_t type, const Kernel::WorldEntryResources& resources, std::string_view where)
 {
     if (resources.items == nullptr)
     {

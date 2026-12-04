@@ -1,6 +1,7 @@
 #include "Tables/ItemRecord.h"
 
 #include "Tables/ItemCode.h"
+#include "Tables/ItemTable.h"
 #include "support/ItemFiles.h"
 
 #include <gtest/gtest.h>

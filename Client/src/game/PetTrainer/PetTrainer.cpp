@@ -5,7 +5,6 @@
 #include "Items/ItemsState.h"
 #include "Kernel/PetStats.h"
 #include "Tables/ItemRecord.h"
-#include "Tables/ItemTable.h"
 #include "Protocol/Session/Logout.h"
 #include "Protocol/Npc/NpcWindows.h"
 #include "Models/LogicalAccess.h"

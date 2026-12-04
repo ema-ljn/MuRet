@@ -24,6 +24,7 @@
 #include <optional>
 #include <span>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 // ADR 0030: at 60 steps a second the characters and the camera take the original pace's wall time.
@@ -306,5 +307,56 @@ TEST(SixtyFpsMotionTest, AnAttackTakesTheOriginalsTimeToWithinAStep)
         for (std::size_t sent = 0; sent < std::min(original.size(), sixty.size()); ++sent)
             EXPECT_EQ(sixty[sent].packet.Opcode(), original[sent].packet.Opcode()) << attackSpeed << " " << sent;
     }
+}
+
+// The steps of a second in which a spider beside the hero changed its pose (its action or its frame), out of all.
+std::pair<int, int> SpiderPosesInASecond(StepRate rate)
+{
+    const auto run = std::make_unique<PaceRun>(rate);
+    run->Enter(Lorencia, FieldX, FieldY);
+    if (::testing::Test::HasFatalFailure())
+        return {};
+    const std::array<Client::Tests::MonsterRecordBytes, 1> spider{{{.key = MonsterKey,
+                                                                    .isNew = true,
+                                                                    .typeLow = Spider,
+                                                                    .x = FieldX + 2,
+                                                                    .y = FieldY,
+                                                                    .targetX = FieldX + 2,
+                                                                    .targetY = FieldY}}};
+    run->Receive(Client::Network::Packet(Client::Tests::MonstersPacket(spider)).TakeBytes(), false);
+    const auto& actors = run->World().Actors();
+    const auto found =
+        std::ranges::find_if(actors, [](const auto& actor) { return actor.alive && actor.key == MonsterKey; });
+    EXPECT_NE(found, actors.end());
+    if (found == actors.end())
+        return {};
+    const auto& animation = found->animation;
+    std::pair<int, int> poses{};
+    auto last = std::make_pair(animation.action, animation.frame);
+    bool before = true;
+    // Before each step it looks at what the last one left; the first has nothing before it.
+    const auto count = [&animation, &last, &poses, &before]()
+    {
+        const auto now = std::make_pair(animation.action, animation.frame);
+        if (!before)
+        {
+            poses.first += now != last ? 1 : 0;
+            ++poses.second;
+        }
+        before = false;
+        last = now;
+    };
+    run->beforeEachStep = count;
+    run->RunFor(1s);
+    count();
+    return poses;
+}
+
+// ADR 0030: at 60 a monster's body takes its keys on every step, and every draw shows a new pose.
+TEST(SixtyFpsMotionTest, AMonsterPosesInEveryStep)
+{
+    const auto [changed, steps] = SpiderPosesInASecond(StepRate::Sixty);
+    EXPECT_GE(steps, 59);
+    EXPECT_EQ(changed, steps);
 }
 } // namespace

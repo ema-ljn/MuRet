@@ -338,3 +338,11 @@ address	file	function	what	class	test
 0x549510	game/Scenes/GameSceneTail.cpp	MarkTheSpritesSeen	the sprites' seen mark; a draw without an original frame replays the last one's sprites	none	-
 0x63750d	game/Scenes/GameSceneTail.cpp	RunTheEyePasses	the tail's passes on every draw; their emissions are rows of their own	none	-
 0x600436	game/Monsters/Drawing/MonsterDrawing.cpp	DrawTheBodyCases	the body's cases on every draw with the world's joints, or a projected copy between original frames; their emissions are MonsterBody*.cpp's rows	stage	-
+0x416a20	game/Pets/DarkSpirit.cpp	SpreadTheRavensStep	what the raven's step on a 40 ms mark moved, turned and animated, kept a step's share at a time; perched or after the jump, where the step left it	rate	DarkSpiritTest.AtSixtyTheRavenFliesInEveryStep
+0x416a20	game/Pets/DarkSpirit.cpp	GoOnWithTheRavensStep	between two marks the raven goes on with a step's share of the last change, or sits on the shoulder	rate	DarkSpiritTest.AtSixtyTheRavenFliesInEveryStep
+0x416a20	game/Session/CharacterStepHooks.cpp	CharacterStepHooks::StepTheRaven	the raven's step (its states, rand() draws, spark and shout) on the 40 ms marks, its go-on between them	hidden-counter	DarkSpiritTest.AtSixtyTheRavenFliesInEveryStep
+0x506cac	game/Session/CharacterStepHooks.cpp	CharacterStepHooks::StepTheModelEffects	what the monsters' type cases create, sound and roll into +0x68 on the 40 ms marks; their lights and sprites on every step	chance	-
+0x431470	game/Monsters/ModelEffects.cpp	InTheStrike	the Crywolf strikes' window of one step: the step's share of the action's speed, and its creations on that step	rate	-
+0x5079c0	game/Monsters/ModelEffects.cpp	StepThe177	the 0x177's +0x68 rise and fall of 0.1 per step	rate	-
+0x505de0	game/Actors/CharacterStep.cpp	StepThePlayerEffects	what the players' effects create (the Atlans bubble, the Devil Square rain, the skill flares, the bone fires, Kalima's steps) on the 40 ms marks	chance	-
+0x5091d0	game/Actors/CharacterStep.cpp	StepCharacters	the ribbons' life and history shift on the 40 ms marks, with the trails' new points; the trail's head follows the blade in between	hidden-counter	-

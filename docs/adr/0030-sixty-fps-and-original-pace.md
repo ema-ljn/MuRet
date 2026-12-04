@@ -47,6 +47,18 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
    attack range (`0x47c790`) and the walk (`0x459e80`). If a check trips, the client is fixed first; only if it cannot
    match the original would `commonserver.cfg`'s `[GameServerInfo]` keys change, and the plan's § The server lists
    them.
+9. **What the draw makes, once per original frame.** At 60 every step draws, but what the original's draw creates,
+   sounds, draws from `rand()` or counts on its 46.875 ms frames (the map objects' cases of `0x602ed0`, the ground
+   marks, the blinks, the scans) runs only on a draw after a step that crossed one of those frames
+   (`StepTime::DrawnFrame`). The map objects keep that frame's sprites and draw them again until the next one, so their
+   flicker keeps the original's rate. What the draw advances takes `kf`.
+10. **An own step on the 40 ms marks, spread.** Whatever has a step of its own whose `rand()` draws and creations must
+    keep their time (a model effect, a joint, the Dark Lord's raven) runs it on the marks; what that step moved, turned
+    and animated is kept a step's share at a time (`StepTime::Spread`) and goes on in the steps up to the next mark. A
+    raven perched on the shoulder sits there in every step, and a jump is not spread. The monsters' type effects and
+    the players' effects create, sound and roll random lights on the marks, while their lights and sprites go on every
+    step; a strike whose window is one step at 25 takes one step at 60. The weapon trails grow and age on the marks,
+    and their head follows the blade in between.
 
 ## Consequences
 

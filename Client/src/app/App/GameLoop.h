@@ -34,8 +34,12 @@ public:
     // and the mean and worst draw time (ADR 0030).
     GameLoop(Core::IClock& clock, Scenes::ILoopClient& client, Kernel::PacingMode mode, int maxFps = 0,
              Core::Log* log = nullptr);
-    // The pace and its FPS cap from the next frame (ADR 0030).
-    void SetMode(Kernel::PacingMode mode, int maxFps);
+    // The pace, its FPS cap and its step rate from the next frame (ADR 0030). At StepRate::Sixty, Smooth draws once per
+    // step: a frame without a due step does not draw and waits for the next.
+    void SetMode(Kernel::PacingMode mode, int maxFps, Kernel::StepRate rate);
+    // The display's refresh interval (Platform::Sdl::Window::RefreshInterval): at 60 steps per second, a frame within
+    // DisplaySnap of it counts as exactly one. Empty, none.
+    void SetDisplayInterval(std::optional<Core::Duration> interval);
     // One frame: a Poll, the steps due and the drawing if `state.minimized` is false and the client does not hold the
     // last frame (ILoopClient::HoldsTheLastFrame). The Poll always runs, also minimized and in a frame without steps.
     // Without drawing, Decoupled sleeps until the next step instead of spinning; in Faithful, the wait always runs.
@@ -48,6 +52,9 @@ public:
 
 private:
     int RunDecoupled(const Platform::WindowState& state, Input::InputState& input);
+    int RunSixty(const Platform::WindowState& state, Input::InputState& input);
+    // The frame since the last Now(), snapped to the display's interval.
+    [[nodiscard]] Core::Duration MeasureTheFrame(Core::Duration now);
     int RunFaithful(const Platform::WindowState& state, Input::InputState& input);
     void RunSteps(int steps, Input::InputState& input);
     // The FPS cap, after drawing the frame that started at `frameStart`.
@@ -58,6 +65,8 @@ private:
     Core::IClock& m_clock;
     Scenes::ILoopClient& m_client;
     Kernel::PacingMode m_mode;
+    Kernel::StepRate m_rate;
+    std::optional<Core::Duration> m_displayInterval;
     // 1 s / maxFps, or 0 without a cap.
     Core::Duration m_minFrameTime{};
     // Where the next frame's target counts from: how far the last one slept, or where it ended if it overran. Empty

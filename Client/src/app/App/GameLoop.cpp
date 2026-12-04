@@ -32,16 +32,18 @@ double Milliseconds(Core::Duration duration)
 
 GameLoop::GameLoop(Core::IClock& clock, Scenes::ILoopClient& client, Kernel::PacingMode mode, int maxFps,
                    Core::Log* log)
-    : m_clock(clock), m_client(client), m_mode(mode), m_minFrameTime(MinFrameTimeOf(maxFps)), m_log(log)
+    : m_clock(clock), m_client(client), m_mode(mode), m_rate(Kernel::StepRateOf(mode)),
+      m_minFrameTime(MinFrameTimeOf(maxFps)), m_fixedStep(m_rate), m_log(log)
 {
 }
 
-void GameLoop::SetMode(Kernel::PacingMode mode, int maxFps)
+void GameLoop::SetMode(Kernel::PacingMode mode, int maxFps, Kernel::StepRate rate)
 {
     // The measure starts over, as before the first frame: the time spent in one pace runs no steps in the other.
     m_mode = mode;
+    m_rate = rate;
     m_minFrameTime = MinFrameTimeOf(maxFps);
-    m_fixedStep = FixedStep{};
+    m_fixedStep = FixedStep{rate};
     m_pacer = Kernel::FaithfulPacer{};
     m_lastNow.reset();
     m_frameDeadline.reset();
@@ -59,7 +61,15 @@ int GameLoop::RunFrame(const Platform::WindowState& state, Input::InputState& in
         m_statsLine.emplace(m_clock.Now(), FrameStatsInterval);
     }
     m_client.Poll();
-    const int steps = m_mode == Kernel::PacingMode::Original ? RunFaithful(state, input) : RunDecoupled(state, input);
+    int steps = 0;
+    if (m_mode == Kernel::PacingMode::Original)
+    {
+        steps = RunFaithful(state, input);
+    }
+    else
+    {
+        steps = m_rate == Kernel::StepRate::Sixty ? RunSixty(state, input) : RunDecoupled(state, input);
+    }
     ++m_stats.frames;
     m_stats.steps += static_cast<std::uint64_t>(steps);
     if (m_statsLine)
@@ -125,6 +135,58 @@ int GameLoop::RunDecoupled(const Platform::WindowState& state, Input::InputState
         {
             SleepRestOfFrame(now);
         }
+    }
+    return steps;
+}
+
+void GameLoop::SetDisplayInterval(std::optional<Core::Duration> interval)
+{
+    m_displayInterval = interval;
+}
+
+Core::Duration GameLoop::MeasureTheFrame(Core::Duration now)
+{
+    const Core::Duration frameTime = m_lastNow ? now - *m_lastNow : Core::Duration::zero();
+    m_lastNow = now;
+    if (m_displayInterval && frameTime >= *m_displayInterval - Kernel::DisplaySnap &&
+        frameTime <= *m_displayInterval + Kernel::DisplaySnap)
+    {
+        return *m_displayInterval;
+    }
+    return frameTime;
+}
+
+int GameLoop::RunSixty(const Platform::WindowState& state, Input::InputState& input)
+{
+    const Core::Duration now = m_clock.Now();
+    const int steps = m_fixedStep.Advance(MeasureTheFrame(now));
+    if (m_fixedStep.LastFrameWasClamped())
+    {
+        ++m_stats.clampedFrames;
+    }
+    RunSteps(steps, input);
+    if (m_client.TakeTheSceneChange())
+    {
+        m_lastNow = m_clock.Now();
+    }
+    m_stats.accumulated = m_fixedStep.Accumulated();
+    // One draw per step: nothing is drawn between two steps.
+    m_lastAlpha = 0.0f;
+    if (steps == 0 || state.minimized || m_client.HoldsTheLastFrame())
+    {
+        m_clock.SleepFor(m_fixedStep.UntilTheNextStep());
+        m_frameDeadline.reset();
+        if (steps > 0 && !state.minimized)
+        {
+            m_client.FinishTheLoop();
+        }
+        return steps;
+    }
+    Draw(m_lastAlpha);
+    m_client.FinishTheLoop();
+    if (m_minFrameTime > Core::Duration::zero())
+    {
+        SleepRestOfFrame(now);
     }
     return steps;
 }

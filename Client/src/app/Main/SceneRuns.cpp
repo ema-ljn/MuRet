@@ -13,6 +13,7 @@
 #include "Core/Log.h"
 #include "Core/PixelPoint.h"
 #include "Input/InputState.h"
+#include "Kernel/LoopTiming.h"
 #include "Kernel/PacingMode.h"
 #include "Main/AudioDevice.h"
 #include "Main/HostDevices.h"
@@ -66,7 +67,7 @@ void SwitchThePace(Kernel::PacingMode pace, const App::ClientConfig& config, Pla
         log.Warning("VSync: {} was asked for and {} stuck: {}", Platform::Sdl::VSyncModeName(video.vsync),
                     Platform::Sdl::VSyncModeName(window.VSync()), window.VSyncError());
     }
-    loop.SetMode(pace, App::EffectiveMaxFps(video.maxFps, window.VSync()));
+    loop.SetMode(pace, App::EffectiveMaxFps(video.maxFps, window.VSync()), Kernel::StepRateOf(pace));
 }
 
 // After Start: the loop with text input while the scene asks for it, and the exit code of what stopped it.
@@ -74,6 +75,7 @@ int RunTheClient(App::GameClient& client, const App::Startup& startup, Platform:
                  Core::IClock& clock, Input::InputState& input, Core::Log& log)
 {
     App::GameLoop loop{clock, client.Loop(), startup.config.pacing, LoopMaxFps(startup.config, window, log), &log};
+    loop.SetDisplayInterval(window.RefreshInterval());
     TextInputFollower textInput(window, log);
     // The SetCursorPos of the frame's steps (0x6b84f4: the 30, the 37 and SendMove), after the frame.
     const auto afterFrame = [&textInput, &client, &window, &loop, &startup, &log]

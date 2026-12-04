@@ -1,5 +1,6 @@
 #include "App/GameLoop.h"
 
+#include "Kernel/LoopTiming.h"
 #include "Kernel/PacingMode.h"
 #include "Platform/WindowState.h"
 #include "Core/Expected.h"
@@ -22,6 +23,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -30,6 +32,7 @@
 #include <numeric>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Client::App::GameLoop in normal mode (Decoupled): the fixed step with the fake clock. And the network Poll in both
@@ -888,13 +891,13 @@ TEST(GameLoopTest, SwitchingThePaceRunsNoBurst)
         loop.RunFrame(WindowState{}, input);
         clock.Advance(16ms);
     }
-    loop.SetMode(PacingMode::Original, 0);
+    loop.SetMode(PacingMode::Original, 0, Client::Kernel::StepRate::Original);
     EXPECT_LE(loop.RunFrame(WindowState{}, input), 1);
     for (int frame = 0; frame < 200; ++frame)
     {
         loop.RunFrame(WindowState{}, input);
     }
-    loop.SetMode(PacingMode::Smooth, 0);
+    loop.SetMode(PacingMode::Smooth, 0, Client::Kernel::StepRate::Original);
     EXPECT_EQ(loop.RunFrame(WindowState{}, input), 0);
     clock.Advance(40ms);
     EXPECT_EQ(loop.RunFrame(WindowState{}, input), 1);
@@ -945,5 +948,87 @@ TEST(GameLoopTest, TheFrameStatsLineCountsTheDraws)
         EXPECT_NE(line.find("9.00 ms worst"), std::string::npos) << line;
         EXPECT_EQ(sink.levels.back(), Client::Core::LogLevel::Debug);
     }
+}
+// ADR 0030, Decision 3: at 60 steps per second, one draw per step. A loop at 60 Hz whose first frame waits for the
+// first step; `render` is what each draw and its swap take, which paces the loop as VSync does.
+class SixtyHertzLoop
+{
+public:
+    explicit SixtyHertzLoop(std::optional<Duration> display)
+    {
+        loop.SetMode(PacingMode::Smooth, 0, Client::Kernel::StepRate::Sixty);
+        loop.SetDisplayInterval(display);
+        EXPECT_EQ(loop.RunFrame(WindowState{}, input), 0);
+        EXPECT_TRUE(client.alphas.empty());
+    }
+
+    // One frame whose draw takes `render`: its steps, and whether it drew.
+    std::pair<int, bool> Frame(Duration render)
+    {
+        client.renderCost = render;
+        const std::size_t draws = client.alphas.size();
+        const int steps = loop.RunFrame(WindowState{}, input);
+        return {steps, client.alphas.size() == draws + 1};
+    }
+
+    FakeClock clock;
+    RecordingClient client{clock};
+    GameLoop loop{clock, client, PacingMode::Smooth};
+    InputState input;
+};
+
+constexpr Duration SixtyHertz = 16'666'667ns;
+
+TEST(GameLoopTest, ASixtyHertzDisplayRunsOneStepPerDraw)
+{
+    SixtyHertzLoop tested(SixtyHertz);
+    const std::array<Duration, 5> jitter{-400us, 400us, -250us, 250us, 0us};
+    for (std::size_t frame = 0; frame < 6'000; ++frame)
+    {
+        const auto [steps, drew] = tested.Frame(SixtyHertz + jitter[frame % jitter.size()]);
+        ASSERT_EQ(steps, 1) << "frame " << frame;
+        ASSERT_TRUE(drew) << "frame " << frame;
+    }
+    EXPECT_EQ(tested.client.alphas.back(), 0.0f);
+}
+
+TEST(GameLoopTest, ASlowerDisplayRunsTwoStepsSometimes)
+{
+    // 59.94 Hz: 1001 / 60000 s.
+    constexpr Duration Ntsc = 16'683'333ns;
+    SixtyHertzLoop tested(Ntsc);
+    std::uint64_t frames = 0;
+    while (tested.clock.Now() < 600s)
+    {
+        const auto [steps, drew] = tested.Frame(Ntsc);
+        ASSERT_GE(steps, 1) << "frame " << frames;
+        ASSERT_TRUE(drew) << "frame " << frames;
+        ++frames;
+    }
+    // No drift: the steps are the time drawn so far, at 60 per second.
+    const std::int64_t expected = (tested.clock.Now() - Ntsc).count() * 60 / Duration{1s}.count();
+    EXPECT_NEAR(static_cast<double>(tested.client.steps), static_cast<double>(expected), 1.0);
+    EXPECT_GT(tested.client.steps, frames);
+}
+
+TEST(GameLoopTest, NoStepNoDraw)
+{
+    SixtyHertzLoop tested(std::nullopt);
+    ASSERT_EQ(tested.Frame(0ms), (std::pair<int, bool>{1, true}));
+    tested.clock.Advance(5ms);
+    const std::size_t sleeps = tested.clock.Sleeps().size();
+    EXPECT_EQ(tested.Frame(0ms), (std::pair<int, bool>{0, false}));
+    // It waits for the next step: 1/60 s after the last one, rounded up to the nanosecond.
+    ASSERT_EQ(tested.clock.Sleeps().size(), sleeps + 1);
+    EXPECT_EQ(tested.clock.Sleeps().back(), 11'666'667ns);
+    EXPECT_EQ(tested.Frame(0ms), (std::pair<int, bool>{1, true}));
+}
+
+TEST(GameLoopTest, AHitchRunsAtMostOneSecond)
+{
+    SixtyHertzLoop tested(SixtyHertz);
+    ASSERT_EQ(tested.Frame(3s).first, 1);
+    EXPECT_EQ(tested.Frame(0ms), (std::pair<int, bool>{60, true}));
+    EXPECT_EQ(tested.loop.Stats().clampedFrames, 1u);
 }
 } // namespace

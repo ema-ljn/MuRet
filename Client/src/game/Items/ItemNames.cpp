@@ -4,7 +4,6 @@
 #include "Tables/ItemCode.h"
 #include "Tables/ItemRecord.h"
 #include "Tables/ItemTable.h"
-#include "Items/EventTicketTexts.h"
 #include "Items/HudItems.h"
 #include "Monsters/NpcNames.h"
 #include "Ui/GameText.h"
@@ -136,6 +135,23 @@ constexpr std::array<std::uint32_t, 16> TransformationMonsters{
 constexpr std::uint16_t TransformationRing = static_cast<std::uint16_t>(Tables::ItemCodes::TransformationRing);
 constexpr std::size_t TransformationRingText = Tables::Texts::TransformationRingText;
 
+// 0x6c9350..0x6c9737 of the c32bbd5f: the ticket's ten prizes, 100 bytes each, each up to its '\0' (EUC-KR). From 0
+// to 9: 히딩크 고향 여행권, 펜티엄4 컴퓨터, 디지탈카메라, 로지텍 무선 마우스+키보드 세트, 256M 램, 6개월 잡지 구독권,
+// 문화상품권(만원), 뮤 머그컵, 뮤 T셔츠 and 뮤 10시간 무료이용권. No code writes them: only 0x5b1d60 and 0x5b3835 read
+// them.
+constexpr std::array<std::string_view, 10> EventTicketPrizes{
+    "\xc8\xf7\xb5\xf9\xc5\xa9 \xb0\xed\xc7\xe2 \xbf\xa9\xc7\xe0\xb1\xc7",
+    "\xc6\xe6\xc6\xbc\xbe\xf6"
+    "4 \xc4\xc4\xc7\xbb\xc5\xcd",
+    "\xb5\xf0\xc1\xf6\xc5\xbb\xc4\xab\xb8\xde\xb6\xf3",
+    "\xb7\xce\xc1\xf6\xc5\xd8 \xb9\xab\xbc\xb1 \xb8\xb6\xbf\xec\xbd\xba+\xc5\xb0\xba\xb8\xb5\xe5 \xbc\xbc\xc6\xae",
+    "256M \xb7\xa5",
+    "6\xb0\xb3\xbf\xf9 \xc0\xe2\xc1\xf6 \xb1\xb8\xb5\xb6\xb1\xc7",
+    "\xb9\xae\xc8\xad\xbb\xf3\xc7\xb0\xb1\xc7(\xb8\xb8\xbf\xf8)",
+    "\xb9\xc2 \xb8\xd3\xb1\xd7\xc4\xc5",
+    "\xb9\xc2 T\xbc\xc5\xc3\xf7",
+    "\xb9\xc2 10\xbd\xc3\xb0\xa3 \xb9\xab\xb7\xe1\xc0\xcc\xbf\xeb\xb1\xc7",
+};
 constexpr std::uint16_t EventTicket = static_cast<std::uint16_t>(Tables::ItemCodes::Heart);
 constexpr std::int32_t EventTicketTableLevel = 2;
 
@@ -174,6 +190,13 @@ TransformationRingName(const Tables::TextTable* texts, const Monsters::NpcNameTa
 }
 } // namespace
 
+std::string_view EventTicketPrizeOf(std::uint32_t index)
+{
+    if (index >= EventTicketPrizes.size())
+        return {};
+    return EventTicketPrizes[index];
+}
+
 std::optional<std::uint32_t> TransformationMonsterOf(std::int32_t level)
 {
     if (level < 0 || static_cast<std::size_t>(level) >= TransformationMonsters.size())
@@ -203,14 +226,13 @@ Core::Expected<std::string, std::string> RecordName(const Tables::ItemTable* ite
 }
 
 // 0x5b1d52..0x5b1d6e: the level 2 ticket, sprintf(buffer, "%s" (0x6c98f0), 0x6c9350 + byte [ECX + 0x2d] · 100).
-Core::Expected<std::string, std::string> EventTicketName(const Tables::ItemTable* items, std::uint16_t type,
-                                                         const EventTicketGlobals& ticket)
+Core::Expected<std::string, std::string> EventTicketName(const Tables::ItemTable* items, std::uint16_t type)
 {
     const auto record = RecordOf(items, type);
     if (!record.HasValue())
         return Core::Unexpected(record.Error());
     // 0x5b1d54: the ticket keeps its prize where the other items keep their durability.
-    return Crt::Sprintf("%s", std::string_view(EventTicketTextOf(record.Value().Durability(), ticket)));
+    return Crt::Sprintf("%s", EventTicketPrizeOf(record.Value().Durability()));
 }
 
 Core::Expected<std::string, std::string> Type180bName(const Tables::TextTable* texts)
@@ -258,12 +280,12 @@ Core::Expected<std::string, std::string> FixedName(const Tables::ItemTable* item
 
 Core::Expected<std::string, std::string> ItemNameOf(const Tables::ItemTable* items, const Tables::TextTable* texts,
                                                     const Monsters::NpcNameTable* npcNames, std::uint16_t type,
-                                                    std::int32_t level, const EventTicketGlobals& ticket)
+                                                    std::int32_t level)
 {
     if (type == TransformationRing)
         return TransformationRingName(texts, npcNames, level);
     if (type == EventTicket && level == EventTicketTableLevel)
-        return EventTicketName(items, type, ticket);
+        return EventTicketName(items, type);
     if (type == Type180b)
         return Type180bName(texts);
     if (type == BoxOfLuck && level >= FirstPlusBox && level <= LastPlusBox)

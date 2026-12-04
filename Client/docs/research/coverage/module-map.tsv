@@ -966,8 +966,6 @@ game/Tooltips/ItemHelpLevels.cpp	158	game/Tooltips	game/Tooltips	high	item, skil
 game/Tooltips/ItemHelpLevels.h	63	game/Tooltips	game/Tooltips	high	item, skill and pet tooltips, above Items, Skills and Pets (2026-11-21 review)
 game/Items/ItemNames.cpp	309	game/Items	game/Items	high	inventory grids, cursor item, floor items, item names/prices, UI item 3D
 game/Items/ItemNames.h	50	game/Items	game/Items	high	inventory grids, cursor item, floor items, item names/prices, UI item 3D
-game/Items/EventTicketTexts.cpp	316	game/Items	game/Items	high	the event ticket's texts: the 256 of the .data at 0x6c9350, and 27 over the world's globals
-game/Items/EventTicketTexts.h	33	game/Items	game/Items	high	the event ticket's texts: the 256 of the .data at 0x6c9350, and 27 over the world's globals
 game/Items/ItemPrice.cpp	789	game/Items	game/Items	high	item and repair price, data functions used by shops, mixes and tooltips (AR0.1 review)
 game/Items/ItemPrice.h	57	game/Items	game/Items	high	item and repair price, data functions used by shops, mixes and tooltips (AR0.1 review)
 game/Player/ItemSetOptionList.cpp	155	game/Player	game/Player	high	own record [0x7681eb0], derived stats (addr.), set options, damages, F3 06/F3 10

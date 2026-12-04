@@ -15,7 +15,6 @@
 #include "Chat/GameMessages.h"
 #include "Items/InventoryMoves.h"
 #include "Items/ItemNames.h"
-#include "Items/EventTicketTexts.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Items/OwnItemPlacement.h"
 #include "Kernel/WorldEntryResources.h"
@@ -207,8 +206,7 @@ Core::Expected<void, std::string> PickUpMessage(const Protocol::Items::PickUpRes
     }
     // 0x4d0fdd..0x4d1049: the picked one's name by its type and level, alive or not.
     const auto name = ItemNameOf(resources.items, resources.texts, &Kernel::TablesOf(resources).npcNames,
-                                 static_cast<std::uint16_t>(chosen.itemType), (chosen.value >> 3) & 15,
-                                 EventTicketGlobalsOf(resources.world));
+                                 static_cast<std::uint16_t>(chosen.itemType), (chosen.value >> 3) & 15);
     if (!name.HasValue())
         return Core::Unexpected(std::format("0x4d1019: {}", name.Error()));
     return SystemLine(resources, Crt::Sprintf("%s %s", std::string_view(name.Value()), picked.Value()), "0x4d1049");

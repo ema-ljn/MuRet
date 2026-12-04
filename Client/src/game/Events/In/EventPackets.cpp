@@ -26,7 +26,6 @@
 #include "Items/InventoryMoves.h"
 #include "CastleSiege/CastleWindows.h"
 #include "Items/ItemNames.h"
-#include "Items/EventTicketTexts.h"
 #include "ChaosMix/JewelMix.h"
 #include "Terrain/TerrainMarks.h"
 #include "Kernel/WorldMap.h"
@@ -605,8 +604,7 @@ private:
         std::string line = std::move(prefixed).Value();
         // 0x4d6a54: 0x5b1c70(type, pkt[0xc]) into the second buffer, zeroed; where it writes nothing it stays empty.
         auto name = Items::ItemNameOf(m_context.items, m_context.texts, &m_context.tables.npcNames,
-                                      static_cast<std::uint16_t>(packet.item & ItemTypeMask), packet.level,
-                                      Items::EventTicketGlobalsOf(m_world));
+                                      static_cast<std::uint16_t>(packet.item & ItemTypeMask), packet.level);
         if (!name.HasValue())
             return Core::Unexpected(std::format("0x4d6a54: {}", name.Error()));
         if (name.Value().size() >= ItemNoticeBuffer)

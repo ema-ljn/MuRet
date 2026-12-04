@@ -27,8 +27,6 @@
 #include "Session/RuntimeStates.h"
 #include "Kernel/CastleTaxes.h"
 #include "Kernel/WorldState.h"
-#include "Kernel/ObjectCollapse.h"
-#include "Actors/Drawing/GameItemRenderState.h"
 #include "Ui/ZenText.h"
 #include "Ui/GameUiState.h"
 #include "Ui/Widget.h"
@@ -761,28 +759,19 @@ TEST_F(ItemTooltipsTest, TheTicketOfLevelTwoNamesThePrizeOfItsDurability)
     EXPECT_EQ(Lines().text[1], "\xb9\xc2 \xb8\xd3\xb1\xd7\xc4\xc5");
 }
 
-// From 10 the durability reads the .data that follows the ten prizes: 12 is the format "%3d%%" of 0x6c9800, printed as
-// it is, and 27 the bytes of the world's collapse counter (0x6c9ddc), its delay and the items' pulse.
-TEST_F(ItemTooltipsTest, TheTicketPastTheTenPrizesPrintsTheDataThatFollows)
+// From 10 the durability reads past the ten prizes, into the variables the compiler put after them. MuRet prints the
+// line empty instead (07 Q-C1823), and the tooltip goes on.
+TEST_F(ItemTooltipsTest, TheTicketPastTheTenPrizesPrintsAnEmptyLine)
 {
     ItemState ticket;
     ticket.id = static_cast<std::uint16_t>(Client::Tables::ItemCodes::Heart);
     ticket.scalar1Low = 2u << 3u;
     ticket.durability = 12;
 
-    const auto format = Draw(ticket);
+    const auto drawn = Draw(ticket);
 
-    ASSERT_TRUE(format.HasValue()) << format.Error();
-    EXPECT_EQ(Lines().text[1], "%3d%%");
-
-    world.ObjectCollapse().counter = -1;
-    world.ObjectCollapse().delay = -1.1f;
-    world.ItemRender().specialPulse = {0.51f, 0.01f};
-    ticket.durability = 27;
-    const auto globals = Draw(ticket);
-
-    ASSERT_TRUE(globals.HasValue()) << globals.Error();
-    EXPECT_EQ(Lines().text[1], "\xff\xff\xff\xff\xcd\xcc\x8c\xbf\x5c\x8f\x02\x3f\x0a\xd7\x23\x3c");
+    ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
+    EXPECT_EQ(Lines().text[1], "");
 }
 
 // 0x5b41d0..0x5b421a: the title of the transformation ring (0x1a0a): the level's monster in 0x6c9338 and the first

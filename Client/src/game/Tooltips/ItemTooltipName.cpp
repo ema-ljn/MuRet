@@ -3,7 +3,6 @@
 #include "Ui/GameHudContext.h"
 #include "Items/HudItems.h"
 #include "Items/ItemNames.h"
-#include "Items/EventTicketTexts.h"
 #include "Tables/ItemCode.h"
 #include "Tooltips/ItemTooltipParts.h"
 #include "Monsters/NpcNames.h"
@@ -179,12 +178,11 @@ Core::Expected<bool, std::string> WriteALeveledName(Frame& frame, std::int32_t t
             WriteTheCase(lines, LuckyBoxNames[static_cast<std::size_t>(level)], record);
         return true;
     }
-    // 0x5b3824..0x5b3852: sprintf(line, "%s" (0x6c99e4), 0x6c9350 + D+0x1a · 100): the text by the item's durability,
+    // 0x5b3824..0x5b3852: sprintf(line, "%s" (0x6c99e4), 0x6c9350 + D+0x1a · 100): the prize by the item's durability,
     // not by Item.bmd+0x2d like 0x5b1c70. It continues at 0x5b4598, like the others.
     if (type == EventTicket && level == EventTicketTableLevel)
     {
-        const Items::EventTicketGlobals ticket = Items::EventTicketGlobalsOf(frame.context.world);
-        lines.Print("%s", std::string_view(Items::EventTicketTextOf(frame.item.durability, ticket)));
+        lines.Print("%s", Items::EventTicketPrizeOf(frame.item.durability));
         return true;
     }
     for (const LeveledName& leveled : LeveledNames)

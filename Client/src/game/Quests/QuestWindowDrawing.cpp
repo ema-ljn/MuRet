@@ -14,7 +14,6 @@
 #include "Ui/GameHudContext.h"
 #include "Ui/GameWindowDrawing.h"
 #include "Items/ItemNames.h"
-#include "Items/EventTicketTexts.h"
 #include "Monsters/NpcNames.h"
 #include "Quests/QuestState.h"
 #include "Quests/Quests.h"
@@ -199,8 +198,7 @@ Core::Expected<std::string, std::string> QuestItemNameOf(const Ui::GameHudContex
                                             "lo lee de la pila sin iniciar (Q-C874)",
                                             where, level, type));
     }
-    return Items::ItemNameOf(context.items, context.texts, names, item, level,
-                             Items::EventTicketGlobalsOf(context.world));
+    return Items::ItemNameOf(context.items, context.texts, names, item, level);
 }
 
 // 0x41b810(state, withNames): the items the class is asked for in the current quest, from y = 235 (or 240 with the

@@ -1,0 +1,16 @@
+address	file	function	what	class	test
+0x4f37c0	game/Actors/ActorWalk.cpp	UpdateRun	the run counter (+0x1e4) counts the 40 ms steps before running	hidden-counter	SixtyFpsMotionTest.AWalkArrivesAtTheSameInstant
+0x4f9580	game/Actors/CharacterAnimation.cpp	DrawnBody	the body drawn ahead of its last reference step by the phase, at that step's keys	rate	CharacterMotionAnimationTest.AtSixtyTheBodyIsDrawnAheadByThePhase
+0x508a80	game/Actors/CharacterPosition.cpp	TryUpdateCharacterPosition	the walk's distance and its bob's phase per step	rate	SixtyFpsMotionTest.AWalkArrivesAtTheSameInstant
+0x4fd5f0	game/Actors/CharacterStep.cpp	StepTheBody	the body's step (keys, ends, counters, the attacks it starts) on the 40 ms marks	hidden-counter	SixtyFpsMotionTest.TheAttackPacketsLeaveAtTheSameInstants
+0x50c328	game/Actors/Drawing/CharacterCloth.cpp	CharacterCloth::FrameTheMonsterCloth	the monster grid cloth's 5 substeps per drawn frame	rate	-
+0x50db0c	game/Actors/Drawing/CharacterCloth.cpp	CharacterCloth::Advance	the character cloth's 5 substeps per drawn frame	rate	CharacterClothTest.AtSixtyTheDrawsShareTheFrameSteps
+0x5099a2	game/Actors/Drawing/GameHanging.cpp	AnimateThePart	a hanging part's keys per drawn frame (pets, wings)	rate	SixtyFpsMotionTest.APetAdvancesTheSameKeysPerSecond
+0x414555	game/Actors/Drawing/GameHanging.cpp	DrawMuSign	the MuSign layer's keys per drawn frame	rate	-
+0x50bba0	game/Actors/Drawing/MonsterCloth.cpp	MonsterMeshCloth::Frame	the monster mesh cloth's 5 substeps per drawn frame	rate	MonsterMeshClothTest.AtSixtyTheFramesShareTheFiveSteps
+0x60d3d7	game/Actors/Drawing/PartCloth.cpp	PartCloth::Frame	an item part cloth's 5 substeps per drawn frame	rate	PartClothTest.AtSixtyTheFramesShareTheFiveSteps
+0x4ea270	game/Actors/MovePath.cpp	UpdateHeading	the turn closes half the angle per step	decay	SixtyFpsMotionTest.AWalkArrivesAtTheSameInstant
+0x636008	game/Camera/GameCamera.cpp	AdvanceZoom	the zoom's 10 per drawn frame, up to 210 and down to 0	rate	GameCameraTest.AtSixtyTheZoomAndTheDistanceTakeTheOriginalsTime
+0x636241	game/Camera/GameCamera.cpp	DistanceShare	a third of the gap to the target distance per drawn frame	decay	GameCameraTest.AtSixtyTheZoomAndTheDistanceTakeTheOriginalsTime
+0x59adf0	game/Movement/GameMovement.cpp	StepHeroMovement	the hero's decisions on the 40 ms marks; between them it only walks	hidden-counter	SixtyFpsMotionTest.TheAttackPacketsLeaveAtTheSameInstants
+0x636dce	game/Scenes/GameStepStages.cpp	CalmTheCameraShake	the camera shake's 0.2 per step	decay	SixtyFpsMotionTest.TheCameraShakeCalmsInTheSameTime

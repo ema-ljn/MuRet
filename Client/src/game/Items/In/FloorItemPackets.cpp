@@ -173,12 +173,9 @@ void InitializeTheObject(Kernel::FloorItemState& item, const FloorItemCreation& 
     item.animation = {};
     item.dropSpeed = 0.0f;
     item.alpha = 1.0f;
-    item.scale = Actors::Drawing::ItemObjectScale(item.type);
-    const auto model = static_cast<std::uint16_t>(item.type);
-    Models::ObjectRandoms randoms{};
-    for (std::size_t index = 0; index < Actors::Drawing::HangingRandomCount(model); ++index)
-        randoms[index] = creation.random.Next();
-    item.objectState = Models::NativeItemObjectState(model, creation.clock, randoms);
+    const Actors::Drawing::ItemObject object = Actors::Drawing::DrawItemObject(item.type, creation.clock, creation.random);
+    item.scale = object.scale;
+    item.objectState = object.state;
 }
 
 Core::Expected<std::string_view, std::string> TextOf(const Tables::TextTable* texts, std::size_t index,

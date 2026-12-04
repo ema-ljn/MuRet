@@ -786,11 +786,9 @@ Core::Expected<void, std::string> DrawUiItemModel(UiItemResources& resources, Cr
         return posed;
     // 0x5e13f3: 0x607b60 with the drawing one at +2, with its rand(); 0x5e1404..0x5e1466: the scale, the position, the
     // per-vertex light at 0 and +0x1d4 at 2. The alpha (+0x174) and the light, at 1.
-    Models::ObjectRandoms randoms{};
-    for (std::size_t index = 0; index < Actors::Drawing::HangingRandomCount(placement.model); ++index)
-        randoms[index] = random.Next();
     object.model = placement.model;
-    object.state = Models::NativeItemObjectState(placement.model, resources.frameClock, randoms);
+    object.state =
+        Actors::Drawing::DrawItemObject(static_cast<std::int16_t>(placement.model), resources.frameClock, random).state;
     object.color = glm::vec3(1.0f);
     object.alpha = 1.0f;
     object.vertexLight = false;
@@ -850,7 +848,7 @@ namespace
 void SpendUiItemRandoms(Ui::GameHudContext& context, std::int32_t model, std::uint8_t excellent, std::uint8_t set)
 {
     context.random.Discard(
-        static_cast<std::uint32_t>(Actors::Drawing::HangingRandomCount(static_cast<std::uint16_t>(model))));
+        static_cast<std::uint32_t>(Actors::Drawing::ItemObjectRandomCount(static_cast<std::int16_t>(model))));
     constexpr std::int32_t ShieldWithUv = ItemModels::GrandSoulShield;
     constexpr std::int32_t SecondShieldWithUv = ItemModels::ElementalShield;
     if (model == ShieldWithUv || model == SecondShieldWithUv)

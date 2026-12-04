@@ -247,23 +247,20 @@ void InitializeEffectItemPrefix(Effects::ModelEffect& effect)
     effect.alpha = 1;
     effect.objectState.light = 1;
     effect.objectState.uv = {};
-    effect.transform.scale = Actors::Drawing::ItemObjectScale(effect.type);
 }
 Core::Expected<void, std::string> InitializeEffectItem(Effects::ModelEffect& effect, Core::Duration clock,
                                                        const ModelEffectDrawResources* resources)
 {
     InitializeEffectItemPrefix(effect);
-    Models::ObjectRandoms randoms{};
-    const int count = effect.type == ItemModels::LegendaryShield || effect.type == ItemModels::LegendaryStaff       ? 2
-                      : effect.type == ItemModels::LightningSword || effect.type == ItemModels::ChaosLightningStaff ? 1
-                                                                                                                    : 0;
-    if (count != 0)
-        effect.objectState.blendMesh = effect.type == ItemModels::LegendaryStaff ? 2 : 1;
-    if (count != 0 && (resources == nullptr || resources->random == nullptr))
+    const auto type = static_cast<std::int16_t>(effect.type);
+    const bool draws = Actors::Drawing::ItemObjectRandomCount(type) != 0;
+    if (draws && (resources == nullptr || resources->random == nullptr))
         return Core::Unexpected(std::string("0x607b60: falta el CRT del estado del efecto con ítem"));
-    for (int index = 0; index < count; ++index)
-        randoms[static_cast<std::size_t>(index)] = resources->random->Next();
-    effect.objectState = Models::NativeItemObjectState(static_cast<std::uint16_t>(effect.type), clock, randoms);
+    const Actors::Drawing::ItemObject object =
+        draws ? Actors::Drawing::DrawItemObject(type, clock, *resources->random)
+              : Actors::Drawing::ItemObjectOf(type, clock, {});
+    effect.transform.scale = object.scale;
+    effect.objectState = object.state;
     return {};
 }
 struct EffectDrawPass

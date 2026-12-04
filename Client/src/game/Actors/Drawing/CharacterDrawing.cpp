@@ -589,40 +589,6 @@ std::optional<Render::TextureSlot> MeshSlotOf(Render::TextureSlot assigned, std:
     return SkinSlotOf(assigned, SkinIndexOf(characterClass));
 }
 
-// 0x607b60 draws no rand outside these four cases: one for Sword15 and Staff08, two for Staff06 and Shield15. The
-// legacy local draw does not belong to the global flow.
-std::size_t HangingRandomCount(std::uint16_t model)
-{
-    constexpr std::uint16_t Sword15 = 0x220;
-    constexpr std::uint16_t Staff08 = static_cast<std::uint16_t>(ItemModels::ChaosLightningStaff);
-    constexpr std::uint16_t Staff06 = static_cast<std::uint16_t>(ItemModels::LegendaryStaff);
-    constexpr std::uint16_t Shield15 = static_cast<std::uint16_t>(ItemModels::LegendaryShield);
-    if (model == Sword15 || model == Staff08)
-        return 1;
-    if (model == Staff06 || model == Shield15)
-        return 2;
-    return 0;
-}
-
-float ItemObjectScale(std::int16_t model)
-{
-    namespace Models = Tables::ItemModels;
-    constexpr float ItemScale = 0.8f;
-    constexpr float SmallItemScale = 0.7f;
-    constexpr float HalvedItemScale = 0.5f;
-    constexpr float NaturalItemScale = 1.0f;
-    constexpr std::int16_t FirstSpear = Tables::FirstModelOf(Tables::ItemGroup::Spears);
-    constexpr std::int16_t FirstShield = Tables::FirstModelOf(Tables::ItemGroup::Shields);
-    if (model == Models::WingsOfSpirit || model == Models::Rena)
-        return HalvedItemScale;
-    if (model == Models::SmallHealingPotion)
-        return NaturalItemScale;
-    // The spears, the bows and the staffs.
-    if ((model >= FirstSpear && model < FirstShield) || model == Models::ScrollOfPoison)
-        return SmallItemScale;
-    return ItemScale;
-}
-
 namespace
 {
 // PoseCharacterBody into `body`, which keeps its capacity: empty without the skeleton or if the pose fails.

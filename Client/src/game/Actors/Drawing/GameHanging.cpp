@@ -775,10 +775,7 @@ Result HangItem(const Frame& frame, const glm::vec3& offset, Kernel::ActorItemPa
         return {};
     const auto type = static_cast<std::uint16_t>(model);
     // 0x5093bb: 0x607b60 builds the object with the item's type.
-    Models::ObjectRandoms randoms{};
-    for (std::size_t index = 0; index < HangingRandomCount(type); ++index)
-        randoms[index] = pass.random.Next();
-    const Models::ObjectState state = Models::NativeItemObjectState(type, pass.frameClock, randoms);
+    const Models::ObjectState state = DrawItemObject(static_cast<std::int16_t>(model), pass.frameClock, pass.random).state;
     const auto place = PlaceTheItem(frame, offset, part, model, placed);
     if (!place.HasValue())
         return Core::Unexpected(place.Error());

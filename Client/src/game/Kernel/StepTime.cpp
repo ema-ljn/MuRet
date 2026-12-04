@@ -144,6 +144,30 @@ bool StepTime::ReferenceFrame() const noexcept
     return AtTheOriginalRate() || Crossed(m_step, FrameShare.numerator, FrameShare.denominator);
 }
 
+int StepTime::FrameSteps(int perOriginalFrame) const noexcept
+{
+    if (AtTheOriginalRate())
+    {
+        return perOriginalFrame;
+    }
+    if (m_step <= 0)
+    {
+        return 0;
+    }
+    const std::int64_t share = perOriginalFrame * FrameShare.numerator;
+    return static_cast<int>(m_step * share / FrameShare.denominator - (m_step - 1) * share / FrameShare.denominator);
+}
+
+float StepTime::Phase() const noexcept
+{
+    if (AtTheOriginalRate())
+    {
+        return 0.0f;
+    }
+    const std::int64_t past = m_step * StepShare.numerator % StepShare.denominator;
+    return static_cast<float>(past) / static_cast<float>(StepShare.denominator);
+}
+
 std::size_t StepTime::TailPoints(std::size_t originalPoints) const noexcept
 {
     if (AtTheOriginalRate())
@@ -153,5 +177,11 @@ std::size_t StepTime::TailPoints(std::size_t originalPoints) const noexcept
     const auto numerator = static_cast<std::size_t>(StepShare.numerator);
     const auto denominator = static_cast<std::size_t>(StepShare.denominator);
     return (originalPoints * denominator + numerator - 1) / numerator;
+}
+
+const StepTime& OriginalStepTime() noexcept
+{
+    static constexpr StepTime Original{};
+    return Original;
 }
 } // namespace Client::Kernel

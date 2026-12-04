@@ -32,6 +32,7 @@
 #include "Kernel/DrawTailState.h"
 #include "Kernel/OwnCharacterRecord.h"
 #include "Kernel/SceneId.h"
+#include "Kernel/StepTime.h"
 #include "Movement/GameMovementState.h"
 #include "Movement/GameGates.h"
 #include "Movement/GameHeroFacing.h"
@@ -808,11 +809,11 @@ Core::Expected<void, std::string> MoveTheHero(Kernel::ActorState& hero, const He
             return Core::Unexpected(stopped.Error());
         return {};
     }
-    const auto walked =
-        Actors::SetActorWalk(hero, {stop, context.world.ActionSpeeds(), true, stop.actorSkeleton, stop.modelSounds});
+    const auto walked = Actors::SetActorWalk(
+        hero, {stop, context.world.ActionSpeeds(), true, stop.actorSkeleton, stop.modelSounds, context.world.Time()});
     if (!walked.HasValue())
         return Core::Unexpected(walked.Error());
-    if (Actors::MoveActorPath(hero, 1, context.random))
+    if (Actors::MoveActorPath(hero, 1, context.random, context.world.Time()))
     {
         hero.movement = 0;
         const auto stopped = Actors::SetActorStop(hero, stop);
@@ -832,8 +833,21 @@ Core::Expected<void, std::string> MoveTheHero(Kernel::ActorState& hero, const He
     if (!terrain.heights || !terrain.attributes)
         return Core::Unexpected(std::string("0x508a80: falta terreno para mover al héroe"));
     return Actors::UpdateActorPosition(
-        hero, {context.world.MovementSpeed(), context.world.CurrentMap(), context.random, [&](float x, float y)
-               { return Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, x, y, context.fixedHeight); }});
+        hero, {.movementSpeed = context.world.MovementSpeed(),
+               .map = context.world.CurrentMap(),
+               .random = context.random,
+               .height = [&](float x, float y)
+               { return Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, x, y, context.fixedHeight); },
+               .time = context.world.Time()});
+}
+
+// ADR 0030: between two reference steps at 60, the walk and its turn, held as the warp's wait holds them.
+Core::Expected<void, std::string> WalkBetweenTheReferenceSteps(Kernel::ActorState& hero,
+                                                               const HeroMovementContext& context)
+{
+    if (context.movement.warpCounter > Movement::WaitDrawThreshold)
+        return {};
+    return MoveTheHero(hero, context);
 }
 
 Core::Expected<void, std::string> NameTheFriendToAdd(Kernel::WorldState& world, const IHeroMovementHooks& hooks)
@@ -956,6 +970,9 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
         return {};
     if (hero.dying != 0 || (hero.flags78 & FrozenHeroFlag) != 0)
         return {};
+    // ADR 0030: at 60 the hero decides on the reference steps, as on the original's 40 ms; between them it only walks.
+    if (!context.world.Time().ReferenceStep())
+        return WalkBetweenTheReferenceSteps(hero, context);
     if (StepTheCounter(context.movement, context.random) > Movement::WaitDrawThreshold)
         return {};
     if (auto named = NameTheChosen(context.world, *context.hooks); !named.HasValue())

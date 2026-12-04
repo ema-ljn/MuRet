@@ -168,6 +168,7 @@ GameClient::GameClient(const Tables::GameData& data, const GameClientDevices& de
       m_manager([this](Kernel::SceneId id) { return MakeScene(id); }, devices.frame, devices.clock, *this, devices.log)
 {
     m_world.LendEffectSpawner(m_effectSpawner);
+    m_world.LendStepTime(m_pacing.time);
     AttachTheAudio();
     KeepTheTables(data);
     // 0x4bada2..0x4bade0: the angle table, once, with WinMain's CRT.

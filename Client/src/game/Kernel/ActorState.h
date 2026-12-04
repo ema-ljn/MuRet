@@ -144,6 +144,10 @@ struct ActorState
     std::uint8_t byte8 = 0;
     // Action at +0x111, previous at +0x112, frame at +0x114 and previous key at +0x118: what 0x4ea030 sets.
     Models::AnimationState animation{};
+    // MuRet's (ADR 0030): the keys the last reference step advanced the body by and the action they were for (0x4f9580
+    // advances the published one), which the draw at 60 adds by the step's phase.
+    float bodyKeysPerStep = 0.0f;
+    std::uint8_t bodyKeysAction = 0;
     std::uint8_t characterClass = 0;                         // +0x1d4
     std::uint8_t skin = 0;                                   // +0x1d5
     std::uint16_t level = 0;                                 // +0x1d6, the level of the list or of F3 03

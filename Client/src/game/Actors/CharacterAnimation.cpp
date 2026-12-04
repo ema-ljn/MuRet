@@ -1,6 +1,8 @@
 #include "Actors/CharacterAnimation.h"
 
+#include "Kernel/ActorState.h"
 #include "Kernel/LoopTiming.h"
+#include "Kernel/StepTime.h"
 #include "Tables/PlayerModels.h"
 #include "Tables/PlayerActions.h"
 #include "Kernel/CharacterAppearance.h"
@@ -74,5 +76,16 @@ Models::AnimationState BodyBetweenSteps(const CharacterAnimation& animation, con
     const Models::ActionInfo& action = skeleton->actions[animation.body.action];
     const float speed = speeds != nullptr ? speeds->Speed(animation.body.action, action.speed) : action.speed;
     return Models::Interpolated(animation.body, action, speed, alpha);
+}
+
+Models::AnimationState DrawnBody(const Kernel::ActorState& actor, const Models::Skeleton& skeleton,
+                                 const Kernel::StepTime& time)
+{
+    const float phase = time.Phase();
+    if (!(phase > 0.0f) || actor.bodyKeysPerStep == 0.0f || actor.bodyKeysAction >= skeleton.actions.size())
+    {
+        return actor.animation;
+    }
+    return Models::Interpolated(actor.animation, skeleton.actions[actor.bodyKeysAction], actor.bodyKeysPerStep, phase);
 }
 } // namespace Client::Actors

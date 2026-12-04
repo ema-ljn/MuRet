@@ -36,6 +36,7 @@
 #include "Kernel/DrawTailState.h"
 #include "Actors/Drawing/GameRibbonCreation.h"
 #include "Kernel/SceneId.h"
+#include "Kernel/StepTime.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Actors/Drawing/WeaponTrail.h"
@@ -225,9 +226,10 @@ Core::Expected<void, std::string> StepOtherCharacter(Kernel::ActorState& actor, 
                                 speeds,
                                 false,
                                 player ? nullptr : own,
-                                modelSounds};
-    ActorMotionContext motion{
-        context.world.MovementSpeed(), context.world.CurrentMap(), context.random, {}, CrywolfAltarGoal(context.world)};
+                                modelSounds,
+                                context.world.Time()};
+    ActorMotionContext motion{context.world.MovementSpeed(),   context.world.CurrentMap(), context.random, {},
+                              CrywolfAltarGoal(context.world), context.world.Time()};
     if (terrain.heights)
     {
         motion.height = [&](float x, float y)
@@ -310,6 +312,7 @@ Core::Expected<bool, std::string> AdvanceTheBody(Kernel::ActorState& actor, std:
     }
     const Models::ActionInfo& info = skeleton->actions[publishedAction];
     const float speed = TheActionSpeed(actor, context, info, publishedAction);
+    actor.bodyKeysPerStep = 0.0f;
     // 0x4f973a: with +0x78 & 0x1000 it returns 0 without advancing.
     if (frozen)
     {
@@ -326,6 +329,8 @@ Core::Expected<bool, std::string> AdvanceTheBody(Kernel::ActorState& actor, std:
     auto advanced = animation;
     advanced.action = publishedAction;
     const bool finished = Models::AdvanceAnimation(advanced, info, speed, scene);
+    actor.bodyKeysPerStep = speed;
+    actor.bodyKeysAction = publishedAction;
     animation.frame = advanced.frame;
     animation.previousAction = advanced.previousAction;
     animation.previousKey = advanced.previousKey;
@@ -892,6 +897,10 @@ Core::Expected<void, std::string> StepAfterTheAttack(Kernel::ActorState& actor, 
 Core::Expected<void, std::string> StepTheBody(Kernel::ActorState& actor, std::size_t slot, bool hero,
                                               const CharacterStepContext& context)
 {
+    // ADR 0030: at 60 the body's step keeps the original's 40 ms, so its keys, ends, counters and attacks fall on the
+    // original's instants; between its steps the draw poses the body ahead (DrawnBody).
+    if (!context.world.Time().ReferenceStep())
+        return {};
     if (auto stepped = StepBeforeTheDying(actor, slot, hero, context); !stepped.HasValue())
         return stepped;
     // 0x4fd722: 0x4fb9e0, dying (+0x389). What follows runs even if it erased it.

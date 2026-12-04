@@ -41,6 +41,12 @@ public:
     // Whether this step crossed a 40 ms, or a 46.875 ms, mark of game time: what a hidden counter counts. Always at 25.
     [[nodiscard]] bool ReferenceStep() const noexcept;
     [[nodiscard]] bool ReferenceFrame() const noexcept;
+    // Of `perOriginalFrame` whole things done once per original drawn frame, how many this step does: all at 25; at 60
+    // 16/45 of them, carried, so 3 s do the original's 64 frames' worth.
+    [[nodiscard]] int FrameSteps(int perOriginalFrame) const noexcept;
+    // How far this step is past the last 40 ms mark, in original steps: what is drawn ahead of a reference step's
+    // state. Always 0 at 25.
+    [[nodiscard]] float Phase() const noexcept;
     // A tail of `originalPoints`, one per step, spans the same time with × 12/5 of them, rounded up.
     [[nodiscard]] std::size_t TailPoints(std::size_t originalPoints) const noexcept;
 
@@ -54,4 +60,8 @@ private:
     // The steps since the time base started, from 1 after the first Advance, wrapping every ReferenceCycle.
     std::int64_t m_step = 0;
 };
+
+// The original's: one step of 40 ms whatever the pace, for what a packet advances once, and the world's before the app
+// lends its own.
+[[nodiscard]] GAME_API const StepTime& OriginalStepTime() noexcept;
 } // namespace Client::Kernel

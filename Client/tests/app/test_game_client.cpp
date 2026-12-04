@@ -12,6 +12,7 @@
 #include "Kernel/PacingMode.h"
 #include "Kernel/LoopTiming.h"
 #include "Kernel/StepTime.h"
+#include "Kernel/WorldState.h"
 #include "Tables/GameData.h"
 #include "support/BlackScreenReader.h"
 #include "support/FakeClock.h"
@@ -180,6 +181,7 @@ TEST_F(GameClientTest, EachStepAdvancesTheTimeBase)
         std::nullopt);
     ASSERT_TRUE(client.Start().HasValue());
     client.Pacing().time = Kernel::StepTime(Kernel::StepRate::Sixty);
+    EXPECT_EQ(&client.World().Time(), &client.Pacing().time) << "the world lends the app's time base";
     std::vector<bool> references;
     for (int frame = 0; frame < 5; ++frame)
     {

@@ -5,13 +5,13 @@
 #include "App/FrameRateMeter.h"
 #include "App/FrameStats.h"
 #include "Scenes/ILoopClient.h"
+#include "Kernel/LoopTiming.h"
 #include "Kernel/PacingMode.h"
 #include "Platform/WindowState.h"
 #include "Core/IClock.h"
 #include "Core/Log.h"
 #include "Input/InputState.h"
 
-#include <cstdint>
 #include <optional>
 
 // The game loop (CL3.2): per frame, the network (the CL4.1 Poll), the logic steps due and the drawing.

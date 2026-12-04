@@ -2,6 +2,7 @@
 
 #include "App/Config.h"
 #include "App/ExitCode.h"
+#include "App/FrameStats.h"
 #include "App/GameClient.h"
 #include "App/GameLoop.h"
 #include "App/GameVersion.h"

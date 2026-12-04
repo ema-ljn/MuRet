@@ -25,6 +25,7 @@
 #include "Joints/FaunaJointCreation.h"
 #include "Network/Connection.h"
 #include "Kernel/OwnCharacterRecord.h"
+#include "Kernel/PacingMode.h"
 #include "Scenes/SceneContext.h"
 #include "Kernel/SceneId.h"
 #include "Scenes/SceneTransitions.h"

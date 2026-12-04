@@ -1,6 +1,6 @@
 #include "App/FrameRateMeter.h"
 
-#include "App/GameLoop.h"
+#include "App/FrameStats.h"
 
 #include <gtest/gtest.h>
 

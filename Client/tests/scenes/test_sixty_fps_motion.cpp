@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -249,23 +250,41 @@ std::size_t CountOf(const std::vector<SentPacket>& packets, Client::Network::Opc
         std::ranges::count_if(packets, [opcode](const SentPacket& sent) { return sent.packet.Opcode() == opcode; }));
 }
 
-// The server measures the time between two attacks (0x4254d0): each packet leaves no more than one 60 Hz step before
-// the original pace's and within one original step after it.
-TEST(SixtyFpsMotionTest, TheAttackPacketsLeaveAtTheSameInstants)
+// The gaps between the attack packets (C1 D7, after the C1 D3 that turns the hero).
+std::vector<std::chrono::nanoseconds> AttackGaps(const std::vector<SentPacket>& packets)
+{
+    std::vector<std::chrono::nanoseconds> gaps;
+    std::optional<std::chrono::nanoseconds> last;
+    for (const SentPacket& sent : packets)
+    {
+        if (sent.packet.Opcode() != AttackOpcode)
+            continue;
+        if (last)
+            gaps.push_back(sent.at - *last);
+        last = sent.at;
+    }
+    return gaps;
+}
+
+// ADR 0030: at 60 the hero decides and its body takes its keys on every step, so an attack ends on the first 1/60 s
+// step past its last key instead of the first 40 ms one: each attack takes the original's time to within one original
+// step, at any attack speed.
+TEST(SixtyFpsMotionTest, AnAttackTakesTheOriginalsTimeToWithinAStep)
 {
     for (const std::uint16_t attackSpeed : {std::uint16_t{0}, std::uint16_t{50}, std::uint16_t{150}})
     {
         const auto original = AttacksAt(StepRate::Original, attackSpeed);
         const auto sixty = AttacksAt(StepRate::Sixty, attackSpeed);
-        ASSERT_GT(CountOf(original, AttackOpcode), 1u) << attackSpeed;
-        ASSERT_EQ(sixty.size(), original.size()) << attackSpeed;
-        for (std::size_t sent = 0; sent < original.size(); ++sent)
-        {
+        ASSERT_GT(CountOf(original, AttackOpcode), 2u) << attackSpeed;
+        ASSERT_FALSE(sixty.empty()) << attackSpeed;
+        EXPECT_LT(std::chrono::abs(sixty.front().at - original.front().at), OriginalStep) << attackSpeed;
+        const auto originalGaps = AttackGaps(original);
+        const auto sixtyGaps = AttackGaps(sixty);
+        ASSERT_GE(sixtyGaps.size() + 1, originalGaps.size()) << attackSpeed;
+        for (std::size_t gap = 0; gap < std::min(originalGaps.size(), sixtyGaps.size()); ++gap)
+            EXPECT_LT(std::chrono::abs(sixtyGaps[gap] - originalGaps[gap]), OriginalStep) << attackSpeed << " " << gap;
+        for (std::size_t sent = 0; sent < std::min(original.size(), sixty.size()); ++sent)
             EXPECT_EQ(sixty[sent].packet.Opcode(), original[sent].packet.Opcode()) << attackSpeed << " " << sent;
-            EXPECT_GE(sixty[sent].at, original[sent].at - Client::Kernel::StepLength(StepRate::Sixty))
-                << attackSpeed << " " << sent;
-            EXPECT_LE(sixty[sent].at, original[sent].at + OriginalStep) << attackSpeed << " " << sent;
-        }
     }
 }
 } // namespace

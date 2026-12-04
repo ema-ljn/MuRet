@@ -7,9 +7,6 @@
 #include "Models/ModelId.h"
 #include "Render/TextureSlot.h"
 #include "Actors/PlayerActionSpeeds.h"
-#include "Kernel/ActorState.h"
-#include "Kernel/LoopTiming.h"
-#include "Kernel/StepTime.h"
 #include "support/PlayerActors.h"
 
 #include <gtest/gtest.h>
@@ -56,45 +53,6 @@ TEST(CharacterMotionAnimationTest, BetweenStepsUsesDurableSharedSpeedWithoutChan
     speeds.SetWalking(false);
     const auto running = Client::Actors::BodyBetweenSteps(animation, models, 0.5f, &speeds);
     EXPECT_FLOAT_EQ(running.frame, 1.165f);
-}
-
-// ADR 0030: at 60 the body's keys advance on the reference steps, and the draw poses it ahead by the step's phase.
-TEST(CharacterMotionAnimationTest, AtSixtyTheBodyIsDrawnAheadByThePhase)
-{
-    Client::Models::Skeleton skeleton = Client::Tests::PlayerActionsSkeleton();
-    skeleton.actions[13] = {.repeats = true, .speed = 0.6f, .keyCount = 20};
-    Client::Kernel::ActorState actor;
-    actor.animation.action = 13;
-    actor.animation.frame = 1.0f;
-    actor.bodyKeysPerStep = 0.6f;
-    actor.bodyKeysAction = 13;
-    Client::Kernel::StepTime sixty(Client::Kernel::StepRate::Sixty);
-    sixty.Advance();
-    sixty.Advance();
-    EXPECT_FLOAT_EQ(Client::Actors::DrawnBody(actor, skeleton, sixty).frame, 1.5f);
-    EXPECT_FLOAT_EQ(actor.animation.frame, 1.0f);
-    for (int step = 2; step < 12; ++step)
-        sixty.Advance();
-    EXPECT_FLOAT_EQ(Client::Actors::DrawnBody(actor, skeleton, sixty).frame, 1.0f);
-}
-
-TEST(CharacterMotionAnimationTest, AtTheOriginalPaceTheBodyIsDrawnAsItIs)
-{
-    Client::Models::Skeleton skeleton = Client::Tests::PlayerActionsSkeleton();
-    skeleton.actions[13] = {.repeats = true, .speed = 0.6f, .keyCount = 20};
-    Client::Kernel::ActorState actor;
-    actor.animation.action = 13;
-    actor.animation.frame = 0.0f;
-    actor.bodyKeysPerStep = 0.6f;
-    actor.bodyKeysAction = 13;
-    Client::Kernel::StepTime original(Client::Kernel::StepRate::Original);
-    original.Advance();
-    EXPECT_EQ(Client::Actors::DrawnBody(actor, skeleton, original).frame, 0.0f);
-    // Without keys (a frozen body, or one of a single key), nothing is drawn ahead.
-    Client::Kernel::StepTime sixty(Client::Kernel::StepRate::Sixty);
-    sixty.Advance();
-    actor.bodyKeysPerStep = 0.0f;
-    EXPECT_EQ(Client::Actors::DrawnBody(actor, skeleton, sixty).frame, 0.0f);
 }
 
 // 0x50ba30

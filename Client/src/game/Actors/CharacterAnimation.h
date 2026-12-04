@@ -11,17 +11,6 @@
 // How much a character advances on each logic step (Client/docs/research/06-render-escenas-y-ui.md,
 // "Cuánto avanza la animación"): the body at its action's speed, and the pet and the wings by
 // time (Q-C20). The selection and the login share it.
-namespace Client::Kernel
-{
-struct ActorState;
-class StepTime;
-} // namespace Client::Kernel
-
-namespace Client::Models
-{
-struct Skeleton;
-} // namespace Client::Models
-
 namespace Client::Actors
 {
 class PlayerActionSpeeds;
@@ -52,9 +41,4 @@ GAME_API void StepCharacterAttachments(CharacterAnimation& animation, const Kern
 [[nodiscard]] GAME_API Models::AnimationState BodyBetweenSteps(const CharacterAnimation& animation,
                                                                const Models::IModelLibrary& models, float alpha,
                                                                const PlayerActionSpeeds* speeds = nullptr);
-
-// ADR 0030: at 60 the body's keys advance on the reference steps (0x4f9580); between them it is drawn ahead by the
-// step's phase, at the keys the last one advanced. At 25, and without keys, the actor's animation as it is.
-[[nodiscard]] GAME_API Models::AnimationState DrawnBody(const Kernel::ActorState& actor,
-                                                        const Models::Skeleton& skeleton, const Kernel::StepTime& time);
 } // namespace Client::Actors

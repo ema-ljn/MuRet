@@ -37,6 +37,7 @@
 #include "Actors/Drawing/GameRibbonCreation.h"
 #include "Kernel/SceneId.h"
 #include "Kernel/StepTime.h"
+#include "Kernel/LoopTiming.h"
 #include "Kernel/GameContext.h"
 #include "Kernel/WorldState.h"
 #include "Actors/Drawing/WeaponTrail.h"
@@ -312,7 +313,6 @@ Core::Expected<bool, std::string> AdvanceTheBody(Kernel::ActorState& actor, std:
     }
     const Models::ActionInfo& info = skeleton->actions[publishedAction];
     const float speed = TheActionSpeed(actor, context, info, publishedAction);
-    actor.bodyKeysPerStep = 0.0f;
     // 0x4f973a: with +0x78 & 0x1000 it returns 0 without advancing.
     if (frozen)
     {
@@ -328,9 +328,7 @@ Core::Expected<bool, std::string> AdvanceTheBody(Kernel::ActorState& actor, std:
         return false;
     auto advanced = animation;
     advanced.action = publishedAction;
-    const bool finished = Models::AdvanceAnimation(advanced, info, speed, scene);
-    actor.bodyKeysPerStep = speed;
-    actor.bodyKeysAction = publishedAction;
+    const bool finished = Models::AdvanceAnimation(advanced, info, context.world.Time().Rate(speed), scene); // 0x4f9774
     animation.frame = advanced.frame;
     animation.previousAction = advanced.previousAction;
     animation.previousKey = advanced.previousKey;
@@ -418,6 +416,15 @@ Core::Expected<void, std::string> StopAtTheEnd(Kernel::ActorState& actor, const 
     return {};
 }
 
+// The share of the way a slide's step closes: the original's, or at 60 the share that compounds to it in 40 ms (ADR
+// 0030).
+double SlideShare(double factor, const Kernel::StepTime& time)
+{
+    if (time.StepsPerSecond() == Kernel::StepRate::Original)
+        return factor;
+    return 1.0 - static_cast<double>(time.Decay(static_cast<float>(1.0 - factor))); // 0x4fb898
+}
+
 // 0x4fb3f7..0x4fb879: in Chaos Castle the slide goes toward the corner of the cell, and its last step stands the
 // character (0x4f2250), puts it on the corner and writes the protected cell (+0x41c and +0x420, each opened and
 // closed).
@@ -431,6 +438,8 @@ Core::Expected<void, std::string> SlideInTheChaosCastle(Kernel::ActorState& acto
     };
     actor.position.x = toward(actor.targetX, actor.position.x);
     actor.position.y = toward(actor.targetY, actor.position.y);
+    if (!context.world.Time().ReferenceStep()) // 0x4fb43b
+        return {};
     ++actor.byte399;
     if (actor.byte399 <= LastSlideStep)
         return {};
@@ -453,7 +462,8 @@ Core::Expected<void, std::string> SlideToTheTarget(Kernel::ActorState& actor, st
 {
     if (actor.byte399 == 0)
         return {};
-    const double factor = actor.type == JumpingType ? JumpingSlideFactor : Math::FifthAsDouble;
+    const double factor =
+        SlideShare(actor.type == JumpingType ? JumpingSlideFactor : Math::FifthAsDouble, context.world.Time());
     if (Maps::IsChaosCastle(context.world.CurrentMap()))
         return SlideInTheChaosCastle(actor, factor, context);
     const auto toward = [factor](std::uint8_t cell, float coordinate)
@@ -474,6 +484,8 @@ Core::Expected<void, std::string> SlideToTheTarget(Kernel::ActorState& actor, st
         }
         actor.position.z = static_cast<float>(height(actor.position.x, actor.position.y));
     }
+    if (!context.world.Time().ReferenceStep()) // 0x4fb8ec
+        return {};
     const std::uint8_t done = actor.byte399++;
     if (done <= LastSlideStep)
         return {};
@@ -792,8 +804,9 @@ Core::Expected<void, std::string> StepBeforeTheDying(Kernel::ActorState& actor, 
         if (auto reported = ReportTheHeroCell(context); !reported.HasValue())
             return reported;
     }
-    // 0x4fd6fe: 0x4fc450.
-    if (hero)
+    const Kernel::StepTime& time = context.world.Time();
+    // 0x4fd6fe: 0x4fc450. At 60 its timers count the original's 40 ms steps (ADR 0030).
+    if (hero && time.ReferenceStep()) // 0x4fd6fe
     {
         if (auto timers = context.hooks->StepTheOwnTimers(context); !timers.HasValue())
         {
@@ -804,10 +817,11 @@ Core::Expected<void, std::string> StepBeforeTheDying(Kernel::ActorState& actor, 
     // RNG.
     if (actor.byte398 != 0)
     {
-        constexpr double TurnPerCount = 10.0;
-        actor.angles.z =
-            static_cast<float>(static_cast<double>(actor.angles.z) + static_cast<double>(actor.byte398) * TurnPerCount);
-        --actor.byte398;
+        constexpr int TurnPerCount = 10;
+        const float turn = time.Rate(static_cast<float>(actor.byte398 * TurnPerCount)); // 0x4fb3a5
+        actor.angles.z = static_cast<float>(static_cast<double>(actor.angles.z) + static_cast<double>(turn));
+        if (time.ReferenceStep()) // 0x4fb3ae
+            --actor.byte398;
     }
     if (auto slid = SlideToTheTarget(actor, slot, context); !slid.HasValue())
         return slid;
@@ -820,7 +834,7 @@ Core::Expected<void, std::string> StepBeforeTheDying(Kernel::ActorState& actor, 
             return Core::Unexpected(
                 std::format("0x4fb942: falta la altura del terreno (0x5f93c0) para el 0xf1 del lugar {}", slot));
         }
-        context.hooks->StepTheFallingBall(actor, height);
+        context.hooks->StepTheFallingBall(actor, height, time);
     }
     return {};
 }
@@ -897,10 +911,6 @@ Core::Expected<void, std::string> StepAfterTheAttack(Kernel::ActorState& actor, 
 Core::Expected<void, std::string> StepTheBody(Kernel::ActorState& actor, std::size_t slot, bool hero,
                                               const CharacterStepContext& context)
 {
-    // ADR 0030: at 60 the body's step keeps the original's 40 ms, so its keys, ends, counters and attacks fall on the
-    // original's instants; between its steps the draw poses the body ahead (DrawnBody).
-    if (!context.world.Time().ReferenceStep()) // 0x4fd5f0
-        return {};
     if (auto stepped = StepBeforeTheDying(actor, slot, hero, context); !stepped.HasValue())
         return stepped;
     // 0x4fd722: 0x4fb9e0, dying (+0x389). What follows runs even if it erased it.
@@ -918,12 +928,19 @@ Core::Expected<void, std::string> StepTheBody(Kernel::ActorState& actor, std::si
         return died;
     }
     // 0x4fd72e: 0x4e9980, the alpha toward its goal and the blendMesh light.
-    context.hooks->StepTheAlpha(actor);
+    context.hooks->StepTheAlpha(actor, context.world.Time());
     // 0x4fd736..0x4fd75e: +0x3d8 at 0: on characters only this subtraction writes it (*static*).
     // 0x4fd770: 0x4fcd00.
     if (auto animated = StepTheAnimation(actor, slot, context); !animated.HasValue())
     {
         return animated;
+    }
+    // ADR 0030: at 60 what follows the keys counts and emits on the original's 40 ms steps until the audit converts
+    // it; the health bar is queued for every draw.
+    if (!context.world.Time().ReferenceStep()) // 0x4fd77b
+    {
+        context.hooks->QueueTheHealthBar(actor, context.world.HealthBars()); // 0x5053fc
+        return {};
     }
     // 0x4fd77b..0x4fd7dc: dying, +0x389 rises (a byte, which wraps) and from 15 calls 0x4f5660; in Blood Castle
     // (11 to 17) with +0x1a1, again.

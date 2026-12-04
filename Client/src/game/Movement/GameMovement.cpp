@@ -766,8 +766,10 @@ Core::Expected<MoveHeroEnd, std::string> ProcessInput(Kernel::ActorState& hero, 
         if (auto followed = FollowTheChosen(hero, context); !followed.HasValue())
             return Core::Unexpected(followed.Error());
     }
-    // 0x59e248: the native counter is a DWORD: keep the wrap without signed overflow in C++.
-    mouse.updateTime = std::bit_cast<std::int32_t>(std::bit_cast<std::uint32_t>(mouse.updateTime) + 1u);
+    // 0x59e248: the native counter is a DWORD: keep the wrap without signed overflow in C++. At 60 it counts the
+    // original's 40 ms steps (ADR 0030).
+    if (context.world.Time().ReferenceStep()) // 0x59e248
+        mouse.updateTime = std::bit_cast<std::int32_t>(std::bit_cast<std::uint32_t>(mouse.updateTime) + 1u);
     return MoveHeroEnd::Continue;
 }
 
@@ -783,11 +785,11 @@ void PublishHeroLayer(const Kernel::ActorState& hero, std::int32_t& heroCellLaye
     const auto index = static_cast<std::size_t>(std::clamp<std::int64_t>(raw, 0, 65535));
     heroCellLayer = terrain.mapping->layer1[index];
 }
-std::int32_t StepTheCounter(GameMovementState& movement, Crt::CrtRandom& random)
+std::int32_t StepTheCounter(GameMovementState& movement, Crt::CrtRandom& random, const Kernel::StepTime& time)
 {
     {
         const Models::LogicalAccess access(movement.warpDepth, random, Models::SmallLogicalCloseRandoms);
-        if (movement.warpCounter > 0)
+        if (movement.warpCounter > 0 && time.ReferenceStep()) // 0x59af0a
             --movement.warpCounter;
     }
     const Models::LogicalAccess access(movement.warpDepth, random, Models::SmallLogicalCloseRandoms);
@@ -839,15 +841,6 @@ Core::Expected<void, std::string> MoveTheHero(Kernel::ActorState& hero, const He
                .height = [&](float x, float y)
                { return Terrain::TerrainHeightAt(*terrain.heights, *terrain.attributes, x, y, context.fixedHeight); },
                .time = context.world.Time()});
-}
-
-// ADR 0030: between two reference steps at 60, the walk and its turn, held as the warp's wait holds them.
-Core::Expected<void, std::string> WalkBetweenTheReferenceSteps(Kernel::ActorState& hero,
-                                                               const HeroMovementContext& context)
-{
-    if (context.movement.warpCounter > Movement::WaitDrawThreshold)
-        return {};
-    return MoveTheHero(hero, context);
 }
 
 Core::Expected<void, std::string> NameTheFriendToAdd(Kernel::WorldState& world, const IHeroMovementHooks& hooks)
@@ -970,10 +963,7 @@ Core::Expected<void, std::string> StepHeroMovement(const HeroMovementContext& co
         return {};
     if (hero.dying != 0 || (hero.flags78 & FrozenHeroFlag) != 0)
         return {};
-    // ADR 0030: at 60 the hero decides on the reference steps, as on the original's 40 ms; between them it only walks.
-    if (!context.world.Time().ReferenceStep()) // 0x59adf0
-        return WalkBetweenTheReferenceSteps(hero, context);
-    if (StepTheCounter(context.movement, context.random) > Movement::WaitDrawThreshold)
+    if (StepTheCounter(context.movement, context.random, context.world.Time()) > Movement::WaitDrawThreshold)
         return {};
     if (auto named = NameTheChosen(context.world, *context.hooks); !named.HasValue())
         return named;

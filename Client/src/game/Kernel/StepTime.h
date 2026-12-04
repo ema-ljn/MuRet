@@ -44,9 +44,6 @@ public:
     // Of `perOriginalFrame` whole things done once per original drawn frame, how many this step does: all at 25; at 60
     // 16/45 of them, carried, so 3 s do the original's 64 frames' worth.
     [[nodiscard]] int FrameSteps(int perOriginalFrame) const noexcept;
-    // How far this step is past the last 40 ms mark, in original steps: what is drawn ahead of a reference step's
-    // state. Always 0 at 25.
-    [[nodiscard]] float Phase() const noexcept;
     // A tail of `originalPoints`, one per step, spans the same time with × 12/5 of them, rounded up.
     [[nodiscard]] std::size_t TailPoints(std::size_t originalPoints) const noexcept;
 

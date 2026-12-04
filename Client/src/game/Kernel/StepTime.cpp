@@ -158,16 +158,6 @@ int StepTime::FrameSteps(int perOriginalFrame) const noexcept
     return static_cast<int>(m_step * share / FrameShare.denominator - (m_step - 1) * share / FrameShare.denominator);
 }
 
-float StepTime::Phase() const noexcept
-{
-    if (AtTheOriginalRate())
-    {
-        return 0.0f;
-    }
-    const std::int64_t past = m_step * StepShare.numerator % StepShare.denominator;
-    return static_cast<float>(past) / static_cast<float>(StepShare.denominator);
-}
-
 std::size_t StepTime::TailPoints(std::size_t originalPoints) const noexcept
 {
     if (AtTheOriginalRate())

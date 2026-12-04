@@ -25,7 +25,6 @@
 #include "Kernel/ActorState.h"
 #include "Kernel/StepTime.h"
 #include "Actors/ActorPickingBox.h"
-#include "Actors/CharacterAnimation.h"
 #include "Actors/Drawing/CharacterCloth.h"
 #include "Models/SkinningBuffers.h"
 #include "Actors/Drawing/CharacterDrawing.h"
@@ -257,8 +256,6 @@ struct MonsterFrame
     // original reads the one another draw or the step left in the shared record.
     glm::vec3 modelOrigin{};
     MonstersState* monsters = nullptr;
-    // The body as it is posed: the step's, or at 60 ahead of it by the phase (ADR 0030).
-    Models::AnimationState body{};
 };
 
 void PublishMonsterPickingBox(MonsterFrame& frame, const glm::vec3& position)
@@ -333,7 +330,7 @@ Result PoseTheBody(MonsterFrame& frame, const Models::Skeleton& skeleton, const 
     std::vector<BoneTransform>& bones = frame.buffers.bones;
     bones.assign(skeleton.bones.size(), BoneTransform(0.0f));
     std::copy_n(actor.bodyPose.begin(), std::min(actor.bodyPose.size(), bones.size()), bones.begin());
-    if (!Models::PoseSkeleton(skeleton, frame.body, transform, actor.headTurn.angles, bones))
+    if (!Models::PoseSkeleton(skeleton, actor.animation, transform, actor.headTurn.angles, bones))
         return Core::Unexpected(std::format("0x4eb860: la pose del modelo {:#x} falló", actor.type));
     actor.bodyPose = bones;
     // 0x4eb8b3..0x4eb94c: frame/key in +0xa4/+0xa8 of the shared model; the 0x1f5's step reads the key (0x4fce92).
@@ -346,13 +343,12 @@ Result PoseTheBody(MonsterFrame& frame, const Models::Skeleton& skeleton, const 
     return {};
 }
 
-Actors::Drawing::DrawnObject BodyObjectOf(const MonsterFrame& frame, const Models::ObjectTransform& transform,
+Actors::Drawing::DrawnObject BodyObjectOf(const Kernel::ActorState& actor, const Models::ObjectTransform& transform,
                                           const ModelLight& light)
 {
-    const Kernel::ActorState& actor = frame.actor;
     Actors::Drawing::DrawnObject object;
     object.model = actor.type;
-    object.animation = frame.body;
+    object.animation = actor.animation;
     object.transform = transform;
     // +0x6c and +0x70 (the U and V): 0x511290 sets them to 0; 0x433b2f and the cases of 0x505de0 write them.
     object.state = Models::ObjectState{.blendMesh = static_cast<std::int16_t>(actor.dword64),
@@ -439,7 +435,7 @@ Result DrawTheBody(MonsterFrame& frame, const Models::Skeleton& skeleton, std::u
     if (frame.pass.dynamicLighting == nullptr)
         return Core::Unexpected<std::string>("0x5ffce0: falta el buffer dinámico de luz del terreno");
     const ModelLight light = ModelLightOf(actor, *frame.pass.dynamicLighting, frame.worldClock);
-    const Actors::Drawing::DrawnObject object = BodyObjectOf(frame, transform, light);
+    const Actors::Drawing::DrawnObject object = BodyObjectOf(actor, transform, light);
     if (mode == PoseMode::Outlined && (actor.flags78 & RiderFlag) == 0)
     {
         if (auto outlined = DrawTheBodyOutline(frame, object); !outlined.HasValue())
@@ -656,7 +652,7 @@ PosedBody PosedBodyOf(MonsterFrame& frame)
     PosedBody posed;
     Actors::Drawing::DrawnObject& object = posed.object;
     object.model = actor.type;
-    object.animation = frame.body;
+    object.animation = actor.animation;
     // The vertices of 0x5786f9c as the last 0x4ebc80 left them, with the record's origin (0x4ebeec): the shadow's
     // 0x60cf70 one (0x60d186, already on the floor) or, if it does not run (its guards, or 0x18e, 0x18f and 0xa8 to
     // 0xac), the one of 0x5ffdf0.
@@ -1550,7 +1546,6 @@ Core::Expected<void, std::string> DrawGameMonster(Render::ModelBatch& batch, con
                        .monsters = monsters};
     const auto slotIndex = static_cast<std::int32_t>(slot);
     frame.outline = slotIndex == pass.hovered || slotIndex == pass.targeted ? PoseMode::Outlined : PoseMode::Plain;
-    frame.body = Actors::DrawnBody(actor, *skeleton, world.Time());
     const std::uint16_t special = Actors::Drawing::WearsClothOnTheMesh(actor.word376) ? 0 : SpecialOf(actor.word376);
     if (auto body = DrawTheBody(frame, *skeleton, special, frame.outline); !body.HasValue())
         return body;

@@ -138,24 +138,6 @@ TEST(StepTimeTest, TheReferencesKeepTheirPatternPastThreeSeconds)
     EXPECT_EQ(frames, 64 * 50);
 }
 
-// ADR 0030: how far past its last 40 ms mark a step is, in original steps, for what is drawn ahead of the reference.
-TEST(StepTimeTest, ThePhaseIsTheShareOfAnOriginalStepPastTheLastMark)
-{
-    StepTime sixty(StepRate::Sixty);
-    EXPECT_EQ(sixty.Phase(), 0.0f);
-    std::vector<int> twelfths;
-    for (int step = 0; step < 24; ++step)
-    {
-        sixty.Advance();
-        twelfths.push_back(static_cast<int>(std::lround(sixty.Phase() * 12.0f)));
-        EXPECT_EQ(sixty.ReferenceStep(), twelfths.back() < 5) << step;
-    }
-    EXPECT_EQ(twelfths, (std::vector<int>{5, 10, 3, 8, 1, 6, 11, 4, 9, 2, 7, 0, 5, 10, 3, 8, 1, 6, 11, 4, 9, 2, 7, 0}));
-    StepTime original(StepRate::Original);
-    original.Advance();
-    EXPECT_EQ(original.Phase(), 0.0f);
-}
-
 // ADR 0030: the cloth's five steps per drawn frame (0x455190) spread over the draws at 60, as many in 3 s as in the
 // original's 64 frames.
 TEST(StepTimeTest, TheClothRuns320SubstepsInThreeSeconds)

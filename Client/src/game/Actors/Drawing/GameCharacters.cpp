@@ -1,6 +1,5 @@
 #include "Actors/Drawing/GameCharacters.h"
 #include "Actors/ActorName.h"
-#include "Actors/CharacterAnimation.h"
 #include "Maps/MapId.h"
 #include "Models/IModelLibrary.h"
 #include "Actors/CastleSiegeBlessing.h"
@@ -730,7 +729,6 @@ Core::Expected<void, std::string> DrawOne(Render::ModelBatch& batch, const Model
         return supported;
     const Maps::MapId map = world.CurrentMap();
     DrawnCharacter character = CharacterToDraw(actor, slot, cloth, pass, map);
-    character.body = DrawnBody(actor, *skeleton, world.Time());
     character.time = &world.Time();
     character.advanceCloth = originalFrame;
     if (auto dressed = DressTheCharacter(character, world, actor, pass, originalFrame); !dressed.HasValue())

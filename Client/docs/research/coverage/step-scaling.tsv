@@ -324,6 +324,7 @@ address	file	function	what	class	test
 0x52dcfe	game/Effects/GroundEffectDrawing.cpp	DrawFadingDecal	the 0x61d/1 decal's side per drawn frame	rate	-
 0x52dd7b	game/Effects/GroundEffectDrawing.cpp	DrawGrowingDecal	the 0x5d5 decal's side per drawn frame	rate	-
 0x52df00	game/Effects/GroundEffectDrawing.cpp	DrawColoredDecal	the 0x61e/7's turn per drawn frame	rate	-
+0x52d279	game/Effects/GameModelEffectDrawing.cpp	SpinTheItem	the 0xf4 item's spin per drawn frame	rate	GameSpecialModelEffectsTest.AtSixtyTheSpinningItemSpinsAsFastInTheSameTime
 0x52e010	game/Effects/GroundEffectDrawing.cpp	DrawColoredDecal	the 0x61e/6 and /8 shedding their /7 and /9 by their lives, looked at once per drawn frame	hidden-counter	-
 0x52dc20	game/Effects/GroundEffectFrame.cpp	GroundEffectFrame::Draw	the ground effects as the step left them on every draw, or replayed from the last original frame's copy between them	none	-
 0x50ccb5	game/Actors/Drawing/GameCharacters.cpp	HeroBodyColor	the own record's access for the hero's color, once per drawn frame	hidden-counter	-

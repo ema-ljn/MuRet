@@ -82,10 +82,11 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
     as in each frame of the original, never two or three piled up between the marks; the ones it makes only in the
     original's drawn frames or once (the full set's sparkles, the party's beams, the raven's attack, the monsters'
     attack beams, Kundun's rays; `JointState::madeInAnOriginalFrame`, `Kernel::MakingInAnOriginalFrame`) count it on
-    their own steps. A light an object's step draws
-    again in each step on the dynamic light (a fire's, a lamp's) takes a new intensity on the marks and goes to it a
-    step's share at a time (`Particles::FlickeringIntensity`), so it flickers at the original's rate without a jump in
-    every step, and so do the objects it lights.
+    their own steps. A light an object's step draws again in each step to flicker (a fire's, a lamp's or a torch's
+    on the dynamic light; a window's or a bonfire's stored light) takes a new level ten times a second, as Quake's
+    light styles do, and glides to it (`StepTime::FlickerTurn`, `StepTime::FlickerSoFar`,
+    `Particles::FlickeringIntensity`): a new level on every mark, crossed whole in 40 ms, shimmered at the display's
+    rate on the ground and on the objects it lights.
 
 ## Consequences
 

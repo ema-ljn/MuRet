@@ -569,6 +569,14 @@ float FlickeringLight(Crt::CrtRandom& random)
     return static_cast<float>(static_cast<double>(step) * static_cast<double>(Tenth));
 }
 
+// MuRet's (ADR 0030): a stored light the original draws again in every step, drawn by `draw` only when it takes its
+// next level, and glided to at 60.
+template <typename Draw> float StoredFlicker(Kernel::LightFlicker& flicker, const Kernel::StepTime& time, Draw draw)
+{
+    const float drawn = Particles::FlickersAgain(flicker, time) ? draw() : flicker.to;
+    return Particles::FlickeringIntensity(flicker, drawn, time);
+}
+
 // 0x604d8e: the blendMesh V (+0x70) with the clock, (−ftol(T) % 1000) · 0.001f (0x6b89c8): neg on the low dword, cdq
 // and signed idiv. Without a credited ftol (an infinite clock), nullopt.
 constexpr std::int32_t ScrollPeriod = 1000;
@@ -628,8 +636,8 @@ Core::Expected<void, std::string> StepLorenciaCases(Kernel::WorldObject& object,
         return Core::Unexpected(std::string("0x604d94: ftol del reloj del mundo fuera de lo acreditado"));
     case 0x75:
     case 0x7a:
-        if (Kernel::TimeOf(globals).ReferenceStep()) // 0x604db9
-            object.state.light = FlickeringLight(random);
+        object.state.light = StoredFlicker(object.flickers[0], Kernel::TimeOf(globals),
+                                           [&random] { return FlickeringLight(random); }); // 0x604db9
         return {};
     case 0x32:
     case 0x33:
@@ -680,9 +688,11 @@ Core::Expected<void, std::string> StepLorenciaCases(Kernel::WorldObject& object,
         {
             return emitted;
         }
-        if (object.type == 0x34 && Kernel::TimeOf(globals).ReferenceStep()) // 0x604f36
+        if (object.type == 0x34) // 0x604f36
         {
-            object.state.light = static_cast<float>(static_cast<double>(random.Next() % 6 + 4) * Tenth);
+            object.state.light =
+                StoredFlicker(object.flickers[1], Kernel::TimeOf(globals), [&random]
+                              { return static_cast<float>(static_cast<double>(random.Next() % 6 + 4) * Tenth); });
         }
         return {};
     }
@@ -701,8 +711,8 @@ Core::Expected<void, std::string> StepDeviasCases(Kernel::WorldObject& object, C
     switch (object.type)
     {
     case 0x4e:
-        if (Kernel::TimeOf(globals).ReferenceStep()) // 0x60508f
-            object.state.light = FlickeringLight(random);
+        object.state.light = StoredFlicker(object.flickers[0], Kernel::TimeOf(globals),
+                                           [&random] { return FlickeringLight(random); }); // 0x60508f
         return {};
     case 0x1e:
     case 0x42:

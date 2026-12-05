@@ -140,9 +140,9 @@ address	file	function	what	class	test
 0x604cb2	game/WorldObjects/WorldObjects.cpp	AdvanceTheObject	an object's animation per step	rate	WorldObjectsTest.AtSixtyAnObjectFadesInTheOriginalsTime
 0x605a2b	game/WorldObjects/WorldObjects.cpp	ApplyLoginStepCases	the red whirlpool's turn per step	rate	WorldObjectsTest.AtSixtyAWhirlpoolTurnsAsFarInTheSameTime
 0x6059f4	game/WorldObjects/WorldObjects.cpp	ApplyLoginStepCases	the dark whirlpool's turn per step	rate	WorldObjectsTest.AtSixtyAWhirlpoolTurnsAsFarInTheSameTime
-0x604db9	game/WorldObjects/WorldObjects.cpp	StepLorenciaCases	the windows' stored flicker rolls on the 40 ms marks	hidden-counter	WorldObjectsTest.AtSixtyAWindowFlickersOnceAnOriginalStep
-0x604f36	game/WorldObjects/WorldObjects.cpp	StepLorenciaCases	Bonfire01's stored light rolls on the 40 ms marks	hidden-counter	-
-0x60508f	game/WorldObjects/WorldObjects.cpp	StepDeviasCases	the 0x4e's stored flicker rolls on the 40 ms marks	hidden-counter	-
+0x604db9	game/WorldObjects/WorldObjects.cpp	StepLorenciaCases	the windows' stored flicker: a new one drawn on each flicker turn and glided to (0x52f4ad, 0x52f534)	stage	WorldObjectsTest.AtSixtyAWindowGlidesToTenFlickersASecond
+0x604f36	game/WorldObjects/WorldObjects.cpp	StepLorenciaCases	Bonfire01's stored light: a new one drawn on each flicker turn and glided to (0x52f4ad, 0x52f534)	stage	-
+0x60508f	game/WorldObjects/WorldObjects.cpp	StepDeviasCases	the 0x4e's stored flicker: a new one drawn on each flicker turn and glided to (0x52f4ad, 0x52f534)	stage	-
 0x605247	game/WorldObjects/WorldObjectStepServices.cpp	StepDeviasObjectDoor	a closing door's turn per step	rate	WorldObjectsTest.AtSixtyADoorClosesInTheOriginalsTime
 0x60525e	game/WorldObjects/WorldObjectStepServices.cpp	StepDeviasObjectDoor	a closing door's share of the way back per step	decay	WorldObjectsTest.AtSixtyADoorClosesInTheOriginalsTime
 0x425129	game/WorldObjects/WorldObjectStepServices.cpp	StepAidaObject	the Aida water's V scroll per step	rate	-
@@ -150,8 +150,8 @@ address	file	function	what	class	test
 0x4400e8	game/WorldObjects/WorldObjectStepServices.cpp	SwayTheTrialsObject	the 0x1b's sway added per step	rate	-
 0x52f4e4	game/Particles/ObjectFire.cpp	EmitObjectFire	a class 0 fire's particle, one step in two	chance	ObjectStepServicesTest.AtSixtyAFireThrowsAsManyParticlesASecond
 0x52f434	game/Particles/ObjectFire.cpp	EmitObjectFire	a class 1 or 2 fire's breath or smoke, one step in two	chance	-
-0x52f4ad	game/Particles/ObjectFire.cpp	FlickeringIntensity	a class 0 fire's warm light (and a lamp's, 0x604ee9 and 0x604f5c) takes the intensity drawn on the 40 ms marks	hidden-counter	ObjectStepServicesTest.AtSixtyEachFireOfTheBridgeGlidesBetweenItsFlickers
-0x52f534	game/Particles/ObjectFire.cpp	FlickeringIntensity	that light, on the dynamic light rebuilt every step, goes to the intensity drawn on the mark a step's share at a time	rate	ObjectStepServicesTest.AtSixtyAStreetLampGlidesBetweenItsFlickers
+0x52f4ad	game/Particles/ObjectFire.cpp	FlickersAgain	a light the original draws again in every step to flicker (a class 0 fire's warm light; the lamps, 0x604ee9 and 0x604f5c; the stored lights of the windows, of Bonfire01 and of Devias' 0x4e; the torches of Land of Trials, 0x440142, Crywolf, 0x430497, and Castle Siege, 0x42c904; Aida's glows, 0x42517c) takes the level drawn on each flicker turn: every step at 25, ten a second at 60	hidden-counter	ObjectStepServicesTest.AtSixtyEveryFlickeringObjectLightGlidesToTenLevelsASecond
+0x52f534	game/Particles/ObjectFire.cpp	FlickeringIntensity	that light goes from the level it showed on its last turn to the one it took there a sixth of the way in each step at 60	rate	StepTimeTest.AtSixtyAFlickerTakesTenLevelsASecondAndGlidesToEach
 0x604aee	game/Events/EventMapObjectStep.cpp	StepDevilSquarePrelude	Devil Square's flash, one step in 100 inside its window	chance	-
 0x60556e	game/MapScripts/Atlans/AtlansObjectStep.cpp	StepBubbles	the bubbles' phase and their emission on the 40 ms marks	hidden-counter	-
 0x604fb4	game/MapScripts/Dungeon/DungeonObjectStep.cpp	StepDungeonObject	the 0x34's falling stone, one step in three	chance	-

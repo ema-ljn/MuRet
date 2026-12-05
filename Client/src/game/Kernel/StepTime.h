@@ -74,6 +74,13 @@ public:
     // Whether this step crossed a 40 ms, or a 46.875 ms, mark of game time: what a hidden counter counts. Always at 25.
     [[nodiscard]] bool ReferenceStep() const noexcept;
     [[nodiscard]] bool ReferenceFrame() const noexcept;
+    // Whether a light the original draws again in every step to flicker (a fire's, a lamp's, a window's) takes the
+    // level drawn in this step: always at 25; at 60 every 100 ms, ten levels a second, so it does not shimmer at the
+    // display's rate.
+    [[nodiscard]] bool FlickerTurn() const noexcept;
+    // Where that light stands between the level it showed on its last turn and the one it took there: `to` at 25; at
+    // 60 a sixth of the way more in each step from the turn, that one included.
+    [[nodiscard]] float FlickerSoFar(float from, float to) const noexcept;
     // Whether the steps since the last draw crossed a 46.875 ms mark: the draw stands for one of the original's drawn
     // frames, for what the original emits, sounds or counts once per frame. Every draw is one at 25.
     [[nodiscard]] bool DrawnFrame() const noexcept;
@@ -96,6 +103,8 @@ private:
     }
     // The steps since the last 40 ms mark, that one included.
     [[nodiscard]] std::int64_t StepsSinceTheMark() const noexcept;
+    // The steps since the last flicker turn, that one included.
+    [[nodiscard]] std::int64_t StepsSinceTheFlicker() const noexcept;
 
     StepRate m_rate;
     // The steps since the time base started, from 1 after the first Advance, wrapping every ReferenceCycle.

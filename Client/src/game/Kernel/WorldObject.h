@@ -47,7 +47,7 @@ struct LightFlicker
     float shown = 0.0f;
     bool lit = false;
 };
-// The most flickering lights one object has: the bridge's two fires.
+// The most flickering lights one object has: the bridge's two fires, or a bonfire's fire and its stored light.
 inline constexpr std::size_t ObjectFlickers = 2;
 
 struct WorldObjectRegistration

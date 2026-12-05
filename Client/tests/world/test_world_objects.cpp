@@ -15,6 +15,7 @@
 
 #include <array>
 #include <bit>
+#include <cmath>
 #include <cstdint>
 #include <cstddef>
 #include <limits>
@@ -861,11 +862,26 @@ TEST(WorldObjectsTest, AtSixtyADoorClosesInTheOriginalsTime)
     EXPECT_GT(original.transform.position.x - door.copiedPosition.x, 30.0f);
 }
 
-TEST(WorldObjectsTest, AtSixtyAWindowFlickersOnceAnOriginalStep)
+// ADR 0030: at 60 a window's stored flicker draws its next level ten times a second and glides to it a sixth at a time.
+TEST(WorldObjectsTest, AtSixtyAWindowGlidesToTenFlickersASecond)
 {
-    const WorldObject window = Created(0x75, 100.0f, 100.0f, Lorencia).front();
+    constexpr int GlideSteps = 6;
+    constexpr float Widest = 0.3f;
+    constexpr float Rounding = 1e-5f;
+    WorldObject window = Created(0x75, 100.0f, 100.0f, Lorencia).front();
     Client::Crt::CrtRandom random(7);
-    static_cast<void>(SteppedFor(window, Lorencia, StepRate::Sixty, 25, random));
-    EXPECT_EQ(random.State(), SevenAfter(25).State());
+    StepTime time(StepRate::Sixty);
+    const Client::Kernel::ObjectStepGlobals globals{.time = &time};
+    std::vector<float> lights;
+    for (int step = 0; step < static_cast<int>(StepRate::Sixty); ++step)
+    {
+        time.Advance();
+        ASSERT_TRUE(
+            Client::WorldObjects::StepWorldObjectChecked(window, Lorencia, nullptr, random, globals).HasValue());
+        lights.push_back(window.state.light);
+    }
+    EXPECT_EQ(random.State(), SevenAfter(10).State());
+    for (std::size_t step = 1; step < lights.size(); ++step)
+        EXPECT_LE(std::abs(lights[step] - lights[step - 1]), Widest / GlideSteps + Rounding) << step;
 }
 } // namespace

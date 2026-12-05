@@ -347,6 +347,35 @@ TEST(StepTimeTest, TheShareSinceTheMarkIsNoneAtTheOriginalPaceAndGrowsFiveTwelft
     }
 }
 
+// A light the original draws again in every step to flicker takes each draw whole at 25, bit for bit.
+TEST(StepTimeTest, AFlickerTakesEveryLevelWholeAtTheOriginalPace)
+{
+    StepTime original(StepRate::Original);
+    for (int step = 0; step < static_cast<int>(StepRate::Original); ++step)
+    {
+        original.Advance();
+        EXPECT_TRUE(original.FlickerTurn());
+        EXPECT_EQ(original.FlickerSoFar(0.6f, 1.1f), 1.1f);
+    }
+}
+
+// ADR 0030: at 60 a flickering light takes its next level ten times a second (every 100 ms, as Quake's light styles)
+// and glides to it a sixth at a time, so it does not shimmer at the display's rate.
+TEST(StepTimeTest, AtSixtyAFlickerTakesTenLevelsASecondAndGlidesToEach)
+{
+    constexpr int GlideSteps = 6;
+    StepTime sixty(StepRate::Sixty);
+    int turns = 0;
+    for (int step = 0; step < static_cast<int>(StepRate::Sixty); ++step)
+    {
+        sixty.Advance();
+        turns += sixty.FlickerTurn() ? 1 : 0;
+        EXPECT_EQ(sixty.FlickerTurn(), step % GlideSteps == 0) << step;
+        EXPECT_FLOAT_EQ(sixty.FlickerSoFar(0.0f, 6.0f), static_cast<float>(step % GlideSteps + 1)) << step;
+    }
+    EXPECT_EQ(turns, 10);
+}
+
 TEST(StepTimeTest, TheDefaultIsTheOriginalRate)
 {
     const StepTime time;

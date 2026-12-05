@@ -29,9 +29,13 @@ namespace Client::Particles
 [[nodiscard]] glm::vec3 WarmLight(float intensity, float green, float blue);
 
 // MuRet's (ADR 0030): the intensity a light the original draws again in each 40 ms step shows in this step. `drawn` at
-// 25; at 60 it goes from what it showed on the last mark to the one drawn there, a step's share at a time.
-[[nodiscard]] GAME_API float FlickeringIntensity(Kernel::LightFlicker& flicker, std::int32_t drawn,
+// 25; at 60 it goes from what it showed on its last flicker turn (Kernel::StepTime::FlickerTurn) to the one drawn
+// there, a sixth of the way in each step.
+[[nodiscard]] GAME_API float FlickeringIntensity(Kernel::LightFlicker& flicker, float drawn,
                                                  const Kernel::StepTime& time);
+// Whether FlickeringIntensity takes `drawn` in this step: on a flicker turn, or the first time the light is lit. A
+// light only stored, and not added again in every step, draws its next level only then.
+[[nodiscard]] GAME_API bool FlickersAgain(const Kernel::LightFlicker& flicker, const Kernel::StepTime& time);
 
 // 0x52f360: class 0 flame/light, 1 smoke/0 and 2 smoke/2. The offset rotates without applying the scale.
 // Keeps the RNG prefix and the earlier emissions if a borrowed destination is missing. Class 0's light flickers with

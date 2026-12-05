@@ -167,7 +167,7 @@ that is not needed its own answer. This is the list as of PR #712.
 | Is made by a character's draw in every draw (the wing beams `0x614/14`, `0x613/4`; the monsters' links) | 1 to 3 sets piled up between marks, a flicker | they count their life in every step, so one set shows per draw (`JointState::madeByTheDraw`) |
 | Is made by the draw once per drawn frame or once (the set's sparkles, the party's beams `0x50fa1c`, Kundun's rays `0x43f1a6`) | they lived 2.4 times less | they count their life on their own steps (`Kernel::MakingInAnOriginalFrame`) |
 | Leaves sprites or a ground light for one frame (Power Slash's glow, `0x522bd2`) or makes particles (the Energy Ball, `0x52ac16`) | they showed in 25 of 60 draws, a blink | the effect keeps what its step left and leaves it again in each step, moved with it (`Particles::StepEmissions`) |
-| Rolls a new light intensity every step (the bridge's fires, `0x52f4ad`; street lamps) | a 60 Hz flicker on the ground and the flags | a new intensity on the marks, glided toward (`Particles::FlickeringIntensity`) |
+| Rolls a new light intensity every step (the bridge's fires, `0x52f4ad`; street lamps, windows, torches) | a 60 Hz flicker on the ground and the flags; glided toward a new level on each mark, it still shimmered | ten new levels a second, as Quake's light styles, glided toward (`StepTime::FlickerTurn`, `Particles::FlickeringIntensity`) |
 | Mutates something in the draw ("spin 30 degrees", `0x52d279`) | spun 2.8 times faster | the per-draw amount takes `kf` (`StepTime::FrameRate`) |
 | Scrolls with a clock (the fountain's water, `0x603011`) | scrolled only on drawn frames | evaluated in every draw |
 | Lives one step and is made again by its joint each step (Evil Spirit's laser `0xd0`, released at the joint's place, `0x539a48`) | the beam stood where its mark left it while its spirit flew on | it stands where the joint is drawn and goes on with it up to the next mark (`JointState::releasedForAStep`, `Joints::KeepWhatTheyReleasedOnThem`) |
@@ -288,7 +288,9 @@ times each script runs, so every count of steps or frames has to be found and co
    (sparks, flicker). Then smoothing an effect never changes gameplay, and a cosmetic change never desyncs a test.
 7. **Trails with times.** A tail stores timestamped points; the draw takes the emitter's drawn position as its head and
    samples the points by time. A step that adds 12 points at once, or redraws the whole path, is then just data.
-8. **Flicker as a function of time.** A light's intensity from noise over time, not a new roll per frame.
+8. **Flicker as a function of time.** A light's intensity from noise over time, not a new roll per frame. Quake's
+   light styles step their pattern ten times a second (`cl.time * 10`), Doom's fire flicker takes a new level every 4
+   of its 35 tics, and MuRet at 60 takes ten levels a second and glides between them (`StepTime::FlickerTurn`).
 9. **State in per-second units.** Speeds per second, decays per second (`f^(dt / step)`), chances per second
    (`1 − (1 − p)^(dt / step)`). MuRet's conversion classes are the recipe for porting each of MU's per-step amounts to
    these units: the class says which formula applies.

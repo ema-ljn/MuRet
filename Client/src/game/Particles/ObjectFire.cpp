@@ -11,7 +11,6 @@
 
 #include <glm/ext/vector_float3.hpp>
 
-#include <algorithm>
 #include <bit>
 #include <cstdint>
 #include <format>
@@ -81,7 +80,9 @@ Core::Expected<void, std::string> EmitFire(std::int32_t fireClass, const glm::ve
             }
         }
         const glm::vec3 shown =
-            flicker != nullptr ? WarmLight(FlickeringIntensity(*flicker, intensity, time), WarmGreen, FireBlue) : light;
+            flicker != nullptr
+                ? WarmLight(FlickeringIntensity(*flicker, static_cast<float>(intensity), time), WarmGreen, FireBlue)
+                : light;
         return Terrain::AddDynamicLight(globals.dynamicLighting, position, shown, FireRadius, "0x52f534");
     }
     if ((fireClass == 1 || fireClass == 2) && time.Chance(2, random.Next())) // 0x52f434, 0x52f473
@@ -106,18 +107,21 @@ glm::vec3 WarmLight(std::int32_t intensity, float green, float blue)
     return WarmLight(static_cast<float>(intensity), green, blue);
 }
 
-float FlickeringIntensity(Kernel::LightFlicker& flicker, std::int32_t drawn, const Kernel::StepTime& time)
+float FlickeringIntensity(Kernel::LightFlicker& flicker, float drawn, const Kernel::StepTime& time)
 {
-    const auto target = static_cast<float>(drawn);
-    if (time.ReferenceStep() || !flicker.lit) // 0x52f4ad
+    if (FlickersAgain(flicker, time))
     {
-        flicker.from = flicker.lit ? flicker.shown : target;
-        flicker.to = target;
+        flicker.from = flicker.lit ? flicker.shown : drawn;
+        flicker.to = drawn;
         flicker.lit = true;
     }
-    const auto [low, high] = std::minmax(flicker.from, flicker.to);
-    flicker.shown = std::clamp(time.SpreadSoFar(flicker.from, flicker.to), low, high); // 0x52f534
+    flicker.shown = time.FlickerSoFar(flicker.from, flicker.to); // 0x52f534
     return flicker.shown;
+}
+
+bool FlickersAgain(const Kernel::LightFlicker& flicker, const Kernel::StepTime& time)
+{
+    return time.FlickerTurn() || !flicker.lit; // 0x52f4ad
 }
 
 Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const Kernel::WorldObject& object,

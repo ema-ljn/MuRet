@@ -39,6 +39,11 @@ static_assert(FrameShare.numerator == 16 && FrameShare.denominator == 45);
 constexpr std::int64_t ReferenceCycle = 180;
 static_assert(ReferenceCycle % StepShare.denominator == 0 && ReferenceCycle % FrameShare.denominator == 0);
 
+// At 60, a flickering light's next level every 6 steps: 100 ms, ten a second, as Quake's light styles (Doom's fire
+// flicker takes one every 4 of its 35 tics).
+constexpr std::int64_t FlickerSteps = 6;
+static_assert(ReferenceCycle % FlickerSteps == 0);
+
 // rand() (0x69fd70) gives 0 to 0x7fff.
 constexpr std::int64_t RandomValues = 0x8000;
 // Newton's method from at most twice the root, for a degree up to 45, settles within 40 steps.
@@ -202,6 +207,23 @@ bool StepTime::Chance(int oneIn, std::int32_t draw) const noexcept
 bool StepTime::ReferenceStep() const noexcept
 {
     return AtTheOriginalRate() || Crossed(m_step, StepShare.numerator, StepShare.denominator);
+}
+
+bool StepTime::FlickerTurn() const noexcept
+{
+    return AtTheOriginalRate() || StepsSinceTheFlicker() == 1;
+}
+
+float StepTime::FlickerSoFar(float from, float to) const noexcept
+{
+    return AtTheOriginalRate()
+               ? to
+               : from + (to - from) * (static_cast<float>(StepsSinceTheFlicker()) / static_cast<float>(FlickerSteps));
+}
+
+std::int64_t StepTime::StepsSinceTheFlicker() const noexcept
+{
+    return (m_step + FlickerSteps - 1) % FlickerSteps + 1;
 }
 
 bool StepTime::ReferenceFrame() const noexcept

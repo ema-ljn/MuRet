@@ -5,11 +5,11 @@ class through Kernel::StepTime. The audit lists each place, one row per amount, 
 Client/src), function, what, class and test. The classes:
 
     rate             an amount or a time added per step or per drawn frame: Rate, FrameRate, EvenFrameSteps, Length,
-                     Spread, SpreadSoFar, and SinceTheMark for a place a step's own life puts it
+                     Spread, SpreadSoFar, SinceTheMark for a place a step's own life puts it, and FlickerSoFar
     decay            a factor applied per step or per drawn frame: Decay, FrameDecay
     chance           a rand() roll per step: Chance
     hidden-counter   something that runs on the original's 40 ms or 46.875 ms marks: ReferenceStep, ReferenceFrame,
-                     and DrawnFrame for what a draw emits, sounds or counts once per drawn frame
+                     DrawnFrame for what a draw emits, sounds or counts once per drawn frame, and FlickerTurn
     visible-counter  a counter people see, kept as a float that advances by Rate
     tail             a buffer of one point per step: TailPoints
     stage            a stage or a branch whose amounts are rows of their own
@@ -53,7 +53,7 @@ FRAME_COUNT = re.compile(r'\b(?:frames|originalFrames)\s*(?:==|!=|>=?|<=?)\s*0\b
 CONDITION = re.compile(r'\bif\s*\(|\?|&&|\|\||![\s\w.>-]*\boriginalFrame\b')
 CALL = re.compile(r'(?:\b\w*[tT]ime\b|\b\w*Time\w*\([^()]*\))\s*(?:\.|->)\s*(?:Rate|FrameRate|Decay|FrameDecay|Chance'
                   r'|ReferenceStep|ReferenceFrame|DrawnFrame|EvenFrameSteps|TailPoints|Approach|FrameApproach'
-                  r'|Whole|Length|Spread|SpreadSoFar|SinceTheMark)\s*\(')
+                  r'|Whole|Length|Spread|SpreadSoFar|SinceTheMark|FlickerTurn|FlickerSoFar)\s*\(')
 CITATION = re.compile(r'//.*?\b(0x[0-9a-f]+)\b')
 PACE_QUESTION = re.compile(r'\bStepsPerSecond\(\)\s*[!=]=')
 COMPOSITION = re.compile(r'^(?:app/|game/Scenes/)')

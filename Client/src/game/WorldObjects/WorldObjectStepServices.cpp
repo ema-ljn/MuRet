@@ -101,9 +101,9 @@ Core::Expected<void, std::string> StepObjectLamp(Kernel::WorldObject& object, Cr
 {
     const bool candle = object.type == 0x96;
     const int intensity = (random.Next() & (candle ? 3 : 1)) + (candle ? 3 : 6);
-    const glm::vec3 light =
-        Particles::WarmLight(Particles::FlickeringIntensity(object.flickers[0], intensity, Kernel::TimeOf(globals)),
-                             candle ? WarmGreen : LampGreen, candle ? CandleBlue : WarmGreen);
+    const glm::vec3 light = Particles::WarmLight(
+        Particles::FlickeringIntensity(object.flickers[0], static_cast<float>(intensity), Kernel::TimeOf(globals)),
+        candle ? WarmGreen : LampGreen, candle ? CandleBlue : WarmGreen);
     return AddObjectLight(globals, object.transform.position, light, LampRadius, "0x605718");
 }
 
@@ -181,7 +181,10 @@ Core::Expected<void, std::string> StepAidaObject(Kernel::WorldObject& object, Cr
     case 0x47:
     {
         // 0x425137/0x425186: the draw times 0.01 stays in the x87; each channel is stored from its sum.
-        const double base = static_cast<double>(random.Next() % LightSpan) * Hundredth;
+        const auto drawn = static_cast<float>(random.Next() % LightSpan);
+        const double base =
+            static_cast<double>(Particles::FlickeringIntensity(object.flickers[0], drawn, Kernel::TimeOf(globals))) *
+            Hundredth;
         const bool green = object.type == 0x1e;
         const float first = static_cast<float>(base + (green ? GreenLow : RedHigh));
         const float second = static_cast<float>(base + (green ? GreenHigh : RedLow));
@@ -283,7 +286,10 @@ Core::Expected<void, std::string> LightTheTrialsTorch(Kernel::WorldObject& objec
     constexpr int TorchMask = 3, TorchBase = 3;
     constexpr std::int32_t TorchRadius = 3;
     // 0x4400f0..0x44013f: ((rand() & 3) + 3) · 0.1f stays in the x87 for the three channels.
-    const double level = static_cast<double>((random.Next() & TorchMask) + TorchBase) * TorchStep;
+    const auto drawn = static_cast<float>((random.Next() & TorchMask) + TorchBase);
+    const double level =
+        static_cast<double>(Particles::FlickeringIntensity(object.flickers[0], drawn, Kernel::TimeOf(globals))) *
+        TorchStep;
     const glm::vec3 light(static_cast<float>(level * TorchRed), static_cast<float>(level * TorchGreen),
                           static_cast<float>(level * TorchStep));
     if (auto added = AddObjectLight(globals, object.transform.position, light, TorchRadius, "0x440142");

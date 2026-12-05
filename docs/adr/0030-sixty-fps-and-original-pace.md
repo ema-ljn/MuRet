@@ -96,3 +96,6 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
 - **Pinned by:** `CommandLineTest.PacingTakesOriginalAndSmooth`, `CommandLineTest.PacingKeepsTheOldNames`,
   `CommandLineTest.TheHelpCallsSmoothExperimental` and `ConfigTest.PacingOriginalNeedsVSyncOff` from the first task;
   the plan names the tests of the loop, the time base, the audit and the equal-time comparisons of the later tasks.
+- **Background:** [frame rate and time](../engine/2026-12-05-frame-rate-and-time.md) explains the original's three
+  rhythms, what runs at 60 and what runs through the own steps, the effects each mechanism above answers, and what
+  Doom, Quake, Half-Life and engines such as Godot teach for a future engine.

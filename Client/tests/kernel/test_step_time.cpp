@@ -330,6 +330,23 @@ TEST(StepTimeTest, ASpreadChangeSoFarTakesTheStepsSinceTheMark)
     }
 }
 
+// The share of a 40 ms step the time base has gone past its last mark: none at 25; at 60 5/12 more in each step, one
+// whole less on each mark (the marks fall on steps 3, 5 and 8), so a place the original takes once per step can be
+// taken at the moment each step stands for.
+TEST(StepTimeTest, TheShareSinceTheMarkIsNoneAtTheOriginalPaceAndGrowsFiveTwelfthsAStepAtSixty)
+{
+    StepTime original(StepRate::Original);
+    original.Advance();
+    EXPECT_EQ(original.SinceTheMark(), 0.0f);
+    StepTime sixty(StepRate::Sixty);
+    EXPECT_EQ(sixty.SinceTheMark(), 0.0f);
+    for (const float twelfths : {5.0f, 10.0f, 3.0f, 8.0f, 1.0f, 6.0f, 11.0f, 4.0f})
+    {
+        sixty.Advance();
+        EXPECT_FLOAT_EQ(sixty.SinceTheMark(), twelfths / 12.0f);
+    }
+}
+
 TEST(StepTimeTest, TheDefaultIsTheOriginalRate)
 {
     const StepTime time;

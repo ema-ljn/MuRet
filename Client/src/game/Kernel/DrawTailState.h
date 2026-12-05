@@ -97,6 +97,9 @@ struct JointState
     StepChange stepChange{};
     // MuRet's own (ADR 0030): an actor's draw made it, and at 60 makes it again in every draw (Joints/JointPace.h).
     bool madeByTheDraw = false;
+    // MuRet's own (ADR 0030): a draw made it only in one of the original's drawn frames (StepTime::DrawnFrame), as
+    // often as the original, so it is not one that the draw makes again in every draw.
+    bool madeInAnOriginalFrame = false;
     // MuRet's own (ADR 0030): whether the last own step moved the tail on by one stretch, and the stretch it dropped
     // off the end when the tail was full, for what the draw shows of the tail at 60 (Joints/JointPace.h, FlowingTail).
     bool tailMovedOn = false;

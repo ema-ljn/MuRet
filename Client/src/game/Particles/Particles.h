@@ -425,4 +425,9 @@ StepParticlesChecked(Particles& particles, Crt::CrtRandom& random, std::referenc
                      const ParticleOwnerBones& ownerBones, const std::function<void(Audio::SoundId)>& sound,
                      const ParticleOwnerStates& ownerStates = {}, FrameSprites* sprites = nullptr);
 
+// MuRet's (ADR 0030): a turning orbit 60f/0, /3 or /4 where it stands `sinceTheMark` of an original step after its last
+// own step: on its circle (0x5471bd) at the life it would have then; at 0, where that step left it. Any other particle
+// stays as it is, and so does an orbit the trigonometry rejects.
+GAME_API void PlaceTheOrbit(Particle& particle, float sinceTheMark, IParticleTrigonometry& trigonometry);
+
 } // namespace Client::Particles

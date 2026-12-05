@@ -16,7 +16,9 @@
 #include "Kernel/JointRequest.h"
 #include "Kernel/LoopTiming.h"
 #include "Kernel/StepTime.h"
+#include "Particles/ParticleOwner.h"
 #include "Particles/Particles.h"
+#include "Particles/PortableParticleTrigonometry.h"
 #include "Particles/Sprites.h"
 #include "Render/ModelBatch.h"
 #include "Render/ModelVertex.h"
@@ -26,6 +28,7 @@
 
 #include <gtest/gtest.h>
 
+#include <glm/ext/vector_float2.hpp>
 #include <glm/ext/vector_float3.hpp>
 #include <glm/geometric.hpp>
 
@@ -569,5 +572,128 @@ TEST(SixtyFpsEffectsTest, ALevelUpRingGrowsInEveryStep)
     ASSERT_TRUE(death.has_value());
     ASSERT_GT(grows.count, 1);
     EXPECT_EQ(grows.count, grows.span);
+}
+
+// 0x510339: the full set's orbit 0x60f/0, born at the hero with the scale 0.19f.
+std::optional<std::size_t> CreateSetOrbit(PaceRun& run)
+{
+    constexpr float SetOrbitScale = 0.19f;
+    static constexpr float Clock = 0.0f;
+    const Client::Kernel::ActorState& hero = run.Hero();
+    Client::Particles::PortableParticleTrigonometry trigonometry;
+    const auto created = run.World().Particles().CreateChecked(
+        {Client::Particles::OrbitParticle, hero.position, hero.angles, hero.light, 0, SetOrbitScale}, std::cref(Clock),
+        run.Random(), 0, trigonometry,
+        Client::Particles::ParticleOwner{Client::Particles::ParticleOwnerKind::Actor, run.World().HeroIndex()});
+    EXPECT_TRUE(created.HasValue());
+    return created.HasValue() ? created.Value() : std::nullopt;
+}
+
+// 0x5471bd: the set's orbit turns a tenth of a radian a 40 ms step on a circle of 40 around where it was born, and the
+// draw (0x548550) shows it once its life is below 60. At 60 it shows on that circle from its first draw, turning the
+// same arc in every step, not flying out from the center or chasing the circle between the marks.
+TEST(SixtyFpsEffectsTest, ASetOrbitTurnsOnItsCircleTheSameArcInEveryStep)
+{
+    constexpr float Radius = 40.0f;
+    constexpr float CircleTolerance = 0.01f;
+    constexpr float EvenTolerance = 0.01f;
+    const auto run = std::make_unique<PaceRun>(StepRate::Sixty);
+    run->Enter(Lorencia, FieldX, FieldY);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    const auto slot = CreateSetOrbit(*run);
+    ASSERT_TRUE(slot.has_value());
+    float farthestOff = 0.0f;
+    float shortestArc = std::numeric_limits<float>::max();
+    float longestArc = 0.0f;
+    std::optional<glm::vec2> last;
+    const auto death = run->RunUntil(
+        [&]()
+        {
+            const Client::Particles::Particle& orbit = run->World().Particles().All()[*slot];
+            if (!orbit.alive)
+                return true;
+            if (orbit.life == Client::Particles::OrbitLife)
+                return false;
+            const glm::vec2 place(orbit.position);
+            farthestOff = std::max(farthestOff, std::abs(glm::distance(place, glm::vec2(orbit.start)) - Radius));
+            if (last.has_value())
+            {
+                shortestArc = std::min(shortestArc, glm::distance(place, *last));
+                longestArc = std::max(longestArc, glm::distance(place, *last));
+            }
+            last = place;
+            return false;
+        },
+        Lifetime);
+    ASSERT_TRUE(death.has_value());
+    ASSERT_GT(longestArc, 0.0f);
+    EXPECT_LT(farthestOff, CircleTolerance);
+    EXPECT_LT(longestArc - shortestArc, EvenTolerance);
+}
+
+// 0x51037c: the +11 set's sparkle 0x60f/0 of width 10, owned by the hero and turning around it, its target.
+std::optional<std::size_t> CreateSetSparkle(PaceRun& run)
+{
+    constexpr std::int32_t SparkleJoint = 0x60f;
+    constexpr float SparkleWidth = 10.0f;
+    glm::vec3 at = run.Hero().position;
+    glm::vec3 angles = run.Hero().angles;
+    const Client::Kernel::JointRequest request{.type = SparkleJoint,
+                                               .firstPosition = at,
+                                               .secondPosition = at,
+                                               .angles = angles,
+                                               .subtype = 0,
+                                               .ownerContext = &run.Hero(),
+                                               .scale = SparkleWidth,
+                                               .key = -1,
+                                               .skill = 0,
+                                               .skillSerial = 0,
+                                               .target = -1};
+    const auto created = Client::Joints::CreateFaunaJoint(run.World().DrawTail().joints, request, run.Random());
+    EXPECT_TRUE(created.HasValue()) << created.Error();
+    return created.HasValue() ? created.Value() : std::nullopt;
+}
+
+// 0x53b239: the set's sparkle turns a tenth of a radian a 40 ms step on a circle of its speed, 40, around its target.
+// At 60 it turns on that circle from its first own step on, the same arc in every step, not chasing it between the
+// marks.
+TEST(SixtyFpsEffectsTest, ASetSparkleTurnsOnItsCircleTheSameArcInEveryStep)
+{
+    constexpr float CircleTolerance = 0.01f;
+    constexpr float EvenTolerance = 0.01f;
+    constexpr std::int32_t BornLife = 100;
+    const auto run = std::make_unique<PaceRun>(StepRate::Sixty);
+    run->Enter(Lorencia, FieldX, FieldY);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    const auto slot = CreateSetSparkle(*run);
+    ASSERT_TRUE(slot.has_value());
+    float farthestOff = 0.0f;
+    float shortestArc = std::numeric_limits<float>::max();
+    float longestArc = 0.0f;
+    std::optional<glm::vec2> last;
+    const auto death = run->RunUntil(
+        [&]()
+        {
+            const Client::Kernel::JointState& sparkle = run->World().DrawTail().joints[*slot];
+            if (!sparkle.alive)
+                return true;
+            if (sparkle.life == BornLife)
+                return false;
+            const glm::vec2 place(sparkle.position);
+            farthestOff = std::max(farthestOff,
+                                   std::abs(glm::distance(place, glm::vec2(sparkle.targetPosition)) - sparkle.speed));
+            if (last.has_value())
+            {
+                shortestArc = std::min(shortestArc, glm::distance(place, *last));
+                longestArc = std::max(longestArc, glm::distance(place, *last));
+            }
+            last = place;
+            return false;
+        },
+        Lifetime);
+    ASSERT_TRUE(death.has_value());
+    ASSERT_GT(longestArc, 0.0f);
+    EXPECT_LT(farthestOff, CircleTolerance);
+    EXPECT_LT(longestArc - shortestArc, EvenTolerance);
 }
 } // namespace

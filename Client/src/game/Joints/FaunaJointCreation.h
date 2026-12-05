@@ -8,6 +8,8 @@
 #include "Particles/StepEmissions.h"
 #include "Audio/SoundId.h"
 
+#include <glm/ext/vector_float2.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -104,4 +106,9 @@ StepJoints(std::span<Kernel::JointState> joints, Crt::CrtRandom& random, Models:
            Effects::ModelEffects* effects = nullptr, const Kernel::ActorState* hero = nullptr,
            Kernel::WorldState* world = nullptr, const JointKernels::VolleyServices* volley = nullptr,
            const Models::IModelLibrary* models = nullptr, std::span<Particles::StepEmissions> emissions = {});
+
+// MuRet's (ADR 0030): where a turning sparkle 60f/0, /0xa or /0x12 stands `sinceTheMark` of an original step after its
+// own step (0x53b239), which left its life one lower: on its circle around the target, at the life and the radius it
+// has then. nullopt for any other joint and for an argument the math profile rejects.
+[[nodiscard]] GAME_API std::optional<glm::vec2> SparklePlace(const Kernel::JointState& joint, float sinceTheMark);
 } // namespace Client::Joints

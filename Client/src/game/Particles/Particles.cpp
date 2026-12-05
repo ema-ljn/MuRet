@@ -1910,10 +1910,33 @@ Core::Expected<void, ParticleError> FallTheSetOrbit(Particle& particle, const Pa
     return {};
 }
 
+double OrbitArgumentAt(double life, const Particle& particle)
+{
+    const double phase = life + static_cast<double>(particle.velocity.x);
+    return phase * static_cast<double>(OrbitPhase);
+}
+
 double OrbitArgument(const Particle& particle)
 {
-    const double phase = static_cast<double>(particle.life) + static_cast<double>(particle.velocity.x);
-    return phase * static_cast<double>(OrbitPhase);
+    return OrbitArgumentAt(static_cast<double>(particle.life), particle);
+}
+
+Core::Expected<void, ParticleError> TurnOnTheCircle(Particle& particle, double argument,
+                                                    IParticleTrigonometry& trigonometry)
+{
+    const auto sine = trigonometry.SineProductPC53(argument, OrbitRadius);
+    if (!sine.HasValue())
+    {
+        return Core::Unexpected(sine.Error());
+    }
+    particle.position.x = F32(sine.Value() + static_cast<double>(particle.start.x));
+    const auto cosine = trigonometry.CosineProductPC53(argument, OrbitRadius);
+    if (!cosine.HasValue())
+    {
+        return Core::Unexpected(cosine.Error());
+    }
+    particle.position.y = F32(static_cast<double>(particle.start.y) - cosine.Value());
+    return {};
 }
 
 Core::Expected<void, ParticleError> ContinueOrbitCreation(Particle& particle, float temporaryX, double retainedY,
@@ -1998,19 +2021,10 @@ Core::Expected<void, ParticleError> StepTheOrbit(Particle& particle, IParticleTr
         }
         return {};
     }
-    const double argument = OrbitArgument(particle);
-    const auto sine = trigonometry.SineProductPC53(argument, OrbitRadius);
-    if (!sine.HasValue())
+    if (auto turned = TurnOnTheCircle(particle, OrbitArgument(particle), trigonometry); !turned.HasValue())
     {
-        return Core::Unexpected(sine.Error());
+        return turned;
     }
-    particle.position.x = F32(sine.Value() + static_cast<double>(particle.start.x));
-    const auto cosine = trigonometry.CosineProductPC53(argument, OrbitRadius);
-    if (!cosine.HasValue())
-    {
-        return Core::Unexpected(cosine.Error());
-    }
-    particle.position.y = F32(static_cast<double>(particle.start.y) - cosine.Value());
     const double rise = particle.verticalSpeed;
     const bool falling = particle.subtype == 5;
     particle.position.z = F32((falling ? -rise : rise) + static_cast<double>(particle.position.z));
@@ -3154,5 +3168,17 @@ std::optional<ParticleError> StepParticles(Particles& particles, Crt::CrtRandom&
 {
     const auto stepped = StepParticlesChecked(particles, random);
     return stepped.HasValue() ? std::nullopt : std::optional(stepped.Error());
+}
+
+void PlaceTheOrbit(Particle& particle, float sinceTheMark, IParticleTrigonometry& trigonometry)
+{
+    const bool turns = particle.subtype == SetOrbitSubtype || particle.subtype == OrbitSubtype ||
+                       particle.subtype == TorchOrbitSubtype;
+    if (!particle.alive || particle.type != OrbitParticle || !turns)
+        return;
+    const glm::vec3 spread = particle.position;
+    const double life = static_cast<double>(particle.life) - static_cast<double>(sinceTheMark);
+    if (!TurnOnTheCircle(particle, OrbitArgumentAt(life, particle), trigonometry).HasValue())
+        particle.position = spread;
 }
 } // namespace Client::Particles

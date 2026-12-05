@@ -47,7 +47,9 @@ GAME_API void GoOnWithTheOwnSteps(std::span<Kernel::JointState> joints, const Ke
 
 // What an actor's draw makes (the wings' beams, the monsters' links), it makes in every draw at 60, as the original
 // makes it in every frame: each one counts its life on every step, so it lives as many draws as it lives frames in the
-// original, and the sets never pile up between two marks. At 25 every step is a mark and nothing changes.
+// original, and the sets never pile up between two marks. What it makes only in the original's drawn frames (the full
+// set's sparkles, JointState::madeInAnOriginalFrame) it makes as often as the original, and counts its life on its own
+// steps. At 25 every step is a mark and nothing changes.
 [[nodiscard]] GAME_API std::vector<bool> AliveBeforeTheDraw(std::span<const Kernel::JointState> joints);
 GAME_API void MarkWhatTheDrawMade(std::span<Kernel::JointState> joints, const std::vector<bool>& aliveBefore);
 

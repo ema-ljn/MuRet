@@ -53,6 +53,10 @@ public:
     // `before` to `after`: `after` at 25; at 60 its 5/12 on the mark and 5/12 more in each step after it, as Spread and
     // Rate take what they spread.
     [[nodiscard]] float SpreadSoFar(float before, float after) const noexcept;
+    // The share of an original step the time base has gone past its last 40 ms mark: 0 at 25; at 60 5/12 more in each
+    // step and one whole less on each mark, so a place the original's own step takes on the mark can be taken where
+    // each step stands in time.
+    [[nodiscard]] float SinceTheMark() const noexcept;
     // A share of the gap to a target closed once per original step (an alpha's 0.1, a slide's): the share itself at 25;
     // at 60 1 − (1 − share)^(5/12), so the remainder after the same time is the original's.
     [[nodiscard]] float Approach(float share) const noexcept;

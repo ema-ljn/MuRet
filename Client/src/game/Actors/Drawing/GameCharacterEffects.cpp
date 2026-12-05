@@ -231,7 +231,7 @@ struct Tail
     }
 
     // 0x530860(type, position, position, angles, subtype, character, width, key, skill, 0, −1) on the character. With
-    // the joints full it neither creates nor draws rand().
+    // the joints full it neither creates nor draws rand(). Only the full set calls it, in the original's frames.
     [[nodiscard]] Result Joint(std::string_view call, std::int32_t type, std::int32_t subtype, float width,
                                std::int32_t key, std::int32_t skill) const
     {
@@ -243,6 +243,8 @@ struct Tail
             pass.random, Kernel::JointOwnerKind::ByType);
         if (!created.HasValue())
             return Core::Unexpected(std::format("{}: {}", call, created.Error()));
+        if (const std::optional<std::size_t> slot = created.Value(); slot.has_value() && *slot < pass.joints.size())
+            pass.joints[*slot].madeInAnOriginalFrame = true;
         return {};
     }
 };

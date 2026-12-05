@@ -128,6 +128,16 @@ float StepTime::SpreadSoFar(float before, float after) const noexcept
                                : before + Scaled(after - before, StepShare) * static_cast<float>(StepsSinceTheMark());
 }
 
+float StepTime::SinceTheMark() const noexcept
+{
+    if (AtTheOriginalRate())
+    {
+        return 0.0f;
+    }
+    return static_cast<float>(m_step * StepShare.numerator % StepShare.denominator) /
+           static_cast<float>(StepShare.denominator);
+}
+
 std::int64_t StepTime::StepsSinceTheMark() const noexcept
 {
     std::int64_t steps = 1;

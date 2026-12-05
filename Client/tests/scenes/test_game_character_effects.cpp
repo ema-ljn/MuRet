@@ -22,8 +22,11 @@
 #include "Kernel/PoseBuffer.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Joints/EffectSpawner.h"
+#include "Joints/JointPace.h"
 #include "Actors/FullSetScan.h"
 #include "Kernel/DrawTailState.h"
+#include "Kernel/LoopTiming.h"
+#include "Kernel/StepTime.h"
 #include "Effects/GameParticles.h"
 #include "Kernel/WorldState.h"
 #include "Kernel/WorldMap.h"
@@ -965,6 +968,32 @@ TEST_F(GameCharacterEffectsTest, ThePlusElevenSparkleJointTakesTheWhiteLightOfIt
     EXPECT_EQ(joints[0].velocity.y, static_cast<float>(r[1] % 500 - 250));
     EXPECT_EQ(joints[0].targetPosition, m_actor.position);
     EXPECT_EQ(m_actor.light, glm::vec3(0.1f, 0.2f, 0.3f));
+}
+
+// ADR 0030: the draw makes the full set's joints only in the original's drawn frames (0x5102c3), as often as the
+// original, so at 60 they count their life on their own steps on the 40 ms marks, not in every step as what a draw
+// makes in every draw.
+TEST_F(GameCharacterEffectsTest, AtSixtyThePlusElevenSparkleJointCountsItsLifeOnlyOnItsOwnSteps)
+{
+    const std::size_t skipped =
+        RandomsBeforePair([](int value) { return value % 20 == 0; }, [](int value) { return (value & 7) == 0; });
+    for (std::size_t skip = 0; skip < skipped; ++skip)
+        static_cast<void>(m_random.Next());
+    GameCharacterEffectsPass pass = Pass();
+    pass.scan = {.complete = true, .globals = {.dword743a178 = 11}};
+
+    const auto result =
+        Client::Joints::DrawMakingJoints(std::span<Client::Kernel::JointState>(m_joints), [&]
+                                         { return Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass); });
+    ASSERT_TRUE(result.HasValue()) << result.Error();
+    Client::Kernel::StepTime sixty(Client::Kernel::StepRate::Sixty);
+    sixty.Advance();
+    ASSERT_FALSE(sixty.ReferenceStep());
+    Client::Joints::GoOnWithTheOwnSteps(m_joints, sixty);
+
+    const auto joints = LiveJoints(m_joints);
+    ASSERT_EQ(joints.size(), 1u);
+    EXPECT_EQ(joints[0].life, 100);
 }
 
 // Between frames, only the rand() calls that choose (the % 20 and, with +11, the & 7): neither orbits nor joints.

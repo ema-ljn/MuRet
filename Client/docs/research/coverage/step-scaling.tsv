@@ -230,11 +230,13 @@ address	file	function	what	class	test
 0x52d220	game/FrontEnd/SelectionWorld.cpp	StepTheEffectTable	the selection's model effects, at the world's pace (ModelEffectPace's rows)	stage	-
 0x53c670	game/Joints/JointPace.h	StepJointsAtTheWorldsPace	each joint's own step (0x535840), with its tail's new point, on the 40 ms marks: its life, its rand() draws, what it creates and the time its tail spans	hidden-counter	SixtyFpsEffectsTest.AJointLivesTravelsAndKeepsItsTailTheSame
 0x53c670	game/Joints/JointPace.cpp	SpreadTheOwnSteps	what each joint's own step moved, turned, faded and widened, taken a step's share at a time with the tail's first stretch	rate	SixtyFpsEffectsTest.AJointMovesInEveryStep
+0x53b239	game/Joints/JointPace.cpp	SpreadTheOwnSteps	a turning sparkle 60f/0, /0xa or /0x12 (the full set's) on its circle around its target, at the life it has the share of a step past the mark (SparklePlace), so it turns the same arc in every step	rate	SixtyFpsEffectsTest.ASetSparkleTurnsOnItsCircleTheSameArcInEveryStep
 0x637123	game/Scenes/GameStepStages.cpp	StepTheJoints	the joints, at the world's pace (JointPace's rows)	stage	SixtyFpsEffectsTest.AJointLivesTravelsAndKeepsItsTailTheSame
 0x634d1d	game/Scenes/LoginScene.cpp	LoginScene::StepTheJoints	the login's joints, at the world's pace (JointPace's rows)	stage	-
 0x5446e0	game/Particles/ParticlePace.h	StepParticlesAtTheWorldsPace	each particle's own step on the 40 ms marks: its life, its rand() draws and what it creates	hidden-counter	SixtyFpsEffectsTest.AParticleLivesAndTravelsTheSame
 0x4e98d0	game/Particles/ParticlePace.cpp	SpreadTheOwnSteps	what each particle's own step moved, taken a step's share at a time	rate	SixtyFpsEffectsTest.AParticleMovesAndFadesInEveryStep
 0x5446e0	game/Particles/ParticlePace.cpp	SpreadTheOwnSteps	what each particle's own step turned, faded, grew and spun, taken a step's share at a time	rate	SixtyFpsEffectsTest.AParticleMovesAndFadesInEveryStep
+0x5471bd	game/Particles/ParticlePace.cpp	SpreadTheOwnSteps	a turning orbit 60f/0, /3 or /4 (the full set's) on its circle, at the life it has the share of a step past the mark (PlaceTheOrbit), so it turns the same arc in every step	rate	SixtyFpsEffectsTest.ASetOrbitTurnsOnItsCircleTheSameArcInEveryStep
 0x637128	game/Scenes/GameStepStages.cpp	StepTheParticles	the particles, at the world's pace (ParticlePace's rows)	stage	SixtyFpsEffectsTest.AParticleLivesAndTravelsTheSame
 0x634d22	game/Scenes/LoginScene.cpp	LoginScene::StepTheParticles	the login's particles and wind, at the world's pace (ParticlePace's rows)	stage	-
 0x5ffdff	game/Kernel/ChaosCastleAlpha.cpp	ChaosCastlePoseAlpha	the Chaos Castle fade of what is drawn (0.15f) per drawn frame	rate	ChaosCastleTest.AtSixtyTheHerosFlagFadesAsFastPerSecond

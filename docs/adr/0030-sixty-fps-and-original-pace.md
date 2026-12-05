@@ -62,14 +62,18 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
     and their head follows the blade in between. A joint's tail moves on by one stretch on a mark, and its draw shows
     each stretch as far as the steps since that mark have taken it (`StepTime::SpreadSoFar`, `Joints::FlowingTail`), so
     a life or mana ray flows in every step. A model effect's life counts on the marks too, and a draw that grows or
-    fades with it (the level-up ring, the arrival decal) shows it the same way (`Effects::LivesStillShown`).
+    fades with it (the level-up ring, the arrival decal) shows it the same way (`Effects::LivesStillShown`). What a step
+    places by its life alone on a circle (the full set's orbits and sparkles) stands at the life it has the share of a
+    step past the mark (`StepTime::SinceTheMark`, `Particles::PlaceTheOrbit`, `Joints::SparklePlace`), so it turns on
+    its circle the same arc in every step instead of chasing it.
 11. **What lives a frame, in every draw.** What an own step on a mark leaves only for the next draw, its frame sprites
     and its dynamic lights (a Power Slash wave's glow, a bolt's light), is kept with the model effect, joint or
     particle that left it and left again in each step up to the next mark, moved as far as its emitter went
     (`Particles::StepEmissions`). The particles such a step makes (an Energy Ball's ball and sparks, a kill ray's
     sparkles) go along with their emitter the same way, so they keep their place beside it in every step. The joints a character's, a floor item's or a helper's draw makes in every draw (the
     Magic Gladiator's wing beams, the monsters' links) count their life on every step, so one set shows in each draw
-    as in each frame of the original, never two or three piled up between the marks. A light an object's step draws
+    as in each frame of the original, never two or three piled up between the marks; the ones it makes only in the
+    original's drawn frames (the full set's sparkles, `JointState::madeInAnOriginalFrame`) count it on their own steps. A light an object's step draws
     again in each step on the dynamic light (a fire's, a lamp's) takes a new intensity on the marks and goes to it a
     step's share at a time (`Particles::FlickeringIntensity`), so it flickers at the original's rate without a jump in
     every step, and so do the objects it lights.

@@ -1,16 +1,19 @@
 #include "Joints/JointPace.h"
 
+#include "Joints/FaunaJointCreation.h"
 #include "Kernel/DrawTailState.h"
 #include "Kernel/StepChange.h"
 #include "Kernel/StepTime.h"
 #include "Particles/StepEmissions.h"
 
+#include <glm/ext/vector_float2.hpp>
 #include <glm/ext/vector_float3.hpp>
 
 #include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -25,6 +28,22 @@ void MoveTheHead(Kernel::JointState& joint, const glm::vec3& offset)
         return;
     for (glm::vec3& point : joint.points.front())
         point += offset;
+}
+
+// A sparkle turning on its circle stands where its life puts it (SparklePlace); on a mark with no time past it, where
+// its own step left it. One whose life a draw counts does not follow the marks.
+void TurnTheSparkle(Kernel::JointState& joint, const glm::vec3& stepped, float sinceTheMark)
+{
+    if (joint.madeByTheDraw)
+        return;
+    const std::optional<glm::vec2> turned = SparklePlace(joint, sinceTheMark);
+    if (!turned.has_value())
+        return;
+    const glm::vec2 place = sinceTheMark > 0.0f ? *turned : glm::vec2(stepped);
+    const glm::vec3 offset{place.x - joint.position.x, place.y - joint.position.y, 0.0f};
+    joint.position.x = place.x;
+    joint.position.y = place.y;
+    MoveTheHead(joint, offset);
 }
 
 // The tail's last stretch; none past the canonical points.
@@ -93,6 +112,7 @@ void SpreadTheOwnSteps(std::span<Kernel::JointState> joints, std::span<const Joi
         change.growth = joint.width - was.width;
         joint.width = time.Spread(was.width, joint.width); // 0x53c670
         MoveTheHead(joint, joint.position - placed);
+        TurnTheSparkle(joint, placed, time.SinceTheMark()); // 0x53b239
     }
 }
 
@@ -113,6 +133,7 @@ void GoOnWithTheOwnSteps(std::span<Kernel::JointState> joints, const Kernel::Ste
         joint.position += move;
         joint.width = Kernel::GoOnToZero(joint.width, time.Rate(change.growth)); // 0x53c670
         MoveTheHead(joint, move);
+        TurnTheSparkle(joint, joint.position, time.SinceTheMark()); // 0x53b239
         if (joint.madeByTheDraw)
             CountTheLife(joint);
     }
@@ -155,7 +176,7 @@ std::vector<bool> AliveBeforeTheDraw(std::span<const Kernel::JointState> joints)
 void MarkWhatTheDrawMade(std::span<Kernel::JointState> joints, const std::vector<bool>& aliveBefore)
 {
     for (std::size_t slot = 0; slot < joints.size() && slot < aliveBefore.size(); ++slot)
-        if (joints[slot].alive && !aliveBefore[slot])
+        if (joints[slot].alive && !aliveBefore[slot] && !joints[slot].madeInAnOriginalFrame)
             joints[slot].madeByTheDraw = true;
 }
 

@@ -11,6 +11,7 @@
 #include "Fauna/FaunaObject.h"
 #include "Kernel/ActorState.h"
 #include "Joints/JointKernels.h"
+#include "Joints/JointPace.h"
 #include "Core/Expected.h"
 #include "Render/ModelBatch.h"
 #include "Render/TextureSlot.h"
@@ -327,6 +328,7 @@ Core::Expected<void, std::string> DrawJointsChecked(Render::ModelBatch& batch, s
             state.depthTest = false;
             batch.ApplyState(state);
         }
+        const FlowingTail flowing(joint, resources != nullptr ? resources->time : nullptr);
         if (auto drawn = CommonJoint(batch, joint, resources); !drawn.HasValue())
             return drawn;
         if (joint.type == 0x619 && joint.subtype == 8)

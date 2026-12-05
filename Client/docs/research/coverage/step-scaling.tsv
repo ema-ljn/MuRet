@@ -346,3 +346,12 @@ address	file	function	what	class	test
 0x5079c0	game/Monsters/ModelEffects.cpp	StepThe177	the 0x177's +0x68 rise and fall of 0.1 per step	rate	-
 0x505de0	game/Actors/CharacterStep.cpp	StepThePlayerEffects	what the players' effects create (the Atlans bubble, the Devil Square rain, the skill flares, the bone fires, Kalima's steps) on the 40 ms marks	chance	-
 0x5091d0	game/Actors/CharacterStep.cpp	StepCharacters	the ribbons' life and history shift on the 40 ms marks, with the trails' new points; the trail's head follows the blade in between	hidden-counter	-
+0x5068fd	game/Kernel/CharacterHead.cpp	StepCharacterHead	the one step in 32 a head looks somewhere new	chance	CharacterHeadTest.AtSixtyAHeadLooksSomewhereNewAsOftenInASecond
+0x506988	game/Kernel/CharacterHead.cpp	StepCharacterHead	the share of the way a head turns toward where it looks per step	decay	CharacterHeadTest.AtSixtyAHeadTurnsAsFarInTheSameTime
+0x4ea1ab	game/Monsters/ModelBody.cpp	SetTheModelHeadTarget	the one step in 32 a standing model looks somewhere new	chance	ModelBodyTest.AtSixtyAStandingModelLooksSomewhereNewAsOftenInASecond
+0x53c670	game/Joints/JointPace.cpp	FlowingTail::FlowingTail	what the draw shows of each stretch a joint's own step moved on: the share of the way the spread steps have taken it	rate	SixtyFpsEffectsTest.AJointsWholeTailFlowsInEveryStep
+0x4f9774	game/FrontEnd/CreatePreview.cpp	StepPreview	the keys the create window's preview advances per step (its action speed times 2, 0x63e430)	rate	CreatePreviewTest.AtSixtyThePreviewAnimatesAsFastInTheSameTime
+0x46a957	game/Ui/SlideBanner.cpp	Scroll	the banner's speeding up (1 per drawn frame, or slowing by 1 with the mouse over it), up to its maximum	rate	SlideBannerTest.AtSixtyTheTextScrollsAsFarInTheSameTime
+0x46a984	game/Ui/SlideBanner.cpp	Scroll	the banner's scroll, its speed per drawn frame	rate	SlideBannerTest.AtSixtyTheTextScrollsAsFarInTheSameTime
+0x46a5a0	game/Ui/SlideBanner.cpp	FadeTheQueue	the banner's fade out, 30 of opacity per drawn frame down to 0	rate	SlideBannerTest.AtSixtyTheBandFadesInInTheSameTime
+0x46a6ed	game/Ui/SlideBanner.cpp	FadeTheQueue	the banner's fade in, 30 of opacity per drawn frame up to 205	rate	SlideBannerTest.AtSixtyTheBandFadesInInTheSameTime

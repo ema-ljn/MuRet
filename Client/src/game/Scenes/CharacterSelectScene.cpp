@@ -2150,7 +2150,7 @@ void CharacterSelectScene::StepThePreview()
             FrontEnd::ChoosePreviewClass(Preview(), m_create.ChosenClass(), m_selectionModels);
         }
     }
-    FrontEnd::StepPreview(Preview(), m_selectionModels);
+    FrontEnd::StepPreview(Preview(), m_selectionModels, Time());
 }
 
 // 0x66a050: the window's base; 0x63e460: the preview in its own pass, without clearing the depth (it is tested

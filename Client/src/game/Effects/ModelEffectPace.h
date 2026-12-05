@@ -36,8 +36,8 @@ GAME_API void SpreadTheOwnStep(ModelEffect& effect, const ModelEffectBefore& bef
 // action.
 GAME_API void GoOnWithTheOwnStep(ModelEffect& effect, const Models::Skeleton* skeleton, const Kernel::StepTime& time);
 // Between two marks: the sprites and lights its last own step left in `tables` (Particles/StepEmissions.h), again,
-// where the effect went since.
-GAME_API void EmitWhatTheOwnStepLeft(const ModelEffect& effect, const Particles::EmissionTables& tables);
+// where the effect went since, and the particles it made go along with it.
+GAME_API void EmitWhatTheOwnStepLeft(ModelEffect& effect, const Particles::EmissionTables& tables);
 
 template <typename OwnStep>
 Core::Expected<void, std::string> StepAtTheWorldsPace(ModelEffect& effect, const Models::Skeleton* skeleton,
@@ -58,8 +58,10 @@ Core::Expected<void, std::string> StepAtTheWorldsPace(ModelEffect& effect, const
     }();
     if (stepped.HasValue())
     {
+        effect.emissions.particlesAt = effect.transform.position;
         SpreadTheOwnStep(effect, before, time);
         effect.emissions.origin = effect.transform.position;
+        Particles::BringTheParticlesAlong(effect.emissions, effect.transform.position, tables.particles);
     }
     return stepped;
 }

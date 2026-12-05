@@ -108,8 +108,8 @@ Core::Expected<void, std::string> StepTheEffectTable(Kernel::WorldState& world, 
             return Effects::StepGameModelEffect(effect, skeleton, world.Particles(), worldClock, random,
                                                 world.Map().kalima.get(), services);
         };
-        if (auto stepped = Effects::StepAtTheWorldsPace(effect, skeleton, world.Time(),
-                                                        {services.sprites, services.lighting}, ownStep);
+        if (auto stepped = Effects::StepAtTheWorldsPace(
+                effect, skeleton, world.Time(), {services.sprites, services.lighting, &world.Particles()}, ownStep);
             !stepped.HasValue())
             return Core::Unexpected(stepped.Error() + ", en la selección (0x52d220)");
     }
@@ -331,7 +331,7 @@ Core::Expected<void, std::string> SelectionWorld::StepEffects(Kernel::WorldState
     const std::size_t heroSlot = world.HeroIndex();
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
     if (auto stepped = Joints::StepJointsAtTheWorldsPace(
-            world.DrawTail().joints, world.Time(), m_jointEmissions, {&m_sprites, &dynamicLighting},
+            world.DrawTail().joints, world.Time(), m_jointEmissions, {&m_sprites, &dynamicLighting, &world.Particles()},
             [&](std::span<Particles::StepEmissions> emissions)
             {
                 return Joints::StepJoints(

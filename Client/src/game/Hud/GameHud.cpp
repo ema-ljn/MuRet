@@ -1793,7 +1793,8 @@ Core::Expected<void, std::string> DrawTheDuelSlidesClockAndLog(Frame& frame)
                                                                          .textColors = hud.textColors,
                                                                          .mouseX = context.mouse.x,
                                                                          .mouseY = context.mouse.y,
-                                                                         .slidesOn = states.chat.slidesOn});
+                                                                         .slidesOn = states.chat.slidesOn,
+                                                                         .time = &world.Time()});
         !slides.HasValue())
         return slides;
     // 16. 0x413ca0.

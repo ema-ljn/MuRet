@@ -73,9 +73,11 @@ void GoOnWithTheOwnStep(ModelEffect& effect, const Models::Skeleton* skeleton, c
     }
 }
 
-void EmitWhatTheOwnStepLeft(const ModelEffect& effect, const Particles::EmissionTables& tables)
+void EmitWhatTheOwnStepLeft(ModelEffect& effect, const Particles::EmissionTables& tables)
 {
-    if (effect.alive)
-        Particles::EmitAgain(effect.emissions, effect.transform.position - effect.emissions.origin, tables);
+    if (!effect.alive)
+        return;
+    Particles::EmitAgain(effect.emissions, effect.transform.position - effect.emissions.origin, tables);
+    Particles::BringTheParticlesAlong(effect.emissions, effect.transform.position, tables.particles);
 }
 } // namespace Client::Effects

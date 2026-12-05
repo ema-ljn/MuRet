@@ -97,6 +97,10 @@ struct JointState
     StepChange stepChange{};
     // MuRet's own (ADR 0030): an actor's draw made it, and at 60 makes it again in every draw (Joints/JointPace.h).
     bool madeByTheDraw = false;
+    // MuRet's own (ADR 0030): whether the last own step moved the tail on by one stretch, and the stretch it dropped
+    // off the end when the tail was full, for what the draw shows of the tail at 60 (Joints/JointPace.h, FlowingTail).
+    bool tailMovedOn = false;
+    std::optional<std::array<glm::vec3, 4>> droppedStretch{};
 };
 
 inline constexpr std::size_t RibbonPointCount = 30;

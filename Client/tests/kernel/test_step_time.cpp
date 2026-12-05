@@ -314,6 +314,22 @@ TEST(StepTimeTest, ASpreadChangeIsWholeAtTheOriginalPaceAndFiveTwelfthsAtSixty)
     EXPECT_EQ(sixty.Spread(4.0f, 4.0f), 4.0f);
 }
 
+// Where the steps since the last 40 ms mark have taken a spread change: the whole change at 25, bit for bit; at 60 5/12
+// of it on the mark and 5/12 more in each step after it (the marks fall on steps 3, 5 and 8, and 180 is the one before
+// 1).
+TEST(StepTimeTest, ASpreadChangeSoFarTakesTheStepsSinceTheMark)
+{
+    StepTime original(StepRate::Original);
+    original.Advance();
+    EXPECT_EQ(original.SpreadSoFar(0.1f, 0.7f), 0.7f);
+    StepTime sixty(StepRate::Sixty);
+    for (const float expected : {10.0f, 15.0f, 5.0f, 10.0f, 5.0f, 10.0f, 15.0f, 5.0f})
+    {
+        sixty.Advance();
+        EXPECT_FLOAT_EQ(sixty.SpreadSoFar(0.0f, 12.0f), expected);
+    }
+}
+
 TEST(StepTimeTest, TheDefaultIsTheOriginalRate)
 {
     const StepTime time;

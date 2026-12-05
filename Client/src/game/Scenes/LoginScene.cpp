@@ -1210,7 +1210,7 @@ StageResult LoginScene::StepTheModelEffects(StepFrame& /*step*/)
         // 0x5208a0 with its first rand() (0x5208c5) for all: the spells' (the meteor 0xc2/9) through
         // Effects/WizardModelEffects and the others (the dragon 0xb4) through Effects::StepGameModelEffect.
         const auto stepped = Effects::StepAtTheWorldsPace(
-            effect, skeleton, time, {services.sprites, services.lighting},
+            effect, skeleton, time, {services.sprites, services.lighting, &world.Particles()},
             [&]
             {
                 return Effects::IsWizardModelEffect(effect.type)
@@ -1236,7 +1236,8 @@ StageResult LoginScene::StepTheJoints(StepFrame& /*step*/)
     const std::size_t heroSlot = world.HeroIndex();
     const Kernel::ActorState* hero = heroSlot < actors.size() ? &actors[heroSlot] : nullptr;
     const auto stepped = Joints::StepJointsAtTheWorldsPace(
-        world.DrawTail().joints, world.Time(), m_jointEmissions, {&m_sprites, &DynamicLight().Lighting()},
+        world.DrawTail().joints, world.Time(), m_jointEmissions,
+        {&m_sprites, &DynamicLight().Lighting(), &world.Particles()},
         [&](std::span<Particles::StepEmissions> emissions)
         {
             return Joints::StepJoints(

@@ -315,7 +315,7 @@ Core::Expected<void, std::string> CharacterStepHooks::StepTheRaven(Kernel::Actor
 Core::Expected<void, std::string>
 CharacterStepHooks::SetTheModelHeadTarget(Kernel::ActorState& actor, const Actors::CharacterStepContext& context) const
 {
-    return Monsters::SetTheModelHeadTarget(actor, context.world.Actors(), context.random);
+    return Monsters::SetTheModelHeadTarget(actor, context.world.Actors(), context.random, context.world.Time());
 }
 
 Core::Expected<void, std::string> CharacterStepHooks::AddTheHandLight(const glm::vec3& position, const glm::vec3& color,

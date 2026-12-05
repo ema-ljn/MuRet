@@ -50,6 +50,8 @@ void Prefix(Kernel::JointState& joint, const Kernel::JointRequest& request, Kern
     joint.alive = true;
     joint.stepChange = {};
     joint.madeByTheDraw = false;
+    joint.tailMovedOn = false;
+    joint.droppedStretch.reset();
     joint.type = request.type;
     joint.texture = static_cast<std::uint16_t>(request.type);
     joint.subtype = request.subtype;
@@ -2521,7 +2523,7 @@ StepJointsChecked(std::span<Kernel::JointState> joints, Crt::CrtRandom* random, 
             continue;
         std::optional<Particles::RecordedEmissions> recorded;
         if (i < emissions.size())
-            recorded.emplace(emissions[i], Particles::EmissionTables{sprites, lighting});
+            recorded.emplace(emissions[i], Particles::EmissionTables{sprites, lighting, particles});
         if (const auto family = FamilyStep(joint))
         {
             const JointKernels::StepServices services{.joints = joints,

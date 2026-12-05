@@ -8,6 +8,9 @@
 
 #include <glm/ext/vector_float3.hpp>
 
+#include <array>
+#include <cstdint>
+
 #include <span>
 #include <string>
 #include <utility>
@@ -27,6 +30,10 @@ struct JointBefore
     glm::vec3 angles{};
     glm::vec3 light{};
     float width = 0.0f;
+    std::int32_t count = 0;
+    // The tail's first and last stretches.
+    std::array<glm::vec3, 4> head{};
+    std::array<glm::vec3, 4> end{};
 };
 
 [[nodiscard]] GAME_API std::vector<JointBefore> BeforeTheOwnSteps(std::span<const Kernel::JointState> joints);
@@ -52,12 +59,35 @@ template <typename Draw> auto DrawMakingJoints(std::span<Kernel::JointState> joi
     return drawn;
 }
 
+// What the draw shows of a joint's tail at 60. A joint's own step on a mark moves its tail on by one stretch; while a
+// FlowingTail lives, each stretch the last one moved on stands that step's spread share of the way from where it was
+// toward where that step put it, as the head goes, so the whole tail flows between the marks. At 25 it changes nothing.
+class GAME_API FlowingTail
+{
+public:
+    FlowingTail(Kernel::JointState& joint, const Kernel::StepTime* time);
+    ~FlowingTail();
+    FlowingTail(const FlowingTail&) = delete;
+    FlowingTail& operator=(const FlowingTail&) = delete;
+    FlowingTail(FlowingTail&&) = delete;
+    FlowingTail& operator=(FlowingTail&&) = delete;
+
+private:
+    Kernel::JointState& m_joint;
+    bool m_flowing = false;
+    decltype(Kernel::JointState::points) m_tail{};
+};
+
 // What each joint's own step leaves for the draw (Particles/StepEmissions.h), by slot; whoever steps the joints keeps
 // them from one step to the next.
 using JointEmissions = std::vector<Particles::StepEmissions>;
-// After the own steps: where each living joint left them; a dead one's are dropped.
-GAME_API void KeepTheEmissions(std::span<const Kernel::JointState> joints, JointEmissions& emissions);
-// Between two marks: each living joint's again, where it went since; a dead one's are dropped.
+// After the own steps, before their share is spread: where each joint made its particles.
+GAME_API void NoteWhereTheParticlesWereMade(std::span<const Kernel::JointState> joints, JointEmissions& emissions);
+// After the spread: where each living joint left them, and its particles go along with it; a dead one's are dropped.
+GAME_API void KeepTheEmissions(std::span<const Kernel::JointState> joints, JointEmissions& emissions,
+                               const Particles::EmissionTables& tables);
+// Between two marks: each living joint's again, where it went since, and its particles go along with it; a dead one's
+// are dropped.
 GAME_API void EmitWhatTheOwnStepsLeft(std::span<const Kernel::JointState> joints, JointEmissions& emissions,
                                       const Particles::EmissionTables& tables);
 
@@ -78,8 +108,9 @@ StepJointsAtTheWorldsPace(std::span<Kernel::JointState> joints, const Kernel::St
     auto stepped = std::forward<OwnSteps>(ownSteps)(std::span<Particles::StepEmissions>(emissions));
     if (stepped.HasValue())
     {
+        NoteWhereTheParticlesWereMade(joints, emissions);
         SpreadTheOwnSteps(joints, before, time);
-        KeepTheEmissions(joints, emissions);
+        KeepTheEmissions(joints, emissions, tables);
     }
     return stepped;
 }

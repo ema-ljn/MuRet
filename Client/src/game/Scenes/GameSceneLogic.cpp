@@ -370,7 +370,7 @@ Core::Expected<void, std::string> StepTheModelEffects(GameFrame& frame)
             continue;
         const auto* skeleton = frame.worldModels.SkeletonOf(Models::ModelId{static_cast<std::uint16_t>(effect.type)});
         if (auto stepped = Effects::StepAtTheWorldsPace(
-                effect, skeleton, time, {services.sprites, services.lighting},
+                effect, skeleton, time, {services.sprites, services.lighting, &frame.context.world->Particles()},
                 [&] { return StepTheModelEffect(frame, effect, slot, {services, wizard, terrainHeight}); });
             !stepped.HasValue())
             return stepped;
@@ -413,7 +413,7 @@ Core::Expected<void, std::string> StepTheJoints(GameFrame& frame)
                                                       { return HitTheTargetsAround(frame, request); }};
     return Joints::StepJointsAtTheWorldsPace(
         frame.context.world->DrawTail().joints, frame.context.world->Time(), frame.jointEmissions,
-        {&frame.sprites, &DynamicLight(frame).Lighting()},
+        {&frame.sprites, &DynamicLight(frame).Lighting(), &frame.context.world->Particles()},
         [&](std::span<Particles::StepEmissions> emissions)
         {
             return Joints::StepJoints(

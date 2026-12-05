@@ -7,6 +7,7 @@
 
 #include <glm/ext/vector_float3.hpp>
 
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,25 @@ void MoveTheHead(Kernel::JointState& joint, const glm::vec3& offset)
         point += offset;
 }
 
+// The tail's last stretch; none past the canonical points.
+std::array<glm::vec3, 4> TheEnd(const Kernel::JointState& joint)
+{
+    const auto end = static_cast<std::size_t>(joint.count);
+    return joint.count >= 0 && end < joint.points.size() ? joint.points[end] : std::array<glm::vec3, 4>{};
+}
+
+// Whether the own step moved the tail on by one (0x53553f): its second stretch is the first it found, and it holds as
+// many stretches, or one more.
+void NoteTheTailsMove(Kernel::JointState& joint, const JointBefore& was)
+{
+    joint.tailMovedOn =
+        joint.count >= 1 && (joint.count == was.count || joint.count == was.count + 1) && joint.points[1] == was.head;
+    if (joint.tailMovedOn && joint.count == was.count)
+        joint.droppedStretch = was.end;
+    else
+        joint.droppedStretch.reset();
+}
+
 // 0x53c393..0x53c3ba: the life, as the end of the joint's own step counts it.
 void CountTheLife(Kernel::JointState& joint)
 {
@@ -40,7 +60,8 @@ std::vector<JointBefore> BeforeTheOwnSteps(std::span<const Kernel::JointState> j
     std::vector<JointBefore> before;
     before.reserve(joints.size());
     for (const Kernel::JointState& joint : joints)
-        before.push_back({joint.alive, joint.position, joint.angles, joint.light, joint.width});
+        before.push_back({joint.alive, joint.position, joint.angles, joint.light, joint.width, joint.count,
+                          joint.points.front(), TheEnd(joint)});
     return before;
 }
 
@@ -55,8 +76,10 @@ void SpreadTheOwnSteps(std::span<Kernel::JointState> joints, std::span<const Joi
         if (!joint.alive || !was.alive)
         {
             change = {};
+            joint.tailMovedOn = false;
             continue;
         }
+        NoteTheTailsMove(joint, was);
         const glm::vec3 placed = joint.position;
         for (glm::vec3::length_type axis = 0; axis < glm::vec3::length(); ++axis)
         {
@@ -95,6 +118,31 @@ void GoOnWithTheOwnSteps(std::span<Kernel::JointState> joints, const Kernel::Ste
     }
 }
 
+FlowingTail::FlowingTail(Kernel::JointState& joint, const Kernel::StepTime* time) : m_joint(joint)
+{
+    const auto end = static_cast<std::size_t>(joint.count);
+    if (time == nullptr || !joint.tailMovedOn || joint.count < 1 || end >= joint.points.size())
+        return;
+    m_flowing = true;
+    m_tail = joint.points;
+    for (std::size_t stretch = 1; stretch <= end; ++stretch)
+    {
+        // Where the stretch was before the own step: the one behind it now, or the one that step dropped.
+        const std::array<glm::vec3, 4>& was =
+            stretch < end ? m_tail[stretch + 1] : joint.droppedStretch.value_or(m_tail[end]);
+        for (std::size_t corner = 0; corner < was.size(); ++corner)
+            for (glm::vec3::length_type axis = 0; axis < glm::vec3::length(); ++axis)
+                joint.points[stretch][corner][axis] =
+                    time->SpreadSoFar(was[corner][axis], m_tail[stretch][corner][axis]); // 0x53c670
+    }
+}
+
+FlowingTail::~FlowingTail()
+{
+    if (m_flowing)
+        m_joint.points = m_tail;
+}
+
 std::vector<bool> AliveBeforeTheDraw(std::span<const Kernel::JointState> joints)
 {
     std::vector<bool> alive;
@@ -111,14 +159,24 @@ void MarkWhatTheDrawMade(std::span<Kernel::JointState> joints, const std::vector
             joints[slot].madeByTheDraw = true;
 }
 
-void KeepTheEmissions(std::span<const Kernel::JointState> joints, JointEmissions& emissions)
+void NoteWhereTheParticlesWereMade(std::span<const Kernel::JointState> joints, JointEmissions& emissions)
+{
+    for (std::size_t slot = 0; slot < joints.size() && slot < emissions.size(); ++slot)
+        emissions[slot].particlesAt = joints[slot].position;
+}
+
+void KeepTheEmissions(std::span<const Kernel::JointState> joints, JointEmissions& emissions,
+                      const Particles::EmissionTables& tables)
 {
     for (std::size_t slot = 0; slot < joints.size() && slot < emissions.size(); ++slot)
     {
-        if (joints[slot].alive)
-            emissions[slot].origin = joints[slot].position;
-        else
+        if (!joints[slot].alive)
+        {
             emissions[slot] = {};
+            continue;
+        }
+        emissions[slot].origin = joints[slot].position;
+        Particles::BringTheParticlesAlong(emissions[slot], joints[slot].position, tables.particles);
     }
 }
 
@@ -129,9 +187,12 @@ void EmitWhatTheOwnStepsLeft(std::span<const Kernel::JointState> joints, JointEm
     {
         Particles::StepEmissions& emitted = emissions[slot];
         if (!joints[slot].alive)
+        {
             emitted = {};
-        else
-            Particles::EmitAgain(emitted, joints[slot].position - emitted.origin, tables);
+            continue;
+        }
+        Particles::EmitAgain(emitted, joints[slot].position - emitted.origin, tables);
+        Particles::BringTheParticlesAlong(emitted, joints[slot].position, tables.particles);
     }
 }
 } // namespace Client::Joints

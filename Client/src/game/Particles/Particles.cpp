@@ -35,6 +35,8 @@
 #include <functional>
 #include <optional>
 #include <span>
+#include <utility>
+#include <vector>
 
 namespace Client::Particles
 {
@@ -2565,7 +2567,7 @@ std::optional<std::size_t> Particles::CreatePiercingSpark(const glm::vec3& posit
         particle.life = PiercingLife;
         for (int axis = 0; axis < 3; ++axis)
             particle.velocity[axis] = F32((static_cast<double>(center[axis]) - position[axis]) * Approach);
-        return index;
+        return Made(index);
     }
     return std::nullopt;
 }
@@ -2593,7 +2595,7 @@ Particles::CreateFollowingChecked(const ParticleSpawn& spawn, ParticleOwner owne
             return Core::Unexpected(ParticleError::MissingOwner);
         }
         particle.position = *point;
-        return std::optional(index);
+        return std::optional(Made(index));
     }
     return std::optional<std::size_t>{};
 }
@@ -2617,7 +2619,19 @@ Particles::CreateImpl(const ParticleSpawn& spawn, float legacyClock, const float
         free->typedOwner = typedOwner;
     if (const auto created = CreateByKernel(*free, creation); !created.HasValue())
         return Core::Unexpected(created.Error());
-    return std::optional(static_cast<std::size_t>(free - m_particles.begin()));
+    return std::optional(Made(static_cast<std::size_t>(free - m_particles.begin())));
+}
+
+std::vector<std::size_t>* Particles::Record(std::vector<std::size_t>* journal) noexcept
+{
+    return std::exchange(m_journal, journal);
+}
+
+std::size_t Particles::Made(std::size_t slot)
+{
+    if (m_journal != nullptr)
+        m_journal->push_back(slot);
+    return slot;
 }
 
 void Particles::Clear()

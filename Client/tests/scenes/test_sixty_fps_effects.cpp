@@ -2,10 +2,13 @@
 
 #include "Core/Expected.h"
 #include "Effects/ModelEffectPace.h"
+#include "Effects/HighModelEffects.h"
 #include "Effects/ModelEffects.h"
+#include "Effects/SkillBurstEffects.h"
 #include "Effects/WizardEffects.h"
 #include "Effects/WizardModelEffects.h"
 #include "Joints/FaunaJointCreation.h"
+#include "Joints/JointPace.h"
 #include "Kernel/DrawTailState.h"
 #include "Kernel/JointRequest.h"
 #include "Kernel/LoopTiming.h"
@@ -27,6 +30,7 @@
 #include <cstdint>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -236,6 +240,46 @@ TEST(SixtyFpsEffectsTest, AJointLivesTravelsAndKeepsItsTailTheSame)
         EXPECT_EQ(sixty.shared[sample].tail, original.shared[sample].tail) << sample;
 }
 
+// The third stretch of the kill beam's tail, as the draw shows it, once it is not the tail's end: while the tail grows,
+// its end stays where the joint was born, as in the original.
+std::optional<Seen> ReadDrawnTail(PaceRun& run, std::size_t slot)
+{
+    constexpr std::size_t Stretch = 2;
+    Client::Kernel::JointState& joint = run.World().DrawTail().joints[slot];
+    if (!joint.alive)
+        return std::nullopt;
+    const Client::Joints::FlowingTail drawn(joint, &run.World().Time());
+    const bool behind = joint.count > static_cast<std::int32_t>(Stretch);
+    return Seen{.position = behind ? joint.points[Stretch][0] : glm::vec3{}, .light = joint.light, .tail = joint.count};
+}
+
+// At 25 the tail moves on once every 40 ms; at 60 the whole tail flows in every step between those marks, not only its
+// head.
+TEST(SixtyFpsEffectsTest, AJointsWholeTailFlowsInEveryStep)
+{
+    const Life sixty = Follow(StepRate::Sixty, &CreateKillBeam, &ReadDrawnTail);
+    ASSERT_GT(sixty.moves.count, 1);
+    EXPECT_EQ(sixty.moves.count, sixty.moves.span);
+}
+
+// At 25 the draw shows the tail as the steps left it.
+TEST(SixtyFpsEffectsTest, AtTheOriginalPaceTheDrawnTailIsTheTail)
+{
+    const Life drawn = Follow(StepRate::Original, &CreateKillBeam, &ReadDrawnTail);
+    const Life tail = Follow(StepRate::Original, &CreateKillBeam,
+                             [](PaceRun& run, std::size_t slot) -> std::optional<Seen>
+                             {
+                                 const Client::Kernel::JointState& joint = run.World().DrawTail().joints[slot];
+                                 if (!joint.alive)
+                                     return std::nullopt;
+                                 return Seen{.position = joint.points[2][0], .light = joint.light, .tail = joint.count};
+                             });
+    ASSERT_FALSE(tail.shared.empty());
+    ASSERT_EQ(drawn.shared.size(), tail.shared.size());
+    for (std::size_t sample = 0; sample < tail.shared.size(); ++sample)
+        EXPECT_EQ(drawn.shared[sample].position, tail.shared[sample].position) << sample;
+}
+
 TEST(SixtyFpsEffectsTest, AJointMovesInEveryStep)
 {
     const Life sixty = Follow(StepRate::Sixty, &CreateKillBeam, &ReadJoint);
@@ -414,6 +458,57 @@ TEST(SixtyFpsEffectsTest, AKillBeamLightsTheGroundInEveryStep)
 }
 
 // Its light fades and its position moves in every step at 60.
+// Skill 0x11's ball (0x505024): the 0x5ca the hero casts, with no target, which flies 60 a step for 20 steps.
+std::optional<std::size_t> CreateEnergyBall(PaceRun& run)
+{
+    const Client::Kernel::ActorState& hero = run.Hero();
+    const auto created = Client::Effects::CreateHighModelEffect(
+        {.type = Client::Effects::EnergyBallEffect, .position = hero.position, .angles = hero.angles},
+        {.world = run.World(), .random = run.Random()});
+    EXPECT_TRUE(created.HasValue()) << created.Error();
+    return created.HasValue() ? created.Value() : std::nullopt;
+}
+
+// 0x52ac16: the ball is the 0x5ca particle its own step leaves where it is, in every frame of the original. At 60 the
+// one its last own step left goes with it up to the next mark, so the ball is where the effect is in every step from
+// its first own step on.
+TEST(SixtyFpsEffectsTest, AnEnergyBallsBallGoesWithItInEveryStep)
+{
+    // The ball is made where the effect was before its own step moved it, so it trails the effect by one stride; at
+    // 60 the gap stays the same in every step instead of opening and closing between the 40 ms marks.
+    constexpr float SameGap = 0.5f;
+    const auto run = std::make_unique<PaceRun>(StepRate::Sixty);
+    run->Enter(Lorencia, FieldX, FieldY);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    const auto slot = CreateEnergyBall(*run);
+    ASSERT_TRUE(slot.has_value());
+    float closest = std::numeric_limits<float>::infinity();
+    float farthest = 0.0f;
+    int steps = 0;
+    const auto death = run->RunUntil(
+        [&]()
+        {
+            const Client::Effects::ModelEffect& ball = run->World().Map().effects.Effects()[*slot];
+            if (!ball.alive)
+                return true;
+            float nearest = std::numeric_limits<float>::infinity();
+            for (const Client::Particles::Particle& particle : run->World().Particles().All())
+                if (particle.alive && particle.type == Client::Particles::ThunderParticle)
+                    nearest = std::min(nearest, glm::distance(particle.position, ball.transform.position));
+            // Until its first own step on a mark there is no ball yet.
+            if (nearest == std::numeric_limits<float>::infinity() && steps == 0)
+                return false;
+            closest = std::min(closest, nearest);
+            farthest = std::max(farthest, nearest);
+            ++steps;
+            return false;
+        },
+        Lifetime);
+    ASSERT_TRUE(death.has_value());
+    EXPECT_GT(steps, 20);
+    EXPECT_LE(farthest - closest, SameGap);
+}
+
 TEST(SixtyFpsEffectsTest, AParticleMovesAndFadesInEveryStep)
 {
     const Life sixty = Follow(StepRate::Sixty, &CreateSpark, &ReadParticle);

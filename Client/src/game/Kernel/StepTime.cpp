@@ -122,6 +122,22 @@ float StepTime::Spread(float before, float after) const noexcept
     return AtTheOriginalRate() ? after : before + Scaled(after - before, StepShare);
 }
 
+float StepTime::SpreadSoFar(float before, float after) const noexcept
+{
+    return AtTheOriginalRate() ? after
+                               : before + Scaled(after - before, StepShare) * static_cast<float>(StepsSinceTheMark());
+}
+
+std::int64_t StepTime::StepsSinceTheMark() const noexcept
+{
+    std::int64_t steps = 1;
+    for (std::int64_t step = m_step;
+         step > 0 && !Crossed(step, StepShare.numerator, StepShare.denominator) && steps < StepShare.denominator;
+         ++steps)
+        step = step > 1 ? step - 1 : ReferenceCycle;
+    return steps;
+}
+
 float StepTime::FrameRate(float perOriginalFrame) const noexcept
 {
     return AtTheOriginalRate() ? perOriginalFrame : Scaled(perOriginalFrame, FrameShare);

@@ -1168,7 +1168,7 @@ Core::Expected<void, std::string> StepTheHeadAndTheCooldown(Kernel::ActorState& 
                 return Core::Unexpected(std::format("{} (lugar {})", target.Error(), slot));
             }
         }
-        Kernel::StepCharacterHead(actor.headTurn, !hero && actor.dying == 0, context.random);
+        Kernel::StepCharacterHead(actor.headTurn, !hero && actor.dying == 0, context.random, context.world.Time());
     }
     if (auto cooldown = StepActorCooldown(actor, context.random, CharacterCooldownServices(context));
         !cooldown.HasValue())

@@ -353,8 +353,13 @@ public:
     [[nodiscard]] bool Any() const;
     [[nodiscard]] ParticleWind& Wind();
     [[nodiscard]] const ParticleWind& Wind() const;
+    // Adds the slot of each particle made from now on to `journal`, until it is called with nullptr; returns the
+    // journal it replaces.
+    std::vector<std::size_t>* Record(std::vector<std::size_t>* journal) noexcept;
 
 private:
+    // The slot made, also in the journal.
+    std::size_t Made(std::size_t slot);
     [[nodiscard]] Core::Expected<std::optional<std::size_t>, ParticleError>
     CreateImpl(const ParticleSpawn& spawn, float legacyClock, const float* worldClock, Crt::CrtRandom& random,
                std::uint32_t owner, IParticleTrigonometry* trigonometry,
@@ -363,6 +368,7 @@ private:
     // On the heap: the scene that holds it must fit on the stack.
     std::vector<Particle> m_particles = std::vector<Particle>(ParticleCount);
     ParticleWind m_wind;
+    std::vector<std::size_t>* m_journal = nullptr;
 };
 
 // 0x4e98d0: the position plus the speed rotated by AngleMatrix of the angles, each sum in 53 bits.

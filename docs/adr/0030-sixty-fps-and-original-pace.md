@@ -58,11 +58,14 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
     raven perched on the shoulder sits there in every step, and a jump is not spread. The monsters' type effects and
     the players' effects create, sound and roll random lights on the marks, while their lights and sprites go on every
     step; a strike whose window is one step at 25 takes one step at 60. The weapon trails grow and age on the marks,
-    and their head follows the blade in between.
+    and their head follows the blade in between. A joint's tail moves on by one stretch on a mark, and its draw shows
+    each stretch as far as the steps since that mark have taken it (`StepTime::SpreadSoFar`, `Joints::FlowingTail`), so
+    a life or mana ray flows in every step.
 11. **What lives a frame, in every draw.** What an own step on a mark leaves only for the next draw, its frame sprites
     and its dynamic lights (a Power Slash wave's glow, a bolt's light), is kept with the model effect, joint or
     particle that left it and left again in each step up to the next mark, moved as far as its emitter went
-    (`Particles::StepEmissions`). The joints a character's, a floor item's or a helper's draw makes in every draw (the
+    (`Particles::StepEmissions`). The particles such a step makes (an Energy Ball's ball and sparks, a kill ray's
+    sparkles) go along with their emitter the same way, so they keep their place beside it in every step. The joints a character's, a floor item's or a helper's draw makes in every draw (the
     Magic Gladiator's wing beams, the monsters' links) count their life on every step, so one set shows in each draw
     as in each frame of the original, never two or three piled up between the marks.
 

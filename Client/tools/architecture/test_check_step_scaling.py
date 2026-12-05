@@ -121,6 +121,12 @@ class CallsTest(unittest.TestCase):
         self.assertEqual([(call.line, call.address) for call in check_step_scaling.calls(text, 'A.cpp')],
                          [(3, '0x51fc80')])
 
+    def test_a_spread_so_far_counts(self):
+        text = ('void F(const Kernel::StepTime* time)\n{\n'
+                '    x = time->SpreadSoFar(before, x); // 0x53c670\n}\n')
+        self.assertEqual([(call.line, call.address) for call in check_step_scaling.calls(text, 'A.cpp')],
+                         [(3, '0x53c670')])
+
     def test_a_drawn_frame_counts(self):
         text = ('void F(const Kernel::WorldState& world)\n{\n'
                 '    if (!world.Time().DrawnFrame()) // 0x50fdc3\n        return;\n}\n')

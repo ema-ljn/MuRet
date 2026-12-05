@@ -49,6 +49,10 @@ public:
     // What one original step changed, from `before` to `after`, taken in one step: `after` at 25; at 60 its 5/12, so
     // the steps up to the next 40 ms mark go on at the same rate.
     [[nodiscard]] float Spread(float before, float after) const noexcept;
+    // Where the steps since the last mark, that one included, have taken a value its own step on that mark moved from
+    // `before` to `after`: `after` at 25; at 60 its 5/12 on the mark and 5/12 more in each step after it, as Spread and
+    // Rate take what they spread.
+    [[nodiscard]] float SpreadSoFar(float before, float after) const noexcept;
     // A share of the gap to a target closed once per original step (an alpha's 0.1, a slide's): the share itself at 25;
     // at 60 1 − (1 − share)^(5/12), so the remainder after the same time is the original's.
     [[nodiscard]] float Approach(float share) const noexcept;
@@ -86,6 +90,8 @@ private:
     {
         return m_rate == StepRate::Original;
     }
+    // The steps since the last 40 ms mark, that one included.
+    [[nodiscard]] std::int64_t StepsSinceTheMark() const noexcept;
 
     StepRate m_rate;
     // The steps since the time base started, from 1 after the first Advance, wrapping every ReferenceCycle.

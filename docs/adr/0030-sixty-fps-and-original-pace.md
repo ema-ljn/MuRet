@@ -56,23 +56,23 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
 10. **An own step on the 40 ms marks, spread.** Whatever has a step of its own whose `rand()` draws and creations must
     keep their time (a model effect, a joint, the Dark Lord's raven) runs it on the marks; what that step moved, turned
     and animated is kept a step's share at a time (`StepTime::Spread`) and goes on in the steps up to the next mark. A
-    raven perched on the shoulder sits there in every step, and a jump is not spread. The monsters' type effects and
-    the players' effects create, sound and roll random lights on the marks, while their lights and sprites go on every
-    step; a strike whose window is one step at 25 takes one step at 60. The weapon trails grow and age on the marks,
-    and their head follows the blade in between. A joint's tail moves on by one stretch on a mark, and its draw shows
-    each stretch as far as the steps since that mark have taken it (`StepTime::SpreadSoFar`, `Joints::FlowingTail`), so
-    a life or mana ray flows in every step. A joint whose step draws more than one stretch at once, a whole path (the
-    monsters' hand bolts and lightning, `JointState::drawsItsPath`), stands as its steps drew it, head and all, until
-    the next mark draws it again. One whose step moves a tail it already has on by several stretches at once (a
-    helix's twelve whole steps, the Dark Lord's rising rays, a bolt that reaches on toward its target;
-    `JointState::stretchesMovedOn`) shows its head going along what that step drew, as far as the steps since the mark
-    have taken it, and its end going along the stretches it dropped, while every other stretch stays where a step drew
-    it. A model effect's light spreads like its alpha. A model effect's life counts on the marks too, and a draw that
-    grows or
-    fades with it (the level-up ring, the arrival decal) shows it the same way (`Effects::LivesStillShown`). What a step
-    places by its life alone on a circle (the full set's orbits and sparkles) stands at the life it has the share of a
-    step past the mark (`StepTime::SinceTheMark`, `Particles::PlaceTheOrbit`, `Joints::SparklePlace`), so it turns on
-    its circle the same arc in every step instead of chasing it.
+    raven perched on the shoulder sits there in every step, and a jump is not spread. The monsters' type effects and the
+    players' effects create, sound and roll random lights on the marks, while their lights and sprites go on every step;
+    a strike whose window is one step at 25 takes one step at 60. The weapon trails grow and age on the marks, and their
+    head follows the blade in between. A joint's tail moves on by one stretch on a mark, and its draw shows each stretch
+    as far as the steps since that mark have taken it (`StepTime::SpreadSoFar`, `Joints::FlowingTail`), so a life or
+    mana ray flows in every step. A joint whose step draws more than one stretch at once, a whole path (the monsters'
+    hand bolts and lightning, `JointState::drawsItsPath`), stands as its steps drew it, head and all, until the next
+    mark draws it again. One whose step moves a tail it already has on by several stretches at once (a helix's twelve
+    whole steps, the Dark Lord's rising rays, a bolt that reaches on toward its target; `JointState::stretchesMovedOn`)
+    shows its head going along what that step drew, as far as the steps since the mark have taken it, and its end going
+    along the stretches it dropped, while every other stretch stays where a step drew it. A model effect's light spreads
+    like its alpha, and one a joint's own step releases at its place to live until its next one (an Evil Spirit's laser,
+    `JointState::releasedForAStep`) stays on the joint in every step. A model effect's life counts on the marks too, and
+    a draw that grows or fades with it (the level-up ring, the arrival decal) shows it the same way
+    (`Effects::LivesStillShown`). What a step places by its life alone on a circle (the full set's orbits and sparkles)
+    stands at the life it has the share of a step past the mark (`StepTime::SinceTheMark`, `Particles::PlaceTheOrbit`,
+    `Joints::SparklePlace`), so it turns on its circle the same arc in every step instead of chasing it.
 11. **What lives a frame, in every draw.** What an own step on a mark leaves only for the next draw, its frame sprites
     and its dynamic lights (a Power Slash wave's glow, a bolt's light), is kept with the model effect, joint or
     particle that left it and left again in each step up to the next mark, moved as far as its emitter went

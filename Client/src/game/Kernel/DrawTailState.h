@@ -116,6 +116,9 @@ struct JointState
     // MuRet's own (ADR 0030): an own step of it drew more than one stretch of its tail at once, a whole path (a bolt),
     // so at 60 it stands where its steps drew it (Joints/JointPace.h).
     bool drawsItsPath = false;
+    // MuRet's own (ADR 0030): the model effect its last own step released to live until the next one (an Evil Spirit's
+    // laser, 0x539a48), which the draw at 60 keeps on the joint up to the next mark (Joints/JointPace.h).
+    std::optional<std::size_t> releasedForAStep{};
 };
 
 // MuRet's own (ADR 0030): the joints `make` creates, a draw makes only in the original's drawn frames or once, as often

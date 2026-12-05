@@ -170,7 +170,7 @@ that is not needed its own answer. This is the list as of PR #712.
 | Rolls a new light intensity every step (the bridge's fires, `0x52f4ad`; street lamps) | a 60 Hz flicker on the ground and the flags | a new intensity on the marks, glided toward (`Particles::FlickeringIntensity`) |
 | Mutates something in the draw ("spin 30 degrees", `0x52d279`) | spun 2.8 times faster | the per-draw amount takes `kf` (`StepTime::FrameRate`) |
 | Scrolls with a clock (the fountain's water, `0x603011`) | scrolled only on drawn frames | evaluated in every draw |
-| Lives one step and is made again by its joint each step (Evil Spirit's laser `0xd0`, released at `0x539a0e` before the joint moves) | the beam hops every 40 ms while its spirit flows | open in PR #712 |
+| Lives one step and is made again by its joint each step (Evil Spirit's laser `0xd0`, released at the joint's place, `0x539a48`) | the beam stood where its mark left it while its spirit flew on | it stands where the joint is drawn and goes on with it up to the next mark (`JointState::releasedForAStep`, `Joints::KeepWhatTheyReleasedOnThem`) |
 
 Three lessons come out of the table. First, every row is a place where MU's content wrote time as a count of steps or
 frames; none would exist if the effect stored its birth time and was drawn as a function of its age. Second, the rows

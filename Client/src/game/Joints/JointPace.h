@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Expected.h"
+#include "Effects/ModelEffects.h"
 #include "GameApi.h"
 #include "Kernel/DrawTailState.h"
 #include "Kernel/StepTime.h"
@@ -48,6 +49,11 @@ GAME_API void SpreadTheOwnSteps(std::span<Kernel::JointState> joints, std::span<
 // Between two marks: each joint goes on with this step's share of its last change, and one an actor's draw made counts
 // its life.
 GAME_API void GoOnWithTheOwnSteps(std::span<Kernel::JointState> joints, const Kernel::StepTime& time);
+// After the joints' step, on a mark: a model effect a joint's own step released at its place to live until its next one
+// (an Evil Spirit's laser, JointState::releasedForAStep), which the original draws on the joint in every step, stands
+// where the joint is drawn and goes on with it up to the next mark. At 25 it stays where it was made.
+GAME_API void KeepWhatTheyReleasedOnThem(std::span<Kernel::JointState> joints, std::span<Effects::ModelEffect> effects,
+                                         const Kernel::StepTime& time);
 
 // What an actor's draw makes (the wings' beams, the monsters' links), it makes in every draw at 60, as the original
 // makes it in every frame: each one counts its life on every step, so it lives as many draws as it lives frames in the

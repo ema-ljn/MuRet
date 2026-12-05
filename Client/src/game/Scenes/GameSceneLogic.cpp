@@ -411,7 +411,7 @@ Core::Expected<void, std::string> StepTheJoints(GameFrame& frame)
                                                       .neighbours = Terrain::TerrainAttributeNeighboursOf(terrain),
                                                       .skillHits = [&frame](const Actors::SkillHitsRequest& request)
                                                       { return HitTheTargetsAround(frame, request); }};
-    return Joints::StepJointsAtTheWorldsPace(
+    auto stepped = Joints::StepJointsAtTheWorldsPace(
         frame.context.world->DrawTail().joints, frame.context.world->Time(), frame.jointEmissions,
         {&frame.sprites, &DynamicLight(frame).Lighting(), &frame.context.world->Particles()},
         [&](std::span<Particles::StepEmissions> emissions)
@@ -423,6 +423,10 @@ Core::Expected<void, std::string> StepTheJoints(GameFrame& frame)
                 arrowHit, &frame.context.world->Map().effects, hero, frame.context.world, &volley, frame.models,
                 emissions);
         });
+    if (stepped.HasValue())
+        Joints::KeepWhatTheyReleasedOnThem(frame.context.world->DrawTail().joints,
+                                           frame.context.world->Map().effects.Effects(), frame.context.world->Time());
+    return stepped;
 }
 
 Core::Expected<void, std::string> StepTheParticles(GameFrame& frame)

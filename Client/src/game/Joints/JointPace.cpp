@@ -1,5 +1,6 @@
 #include "Joints/JointPace.h"
 
+#include "Effects/ModelEffects.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Kernel/DrawTailState.h"
 #include "Kernel/StepChange.h"
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace Client::Joints
@@ -171,6 +173,28 @@ void GoOnWithTheOwnSteps(std::span<Kernel::JointState> joints, const Kernel::Ste
         TurnTheSparkle(joint, joint.position, time.SinceTheMark()); // 0x53b239
         if (joint.madeByTheDraw)
             CountTheLife(joint);
+    }
+}
+
+void KeepWhatTheyReleasedOnThem(std::span<Kernel::JointState> joints, std::span<Effects::ModelEffect> effects,
+                                const Kernel::StepTime& time)
+{
+    if (!time.ReferenceStep()) // 0x53c670
+        return;
+    for (Kernel::JointState& joint : joints)
+    {
+        const std::optional<std::size_t> released = std::exchange(joint.releasedForAStep, std::nullopt);
+        if (!joint.alive || !released.has_value() || *released >= effects.size() || !effects[*released].alive)
+            continue;
+        Effects::ModelEffect& effect = effects[*released];
+        const glm::vec3& motion = joint.stepChange.motion;
+        for (glm::vec3::length_type axis = 0; axis < glm::vec3::length(); ++axis)
+        {
+            const float behindTheStep = time.Spread(0.0f, motion[axis]) - motion[axis]; // 0x539a48
+            if (behindTheStep != 0.0f)
+                effect.transform.position[axis] += behindTheStep;
+        }
+        effect.stepChange.motion = motion;
     }
 }
 

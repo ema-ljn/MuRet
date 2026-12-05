@@ -12,6 +12,7 @@
 #include "Effects/WizardModelEffects.h"
 #include "Joints/FaunaJointCreation.h"
 #include "Joints/JointFamilies.h"
+#include "Joints/JointKernels.h"
 #include "Joints/JointPace.h"
 #include "Kernel/DrawTailState.h"
 #include "Kernel/JointRequest.h"
@@ -986,5 +987,84 @@ TEST(SixtyFpsEffectsTest, AHelixsHeadAndEndGoOnEvenlyBetweenTheMarks)
     }
     EXPECT_LT(longestHeadStep, longestOwnHeadStep * MostOfAnOwnStep) << "own step " << longestOwnHeadStep;
     EXPECT_LT(longestEndStep, longestOwnEndStep * MostOfAnOwnStep) << "own step " << longestOwnEndStep;
+}
+
+// An Evil Spirit's wide spirit (0x501c67): a 0x613/0 of width 80 hung from the hero, 100 above it. Made on a 40 ms
+// mark, before the joints' own steps.
+std::optional<std::size_t> CreateEvilSpirit(PaceRun& run)
+{
+    constexpr float VolleyWidth = 80.0f; // 0x42a00000
+    constexpr float Above = 100.0f;      // 0x501bab
+    glm::vec3 from = run.Hero().position + glm::vec3(0.0f, 0.0f, Above);
+    glm::vec3 to = run.Hero().position;
+    glm::vec3 angles{};
+    const Client::Joints::JointKernels::CreationServices services{.ownRecordDepth = &run.World().OwnRecordDepth(),
+                                                                  .ownVolley = &run.World().OwnCharacter().bytef04};
+    const Client::Kernel::JointRequest request{.type = Client::Joints::JointFamilies::SpiritJoint,
+                                               .firstPosition = from,
+                                               .secondPosition = to,
+                                               .angles = angles,
+                                               .subtype = 0,
+                                               .ownerContext = &run.Hero(),
+                                               .scale = VolleyWidth,
+                                               .key = -1,
+                                               .skill = 0,
+                                               .skillSerial = 0,
+                                               .target = -1};
+    const auto created = Client::Joints::CreateFaunaJoint(run.World().DrawTail().joints, request, run.Random(),
+                                                          Client::Kernel::JointOwnerKind::Actor, &services);
+    EXPECT_TRUE(created.HasValue()) << created.Error();
+    return created.HasValue() ? created.Value() : std::nullopt;
+}
+
+const Client::Effects::ModelEffect* TheLaser(PaceRun& run)
+{
+    for (const Client::Effects::ModelEffect& effect : run.World().Map().effects.Effects())
+        if (effect.alive && effect.type == Client::Effects::LaserEffect && effect.subtype == 0)
+            return &effect;
+    return nullptr;
+}
+
+// Each own step of the spirit releases a laser at its place (0x539a48) that lives until the next one, so the original
+// draws a laser on its spirit in every step. At 60 the laser stays on the spirit in every step, instead of standing
+// where its mark left it while the spirit flies on.
+TEST(SixtyFpsEffectsTest, AnEvilSpiritsLaserStaysOnItsSpiritInEveryStep)
+{
+    constexpr float Tolerance = 0.01f;
+    for (const StepRate rate : {StepRate::Original, StepRate::Sixty})
+    {
+        const auto run = std::make_unique<PaceRun>(rate);
+        ASSERT_NO_FATAL_FAILURE(run->Enter(Lorencia, FieldX, FieldY));
+        std::optional<std::size_t> slot;
+        run->beforeEachStep = [&]()
+        {
+            Client::Kernel::StepTime coming = run->World().Time();
+            coming.Advance();
+            if (!slot.has_value() && coming.ReferenceStep())
+                slot = CreateEvilSpirit(*run);
+        };
+        int steps = 0;
+        std::vector<int> offTheSpirit;
+        static_cast<void>(run->RunUntil(
+            [&]()
+            {
+                if (!slot.has_value())
+                    return false;
+                const Client::Kernel::JointState& spirit = run->World().DrawTail().joints[*slot];
+                if (!spirit.alive)
+                    return true;
+                const Client::Effects::ModelEffect* laser = TheLaser(*run);
+                if (laser == nullptr)
+                    return false;
+                ++steps;
+                if (glm::distance(laser->transform.position, spirit.position) > Tolerance)
+                    offTheSpirit.push_back(steps);
+                return false;
+            },
+            Lifetime));
+        ASSERT_GT(steps, 2);
+        EXPECT_TRUE(offTheSpirit.empty()) << (rate == StepRate::Sixty ? "60" : "25") << ": off the spirit in "
+                                          << offTheSpirit.size() << " of " << steps << " steps";
+    }
 }
 } // namespace

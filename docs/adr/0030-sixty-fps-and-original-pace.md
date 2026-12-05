@@ -61,7 +61,9 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
     step; a strike whose window is one step at 25 takes one step at 60. The weapon trails grow and age on the marks,
     and their head follows the blade in between. A joint's tail moves on by one stretch on a mark, and its draw shows
     each stretch as far as the steps since that mark have taken it (`StepTime::SpreadSoFar`, `Joints::FlowingTail`), so
-    a life or mana ray flows in every step. A model effect's life counts on the marks too, and a draw that grows or
+    a life or mana ray flows in every step. A joint whose step draws more than one stretch at once, a whole path (the
+    monsters' hand bolts and lightning, `JointState::drawsItsPath`), stands as its steps drew it, head and all, until
+    the next mark draws it again. A model effect's life counts on the marks too, and a draw that grows or
     fades with it (the level-up ring, the arrival decal) shows it the same way (`Effects::LivesStillShown`). What a step
     places by its life alone on a circle (the full set's orbits and sparkles) stands at the life it has the share of a
     step past the mark (`StepTime::SinceTheMark`, `Particles::PlaceTheOrbit`, `Joints::SparklePlace`), so it turns on

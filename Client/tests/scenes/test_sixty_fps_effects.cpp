@@ -11,6 +11,7 @@
 #include "Effects/WizardEffects.h"
 #include "Effects/WizardModelEffects.h"
 #include "Joints/FaunaJointCreation.h"
+#include "Joints/JointFamilies.h"
 #include "Joints/JointPace.h"
 #include "Kernel/DrawTailState.h"
 #include "Kernel/JointRequest.h"
@@ -43,6 +44,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 // ADR 0030: at 60 steps a second the effects live and travel the original pace's wall time.
@@ -695,5 +697,84 @@ TEST(SixtyFpsEffectsTest, ASetSparkleTurnsOnItsCircleTheSameArcInEveryStep)
     ASSERT_GT(longestArc, 0.0f);
     EXPECT_LT(farthestOff, CircleTolerance);
     EXPECT_LT(longestArc - shortestArc, EvenTolerance);
+}
+// 0x4f876e: a Vepar's blue hand bolt 0x5bc/1 of width 50, owned by the hero, its target. The monster's step makes it
+// on a 40 ms mark, before the joints' own steps, and its first own step draws the whole bolt (0x539ccc..0x539f16).
+std::optional<std::size_t> CreateHandBolt(PaceRun& run)
+{
+    constexpr std::int32_t HandBoltSubtype = 1;
+    constexpr float BoltWidth = 50.0f;
+    constexpr glm::vec3 Hand{300.0f, 0.0f, 120.0f};
+    glm::vec3 from = run.Hero().position + Hand;
+    glm::vec3 to = run.Hero().position;
+    glm::vec3 angles{};
+    const Client::Kernel::JointRequest request{.type = Client::Joints::JointFamilies::BlueHandBoltJoint,
+                                               .firstPosition = from,
+                                               .secondPosition = to,
+                                               .angles = angles,
+                                               .subtype = HandBoltSubtype,
+                                               .ownerContext = &run.Hero(),
+                                               .scale = BoltWidth,
+                                               .key = -1,
+                                               .skill = 0,
+                                               .skillSerial = 0,
+                                               .target = -1};
+    const auto created = Client::Joints::CreateFaunaJoint(run.World().DrawTail().joints, request, run.Random(),
+                                                          Client::Kernel::JointOwnerKind::Actor);
+    EXPECT_TRUE(created.HasValue()) << created.Error();
+    return created.HasValue() ? created.Value() : std::nullopt;
+}
+
+// What the draw shows of a joint's whole tail, its head first.
+std::vector<glm::vec3> DrawnStretches(PaceRun& run, std::size_t slot)
+{
+    Client::Kernel::JointState& joint = run.World().DrawTail().joints[slot];
+    const Client::Joints::FlowingTail drawn(joint, &run.World().Time());
+    std::vector<glm::vec3> corners;
+    for (std::size_t stretch = 0; stretch <= static_cast<std::size_t>(joint.count); ++stretch)
+        corners.insert(corners.end(), joint.points[stretch].begin(), joint.points[stretch].end());
+    return corners;
+}
+
+// A bolt's own step draws it whole, from the hand to the target, as a new zigzag on each 40 ms mark. At 60 the draw
+// shows that bolt as its step drew it until the next mark: its head does not glide away from it, back toward the hand
+// and past the target, and its zigzag does not slide.
+TEST(SixtyFpsEffectsTest, ABoltShowsWhatItsOwnStepDrewUntilTheNextMark)
+{
+    const auto run = std::make_unique<PaceRun>(StepRate::Sixty);
+    run->Enter(Lorencia, FieldX, FieldY);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    std::optional<std::size_t> slot;
+    run->beforeEachStep = [&]()
+    {
+        Client::Kernel::StepTime coming = run->World().Time();
+        coming.Advance();
+        if (!slot.has_value() && coming.ReferenceStep())
+            slot = CreateHandBolt(*run);
+    };
+    int stepsBetweenTheMarks = 0;
+    std::vector<int> moved;
+    std::vector<glm::vec3> last;
+    const auto death = run->RunUntil(
+        [&]()
+        {
+            if (!slot.has_value())
+                return false;
+            if (!run->World().DrawTail().joints[*slot].alive)
+                return true;
+            std::vector<glm::vec3> drawn = DrawnStretches(*run, *slot);
+            if (!run->World().Time().ReferenceStep())
+            {
+                ++stepsBetweenTheMarks;
+                if (drawn != last)
+                    moved.push_back(stepsBetweenTheMarks);
+            }
+            last = std::move(drawn);
+            return false;
+        },
+        Lifetime);
+    ASSERT_TRUE(death.has_value());
+    EXPECT_GT(stepsBetweenTheMarks, 1);
+    EXPECT_TRUE(moved.empty()) << "moved in " << moved.size() << " of " << stepsBetweenTheMarks << " steps";
 }
 } // namespace

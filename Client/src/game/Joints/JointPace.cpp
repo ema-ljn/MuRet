@@ -65,6 +65,15 @@ void NoteTheTailsMove(Kernel::JointState& joint, const JointBefore& was)
         joint.droppedStretch.reset();
 }
 
+// Whether the own step drew more than one stretch of the tail at once: a whole path, as a bolt's (0x539ccc..0x539f16),
+// not one step along it.
+bool DrewAPath(const Kernel::JointState& joint, const JointBefore& was)
+{
+    if (joint.count > was.count + 1)
+        return true;
+    return joint.count == was.count && joint.count >= 1 && joint.points[1] != was.head && joint.points[1] != was.second;
+}
+
 // 0x53c393..0x53c3ba: the life, as the end of the joint's own step counts it.
 void CountTheLife(Kernel::JointState& joint)
 {
@@ -80,7 +89,7 @@ std::vector<JointBefore> BeforeTheOwnSteps(std::span<const Kernel::JointState> j
     before.reserve(joints.size());
     for (const Kernel::JointState& joint : joints)
         before.push_back({joint.alive, joint.position, joint.angles, joint.light, joint.width, joint.count,
-                          joint.points.front(), TheEnd(joint)});
+                          joint.points[0], joint.points[1], TheEnd(joint)});
     return before;
 }
 
@@ -99,11 +108,14 @@ void SpreadTheOwnSteps(std::span<Kernel::JointState> joints, std::span<const Joi
             continue;
         }
         NoteTheTailsMove(joint, was);
+        joint.drawsItsPath = joint.drawsItsPath || DrewAPath(joint, was);
+        joint.tailMovedOn = joint.tailMovedOn && !joint.drawsItsPath;
         const glm::vec3 placed = joint.position;
+        const glm::vec3 from = joint.drawsItsPath ? placed : was.position;
         for (glm::vec3::length_type axis = 0; axis < glm::vec3::length(); ++axis)
         {
-            change.motion[axis] = placed[axis] - was.position[axis];
-            joint.position[axis] = time.Spread(was.position[axis], placed[axis]); // 0x53c670
+            change.motion[axis] = placed[axis] - from[axis];
+            joint.position[axis] = time.Spread(from[axis], placed[axis]); // 0x53c670
             change.turn[axis] = Kernel::TurnBetween(was.angles[axis], joint.angles[axis]);
             joint.angles[axis] = time.Spread(joint.angles[axis] - change.turn[axis], joint.angles[axis]); // 0x53c670
             change.fade[axis] = joint.light[axis] - was.light[axis];

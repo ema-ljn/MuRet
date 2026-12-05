@@ -31,14 +31,16 @@ struct JointBefore
     glm::vec3 light{};
     float width = 0.0f;
     std::int32_t count = 0;
-    // The tail's first and last stretches.
+    // The tail's first, second and last stretches.
     std::array<glm::vec3, 4> head{};
+    std::array<glm::vec3, 4> second{};
     std::array<glm::vec3, 4> end{};
 };
 
 [[nodiscard]] GAME_API std::vector<JointBefore> BeforeTheOwnSteps(std::span<const Kernel::JointState> joints);
-// After the own steps: each joint keeps this step's share of what it changed and remembers the whole change. At 25 it
-// keeps the step's values as they are.
+// After the own steps: each joint keeps this step's share of what it changed and remembers the whole change. One whose
+// step drew a whole path at once (a bolt, JointState::drawsItsPath) stands where its steps drew it, with its head on
+// that path. At 25 it keeps the step's values as they are.
 GAME_API void SpreadTheOwnSteps(std::span<Kernel::JointState> joints, std::span<const JointBefore> before,
                                 const Kernel::StepTime& time);
 // Between two marks: each joint goes on with this step's share of its last change, and one an actor's draw made counts

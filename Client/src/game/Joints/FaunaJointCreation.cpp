@@ -54,6 +54,7 @@ void Prefix(Kernel::JointState& joint, const Kernel::JointRequest& request, Kern
     joint.madeInAnOriginalFrame = false;
     joint.tailMovedOn = false;
     joint.droppedStretch.reset();
+    joint.drawsItsPath = false;
     joint.type = request.type;
     joint.texture = static_cast<std::uint16_t>(request.type);
     joint.subtype = request.subtype;

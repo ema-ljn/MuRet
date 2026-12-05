@@ -104,6 +104,9 @@ struct JointState
     // off the end when the tail was full, for what the draw shows of the tail at 60 (Joints/JointPace.h, FlowingTail).
     bool tailMovedOn = false;
     std::optional<std::array<glm::vec3, 4>> droppedStretch{};
+    // MuRet's own (ADR 0030): an own step of it drew more than one stretch of its tail at once, a whole path (a bolt),
+    // so at 60 it stands where its steps drew it (Joints/JointPace.h).
+    bool drawsItsPath = false;
 };
 
 inline constexpr std::size_t RibbonPointCount = 30;

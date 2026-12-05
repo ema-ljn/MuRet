@@ -640,9 +640,10 @@ Core::Expected<void, std::string> StepLorenciaCases(Kernel::WorldObject& object,
     case 0x83:
     case 0x84:
     {
-        const auto fire = [&](std::int32_t kind, const glm::vec3& offset) -> Core::Expected<void, std::string>
+        const auto fire = [&](std::int32_t kind, const glm::vec3& offset,
+                              Kernel::LightFlicker& flicker) -> Core::Expected<void, std::string>
         {
-            const auto emitted = Particles::EmitObjectFire(kind, object, offset, random, globals);
+            const auto emitted = Particles::EmitObjectFire(kind, object, offset, flicker, random, globals);
             if (!emitted.HasValue())
             {
                 return Core::Unexpected(std::format("{}: {}", LorenciaFireCase(object.type), emitted.Error()));
@@ -651,7 +652,7 @@ Core::Expected<void, std::string> StepLorenciaCases(Kernel::WorldObject& object,
         };
         if (object.type >= 0x82)
         {
-            const auto emitted = fire(object.type - 0x82, glm::vec3(0.0f));
+            const auto emitted = fire(object.type - 0x82, glm::vec3(0.0f), object.flickers[0]);
             if (!emitted.HasValue())
             {
                 return emitted;
@@ -662,17 +663,19 @@ Core::Expected<void, std::string> StepLorenciaCases(Kernel::WorldObject& object,
         if (object.type == 0x50 || object.type == 0x37)
         {
             const bool bridge = object.type == 0x50;
-            const auto first = fire(0, bridge ? glm::vec3(90.0f, -200.0f, 30.0f) : glm::vec3(-150.0f, -150.0f, 140.0f));
+            const auto first = fire(0, bridge ? glm::vec3(90.0f, -200.0f, 30.0f) : glm::vec3(-150.0f, -150.0f, 140.0f),
+                                    object.flickers[0]);
             if (!first.HasValue())
             {
                 return first;
             }
-            return fire(0, bridge ? glm::vec3(90.0f, 200.0f, 30.0f) : glm::vec3(150.0f, -150.0f, 140.0f));
+            return fire(0, bridge ? glm::vec3(90.0f, 200.0f, 30.0f) : glm::vec3(150.0f, -150.0f, 140.0f),
+                        object.flickers[1]);
         }
         const glm::vec3 offset = object.type == 0x32   ? glm::vec3(0.0f, 0.0f, 200.0f)
                                  : object.type == 0x33 ? glm::vec3(0.0f, -30.0f, 60.0f)
                                                        : glm::vec3(0.0f, 0.0f, 60.0f);
-        const auto emitted = fire(0, offset);
+        const auto emitted = fire(0, offset, object.flickers[0]);
         if (!emitted.HasValue())
         {
             return emitted;
@@ -704,7 +707,8 @@ Core::Expected<void, std::string> StepDeviasCases(Kernel::WorldObject& object, C
     case 0x1e:
     case 0x42:
     {
-        const auto emitted = Particles::EmitObjectFire(0, object, glm::vec3(0.0f, 0.0f, 50.0f), random, globals);
+        const auto emitted =
+            Particles::EmitObjectFire(0, object, glm::vec3(0.0f, 0.0f, 50.0f), object.flickers[0], random, globals);
         if (!emitted.HasValue())
         {
             return Core::Unexpected(std::format("0x6050b9: {}", emitted.Error()));

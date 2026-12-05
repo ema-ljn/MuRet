@@ -69,7 +69,10 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
     (`Particles::StepEmissions`). The particles such a step makes (an Energy Ball's ball and sparks, a kill ray's
     sparkles) go along with their emitter the same way, so they keep their place beside it in every step. The joints a character's, a floor item's or a helper's draw makes in every draw (the
     Magic Gladiator's wing beams, the monsters' links) count their life on every step, so one set shows in each draw
-    as in each frame of the original, never two or three piled up between the marks.
+    as in each frame of the original, never two or three piled up between the marks. A light an object's step draws
+    again in each step on the dynamic light (a fire's, a lamp's) takes a new intensity on the marks and goes to it a
+    step's share at a time (`Particles::FlickeringIntensity`), so it flickers at the original's rate without a jump in
+    every step, and so do the objects it lights.
 
 ## Consequences
 

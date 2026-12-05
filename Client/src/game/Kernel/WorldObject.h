@@ -38,6 +38,18 @@ namespace Client::Kernel
 using WorldObjectIdentity = std::uint64_t;
 inline constexpr std::size_t WorldObjectRegistrationCount = 200;
 
+// MuRet's (ADR 0030): a light the original draws again in each 40 ms step (a fire's, a lamp's), as it shows at 60: from
+// what it showed on the last mark to the intensity drawn there.
+struct LightFlicker
+{
+    float from = 0.0f;
+    float to = 0.0f;
+    float shown = 0.0f;
+    bool lit = false;
+};
+// The most flickering lights one object has: the bridge's two fires.
+inline constexpr std::size_t ObjectFlickers = 2;
+
 struct WorldObjectRegistration
 {
     std::uint8_t active = 0;
@@ -100,6 +112,8 @@ struct WorldObject
     // +0x1c8: the 16 × 16 cell sector where 0x606660 stored it, from the file's position.
     int sectorX = 0;
     int sectorY = 0;
+    // MuRet's: its fires' or its lamp's lights at 60.
+    std::array<LightFlicker, ObjectFlickers> flickers{};
 };
 
 // +0x58 = −2: 0x6002e0 does not draw it (DAT_077f3b18, the editor mode, is never on).

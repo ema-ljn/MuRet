@@ -12,7 +12,9 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -450,5 +452,79 @@ TEST(ObjectStepServicesTest, AtSixtyAFireThrowsAsManyParticlesASecond)
     const int original = thrown(StepRate::Original);
     EXPECT_GT(original, 200);
     EXPECT_NEAR(thrown(StepRate::Sixty), original, original / 8);
+}
+
+// The red each light of `object` adds under it in every step of 2 s at `rate`, light by light.
+std::vector<std::vector<float>> LightsUnder(WorldObject object, std::uint8_t map, StepRate rate)
+{
+    constexpr int Seconds = 2;
+    auto lighting = std::make_unique<TerrainLighting>();
+    std::vector<Client::Terrain::TerrainLightAdd> journal;
+    lighting->journal = &journal;
+    auto particles = std::make_unique<Particles>();
+    StepTime time(rate);
+    ObjectStepGlobals globals;
+    globals.dynamicLighting = lighting.get();
+    globals.particles = particles.get();
+    globals.time = &time;
+    CrtRandom random(7);
+    std::vector<std::vector<float>> reds;
+    for (int step = 0; step < Seconds * static_cast<int>(rate); ++step)
+    {
+        time.Advance();
+        journal.clear();
+        EXPECT_TRUE(StepWorldObjectChecked(object, map, nullptr, random, globals).HasValue());
+        reds.resize(journal.size());
+        for (std::size_t light = 0; light < journal.size(); ++light)
+            reds[light].push_back(journal[light].color[0]);
+    }
+    return reds;
+}
+
+// The widest a light's red changes from one step to the next, and how far apart its lowest and highest are.
+struct Flicker
+{
+    float widestStep = 0.0f;
+    float span = 0.0f;
+};
+
+Flicker FlickerOf(const std::vector<float>& reds)
+{
+    Flicker flicker;
+    for (std::size_t step = 1; step < reds.size(); ++step)
+        flicker.widestStep = std::max(flicker.widestStep, std::abs(reds[step] - reds[step - 1]));
+    const auto [lowest, highest] = std::ranges::minmax(reds);
+    flicker.span = highest - lowest;
+    return flicker;
+}
+
+// ADR 0030: at 60 each of the bridge's two fires goes from one of the original's flickers to the next a step's share at
+// a time (5/12 of the widest, from 0.6 to 1.1 of red), instead of drawing a new light in every step.
+TEST(ObjectStepServicesTest, AtSixtyEachFireOfTheBridgeGlidesBetweenItsFlickers)
+{
+    constexpr float WidestFlicker = 0.5f;
+    constexpr float StepShare = 5.0f / 12.0f;
+    constexpr float Rounding = 1e-5f;
+    const auto reds = LightsUnder(Object(0x50), 0, StepRate::Sixty);
+    ASSERT_EQ(reds.size(), 2u);
+    for (const auto& fire : reds)
+    {
+        const Flicker flicker = FlickerOf(fire);
+        EXPECT_LE(flicker.widestStep, WidestFlicker * StepShare + Rounding);
+        EXPECT_GT(flicker.span, WidestFlicker / 2.0f);
+    }
+}
+
+// ADR 0030: a street lamp's light, of 0.6 or 0.7 of red, goes from one flicker to the next in the same way.
+TEST(ObjectStepServicesTest, AtSixtyAStreetLampGlidesBetweenItsFlickers)
+{
+    constexpr float WidestFlicker = 0.1f;
+    constexpr float StepShare = 5.0f / 12.0f;
+    constexpr float Rounding = 1e-5f;
+    const auto reds = LightsUnder(Object(0x5a), 0, StepRate::Sixty);
+    ASSERT_EQ(reds.size(), 1u);
+    const Flicker flicker = FlickerOf(reds.front());
+    EXPECT_LE(flicker.widestStep, WidestFlicker * StepShare + Rounding);
+    EXPECT_GT(flicker.span, WidestFlicker / 2.0f);
 }
 } // namespace

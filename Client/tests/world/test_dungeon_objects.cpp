@@ -154,7 +154,9 @@ TEST(DungeonObjectsTest, TheMapOneFiresAreClassZeroAtTheirNativeOffsets)
         direct.dynamicLighting = expectedLighting.get();
         direct.particles = expectedParticles.get();
         CrtRandom expected(5);
-        ASSERT_TRUE(Client::Particles::EmitObjectFire(0, Object(fire.type), fire.offset, expected, direct).HasValue());
+        Client::Kernel::LightFlicker flicker;
+        ASSERT_TRUE(
+            Client::Particles::EmitObjectFire(0, Object(fire.type), fire.offset, flicker, expected, direct).HasValue());
         EXPECT_EQ(random.State(), expected.State());
         EXPECT_EQ(lighting->cells, expectedLighting->cells);
         ASSERT_TRUE(particles->All().front().alive);

@@ -51,11 +51,11 @@ std::optional<float> LostTowerScroll(float worldClock)
     return F32(static_cast<double>(negated % ScrollPeriod) * Thousandth);
 }
 
-Core::Expected<void, std::string> Fire(const Kernel::WorldObject& object, const glm::vec3& offset,
-                                       Crt::CrtRandom& random, const Kernel::ObjectStepGlobals& globals,
-                                       const char* address)
+Core::Expected<void, std::string> Fire(Kernel::WorldObject& object, const glm::vec3& offset, Crt::CrtRandom& random,
+                                       const Kernel::ObjectStepGlobals& globals, const char* address)
 {
-    if (auto emitted = Particles::EmitObjectFire(0, object, offset, random, globals); !emitted.HasValue())
+    if (auto emitted = Particles::EmitObjectFire(0, object, offset, object.flickers[0], random, globals);
+        !emitted.HasValue())
         return Core::Unexpected(std::format("{}: {}", address, emitted.Error()));
     return {};
 }

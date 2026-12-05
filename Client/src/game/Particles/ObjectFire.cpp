@@ -11,6 +11,7 @@
 
 #include <glm/ext/vector_float3.hpp>
 
+#include <algorithm>
 #include <bit>
 #include <cstdint>
 #include <format>
@@ -26,6 +27,8 @@ constexpr float FireBlue = std::bit_cast<float>(0x3ecccccdu);
 constexpr std::int32_t FireRadius = 4;
 constexpr std::int32_t JitterMask = 15;
 constexpr std::int32_t JitterCenter = 8;
+constexpr std::int32_t FireFlickers = 6;
+constexpr std::int32_t DimmestFire = 6;
 
 Core::Expected<void, std::string> EmitParticle(const Kernel::ObjectStepGlobals& globals, const glm::vec3& position,
                                                const glm::vec3& angles, const glm::vec3& light, std::int32_t type,
@@ -46,28 +49,10 @@ Core::Expected<void, std::string> EmitParticle(const Kernel::ObjectStepGlobals& 
     return {};
 }
 
-} // namespace
-
-// fst keeps the retained red: its products do not start from the channel already rounded to float.
-glm::vec3 WarmLight(std::int32_t intensity, float green, float blue)
-{
-    const double red = static_cast<double>(intensity) * static_cast<double>(Tenth);
-    return {static_cast<float>(red), static_cast<float>(red * static_cast<double>(green)),
-            static_cast<float>(red * static_cast<double>(blue))};
-}
-
-Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const Kernel::WorldObject& object,
-                                                 const glm::vec3& offset, Crt::CrtRandom& random,
-                                                 const Kernel::ObjectStepGlobals& globals)
-{
-    return EmitObjectFire(fireClass, object.transform.angles, object.transform.position, object.light, offset, random,
-                          globals);
-}
-
-Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const glm::vec3& angles,
-                                                 const glm::vec3& origin, const glm::vec3& objectLight,
-                                                 const glm::vec3& offset, Crt::CrtRandom& random,
-                                                 const Kernel::ObjectStepGlobals& globals)
+Core::Expected<void, std::string> EmitFire(std::int32_t fireClass, const glm::vec3& angles, const glm::vec3& origin,
+                                           const glm::vec3& objectLight, const glm::vec3& offset,
+                                           Kernel::LightFlicker* flicker, Crt::CrtRandom& random,
+                                           const Kernel::ObjectStepGlobals& globals)
 {
     const auto matrix = Math::OriginalAngleMatrix(angles);
     glm::vec3 position = Math::OriginalVectorRotate(offset, matrix);
@@ -84,7 +69,8 @@ Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const g
     const Kernel::StepTime& time = Kernel::TimeOf(globals);
     if (fireClass == 0)
     {
-        const glm::vec3 light = WarmLight(random.Next() % 6 + 6, WarmGreen, FireBlue);
+        const std::int32_t intensity = random.Next() % FireFlickers + DimmestFire;
+        const glm::vec3 light = WarmLight(intensity, WarmGreen, FireBlue);
         if (time.Chance(2, random.Next())) // 0x52f4e4
         {
             const int subtype = random.Next() & 3;
@@ -94,7 +80,9 @@ Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const g
                 return emitted;
             }
         }
-        return Terrain::AddDynamicLight(globals.dynamicLighting, position, light, FireRadius, "0x52f534");
+        const glm::vec3 shown =
+            flicker != nullptr ? WarmLight(FlickeringIntensity(*flicker, intensity, time), WarmGreen, FireBlue) : light;
+        return Terrain::AddDynamicLight(globals.dynamicLighting, position, shown, FireRadius, "0x52f534");
     }
     if ((fireClass == 1 || fireClass == 2) && time.Chance(2, random.Next())) // 0x52f434, 0x52f473
     {
@@ -102,5 +90,49 @@ Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const g
                             fireClass == 1 ? 0 : WorldSmokeSubtype, random);
     }
     return {};
+}
+} // namespace
+
+// fst keeps the retained red: its products do not start from the channel already rounded to float.
+glm::vec3 WarmLight(float intensity, float green, float blue)
+{
+    const double red = static_cast<double>(intensity) * static_cast<double>(Tenth);
+    return {static_cast<float>(red), static_cast<float>(red * static_cast<double>(green)),
+            static_cast<float>(red * static_cast<double>(blue))};
+}
+
+glm::vec3 WarmLight(std::int32_t intensity, float green, float blue)
+{
+    return WarmLight(static_cast<float>(intensity), green, blue);
+}
+
+float FlickeringIntensity(Kernel::LightFlicker& flicker, std::int32_t drawn, const Kernel::StepTime& time)
+{
+    const auto target = static_cast<float>(drawn);
+    if (time.ReferenceStep() || !flicker.lit) // 0x52f4ad
+    {
+        flicker.from = flicker.lit ? flicker.shown : target;
+        flicker.to = target;
+        flicker.lit = true;
+    }
+    const auto [low, high] = std::minmax(flicker.from, flicker.to);
+    flicker.shown = std::clamp(time.SpreadSoFar(flicker.from, flicker.to), low, high); // 0x52f534
+    return flicker.shown;
+}
+
+Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const Kernel::WorldObject& object,
+                                                 const glm::vec3& offset, Kernel::LightFlicker& flicker,
+                                                 Crt::CrtRandom& random, const Kernel::ObjectStepGlobals& globals)
+{
+    return EmitFire(fireClass, object.transform.angles, object.transform.position, object.light, offset, &flicker,
+                    random, globals);
+}
+
+Core::Expected<void, std::string> EmitObjectFire(std::int32_t fireClass, const glm::vec3& angles,
+                                                 const glm::vec3& origin, const glm::vec3& objectLight,
+                                                 const glm::vec3& offset, Crt::CrtRandom& random,
+                                                 const Kernel::ObjectStepGlobals& globals)
+{
+    return EmitFire(fireClass, angles, origin, objectLight, offset, nullptr, random, globals);
 }
 } // namespace Client::Particles

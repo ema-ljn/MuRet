@@ -96,13 +96,14 @@ void OpenHingedDoor(Kernel::WorldObject& object, double opening)
 }
 } // namespace
 
-Core::Expected<void, std::string> StepObjectLamp(const Kernel::WorldObject& object, Crt::CrtRandom& random,
+Core::Expected<void, std::string> StepObjectLamp(Kernel::WorldObject& object, Crt::CrtRandom& random,
                                                  const Kernel::ObjectStepGlobals& globals)
 {
     const bool candle = object.type == 0x96;
     const int intensity = (random.Next() & (candle ? 3 : 1)) + (candle ? 3 : 6);
     const glm::vec3 light =
-        Particles::WarmLight(intensity, candle ? WarmGreen : LampGreen, candle ? CandleBlue : WarmGreen);
+        Particles::WarmLight(Particles::FlickeringIntensity(object.flickers[0], intensity, Kernel::TimeOf(globals)),
+                             candle ? WarmGreen : LampGreen, candle ? CandleBlue : WarmGreen);
     return AddObjectLight(globals, object.transform.position, light, LampRadius, "0x605718");
 }
 

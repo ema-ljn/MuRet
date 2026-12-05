@@ -22,6 +22,7 @@ ModelEffectBefore BeforeTheOwnStep(const ModelEffect& effect)
             .angles = effect.transform.angles,
             .scale = effect.transform.scale,
             .alpha = effect.alpha,
+            .light = effect.light,
             .animation = effect.animation,
             .life = effect.life};
 }
@@ -42,6 +43,8 @@ void SpreadTheOwnStep(ModelEffect& effect, const ModelEffectBefore& before, cons
         position[axis] = time.Spread(before.position[axis], position[axis]); // 0x51fc80
         change.turn[axis] = Kernel::TurnBetween(before.angles[axis], angles[axis]);
         angles[axis] = time.Spread(angles[axis] - change.turn[axis], angles[axis]); // 0x5208a0
+        change.shade[axis] = effect.light[axis] - before.light[axis];
+        effect.light[axis] = time.Spread(before.light[axis], effect.light[axis]); // 0x5208a0
     }
     change.growth = effect.transform.scale - before.scale;
     effect.transform.scale = time.Spread(before.scale, effect.transform.scale); // 0x5208a0
@@ -70,8 +73,9 @@ void GoOnWithTheOwnStep(ModelEffect& effect, const Models::Skeleton* skeleton, c
     effect.previousPosition = position;
     for (glm::vec3::length_type axis = 0; axis < glm::vec3::length(); ++axis)
     {
-        position[axis] += time.Rate(change.motion[axis]);              // 0x51fc80
-        effect.transform.angles[axis] += time.Rate(change.turn[axis]); // 0x5208a0
+        position[axis] += time.Rate(change.motion[axis]);                                           // 0x51fc80
+        effect.transform.angles[axis] += time.Rate(change.turn[axis]);                              // 0x5208a0
+        effect.light[axis] = Kernel::GoOnToZero(effect.light[axis], time.Rate(change.shade[axis])); // 0x5208a0
     }
     effect.transform.scale = Kernel::GoOnToZero(effect.transform.scale, time.Rate(change.growth)); // 0x5208a0
     effect.alpha = Kernel::GoOnToZero(effect.alpha, time.Rate(change.fade));                       // 0x5208a0

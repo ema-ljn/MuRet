@@ -52,6 +52,10 @@ struct FloorItemState
     Models::Box pickBox{};
 };
 
+// MuRet's own (ADR 0030): the most stretches a joint's own step moves its tail on by, with the tail it found behind
+// them, that the draw at 60 shows flowing in: the helix's twelve whole steps in one (0x53c3c6).
+inline constexpr std::size_t MostStretchesAStepMovesOn = 12;
+
 struct JointState
 {
     bool alive = false;
@@ -103,10 +107,12 @@ struct JointState
     // MuRet's own (ADR 0030): a draw made it only in one of the original's drawn frames (StepTime::DrawnFrame), as
     // often as the original, so it is not one that the draw makes again in every draw.
     bool madeInAnOriginalFrame = false;
-    // MuRet's own (ADR 0030): whether the last own step moved the tail on by one stretch, and the stretch it dropped
-    // off the end when the tail was full, for what the draw shows of the tail at 60 (Joints/JointPace.h, FlowingTail).
-    bool tailMovedOn = false;
-    std::optional<std::array<glm::vec3, 4>> droppedStretch{};
+    // MuRet's own (ADR 0030): how many stretches the last own step moved the tail on, with the tail it found behind
+    // them (0 when it did not), and the ones it dropped off the end of a full tail, the nearest first, for what the
+    // draw shows of the tail at 60 (Joints/JointPace.h, FlowingTail).
+    std::int32_t stretchesMovedOn = 0;
+    std::int32_t stretchesDropped = 0;
+    std::array<std::array<glm::vec3, 4>, MostStretchesAStepMovesOn> droppedStretches{};
     // MuRet's own (ADR 0030): an own step of it drew more than one stretch of its tail at once, a whole path (a bolt),
     // so at 60 it stands where its steps drew it (Joints/JointPace.h).
     bool drawsItsPath = false;

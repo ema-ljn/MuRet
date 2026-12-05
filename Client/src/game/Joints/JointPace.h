@@ -9,6 +9,7 @@
 #include <glm/ext/vector_float3.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 #include <span>
@@ -31,16 +32,17 @@ struct JointBefore
     glm::vec3 light{};
     float width = 0.0f;
     std::int32_t count = 0;
-    // The tail's first, second and last stretches.
+    // The tail's first and second stretches, and its last ones, the last first.
     std::array<glm::vec3, 4> head{};
     std::array<glm::vec3, 4> second{};
-    std::array<glm::vec3, 4> end{};
+    std::array<std::array<glm::vec3, 4>, Kernel::MostStretchesAStepMovesOn> ends{};
 };
 
 [[nodiscard]] GAME_API std::vector<JointBefore> BeforeTheOwnSteps(std::span<const Kernel::JointState> joints);
 // After the own steps: each joint keeps this step's share of what it changed and remembers the whole change. One whose
-// step drew a whole path at once (a bolt, JointState::drawsItsPath) stands where its steps drew it, with its head on
-// that path. At 25 it keeps the step's values as they are.
+// step drew a whole path at once (a bolt, JointState::drawsItsPath), or moved its tail on by several stretches at once
+// (a helix, JointState::stretchesMovedOn), stands where its steps drew it, with its head on that path. At 25 it keeps
+// the step's values as they are.
 GAME_API void SpreadTheOwnSteps(std::span<Kernel::JointState> joints, std::span<const JointBefore> before,
                                 const Kernel::StepTime& time);
 // Between two marks: each joint goes on with this step's share of its last change, and one an actor's draw made counts
@@ -65,7 +67,9 @@ template <typename Draw> auto DrawMakingJoints(std::span<Kernel::JointState> joi
 
 // What the draw shows of a joint's tail at 60. A joint's own step on a mark moves its tail on by one stretch; while a
 // FlowingTail lives, each stretch the last one moved on stands that step's spread share of the way from where it was
-// toward where that step put it, as the head goes, so the whole tail flows between the marks. At 25 it changes nothing.
+// toward where that step put it, as the head goes, so the whole tail flows between the marks. One whose step moves it
+// on by several stretches at once (a helix's twelve) shows that share of them come in, head first, and the share of
+// the ones that step dropped go out at its end. At 25 it changes nothing.
 class GAME_API FlowingTail
 {
 public:
@@ -77,6 +81,10 @@ public:
     FlowingTail& operator=(FlowingTail&&) = delete;
 
 private:
+    // A stretch of the tail the own step left; past its end, the ones it dropped, and past those, the last one.
+    [[nodiscard]] const std::array<glm::vec3, 4>& StretchAt(std::size_t stretch) const;
+    void FlowIn(const Kernel::StepTime& time);
+
     Kernel::JointState& m_joint;
     bool m_flowing = false;
     decltype(Kernel::JointState::points) m_tail{};

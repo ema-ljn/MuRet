@@ -171,6 +171,7 @@ struct ModelEffectStepChange
     glm::vec3 turn{};
     float growth = 0.0f;
     float fade = 0.0f;
+    glm::vec3 shade{};
     float keys = 0.0f;
     // The lives it counted, for the draws that grow or fade with the life.
     float lives = 0.0f;

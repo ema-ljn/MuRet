@@ -16,7 +16,7 @@
 
 // ADR 0030: a model effect's step at the world's pace. Its own step (0x5208a0 and its tail 0x52cb98) runs on the
 // original's 40 ms marks, so its life, its rand() draws and what it creates keep the original's time; what that step
-// moved, turned, grew, faded and animated spreads over every step, as far as one step goes.
+// moved, turned, grew, faded, lit and animated spreads over every step, as far as one step goes.
 namespace Client::Effects
 {
 // The effect as its own step found it.
@@ -26,6 +26,7 @@ struct ModelEffectBefore
     glm::vec3 angles{};
     float scale = 0.0f;
     float alpha = 0.0f;
+    glm::vec3 light{};
     Models::AnimationState animation;
     std::int32_t life = 0;
 };

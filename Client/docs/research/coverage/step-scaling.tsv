@@ -220,7 +220,7 @@ address	file	function	what	class	test
 0x60c3b6	game/Actors/Drawing/GameItemGlowEffects.cpp	Joint	the 0x614/14 and 0x613/4 joints of the wings on each original frame: at 60 every draw is one, so the beams show in every draw	none	GameSceneDrawTest.TheMagicGladiatorWingBeamsShowInEveryDraw
 0x52d220	game/Effects/ModelEffectPace.h	StepAtTheWorldsPace	an effect's own step (0x5208a0 and its tail 0x52cb98) on the 40 ms marks: its life, its rand() draws and what it creates keep their time	hidden-counter	SixtyFpsEffectsTest.AModelEffectLivesAndTravelsTheSame
 0x51fc80	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	what the own step moved, taken a step's share at a time up to the next mark	rate	SixtyFpsEffectsTest.AModelEffectLivesAndTravelsTheSame
-0x5208a0	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	what the own step turned, grew and faded, taken a step's share at a time	rate	-
+0x5208a0	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	what the own step turned, grew, faded and lit, taken a step's share at a time	rate	-
 0x52cc04	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	the keys the own step's animation advanced, taken a step's share at a time	rate	-
 0x52cd97	game/Effects/ModelEffectPace.cpp	LivesStillShown	the life its own step counted on the mark, shown a step's share at a time to the draws that grow or fade with it (the 0x61e, 0x61f and 0x5d5 decals: 0x52dddc, 0x52e253, 0x52e297, 0x52dd9e)	rate	SixtyFpsEffectsTest.ALevelUpRingGrowsInEveryStep
 0x52d220	game/Scenes/GameSceneLogic.cpp	StepTheModelEffects	the camera's effect target, cleared on the steps the effects take their own, which write it again	hidden-counter	-
@@ -356,6 +356,7 @@ address	file	function	what	class	test
 0x506988	game/Kernel/CharacterHead.cpp	StepCharacterHead	the share of the way a head turns toward where it looks per step	decay	CharacterHeadTest.AtSixtyAHeadTurnsAsFarInTheSameTime
 0x4ea1ab	game/Monsters/ModelBody.cpp	SetTheModelHeadTarget	the one step in 32 a standing model looks somewhere new	chance	ModelBodyTest.AtSixtyAStandingModelLooksSomewhereNewAsOftenInASecond
 0x53c670	game/Joints/JointPace.cpp	FlowingTail::FlowingTail	what the draw shows of each stretch a joint's own step moved on: the share of the way the spread steps have taken it	rate	SixtyFpsEffectsTest.AJointsWholeTailFlowsInEveryStep
+0x53c3c6	game/Joints/JointPace.cpp	FlowingTail::FlowIn	what the draw shows of the stretches a joint's own step moved its tail on by at once (a helix's twelve whole steps): the share the spread steps have taken of them come in, head first, and the ones it dropped go out at the end	rate	SixtyFpsEffectsTest.AHelixsTailFlowsInEveryStepBetweenTheMarks
 0x4f9774	game/FrontEnd/CreatePreview.cpp	StepPreview	the keys the create window's preview advances per step (its action speed times 2, 0x63e430)	rate	CreatePreviewTest.AtSixtyThePreviewAnimatesAsFastInTheSameTime
 0x46a957	game/Ui/SlideBanner.cpp	Scroll	the banner's speeding up (1 per drawn frame, or slowing by 1 with the mouse over it), up to its maximum	rate	SlideBannerTest.AtSixtyTheTextScrollsAsFarInTheSameTime
 0x46a984	game/Ui/SlideBanner.cpp	Scroll	the banner's scroll, its speed per drawn frame	rate	SlideBannerTest.AtSixtyTheTextScrollsAsFarInTheSameTime

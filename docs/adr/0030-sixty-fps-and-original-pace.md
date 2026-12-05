@@ -63,7 +63,12 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
     each stretch as far as the steps since that mark have taken it (`StepTime::SpreadSoFar`, `Joints::FlowingTail`), so
     a life or mana ray flows in every step. A joint whose step draws more than one stretch at once, a whole path (the
     monsters' hand bolts and lightning, `JointState::drawsItsPath`), stands as its steps drew it, head and all, until
-    the next mark draws it again. A model effect's life counts on the marks too, and a draw that grows or
+    the next mark draws it again. One whose step moves a tail it already has on by several stretches at once (a
+    helix's twelve whole steps, the Dark Lord's rising rays, a bolt that reaches on toward its target;
+    `JointState::stretchesMovedOn`) shows its head going along what that step drew, as far as the steps since the mark
+    have taken it, and its end going along the stretches it dropped, while every other stretch stays where a step drew
+    it. A model effect's light spreads like its alpha. A model effect's life counts on the marks too, and a draw that
+    grows or
     fades with it (the level-up ring, the arrival decal) shows it the same way (`Effects::LivesStillShown`). What a step
     places by its life alone on a circle (the full set's orbits and sparkles) stands at the life it has the share of a
     step past the mark (`StepTime::SinceTheMark`, `Particles::PlaceTheOrbit`, `Joints::SparklePlace`), so it turns on

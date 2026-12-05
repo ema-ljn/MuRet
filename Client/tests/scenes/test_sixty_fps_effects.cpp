@@ -34,6 +34,7 @@
 #include <glm/geometric.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <chrono>
 #include <cstddef>
@@ -238,6 +239,20 @@ TEST(SixtyFpsEffectsTest, AModelEffectMovesInEveryStep)
     const Life sixty = Follow(StepRate::Sixty, &CreatePiercing, &ReadEffect);
     ASSERT_GT(sixty.moves.count, 1);
     EXPECT_EQ(sixty.moves.count, sixty.moves.span);
+}
+
+// 0x51f4b4: a horse's stomp, the wave 0x6eb/0, whose own step lights it by its life (0x52c74e).
+std::optional<std::size_t> CreateStompWave(PaceRun& run)
+{
+    return run.World().Map().effects.CreateStompShockWave(run.Hero().position, {}, glm::vec3(1.0f));
+}
+
+// At 25 its light changes once every 40 ms; at 60 it changes in every step between those marks.
+TEST(SixtyFpsEffectsTest, AModelEffectsLightChangesInEveryStep)
+{
+    const Life sixty = Follow(StepRate::Sixty, &CreateStompWave, &ReadEffect);
+    ASSERT_GT(sixty.fades.count, 1);
+    EXPECT_EQ(sixty.fades.count, sixty.fades.span);
 }
 
 // The joint's own step, with its tail's new point, runs on the 40 ms marks: its tail spans the same time.
@@ -736,9 +751,32 @@ std::vector<glm::vec3> DrawnStretches(PaceRun& run, std::size_t slot)
     return corners;
 }
 
-// A bolt's own step draws it whole, from the hand to the target, as a new zigzag on each 40 ms mark. At 60 the draw
-// shows that bolt as its step drew it until the next mark: its head does not glide away from it, back toward the hand
-// and past the target, and its zigzag does not slide.
+using Stretch = std::array<glm::vec3, 4>;
+
+// Whether every corner of `stretch` stands the same share of the way from `from` to `to`, from none of it to all of it.
+bool OnTheWay(const Stretch& stretch, const Stretch& from, const Stretch& to)
+{
+    constexpr float Tolerance = 0.01f;
+    std::size_t longest = 0;
+    for (std::size_t corner = 1; corner < from.size(); ++corner)
+        if (glm::distance(from[corner], to[corner]) > glm::distance(from[longest], to[longest]))
+            longest = corner;
+    const glm::vec3 way = to[longest] - from[longest];
+    const float length = glm::dot(way, way);
+    const float share = length > 0.0f ? glm::dot(stretch[longest] - from[longest], way) / length : 0.0f;
+    if (share < -Tolerance || share > 1.0f + Tolerance)
+        return false;
+    for (std::size_t corner = 0; corner < from.size(); ++corner)
+        if (glm::distance(stretch[corner], from[corner] + (to[corner] - from[corner]) * share) > Tolerance)
+            return false;
+    return true;
+}
+
+// A bolt's own step draws it whole, from the hand to the target, as a new zigzag on a 40 ms mark; a later one adds what
+// it draws on toward the target. At 60 the draw shows only what those steps drew until the next mark: the bolt it drew
+// whole stands as it is, its head does not glide back toward the hand nor past the target, and when a later step adds
+// to it, its head goes along what that step drew and each other stretch is one its steps drew, so its zigzag does not
+// slide.
 TEST(SixtyFpsEffectsTest, ABoltShowsWhatItsOwnStepDrewUntilTheNextMark)
 {
     const auto run = std::make_unique<PaceRun>(StepRate::Sixty);
@@ -752,29 +790,201 @@ TEST(SixtyFpsEffectsTest, ABoltShowsWhatItsOwnStepDrewUntilTheNextMark)
         if (!slot.has_value() && coming.ReferenceStep())
             slot = CreateHandBolt(*run);
     };
+    int marks = 0;
     int stepsBetweenTheMarks = 0;
+    int stepsAfterTheFirst = 0;
     std::vector<int> moved;
-    std::vector<glm::vec3> last;
+    std::vector<int> headOffTheBolt;
+    std::vector<int> slid;
+    std::vector<Stretch> lastDrawn;
+    std::vector<Stretch> lastStepped;
+    std::vector<Stretch> beforeTheMark;
     const auto death = run->RunUntil(
+        [&]()
+        {
+            if (!slot.has_value())
+                return false;
+            Client::Kernel::JointState& joint = run->World().DrawTail().joints[*slot];
+            if (!joint.alive)
+                return true;
+            const auto end = static_cast<std::size_t>(joint.count);
+            const std::vector<Stretch> stepped(joint.points.begin(), joint.points.begin() + end + 1);
+            std::vector<Stretch> drawn;
+            {
+                const Client::Joints::FlowingTail flowing(joint, &run->World().Time());
+                drawn.assign(joint.points.begin(), joint.points.begin() + end + 1);
+            }
+            const bool mark = run->World().Time().ReferenceStep();
+            if (mark)
+            {
+                ++marks;
+                beforeTheMark = lastStepped;
+            }
+            lastStepped = stepped;
+            const std::vector<Stretch> drawnBefore = std::exchange(lastDrawn, drawn);
+            if (mark)
+                return false;
+            ++stepsBetweenTheMarks;
+            if (marks == 1)
+            {
+                if (drawn != drawnBefore)
+                    moved.push_back(stepsBetweenTheMarks);
+                return false;
+            }
+            ++stepsAfterTheFirst;
+            bool onTheBolt = false;
+            for (std::size_t stretch = 0; stretch + 1 < stepped.size(); ++stretch)
+                onTheBolt = onTheBolt || OnTheWay(drawn[0], stepped[stretch], stepped[stretch + 1]);
+            if (!onTheBolt)
+                headOffTheBolt.push_back(stepsBetweenTheMarks);
+            // What its steps drew: its tail, and the stretches the last one dropped off its end.
+            std::vector<Stretch> drew = stepped;
+            drew.insert(drew.end(), beforeTheMark.begin(), beforeTheMark.end());
+            for (std::size_t stretch = 1; stretch < drawn.size(); ++stretch)
+                if (std::find(drew.begin(), drew.end(), drawn[stretch]) == drew.end())
+                {
+                    slid.push_back(stepsBetweenTheMarks);
+                    break;
+                }
+            return false;
+        },
+        Lifetime);
+    ASSERT_TRUE(death.has_value());
+    EXPECT_GT(stepsBetweenTheMarks - stepsAfterTheFirst, 0);
+    EXPECT_GT(stepsAfterTheFirst, 0);
+    EXPECT_TRUE(moved.empty()) << "moved in " << moved.size() << " of " << stepsBetweenTheMarks << " steps";
+    EXPECT_TRUE(headOffTheBolt.empty()) << "head off the bolt in " << headOffTheBolt.size() << " of "
+                                        << stepsAfterTheFirst << " steps";
+    EXPECT_TRUE(slid.empty()) << "slid in " << slid.size() << " of " << stepsAfterTheFirst << " steps";
+}
+
+// A wide helix 0x60f/0xc, as Death Stab's (0x2b), around the hero. Made on a 40 ms mark, before the joints' own steps.
+std::optional<std::size_t> CreateWideHelix(PaceRun& run)
+{
+    constexpr float HelixWidth = 30.0f;
+    glm::vec3 from = run.Hero().position;
+    glm::vec3 to = run.Hero().position;
+    glm::vec3 angles{};
+    const Client::Kernel::JointRequest request{.type = Client::Joints::JointFamilies::DropJoint,
+                                               .firstPosition = from,
+                                               .secondPosition = to,
+                                               .angles = angles,
+                                               .subtype = Client::Joints::JointFamilies::WideHelixSubtype,
+                                               .ownerContext = nullptr,
+                                               .scale = HelixWidth,
+                                               .key = -1,
+                                               .skill = 0,
+                                               .skillSerial = 0,
+                                               .target = -1};
+    const auto created = Client::Joints::CreateFaunaJoint(run.World().DrawTail().joints, request, run.Random());
+    EXPECT_TRUE(created.HasValue()) << created.Error();
+    return created.HasValue() ? created.Value() : std::nullopt;
+}
+
+glm::vec3 Center(const std::vector<glm::vec3>& corners, std::size_t stretch)
+{
+    constexpr std::size_t Corners = 4;
+    glm::vec3 sum{};
+    for (std::size_t corner = 0; corner < Corners; ++corner)
+        sum += corners[stretch * Corners + corner];
+    return sum / static_cast<float>(Corners);
+}
+
+// What a helix's draw showed in each step after its tail had stretches, and in which steps it stood still between two
+// marks.
+struct HelixDrawn
+{
+    std::vector<std::vector<glm::vec3>> steps;
+    std::vector<bool> marks;
+    int stepsBetweenTheMarks = 0;
+    std::vector<int> stoodStill;
+};
+
+HelixDrawn FollowAWideHelix()
+{
+    HelixDrawn seen;
+    const auto run = std::make_unique<PaceRun>(StepRate::Sixty);
+    run->Enter(Lorencia, FieldX, FieldY);
+    if (::testing::Test::HasFatalFailure())
+        return seen;
+    std::optional<std::size_t> slot;
+    run->beforeEachStep = [&]()
+    {
+        Client::Kernel::StepTime coming = run->World().Time();
+        coming.Advance();
+        if (!slot.has_value() && coming.ReferenceStep())
+            slot = CreateWideHelix(*run);
+    };
+    // Its first own step draws its first stretches from nothing; from the second on, it moves a tail on.
+    constexpr int FirstFlowingMark = 2;
+    int marks = 0;
+    static_cast<void>(run->RunUntil(
         [&]()
         {
             if (!slot.has_value())
                 return false;
             if (!run->World().DrawTail().joints[*slot].alive)
                 return true;
+            const bool mark = run->World().Time().ReferenceStep();
+            marks += mark ? 1 : 0;
+            if (marks < FirstFlowingMark)
+                return false;
             std::vector<glm::vec3> drawn = DrawnStretches(*run, *slot);
-            if (!run->World().Time().ReferenceStep())
+            if (!mark && !seen.steps.empty())
             {
-                ++stepsBetweenTheMarks;
-                if (drawn != last)
-                    moved.push_back(stepsBetweenTheMarks);
+                ++seen.stepsBetweenTheMarks;
+                if (drawn == seen.steps.back())
+                    seen.stoodStill.push_back(seen.stepsBetweenTheMarks);
             }
-            last = std::move(drawn);
+            seen.steps.push_back(std::move(drawn));
+            seen.marks.push_back(mark);
             return false;
         },
-        Lifetime);
-    ASSERT_TRUE(death.has_value());
-    EXPECT_GT(stepsBetweenTheMarks, 1);
-    EXPECT_TRUE(moved.empty()) << "moved in " << moved.size() << " of " << stepsBetweenTheMarks << " steps";
+        Lifetime));
+    return seen;
+}
+
+// A helix's own step moves its tail on by twelve stretches at once (0x53c3c6). At 60 the draw shows those stretches
+// coming in as the time goes, so the whole helix moves in every step between the marks.
+TEST(SixtyFpsEffectsTest, AHelixsTailFlowsInEveryStepBetweenTheMarks)
+{
+    const HelixDrawn seen = FollowAWideHelix();
+    ASSERT_GT(seen.stepsBetweenTheMarks, 1);
+    EXPECT_TRUE(seen.stoodStill.empty()) << "stood still in " << seen.stoodStill.size() << " of "
+                                         << seen.stepsBetweenTheMarks << " steps";
+}
+
+// Its head goes along the stretches its own step drew, and its end along the ones it dropped, a share of them in each
+// step: neither jumps an own step's way, or most of it, from one step to the next.
+TEST(SixtyFpsEffectsTest, AHelixsHeadAndEndGoOnEvenlyBetweenTheMarks)
+{
+    // The most a step takes of an own step is the 7/12 after a mark with one step behind it; the helix's bend adds.
+    constexpr float MostOfAnOwnStep = 2.0f / 3.0f;
+    const HelixDrawn seen = FollowAWideHelix();
+    ASSERT_GT(seen.steps.size(), 2u);
+    const auto end = [](const std::vector<glm::vec3>& corners) { return Center(corners, corners.size() / 4 - 1); };
+    float longestHeadStep = 0.0f;
+    float longestEndStep = 0.0f;
+    float longestOwnHeadStep = 0.0f;
+    float longestOwnEndStep = 0.0f;
+    std::size_t lastMark = 0;
+    for (std::size_t step = 1; step < seen.steps.size(); ++step)
+    {
+        const std::vector<glm::vec3>& now = seen.steps[step];
+        const std::vector<glm::vec3>& before = seen.steps[step - 1];
+        longestHeadStep = std::max(longestHeadStep, glm::distance(Center(now, 0), Center(before, 0)));
+        longestEndStep = std::max(longestEndStep, glm::distance(end(now), end(before)));
+        if (!seen.marks[step])
+            continue;
+        if (seen.marks[lastMark])
+        {
+            const std::vector<glm::vec3>& then = seen.steps[lastMark];
+            longestOwnHeadStep = std::max(longestOwnHeadStep, glm::distance(Center(now, 0), Center(then, 0)));
+            longestOwnEndStep = std::max(longestOwnEndStep, glm::distance(end(now), end(then)));
+        }
+        lastMark = step;
+    }
+    EXPECT_LT(longestHeadStep, longestOwnHeadStep * MostOfAnOwnStep) << "own step " << longestOwnHeadStep;
+    EXPECT_LT(longestEndStep, longestOwnEndStep * MostOfAnOwnStep) << "own step " << longestOwnEndStep;
 }
 } // namespace

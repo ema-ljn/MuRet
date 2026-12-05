@@ -75,7 +75,9 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
     sparkles) go along with their emitter the same way, so they keep their place beside it in every step. The joints a character's, a floor item's or a helper's draw makes in every draw (the
     Magic Gladiator's wing beams, the monsters' links) count their life on every step, so one set shows in each draw
     as in each frame of the original, never two or three piled up between the marks; the ones it makes only in the
-    original's drawn frames (the full set's sparkles, `JointState::madeInAnOriginalFrame`) count it on their own steps. A light an object's step draws
+    original's drawn frames or once (the full set's sparkles, the party's beams, the raven's attack, the monsters'
+    attack beams, Kundun's rays; `JointState::madeInAnOriginalFrame`, `Kernel::MakingInAnOriginalFrame`) count it on
+    their own steps. A light an object's step draws
     again in each step on the dynamic light (a fire's, a lamp's) takes a new intensity on the marks and goes to it a
     step's share at a time (`Particles::FlickeringIntensity`), so it flickers at the original's rate without a jump in
     every step, and so do the objects it lights.

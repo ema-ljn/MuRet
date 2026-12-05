@@ -443,7 +443,9 @@ Core::Expected<AfterTheActions, std::string> Actions(Tail& tail)
     {
         if (!Kernel::IsInTheParty(tail.pass.party, actor))
             return GuildMark;
-        if (auto beams = CreateThePartyBeams(tail); !beams.HasValue())
+        if (auto beams =
+                Kernel::MakingInAnOriginalFrame(tail.pass.joints, [&tail] { return CreateThePartyBeams(tail); });
+            !beams.HasValue())
             return Core::Unexpected(std::move(beams).Error());
     }
     // 0x50fac5..0x50fb9c: in [7, 8) (a NaN does not get in), the hand's point (0x4ec110 with +0x2bd and the offset of
@@ -1097,6 +1099,20 @@ Core::Expected<void, std::string> DrawThePosedRaven(const Kernel::ActorState& ow
     return {};
 }
 
+// 0x418920 in states 5 and 6: the end of the shout with +0x38d at 15, or else the attack.
+Core::Expected<void, std::string> AttackOrEndTheShout(Kernel::DarkSpirit& spirit, const Kernel::ActorState& owner,
+                                                      bool ravenPosed, const GameRavenPass& pass)
+{
+    if (spirit.state == SecondOrderState && spirit.byte38d == ShoutEnd)
+    {
+        std::span<const Models::SkinnedMesh> scratch{};
+        if (pass.carry != nullptr)
+            scratch = pass.carry->meshes;
+        return EndTheShout(spirit, scratch, ravenPosed, pass);
+    }
+    return DrawTheRavenAttack(spirit, owner, pass);
+}
+
 Core::Expected<void, std::string> DrawGameRaven(Kernel::ActorState& owner, const GameRavenPass& pass)
 {
     if (!owner.darkSpirit)
@@ -1121,19 +1137,14 @@ Core::Expected<void, std::string> DrawGameRaven(Kernel::ActorState& owner, const
     }
     // 0x41835a: 0x418920, in the original's frames.
     const bool drawnFrame = pass.originalFrame && TimeOf(pass.world).DrawnFrame(); // 0x41835a
-    if (drawnFrame && (spirit.state == FirstOrderState || spirit.state == SecondOrderState))
-    {
-        if (pass.random == nullptr)
-            return Core::Unexpected(std::string("0x41835a: falta el rand() para el ataque del cuervo"));
-        if (spirit.state == SecondOrderState && spirit.byte38d == ShoutEnd)
-        {
-            std::span<const Models::SkinnedMesh> scratch{};
-            if (pass.carry != nullptr)
-                scratch = pass.carry->meshes;
-            return EndTheShout(spirit, scratch, ravenPosed, pass);
-        }
-        return DrawTheRavenAttack(spirit, owner, pass);
-    }
-    return {};
+    if (!drawnFrame || (spirit.state != FirstOrderState && spirit.state != SecondOrderState))
+        return {};
+    if (pass.random == nullptr)
+        return Core::Unexpected(std::string("0x41835a: falta el rand() para el ataque del cuervo"));
+    std::span<Kernel::JointState> joints{};
+    if (pass.world != nullptr)
+        joints = pass.world->DrawTail().joints;
+    return Kernel::MakingInAnOriginalFrame(joints,
+                                           [&] { return AttackOrEndTheShout(spirit, owner, ravenPosed, pass); });
 }
 } // namespace Client::Actors::Drawing

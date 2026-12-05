@@ -395,7 +395,10 @@ Result StrikeAt(MonsterHelperPass& pass, glm::vec3 point, glm::vec3 angles, cons
                                        .skill = 0,
                                        .skillSerial = 0,
                                        .target = -1};
-    if (auto made = Joints::CreateFaunaJoint(pass.world.DrawTail().joints, request, pass.random); !made.HasValue())
+    std::span<Kernel::JointState> joints = pass.world.DrawTail().joints;
+    if (auto made = Kernel::MakingInAnOriginalFrame(joints, [&]
+                                                    { return Joints::CreateFaunaJoint(joints, request, pass.random); });
+        !made.HasValue())
         return Core::Unexpected(std::format("{:#x}: {}", joint, made.Error()));
     static_cast<void>(pass.world.Map().effects.CreateFlameColumn({.type = Effects::FlameJetEffect,
                                                                   .position = point,
@@ -1210,7 +1213,8 @@ Result DrawThe1b6(MonsterHelperPass& pass)
         return sparked;
     if (action == 4 && HasTarget(actor) && actor.animation.frame >= 6.0f && pass.originalFrame &&
         pass.world.Time().DrawnFrame()) // 0x4279cc
-        return LinkTheTargetOf1b6(pass);
+        return Kernel::MakingInAnOriginalFrame(pass.world.DrawTail().joints,
+                                               [&pass] { return LinkTheTargetOf1b6(pass); });
     return {};
 }
 
@@ -1305,7 +1309,8 @@ Result DrawThe1b7(MonsterHelperPass& pass)
     // 0x427fd3: 6.9 (0x6b8a3c). Only in an original frame (the table is the world's).
     if (actor.animation.action == 3 && HasTarget(actor) && actor.animation.frame >= 6.9f && pass.originalFrame &&
         pass.world.Time().DrawnFrame()) // 0x427fd3
-        return BeamTheTargetOf1b7(pass);
+        return Kernel::MakingInAnOriginalFrame(pass.world.DrawTail().joints,
+                                               [&pass] { return BeamTheTargetOf1b7(pass); });
     return {};
 }
 

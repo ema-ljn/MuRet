@@ -12,6 +12,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
+#include <utility>
+#include <vector>
 
 // The lists the draw tail draws (0x6374fe..0x637572): the floor items, the joints (0x74a8d78), the ribbons and the
 // damage numbers, which the characters, the effects and the windows fill.
@@ -108,6 +111,20 @@ struct JointState
     // so at 60 it stands where its steps drew it (Joints/JointPace.h).
     bool drawsItsPath = false;
 };
+
+// MuRet's own (ADR 0030): the joints `make` creates, a draw makes only in the original's drawn frames or once, as often
+// as the original (JointState::madeInAnOriginalFrame), so at 60 they count their life on their own steps.
+template <typename Make> auto MakingInAnOriginalFrame(std::span<JointState> joints, Make&& make)
+{
+    std::vector<bool> aliveBefore(joints.size());
+    for (std::size_t slot = 0; slot < joints.size(); ++slot)
+        aliveBefore[slot] = joints[slot].alive;
+    auto made = std::forward<Make>(make)();
+    for (std::size_t slot = 0; slot < joints.size(); ++slot)
+        if (joints[slot].alive && !aliveBefore[slot])
+            joints[slot].madeInAnOriginalFrame = true;
+    return made;
+}
 
 inline constexpr std::size_t RibbonPointCount = 30;
 struct RibbonState

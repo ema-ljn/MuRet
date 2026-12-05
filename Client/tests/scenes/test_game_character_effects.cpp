@@ -996,6 +996,47 @@ TEST_F(GameCharacterEffectsTest, AtSixtyThePlusElevenSparkleJointCountsItsLifeOn
     EXPECT_EQ(joints[0].life, 100);
 }
 
+// ADR 0030: the draw makes the party's 0x618/0xc and /0xd beams only in the original's drawn frames (0x50fa1c), so at
+// 60 they count their life on their own steps on the marks, as in the original.
+TEST_F(GameCharacterEffectsTest, AtSixtyThePartyBeamsCountTheirLifeOnlyOnTheirOwnSteps)
+{
+    m_actor.characterClass = 4;
+    m_actor.animation.action = 0x51;
+    m_actor.animation.frame = 1.9f;
+    const std::string_view name = "Lord";
+    for (std::size_t at = 0; at < name.size(); ++at)
+        m_actor.name[at] = static_cast<std::byte>(name[at]);
+    std::array<PartySlot, 2> party{};
+    const std::string_view member = "Lordes";
+    for (std::size_t at = 0; at < member.size(); ++at)
+        party[1].name[at] = static_cast<std::byte>(member[at]);
+    party[0].actorIndex = -1;
+    party[1].actorIndex = 7;
+    m_actors[7].position = {500.0f, 600.0f, 70.0f};
+    GameCharacterEffectsPass pass = Pass();
+    pass.party = party;
+
+    const auto result =
+        Client::Joints::DrawMakingJoints(std::span<Client::Kernel::JointState>(m_joints), [&]
+                                         { return Client::Actors::Drawing::DrawGameCharacterEffects(m_actor, pass); });
+    ASSERT_TRUE(result.HasValue()) << result.Error();
+    std::vector<std::int32_t> born;
+    for (const auto& joint : LiveJoints(m_joints))
+        born.push_back(joint.life);
+    Client::Kernel::StepTime sixty(Client::Kernel::StepRate::Sixty);
+    sixty.Advance();
+    ASSERT_FALSE(sixty.ReferenceStep());
+    Client::Joints::GoOnWithTheOwnSteps(m_joints, sixty);
+
+    const auto joints = LiveJoints(m_joints);
+    ASSERT_EQ(joints.size(), 2u);
+    for (std::size_t index = 0; index < joints.size(); ++index)
+    {
+        EXPECT_EQ(joints[index].type, 0x618);
+        EXPECT_EQ(joints[index].life, born[index]);
+    }
+}
+
 // Between frames, only the rand() calls that choose (the % 20 and, with +11, the & 7): neither orbits nor joints.
 TEST_F(GameCharacterEffectsTest, BetweenOriginalFramesTheSparklesOnlyDrawTheirChoices)
 {
@@ -1460,6 +1501,31 @@ TEST_F(GameRavenTest, TheAttackDropsItsJointsAndTheDarkLordSkill)
     EXPECT_NE(cut.Error().find("0x418aff"), std::string::npos) << cut.Error();
     static_cast<void>(before.Next());
     EXPECT_EQ(m_random.State(), before.State());
+}
+
+// ADR 0030: the raven's attack (0x418920) runs only in the original's drawn frames (0x41835a), so at 60 its 0x5ac/1
+// joints count their life on their own steps on the marks, as in the original.
+TEST_F(GameRavenTest, AtSixtyTheAttackJointsCountTheirLifeOnlyOnTheirOwnSteps)
+{
+    Client::Pets::DarkSpirit& spirit = *m_owner.darkSpirit;
+    spirit.state = 5;
+    spirit.byte38d = 0;
+    m_batch.Begin(Client::Render::Pass3D{});
+    const auto attacked = Client::Joints::DrawMakingJoints(
+        m_world->DrawTail().joints, [&] { return Client::Actors::Drawing::DrawGameRaven(m_owner, Pass()); });
+    ASSERT_TRUE(attacked.HasValue()) << attacked.Error();
+    const auto& joints = m_world->DrawTail().joints;
+    std::vector<std::int32_t> born;
+    for (const auto& joint : joints)
+        born.push_back(joint.life);
+    Client::Kernel::StepTime sixty(Client::Kernel::StepRate::Sixty);
+    sixty.Advance();
+    ASSERT_FALSE(sixty.ReferenceStep());
+    Client::Joints::GoOnWithTheOwnSteps(m_world->DrawTail().joints, sixty);
+
+    EXPECT_EQ(std::ranges::count_if(joints, [](const auto& joint) { return joint.alive; }), 10);
+    for (std::size_t slot = 0; slot < joints.size(); ++slot)
+        EXPECT_EQ(joints[slot].life, born[slot]) << slot;
 }
 
 // 0x418b7c..0x418c0a: in state 5, with +0x38d at 3 nothing; odd from 4 on and more than 100 above the owner, the

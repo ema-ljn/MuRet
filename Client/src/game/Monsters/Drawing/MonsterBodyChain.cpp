@@ -15,6 +15,7 @@
 #include "Kernel/ActorState.h"
 #include "Actors/Drawing/CharacterDrawing.h"
 #include "Joints/FaunaJointCreation.h"
+#include "Kernel/DrawTailState.h"
 #include "Effects/KundunEffects.h"
 #include "Effects/KundunFallEffects.h"
 #include "Monsters/Drawing/MonsterBodyPasses.h"
@@ -344,7 +345,9 @@ Result DrawKundun(MonsterBodyFrame& frame)
         actor.dword60 = Fallen;
         if (frame.originalFrame)
         {
-            if (auto released = ReleaseKundunRays(frame); !released.HasValue())
+            if (auto released =
+                    Kernel::MakingInAnOriginalFrame(frame.joints, [&frame] { return ReleaseKundunRays(frame); });
+                !released.HasValue())
                 return released;
             if (auto shaken = Shake(frame, "0x43f269"); !shaken.HasValue())
                 return shaken;

@@ -39,6 +39,8 @@
 #include "Effects/ModelEffects.h"
 #include "Effects/GroundEffectDrawing.h"
 #include "Kernel/KalimaWater.h"
+#include "Kernel/LoopTiming.h"
+#include "Kernel/StepTime.h"
 #include "MapScripts/Kalima/KalimaWorld.h"
 #include "Data/Terrain/TerrainHeights.h"
 #include "Terrain/SphereFrustum.h"
@@ -219,14 +221,14 @@ TEST(WorldObjectsDrawingTest, OnlyTheObjectsDrawnLastFrameStep)
     const TwoMeshModels models;
     std::vector<WorldObject> objects{ObjectAt(Rock, 1000.0f, 1000.0f)};
     objects[0].alpha = 0.0f;
-    StepWorldObjects(objects, Login, models);
+    StepWorldObjects(objects, Login, models, Client::Kernel::OriginalStepTime());
     EXPECT_EQ(objects[0].alpha, 0.0f);
     EXPECT_FALSE(objects[0].seen);
 
     ModelBatch batch;
     Draw(batch, models, objects);
     EXPECT_TRUE(objects[0].seen);
-    StepWorldObjects(objects, Login, models);
+    StepWorldObjects(objects, Login, models, Client::Kernel::OriginalStepTime());
     EXPECT_EQ(std::bit_cast<std::uint32_t>(objects[0].alpha), 0x3DCCCCCDu) << "0,1";
 }
 
@@ -707,6 +709,29 @@ TEST(WorldObjectsDrawingTest, TheLorenciaWaterspoutRunsItsFrameCase)
         }
         EXPECT_EQ(random.State(), expected.State());
     }
+}
+
+// At 60 a draw between two of the original's frames takes no rand() and leaves no drop, but the water goes on
+// scrolling with the clock, as 0x603011 scrolls it in each frame (ADR 0030).
+TEST(WorldObjectsDrawingTest, AtSixtyTheWaterspoutScrollsItsWaterInEveryDraw)
+{
+    const FourMeshModels models;
+    std::vector<WorldObject> objects{
+        ObjectAt(Client::WorldObjects::Waterspout, 200.0f, 100.0f, Lorencia, Client::WorldObjects::ObjectScene::Other)};
+    Client::Kernel::StepTime sixty(Client::Kernel::StepRate::Sixty);
+    sixty.Advance();
+    ASSERT_FALSE(sixty.DrawnFrame());
+    Client::Crt::CrtRandom random(7);
+    const std::uint32_t state = random.State();
+    ModelBatch batch;
+
+    const auto drawn =
+        DrawGame(batch, models, objects, {.map = Lorencia, .random = &random, .worldClock = 1500.0f, .time = &sixty});
+
+    ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
+    EXPECT_EQ(objects[0].state.uv.y, static_cast<float>(-500.0 * static_cast<double>(0.001f)));
+    EXPECT_EQ(objects[0].state.light, 1.0f);
+    EXPECT_EQ(random.State(), state);
 }
 
 // 0x52dc2d..0x52dc50: the retained +0x16c decides the common rand and the blend change, even in a type that has no
@@ -1529,7 +1554,7 @@ TEST(WorldObjectsDrawingTest, TheTwoRedWhirlpoolsAddUp)
     std::vector<WorldObject> objects{ObjectAt(RedWhirlpool, 0.0f, 0.0f), ObjectAt(RedWhirlpool, 0.0f, 0.0f)};
     ModelBatch batch;
     Draw(batch, models, objects);
-    StepWorldObjects(objects, Login, models);
+    StepWorldObjects(objects, Login, models, Client::Kernel::OriginalStepTime());
     Draw(batch, models, objects);
     EXPECT_EQ(VerticesWith(batch, ModelBlend::Additive), 2u * 2u * 3u);
     EXPECT_EQ(batch.Vertices().size(), 2u * 2u * 3u);
@@ -1544,7 +1569,7 @@ TEST(WorldObjectsDrawingTest, TheDarkWhirlpoolGoesSubtractive)
     ModelBatch batch;
     Draw(batch, models, objects);
     EXPECT_TRUE(batch.Vertices().empty());
-    StepWorldObjects(objects, Login, models);
+    StepWorldObjects(objects, Login, models, Client::Kernel::OriginalStepTime());
     Draw(batch, models, objects);
     ASSERT_EQ(batch.Commands().size(), 1u);
     EXPECT_EQ(batch.Commands()[0].state.blend, ModelBlend::Subtractive);
@@ -1568,7 +1593,7 @@ TEST(WorldObjectsDrawingTest, AnObjectThatLeavesTheViewStopsStepping)
         Client::Terrain::TerrainPolygonOf(Client::Terrain::CullingScene::Game, 0, {14350.0f, 12050.0f, 165.0f}, -45.0f);
     Draw(batch, models, objects, away);
     EXPECT_FALSE(objects[0].seen);
-    StepWorldObjects(objects, Login, models);
+    StepWorldObjects(objects, Login, models, Client::Kernel::OriginalStepTime());
     EXPECT_EQ(objects[0].alpha, 0.0f) << "no avanzó";
 }
 
@@ -1582,7 +1607,7 @@ TEST(WorldObjectsDrawingTest, TheObjectsStepSectorBySector)
     ModelBatch batch;
     Draw(batch, models, objects);
     std::vector<float> order;
-    StepWorldObjects(objects, Login, models,
+    StepWorldObjects(objects, Login, models, Client::Kernel::OriginalStepTime(),
                      [&order](WorldObject& object)
                      {
                          order.push_back(object.transform.position.x);
@@ -1599,7 +1624,7 @@ TEST(WorldObjectsDrawingTest, ASpecialObjectIsSteppedByItsOwner)
     ModelBatch batch;
     Draw(batch, models, objects);
     int calls = 0;
-    StepWorldObjects(objects, Login, models,
+    StepWorldObjects(objects, Login, models, Client::Kernel::OriginalStepTime(),
                      [&calls](WorldObject&)
                      {
                          ++calls;

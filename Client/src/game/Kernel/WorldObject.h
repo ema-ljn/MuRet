@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Audio/SoundId.h"
+#include "Kernel/StepTime.h"
 #include "Models/ObjectState.h"
 #include "Models/Pose.h"
 #include "Models/RayPicking.h"
@@ -36,6 +37,18 @@ namespace Client::Kernel
 // Modern non-owning identity: 0 represents the null argument, not a live object.
 using WorldObjectIdentity = std::uint64_t;
 inline constexpr std::size_t WorldObjectRegistrationCount = 200;
+
+// MuRet's (ADR 0030): a light the original draws again in each 40 ms step (a fire's, a lamp's), as it shows at 60: from
+// what it showed on the last mark to the intensity drawn there.
+struct LightFlicker
+{
+    float from = 0.0f;
+    float to = 0.0f;
+    float shown = 0.0f;
+    bool lit = false;
+};
+// The most flickering lights one object has: the bridge's two fires, or a bonfire's fire and its stored light.
+inline constexpr std::size_t ObjectFlickers = 2;
 
 struct WorldObjectRegistration
 {
@@ -99,6 +112,8 @@ struct WorldObject
     // +0x1c8: the 16 × 16 cell sector where 0x606660 stored it, from the file's position.
     int sectorX = 0;
     int sectorY = 0;
+    // MuRet's: its fires' or its lamp's lights at 60.
+    std::array<LightFlicker, ObjectFlickers> flickers{};
 };
 
 // +0x58 = −2: 0x6002e0 does not draw it (DAT_077f3b18, the editor mode, is never on).
@@ -174,5 +189,12 @@ struct ObjectStepGlobals
     const bool* siegeActive = nullptr;
     // 0x7239e4: the flags of the 216 for the visibility of marker 42 during the war.
     const std::uint32_t* siegeCrownFlags = nullptr;
+    // The world's time base; the original's until one is lent.
+    const StepTime* time = nullptr;
 };
+
+[[nodiscard]] inline const StepTime& TimeOf(const ObjectStepGlobals& globals) noexcept
+{
+    return globals.time != nullptr ? *globals.time : OriginalStepTime();
+}
 } // namespace Client::Kernel

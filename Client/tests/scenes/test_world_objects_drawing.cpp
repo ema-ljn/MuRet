@@ -39,6 +39,7 @@
 #include "Effects/ModelEffects.h"
 #include "Effects/GroundEffectDrawing.h"
 #include "Kernel/KalimaWater.h"
+#include "Kernel/LoopTiming.h"
 #include "Kernel/StepTime.h"
 #include "MapScripts/Kalima/KalimaWorld.h"
 #include "Data/Terrain/TerrainHeights.h"
@@ -708,6 +709,29 @@ TEST(WorldObjectsDrawingTest, TheLorenciaWaterspoutRunsItsFrameCase)
         }
         EXPECT_EQ(random.State(), expected.State());
     }
+}
+
+// At 60 a draw between two of the original's frames takes no rand() and leaves no drop, but the water goes on
+// scrolling with the clock, as 0x603011 scrolls it in each frame (ADR 0030).
+TEST(WorldObjectsDrawingTest, AtSixtyTheWaterspoutScrollsItsWaterInEveryDraw)
+{
+    const FourMeshModels models;
+    std::vector<WorldObject> objects{
+        ObjectAt(Client::WorldObjects::Waterspout, 200.0f, 100.0f, Lorencia, Client::WorldObjects::ObjectScene::Other)};
+    Client::Kernel::StepTime sixty(Client::Kernel::StepRate::Sixty);
+    sixty.Advance();
+    ASSERT_FALSE(sixty.DrawnFrame());
+    Client::Crt::CrtRandom random(7);
+    const std::uint32_t state = random.State();
+    ModelBatch batch;
+
+    const auto drawn =
+        DrawGame(batch, models, objects, {.map = Lorencia, .random = &random, .worldClock = 1500.0f, .time = &sixty});
+
+    ASSERT_TRUE(drawn.HasValue()) << drawn.Error();
+    EXPECT_EQ(objects[0].state.uv.y, static_cast<float>(-500.0 * static_cast<double>(0.001f)));
+    EXPECT_EQ(objects[0].state.light, 1.0f);
+    EXPECT_EQ(random.State(), state);
 }
 
 // 0x52dc2d..0x52dc50: the retained +0x16c decides the common rand and the blend change, even in a type that has no

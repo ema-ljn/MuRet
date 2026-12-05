@@ -220,6 +220,7 @@ address	file	function	what	class	test
 0x51fc80	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	what the own step moved, taken a step's share at a time up to the next mark	rate	SixtyFpsEffectsTest.AModelEffectLivesAndTravelsTheSame
 0x5208a0	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	what the own step turned, grew and faded, taken a step's share at a time	rate	-
 0x52cc04	game/Effects/ModelEffectPace.cpp	SpreadTheOwnStep	the keys the own step's animation advanced, taken a step's share at a time	rate	-
+0x52cd97	game/Effects/ModelEffectPace.cpp	LivesStillShown	the life its own step counted on the mark, shown a step's share at a time to the draws that grow or fade with it (the 0x61e, 0x61f and 0x5d5 decals: 0x52dddc, 0x52e253, 0x52e297, 0x52dd9e)	rate	SixtyFpsEffectsTest.ALevelUpRingGrowsInEveryStep
 0x52d220	game/Scenes/GameSceneLogic.cpp	StepTheModelEffects	the camera's effect target, cleared on the steps the effects take their own, which write it again	hidden-counter	-
 0x63711e	game/Scenes/GameStepStages.cpp	StepTheModelEffects	the model effects, at the world's pace (ModelEffectPace's rows)	stage	SixtyFpsEffectsTest.AModelEffectLivesAndTravelsTheSame
 0x52d220	game/Scenes/LoginScene.cpp	LoginScene::StepTheModelEffects	the camera's effect target, cleared on the steps the effects take their own	hidden-counter	-
@@ -287,7 +288,7 @@ address	file	function	what	class	test
 0x6047cb	game/WorldObjects/WorldObjectsDrawing.cpp	OwnLevelAllows	the own record's opening and closing (its 3848 rand()) for Devias' 0x64, once per drawn frame	hidden-counter	-
 0x600b80	game/WorldObjects/WorldObjectsDrawing.cpp	DrawLostTowerChrome	map 4's discarded rand() of the 0x17, 0x13, 0x14, 3 and 4, once per drawn frame	hidden-counter	-
 0x6046be	game/WorldObjects/WorldObjectsDrawing.cpp	DrawGameWorldObjects	the objects' draw counter (0x5763538) and 0x602ed0's cases, once per drawn frame; the draws between them draw that frame's sprites again	hidden-counter	SixtyFpsEffectsTest.TheMapObjectsKeepTheOriginalsFramesPerSecond
-0x604a4d	game/WorldObjects/WorldObjectsDrawing.cpp	DrawTheGameObject	0x602ed0's cases on the drawn frames DrawGameWorldObjects counts; the Chaos Castle fade is ChaosCastleAlpha.cpp's row	stage	-
+0x604a4d	game/WorldObjects/WorldObjectsDrawing.cpp	DrawTheGameObject	0x602ed0's cases on the drawn frames DrawGameWorldObjects counts, but the water of Lorencia's fountain (0x603011) scrolls with the clock in every draw; the Chaos Castle fade is ChaosCastleAlpha.cpp's row	stage	WorldObjectsDrawingTest.AtSixtyTheWaterspoutScrollsItsWaterInEveryDraw
 0x5ffdf0	game/WorldObjects/WorldObjectsDrawing.cpp	PublishTheGamePose	the object's pose, published on every draw	none	-
 0x602f09	game/WorldObjects/WorldObjectsDrawing.cpp	DrawObjectGlows	the lantern glows' sample, renewed on the frames LoginScene::DrawTheObjects counts and kept between them	none	-
 0x5ffdf0	game/WorldObjects/WorldObjectsDrawing.cpp	PublishThePose	the login object's pose, published on every draw	none	-

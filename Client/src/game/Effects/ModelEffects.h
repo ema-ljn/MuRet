@@ -172,6 +172,8 @@ struct ModelEffectStepChange
     float growth = 0.0f;
     float fade = 0.0f;
     float keys = 0.0f;
+    // The lives it counted, for the draws that grow or fade with the life.
+    float lives = 0.0f;
 };
 
 // The fields shared by the 0x1d4-byte effects.

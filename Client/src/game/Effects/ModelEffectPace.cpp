@@ -10,12 +10,20 @@
 
 #include <glm/ext/vector_float3.hpp>
 
+#include <algorithm>
+#include <cstdint>
+
 namespace Client::Effects
 {
 
 ModelEffectBefore BeforeTheOwnStep(const ModelEffect& effect)
 {
-    return {effect.transform.position, effect.transform.angles, effect.transform.scale, effect.alpha, effect.animation};
+    return {.position = effect.transform.position,
+            .angles = effect.transform.angles,
+            .scale = effect.transform.scale,
+            .alpha = effect.alpha,
+            .animation = effect.animation,
+            .life = effect.life};
 }
 
 void SpreadTheOwnStep(ModelEffect& effect, const ModelEffectBefore& before, const Kernel::StepTime& time)
@@ -45,6 +53,12 @@ void SpreadTheOwnStep(ModelEffect& effect, const ModelEffectBefore& before, cons
     change.keys = advanced ? animation.frame - before.animation.frame : 0.0f;
     if (advanced)
         effect.animation.frame = time.Spread(before.animation.frame, animation.frame); // 0x52cc04
+    change.lives = std::max(0.0f, static_cast<float>(std::int64_t{before.life} - effect.life));
+}
+
+double LivesStillShown(const ModelEffect& effect, const Kernel::StepTime& time)
+{
+    return static_cast<double>(time.SpreadSoFar(effect.stepChange.lives, 0.0f)); // 0x52cd97
 }
 
 void GoOnWithTheOwnStep(ModelEffect& effect, const Models::Skeleton* skeleton, const Kernel::StepTime& time)

@@ -10,6 +10,7 @@
 
 #include <glm/ext/vector_float3.hpp>
 
+#include <cstdint>
 #include <string>
 #include <utility>
 
@@ -26,6 +27,7 @@ struct ModelEffectBefore
     float scale = 0.0f;
     float alpha = 0.0f;
     Models::AnimationState animation;
+    std::int32_t life = 0;
 };
 
 [[nodiscard]] GAME_API ModelEffectBefore BeforeTheOwnStep(const ModelEffect& effect);
@@ -35,6 +37,9 @@ GAME_API void SpreadTheOwnStep(ModelEffect& effect, const ModelEffectBefore& bef
 // Between two marks: the effect goes on with this step's share of the last change; its frame advances by `skeleton`'s
 // action.
 GAME_API void GoOnWithTheOwnStep(ModelEffect& effect, const Models::Skeleton* skeleton, const Kernel::StepTime& time);
+// The lives a draw shows above the effect's life: none at 25; at 60, of those its last own step counted, the share the
+// steps since that mark have not taken yet, so what grows or fades with the life does it in every step.
+[[nodiscard]] GAME_API double LivesStillShown(const ModelEffect& effect, const Kernel::StepTime& time);
 // Between two marks: the sprites and lights its last own step left in `tables` (Particles/StepEmissions.h), again,
 // where the effect went since, and the particles it made go along with it.
 GAME_API void EmitWhatTheOwnStepLeft(ModelEffect& effect, const Particles::EmissionTables& tables);

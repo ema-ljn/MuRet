@@ -166,6 +166,11 @@ inline constexpr std::int16_t Waterspout = 0x69;
 [[nodiscard]] GAME_API Core::Expected<void, std::string>
 StepTheWaterspoutFrame(Kernel::WorldObject& object, Crt::CrtRandom& random, float worldClock);
 
+// 0x603011's part before its rand(): the blendMesh light at 1 and the V with the world clock. At 60 a draw between two
+// of the original's frames runs it alone, so the water scrolls in every draw (ADR 0030).
+[[nodiscard]] GAME_API Core::Expected<void, std::string> ScrollTheWaterspout(Kernel::WorldObject& object,
+                                                                             float worldClock);
+
 // An object's 16 × 16 cell sector, 0 to 15: the one 0x606660 gave it with the file position times 0.000625f, the
 // unrounded product (the x87) and ftol's low dword. Outside the grid, 0x606660 does not create it; with a NaN, the
 // sector is 0 (Q-C186).

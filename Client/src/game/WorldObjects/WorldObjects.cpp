@@ -726,8 +726,7 @@ constexpr int DropSpread = 32;
 constexpr int DropCenter = 16;
 } // namespace
 
-Core::Expected<void, std::string> StepTheWaterspoutFrame(Kernel::WorldObject& object, Crt::CrtRandom& random,
-                                                         float worldClock)
+Core::Expected<void, std::string> ScrollTheWaterspout(Kernel::WorldObject& object, float worldClock)
 {
     // 0x603011: the blendMesh light at 1.0 (0x3f800000), before the ftol.
     object.state.light = 1.0f;
@@ -737,6 +736,16 @@ Core::Expected<void, std::string> StepTheWaterspoutFrame(Kernel::WorldObject& ob
         return Core::Unexpected(std::string("0x60301e: ftol del reloj del mundo fuera de lo acreditado"));
     }
     object.state.uv.y = *v;
+    return {};
+}
+
+Core::Expected<void, std::string> StepTheWaterspoutFrame(Kernel::WorldObject& object, Crt::CrtRandom& random,
+                                                         float worldClock)
+{
+    if (auto scrolled = ScrollTheWaterspout(object, worldClock); !scrolled.HasValue())
+    {
+        return scrolled;
+    }
     // 0x60303c: rand() % 2; with 1 there are no drops.
     if ((random.Next() % 2) != 0)
     {

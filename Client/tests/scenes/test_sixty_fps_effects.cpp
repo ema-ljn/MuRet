@@ -1,6 +1,9 @@
 #include "test_sixty_fps_support.h"
 
 #include "Core/Expected.h"
+#include "Crt/CrtRandom.h"
+#include "Data/Terrain/TerrainHeights.h"
+#include "Effects/GroundEffectDrawing.h"
 #include "Effects/ModelEffectPace.h"
 #include "Effects/HighModelEffects.h"
 #include "Effects/ModelEffects.h"
@@ -15,6 +18,9 @@
 #include "Kernel/StepTime.h"
 #include "Particles/Particles.h"
 #include "Particles/Sprites.h"
+#include "Render/ModelBatch.h"
+#include "Render/ModelVertex.h"
+#include "Render/Pass3D.h"
 #include "Session/ModuleStates.h"
 #include "Terrain/TerrainLighting.h"
 
@@ -516,5 +522,52 @@ TEST(SixtyFpsEffectsTest, AParticleMovesAndFadesInEveryStep)
     EXPECT_EQ(sixty.moves.count, sixty.moves.span);
     ASSERT_GT(sixty.fades.count, 1);
     EXPECT_EQ(sixty.fades.count, sixty.fades.span);
+}
+
+// The 0x61e/0 a level-up leaves under the hero (SkillReplies' LevelUpEffect, 0x4dbfc5).
+std::optional<std::size_t> CreateLevelUpRing(PaceRun& run)
+{
+    Client::Kernel::ActorState& hero = run.Hero();
+    return run.World().Map().effects.CreatePetSummon(hero.position, hero.angles, hero.light, &hero,
+                                                     Client::Effects::LevelUpDecalSubtype);
+}
+
+// 0x52dddc..0x52de96: the level-up ring grows with its life and fades in its last five lives. At 60 its life counts on
+// the 40 ms marks, and the ring the ground draw (0x52dc20) draws changes in every step, not only after the marks.
+TEST(SixtyFpsEffectsTest, ALevelUpRingGrowsInEveryStep)
+{
+    const auto run = std::make_unique<PaceRun>(StepRate::Sixty);
+    run->Enter(Lorencia, FieldX, FieldY);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    const auto slot = CreateLevelUpRing(*run);
+    ASSERT_TRUE(slot.has_value());
+    const auto heights = std::make_unique<Client::Data::Terrain::TerrainHeights>();
+    Changes grows;
+    int step = 0;
+    std::optional<Client::Render::ModelVertex> last;
+    const auto death = run->RunUntil(
+        [&]()
+        {
+            ++step;
+            Client::Effects::ModelEffect ring = run->World().Map().effects.Effects()[*slot];
+            if (!ring.alive)
+                return true;
+            Client::Render::ModelBatch batch;
+            batch.Begin(Client::Render::Pass3D{});
+            Client::Crt::CrtRandom random;
+            const auto drawn = Client::Effects::DrawGroundEffectCase(
+                batch, ring, {.heights = *heights, .random = random, .map = Lorencia, .time = &run->World().Time()});
+            EXPECT_TRUE(drawn.HasValue()) << drawn.Error();
+            if (batch.Vertices().empty())
+                return false;
+            const Client::Render::ModelVertex corner = batch.Vertices().front();
+            grows.Add(step, last.has_value() && (corner.uv != last->uv || corner.color != last->color));
+            last = corner;
+            return false;
+        },
+        Lifetime);
+    ASSERT_TRUE(death.has_value());
+    ASSERT_GT(grows.count, 1);
+    EXPECT_EQ(grows.count, grows.span);
 }
 } // namespace

@@ -51,7 +51,8 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
    sounds, draws from `rand()` or counts on its 46.875 ms frames (the map objects' cases of `0x602ed0`, the ground
    marks, the blinks, the scans) runs only on a draw after a step that crossed one of those frames
    (`StepTime::DrawnFrame`). The map objects keep that frame's sprites and draw them again until the next one, so their
-   flicker keeps the original's rate. What the draw advances takes `kf`.
+   flicker keeps the original's rate; the water of Lorencia's fountain, which scrolls with the clock, scrolls in every
+   draw. What the draw advances takes `kf`.
 10. **An own step on the 40 ms marks, spread.** Whatever has a step of its own whose `rand()` draws and creations must
     keep their time (a model effect, a joint, the Dark Lord's raven) runs it on the marks; what that step moved, turned
     and animated is kept a step's share at a time (`StepTime::Spread`) and goes on in the steps up to the next mark. A
@@ -60,7 +61,8 @@ Doom's source ports) keep the logic at its rate and interpolate the draw. Emanue
     step; a strike whose window is one step at 25 takes one step at 60. The weapon trails grow and age on the marks,
     and their head follows the blade in between. A joint's tail moves on by one stretch on a mark, and its draw shows
     each stretch as far as the steps since that mark have taken it (`StepTime::SpreadSoFar`, `Joints::FlowingTail`), so
-    a life or mana ray flows in every step.
+    a life or mana ray flows in every step. A model effect's life counts on the marks too, and a draw that grows or
+    fades with it (the level-up ring, the arrival decal) shows it the same way (`Effects::LivesStillShown`).
 11. **What lives a frame, in every draw.** What an own step on a mark leaves only for the next draw, its frame sprites
     and its dynamic lights (a Power Slash wave's glow, a bolt's light), is kept with the model effect, joint or
     particle that left it and left again in each step up to the next mark, moved as far as its emitter went

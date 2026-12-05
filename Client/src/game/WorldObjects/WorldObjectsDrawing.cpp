@@ -856,9 +856,12 @@ Core::Expected<void, std::string> DrawTheGameObject(const GameObjectDraw& scene,
         return shadow;
     if (auto tails = DrawTheObjectTails(scene, object, draw, drawn); !tails.HasValue())
         return tails;
-    // 0x604a4d: 0x602ed0, once per drawn frame; its sprites are kept for the draws until the next one.
+    // 0x604a4d: 0x602ed0, once per drawn frame; its sprites are kept for the draws until the next one, and the water of
+    // Lorencia's fountain scrolls with the clock in each draw.
     if (!scene.drawnFrame)
-        return {};
+        return pass.originalFrame && pass.map == LorenciaMap && object.type == WorldObjects::Waterspout
+                   ? WorldObjects::ScrollTheWaterspout(object, pass.worldClock)
+                   : Core::Expected<void, std::string>{};
     const int commonRandom = pass.random->Next();
     if (pass.sprites != nullptr)
         pass.sprites->Record(pass.sampledSprites);
